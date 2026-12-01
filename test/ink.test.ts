@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { CODES } from "@/dsl/codes";
 import { boundsOf, formatPoints, normalise, parsePoints, simplifyPoints, type InkPoint } from "@/dsl/ink";
 import { parseDiagram } from "@/dsl/parse";
-import { inkPath } from "@/layout/ink";
+import { inkPath, inkSize } from "@/layout/ink";
 import { setMeasurer, TableMeasurer } from "@/layout/measure";
 import { sizeGraph } from "@/layout/size";
 import theme from "../themes/paper/theme.json";
@@ -178,6 +178,19 @@ describe("inkPath", () => {
   });
 });
 
+describe("inkSize", () => {
+  it("draws a stroke with no w=/h= at its own size, not stretched to the box's grid-step floor", () => {
+    /* A five-unit dash and a flat line: the box is floored at a grid step so a pointer can reach
+       them, and filling that box stretched the dash and dropped the line to the box's middle. */
+    expect(inkSize(pts("0,0 5,0"), undefined, undefined)).toEqual({ w: 5, h: 0 });
+    expect(inkPath(pts("0,0 30,0"), 30, inkSize(pts("0,0 30,0"), undefined, undefined).h)).toBe("M0 0 L30 0");
+  });
+
+  it("fills w=/h= when a resize wrote them", () => {
+    expect(inkSize(pts("0,0 5,2"), 50, 20)).toEqual({ w: 50, h: 20 });
+  });
+});
+
 describe("the `ink` statement", () => {
   it("reaches the Node as real points inside a sketch", () => {
     const g = parseDiagram("sketch", 'ink s1 pts="0,0 14,9 31,5" x=240 y=120')!;
@@ -246,7 +259,7 @@ describe("inkStatement — the pen's release", () => {
     expect(s.body).toBe('ink ink-a1 pts="0,0 20,0"');
   });
 
-  it("normalises the path to its own 0,0 and snaps the position instead", () => {
+  it("normalises the path to its own 0,0 and puts the item one bare pad outside it, unsnapped", () => {
     const s = inkStatement(
       stroke([
         [243, 117],
@@ -256,9 +269,29 @@ describe("inkStatement — the pen's release", () => {
       8,
       "ink-b2",
     )!;
-    /* The bounds start at 243,117; the item takes the snapped corner, the path starts at 0,0. */
-    expect(s.attrs).toEqual({ x: 240, y: 120 });
+    /* The bounds start at 243,117 and the body is drawn 8 inside the item, so the item starts at
+       235,109. Snapped, it was 240,120 — the stroke landed 5 right of and 11 below the pen. */
+    expect(s.attrs).toEqual({ x: 235, y: 109 });
     expect(s.body).toBe('ink ink-b2 pts="0,0 58,32"');
+  });
+
+  it("puts every point back within half a unit of where the pen was", () => {
+    const raw = stroke([
+      [10.6, 20.4],
+      [60.2, 80.7],
+      [110.5, 20.5],
+    ]);
+    const pad = 8;
+    const s = inkStatement(raw, 1, pad, "ink-g7")!;
+    const placed = parsePoints(s.body.match(/pts="([^"]*)"/)![1]!)!.map((p) => ({
+      x: p.x + s.attrs.x + pad,
+      y: p.y + s.attrs.y + pad,
+    }));
+    expect(placed).toHaveLength(raw.length);
+    placed.forEach((p, i) => {
+      expect(Math.abs(p.x - raw[i]!.x)).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(p.y - raw[i]!.y)).toBeLessThanOrEqual(0.5);
+    });
   });
 
   it("scales the epsilon by the zoom, so a stroke drawn zoomed out is not drowned in its own jitter", () => {
@@ -320,6 +353,6 @@ describe("inkStatement — the pen's release", () => {
       "ink-f6",
     )!;
     expect(s.body).toBe('ink ink-f6 pts="0,0 100,0"');
-    expect(s.attrs).toEqual({ x: 240, y: 120 });
+    expect(s.attrs).toEqual({ x: 232, y: 112 });
   });
 });

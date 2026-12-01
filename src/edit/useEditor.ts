@@ -692,6 +692,8 @@ interface Options {
   handle: BoardHandle;
   viewport: RefObject<ViewportHandle | null>;
   grid: number;
+  /** How far inside its box a bare item draws its body (`theme.metric.frame.barePad`): where a stroke's item starts. */
+  barePad: number;
   /** False under `?snapshot=1`, where the page is being photographed rather than used. */
   enabled: boolean;
   /**
@@ -737,6 +739,7 @@ export function useEditor({
   handle,
   viewport,
   grid,
+  barePad,
   enabled,
   locked = false,
   onLibrary,
@@ -825,6 +828,8 @@ export function useEditor({
   handleRef.current = handle;
   const gridRef = useRef(grid);
   gridRef.current = grid;
+  const barePadRef = useRef(barePad);
+  barePadRef.current = barePad;
   /* Read by every write at the moment it would happen, so a lock switched mid-gesture still holds. */
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
@@ -3617,9 +3622,8 @@ export function useEditor({
    */
   const onInk = useCallback(
     (raw: Point[]) => {
-      const g = gridRef.current;
       const zoom = viewport.current?.zoom() ?? 1;
-      const statement = inkStatement(raw, zoom, g, freshNodeId("", "ink"));
+      const statement = inkStatement(raw, zoom, barePadRef.current, freshNodeId("", "ink"));
       if (!statement) return;
       void insert([{ type: "sketch", attrs: statement.attrs, body: statement.body }], undefined, false);
     },
