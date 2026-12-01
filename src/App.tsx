@@ -2769,6 +2769,7 @@ function BoardApp({
     handle,
     viewport,
     grid: theme.metric.grid,
+    barePad: theme.metric.frame.barePad,
     enabled: !snapshot,
     locked,
     onLibrary: toggleLibrary,

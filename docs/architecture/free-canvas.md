@@ -160,9 +160,20 @@ style literal in `src/render/` and geometry in `src/layout/`), and `src/edit/ink
   of them clickable, and Escape would clear the selection instead of putting the pen down.
 - **The pen skips `DRAG_SLOP` and captures on the press**: the first few pixels are the stroke. A
   double-click is refused too — two quick strokes are two strokes.
+- **A stroke lands exactly under the pen: its origin is not snapped, and it is the item's.** A bare
+  `sketch` draws its body `frame.barePad` inside its box, so `inkStatement` writes `x=`/`y=` one pad
+  up and left of the drawing's corner, and leaves both off the grid — every other placed item has
+  no position a person saw before it landed, but a stroke has its preview line. Snapping the
+  origin and ignoring the pad put every stroke up to 4 + 8 units right of and below where it was
+  drawn, which at 400% is most of a centimetre. The points are rounded where they are and then
+  shifted, so each lands within half a unit of its sample.
+- **Without `w=`/`h=` the path is drawn at its points' own size** (`inkSize`), not scaled into the
+  laid-out box: `size.ts` floors that box at a grid step so a pointer can reach a short dash, and
+  filling the floor stretched the dash and dropped a flat line half a step below the pen.
 
-A flat stroke — a line ruled under a word — has zero extent on one axis, so `scaleInto` centres a
-degenerate axis instead of dividing by it.
+A flat stroke — a line ruled under a word — has zero extent on one axis, so `scaleInto` puts a
+degenerate axis at its box's edge (or the middle of a `w=`/`h=` a resize wrote) instead of dividing
+by it.
 
 What belongs in *this* section is the one thing it says about the
 dialect: a stroke is the third kind of thing `sketch` holds — after a wireframe
