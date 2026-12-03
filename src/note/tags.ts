@@ -21,7 +21,7 @@ import { parse as parseYaml } from "yaml";
 
 import { HUE_ORDER, type Hue } from "../dsl/ir";
 import { underMark } from "./bom";
-import { frontBlock } from "./front";
+import { frontBlock, type FrontRead, readFront } from "./front";
 import { QUIET } from "./quiet";
 import { keyEnd } from "./task";
 
@@ -60,9 +60,14 @@ export function tagOf(raw: unknown): string | undefined {
  * write keeps.
  */
 export function tagsOf(text: string): string[] {
+  return tagsOfFront(readFront(text));
+}
+
+/** {@link tagsOf} over a frontmatter read once (`readFront`). Its lines, never its YAML: see above. */
+export function tagsOfFront(front: FrontRead): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
-  for (const tag of everyTagOf(text)) {
+  for (const tag of everyTagIn(front.block)) {
     if (seen.has(tagKey(tag))) continue;
     seen.add(tagKey(tag));
     out.push(tag);
@@ -72,7 +77,10 @@ export function tagsOf(text: string): string[] {
 
 /** Every tag entry a text's frontmatter holds, in order, each spelling as written — repeats kept. */
 export function everyTagOf(text: string): string[] {
-  const m = frontBlock(text);
+  return everyTagIn(frontBlock(text));
+}
+
+function everyTagIn(m: RegExpExecArray | null): string[] {
   if (!m) return [];
   const lines = m[1]!.split(/\r?\n/);
   const at = lines.findIndex((l) => /^tags\s*:/.test(l));

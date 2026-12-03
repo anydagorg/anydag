@@ -12,10 +12,7 @@
  *
  * No browser, no React, no `@/` aliases: the local server imports this through `src/refs/extract.ts`.
  */
-import { parse as parseYaml } from "yaml";
-
-import { QUIET } from "./quiet";
-import { frontBlock } from "./front";
+import { type FrontRead, readFront } from "./front";
 
 import { HUE_ORDER, type Hue } from "../dsl/ir";
 import { withKeys } from "./task";
@@ -58,14 +55,12 @@ export function hueOf(raw: unknown): Hue | undefined {
 
 /** The project a note's text describes, or `undefined` for a note that is not one. */
 export function projectOf(text: string): Project | undefined {
-  const m = frontBlock(text);
-  if (!m) return undefined;
-  let data: unknown;
-  try {
-    data = parseYaml(m[1]!, QUIET);
-  } catch {
-    return undefined;
-  }
+  return projectOfFront(readFront(text));
+}
+
+/** {@link projectOf} over a frontmatter read once (`readFront`). */
+export function projectOfFront(front: FrontRead): Project | undefined {
+  const data = front.data;
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
   const fields = data as { project?: unknown; hue?: unknown };
   const status = projectStatusOf(fields.project);

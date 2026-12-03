@@ -17,13 +17,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
 
-import { eventOf, type NoteEvent } from "../src/note/event";
-import { projectOf, type Project } from "../src/note/project";
-import { tagsOf } from "../src/note/tags";
-import { indexedTask, type Task } from "../src/note/task";
+import { eventOfFront, type NoteEvent } from "../src/note/event";
+import { readFront } from "../src/note/front";
+import { projectOfFront, type Project } from "../src/note/project";
+import { tagsOfFront } from "../src/note/tags";
+import { indexedTaskOfFront, type Task } from "../src/note/task";
 import { parseQuiz } from "../src/quiz/parse";
-import { titleOf } from "../src/refs/extract";
-import { frontId } from "./ids";
+import { titleOfFront } from "../src/refs/extract";
+import { idOfFront } from "./ids";
 import { classify, ignored, type Kind, refusal, type TextKind } from "./names";
 
 export interface Listed {
@@ -62,6 +63,9 @@ export interface Listing extends Walked {
 /**
  * What one text's frontmatter says. `changed` is the file's modified time, in ms, when the caller
  * has stat it — a task carries it as when it last changed, which is the file's and never a line in it.
+ *
+ * The block is found and its YAML parsed **once** (`readFront`), and each reader is handed that:
+ * every reader parsing it again was five parses a note, and most of a cold listing of 50,000 (#655).
  */
 export function frontOf(kind: TextKind, text: string, stamp: string, changed: number | null = null): Front {
   let asks: (string | null)[] | undefined;
@@ -72,14 +76,15 @@ export function frontOf(kind: TextKind, text: string, stamp: string, changed: nu
       asks = [];
     }
   }
-  const tags = tagsOf(text);
+  const front = readFront(text);
+  const tags = tagsOfFront(front);
   return {
     stamp,
-    id: frontId(text),
-    title: titleOf(text),
-    task: kind === "note" ? indexedTask(text, changed) : undefined,
-    project: kind === "note" ? projectOf(text) : undefined,
-    event: kind === "note" ? eventOf(text) : undefined,
+    id: idOfFront(front),
+    title: titleOfFront(front),
+    task: kind === "note" ? indexedTaskOfFront(text, front, changed) : undefined,
+    project: kind === "note" ? projectOfFront(front) : undefined,
+    event: kind === "note" ? eventOfFront(front) : undefined,
     tags: tags.length ? tags : undefined,
     asks,
   };
