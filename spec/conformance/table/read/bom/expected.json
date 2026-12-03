@@ -1,0 +1,40 @@
+{
+  "about": "Oddity: a table's frontmatter is not looked for behind a byte-order mark.",
+  "frontmatter": null,
+  "description": "﻿---\ntitle: Marked\n---",
+  "tabs": [
+    {
+      "id": "t",
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 5,
+      "columns": [
+        {
+          "id": "a",
+          "name": "A",
+          "type": "text",
+          "extra": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "r1",
+          "cells": [
+            "x"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "x"
+            }
+          ],
+          "extra": [],
+          "line": 9
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

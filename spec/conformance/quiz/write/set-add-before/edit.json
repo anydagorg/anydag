@@ -1,0 +1,10 @@
+{
+  "about": "A new question placed before another.",
+  "ops": [
+    {
+      "op": "set",
+      "markdown": "## Z? {#z}\n- [x] y\n- [ ] n",
+      "before": "b"
+    }
+  ]
+}

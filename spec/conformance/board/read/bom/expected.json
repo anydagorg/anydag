@@ -1,0 +1,34 @@
+{
+  "about": "A byte-order mark is part of no line: the frontmatter behind it is read, and no item starts with it.",
+  "title": "Marked",
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "body",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

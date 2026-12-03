@@ -1,0 +1,122 @@
+{
+  "about": "A `\\|` is a pipe, `<br>` a break, a short row is padded, a wide row cut (`WT_ROW_WIDTH`), and braces in a first cell that say nothing a row can mean are its words.",
+  "frontmatter": null,
+  "description": "",
+  "tabs": [
+    {
+      "id": "t",
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 1,
+      "columns": [
+        {
+          "id": "a",
+          "name": "A",
+          "type": "text",
+          "extra": []
+        },
+        {
+          "id": "b",
+          "name": "B",
+          "type": "text",
+          "extra": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "r1",
+          "cells": [
+            "pipe | inside",
+            "line\nbreak"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "pipe | inside"
+            },
+            {
+              "ok": true,
+              "value": "line\nbreak"
+            }
+          ],
+          "extra": [],
+          "line": 5
+        },
+        {
+          "id": "r2",
+          "cells": [
+            "short",
+            ""
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "short"
+            },
+            {
+              "ok": true,
+              "value": null
+            }
+          ],
+          "extra": [],
+          "line": 6
+        },
+        {
+          "id": "r3",
+          "cells": [
+            "wide",
+            "b"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "wide"
+            },
+            {
+              "ok": true,
+              "value": "b"
+            }
+          ],
+          "extra": [],
+          "line": 7
+        },
+        {
+          "cells": [
+            "Use {braces}",
+            "x"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "Use {braces}"
+            },
+            {
+              "ok": true,
+              "value": "x"
+            }
+          ],
+          "extra": [],
+          "line": 8
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 7,
+      "col": 19,
+      "code": "WT_ROW_WIDTH",
+      "severity": "warning",
+      "tab": "t"
+    },
+    {
+      "line": 8,
+      "col": 1,
+      "code": "WT_NO_ID",
+      "severity": "warning",
+      "tab": "t"
+    }
+  ]
+}

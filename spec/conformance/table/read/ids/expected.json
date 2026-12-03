@@ -1,0 +1,179 @@
+{
+  "about": "Missing ids are warnings, minted on the first write; duplicate ids are errors.",
+  "frontmatter": null,
+  "description": "",
+  "tabs": [
+    {
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 1,
+      "columns": [
+        {
+          "name": "A",
+          "type": "text",
+          "extra": []
+        },
+        {
+          "id": "b",
+          "name": "B",
+          "type": "text",
+          "extra": []
+        },
+        {
+          "id": "b",
+          "name": "C",
+          "type": "text",
+          "extra": []
+        }
+      ],
+      "rows": [
+        {
+          "cells": [
+            "x",
+            "y",
+            "z"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "x"
+            },
+            {
+              "ok": true,
+              "value": "y"
+            },
+            {
+              "ok": true,
+              "value": "z"
+            }
+          ],
+          "extra": [],
+          "line": 5
+        },
+        {
+          "id": "r1",
+          "cells": [
+            "x",
+            "y",
+            "z"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "x"
+            },
+            {
+              "ok": true,
+              "value": "y"
+            },
+            {
+              "ok": true,
+              "value": "z"
+            }
+          ],
+          "extra": [],
+          "line": 6
+        },
+        {
+          "id": "r1",
+          "cells": [
+            "x",
+            "y",
+            "z"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "x"
+            },
+            {
+              "ok": true,
+              "value": "y"
+            },
+            {
+              "ok": true,
+              "value": "z"
+            }
+          ],
+          "extra": [],
+          "line": 7
+        }
+      ]
+    },
+    {
+      "id": "t",
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 9,
+      "columns": [
+        {
+          "id": "a",
+          "name": "A",
+          "type": "text",
+          "extra": []
+        }
+      ],
+      "rows": []
+    },
+    {
+      "id": "t",
+      "name": "U",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 14,
+      "columns": [
+        {
+          "id": "a",
+          "name": "A",
+          "type": "text",
+          "extra": []
+        }
+      ],
+      "rows": []
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 1,
+      "col": 1,
+      "code": "WT_NO_ID",
+      "severity": "warning"
+    },
+    {
+      "line": 3,
+      "col": 1,
+      "code": "ET_DUPLICATE_ID",
+      "severity": "error"
+    },
+    {
+      "line": 3,
+      "col": 1,
+      "code": "WT_NO_ID",
+      "severity": "warning"
+    },
+    {
+      "line": 5,
+      "col": 1,
+      "code": "WT_NO_ID",
+      "severity": "warning"
+    },
+    {
+      "line": 7,
+      "col": 1,
+      "code": "ET_DUPLICATE_ID",
+      "severity": "error"
+    },
+    {
+      "line": 14,
+      "col": 1,
+      "code": "ET_DUPLICATE_ID",
+      "severity": "error",
+      "tab": "t"
+    }
+  ]
+}

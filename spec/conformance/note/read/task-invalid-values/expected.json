@@ -1,0 +1,16 @@
+{
+  "about": "Values that are not what their key holds are none: an impossible date, a time as a start, an unknown priority.",
+  "bom": false,
+  "frontmatter": "status: todo\ndue: 2026-02-30\nstart: 2026-10-01T09:00\npriority: P1",
+  "body": "",
+  "title": null,
+  "id": null,
+  "task": {
+    "status": "todo"
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

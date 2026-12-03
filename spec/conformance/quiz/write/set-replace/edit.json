@@ -1,0 +1,9 @@
+{
+  "about": "Replacing a question writes its Markdown as given and touches no other byte.",
+  "ops": [
+    {
+      "op": "set",
+      "markdown": "## A, reworded? {#a}\n\n- [x] yes\n- [ ] no\n\n> because"
+    }
+  ]
+}

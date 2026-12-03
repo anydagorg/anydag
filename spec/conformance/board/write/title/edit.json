@@ -1,0 +1,4 @@
+{
+  "about": "Setting a board's title grows a frontmatter, a blank line before the body; a title YAML would misread is double-quoted.",
+  "title": "Q3: the plan"
+}

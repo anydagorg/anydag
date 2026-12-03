@@ -1,0 +1,50 @@
+{
+  "about": "Frontmatter, a run of loose prose that becomes an `md` item, and one fenced diagram with an id.",
+  "title": "Minimal",
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": true,
+      "line": 5,
+      "attrs": [],
+      "body": "Some prose above the diagram.",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "infra",
+      "type": "arch",
+      "prose": false,
+      "line": 7,
+      "attrs": [
+        [
+          "id",
+          "infra"
+        ],
+        [
+          "title",
+          "What runs where"
+        ]
+      ],
+      "body": "service api \"API\"",
+      "page": "page-1",
+      "note": false,
+      "hidden": false,
+      "title": "What runs where"
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

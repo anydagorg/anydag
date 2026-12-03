@@ -1,0 +1,122 @@
+{
+  "about": "Malformed attribute lists: `#` with no id, an unterminated string, a key with no value, a character that starts nothing. Each is reported with its column in the attribute text.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "x",
+          1
+        ]
+      ],
+      "body": "a",
+      "page": "page-1",
+      "note": false,
+      "hidden": false,
+      "x": 1
+    },
+    {
+      "id": "b",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "b"
+        ],
+        [
+          "title",
+          "open"
+        ]
+      ],
+      "body": "b",
+      "page": "page-1",
+      "note": false,
+      "hidden": false,
+      "title": "open"
+    },
+    {
+      "id": "c",
+      "type": "md",
+      "prose": false,
+      "line": 9,
+      "attrs": [
+        [
+          "id",
+          "c"
+        ],
+        [
+          "y",
+          2
+        ]
+      ],
+      "body": "c",
+      "page": "page-1",
+      "note": false,
+      "hidden": false,
+      "y": 2
+    },
+    {
+      "id": "d",
+      "type": "md",
+      "prose": false,
+      "line": 13,
+      "attrs": [
+        [
+          "id",
+          "d"
+        ],
+        [
+          "z",
+          1
+        ]
+      ],
+      "body": "d",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": [
+    {
+      "line": 1,
+      "col": 1,
+      "code": "EB_EXPECTED_ID",
+      "severity": "error"
+    },
+    {
+      "line": 5,
+      "col": 14,
+      "code": "EB_UNTERMINATED_STRING",
+      "severity": "error"
+    },
+    {
+      "line": 9,
+      "col": 5,
+      "code": "EB_EXPECTED_VALUE",
+      "severity": "error"
+    },
+    {
+      "line": 13,
+      "col": 3,
+      "code": "EB_UNEXPECTED",
+      "severity": "error"
+    }
+  ]
+}

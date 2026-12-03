@@ -1,0 +1,29 @@
+{
+  "about": "Oddity: a board takes any `---` pair at the start as its frontmatter, mapping or not; a note would read this as body.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": true,
+      "line": 5,
+      "attrs": [],
+      "body": "body",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

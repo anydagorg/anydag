@@ -1,0 +1,201 @@
+{
+  "about": "An `edges` fence: chains, a bus, ends on a node inside a diagram and on a board-level group, two labels, `hue`, `quiet`, `via`, and a Mermaid-style `:` label.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "arch1",
+      "type": "arch",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "arch1"
+        ]
+      ],
+      "body": "service api \"API\"\nservice db \"DB\"",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "card",
+      "type": "md",
+      "prose": false,
+      "line": 6,
+      "attrs": [
+        [
+          "id",
+          "card"
+        ],
+        [
+          "group",
+          "g"
+        ]
+      ],
+      "body": "card",
+      "page": "page-1",
+      "note": false,
+      "hidden": false,
+      "group": "g"
+    },
+    {
+      "id": "doc",
+      "type": "md",
+      "prose": false,
+      "line": 10,
+      "attrs": [
+        [
+          "id",
+          "doc"
+        ]
+      ],
+      "body": "doc",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "links",
+      "type": "edges",
+      "prose": false,
+      "line": 14,
+      "attrs": [
+        [
+          "id",
+          "links"
+        ]
+      ],
+      "body": "// comments are allowed\narch1.api --> card \"calls\" \"HTTPS\"\ncard -.-> doc --> arch1\ncard & doc --> arch1.db hue=teal quiet\ndoc --> g: grouped words\ndoc --- card via=\"320,180\"",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [
+    {
+      "id": "links-1",
+      "fence": "links",
+      "from": {
+        "item": "arch1",
+        "node": "api"
+      },
+      "to": {
+        "item": "card"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "calls",
+      "label2": "HTTPS",
+      "line": 16
+    },
+    {
+      "id": "links-2",
+      "fence": "links",
+      "from": {
+        "item": "card"
+      },
+      "to": {
+        "item": "doc"
+      },
+      "dash": true,
+      "head": "chevron",
+      "tail": "none",
+      "line": 17
+    },
+    {
+      "id": "links-3",
+      "fence": "links",
+      "from": {
+        "item": "doc"
+      },
+      "to": {
+        "item": "arch1"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 17
+    },
+    {
+      "id": "links-4",
+      "fence": "links",
+      "from": {
+        "item": "card"
+      },
+      "to": {
+        "item": "arch1",
+        "node": "db"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "quiet": true,
+      "line": 18
+    },
+    {
+      "id": "links-5",
+      "fence": "links",
+      "from": {
+        "item": "doc"
+      },
+      "to": {
+        "item": "arch1",
+        "node": "db"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "quiet": true,
+      "line": 18
+    },
+    {
+      "id": "links-6",
+      "fence": "links",
+      "from": {
+        "item": "doc"
+      },
+      "to": {
+        "item": "g",
+        "group": true
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "grouped words",
+      "line": 19
+    },
+    {
+      "id": "links-7",
+      "fence": "links",
+      "from": {
+        "item": "doc"
+      },
+      "to": {
+        "item": "card"
+      },
+      "dash": false,
+      "head": "none",
+      "tail": "none",
+      "via": {
+        "x": 320,
+        "y": 180
+      },
+      "line": 20
+    }
+  ],
+  "diagnostics": []
+}

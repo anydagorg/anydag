@@ -1,0 +1,19 @@
+{
+  "about": "A task: `status:` with its lenient spelling, `due:`, `start:` and `priority:`.",
+  "bom": false,
+  "frontmatter": "title: Ship\nstatus: In progress\ndue: 2026-10-03\nstart: 2026-10-01\npriority: HIGH",
+  "body": "\n- [x] one\n- [ ] two\n",
+  "title": "Ship",
+  "id": null,
+  "task": {
+    "status": "in-progress",
+    "due": "2026-10-03",
+    "start": "2026-10-01",
+    "priority": "high"
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

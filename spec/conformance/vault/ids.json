@@ -1,0 +1,75 @@
+{
+  "about": "Document ids. `valid`: whether a value is an id this format mints and reads (ten characters of lower-case Crockford base 32 are minted; any ten of [0-9a-z] are read). `front`: the id a text's frontmatter holds: the id, null for none, false for an `id:` in another shape, which is somebody else's key and is never overwritten.",
+  "valid": [
+    {
+      "value": "k3f9x2m1qa",
+      "expected": true
+    },
+    {
+      "value": "0123456789",
+      "expected": true
+    },
+    {
+      "value": "abcdefghil",
+      "expected": true
+    },
+    {
+      "value": "K3F9X2M1QA",
+      "expected": false
+    },
+    {
+      "value": "k3f9x2m1q",
+      "expected": false
+    },
+    {
+      "value": "k3f9x2m1qa1",
+      "expected": false
+    },
+    {
+      "value": 12345678901,
+      "expected": false
+    }
+  ],
+  "front": [
+    {
+      "about": "an id",
+      "text": "---\nid: k3f9x2m1qa\n---\n",
+      "expected": "k3f9x2m1qa"
+    },
+    {
+      "about": "quoted",
+      "text": "---\nid: \"k3f9x2m1qa\"\n---\n",
+      "expected": "k3f9x2m1qa"
+    },
+    {
+      "about": "behind a byte-order mark",
+      "text": "﻿---\nid: k3f9x2m1qa\n---\n",
+      "expected": "k3f9x2m1qa"
+    },
+    {
+      "about": "CRLF",
+      "text": "---\r\nid: k3f9x2m1qa\r\n---\r\n",
+      "expected": "k3f9x2m1qa"
+    },
+    {
+      "about": "another shape",
+      "text": "---\nid: 202301011200\n---\n",
+      "expected": false
+    },
+    {
+      "about": "none",
+      "text": "---\ntitle: T\n---\n",
+      "expected": null
+    },
+    {
+      "about": "no frontmatter",
+      "text": "id: k3f9x2m1qa\n",
+      "expected": null
+    },
+    {
+      "about": "indented, so not the top-level key",
+      "text": "---\nmeta:\n  id: k3f9x2m1qa\n---\n",
+      "expected": null
+    }
+  ]
+}

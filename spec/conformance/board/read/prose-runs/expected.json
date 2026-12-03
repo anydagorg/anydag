@@ -1,0 +1,78 @@
+{
+  "about": "Loose prose between fences is one `md` item per run, trimmed; an unlabelled fence is prose of its own and splits the run.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": true,
+      "line": 1,
+      "attrs": [],
+      "body": "First paragraph.\n\nSecond paragraph, same run.",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "card",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "md-2",
+      "type": "md",
+      "prose": true,
+      "line": 8,
+      "attrs": [],
+      "body": "Right after the fence.",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "md-3",
+      "type": "md",
+      "prose": true,
+      "line": 10,
+      "attrs": [],
+      "body": "```\nunlabelled code\n```",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "md-4",
+      "type": "md",
+      "prose": true,
+      "line": 14,
+      "attrs": [],
+      "body": "After the code.",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

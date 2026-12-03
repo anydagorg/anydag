@@ -1,0 +1,9 @@
+{
+  "about": "Oddity: an added question is written LF in a CRLF quiz, and the line before it loses its CR.",
+  "ops": [
+    {
+      "op": "set",
+      "markdown": "## B? {#b}\n- [x] y\n- [ ] n\n"
+    }
+  ]
+}

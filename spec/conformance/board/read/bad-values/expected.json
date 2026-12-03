@@ -1,0 +1,152 @@
+{
+  "about": "Values a board reads are checked: a bad `dir`, `aspect`, `frame` or `layout` is an error, a bad `hue` or `as` a warning and dropped. The raw attribute stays in `attrs` either way.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "arch",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ],
+        [
+          "dir",
+          "UP"
+        ],
+        [
+          "aspect",
+          -1
+        ],
+        [
+          "frame",
+          "half"
+        ],
+        [
+          "layout",
+          "auto"
+        ],
+        [
+          "hue",
+          "purple"
+        ]
+      ],
+      "body": "service s \"S\"",
+      "page": "page-1",
+      "note": false,
+      "hidden": false,
+      "aspect": -1
+    },
+    {
+      "id": "p",
+      "type": "prompt",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "p"
+        ],
+        [
+          "as",
+          "pie"
+        ]
+      ],
+      "body": "Draw a pie",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "q",
+      "type": "prompt",
+      "prose": false,
+      "line": 9,
+      "attrs": [
+        [
+          "id",
+          "q"
+        ],
+        [
+          "as",
+          "chart"
+        ],
+        [
+          "hue",
+          "teal"
+        ],
+        [
+          "dir",
+          "TB"
+        ],
+        [
+          "aspect",
+          0
+        ],
+        [
+          "frame",
+          "full"
+        ],
+        [
+          "layout",
+          "fixed"
+        ]
+      ],
+      "body": "Draw a chart",
+      "page": "page-1",
+      "note": false,
+      "hidden": false,
+      "hue": "teal",
+      "dir": "TB",
+      "frame": "full",
+      "aspect": 0,
+      "layout": "fixed",
+      "as": "chart"
+    }
+  ],
+  "links": [],
+  "diagnostics": [
+    {
+      "line": 1,
+      "code": "EB_BAD_ASPECT",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "code": "EB_BAD_DIR",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "code": "EB_BAD_FRAME",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "code": "EB_BAD_LAYOUT",
+      "severity": "error"
+    },
+    {
+      "line": 1,
+      "code": "WB_BAD_HUE",
+      "severity": "warning"
+    },
+    {
+      "line": 5,
+      "code": "WB_BAD_AS",
+      "severity": "warning"
+    }
+  ]
+}

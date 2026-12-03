@@ -1,0 +1,105 @@
+{
+  "about": "A tab with a sort, a filter, typed columns and two rows with ids.",
+  "frontmatter": "---\ntitle: Pipeline\n---\n",
+  "description": "The description.",
+  "tabs": [
+    {
+      "id": "deals",
+      "name": "Deals",
+      "sortText": "amount:desc",
+      "sort": [
+        {
+          "column": "amount",
+          "desc": true
+        }
+      ],
+      "filterText": "stage!=Lost",
+      "filter": [
+        {
+          "column": "stage",
+          "op": "!=",
+          "value": "Lost"
+        }
+      ],
+      "extra": [],
+      "line": 7,
+      "columns": [
+        {
+          "id": "name",
+          "name": "Name",
+          "type": "text",
+          "extra": []
+        },
+        {
+          "id": "amount",
+          "name": "Amount",
+          "type": "number",
+          "extra": []
+        },
+        {
+          "id": "stage",
+          "name": "Stage",
+          "type": "select",
+          "options": [
+            "Lead",
+            "Won",
+            "Lost"
+          ],
+          "extra": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "r7k2m",
+          "cells": [
+            "Acme",
+            "1,200",
+            "Won"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "Acme"
+            },
+            {
+              "ok": true,
+              "value": 1200
+            },
+            {
+              "ok": true,
+              "value": "Won"
+            }
+          ],
+          "extra": [],
+          "line": 11
+        },
+        {
+          "id": "r8aaa",
+          "h": 40,
+          "cells": [
+            "Beta",
+            "3.5",
+            "Lead"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "Beta"
+            },
+            {
+              "ok": true,
+              "value": 3.5
+            },
+            {
+              "ok": true,
+              "value": "Lead"
+            }
+          ],
+          "extra": [],
+          "line": 12
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

@@ -1,0 +1,11 @@
+{
+  "about": "An op naming no item refuses the whole patch.",
+  "ops": [
+    {
+      "id": "ghost",
+      "attrs": {
+        "x": 1
+      }
+    }
+  ]
+}

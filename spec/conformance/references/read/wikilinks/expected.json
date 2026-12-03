@@ -1,0 +1,55 @@
+{
+  "about": "Wikilink forms: a name, a path, a heading, an alias, a block, this note's heading, an embed, a table's escaped bar; what is not one.",
+  "refs": [
+    {
+      "id": "",
+      "wiki": "Meeting notes",
+      "type": "link",
+      "text": "Meeting notes"
+    },
+    {
+      "id": "",
+      "wiki": "Projects/Plan",
+      "type": "link",
+      "text": "Projects/Plan"
+    },
+    {
+      "id": "",
+      "wiki": "Plan",
+      "part": "Budget",
+      "type": "link",
+      "text": "Plan › Budget"
+    },
+    {
+      "id": "",
+      "wiki": "Plan",
+      "type": "link",
+      "text": "the plan"
+    },
+    {
+      "id": "",
+      "wiki": "Plan",
+      "part": "^b1",
+      "type": "link",
+      "text": "alias"
+    },
+    {
+      "id": "",
+      "wiki": "diagram.png",
+      "type": "embed",
+      "text": "diagram.png"
+    },
+    {
+      "id": "",
+      "wiki": "spaced",
+      "type": "link",
+      "text": "spaced"
+    },
+    {
+      "id": "",
+      "wiki": "Plan",
+      "type": "link",
+      "text": "alias"
+    }
+  ]
+}

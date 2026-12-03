@@ -1,0 +1,45 @@
+{
+  "about": "Oddity: the closing `---` need not end its line; what follows it on the line is loose prose.",
+  "title": "X",
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": true,
+      "line": 3,
+      "attrs": [],
+      "body": "abc",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "hi",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}
