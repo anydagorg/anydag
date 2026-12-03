@@ -8,7 +8,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 |---|---|---|
 | 1 | Brief and audit | **Agreed** 3 December 2026 |
 | 2 | Information architecture | **Agreed** 3 December 2026 |
-| 3 | The shell skeleton | **Open**: presented 3 December 2026 |
+| 3 | The shell skeleton | **Agreed** 3 December 2026 |
 | 4 | Key screens in greyscale | not started |
 | 5 | Components, density and type | not started |
 | 6 | Motion and interaction detail | not started |
@@ -190,15 +190,89 @@ sidebar row. With AI turned off, none of it is drawn.
 
 ## Depth 3: the shell skeleton
 
-**Open.** Presented 3 December 2026 as [`03-shell/SHELL.md`](03-shell/SHELL.md) and
-[`03-shell/shell.html`](03-shell/shell.html). Nothing below is decided.
+**Agreed 3 December 2026.** Presented as [`03-shell/SHELL.md`](03-shell/SHELL.md) and
+[`03-shell/shell.html`](03-shell/shell.html). The maintainer chose the recommended option in all
+four decisions and raised no objection to what was proposed as common ground, so it stands.
 
-Proposed as holding in every option: the library becomes a tray of the dock; Details is the one
-home for properties; Display is the one name for view options.
+### 3.0 The regions
 
-Asked, with the recommendation first:
+**Decided.** The window has these regions and no others. Sizes are working numbers until depth 5.
 
-1. **The right side**: one side panel; two columns; nothing docks.
-2. **The rows above the page**: window row and page header; one row; as now, tidied.
-3. **A document's pages**: at the foot, redrawn; in the header; in the path.
-4. **Giving way**: the page is protected; the panel overlays; a rail.
+| Region | Holds | Belongs to | Working size |
+|---|---|---|---|
+| Sidebar | the vault's menu, find and run, the places, the files, Trash; its toggle stays top left | the window | 272 px, 232 to 640 |
+| Window row | back, forward, the tabs, the two side-panel buttons; the desktop app's title bar | the window | 40 px |
+| Page header | where you are, the page's views, then Display, the main action, More | the page | 40 px |
+| Page | the file or the place | the file | a floor of 560 px |
+| Dock, tray, zoom, selection bar | the board's tools, floating over the canvas | the board | as now |
+| Foot | the document's own pages | the document | 32 px |
+| Side panel | Details, or the Assistant | the window | 360 px |
+
+Three things hold whatever else is chosen: **the library becomes a tray that rises from the dock**
+and stops being a tenant of the right edge; **Details is the one home for properties** (the selected
+item's, else the file's: tags, backlinks, a board's layout, a task's fields); **Display is the one
+name for view options** on every page, and the Graph's floating panel becomes its Display. Split
+screen is not built now: it would be two pages under one window row, each with its own header and
+foot, with Details following the page in focus, and nothing agreed here blocks it.
+
+### 3.1 The right side is one side panel
+
+**Decided.** One region, one width, one tenant at a time: Details or the Assistant, switched from
+two buttons in the window row that never move.
+
+**Why.** F1: five tenants and no landlord left a 1440 px window with 116 px of canvas. With one
+panel the canvas keeps 808 px, and the page always knows how much it has.
+
+**Rejected.** *Two columns* (Details inside the page's frame, the Assistant outside it): 468 px of
+canvas at 1440 with both open, they do not both fit at 1024, and a split screen would need a Details
+column per page. *Nothing docks* (floating cards): the cards cover what they describe, and an item
+with twelve fields does not fit one.
+
+**Accepted cost.** Details and the Assistant are never side by side.
+
+### 3.2 Two rows above every page: the window's, then the page's
+
+**Decided.** A window row and a page header, on every page, at any number of tabs. The window row
+holds only the window's things. The page header holds only the page's, always in one order: where
+you are, the page's views, then Display, the main action and More. The tabs are always drawn, so
+nothing moves when a second one opens.
+
+**Why.** F2: one, two or three rows before the content depending on the page, plus one more from
+the second tab; view options under four names; the Assistant's button among a file's actions.
+
+**Rejected.** *One row* (tabs and the page's controls together; Arc, Things): no room for where a
+file lives, and the controls wrap at 1024 px, so the count is not fixed. *As now, tidied*: the page
+still jumps at the second tab and the count still varies by page.
+
+**Accepted cost.** 40 px of a board's canvas when one tab is open, and Tasks' permanent filter field
+and tag picker become a Filter button.
+
+### 3.3 A document's pages stay at the foot, redrawn
+
+**Decided.** A board's pages and a table's tabs stay along the foot, as plain words: the current one
+marked by weight and a rule, no close button (a page is removed from its menu), and "Add page" in
+words. The rule that sorts the two kinds: **parts of a document** (written in its file) are at the
+foot; **ways of looking** at a page (Open, Done, All; Month, Week) are a switch in the header.
+
+**Why.** F4: two strips with the same shape, close button and plus, meaning different things.
+
+**Rejected.** *In the header* (Notion's database views): eight pages crowd a header at 1024 px, and
+two tab-like rows sit one above the other. *In the path* (Figma's page menu): the other pages are
+out of sight and two presses away, and a table's tabs suffer most.
+
+### 3.4 The page is protected when the window narrows
+
+**Decided.** The page has a floor of 560 px. When the window cannot give it that, regions give way
+in a fixed order and come back in the reverse order: first the sidebar steps aside while a panel is
+open (under 1192 px at the working sizes); then the panel becomes a drawer over the page (under
+920 px); last, under 720 px, both are sheets, the tabs fold into the title and a count, and controls
+grow to 44 px as now. The widths come from the floor and the regions' own widths, so a sidebar
+dragged wider is honoured.
+
+**Why.** F7: one breakpoint, and 96 px of canvas on a 1024 px window with two board panels open.
+
+**Rejected.** *The panel overlays* under 1280 px: 408 px of the page in view at 1024, and the drawer
+covers what is being edited. *A rail* of place marks under 1280 px: a third sidebar state, and the
+unlabelled marks depth 2 turned down.
+
+**Accepted cost.** The sidebar moves without being asked, once, when a panel opens on a laptop.
