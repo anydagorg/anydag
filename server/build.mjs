@@ -5,7 +5,10 @@
  * TypeScript with extensionless imports, and the server runs the page's own code, not a copy.
  *
  * `@parcel/watcher` stays outside the bundle: it is the one native module (N-API, prebuilt), and a
- * `.node` file cannot be inlined.
+ * `.node` file cannot be inlined. The Rust core's binding (#640) is the other: run as a script, this
+ * builds it when the machine has a Rust toolchain (`scripts/core.mjs`), and every build puts the
+ * bindings `core/dist/` holds beside the bundle, where `server/core.ts` looks — none there, and the
+ * bundle lists in TypeScript.
  *
  * **What a build bakes in.** A checkout's build bakes in nothing. The release and nightly
  * workflows hand this script `ANYDAG_LOGS_BUILD_URL` and `ANYDAG_FEEDBACK_BUILD_URL`
@@ -16,6 +19,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { buildCore, shipCore } from "../scripts/core.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -92,10 +97,12 @@ export async function build({ outdir = path.dirname(BUNDLE) } = {}) {
   /* The docs go beside the bundle, where `handle.ts`'s `docsRoot` reads them first — the same
      directory the packaged app unpacks and `anydag serve` runs from. */
   shipDocs(outdir);
+  shipCore(outdir);
   return path.join(outdir, "anydag-server.mjs");
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
+  buildCore();
   await build();
   console.log(path.relative(process.cwd(), BUNDLE));
 }

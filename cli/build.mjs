@@ -10,12 +10,17 @@
  * `anydag.mjs` rebuild it the moment one of them is newer — a CLI carrying last week's grammar
  * would write edits the parser no longer agrees with, and nothing would say so.
  *
+ * The Rust core's binding goes beside it as it goes beside the server's (`server/build.mjs`, which
+ * builds it): the CLI serves in-process and lists with it too.
+ *
  * Playwright is left out of the bundle and loaded only by the three commands that open a browser,
  * so every other command starts without it and works on a machine that does not have it.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { shipCore } from "../scripts/core.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
@@ -58,6 +63,7 @@ export async function build() {
   });
   const inputs = Object.keys(result.metafile.inputs).filter((f) => !f.includes("node_modules"));
   fs.writeFileSync(META, JSON.stringify({ inputs: [...inputs, "VERSION"] }, null, 2));
+  shipCore(path.dirname(BUNDLE));
   return BUNDLE;
 }
 

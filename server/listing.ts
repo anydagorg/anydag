@@ -9,6 +9,11 @@
  * worker is built beside the bundle — the unit suite runs the TypeScript — or
  * `ANYDAG_LIST_INLINE=1`, it runs inline, the same code.
  *
+ * **The walk and the reads are the Rust core's when it is there** (`server/core.ts`, #640): the same
+ * rules, the same order and the same numbers, so a listing is the same whichever side made it —
+ * `test/server/core-listing.test.ts` holds the two to each other. What a frontmatter says is read
+ * here in both cases (`frontOf`): the core hands over the text.
+ *
  * Plain Node and pure `src/` imports only: it is bundled into the worker on its own.
  */
 
@@ -23,6 +28,17 @@ import { tagsOf } from "../src/note/tags";
 import { indexedTask, type Task } from "../src/note/task";
 import { parseQuiz } from "../src/quiz/parse";
 import { titleOf } from "../src/refs/extract";
+import {
+  core,
+  coreFailed,
+  FOLDER,
+  FOUND,
+  KIND_CODES,
+  type NativeLister,
+  type RawListing,
+  type RawScan,
+  type RawWalk,
+} from "./core";
 import { frontId } from "./ids";
 import { classify, ignored, type Kind, refusal, type TextKind } from "./names";
 
@@ -100,6 +116,18 @@ export interface Scanned {
  * so a change landing between the two moves it again and is not missed by whoever compares it.
  */
 export function scanDir(root: string, rel: string, types: ReadonlySet<string>): Scanned {
+  const c = core();
+  if (c) {
+    try {
+      return scannedOf(c.scan(root, rel, [...types]));
+    } catch (e) {
+      coreFailed(e);
+    }
+  }
+  return scanDirTs(root, rel, types);
+}
+
+function scanDirTs(root: string, rel: string, types: ReadonlySet<string>): Scanned {
   const dir = rel ? path.join(root, ...rel.split("/")) : root;
   const prefix = rel ? `${rel}/` : "";
   let mark: number;
@@ -148,11 +176,23 @@ export interface Walked {
 
 /** Every document of every kind under `from` (the root when empty), and every folder, sorted. Never follows a link. */
 export function walk(root: string, types: ReadonlySet<string>, from = ""): Walked {
+  const c = core();
+  if (c) {
+    try {
+      return walkedOf(c.walk(root, [...types], from));
+    } catch (e) {
+      coreFailed(e);
+    }
+  }
+  return walkTs(root, types, from);
+}
+
+function walkTs(root: string, types: ReadonlySet<string>, from: string): Walked {
   const docs: Listed[] = [];
   const folders: string[] = [];
   const marks: Record<string, number> = {};
   const into = (rel: string): void => {
-    const s = scanDir(root, rel, types);
+    const s = scanDirTs(root, rel, types);
     if (s.mark === null) return;
     marks[rel] = s.mark;
     for (const x of s.order) {
@@ -204,11 +244,22 @@ const stampOf = (st: fs.Stats): string => `${st.mtimeMs}:${st.size}:${st.ino}`;
  */
 export class Lister {
   private fronts = new Map<string, Front>();
+  /** The core's lister of this folder, which keeps its own stamps (`core/anydag-core/src/listing.rs`). */
+  private native: NativeLister | null = null;
 
   constructor(readonly root: string) {}
 
   list(types: ReadonlySet<string>): Listing {
-    const { docs, folders, marks } = walk(this.root, types);
+    const c = core();
+    if (c) {
+      try {
+        this.native ??= new c.Lister(this.root);
+        return this.listed(this.native.list([...types]));
+      } catch (e) {
+        coreFailed(e);
+      }
+    }
+    const { docs, folders, marks } = walkTs(this.root, types, "");
     const kept = new Map<string, Front>();
     const inside = insideOf(this.root);
     const found = docs.map((d) => {
@@ -219,6 +270,75 @@ export class Lister {
     this.fronts = kept;
     return { docs, folders, marks, found };
   }
+
+  /** The core's listing made this one: each text read again turned into its frontmatter here. */
+  private listed(raw: RawListing): Listing {
+    const { docs, folders, marks } = walkedOf(raw.walk);
+    const kept = new Map<string, Front>();
+    const texts = { at: 0 };
+    let inside: ((abs: string) => boolean) | undefined;
+    const found = docs.map((d, i) => {
+      const had = this.fronts.get(d.file);
+      const f = foundOf(raw, i, d, had, texts) ?? readFound(this.root, d, had, (inside ??= insideOf(this.root)));
+      if (f.front) kept.set(d.file, f.front);
+      return f;
+    });
+    this.fronts = kept;
+    return { docs, folders, marks, found };
+  }
+}
+
+/* -- what the core answers, as this file's types -------------------------------------------- */
+
+function listedOf(kinds: Uint8Array, suffixes: Uint8Array, files: string[], i: number): Listed {
+  const file = files[i]!;
+  const cut = suffixes[i]!;
+  return { kind: KIND_CODES[kinds[i]!]!, name: cut ? file.slice(0, -cut) : file, file };
+}
+
+function walkedOf(raw: RawWalk): Walked {
+  const docs = raw.files.map((_, i) => listedOf(raw.kinds, raw.suffixes, raw.files, i));
+  const marks: Record<string, number> = {};
+  raw.markDirs.forEach((dir, i) => {
+    marks[dir] = raw.markTimes[i]!;
+  });
+  return { docs, folders: raw.folders, marks };
+}
+
+function scannedOf(raw: RawScan): Scanned {
+  const docs: Listed[] = [];
+  const folders: string[] = [];
+  const order: (Listed | string)[] = [];
+  raw.paths.forEach((p, i) => {
+    if (raw.kinds[i] === FOLDER) {
+      folders.push(p);
+      order.push(p);
+    } else {
+      const d = listedOf(raw.kinds, raw.suffixes, raw.paths, i);
+      docs.push(d);
+      order.push(d);
+    }
+  });
+  return { docs, folders, order, mark: raw.mark ?? null };
+}
+
+/**
+ * What the core found of document `i`, as `readFound` would have said it — or `null` when the core
+ * kept a text this lister holds no frontmatter for at that stamp, which `readFound` then reads.
+ */
+function foundOf(raw: RawListing, i: number, d: Listed, had: Front | undefined, texts: { at: number }): Found | null {
+  const n = raw.numbers;
+  const at = i * 4;
+  const born = n[at + 3]!;
+  const code = raw.found[i];
+  if (code === FOUND.gone) return { front: null, size: null, born: null };
+  if (code === FOUND.file) return { front: null, size: n[at + 1]!, born };
+  if (code === FOUND.unread) return { front: null, size: null, born };
+  const text = code === FOUND.text ? raw.texts[texts.at++]! : "";
+  const stamp = `${n[at]}:${n[at + 1]}:${n[at + 2]}`;
+  if (had?.stamp === stamp) return { front: had, size: null, born };
+  if (code === FOUND.kept) return null;
+  return { front: frontOf(d.kind as TextKind, text, stamp, n[at]), size: null, born };
 }
 
 /**
