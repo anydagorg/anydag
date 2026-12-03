@@ -397,6 +397,38 @@ WebGL context is left, and the browser's CPU over 5 s is 0 %.
 files, 4.8 s at 5,000, and 14 s on the dense vault, whose 150,000 `[[wikilinks]]` are read from
 5,000 files. The page asks for it once and again only after a change.
 
+### The Rust core's listing (#640)
+
+The vault's walk and listing in Rust (`core.md`), against the same server built without it, on
+2026-12-03: `node scripts/bench.mjs --only vault --sizes <n>`, the build before with `--app`, one size
+at a time and the two sides one after the other, on an Intel i7-6700 (4 cores, 8 threads, 15 GB,
+tmpfs) that other work was loading. One run each, three at 10k (the median, and the range):
+
+| `vault.<n>.*` | 1k before · after | 10k before · after | 50k before · after |
+|---|---|---|---|
+| `list.cold` | 323 · 382 ms | 1568 (1454–2390) · 1348 (1338–1350) ms | 6650 · 6340 ms |
+| `list.warm` | 5.5 · 10.5 ms | 13.6 · 12.1 ms | 45.4 · 41.2 ms |
+| `restart.list` | 354 · 238 ms | 1430 (1415–1720) · 1289 (1260–1695) ms | 6900 · 6406 ms |
+| `index.cold` | 2980 · 3107 ms | 20538 (20503–32803) · 20190 (20179–21295) ms | 96805 · 95700 ms |
+| `server.rss.peak` | 202 · 203 MB | 329 (298–344) · 383 (367–387) MB | 614 · 626 MB |
+| `server.rss.rest` | 202 · 203 MB | 193 · 190 MB | 373 · 364 MB |
+
+**A cold listing is 5–14 % faster at 10k and 50k, not more** (at 1k one run a side is inside the
+noise, and the listing after a restart was the faster there): the core walks, stats and reads a 50k
+vault in 0.34 s, and what is left is `frontOf` reading each changed text's frontmatter in
+TypeScript, 5.4–9 s of it (*Where a cold listing's time goes* in `core.md`). In one process,
+`Lister.list` on a generated vault takes 1.20 s in TypeScript and 1.06 s through the core at 10k,
+and 5.8 s and 4.7 s at 50k. **A cold `/index` does not move**: it is the grammar's worker parsing
+every text, after the listing is done.
+
+**`server.rss.peak` at 10k is noise, not the core**, though it was higher in all three runs. It is
+the server's high-water mark over the whole group, and it is set while `/index` runs and the bench
+asks `/api/health` back to back, 60,000–75,000 times: the same probe over the bench's 10k vault, six
+runs a side taken in turn, peaked at 349–417 MB before and 347–414 MB after (medians 380 and 382).
+Without the health checks the peak is 300–301 MB before and 307–308 MB after. The listing on its
+own adds 3–7 MB to the server at 10k: 1.5 MB is the binding loaded, the rest the core's threads and
+its stamps.
+
 ### Not measured
 
 - **The packaged app on macOS and Windows**, and the packaged app at all for memory and time — the
