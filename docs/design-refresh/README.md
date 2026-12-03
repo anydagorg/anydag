@@ -1,0 +1,39 @@
+# The design refresh
+
+A structure-first redesign of AnyDag's chrome and shell, agreed one depth at a time
+([#652](https://github.com/mouhcineToumi/anydag/issues/652)). Colourless first: every mockup through
+depth 6 is greyscale. Nothing here changes the app; implementation is the follow-up issues.
+
+| Where | What |
+|---|---|
+| [`DECISIONS.md`](DECISIONS.md) | what was agreed at each depth, why, and what was rejected |
+| [`../../PRODUCT.md`](../../PRODUCT.md) | who the app is for, their jobs, what it is and is not |
+| [`01-audit/`](01-audit/) | depth 1: every surface as it ships, and what the skeleton gets wrong |
+
+Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.
+
+## Taking the pictures again
+
+```bash
+npm run dev                                         # in another terminal
+npx playwright install chromium                     # once
+node docs/design-refresh/01-audit/capture.js        # every surface, or name the ones to retake
+```
+
+It makes a vault of its own in a temp folder and closes it again; the dev vault is read, never
+written. It leaves PNGs in `01-audit/screens/`; the committed pictures are WebP
+(`magick x.png -quality 82 x.webp`).
+
+## The skills used, and what each gave
+
+- **Impeccable** (`pbakaus/impeccable`): `init` gave `PRODUCT.md` its shape and the rule that it
+  holds product truth only, no visual decisions. `shape`, `audit` and its Operate-mode notes set the
+  audit's lens: familiar patterns earn their place in a tool, modals are a last resort, every
+  component has all its states, responsive behaviour is structural.
+- **Hallmark** (`nutlope/hallmark`): installed and read. It designs new pages and themes, so it is
+  held for the landing page and depth 7. Its floor agrees with `DESIGN.md` on one point used here:
+  no labels in capitals.
+- **TypeUI** (`bergside/typeui`): its design skills are served by a hosted MCP server behind a
+  sign-in, which this work did not have. What was read is its open `fundamentals` skill, and one
+  rule was taken from it: the design system decides concrete values, fundamentals decide structure,
+  and accessibility overrides both.
