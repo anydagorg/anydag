@@ -110,6 +110,26 @@ Fifteen things are load-bearing:
   The worker is built beside each bundle (`server/build.mjs`, `cli/build.mjs`), and where there is
   none (the unit suite, or `ANYDAG_GRAMMAR_INLINE=1`) the calls run inline. `Parsed.of` runs one call
   at a time, so two cold asks parse once, and its `generation` moves only when its answer does.
+- **A big cold read is parsed by several processes** (#657, `server/parse-farm.ts`). Parsing is nine
+  tenths of a cold `/index` — the grammar's `indexTexts`, a text at a time, each on its own — so the
+  worker keeps everything else as it was (it reads, hashes and keeps every text, one writer to
+  `parse.sqlite`, the answer put together in its own order) and hands the texts to **helpers**:
+  copies of the worker's own file started with `--parse-helper`, each sent batches of 100 texts, two
+  at a time, and sending the docs back. The docs are taken in the order the batches went, so what is
+  kept and answered is what one process makes, to the byte (`test/server/index-off-thread.test.ts`).
+  **Only a big read farms**: a `Reader` starts the helpers when its first chunk of 500 texts to parse
+  is full with more than 1,000 entries still to read — a cold vault, a new build's cache, a home
+  without `parse.sqlite` — and a warm question, a burst of saves or a small vault stays on the worker
+  alone; a read in the background (the search index kept up to date) never farms. **How many**:
+  `ANYDAG_GRAMMAR_WORKERS`, else the cores but one, at most 4 — each helper is a heap of its own,
+  about 200 MB while it parses; `1` is the worker alone. **They end when the reads that needed them
+  are done**, not on an idle timer, so their memory comes back at once (#279); every read on the
+  worker shares the same helpers. A helper that dies has its batch parsed on the worker instead; one
+  that takes 45 s on a batch is killed and the read fails, as a grammar stuck on the worker would
+  (#9) — before the server's 60 s ends the worker itself, which would leave a helper caught in a loop
+  running with nobody to end it (see *Things that will bite*). On 50,000 files and four cores (eight
+  threads) a cold `/index` went from 97 s to 29 s, the server and its children holding 1.5 GB at the
+  most while it ran (0.7 GB before) and what they held before once it is done (`limits.md`).
 - **No text crosses to the server's thread, and nothing on it takes long** (#287). The server
   reading every text with `readFileSync` and posting the map to the worker held every request for
   about 2 s on 50,000 files; now the server's thread sends the worker the names (in parts of 2,000), the
