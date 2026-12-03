@@ -9,7 +9,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 1 | Brief and audit | **Agreed** 3 December 2026 |
 | 2 | Information architecture | **Agreed** 3 December 2026 |
 | 3 | The shell skeleton | **Agreed** 3 December 2026 |
-| 4 | Key screens in greyscale | not started |
+| 4 | Key screens in greyscale | **Open**: presented 3 December 2026 |
 | 5 | Components, density and type | not started |
 | 6 | Motion and interaction detail | not started |
 | 7 | Colour, onto the three themes | not started |
@@ -276,3 +276,20 @@ covers what is being edited. *A rail* of place marks under 1280 px: a third side
 unlabelled marks depth 2 turned down.
 
 **Accepted cost.** The sidebar moves without being asked, once, when a panel opens on a laptop.
+
+## Depth 4: the key screens
+
+**Open.** Presented 3 December 2026 as [`04-screens/SCREENS.md`](04-screens/SCREENS.md) and
+[`04-screens/screens.html`](04-screens/screens.html). Nothing below is decided.
+
+Proposed with no fork, as the skeleton applied: the board, the note, Tasks, the Calendar, the Graph,
+Search and the first-run screen; and four rules every screen shares (one reading column, one list
+row, state without hue, a page says what it is).
+
+Asked, with the recommendation first:
+
+1. **Home**: one column; two columns; find first.
+2. **Where a file's properties show**: a line under the title; Details opening by itself; chips in
+   the header.
+3. **Settings**: a page in a tab; a dialog, as now.
+4. **The empty vault**: Home with Start grown; example files; a checklist.

@@ -11,8 +11,11 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`01-audit/`](01-audit/) | depth 1: every surface as it ships, and what the skeleton gets wrong |
 | [`02-ia/`](02-ia/) | depth 2: the kinds of thing, what is the window's and what a file's, and the directions for the centre, finding, settings and the Assistant |
 | [`03-shell/`](03-shell/) | depth 3: the regions, the right side, the rows above the page, a document's pages, and what gives way as the window narrows |
+| [`04-screens/`](04-screens/) | depth 4: the key screens inside the skeleton at 1440, 1024 and 390 px, and the forks for Home, a file's properties, Settings and the empty vault |
 
 Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.
+Depth 4's page is written by `python3 docs/design-refresh/04-screens/build.py` from one definition per
+screen, so a frame is changed there and not in the HTML.
 
 ## Taking the pictures again
 
