@@ -3,7 +3,9 @@
  *
  * `anydag.sqlite` holds the id index, the recent vaults, practice records and the rebuildable
  * caches; `parse.sqlite` what the grammar made of each text (`server/parse-store.ts`), a cache by
- * stat and sha1 that the grammar's worker keeps; `settings.json` the person's own preferences.
+ * stat and sha1 that the grammar's worker keeps; `fronts.sqlite` what each text's frontmatter says
+ * (`server/front-store.ts`), a cache by stat that the listing's worker keeps; `settings.json` the
+ * person's own preferences.
  * **Nothing here is needed for a vault to be correct**: the ids are in the files and every row of
  * `docs` can be rebuilt by walking a vault, so deleting this folder costs a rescan, a parse and a
  * practice history, never a document or a link.

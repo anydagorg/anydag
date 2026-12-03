@@ -328,7 +328,7 @@ export class Vault {
     this.templates = cleanFolder(opts.templates ?? "");
     this.born = opts.born ?? null;
     this.id = vaultId(this.root);
-    this.lister = new Lister(this.root);
+    this.lister = new Lister(this.root, home.dir);
   }
 
   // -- paths -----------------------------------------------------------------
