@@ -8,7 +8,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 |---|---|---|
 | 1 | Brief and audit | **Agreed** 3 December 2026 |
 | 2 | Information architecture | **Agreed** 3 December 2026 |
-| 3 | The shell skeleton | not started |
+| 3 | The shell skeleton | **Open**: presented 3 December 2026 |
 | 4 | Key screens in greyscale | not started |
 | 5 | Components, density and type | not started |
 | 6 | Motion and interaction detail | not started |
@@ -187,3 +187,18 @@ sidebar row. With AI turned off, none of it is drawn.
 *Both, as now.*
 
 **Accepted cost.** The full-page chat is one step further away than it is today.
+
+## Depth 3: the shell skeleton
+
+**Open.** Presented 3 December 2026 as [`03-shell/SHELL.md`](03-shell/SHELL.md) and
+[`03-shell/shell.html`](03-shell/shell.html). Nothing below is decided.
+
+Proposed as holding in every option: the library becomes a tray of the dock; Details is the one
+home for properties; Display is the one name for view options.
+
+Asked, with the recommendation first:
+
+1. **The right side**: one side panel; two columns; nothing docks.
+2. **The rows above the page**: window row and page header; one row; as now, tidied.
+3. **A document's pages**: at the foot, redrawn; in the header; in the path.
+4. **Giving way**: the page is protected; the panel overlays; a rail.
