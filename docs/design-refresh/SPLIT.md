@@ -4,7 +4,8 @@ Issue [#652](https://github.com/mouhcineToumi/anydag/issues/652). Proposed after
 agreed, agreed by the maintainer as proposed, and filed. Numbers in the *Builds* column are entries in
 [`DECISIONS.md`](DECISIONS.md).
 
-**Status: agreed and filed on 3 December 2026** as #663 to #680, each at `status: triage` for the
+**Status: agreed and filed on 3 December 2026** as #663 to #680, with #681 to #684 added the same day
+for depths 6 and 7, each at `status: triage` for the
 maintainer to mark ready. The first column is the issue's number on GitHub; *Needs* names the issues
 that land first.
 
@@ -61,6 +62,15 @@ that land first.
 | #679 | **The reading column and the property line.** A note, a task, a project and an event share one 650 px column; a file's key properties are quiet words under its title. | 4.0, 4.2, 5.3 | L | #670 |
 | #680 | **The remaining pages adopt the parts**: Quizzes and a quiz, a table, an attachment, the Assistant as a page. Filed as one small issue per page when it is reached. | 5.0 | S each | #664, #665, #668 |
 
+### After depths 6 and 7
+
+| # | Issue | Builds | Size | Needs |
+|---|---|---|---|---|
+| #681 | **The keys every page shares.** `Ctrl/⌘+K` for find and run (a link when text is selected in a note), `Ctrl/⌘+Shift+\` Details, `Ctrl/⌘+J` the Assistant, `F6` between regions, and the order Escape closes things in. The leader key stays the board's. | 6.0, 6.2, 6.3 | M | #676, #669 |
+| #682 | **Arrivals move, and nothing else.** The new surfaces on the two durations that exist; tab, page and view changes instant; the 400 ms beat as one constant. | 6.0, 6.1 | S | #669, #665 |
+| #683 | **Colour on the new structure.** The accent means act; where you are is grey and weight; the map from each surface to its role in `DESIGN.md`. | 7.0, 7.1 | M | #664, #666, #667, #674 |
+| #684 | **Paper's accent, the scrim's role, the tooltip's layer.** The three open decisions in `DESIGN.md`, closed. | 7.2, 7.3 | S | |
+
 ## Order
 
 #663 first: everything reads its sizes. Then #664, #665, #666 and #667 can run side by side, and #673
@@ -71,8 +81,6 @@ stays shippable after every one of them: no issue leaves a page half on the old 
 
 ## Not in this split
 
-- **Motion, timings and the chords** (depth 6), including the one chord for find and run.
-- **Colour** onto Paper, Paper Dark and Neutral (depth 7), and the open colour decisions already
-  listed in `DESIGN.md`.
 - **Split screen**, set aside at depth 3.
 - **The diagram surface.**
+- **Theme customisation**, which the brief leaves for later.

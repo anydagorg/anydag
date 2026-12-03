@@ -12,7 +12,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 4 | Key screens in greyscale | **Agreed** 3 December 2026 |
 | 5 | Components, density and type | **Agreed** 3 December 2026 |
 | 6 | Motion and interaction detail | **Agreed** 3 December 2026 |
-| 7 | Colour, onto the three themes | **Open**: presented 3 December 2026, awaiting a decision |
+| 7 | Colour, onto the three themes | **Agreed** 3 December 2026 |
 
 ## Standing rules
 
@@ -513,8 +513,72 @@ teaches it thrown away, and about fifteen chords needing modifiers the browser d
 
 ## Depth 7: colour, onto the three themes
 
-**Open.** Presented on 3 December 2026 in [`07-colour/`](07-colour/COLOUR.md). Nothing here is
-decided. Three questions are asked: how much colour (recommended: *the accent means act*, with
-where you are told by grey and weight), Paper's accent on its deepest strip (recommended: move it
-a step, from `#2A63E0` to `#235EDF`), and the dialog's scrim (recommended: its own role at today's
-values). The map from each grey to an existing role is proposed as drawn.
+Agreed on 3 December 2026. The drawing and the account are in [`07-colour/`](07-colour/COLOUR.md).
+This is the last depth. No hue is invented and no role is added for the structure.
+
+### 7.0 From grey to role
+
+**Decided.** Every grey used through depth 6 maps onto one existing role.
+
+| What it was in grey | Role | Where |
+|---|---|---|
+| The page | `paper` | behind a board, a list, a note's column, the page header |
+| A strip | `paper100` | the sidebar, the window row, a list's section band, a row under the pointer on the page |
+| One step deeper | `paper200` | a row under the pointer on a strip, the switch's choice, a pressed control |
+| A raised surface | `card` | a menu, a dialog, a toast, a field, the side panel, and the current row on a strip |
+| Text, and quiet text | `ink`, `slate` | a row and a title; a fact, a label, an icon at rest |
+| A control's edge, a divider | `outline`, `outlineSoft` | a field, a secondary button; between rows and regions |
+| The one strong shape | `accent` with `card` text | the primary action |
+| The ring and the selection | `accent`; `accentSoft` under `ink` | focus; a selected row's outline, tick and tint; a drop target |
+| Needs you, failed, destroys | `dangerText`, and `danger` for a fill | an overdue date, a failure's words, the button that empties the trash |
+| Saved, synced; a caution | `success…`, `warning…` | a toast and the sidebar's status line only |
+
+A state keeps its means from depth 5: the hue is added to the words, the weight, the outline and
+the tick, and replaces none of them.
+
+### 7.1 The accent means act
+
+**Decided.** The accent has one job: what can be acted on, and what the keyboard is on. It is on the
+primary action, the focus ring, a selected row, a drop target and a link. Where you are is grey and
+weight: the current row on a strip is `card` and heavy, the current tab is `paper`, the switch's
+choice is `paper200`. Current is grey and weight; selected is accent.
+
+**Why.** A page then has one or two accent shapes, so its one action is found at once, and the
+accent never means two things on one screen. It is also the only direction that reads the same in
+Neutral.
+
+**Rejected.** *The accent also says where you are* (the sidebar today; Obsidian's default): the
+accent means three things, and a selected row and the current row share a tint. *Kinds and states
+have hues* (Notion, Craft): four more hues beside a coloured canvas, and it cannot hold in Neutral,
+whose hues are greys by design.
+
+**Accepted cost.** The current sidebar row is quieter than today's blue tint.
+
+### 7.2 Paper's accent moves a step
+
+**Decided.** In Paper, `accent` goes from `#2A63E0` to `#235EDF`. It measures 5.62 on `card`, 5.30
+on `paper`, 4.95 on `paper100`, 4.52 on `paper200` and 4.83 on `accentSoft`.
+
+**Why.** It closes the open line in `DESIGN.md` (4.3 on `paper200`) with one value, and 7.1 makes
+that strip the sidebar's row under the pointer, so the case is no longer rare.
+
+**Rejected.** *Forbid the pair*: one more rule, and a link in a row under the pointer would have to
+change colour. *Leave it*: the line stays open.
+
+### 7.3 The scrim is its own role
+
+**Decided.** Each theme gains `color.scrim`, set to the value its `color.shadow` has now, and a
+dialog reads it. Nothing changes on screen.
+
+**Why.** Two jobs leave one token: a theme can tune its shadows without moving its scrim, and the
+open line in `DESIGN.md` closes.
+
+**Rejected.** *Its own role, and deeper*: a visible change to every dialog for a problem nobody has
+reported. *Keep borrowing the shadow*: the line stays open.
+
+### 7.4 The issues for depths 6 and 7
+
+**Decided.** Four more issues were filed on 3 December 2026, like the first eighteen and listed with
+them in [`SPLIT.md`](SPLIT.md): #681 the keys every page shares, #682 arrivals move and nothing
+else, #683 colour on the new structure, and #684 Paper's accent, the scrim's role and the tooltip's
+layer. With them every decision in this log has an issue that builds it.
