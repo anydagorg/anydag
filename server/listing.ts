@@ -279,7 +279,7 @@ export class Lister {
   private listed(native: NativeLister, raw: RawListing): Listing {
     const { docs, folders, marks } = walkedOf(raw.walk);
     const kept = new Map<string, Front>();
-    const next = reader(native);
+    const next = reader(native, docs, raw.found);
     let inside: ((abs: string) => boolean) | undefined;
     const found = docs.map((d, i) => {
       const had = this.fronts.get(d.file);
@@ -329,14 +329,23 @@ function scannedOf(raw: RawScan): Scanned {
 /** How many stale texts cross the binding at a time: enough to read side by side, few enough to hold. */
 const READ_BATCH = 256;
 
-/** The stale texts of a listing, one after another, as `{ code, text }`; a batch is asked for when the last runs out. */
-function reader(native: NativeLister): () => { code: number; text: string } {
+/**
+ * The listing's stale texts, read one after another as `{ code, text }`, in the listing's order; each
+ * batch is asked for, by its files, when the last runs out.
+ */
+function reader(native: NativeLister, docs: Listed[], found: Uint8Array): () => { code: number; text: string } {
+  const stale = docs.filter((_, i) => found[i] === FOUND.stale);
+  let from = 0;
   let batch: RawRead = { found: new Uint8Array(0), texts: [] };
   let at = 0;
   let text = 0;
   return () => {
     if (at >= batch.found.length) {
-      batch = native.read(READ_BATCH);
+      const part = stale.slice(from, (from += READ_BATCH));
+      batch = native.read(
+        part.map((d) => d.file),
+        Uint8Array.from(part, (d) => KIND_CODES.indexOf(d.kind)),
+      );
       at = 0;
       text = 0;
     }

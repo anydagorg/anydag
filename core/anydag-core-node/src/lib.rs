@@ -1,7 +1,7 @@
 //! `anydag-core` for Node, through napi-rs: what the local server's listing calls when the binding
 //! is there (`server/core.ts`). Every answer is columns — a byte per document for its kind, a
 //! double per number, one array of strings per kind of string — rather than an object per
-//! document: on 50,000 documents an object each was most of what crossing cost.
+//! document; the TypeScript builds the objects it always built.
 //!
 //! Synchronous on purpose: the listing runs on its own worker thread already (`server/listing.ts`),
 //! and `Vault.walk` asks on the server's thread for an answer it needs now.
@@ -24,6 +24,17 @@ fn kind_code(k: Kind) -> u8 {
 }
 
 const FOLDER: u8 = 255;
+
+/// `kind_code` read back; only whether a text is a quiz matters to a read.
+fn kind_of(code: u8) -> Kind {
+    match code {
+        0 => Kind::Board,
+        2 => Kind::Quiz,
+        3 => Kind::Table,
+        4 => Kind::File,
+        _ => Kind::Note,
+    }
+}
 
 /// What a document's `found` is, and what reading a stale text found, as one byte each
 /// (`server/core.ts`' `FOUND`).
@@ -167,10 +178,11 @@ impl JsLister {
         RawListing { walk: raw_walk(l.walked), found: found.into(), numbers: numbers.into() }
     }
 
-    /// The next `max` stale texts of the last listing, read.
+    /// Stale texts of the last listing, read in the order named: each one's file and kind code.
     #[napi]
-    pub fn read(&mut self, max: u32) -> RawRead {
-        let reads = self.inner.read(max as usize);
+    pub fn read(&mut self, files: Vec<String>, kinds: Uint8Array) -> RawRead {
+        let texts: Vec<(&str, Kind)> = files.iter().zip(kinds.iter()).map(|(f, k)| (f.as_str(), kind_of(*k))).collect();
+        let reads = self.inner.read(&texts);
         let found = reads.iter().map(read_code).collect::<Vec<_>>();
         let texts = reads
             .into_iter()

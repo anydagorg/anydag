@@ -52,7 +52,8 @@ export interface RawRead {
 
 export interface NativeLister {
   list(types: string[]): RawListing;
-  read(max: number): RawRead;
+  /** Stale texts of the last listing, read in the order named: each one's file and kind code. */
+  read(files: string[], kinds: Uint8Array): RawRead;
 }
 
 export interface Native {

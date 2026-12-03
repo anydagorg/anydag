@@ -6,9 +6,11 @@
 //! **The texts come in batches, asked for one after another** (`Lister::read`): a listing of 50,000
 //! texts handed over whole is 100 MB held at once, on both sides of the binding, where the
 //! TypeScript held one text at a time — and a V8 heap keeps the size it grew to (`limits.md`).
+//! The caller names each batch's files, so nothing here holds the list of them meanwhile.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -41,7 +43,7 @@ pub enum Found {
     File { size: f64, born: f64 },
     /// A text whose stamp has not moved since this lister last read it: what was read of it then stands.
     Kept { stamp: Stamp, born: f64 },
-    /// A text whose stamp moved, or that this lister never read: `Lister::read` reads it, in order.
+    /// A text whose stamp moved, or that this lister never read: the caller reads it with `Lister::read`.
     Stale { stamp: Stamp, born: f64 },
 }
 
@@ -66,66 +68,60 @@ pub struct Listing {
 
 /// The listing of one folder, keeping each text's stamp as of the last time it was read, so a
 /// second listing reads only what changed. One per vault.
+///
+/// The stamps are kept by a 64-bit hash of the path, not the path: the server holds every path
+/// already, and 50,000 of them again here were megabytes for nothing. Two paths that hash alike can
+/// only make a moved text look `Kept`, and the caller checks a `Kept` text's stamp against what it
+/// holds for that path, and reads it itself when they differ (`server/listing.ts`).
 #[derive(Debug)]
 pub struct Lister {
     root: String,
-    stamps: HashMap<String, Stamp>,
-    /// The last listing's `Stale` texts, in its order, and how many `read` has handed over.
-    pending: Vec<(String, Kind, Stamp)>,
-    next: usize,
+    stamps: HashMap<u64, Stamp>,
+}
+
+fn key(file: &str) -> u64 {
+    let mut h = DefaultHasher::new();
+    file.hash(&mut h);
+    h.finish()
 }
 
 impl Lister {
     pub fn new(root: impl Into<String>) -> Lister {
-        Lister { root: root.into(), stamps: HashMap::new(), pending: Vec::new(), next: 0 }
+        Lister { root: root.into(), stamps: HashMap::new() }
     }
 
     pub fn root(&self) -> &str {
         &self.root
     }
 
-    /// Every document and folder, and what each one's stat says. The `Stale` texts are read by
-    /// `read`, in the same order, before the next listing.
+    /// Every document and folder, and what each one's stat says. The caller reads the `Stale`
+    /// texts with `read` before the next listing: each is kept against its stamp from here, and
+    /// forgotten again if its read fails.
     pub fn list(&mut self, types: &HashSet<String>) -> Listing {
         let walked = walk(&self.root, types, "");
         let inside = Inside::new(&self.root);
         let stamps = &self.stamps;
         let root = self.root.as_str();
-        let found = parallel(&walked.docs, |d| stat_found(root, d, stamps.get(&d.file).copied(), &inside));
-        let mut kept = HashMap::new();
-        let mut pending = Vec::new();
+        let found = parallel(&walked.docs, |d| stat_found(root, d, stamps.get(&key(&d.file)).copied(), &inside));
+        let mut kept = HashMap::with_capacity(found.len());
         for (d, f) in walked.docs.iter().zip(&found) {
-            match f {
-                Found::Kept { stamp, .. } => {
-                    kept.insert(d.file.clone(), *stamp);
-                }
-                Found::Stale { stamp, .. } => pending.push((d.file.clone(), d.kind, *stamp)),
-                Found::Gone | Found::File { .. } => {}
+            if let Found::Kept { stamp, .. } | Found::Stale { stamp, .. } = f {
+                kept.insert(key(&d.file), *stamp);
             }
         }
         self.stamps = kept;
-        self.pending = pending;
-        self.next = 0;
         Listing { walked, found }
     }
 
-    /// The next `max` of the last listing's `Stale` texts, read side by side, in order; none once
-    /// every one has been handed over. A text read is kept against its stamp, so the next listing
-    /// says it is `Kept` while the stamp holds.
-    pub fn read(&mut self, max: usize) -> Vec<Read> {
-        let end = (self.next + max).min(self.pending.len());
-        let batch = &self.pending[self.next..end];
+    /// Texts the last listing found `Stale`, read side by side, in the order asked. A text that
+    /// cannot be read is forgotten, so the next listing finds it `Stale` again.
+    pub fn read(&mut self, texts: &[(&str, Kind)]) -> Vec<Read> {
         let root = self.root.as_str();
-        let reads = parallel(batch, |(file, kind, _)| read_text(&abs(root, file), *kind));
-        for ((file, _, stamp), r) in batch.iter().zip(&reads) {
-            if !matches!(r, Read::Unread) {
-                self.stamps.insert(file.clone(), *stamp);
+        let reads = parallel(texts, |(file, kind)| read_text(&abs(root, file), *kind));
+        for ((file, _), r) in texts.iter().zip(&reads) {
+            if matches!(r, Read::Unread) {
+                self.stamps.remove(&key(file));
             }
-        }
-        self.next = end;
-        if self.next == self.pending.len() {
-            self.pending = Vec::new();
-            self.next = 0;
         }
         reads
     }
