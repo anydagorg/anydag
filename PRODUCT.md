@@ -2,8 +2,8 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> **Status: agreed with the maintainer on 3 December 2026** (design refresh #652, depth 1), except
-> the one point under *Open decisions*. Everything here is taken from the repository (`README.md`,
+> **Status: agreed with the maintainer on 3 December 2026** (design refresh #652, depths 1 and 2).
+> Everything here is taken from the repository (`README.md`,
 > `site/index.html`, `docs/guide/`, `CLAUDE.md`, `DESIGN.md`) and from the running app. Nothing is
 > invented.
 
@@ -129,10 +129,8 @@ operation. A person's **Text size** (Small, Default, Large) scales the chrome an
 
 ## Open decisions
 
-1. **Whether the product's centre is the files or the day**: does a person open AnyDag to a place
-   in their folder, or to what is due and recent? This is the first question of the design
-   refresh's depth 2.
-
-Settled on 3 December 2026, and recorded in `docs/design-refresh/DECISIONS.md`: neither audience
-leads; and the desktop window (1440 px) and a laptop or half-screen window (1024 px) are designed in
-full, with the phone (390 px) as a check that the structure survives, not as a finished design.
+None. Settled on 3 December 2026 and recorded in `docs/design-refresh/DECISIONS.md`: neither
+audience leads; the desktop window (1440 px) and a laptop or half-screen window (1024 px) are
+designed in full, with the phone (390 px) as a check that the structure survives; and the product's
+centre is neither the files alone nor the day alone: the app opens where the person left off, and
+Home shows the day only when the vault has one.

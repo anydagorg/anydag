@@ -7,7 +7,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | Depth | Subject | State |
 |---|---|---|
 | 1 | Brief and audit | **Agreed** 3 December 2026 |
-| 2 | Information architecture | **Open**: presented 3 December 2026 |
+| 2 | Information architecture | **Agreed** 3 December 2026 |
 | 3 | The shell skeleton | not started |
 | 4 | Key screens in greyscale | not started |
 | 5 | Components, density and type | not started |
@@ -27,6 +27,8 @@ These come from the issue and the maintainer's brief, and hold at every depth.
 - **No app code changes** until the depths are agreed. Implementation is split into issues after
   depth 5.
 - **Real content.** Mockups use the dev vault's content, never placeholder text.
+- **`DESIGN.md` is held to the code** (`npm run check:design`), so it is extended by the
+  implementation issues as each decision is built, not by this log.
 
 ## Depth 1: brief and audit
 
@@ -101,16 +103,87 @@ Whether the product's centre is the files or the day: what a person opens AnyDag
 
 ## Depth 2: information architecture
 
-**Open.** Presented 3 December 2026 as [`02-ia/IA.md`](02-ia/IA.md) and
-[`02-ia/ia.html`](02-ia/ia.html). Nothing below is decided.
+**Agreed 3 December 2026.** Presented as [`02-ia/IA.md`](02-ia/IA.md) and
+[`02-ia/ia.html`](02-ia/ia.html). The maintainer chose the recommended option in all four decisions
+and raised no objection to the vocabulary, so it stands as proposed.
 
-Proposed as holding in every direction: four kinds of thing (places, files, tools, housekeeping);
-the rule that the window's things sit on the shell's edges and a file's inside the page's frame; and
-five ways to move with one job each.
+### 2.0 The vocabulary
 
-Asked, with the recommendation first:
+**Decided.** The app holds four kinds of thing, and each kind is drawn in its own form:
 
-1. **The centre**: Home and files; the folder; the day.
-2. **Finding and running**: one field with a deep end; one field; two doors.
-3. **Who owns a setting**: one door with documents out; a door for each owner; as now.
-4. **The Assistant**: a tool beside the page; a place; both, as now.
+| Kind | What is in it | How it is drawn |
+|---|---|---|
+| Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in the sidebar; opens in a tab |
+| Files | notes, tasks, projects, events, boards, quizzes, tables, attachments, folders | the tree; a tab holds one open |
+| Tools | find and run, New, the Assistant | a control, never a row in a list of places |
+| Housekeeping | the vault switcher, Settings, Trash, Send feedback, the lock, sync | behind the vault's menu and the sidebar's foot |
+
+The window's things (the vault, the places, find and run, the tabs, back and forward, the Assistant,
+Settings) sit on the shell's edges and never change when the file does. A file's things (title and
+folder, its own pages, view options, properties, tools, backlinks, export, rename, lock) sit inside
+the page's frame and go with it. There are five ways to move, each with one job: the sidebar, tabs,
+find and run, links, history.
+
+**Why.** F3: nine rows that look the same did three different things.
+
+### 2.1 The centre is Home and files
+
+**Decided.** The sidebar is two lists that look like two lists: five named places, then the files.
+The app opens where the person left off. Home is a page, with a row and a tab, whose sections
+(Continue, Start, Today, Practise) are each drawn only when the vault has something to put in them.
+A person can put a place away from the sidebar; find and run still reaches it.
+
+**Why.** It is the only direction that keeps depth 1's rule for having no lead audience: a vault of
+boards gets Continue and Start and no hole, and a learner's vault also gets the day. It answers F3
+and F6 together and keeps the tree, the tabs and the toggle.
+
+**Rejected.** *The folder* (the tree alone, the places as seven marks at its foot; Obsidian's and VS
+Code's model): the places become marks to learn, and what is due is never shown unless asked.
+*The day* (opens on Today; Things' and Linear's model): a vault with no tasks opens on an empty
+page, so the builder pays for what only the learner uses. Sorting the sidebar by kind of object was
+considered and not drawn, because it hides where a file lives.
+
+**Accepted cost.** Home is the hardest page to design well, and is seen on a new tab more than at
+launch. Its composition is depth 4.
+
+### 2.2 Finding and running is one field with a deep end
+
+**Decided.** One chord, working everywhere including while typing in a note, opens one field. It
+lists files and places, then commands, then the first passages found in the text. Its last row opens
+Search as a page in a tab, with every passage and filters by kind. `space O` keeps working on a
+board. Before anything is typed the field shows the recent files. The chords are depth 6.
+
+**Why.** F5: no command palette, and a search chord that cannot be pressed in a note. One door is
+one thing to learn; a page is where a long search can be read and walked.
+
+**Rejected.** *Two doors* (names and commands in one, text in another; Obsidian, VS Code): a choice
+before the first letter. *One field* with every passage in the popover (Linear, Things): a poor
+place to read forty passages, and the list is gone once one is opened.
+
+**Accepted cost.** Two surfaces to build, and Search becomes a place with no sidebar row.
+
+### 2.3 Settings is one door, and a document's properties leave it
+
+**Decided.** A preference is how the app behaves for this person on this computer; a property is a
+fact about a vault or a file. Settings keeps *You* (Appearance, AI, Calendar, Quizzes, Keyboard
+shortcuts), *This computer* (Providers, Privacy, About) and *This vault* (General, Files, Tags,
+Export, Sync, Agent access); the vault's menu opens the same door at *This vault*. A board's Layout
+leaves Settings and joins the board's other properties, with the file. Keyboard shortcuts exist once.
+
+**Why.** F8. The scope headings were found honest; the one owner that is not the app's is the document.
+
+**Rejected.** *A door for each owner* (Settings for the person and the computer, a second surface
+for the vault): a person looking for Sync has to know it is the vault's. *As now.*
+
+### 2.4 The Assistant is a tool beside the page
+
+**Decided.** One Assistant: a panel beside whatever is open, from one fixed control on the window's
+edge and from find and run. It can grow to fill the page, and past chats are inside it. It has no
+sidebar row. With AI turned off, none of it is drawn.
+
+**Why.** F3 for this row, and it gives depth 3 one right-edge tenant with one form instead of two.
+
+**Rejected.** *A place* (a sixth row and a page, no panel): leaving the file to ask about the file.
+*Both, as now.*
+
+**Accepted cost.** The full-page chat is one step further away than it is today.
