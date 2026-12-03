@@ -438,3 +438,15 @@ belongs to depth 6.
 
 **Rejected.** *Skeleton rows* (Linear, Notion, which wait on a network): a flicker on a local disk,
 and every list needs its own. *A spinner*: says nothing about what or how long.
+
+### 5.5 The split into implementation issues
+
+**Decided.** The agreed structure is built as 18 issues in four waves (the parts, the shell, places
+and finding, files and the remaining pages), as listed in [`SPLIT.md`](SPLIT.md), and all were filed
+on 3 December 2026 as #663 to #680 at `status: triage`. Each extends `DESIGN.md` in its own pull
+request and ships on today's colours. Motion (depth 6) and colour (depth 7) get their own issues
+when those depths are agreed.
+
+**Rejected.** *Finer* (about 28 issues): more to coordinate. *Coarser* (one per wave): pull requests
+too large to review and to land through the merge queue. *Filing later*, after depth 7: nothing in
+the structure waits on motion or colour.
