@@ -1,5 +1,5 @@
 {
-  "about": "Oddity: a table's frontmatter is not looked for behind a byte-order mark.",
+  "about": "Oddity: a table's frontmatter is not looked for behind a byte-order mark (#460).",
   "frontmatter": null,
   "description": "﻿---\ntitle: Marked\n---",
   "tabs": [

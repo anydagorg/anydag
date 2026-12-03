@@ -1,5 +1,5 @@
 {
-  "about": "Values a board reads are checked: a bad `dir`, `aspect`, `frame` or `layout` is an error, a bad `hue` or `as` a warning and dropped. The raw attribute stays in `attrs` either way.",
+  "about": "Values a board reads are checked: a bad `dir`, `aspect`, `frame` or `layout` is an error, a bad `hue` or `as` a warning and dropped. The raw attribute stays in `attrs` either way (#647).",
   "title": null,
   "pages": [
     {

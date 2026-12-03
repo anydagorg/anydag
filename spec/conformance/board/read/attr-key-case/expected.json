@@ -1,5 +1,5 @@
 {
-  "about": "Oddity: a key is a letter then lower-case letters, digits and `-`, so `fooBar=1` reads as the flag `foo` and the key `Bar`, with no diagnostic.",
+  "about": "Oddity: a key is a letter then lower-case letters, digits and `-`, so `fooBar=1` reads as the flag `foo` and the key `Bar`, with no diagnostic (#646).",
   "title": null,
   "pages": [
     {

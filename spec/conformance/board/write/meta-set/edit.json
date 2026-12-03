@@ -1,5 +1,5 @@
 {
-  "about": "Oddity: a frontmatter op writes the whole YAML block back in the library's form. Unknown keys are kept, but comments are lost and quoting and list style change.",
+  "about": "Oddity: a frontmatter op writes the whole YAML block back in the library's form. Unknown keys are kept, but comments are lost and quoting and list style change (#648).",
   "ops": [
     {
       "meta": {

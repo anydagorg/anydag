@@ -70,6 +70,21 @@
       "about": "indented, so not the top-level key",
       "text": "---\nmeta:\n  id: k3f9x2m1qa\n---\n",
       "expected": null
+    },
+    {
+      "about": "oddity: the id line is read as text, not YAML, so a comment after the id makes it another shape (#650)",
+      "text": "---\nid: k3f9x2m1qa # mine\n---\n",
+      "expected": false
+    },
+    {
+      "about": "trailing blanks are trimmed",
+      "text": "---\nid: k3f9x2m1qa   \n---\n",
+      "expected": "k3f9x2m1qa"
+    },
+    {
+      "about": "mismatched quotes are no id line at all",
+      "text": "---\nid: 'k3f9x2m1qa\"\n---\n",
+      "expected": null
     }
   ]
 }

@@ -1,5 +1,5 @@
 {
-  "about": "Oddity: a quiz's frontmatter is not looked for behind a byte-order mark, so the block becomes description.",
+  "about": "Oddity: a quiz's frontmatter is not looked for behind a byte-order mark, so the block becomes description (#460).",
   "frontmatter": null,
   "description": "﻿---\ntitle: Marked\n---",
   "shuffle": false,

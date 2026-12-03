@@ -1,5 +1,5 @@
 {
-  "about": "Malformed attribute lists: `#` with no id, an unterminated string, a key with no value, a character that starts nothing. Each is reported with its column in the attribute text.",
+  "about": "Malformed attribute lists: `#` with no id, an unterminated string, a key with no value, a character that starts nothing. Each is reported with its column in the attribute text (#642).",
   "title": null,
   "pages": [
     {

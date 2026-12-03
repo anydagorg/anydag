@@ -1,5 +1,5 @@
 {
-  "about": "An unclosed fence's body is everything after its opening line.",
+  "about": "An unclosed fence's body is everything after its opening line (#645).",
   "ops": [
     {
       "id": "b",

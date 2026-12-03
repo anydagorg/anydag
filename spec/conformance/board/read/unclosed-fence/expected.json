@@ -1,5 +1,5 @@
 {
-  "about": "An opening fence with no closing run is an item whose body runs to the end of the file, its last line break included. No diagnostic is raised (oddity).",
+  "about": "An opening fence with no closing run is an item whose body runs to the end of the file, its last line break included. No diagnostic is raised (oddity: #644, #645).",
   "title": null,
   "pages": [
     {

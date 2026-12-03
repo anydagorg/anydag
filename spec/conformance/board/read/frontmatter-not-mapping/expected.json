@@ -1,5 +1,5 @@
 {
-  "about": "Oddity: a board takes any `---` pair at the start as its frontmatter, mapping or not; a note would read this as body.",
+  "about": "Oddity: a board takes any `---` pair at the start as its frontmatter, mapping or not; a note would read this as body (#643).",
   "title": null,
   "pages": [
     {

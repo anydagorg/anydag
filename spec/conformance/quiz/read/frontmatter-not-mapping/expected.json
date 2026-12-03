@@ -1,5 +1,5 @@
 {
-  "about": "Oddity: a quiz takes any `---` pair at the start as frontmatter, unlike a note.",
+  "about": "Oddity: a quiz takes any `---` pair at the start as frontmatter, unlike a note (#643).",
   "frontmatter": "---\nJust a rule pair\n---\n",
   "description": "",
   "shuffle": false,
