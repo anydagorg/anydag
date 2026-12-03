@@ -9,6 +9,7 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`DECISIONS.md`](DECISIONS.md) | what was agreed at each depth, why, and what was rejected |
 | [`../../PRODUCT.md`](../../PRODUCT.md) | who the app is for, their jobs, what it is and is not |
 | [`01-audit/`](01-audit/) | depth 1: every surface as it ships, and what the skeleton gets wrong |
+| [`02-ia/`](02-ia/) | depth 2: the kinds of thing, what is the window's and what a file's, and the directions for the centre, finding, settings and the Assistant |
 
 Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.
 

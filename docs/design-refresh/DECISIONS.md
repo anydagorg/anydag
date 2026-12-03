@@ -7,7 +7,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | Depth | Subject | State |
 |---|---|---|
 | 1 | Brief and audit | **Agreed** 3 December 2026 |
-| 2 | Information architecture | not started |
+| 2 | Information architecture | **Open**: presented 3 December 2026 |
 | 3 | The shell skeleton | not started |
 | 4 | Key screens in greyscale | not started |
 | 5 | Components, density and type | not started |
@@ -98,3 +98,19 @@ again as much work at each depth.
 ### Left open for depth 2
 
 Whether the product's centre is the files or the day: what a person opens AnyDag to.
+
+## Depth 2: information architecture
+
+**Open.** Presented 3 December 2026 as [`02-ia/IA.md`](02-ia/IA.md) and
+[`02-ia/ia.html`](02-ia/ia.html). Nothing below is decided.
+
+Proposed as holding in every direction: four kinds of thing (places, files, tools, housekeeping);
+the rule that the window's things sit on the shell's edges and a file's inside the page's frame; and
+five ways to move with one job each.
+
+Asked, with the recommendation first:
+
+1. **The centre**: Home and files; the folder; the day.
+2. **Finding and running**: one field with a deep end; one field; two doors.
+3. **Who owns a setting**: one door with documents out; a door for each owner; as now.
+4. **The Assistant**: a tool beside the page; a place; both, as now.
