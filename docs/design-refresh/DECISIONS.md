@@ -11,7 +11,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 3 | The shell skeleton | **Agreed** 3 December 2026 |
 | 4 | Key screens in greyscale | **Agreed** 3 December 2026 |
 | 5 | Components, density and type | **Agreed** 3 December 2026 |
-| 6 | Motion and interaction detail | not started |
+| 6 | Motion and interaction detail | **Open**: presented 3 December 2026, awaiting a decision |
 | 7 | Colour, onto the three themes | not started |
 
 ## Standing rules
@@ -450,3 +450,12 @@ when those depths are agreed.
 **Rejected.** *Finer* (about 28 issues): more to coordinate. *Coarser* (one per wave): pull requests
 too large to review and to land through the merge queue. *Filing later*, after depth 7: nothing in
 the structure waits on motion or colour.
+
+## Depth 6: motion and interaction detail
+
+**Open.** Presented on 3 December 2026 in [`06-motion/`](06-motion/MOTION.md). Nothing here is
+decided. Three questions are asked: how much moves (recommended: *arrivals only*, on the two
+durations that exist), the chord that opens find and run (recommended: `Ctrl/⌘+K`, which makes a
+link when text is selected in a note), and how far the leader key reaches (recommended: *the
+board's, as now*). The timings, the shared keys, Escape's order, F6 and the small rules are proposed
+as drawn.
