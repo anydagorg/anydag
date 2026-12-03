@@ -36,6 +36,7 @@ import {
   KIND_CODES,
   type NativeLister,
   type RawListing,
+  type RawRead,
   type RawScan,
   type RawWalk,
 } from "./core";
@@ -254,7 +255,7 @@ export class Lister {
     if (c) {
       try {
         this.native ??= new c.Lister(this.root);
-        return this.listed(this.native.list([...types]));
+        return this.listed(this.native, this.native.list([...types]));
       } catch (e) {
         coreFailed(e);
       }
@@ -271,15 +272,18 @@ export class Lister {
     return { docs, folders, marks, found };
   }
 
-  /** The core's listing made this one: each text read again turned into its frontmatter here. */
-  private listed(raw: RawListing): Listing {
+  /**
+   * The core's listing made this one: each stale text, read in its batch, turned into its
+   * frontmatter here and dropped before the next batch crosses — as the TypeScript reads one at a time.
+   */
+  private listed(native: NativeLister, raw: RawListing): Listing {
     const { docs, folders, marks } = walkedOf(raw.walk);
     const kept = new Map<string, Front>();
-    const texts = { at: 0 };
+    const next = reader(native);
     let inside: ((abs: string) => boolean) | undefined;
     const found = docs.map((d, i) => {
       const had = this.fronts.get(d.file);
-      const f = foundOf(raw, i, d, had, texts) ?? readFound(this.root, d, had, (inside ??= insideOf(this.root)));
+      const f = foundOf(raw, i, d, had, next) ?? readFound(this.root, d, had, (inside ??= insideOf(this.root)));
       if (f.front) kept.set(d.file, f.front);
       return f;
     });
@@ -322,23 +326,43 @@ function scannedOf(raw: RawScan): Scanned {
   return { docs, folders, order, mark: raw.mark ?? null };
 }
 
+/** How many stale texts cross the binding at a time: enough to read side by side, few enough to hold. */
+const READ_BATCH = 256;
+
+/** The stale texts of a listing, one after another, as `{ code, text }`; a batch is asked for when the last runs out. */
+function reader(native: NativeLister): () => { code: number; text: string } {
+  let batch: RawRead = { found: new Uint8Array(0), texts: [] };
+  let at = 0;
+  let text = 0;
+  return () => {
+    if (at >= batch.found.length) {
+      batch = native.read(READ_BATCH);
+      at = 0;
+      text = 0;
+    }
+    const code = batch.found[at++]!;
+    return { code, text: code === FOUND.text ? batch.texts[text++]! : "" };
+  };
+}
+
 /**
  * What the core found of document `i`, as `readFound` would have said it — or `null` when the core
  * kept a text this lister holds no frontmatter for at that stamp, which `readFound` then reads.
  */
-function foundOf(raw: RawListing, i: number, d: Listed, had: Front | undefined, texts: { at: number }): Found | null {
+function foundOf(raw: RawListing, i: number, d: Listed, had: Front | undefined, next: ReturnType<typeof reader>): Found | null {
   const n = raw.numbers;
   const at = i * 4;
   const born = n[at + 3]!;
   const code = raw.found[i];
   if (code === FOUND.gone) return { front: null, size: null, born: null };
   if (code === FOUND.file) return { front: null, size: n[at + 1]!, born };
-  if (code === FOUND.unread) return { front: null, size: null, born };
-  const text = code === FOUND.text ? raw.texts[texts.at++]! : "";
   const stamp = `${n[at]}:${n[at + 1]}:${n[at + 2]}`;
+  // A stale text's read is taken whatever this lister holds, so the next one is the next text's.
+  const read = code === FOUND.stale ? next() : null;
   if (had?.stamp === stamp) return { front: had, size: null, born };
-  if (code === FOUND.kept) return null;
-  return { front: frontOf(d.kind as TextKind, text, stamp, n[at]), size: null, born };
+  if (!read) return null;
+  if (read.code === FOUND.unread) return { front: null, size: null, born };
+  return { front: frontOf(d.kind as TextKind, read.text, stamp, n[at]), size: null, born };
 }
 
 /**

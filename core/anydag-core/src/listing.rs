@@ -2,6 +2,10 @@
 //! its bytes (`Lister` in `server/listing.ts`). What a text's frontmatter *says* is not read here:
 //! the TypeScript parsers read it (`frontOf`), so that a field is the same field whichever side
 //! listed it. This hands them the text, and says when there is nothing for them to read.
+//!
+//! **The texts come in batches, asked for one after another** (`Lister::read`): a listing of 50,000
+//! texts handed over whole is 100 MB held at once, on both sides of the binding, where the
+//! TypeScript held one text at a time — and a V8 heap keeps the size it grew to (`limits.md`).
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -9,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use crate::names::Kind;
 use crate::stat::{self, Stat};
 use crate::walk::{Listed, Walked, abs, walk};
 
@@ -27,7 +32,7 @@ impl Stamp {
     }
 }
 
-/// What the listing found of one document (`readFound`).
+/// What the listing found of one document by its stat (`readFound` up to the read).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Found {
     /// Not there, not a regular file (a link), or leading out of the vault: nothing read.
@@ -36,13 +41,20 @@ pub enum Found {
     File { size: f64, born: f64 },
     /// A text whose stamp has not moved since this lister last read it: what was read of it then stands.
     Kept { stamp: Stamp, born: f64 },
-    /// A text read now, whole, as Node reads one as UTF-8 (a byte-order mark kept).
-    Text { stamp: Stamp, born: f64, text: String },
-    /// A text read now that opens with no frontmatter block, and is not a quiz: every reader of a
-    /// frontmatter answers for it what it answers for `""`, so its text need not cross.
-    Bare { stamp: Stamp, born: f64 },
-    /// A text that could not be read: its birth time only.
-    Unread { born: f64 },
+    /// A text whose stamp moved, or that this lister never read: `Lister::read` reads it, in order.
+    Stale { stamp: Stamp, born: f64 },
+}
+
+/// What reading a `Stale` text found.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Read {
+    /// The text, whole, as Node reads one as UTF-8: a byte it cannot read is U+FFFD, a byte-order mark kept.
+    Text(String),
+    /// A text that opens with no frontmatter block, and is not a quiz: every reader of a frontmatter
+    /// answers for it what it answers for `""`, so its text need not cross.
+    Bare,
+    /// A text that could not be read.
+    Unread,
 }
 
 /// A listing: the walk, and one `Found` per document in its order.
@@ -58,38 +70,70 @@ pub struct Listing {
 pub struct Lister {
     root: String,
     stamps: HashMap<String, Stamp>,
+    /// The last listing's `Stale` texts, in its order, and how many `read` has handed over.
+    pending: Vec<(String, Kind, Stamp)>,
+    next: usize,
 }
 
 impl Lister {
     pub fn new(root: impl Into<String>) -> Lister {
-        Lister { root: root.into(), stamps: HashMap::new() }
+        Lister { root: root.into(), stamps: HashMap::new(), pending: Vec::new(), next: 0 }
     }
 
     pub fn root(&self) -> &str {
         &self.root
     }
 
-    /// Every document and folder, and what was found of each document.
+    /// Every document and folder, and what each one's stat says. The `Stale` texts are read by
+    /// `read`, in the same order, before the next listing.
     pub fn list(&mut self, types: &HashSet<String>) -> Listing {
         let walked = walk(&self.root, types, "");
         let inside = Inside::new(&self.root);
         let stamps = &self.stamps;
         let root = self.root.as_str();
-        let found = parallel(&walked.docs, |d| read_found(root, d, stamps.get(&d.file).copied(), &inside));
+        let found = parallel(&walked.docs, |d| stat_found(root, d, stamps.get(&d.file).copied(), &inside));
         let mut kept = HashMap::new();
+        let mut pending = Vec::new();
         for (d, f) in walked.docs.iter().zip(&found) {
-            if let Found::Kept { stamp, .. } | Found::Text { stamp, .. } | Found::Bare { stamp, .. } = f {
-                kept.insert(d.file.clone(), *stamp);
+            match f {
+                Found::Kept { stamp, .. } => {
+                    kept.insert(d.file.clone(), *stamp);
+                }
+                Found::Stale { stamp, .. } => pending.push((d.file.clone(), d.kind, *stamp)),
+                Found::Gone | Found::File { .. } => {}
             }
         }
         self.stamps = kept;
+        self.pending = pending;
+        self.next = 0;
         Listing { walked, found }
+    }
+
+    /// The next `max` of the last listing's `Stale` texts, read side by side, in order; none once
+    /// every one has been handed over. A text read is kept against its stamp, so the next listing
+    /// says it is `Kept` while the stamp holds.
+    pub fn read(&mut self, max: usize) -> Vec<Read> {
+        let end = (self.next + max).min(self.pending.len());
+        let batch = &self.pending[self.next..end];
+        let root = self.root.as_str();
+        let reads = parallel(batch, |(file, kind, _)| read_text(&abs(root, file), *kind));
+        for ((file, _, stamp), r) in batch.iter().zip(&reads) {
+            if !matches!(r, Read::Unread) {
+                self.stamps.insert(file.clone(), *stamp);
+            }
+        }
+        self.next = end;
+        if self.next == self.pending.len() {
+            self.pending = Vec::new();
+            self.next = 0;
+        }
+        reads
     }
 }
 
-/// One document's stat and, for a text whose stamp moved, its bytes (`readFound`). A path that is a
-/// link, or that leads out of the vault, is not read: the walk never follows one, and neither does this.
-pub fn read_found(root: &str, d: &Listed, had: Option<Stamp>, inside: &Inside) -> Found {
+/// One document's stat (`readFound` up to its read). A path that is a link, or that leads out of
+/// the vault, is not read: the walk never follows one, and neither does this.
+pub fn stat_found(root: &str, d: &Listed, had: Option<Stamp>, inside: &Inside) -> Found {
     let at = abs(root, &d.file);
     let Ok(st) = stat::lstat(&at) else { return Found::Gone };
     if !st.is_file || !inside.holds(&at) {
@@ -100,18 +144,20 @@ pub fn read_found(root: &str, d: &Listed, had: Option<Stamp>, inside: &Inside) -
         return Found::File { size: st.size, born };
     }
     let stamp = Stamp::of(&st);
-    if had == Some(stamp) {
-        return Found::Kept { stamp, born };
-    }
-    let Ok(bytes) = fs::read(&at) else { return Found::Unread { born } };
+    if had == Some(stamp) { Found::Kept { stamp, born } } else { Found::Stale { stamp, born } }
+}
+
+/// One text's bytes, as `fs.readFileSync(abs, "utf8")` gives them.
+pub fn read_text(at: &Path, kind: Kind) -> Read {
+    let Ok(bytes) = fs::read(at) else { return Read::Unread };
     let text = match String::from_utf8(bytes) {
         Ok(t) => t,
         Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
     };
-    if d.kind != crate::names::Kind::Quiz && !crate::front::opens_with_block(&text) {
-        return Found::Bare { stamp, born };
+    if kind != Kind::Quiz && !crate::front::opens_with_block(&text) {
+        return Read::Bare;
     }
-    Found::Text { stamp, born, text }
+    Read::Text(text)
 }
 
 /// Whether a regular file is inside the root: its folder's real path is the root's or under it.

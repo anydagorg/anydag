@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 
-use anydag_core::{Entry, Found, Kind, Listed, Walked};
+use anydag_core::{Entry, Found, Kind, Listed, Read, Walked};
 use napi::bindgen_prelude::{Float64Array, Uint8Array};
 use napi_derive::napi;
 
@@ -25,15 +25,22 @@ fn kind_code(k: Kind) -> u8 {
 
 const FOLDER: u8 = 255;
 
-/// What a document's `found` is, as one byte (`server/core.ts`' `FOUND`).
+/// What a document's `found` is, and what reading a stale text found, as one byte each
+/// (`server/core.ts`' `FOUND`).
 fn found_code(f: &Found) -> u8 {
     match f {
         Found::Gone => 0,
         Found::File { .. } => 1,
         Found::Kept { .. } => 2,
-        Found::Text { .. } => 3,
-        Found::Bare { .. } => 4,
-        Found::Unread { .. } => 5,
+        Found::Stale { .. } => 3,
+    }
+}
+
+fn read_code(r: &Read) -> u8 {
+    match r {
+        Read::Text(_) => 4,
+        Read::Bare => 5,
+        Read::Unread => 6,
     }
 }
 
@@ -63,16 +70,21 @@ pub struct RawWalk {
     pub mark_times: Float64Array,
 }
 
-/// A listing: the walk, and per document what was found.
+/// A listing: the walk, and per document what its stat says.
 #[napi(object)]
 pub struct RawListing {
     pub walk: RawWalk,
     /// One byte per document, `found_code`.
     pub found: Uint8Array,
     /// Four doubles per document: mtime, size, inode and birth time (else mtime), in ms — zero
-    /// where its `found` says nothing was read.
+    /// where its `found` says there was no stat.
     pub numbers: Float64Array,
-    /// The text of every document found `Text`, in their order.
+}
+
+/// The next stale texts, read: one `read_code` each, and the text of each one read `Text`.
+#[napi(object)]
+pub struct RawRead {
+    pub found: Uint8Array,
     pub texts: Vec<String>,
 }
 
@@ -139,32 +151,35 @@ impl JsLister {
         JsLister { inner: anydag_core::Lister::new(root) }
     }
 
+    /// Every document and folder, and each one's stat; the stale texts are `read` next, in order.
     #[napi]
     pub fn list(&mut self, types: Vec<String>) -> RawListing {
         let l = self.inner.list(&types_of(types));
         let found = l.found.iter().map(found_code).collect::<Vec<_>>();
         let mut numbers = Vec::with_capacity(l.found.len() * 4);
-        let mut texts = Vec::new();
-        for f in l.found {
-            let (stamp, born) = match f {
-                Found::Gone => (None, 0.0),
-                Found::File { size, born } => {
-                    numbers.extend([0.0, size, 0.0, born]);
-                    continue;
-                }
-                Found::Kept { stamp, born } | Found::Bare { stamp, born } => (Some(stamp), born),
-                Found::Text { stamp, born, text } => {
-                    texts.push(text);
-                    (Some(stamp), born)
-                }
-                Found::Unread { born } => (None, born),
-            };
-            match stamp {
-                Some(s) => numbers.extend([s.mtime_ms, s.size, s.ino, born]),
-                None => numbers.extend([0.0, 0.0, 0.0, born]),
-            }
+        for f in &l.found {
+            numbers.extend(match *f {
+                Found::Gone => [0.0; 4],
+                Found::File { size, born } => [0.0, size, 0.0, born],
+                Found::Kept { stamp, born } | Found::Stale { stamp, born } => [stamp.mtime_ms, stamp.size, stamp.ino, born],
+            });
         }
-        RawListing { walk: raw_walk(l.walked), found: found.into(), numbers: numbers.into(), texts }
+        RawListing { walk: raw_walk(l.walked), found: found.into(), numbers: numbers.into() }
+    }
+
+    /// The next `max` stale texts of the last listing, read.
+    #[napi]
+    pub fn read(&mut self, max: u32) -> RawRead {
+        let reads = self.inner.read(max as usize);
+        let found = reads.iter().map(read_code).collect::<Vec<_>>();
+        let texts = reads
+            .into_iter()
+            .filter_map(|r| match r {
+                Read::Text(t) => Some(t),
+                Read::Bare | Read::Unread => None,
+            })
+            .collect();
+        RawRead { found: found.into(), texts }
     }
 }
 

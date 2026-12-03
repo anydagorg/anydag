@@ -38,16 +38,21 @@ export interface RawWalk {
 
 export interface RawListing {
   walk: RawWalk;
-  /** One `FOUND` code per document. */
+  /** One `FOUND` code per document: gone, file, kept or stale. */
   found: Uint8Array;
   /** Four per document: mtime, size, inode, birth time (else mtime), in ms. */
   numbers: Float64Array;
-  /** The text of every document found `TEXT`, in their order. */
+}
+
+/** The next stale texts read: one `FOUND` code each — text, bare or unread — and each text's text. */
+export interface RawRead {
+  found: Uint8Array;
   texts: string[];
 }
 
 export interface NativeLister {
   list(types: string[]): RawListing;
+  read(max: number): RawRead;
 }
 
 export interface Native {
@@ -61,8 +66,8 @@ export interface Native {
 export const KIND_CODES = ["board", "note", "quiz", "table", "file"] as const;
 export const FOLDER = 255;
 
-/** What was found of a document (`found_code` in the binding). */
-export const FOUND = { gone: 0, file: 1, kept: 2, text: 3, bare: 4, unread: 5 } as const;
+/** What a document's stat says, and what reading a stale text found (`found_code`, `read_code`). */
+export const FOUND = { gone: 0, file: 1, kept: 2, stale: 3, text: 4, bare: 5, unread: 6 } as const;
 
 /** The binding's file name for a platform, as `scripts/core.mjs` writes it. */
 export const coreBinary = (platform: string = process.platform, arch: string = process.arch): string =>

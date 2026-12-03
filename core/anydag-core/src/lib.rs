@@ -15,6 +15,6 @@ pub mod names;
 pub mod stat;
 pub mod walk;
 
-pub use listing::{Found, Lister, Listing, Stamp};
+pub use listing::{Found, Lister, Listing, Read, Stamp};
 pub use names::Kind;
 pub use walk::{Entry, Listed, Scanned, Walked, scan_dir, walk};
