@@ -11,7 +11,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 3 | The shell skeleton | **Agreed** 3 December 2026 |
 | 4 | Key screens in greyscale | **Agreed** 3 December 2026 |
 | 5 | Components, density and type | **Agreed** 3 December 2026 |
-| 6 | Motion and interaction detail | **Open**: presented 3 December 2026, awaiting a decision |
+| 6 | Motion and interaction detail | **Agreed** 3 December 2026 |
 | 7 | Colour, onto the three themes | not started |
 
 ## Standing rules
@@ -453,9 +453,60 @@ the structure waits on motion or colour.
 
 ## Depth 6: motion and interaction detail
 
-**Open.** Presented on 3 December 2026 in [`06-motion/`](06-motion/MOTION.md). Nothing here is
-decided. Three questions are asked: how much moves (recommended: *arrivals only*, on the two
-durations that exist), the chord that opens find and run (recommended: `Ctrl/⌘+K`, which makes a
-link when text is selected in a note), and how far the leader key reaches (recommended: *the
-board's, as now*). The timings, the shared keys, Escape's order, F6 and the small rules are proposed
-as drawn.
+Agreed on 3 December 2026. The drawing and the account are in [`06-motion/`](06-motion/MOTION.md).
+Nothing here adds a duration to the two `DESIGN.md` has.
+
+### 6.0 What is settled with no fork
+
+**Decided.** As drawn in `motion.html`, sections 4 to 7:
+
+| Part | The rule |
+|---|---|
+| Timings | Instant: changing tab, page or view, selecting, typing, a list after a sort. 120 ms (the fast token): a fill under the pointer, a tooltip or a menu appearing. 160 ms (the base token): the side panel, a drawer, a sheet, the dock's tray, a toast. One new constant, the beat before a loading line: 400 ms, the delay a tooltip already waits. Work in flight is the only thing that loops. |
+| The page under a panel | It does not animate its own width. The panel moves and the page is redrawn once at its new size. |
+| The keys every page shares | `Ctrl/⌘+K` find and run (6.2). `Ctrl/⌘+\` the sidebar, as now. `Ctrl/⌘+Shift+\` Details, new. `Ctrl/⌘+J` the Assistant, new. `Ctrl/⌘+,` Settings and the tab keys, as now. `F6` and `Shift+F6` the next region and the one before, new. |
+| Escape | Closes one thing at a time, innermost first: a menu, popover or tooltip; find and run or a dialog; the dock's tray; the side panel when it is a drawer; then what is selected. A docked side panel is not closed by Escape. |
+| F6 | Walks the regions in reading order: sidebar, window row, page header, page, side panel. The focus lands on the region's current thing. A closed region is skipped. |
+| Small rules | Nothing opens under the pointer but a tooltip. Shown on hover means shown on focus, and always drawn where there is no pointer. Details follows what is selected and never opens by itself. A thing leaves the way it came. The focus goes back to what opened the thing that closed. Reduced motion turns movement off, as now. |
+
+### 6.1 Arrivals move, and nothing else
+
+**Decided.** What comes from outside the page moves in: the side panel, a drawer, a sheet, the dock's
+tray, a menu, a toast. What the person did to their own content is instant.
+
+**Why.** It is the rule `DESIGN.md` already states (motion says something arrived or answered),
+applied to the new shell. The motion says where a thing came from, and nothing stands between a
+press and its result.
+
+**Rejected.** *Still* (Obsidian, VS Code): a panel or a toast that simply appears is easy to miss.
+*Everything eases* (Things, Craft): a quarter of a second between a press and the page, a third
+duration, and a choreography for every list.
+
+### 6.2 Find and run opens on Ctrl/⌘+K
+
+**Decided.** `Ctrl/⌘+K` opens find and run on every page. In a note with text selected it makes the
+selection a link, as now; with nothing selected it opens the field. `space O` keeps working on a
+board, and the sidebar's field shows the chord beside its name.
+
+**Why.** It is the one chord that works while writing, and Notion, Linear and Slack split it the
+same way, so the double meaning is one people already know.
+
+**Rejected.** `Ctrl/⌘+P` (VS Code's key for files, Obsidian's for commands): under `anydag serve`
+the page would have to take the browser's Print. *The leader only*: no chord at all in a note.
+
+**Accepted cost.** One chord with two meanings in a note, told apart by whether text is selected.
+
+### 6.3 The leader key stays the board's
+
+**Decided.** Space then a letter stays the board's vocabulary for making and arranging. Everything
+that is the app's has a chord with a modifier that works on every page, and find and run lists
+every command with its chord.
+
+**Why.** The new places are made of rows and buttons, where space already means *press this*: it
+ticks a task and presses the focused button. A keyboard and a screen reader expect that.
+
+**Rejected.** *Every page not typed in*: space would stop doing what it does on a row or a button,
+and it still could not work in a note. *Retire it*: a learnt vocabulary and the overlay that
+teaches it thrown away, and about fifteen chords needing modifiers the browser does not use.
+
+**Accepted cost.** Two vocabularies, with a clear line between them.
