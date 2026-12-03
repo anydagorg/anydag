@@ -113,9 +113,40 @@ are read, parsed and their links resolved again (`search.md`, `server.md`).
 | … warm since #280 | 3–4 ms | 12–37 ms | 24–63 ms |
 | `/__board/index` cold · warm | 1.4 s · 57 ms | 11.0 s · 540 ms | 53.0 s · 2.9 s |
 | … warm since #280 · after 200 external writes | 2–3 ms · 0.3–0.8 s | 14–16 ms · 0.33–0.35 s | 36–82 ms · 0.48–0.59 s |
+| … cold since #657, before → after (another machine, below) | too small to farm | 16.5 s → 6.5 s | 97.4 s → 29.2 s |
 | `/__board/search` cold · warm | 2.3 s · 53 ms | 22.6 s · 513 ms | 113 s · 2.8 s |
 | a note opened in the page, to `data-dag-ready` | 0.7 s | 1.1 s | 3.4 s |
 | the search card's first match · next query | 0.8 s · 18 ms | 4.2 s · 111 ms | 20.0 s · 221 ms |
+
+### A cold read over several processes (#657)
+
+A cold `/__board/index` is parsing, nine tenths of it, and it ran on one core: the grammar's worker
+now hands the texts to helper processes and keeps the rest — reading, hashing, `parse.sqlite`, the
+answer's order — itself (`search.md`). Measured on 2026-12-03 with a probe that starts the built
+server on a fresh home (the vault listed into it beforehand, so every id is the same), asks
+`/__board/list`, then times `/__board/index` with `/api/health` asked beside it and the RSS of the
+server and every process under it read from `/proc` every 250 ms; an Intel i7-6700, **4 cores and 8
+threads**, on the bench's generated vaults on tmpfs. Before is the build without the helpers.
+
+| | 10k files (3 runs each) | 50k files (1 run each) |
+|---|---|---|
+| cold `/index`, before | 16.4 · 16.5 s | 97.4 s |
+| … 4 helpers (the default here) | 6.4 · 6.5 · 6.7 s | 29.2 s |
+| … 6 helpers | 5.8–7.2 s | 26.1 s |
+| slowest `/api/health` while it ran, before · 4 helpers | 14–24 · 36–52 ms | 57 · 54 ms |
+| the server and its children at the most while it ran, before · 4 · 6 helpers | 0.48–0.51 · 1.18–1.21 · 1.52 GB | 0.71 · 1.53 · 1.92 GB |
+| the server alone 20 s after, before · 4 helpers | 183 · 176–181 MB | 357 · 360 MB (8 s after) |
+| cold `/corpus`, before · 4 helpers | 34.3 · 16.0 s | — |
+
+**Why four, and not one fewer than the cores.** Four cores with two threads each run two helpers on
+a core at about 60% each, and the turbo comes down as more cores wake: the four helpers spent 30 s of
+CPU on what one process parses in 17.5, and six bought 10% more speed for 400 MB more at 50k. Each
+helper is about 200 MB while it parses — its own heap, the grammar's garbage — so the cap is the
+memory bound: `vault.<n>.index.cold.rss` reports it, and every helper has ended by the time the
+answer is out. The worker is idle two thirds of the time while helpers parse, so more cores than four
+would still pay; `ANYDAG_GRAMMAR_WORKERS` sets the number. The answers are the same bytes:
+`/index`, `/corpus` and a search, compared with one process and with four on 10k files, and `/index`
+on 50k.
 
 ### Editing (#527)
 
