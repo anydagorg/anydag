@@ -10,7 +10,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 2 | Information architecture | **Agreed** 3 December 2026 |
 | 3 | The shell skeleton | **Agreed** 3 December 2026 |
 | 4 | Key screens in greyscale | **Agreed** 3 December 2026 |
-| 5 | Components, density and type | **Open**: presented 3 December 2026, awaiting a decision |
+| 5 | Components, density and type | **Agreed** 3 December 2026 |
 | 6 | Motion and interaction detail | not started |
 | 7 | Colour, onto the three themes | not started |
 
@@ -361,9 +361,80 @@ tone, and steps for places a person may never want.
 
 ## Depth 5: components, density and type
 
-**Open.** Presented on 3 December 2026 in [`05-components/`](05-components/COMPONENTS.md). Nothing
-here is decided. Four questions are asked: how tall a row is (recommended: *Regular*, a 36 px list
-row and a 30 px sidebar row at 13 px), how the type's steps are told apart (recommended: *weight and
-tone*), the form of a file's property line (recommended: *quiet words*), and what loading looks like
-(recommended: *quiet, then a line*). A row's states, the controls, how a header folds, empty and
-failed pages, and Settings as a dialog are proposed as drawn.
+Agreed on 3 December 2026. The drawings and the account are in
+[`05-components/`](05-components/COMPONENTS.md). Every size is one `DESIGN.md` already has, except
+the row, which 5.1 adds.
+
+### 5.0 What is settled with no fork
+
+**Decided.** As drawn in `components.html`, sections 5 to 11:
+
+| Part | The rule |
+|---|---|
+| A row's states | Each has its own means, so two can show together and none is told by hue. Under the pointer: the lightest fill. Current: a darker fill and the heavy weight. Selected as one of several: a fill, an outline and a tick. Focus: the one ring, inside the row. Needs you: said in words, and heavy. Done: the mark filled and the name quiet, with no line through it. Refused: dimmed, with the reason in words. Depth 7 adds a hue to each and replaces none. |
+| Controls | The existing set. One primary on a surface, the one filled shape. Busy holds its width and says what it is doing. Danger is told by its words and a question before it acts. A switch is an outline when off, filled when on, and its knob moves. A field with focus has a heavier border; a refused one says why under it. |
+| The two rows | 40 px each. A header never wraps. It gives things up in order: the main action shortens to its verb, the page's other view controls move into Display, a file's folder drops from its path. Under 720 px the tabs fold into the title, the views take a row of their own, and the rest is in More. |
+| The foot | A document's pages as plain words, 32 px. A document with one page draws no foot. |
+| Details | The selected thing first, then the file. A property is one 32 px line, its name quiet on the left and its value on the right. |
+| Over the page | A menu's rows are sidebar rows. Find and run divides files, commands and passages with labels. A toast is one line and its actions, and a failure leads with what did not happen. |
+| Empty, failed, refused | One form: a heading that says the state, one sentence, at most two actions, at the top of the reading column where content would begin. No picture and no centred card. A failed file is a page that keeps its tab, not a dialog. |
+| Settings as a dialog | Its sizes stay as they ship: 900 by 680, the window less 24 px a side when narrower, the whole window under 720 px. New: work that outlasts a few seconds (a first upload, a download into the vault) lets go of the dialog. It carries on when Settings closes, the sidebar's sync status shows it, and a toast says when it ends or fails. A moment of work holds the dialog as now. |
+| The other pages | Quizzes, a quiz, a practice run, a table, a project, an event, an attachment, the Trash and the Assistant as a page are made of these parts and are drawn in full when their issue is built. |
+
+### 5.1 Density is Regular, and a row becomes a size
+
+**Decided.** Two row sizes join the `ui.*` tokens: a list row of 36 px (a task, a result, a file on
+Home, a line in the Trash) and a sidebar and menu row of 30 px, both at 13 px text. The Text size
+setting stays the only scale and scales the rows with the text. Under 720 px rows and controls are
+44 px with 15 px text, as now. There is no density setting.
+
+**Why.** No row size exists today, so each list sets its own (a task is 39 px). One size serves both
+audiences: 17 tasks and 21 files in 640 px, at the text size the chrome already reads at.
+
+**Rejected.** *Compact* (30 and 26 px at 12 px; Obsidian, VS Code): four more tasks in view, with
+text under today's size and a 26 px pointer target. *Roomy* (44 and 34 px at 14 px; Things, Craft):
+a third fewer rows than Compact on a laptop. *A density setting*: nine combinations with the three
+text sizes.
+
+### 5.2 Type is told apart by weight and tone
+
+**Decided.** Four voices with one job each, from the existing steps. A title once per page: 20 px,
+and 26 px for a file's own title. A section's label: 11 px, heavy, quiet, with 12 px of space above
+it. A row: 13 px. A fact beside it: 12 px, quiet. Heavy weight inside a list means one thing only:
+current, or needs you. No capitals.
+
+**Why.** It answers F9: the sidebar's sections separate by a quiet label and space rather than by
+lines, and the most rows stay in view.
+
+**Rejected.** *Size steps* (a 26 px title on every page, 14 px headings and rows; Things, Craft):
+about 60 px of every page before the first row, a place says its name twice, and the sidebar gains
+nothing because its rows cannot grow.
+
+**Accepted cost.** It needs discipline: nothing else in a list may be heavy.
+
+### 5.3 The property line is quiet words
+
+**Decided.** The line under a file's title (4.2) is words at 12 px with a dot between them and the
+status mark in front. Each is a control: it takes a fill under the pointer, shows the focus ring,
+and opens its menu on a press. A property that needs you is heavy. It is one line in the reading
+column and wraps like a sentence where there is less room.
+
+**Why.** It reads as a sentence about the file, costs one line, and leaves the pill to mean a tag.
+
+**Rejected.** *Chips* (Linear): five outlines between the title and the text, and a status looks
+like a tag. *Label and value* (Notion, Obsidian): five lines before the text, repeating Details.
+
+**Accepted cost.** It says less clearly that it can be pressed, so the fill under the pointer and
+the focus ring carry that.
+
+### 5.4 Loading is quiet, then a line
+
+**Decided.** A page's frame is drawn at once and its body stays blank for a beat. If the wait goes
+on, one quiet line says what is being read. Work with a length shows a count and a bar where it was
+asked for. A working control says so in its own words and holds its width. How long a beat is
+belongs to depth 6.
+
+**Why.** The files are on this computer, so most things arrive before a placeholder could be read.
+
+**Rejected.** *Skeleton rows* (Linear, Notion, which wait on a network): a flicker on a local disk,
+and every list needs its own. *A spinner*: says nothing about what or how long.
