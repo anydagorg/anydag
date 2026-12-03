@@ -63,6 +63,7 @@ jobs:
               - "desktop/**"
               - "server/**"
               - "cli/**"
+              - "core/**"
               - "src/**"
               - "api/**"
               - "plugins/**"
