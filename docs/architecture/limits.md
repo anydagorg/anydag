@@ -231,6 +231,16 @@ sidebar fills in when it arrives. In a browser on `anydag serve` the first page 
 included, is 0.54 s (`board.empty.first`), and the server is listening 165 ms after it is spawned at
 every vault size.
 
+Most of that cold listing was YAML, and most of the YAML was the same block parsed again: `frontOf`
+(`server/listing.ts`) asked the id, the title, the task, the project, the event and the tags in turn,
+and each found the frontmatter and parsed it itself — five parses of every note. Since #655 the block
+is found and parsed once (`readFront` in `src/note/front.ts`, the same parse that decides whether it
+is a frontmatter at all) and each reader is handed it; `indexTexts` does the same for `/__board/index`.
+Measured in-process (`new Lister(root).list(…)` on the generated vaults, three runs alternated with the
+commit before): 10k files 1.22–1.25 s → 0.57–0.59 s, 50k files 5.5–6.1 s → 2.26–2.32 s, peak RSS
+205 MB → 197 MB; `frontOf` alone over the 10k vault's 9,898 texts 0.86–1.04 s → 0.18–0.29 s. What is
+left of the 50k listing is that one parse (about 1.3 s), the reads (0.5 s) and the stats (0.25 s).
+
 A document with no `id:` opened by name on an app home that has never listed the vault — a first
 launch, a deep link into an imported vault — had its id found by a walk on the server's thread: on
 50k files `/__board/get` of such a note took 5.3 s and `/api/health` waited as long. Since #286 it is
