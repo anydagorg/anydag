@@ -32,8 +32,10 @@ failed on both.
 Nineteen things are load-bearing:
 
 - **The server is a child run by Electron's own binary as Node** (`ELECTRON_RUN_AS_NODE=1`), so the
-  app ships one runtime. Its bundle and its one native module, `@parcel/watcher`, are unpacked from
-  the asar: a child cannot `dlopen` out of one. The child's death ends the app, and the app's quit
+  app ships one runtime. Its bundle and its native modules — `@parcel/watcher`, and the Rust core's
+  binding beside the bundle in `server/dist/` (`core.md`) — are unpacked from the asar: a child
+  cannot `dlopen` out of one. `desktop-build.yml` builds that binding with `--require` on Linux and
+  macOS (both architectures on macOS); Windows lists in TypeScript until its stamps are held to Node's. The child's death ends the app, and the app's quit
   stops the child first — **by closing the IPC channel it was spawned with**, which the server
   answers with its own `quit` (`server/main.ts`). Windows has no SIGTERM: `kill()` there is
   TerminateProcess, which left `server.json` behind. A channel that closes because the app died

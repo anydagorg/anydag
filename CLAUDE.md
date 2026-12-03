@@ -49,6 +49,9 @@ the app's home).
 - `npm run e2e:smoke` / `npm run e2e:docker` — the Playwright suite's smoke tier / all of it, in the
   pinned Playwright Docker image, screenshots compared. `npm run e2e:local` is the host browser and
   compares none (see *Gate* below).
+- `npm run core:build` — build the Rust core's binding (`core/`) when `cargo` is there, and say the TypeScript runs when
+  it is not; `npm run core:check` is its `fmt`, `clippy` and `test`. `ANYDAG_CORE=on|off` (unset: on when the binding is
+  beside the bundle) — see [`core.md`](docs/architecture/core.md).
 - `npm run parity` — redraw `docs/PARITY.md` after touching `docs/parity.json`.
 - `npm run openapi` — regenerate `docs/api/*.openapi.json` and their references after changing a route
   of the api server or the local server (`check:openapi` fails until you do; *The OpenAPI document* in
@@ -86,6 +89,7 @@ the app's home).
 | `cli/` | `anydag`: arguments, finding the server, commands as op lists | the disk: every read and write is a route |
 | `server/` | the local server: token and `Host` gate, vault store, home and SQLite index, routes, MCP tools, `chat/`, `sync/` | React, the DOM |
 | `desktop/` | the Electron shell: server child, `anydag://`, windows, dialogs, updates | the vault's format |
+| `core/` | the Rust core: `anydag-core` (the vault's walk and listing today, the index, search and sync later) and its napi binding | Node and a JavaScript value (the binding's), what a frontmatter says, the index, ids, the wire |
 | `api/` | the api server: the self-hostable sync server and the wire/crypto protocol shared with the client, plus logs and the feedback relay; `api/openapi/`, the OpenAPI builder every spec shares | a path, a byte of plaintext |
 
 
@@ -132,6 +136,8 @@ One line each; the full account with the defect that found it is in
   a host, filled by streams nobody let go of, froze every request (`desktop/forward.ts`, #123).
 - **A process keeps the memory its V8 heap grew into**, even collected, even a worker thread's after
   it ends: work whose memory must come back runs in a process that exits (the grammar's worker, #279).
+- **The Rust core's listing must equal the TypeScript's to the byte** ([`core.md`](docs/architecture/core.md)): strings
+  compare as UTF-16, a stat is libuv's doubles, and what a frontmatter says is read in TypeScript either way.
 - **The token and the `Host` are the whole security model** — both checked on every API request; a
   browser on `anydag serve` gets the cookie bound to a per-launch secret path (`/s/<secret>/`, #339),
   never on `/`, since a cookie reaches every port; a script that `fetch`es the server needs
@@ -169,6 +175,7 @@ One line each; the full account with the defect that found it is in
 | prompt cards, rewriting a diagram with a model | [`prompt-cards.md`](docs/architecture/prompt-cards.md) |
 | the `anydag` CLI, the MCP server, `docs/parity.json` | [`cli.md`](docs/architecture/cli.md) |
 | the local server, vaults, the token gate | [`server.md`](docs/architecture/server.md) |
+| the Rust core (`core/`), its binding, `ANYDAG_CORE`, the listing in Rust | [`core.md`](docs/architecture/core.md) |
 | the Electron shell, packaging, signing | [`desktop.md`](docs/architecture/desktop.md) |
 | the api server, its features, config and deployment, its OpenAPI document | [`api.md`](docs/architecture/api.md), [`sync.md`](docs/architecture/sync.md) (the client half) |
 | sync (client) | [`sync.md`](docs/architecture/sync.md) |
