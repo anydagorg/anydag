@@ -10,7 +10,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 2 | Information architecture | **Agreed** 3 December 2026 |
 | 3 | The shell skeleton | **Agreed** 3 December 2026 |
 | 4 | Key screens in greyscale | **Agreed** 3 December 2026 |
-| 5 | Components, density and type | not started |
+| 5 | Components, density and type | **Open**: presented 3 December 2026, awaiting a decision |
 | 6 | Motion and interaction detail | not started |
 | 7 | Colour, onto the three themes | not started |
 
@@ -358,3 +358,12 @@ that the app writes nothing the person did not ask for.
 **Rejected.** *Example files* (Notion's Getting started): the app would write files the person did
 not make into a folder that is theirs. *A checklist*: state to keep outside the vault, a tour's
 tone, and steps for places a person may never want.
+
+## Depth 5: components, density and type
+
+**Open.** Presented on 3 December 2026 in [`05-components/`](05-components/COMPONENTS.md). Nothing
+here is decided. Four questions are asked: how tall a row is (recommended: *Regular*, a 36 px list
+row and a 30 px sidebar row at 13 px), how the type's steps are told apart (recommended: *weight and
+tone*), the form of a file's property line (recommended: *quiet words*), and what loading looks like
+(recommended: *quiet, then a line*). A row's states, the controls, how a header folds, empty and
+failed pages, and Settings as a dialog are proposed as drawn.
