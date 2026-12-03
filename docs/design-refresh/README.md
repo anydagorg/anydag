@@ -14,6 +14,7 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`04-screens/`](04-screens/) | depth 4: the key screens inside the skeleton at 1440, 1024 and 390 px, and the forks for Home, a file's properties, Settings and the empty vault |
 | [`05-components/`](05-components/) | depth 5: the components at their real size, a row's states, empty and failed pages, Settings as a dialog, and the forks for density, type, the property line and loading |
 | [`06-motion/`](06-motion/) | depth 6: what moves and for how long (three stages that play), the chord for find and run, the leader key's reach, Escape, F6 and the shared keys |
+| [`07-colour/`](07-colour/) | depth 7: the agreed structure in Paper, Paper Dark and Neutral, how much the accent does, the map from grey to role, and the two open colour questions from `DESIGN.md` |
 | [`SPLIT.md`](SPLIT.md) | the split into implementation issues (#663 to #680), agreed after depth 5 |
 
 Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.

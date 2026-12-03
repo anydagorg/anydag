@@ -12,7 +12,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 4 | Key screens in greyscale | **Agreed** 3 December 2026 |
 | 5 | Components, density and type | **Agreed** 3 December 2026 |
 | 6 | Motion and interaction detail | **Agreed** 3 December 2026 |
-| 7 | Colour, onto the three themes | not started |
+| 7 | Colour, onto the three themes | **Open**: presented 3 December 2026, awaiting a decision |
 
 ## Standing rules
 
@@ -510,3 +510,11 @@ and it still could not work in a note. *Retire it*: a learnt vocabulary and the 
 teaches it thrown away, and about fifteen chords needing modifiers the browser does not use.
 
 **Accepted cost.** Two vocabularies, with a clear line between them.
+
+## Depth 7: colour, onto the three themes
+
+**Open.** Presented on 3 December 2026 in [`07-colour/`](07-colour/COLOUR.md). Nothing here is
+decided. Three questions are asked: how much colour (recommended: *the accent means act*, with
+where you are told by grey and weight), Paper's accent on its deepest strip (recommended: move it
+a step, from `#2A63E0` to `#235EDF`), and the dialog's scrim (recommended: its own role at today's
+values). The map from each grey to an existing role is proposed as drawn.
