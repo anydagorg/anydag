@@ -234,7 +234,10 @@ describe.skipIf(!built && !required)("the core's listing against the TypeScript'
 });
 
 describe.skipIf(!built && !required)("the core on the listing's worker", () => {
-  let env: Env;
+  /* A folder, not `makeEnv`'s vault: a vault watched from the start (`ANYDAG_TEST_WATCH`) lists on
+     the worker, and switching the worker under a listing in flight leaves it waiting for good. */
+  let root: string;
+  let elsewhere: string;
   let dir: string;
   beforeAll(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-core-worker-"));
@@ -254,14 +257,14 @@ describe.skipIf(!built && !required)("the core on the listing's worker", () => {
     fs.copyFileSync(BINARY, path.join(dir, coreBinary()));
   });
   beforeEach(() => {
-    env = makeEnv({ types: [...TYPES] });
-    fill(env.root, env.homeDir);
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-core-vault-"));
+    elsewhere = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-core-elsewhere-"));
+    fill(root, elsewhere);
   });
-  afterEach(async () => {
+  afterEach(() => {
     useListWorker(undefined);
     useCore(undefined);
-    await env.cleanup();
-    sweepTemps();
+    for (const p of [root, elsewhere]) fs.rmSync(p, { recursive: true, force: true });
   });
   afterAll(() => {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -271,7 +274,7 @@ describe.skipIf(!built && !required)("the core on the listing's worker", () => {
     const code = `const { parentPort, workerData } = require("node:worker_threads");
       const c = require(workerData.binary);
       parentPort.postMessage(c.walk(workerData.root, ["pdf"], "").files.length);`;
-    const w = new Worker(code, { eval: true, workerData: { binary: BINARY, root: env.root } });
+    const w = new Worker(code, { eval: true, workerData: { binary: BINARY, root: root } });
     const n = await new Promise((ok, no) => {
       w.once("message", ok);
       w.once("error", no);
@@ -282,10 +285,10 @@ describe.skipIf(!built && !required)("the core on the listing's worker", () => {
 
   it("answers on the worker what the TypeScript answers inline", async () => {
     useListWorker(path.join(dir, "list-worker.mjs"));
-    const onWorker = await listVault(new Lister(env.root), TYPES);
+    const onWorker = await listVault(new Lister(root), TYPES);
     useListWorker(null);
     useCore(null);
-    same({ ts: new Lister(env.root).list(TYPES), rust: onWorker });
+    same({ ts: new Lister(root).list(TYPES), rust: onWorker });
   });
 });
 
