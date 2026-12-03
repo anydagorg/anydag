@@ -2,10 +2,10 @@
 
 <!-- impeccable:product-schema 1 -->
 
-> **Status: draft for the design refresh (#652, depth 1), awaiting the maintainer's confirmation.**
-> Everything here is taken from the repository (`README.md`, `site/index.html`, `docs/guide/`,
-> `CLAUDE.md`, `DESIGN.md`) and from the running app. Nothing is invented. What the repository does
-> not settle is listed under *Open decisions* at the foot, and is not to be read as decided.
+> **Status: agreed with the maintainer on 3 December 2026** (design refresh #652, depth 1), except
+> the one point under *Open decisions*. Everything here is taken from the repository (`README.md`,
+> `site/index.html`, `docs/guide/`, `CLAUDE.md`, `DESIGN.md`) and from the running app. Nothing is
+> invented.
 
 ## Platform
 
@@ -21,10 +21,14 @@ operating system's. A hosted web app and phones are planned surfaces, not shippe
 add up to something (`README.md`). They work alone, on their own computer, in long sittings: reading,
 writing, mapping a subject out, testing themselves, planning the week.
 
-**A second audience shares the same vault: the person's own AI agent.** Everything the page can do,
-an agent can do through the MCP server, and a board is as often written by an agent as by a pointer
-(`CLAUDE.md`, `docs/parity.json`). People who work this way are often developers, and the fourteen
-diagram types lean technical (ERD, sequence, C4, state, git graph).
+**A second audience shares the same vault: the builder working with an AI agent.** Everything the
+page can do, an agent can do through the MCP server, and a board is as often written by an agent as
+by a pointer (`CLAUDE.md`, `docs/parity.json`). People who work this way are often developers, and
+the fourteen diagram types lean technical (ERD, sequence, C4, state, git graph).
+
+**Neither leads.** The learner and the builder carry equal weight (decided 3 December 2026). A
+structure that serves one by taking something from the other is not accepted; what only one of them
+uses must cost the other nothing to ignore.
 
 **Their jobs**, in the words the product already uses:
 
@@ -125,11 +129,10 @@ operation. A person's **Text size** (Small, Default, Large) scales the chrome an
 
 ## Open decisions
 
-These are for the maintainer. Until they are answered, later depths treat them as open.
+1. **Whether the product's centre is the files or the day**: does a person open AnyDag to a place
+   in their folder, or to what is due and recent? This is the first question of the design
+   refresh's depth 2.
 
-1. **Which user leads when the two audiences pull apart**: the learner (the public face: study
-   notes, mind maps, quizzes) or the builder working with an agent (technical diagrams, MCP)?
-2. **What is in scope beyond the desktop window**: the issue names a web app and phones as coming.
-   Are they designed for now (every screen at narrow width) or only not ruled out?
-3. **Whether the product's centre is the files or the day**: does a person open AnyDag to a place
-   in their folder, or to what is due and recent? (This becomes depth 2's first question.)
+Settled on 3 December 2026, and recorded in `docs/design-refresh/DECISIONS.md`: neither audience
+leads; and the desktop window (1440 px) and a laptop or half-screen window (1024 px) are designed in
+full, with the phone (390 px) as a check that the structure survives, not as a finished design.
