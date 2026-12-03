@@ -9,7 +9,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 1 | Brief and audit | **Agreed** 3 December 2026 |
 | 2 | Information architecture | **Agreed** 3 December 2026 |
 | 3 | The shell skeleton | **Agreed** 3 December 2026 |
-| 4 | Key screens in greyscale | **Open**: presented 3 December 2026 |
+| 4 | Key screens in greyscale | **Agreed** 3 December 2026 |
 | 5 | Components, density and type | not started |
 | 6 | Motion and interaction detail | not started |
 | 7 | Colour, onto the three themes | not started |
@@ -279,17 +279,82 @@ unlabelled marks depth 2 turned down.
 
 ## Depth 4: the key screens
 
-**Open.** Presented 3 December 2026 as [`04-screens/SCREENS.md`](04-screens/SCREENS.md) and
-[`04-screens/screens.html`](04-screens/screens.html). Nothing below is decided.
+**Agreed 3 December 2026.** Presented as [`04-screens/SCREENS.md`](04-screens/SCREENS.md) and
+[`04-screens/screens.html`](04-screens/screens.html). The maintainer chose the recommended option in
+three decisions and the other option in one (Settings), and raised no objection to the screens drawn
+with no fork, so they stand as drawn.
 
-Proposed with no fork, as the skeleton applied: the board, the note, Tasks, the Calendar, the Graph,
-Search and the first-run screen; and four rules every screen shares (one reading column, one list
-row, state without hue, a page says what it is).
+### 4.0 The screens with no fork, and four rules they share
 
-Asked, with the recommendation first:
+**Decided.** The board, a note, Tasks, the Calendar, the Graph, Search and the first-run screen are
+the agreed skeleton applied, as drawn. In particular: the Graph's floating panel becomes *Display*,
+a popover from the header, and its floating search the header's field; the logs question is a line
+at the foot of the first-run screen, not a dialog over it; Tasks' three rows of chrome are the one
+header; the Calendar has one header. Every screen keeps four rules:
 
-1. **Home**: one column; two columns; find first.
-2. **Where a file's properties show**: a line under the title; Details opening by itself; chips in
-   the header.
-3. **Settings**: a page in a tab; a dialog, as now.
-4. **The empty vault**: Home with Start grown; example files; a checklist.
+| Rule | What it means |
+|---|---|
+| One reading column | text pages share one column, 650 px wide, centred, the same at every width |
+| One list row | a mark, a name, quiet facts at the right; a group heading is a filled band with a count |
+| State without hue | current is a fill and weight; overdue is its word, weight and first place; today is a filled disc; a main action is the one filled button in the header |
+| A page says what it is | one quiet line of key properties under a file's title; Details holds all of them |
+
+### 4.1 Home is one column
+
+**Decided.** Home is the reading column a note uses: the date, then Today, Continue, Practise and
+Start, top to bottom, each drawn only when the vault has something for it. It is one layout at 1440,
+1024 and 390 px. In a vault of boards and nothing else it is Continue and Start.
+
+**Why.** One reading path, no second layout for a vault with no day, and nothing to redesign for a
+narrow window. It answers F6.
+
+**Rejected.** *Two columns* (work left, day right; Notion's Home): two reading paths, an empty right
+column in a vault with no day, and it stacks at 1024 px. *Find first* (the field grown large; a
+browser's new tab): it repeats the sidebar's field and shrinks the day to a count.
+
+**Accepted cost.** Wide margins on a wide window, and a long Continue list pushes Practise down.
+
+### 4.2 A file's key properties are a line under its title
+
+**Decided.** Every file carries one quiet line under its title with its key properties, each one a
+control: a task's status, priority, project, due date and tags; a note's tags and links. Details
+holds every property and opens only when asked.
+
+**Why.** The page says what it is at every width, including a phone, and no region moves by itself.
+
+**Rejected.** *Details opening by itself* for a task, a project or an event: the panel would open
+and close between tabs, and on a laptop the sidebar would step aside each time. *Chips in the
+header*: no room at 1024 px, and far from the title.
+
+**Accepted cost.** A line of height on every file that has properties.
+
+### 4.3 Settings stays a dialog
+
+**Decided.** Settings is the dialog it is today, over whatever is open, holding what depth 2
+settled: *You*, *This computer* and *This vault*, with a document's properties out and keyboard
+shortcuts once. The vault's menu opens it at *This vault*.
+
+**Why.** The maintainer's choice against the recommendation. The dialog is quick in and quick out,
+it is the most consistent screen in the app today, and the audit listed its frame among what should
+survive.
+
+**Rejected.** *A page in a tab* (recommended; Linear, Notion, VS Code): it would stay open beside a
+file and need no second design at narrow widths, at the cost of no longer being over the work.
+
+**What it leaves for depth 5.** The costs named for the dialog are now things to design: how it fits
+a 1024 px half-screen and a 390 px window, and how a long task in it (providers, sync, agent access)
+reads. Settings is therefore not a place, has no tab, and is not reached by Back.
+
+### 4.4 An empty vault is Home with Start grown
+
+**Decided.** An empty vault shows Home with one section, in which each kind of file is a row that
+says in a line what it is for. Nothing is written until the person makes something; files put in
+the folder by an agent or another editor appear as they are written. The sidebar's tree says nothing
+of its own.
+
+**Why.** It is the page a person keeps using, it serves both audiences, and it keeps the promise
+that the app writes nothing the person did not ask for.
+
+**Rejected.** *Example files* (Notion's Getting started): the app would write files the person did
+not make into a folder that is theirs. *A checklist*: state to keep outside the vault, a tour's
+tone, and steps for places a person may never want.
