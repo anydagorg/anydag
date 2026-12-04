@@ -991,7 +991,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 | T4 | The places | **Agreed** 4 December 2026 |
 | T5 | The screens in grey | **Agreed** 4 December 2026 |
 | T6 | Interaction | **Agreed** 4 December 2026 |
-| T7 | Colour, and the split into issues | **Open**, presented 4 December 2026 |
+| T7 | Colour, and the split into issues | **Agreed** 4 December 2026 |
 
 The model was one depth when T1 was presented. It is two, because it holds seven decisions.
 
@@ -1431,7 +1431,63 @@ asks.
 
 ### T7: colour, and the split into issues
 
-**Open.** Presented 4 December 2026 as [`tasks/07-colour/COLOUR.md`](tasks/07-colour/COLOUR.md),
+**Agreed 4 December 2026.** Presented as [`tasks/07-colour/COLOUR.md`](tasks/07-colour/COLOUR.md),
 [`tasks/07-colour/colour.html`](tasks/07-colour/colour.html) and [`tasks/SPLIT.md`](tasks/SPLIT.md).
-Three things are asked: what has a hue on a task screen, a project's colour, and whether to file the
-nineteen issues and comment on the six already filed.
+The maintainer took the recommendation in all three decisions. No hue was invented and no role was
+added: the grey screens of T5 take the roles depth 7 agreed, on the four themes depth 8 leaves.
+
+#### T7.0 Settled with no fork: from grey to role
+
+- **Surfaces.** The page is `paper`; a card on a board and a field are `card`; a band, a board's
+  column and the sidebar are `paper100`.
+- **Rows.** Under the pointer `paper100`. Open beside the list `paper200` and heavy: current is
+  grey and weight (7.1). Selected, or a band or a column a task is dragged onto: `accentSoft` with
+  an `accent` outline, and the tick. The row the keys are on: the `accent` ring.
+- **Marks and words.** The seven state marks and the week's bar are `slate`, told by shape and
+  length. A title is `ink`; a fact, a number and the app's lines in a log are `slate`. *Waiting for
+  you* and *Blocked by* are `ink` and heavy: they need the person, and nothing failed. A finished
+  row is `slate` words with the mark filled.
+- ***New task*** is `accent` with `card` text, the one strong shape on the page.
+
+#### T7.1 Only what is overdue has a hue
+
+**Decided.** On a task screen the accent says what can be acted on and `dangerText` says *Overdue*.
+States, priorities and progress are ink, slate and shape.
+
+**Why.** It is depth 7 as agreed (7.0, 7.1), and the page reads the same in Neutral and Neutral
+Dark, where the accent is ink.
+
+**Rejected.** *Done is green* (the done mark and the week's bar take `success`): it amends 7.0,
+which keeps `success` for a toast and the sync line, and the reward is lost in Neutral. *States and
+priorities have hues* (Linear's marks): three more hues on every list, what 7.1 rejected for kinds
+and states, and they turn to greys in Neutral.
+
+**Accepted cost.** A finished week is no brighter than an unfinished one.
+
+#### T7.2 A project is its name
+
+**Decided.** A project has no colour. It is told by its word: in a row's slot, in the sidebar and
+on its page. The conversion command (T1.0, T3.3) drops the colours projects have today.
+
+**Why.** T3.3 made the project a file with no folder to wear a hue, and one thing fewer is chosen
+when a project is made.
+
+**Rejected.** *A project keeps a dot* before its name wherever the name is: a colour to pick for
+each project, and one more dot on every row beside a tag's.
+
+**Accepted cost.** Two projects are not told apart down a column without reading.
+
+#### T7.3 The split is filed
+
+**Decided.** The task module is nineteen implementation issues in three waves (the model, the
+places, working it), filed at `status: triage` for the maintainer to mark ready, and a comment on
+each of the six issues of the first split that the module changes (#664, #668, #670, #674, #675,
+#679). The list, its order and what each issue builds are in [`tasks/SPLIT.md`](tasks/SPLIT.md).
+
+**Why.** The app has to work after every issue: the model lands first under today's page, then the
+places replace the page, then the ways of working it.
+
+**Rejected.** *Agreeing the cut and filing later*, and *changing the cut first*: neither was asked
+for.
+
+**Accepted cost.** The issues point at drawings on `design/652-refresh`, which is not yet pushed.

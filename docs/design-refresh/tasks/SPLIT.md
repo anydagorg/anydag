@@ -1,10 +1,10 @@
 # The task module: the split into implementation issues
 
-Issue [#652](https://github.com/mouhcineToumi/anydag/issues/652). Proposed with depth T7 on
-4 December 2026. Numbers in the *Builds* column are entries in [`../DECISIONS.md`](../DECISIONS.md);
+Issue [#652](https://github.com/mouhcineToumi/anydag/issues/652). Proposed with depth T7 and agreed on
+4 December 2026 (T7.3). Numbers in the *Builds* column are entries in [`../DECISIONS.md`](../DECISIONS.md);
 `T-01` to `T-19` are working names until the issues are filed.
 
-**Status: proposed, not filed.**
+**Status: agreed 4 December 2026; being filed.**
 
 ## What every issue carries
 
