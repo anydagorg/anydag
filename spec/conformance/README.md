@@ -20,7 +20,13 @@ conformance/
   <kind>/write/<case>/output.<ext>     the bytes the writer leaves, exactly
   <kind>/write/<case>/expected.json    instead of output: {"refused": true}, nothing written
   vault/paths.json  vault/names.json  vault/ids.json  references/resolve.json
+  grammar/<type>/<case>/input.dsl      a fence's body
+  grammar/<type>/<case>/fence.json     optional: the fence's dir, aspect, layout
+  grammar/<type>/<case>/expected.json  the model a reader of that grammar reports
 ```
+
+The grammar cases and their model are defined in [`../grammars.md`](../grammars.md). AnyDag runs them
+with [`test/spec-grammars.test.ts`](../../test/spec-grammars.test.ts).
 
 `<kind>` is `board` (`.board.md`), `note` (`.md`), `quiz` (`.quiz.md`), `table` (`.table.md`)
 or `references` (read only, `.md` or `.board.md`). Every `expected.json` and `edit.json` has an
@@ -156,7 +162,7 @@ A case is a claim about the format. Generate its answer from the reference imple
 **read it**: a fixture nobody read is not a spec. With AnyDag's runner,
 
 ```sh
-SPEC_UPDATE=1 npx vitest run test/spec-conformance.test.ts
+SPEC_UPDATE=1 npx vitest run test/spec-conformance.test.ts test/spec-grammars.test.ts
 ```
 
 writes every `expected.json`, `output.*` and JSON `expected` from the current code. Review the

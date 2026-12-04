@@ -1,0 +1,276 @@
+{
+  "about": "The first `gitgraph` fence of the reference board `gitgraph.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "gitgraph",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "c0",
+      "kind": "commit",
+      "title": "scaffold",
+      "hue": "indigo",
+      "line": 1
+    },
+    {
+      "id": "c1",
+      "kind": "commit",
+      "title": "canvas + board file",
+      "hue": "indigo",
+      "line": 2
+    },
+    {
+      "id": "c3",
+      "kind": "commit",
+      "title": "tokenizer and IR",
+      "hue": "teal",
+      "line": 4
+    },
+    {
+      "id": "c5",
+      "kind": "commit",
+      "title": "arch, erd, state",
+      "hue": "teal",
+      "line": 5
+    },
+    {
+      "id": "c7",
+      "kind": "commit",
+      "title": "flow lanes",
+      "hue": "teal",
+      "line": 6
+    },
+    {
+      "id": "c9",
+      "kind": "commit",
+      "title": "aspect-ratio fix",
+      "hue": "indigo",
+      "line": 8
+    },
+    {
+      "id": "c11",
+      "kind": "commit",
+      "title": "v0.2",
+      "hue": "indigo",
+      "line": 9
+    },
+    {
+      "id": "c14",
+      "kind": "commit",
+      "title": "lifelines",
+      "hue": "coral",
+      "line": 11
+    },
+    {
+      "id": "c16",
+      "kind": "commit",
+      "title": "fragments",
+      "hue": "coral",
+      "line": 12
+    },
+    {
+      "id": "c18",
+      "kind": "commit",
+      "title": "v0.3",
+      "hue": "indigo",
+      "line": 14
+    },
+    {
+      "id": "c21",
+      "kind": "commit",
+      "title": "the neutral theme",
+      "hue": "indigo",
+      "line": 15
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "c0"
+      },
+      "to": {
+        "node": "c1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 2
+    },
+    {
+      "from": {
+        "node": "c1"
+      },
+      "to": {
+        "node": "c3"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 4
+    },
+    {
+      "from": {
+        "node": "c3"
+      },
+      "to": {
+        "node": "c5"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 5
+    },
+    {
+      "from": {
+        "node": "c5"
+      },
+      "to": {
+        "node": "c7"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 6
+    },
+    {
+      "from": {
+        "node": "c1"
+      },
+      "to": {
+        "node": "c9"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 8
+    },
+    {
+      "from": {
+        "node": "c9"
+      },
+      "to": {
+        "node": "c11"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 9
+    },
+    {
+      "from": {
+        "node": "c7"
+      },
+      "to": {
+        "node": "c11"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 9
+    },
+    {
+      "from": {
+        "node": "c11"
+      },
+      "to": {
+        "node": "c14"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "coral",
+      "line": 11
+    },
+    {
+      "from": {
+        "node": "c14"
+      },
+      "to": {
+        "node": "c16"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "coral",
+      "line": 12
+    },
+    {
+      "from": {
+        "node": "c11"
+      },
+      "to": {
+        "node": "c18"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 14
+    },
+    {
+      "from": {
+        "node": "c16"
+      },
+      "to": {
+        "node": "c18"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 14
+    },
+    {
+      "from": {
+        "node": "c18"
+      },
+      "to": {
+        "node": "c21"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 15
+    }
+  ],
+  "lanes": [
+    {
+      "id": "main",
+      "label": "main",
+      "hue": "indigo",
+      "line": 1
+    },
+    {
+      "id": "dialects",
+      "label": "dialects",
+      "hue": "teal",
+      "line": 1
+    },
+    {
+      "id": "sequence",
+      "label": "sequence",
+      "hue": "coral",
+      "line": 1
+    }
+  ],
+  "diagnostics": []
+}

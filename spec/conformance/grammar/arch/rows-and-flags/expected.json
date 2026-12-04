@@ -1,0 +1,60 @@
+{
+  "about": "A node's flags and attributes, its rows (ports), and an edge from a row.",
+  "model": "graph",
+  "type": "arch",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "api",
+      "kind": "service",
+      "title": "API",
+      "meta": "node 24",
+      "status": "done",
+      "icon": "server",
+      "async": true,
+      "bold": true,
+      "w": 320,
+      "rows": [
+        {
+          "id": "http",
+          "name": "http",
+          "kind": "port",
+          "detail": "HTTP 8080"
+        },
+        {
+          "id": "grpc",
+          "name": "grpc",
+          "kind": "port"
+        }
+      ],
+      "line": 1
+    },
+    {
+      "id": "pg",
+      "kind": "db",
+      "title": "Postgres",
+      "external": true,
+      "italic": true,
+      "line": 5
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "api",
+        "row": "http"
+      },
+      "to": {
+        "node": "pg"
+      },
+      "dash": false,
+      "quiet": true,
+      "head": "chevron",
+      "tail": "none",
+      "label": "SQL",
+      "hue": "coral",
+      "line": 6
+    }
+  ],
+  "diagnostics": []
+}

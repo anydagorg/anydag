@@ -1,0 +1,44 @@
+{
+  "about": "Comments with `%%` and `//`, a quote and a backslash escaped in a string, `\\n` in a title, and a backticked label.",
+  "model": "graph",
+  "type": "state",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "state",
+      "title": "Say \"hi\"",
+      "meta": "a meta",
+      "line": 3
+    },
+    {
+      "id": "b",
+      "kind": "state",
+      "title": "C:\\boards",
+      "line": 4
+    },
+    {
+      "id": "c",
+      "kind": "state",
+      "title": "two\nlines",
+      "line": 5
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "b"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "`POST /x`",
+      "line": 6
+    }
+  ],
+  "diagnostics": []
+}

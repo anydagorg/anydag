@@ -1,0 +1,354 @@
+{
+  "about": "The first `mindmap` fence of the reference board `mindmap.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "mindmap",
+  "dir": "radial",
+  "nodes": [
+    {
+      "id": "m0",
+      "kind": "topic",
+      "title": "AnyDag",
+      "root": true,
+      "line": 1
+    },
+    {
+      "id": "m1",
+      "kind": "topic",
+      "title": "Structure",
+      "hue": "indigo",
+      "line": 2
+    },
+    {
+      "id": "m3",
+      "kind": "topic",
+      "title": "Data model",
+      "hue": "indigo",
+      "line": 3
+    },
+    {
+      "id": "m5",
+      "kind": "topic",
+      "title": "Class",
+      "hue": "indigo",
+      "line": 4
+    },
+    {
+      "id": "m7",
+      "kind": "topic",
+      "title": "C4",
+      "hue": "indigo",
+      "line": 5
+    },
+    {
+      "id": "m9",
+      "kind": "topic",
+      "title": "Behaviour",
+      "hue": "teal",
+      "line": 6
+    },
+    {
+      "id": "m11",
+      "kind": "topic",
+      "title": "Workflow",
+      "hue": "teal",
+      "line": 7
+    },
+    {
+      "id": "m13",
+      "kind": "topic",
+      "title": "Activity",
+      "hue": "teal",
+      "line": 8
+    },
+    {
+      "id": "m15",
+      "kind": "topic",
+      "title": "State",
+      "hue": "teal",
+      "line": 9
+    },
+    {
+      "id": "m17",
+      "kind": "topic",
+      "title": "Sequence",
+      "hue": "teal",
+      "line": 10
+    },
+    {
+      "id": "m19",
+      "kind": "topic",
+      "title": "Architecture",
+      "hue": "coral",
+      "line": 11
+    },
+    {
+      "id": "m21",
+      "kind": "topic",
+      "title": "Components",
+      "hue": "coral",
+      "line": 12
+    },
+    {
+      "id": "m23",
+      "kind": "topic",
+      "title": "RAG",
+      "hue": "coral",
+      "line": 13
+    },
+    {
+      "id": "m25",
+      "kind": "topic",
+      "title": "Planning",
+      "hue": "spruce",
+      "line": 14
+    },
+    {
+      "id": "m27",
+      "kind": "topic",
+      "title": "Mindmap",
+      "hue": "spruce",
+      "line": 15
+    },
+    {
+      "id": "m29",
+      "kind": "topic",
+      "title": "Timeline",
+      "hue": "spruce",
+      "line": 16
+    },
+    {
+      "id": "m31",
+      "kind": "topic",
+      "title": "Git graph",
+      "hue": "spruce",
+      "line": 17
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "m0"
+      },
+      "to": {
+        "node": "m1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 2
+    },
+    {
+      "from": {
+        "node": "m1"
+      },
+      "to": {
+        "node": "m3"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 3
+    },
+    {
+      "from": {
+        "node": "m1"
+      },
+      "to": {
+        "node": "m5"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 4
+    },
+    {
+      "from": {
+        "node": "m1"
+      },
+      "to": {
+        "node": "m7"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 5
+    },
+    {
+      "from": {
+        "node": "m0"
+      },
+      "to": {
+        "node": "m9"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 6
+    },
+    {
+      "from": {
+        "node": "m9"
+      },
+      "to": {
+        "node": "m11"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 7
+    },
+    {
+      "from": {
+        "node": "m9"
+      },
+      "to": {
+        "node": "m13"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 8
+    },
+    {
+      "from": {
+        "node": "m9"
+      },
+      "to": {
+        "node": "m15"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 9
+    },
+    {
+      "from": {
+        "node": "m9"
+      },
+      "to": {
+        "node": "m17"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 10
+    },
+    {
+      "from": {
+        "node": "m0"
+      },
+      "to": {
+        "node": "m19"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "coral",
+      "line": 11
+    },
+    {
+      "from": {
+        "node": "m19"
+      },
+      "to": {
+        "node": "m21"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "coral",
+      "line": 12
+    },
+    {
+      "from": {
+        "node": "m19"
+      },
+      "to": {
+        "node": "m23"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "coral",
+      "line": 13
+    },
+    {
+      "from": {
+        "node": "m0"
+      },
+      "to": {
+        "node": "m25"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "spruce",
+      "line": 14
+    },
+    {
+      "from": {
+        "node": "m25"
+      },
+      "to": {
+        "node": "m27"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "spruce",
+      "line": 15
+    },
+    {
+      "from": {
+        "node": "m25"
+      },
+      "to": {
+        "node": "m29"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "spruce",
+      "line": 16
+    },
+    {
+      "from": {
+        "node": "m25"
+      },
+      "to": {
+        "node": "m31"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "spruce",
+      "line": 17
+    }
+  ],
+  "diagnostics": []
+}

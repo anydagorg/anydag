@@ -1,5 +1,9 @@
 # Shared grammar
 
+What a reader of each grammar must report, as a model, is defined in the file-format spec's
+[`grammars.md`](../../spec/grammars.md), and every grammar here has cases in its conformance suite
+(`spec/conformance/grammar/`).
+
 Every type but `mindmap`, `timeline`, `gitgraph`, `sequence` and `chart` uses these statements —
 those five have a grammar of their own. The quoting rule below, the comments, `hue=` and `icon=`
 are shared everywhere.

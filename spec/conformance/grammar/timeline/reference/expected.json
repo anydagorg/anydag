@@ -1,0 +1,92 @@
+{
+  "about": "The first `timeline` fence of the reference board `timeline.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "timeline",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "t1",
+      "kind": "step",
+      "title": "Canvas, board file, watcher",
+      "meta": "2026-09-01 → 2026-09-06",
+      "group": "s0",
+      "status": "done",
+      "hue": "indigo",
+      "line": 2
+    },
+    {
+      "id": "t2",
+      "kind": "step",
+      "title": "The arch pipeline",
+      "meta": "2026-09-06 → 2026-09-13",
+      "group": "s0",
+      "status": "done",
+      "hue": "indigo",
+      "line": 3
+    },
+    {
+      "id": "t4",
+      "kind": "step",
+      "title": "Eight graph dialects",
+      "meta": "2026-09-13 → 2026-10-04",
+      "group": "s3",
+      "hue": "teal",
+      "line": 5
+    },
+    {
+      "id": "t5",
+      "kind": "step",
+      "title": "Sequence, timeline, git",
+      "meta": "2026-10-04 → 2026-10-18",
+      "group": "s3",
+      "hue": "teal",
+      "line": 6
+    },
+    {
+      "id": "t7",
+      "kind": "step",
+      "title": "Second theme and the skill",
+      "meta": "2026-10-18 → 2026-11-08",
+      "group": "s6",
+      "hue": "coral",
+      "line": 8
+    },
+    {
+      "id": "t8",
+      "kind": "step",
+      "title": "Hand editing",
+      "meta": "2026-11-08 → 2026-12-06",
+      "group": "s6",
+      "hue": "coral",
+      "line": 9
+    }
+  ],
+  "edges": [],
+  "groups": [
+    {
+      "id": "s0",
+      "label": "Foundations",
+      "level": 0,
+      "shape": "group",
+      "hue": "indigo",
+      "line": 1
+    },
+    {
+      "id": "s3",
+      "label": "Every dialect",
+      "level": 0,
+      "shape": "group",
+      "hue": "teal",
+      "line": 4
+    },
+    {
+      "id": "s6",
+      "label": "Shipping",
+      "level": 0,
+      "shape": "group",
+      "hue": "coral",
+      "line": 7
+    }
+  ],
+  "diagnostics": []
+}

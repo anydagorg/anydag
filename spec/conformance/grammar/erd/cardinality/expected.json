@@ -1,0 +1,92 @@
+{
+  "about": "ER rows with keys and an `fk=`, and the cardinality arrows.",
+  "model": "graph",
+  "type": "erd",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "user",
+      "kind": "entity",
+      "title": "user",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "field",
+          "detail": "uuid",
+          "tags": [
+            "pk"
+          ]
+        },
+        {
+          "id": "email",
+          "name": "email",
+          "kind": "field",
+          "detail": "text"
+        }
+      ],
+      "line": 1
+    },
+    {
+      "id": "post",
+      "kind": "entity",
+      "title": "post",
+      "rows": [
+        {
+          "id": "id",
+          "name": "id",
+          "kind": "field",
+          "detail": "uuid",
+          "tags": [
+            "pk"
+          ]
+        },
+        {
+          "id": "author_id",
+          "name": "author_id",
+          "kind": "field",
+          "tags": [
+            "fk"
+          ]
+        },
+        {
+          "id": "title",
+          "name": "title",
+          "kind": "field",
+          "detail": "text"
+        }
+      ],
+      "line": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "user"
+      },
+      "to": {
+        "node": "post"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "crow",
+      "tail": "one",
+      "label": "writes",
+      "line": 3
+    },
+    {
+      "from": {
+        "node": "post"
+      },
+      "to": {
+        "node": "user"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "one",
+      "tail": "crow",
+      "line": 4
+    }
+  ],
+  "diagnostics": []
+}

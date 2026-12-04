@@ -1,0 +1,71 @@
+{
+  "about": "Mistakes a reader reports: a kind the dialect does not have, a hue outside the ten, an attribute it does not know, an edge to a name that is declared nowhere, and a string left open.",
+  "model": "graph",
+  "type": "state",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "state",
+      "title": "A",
+      "line": 1
+    },
+    {
+      "id": "c",
+      "kind": "state",
+      "title": "never closed",
+      "line": 4
+    },
+    {
+      "id": "__loose-0",
+      "kind": "loose",
+      "title": "",
+      "loose": "ghost",
+      "line": 3
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "__loose-0"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 3
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 1,
+      "code": "W_UNKNOWN_ATTR",
+      "severity": "warning"
+    },
+    {
+      "line": 1,
+      "code": "W_UNKNOWN_HUE",
+      "severity": "warning"
+    },
+    {
+      "line": 2,
+      "col": 1,
+      "code": "E_UNKNOWN_KIND",
+      "severity": "error"
+    },
+    {
+      "line": 3,
+      "code": "E_UNKNOWN_ID",
+      "severity": "error"
+    },
+    {
+      "line": 4,
+      "col": 9,
+      "code": "E_UNTERMINATED_STRING",
+      "severity": "error"
+    }
+  ]
+}

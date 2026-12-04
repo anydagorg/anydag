@@ -1,0 +1,60 @@
+{
+  "about": "A message to a participant never declared, a fragment never ended, and a deactivation with no activation.",
+  "model": "sequence",
+  "participants": [
+    {
+      "id": "a",
+      "kind": "participant",
+      "title": "A",
+      "line": 1
+    },
+    {
+      "id": "ghost",
+      "kind": "participant",
+      "title": "ghost"
+    }
+  ],
+  "events": [
+    {
+      "t": "msg",
+      "from": "a",
+      "to": "ghost",
+      "text": "hello",
+      "style": "call",
+      "line": 2
+    },
+    {
+      "t": "deactivate",
+      "who": "a",
+      "line": 3
+    },
+    {
+      "t": "fragment",
+      "kind": "opt",
+      "branches": [
+        {
+          "label": "maybe",
+          "events": [
+            {
+              "t": "msg",
+              "from": "a",
+              "to": "a",
+              "text": "self",
+              "style": "call",
+              "line": 5
+            }
+          ],
+          "line": 4
+        }
+      ],
+      "line": 4
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 4,
+      "code": "E_UNCLOSED_FRAGMENT",
+      "severity": "error"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "about": "`[*]` as the start and the end, and a fork into two states.",
+  "model": "graph",
+  "type": "state",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "idle",
+      "kind": "state",
+      "title": "Idle",
+      "line": 2
+    },
+    {
+      "id": "busy",
+      "kind": "state",
+      "title": "Busy",
+      "line": 3
+    },
+    {
+      "id": "__start-0",
+      "kind": "start",
+      "title": "",
+      "line": 1
+    },
+    {
+      "id": "__end-1",
+      "kind": "end",
+      "title": "",
+      "line": 5
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "__start-0"
+      },
+      "to": {
+        "node": "idle"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 1
+    },
+    {
+      "from": {
+        "node": "idle"
+      },
+      "to": {
+        "node": "busy"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "start",
+      "line": 4
+    },
+    {
+      "from": {
+        "node": "busy"
+      },
+      "to": {
+        "node": "__end-1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "done",
+      "line": 5
+    }
+  ],
+  "diagnostics": []
+}
