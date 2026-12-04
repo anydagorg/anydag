@@ -985,19 +985,64 @@ grey until the last depth, real content, no app code until the depths are agreed
 
 | Depth | Subject | State |
 |---|---|---|
-| T1 | Brief and audit | **Open** |
-| T2 | The model | not started |
-| T3 | The places | not started |
-| T4 | The screens in grey | not started |
-| T5 | Interaction | not started |
-| T6 | Colour, and the split into issues | not started |
+| T1 | Brief and audit | **Agreed** 4 December 2026 |
+| T2 | The task: number, states, history, links between tasks | not started |
+| T3 | Time, projects and kinds: the week, projects, converting | not started |
+| T4 | The places | not started |
+| T5 | The screens in grey | not started |
+| T6 | Interaction | not started |
+| T7 | Colour, and the split into issues | not started |
+
+The model was one depth when T1 was presented. It is two, because it holds seven decisions.
 
 ### T1: brief and audit
 
-**Open.** Presented on 4 December 2026 as [`tasks/01-brief/BRIEF.md`](tasks/01-brief/BRIEF.md) and
-[`tasks/01-brief/brief.html`](tasks/01-brief/brief.html). Two decisions are asked, each with the
-recommendation first:
+**Agreed 4 December 2026.** Presented as [`tasks/01-brief/BRIEF.md`](tasks/01-brief/BRIEF.md) and
+[`tasks/01-brief/brief.html`](tasks/01-brief/brief.html), with nine findings on tasks as they ship.
 
-1. **What the module is**: a tracker with a week; a tracker; or a planner.
-2. **Who a task can belong to**: me, or an agent I hand it to; or me only.
+#### T1.0 What is settled with no fork
 
+- **One item, three kinds.** A note, a task and an event are the same file. Converting changes its
+  kind and keeps its text, links, number and history, and any kind becomes any other in one step.
+- **Nothing is kept for its own sake.** The file's lines, the statuses and the pages can all change.
+  Old task files are converted by a command a person runs, never by opening the vault.
+- **What stays**: a task is a plain Markdown file; the keys; the rules of Filter, Order and Display;
+  two writers, with every action also an MCP tool.
+- **It lives in the agreed shell** (depths 2 to 7), drawn in grey until the last depth.
+
+#### T1.1 The module is a tracker with a week
+
+**Decided.** Every task is an issue: a number, states from backlog to cancelled, a description and
+a history, with views that are kept. On top of it sits the week: tasks are pulled into it, today's
+come first, what is done stays in view, and what is left when the week ends carries over and says
+so.
+
+**Why.** The brief asks for a tracker and for something that keeps the work on track. A tracker
+alone says what exists; the week says what was promised.
+
+**Rejected.** *A tracker with no week*: one concept fewer, and the plan is rebuilt each morning
+from the active list. *A planner* in the manner of Things: light and good for the day, with no
+numbers, states or history, and the furthest from the brief.
+
+**Accepted cost.** One more concept, and a short habit of planning the week. Skipped, the module
+is the plain tracker with an empty week.
+
+#### T1.2 A task belongs to me, or to an agent I hand it to
+
+**Decided.** A task has a *who*. Handed to an agent, it is worked through the Assistant or MCP,
+what the agent did lands in the task's history, and it comes back waiting for me.
+
+**Why.** It joins the product's two halves, and it is what a tracker now does.
+
+**Rejected.** *Me only*: the simplest model; an agent could still make and change tasks, and a task
+would never be its job.
+
+**Accepted cost.** A state for work that has come back, and a surface for the hand-off, designed
+at T6.
+
+#### T1.3 All four kinds of problem weigh
+
+**Decided.** Asked which of today's problems hurt most, the maintainer chose all four: no plan for
+now; tasks are just files (no number, history, sub-tasks or real projects); too rigid to organise
+(three statuses, a filter that is forgotten); and how the screens feel (opening a task leaves the
+list, controls come first, a task's page is a note with a panel). No depth is skipped or thinned.

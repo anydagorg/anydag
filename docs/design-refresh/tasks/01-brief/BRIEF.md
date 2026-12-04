@@ -70,6 +70,12 @@ three.
 | **A. Me, or an agent I hand it to** (recommended) | A task has a *who*. Handed to an agent it is worked through the Assistant or MCP, what the agent did lands in the task's history, and it comes back as *waiting for me* | The builder's half of the product, joined to tasks; what Linear and GitHub now do | A state and a surface to design at depth T5 |
 | B. Me only | No *who*. An agent can still make and change tasks through MCP, as today | The simplest model | Tasks and agents stay strangers |
 
+## What was agreed
+
+On 4 December 2026: **1 B**, a tracker with a week; **2 A**, me or an agent I hand it to; and all
+four kinds of problem weigh. Recorded as T1.0 to T1.3. The model then became two depths, so the
+ladder below runs to T7 in `DECISIONS.md`.
+
 ## The depths after this one
 
 | Depth | Subject |
