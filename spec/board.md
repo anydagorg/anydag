@@ -117,7 +117,7 @@ attr   := '#' IDENT                        -- id=IDENT
         | KEY '=' value
         | KEY                              -- a flag: true
 value  := STRING | IDENT | NEGATIVE
-KEY    := [a-zA-Z][a-z0-9-]*
+KEY    := [a-zA-Z][a-zA-Z0-9-]*
 IDENT  := [A-Za-z0-9_][A-Za-z0-9_.\-/]*
 NEGATIVE := '-' ( [0-9]+ ('.' [0-9]*)? | '.' [0-9]+ )
 STRING := '"' ( '\' any | [^"\] )* '"'
@@ -135,8 +135,9 @@ STRING := '"' ( '\' any | [^"\] )* '"'
   key is dropped), `EB_UNEXPECTED` (a character that starts nothing; it is skipped). Reading goes
   on after each error. Each is reported on the opener's line, at the 1-based column of the
   character where it was found (#642). Case: `attr-errors`.
-- **Oddity (#646).** A key's letters after the first must be lower case, so `fooBar=1` reads as
-  the flag `foo` followed by the key `Bar`, with no diagnostic. Case: `attr-key-case`.
+- **Case.** A key keeps its case, and upper-case letters may appear anywhere in it: `fooBar=1` is
+  the key `fooBar` (#646). The keys below are lower case; any other key is an unknown key, kept as
+  written. Case: `attr-key-case`.
 
 ### What a board reads from the attributes
 
