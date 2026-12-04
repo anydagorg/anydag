@@ -35,6 +35,7 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`calendar/02-model/`](calendar/02-model/) | the calendar, depth C2: what a day holds, an event's file, and four decisions: repeats, reminders, notes, keeping an outside event |
 | [`calendar/03-layouts/`](calendar/03-layouts/) | the calendar, depth C3: Day, Week and Month, and three decisions: the week as lists, where the hours are, what a month shows |
 | [`calendar/04-screens/`](calendar/04-screens/) | the calendar, depth C4: a week as a list and in hours, a day, a month, an event, at window scale in grey, and three decisions: the days past, which hours are drawn, what is coming |
+| [`calendar/05-interaction/`](calendar/05-interaction/) | the calendar, depth C5: the keys, the drags, and two decisions: opening a thing from the calendar, making an event |
 
 Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.
 Depth 5's page is written the same way by `python3 docs/design-refresh/05-components/build.py`. Depth 4's page is written by `python3 docs/design-refresh/04-screens/build.py` from one definition per

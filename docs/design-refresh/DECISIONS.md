@@ -1505,7 +1505,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 | C2 | What is on it: the event, a task's dates, notes, projects | **Agreed** 4 December 2026 |
 | C3 | The ranges and layouts | **Agreed** 4 December 2026 |
 | C4 | The screens in grey | **Agreed** 4 December 2026 |
-| C5 | Interaction | |
+| C5 | Interaction | **Open**, presented 4 December 2026 |
 | C6 | Colour, and the split into issues | |
 
 ### C1: brief and audit
@@ -1795,3 +1795,10 @@ range, Coming* (Things' Upcoming): a fourth entry in the switch, and on a phone 
 week.
 
 **Accepted cost.** It says what is fixed next week, not the whole week.
+
+### C5: interaction
+
+**Open.** Presented 4 December 2026 as
+[`calendar/05-interaction/INTERACTION.md`](calendar/05-interaction/INTERACTION.md) and
+[`calendar/05-interaction/interaction.html`](calendar/05-interaction/interaction.html). Two things
+are asked: how a thing is opened from the calendar, and how an event is made.
