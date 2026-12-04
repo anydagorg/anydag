@@ -471,18 +471,27 @@ describe("the index and the corpus on the grammar's worker", () => {
       expect(res.status).toBe(200);
       return res.text();
     };
-    /* The helpers seen while it ran, where the platform lists processes with their arguments. */
-    const seen = new Set<string>();
-    const look = () => {
-      if (process.platform !== "linux") return;
+    /* The helpers alive now, where the platform lists processes with their arguments. */
+    const helpersNow = (): string[] => {
+      if (process.platform !== "linux") return [];
+      const out: string[] = [];
       for (const pid of fs.readdirSync("/proc")) {
         try {
           const cmd = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8");
-          if (cmd.includes(dir) && cmd.includes(HELPER)) seen.add(pid);
+          if (cmd.includes(dir) && cmd.includes(HELPER)) out.push(pid);
         } catch {
           /* gone, or not a process */
         }
       }
+      return out;
+    };
+    /* A helper of the test before can outlive its farm by a moment: the farm forgets it on close, and
+       it leaves once its channel's `disconnect` reaches it, which a loaded runner can delay past the
+       first look (#713). Only a helper started while this test runs is this test's. */
+    const earlier = new Set(helpersNow());
+    const seen = new Set<string>();
+    const look = () => {
+      for (const pid of helpersNow()) if (!earlier.has(pid)) seen.add(pid);
     };
     try {
       process.env.ANYDAG_GRAMMAR_WORKERS = "1";
