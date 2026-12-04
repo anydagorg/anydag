@@ -51,5 +51,5 @@ The comparison with Linear is from memory, not re-read for this depth.
 
 On 4 December 2026 the maintainer took the recommendation in each: **only what is overdue has a
 hue** (T7.1), **a project is its name** (T7.2), and **the split is filed** as nineteen issues with
-a comment on six already filed (T7.3). The table *From grey to role* above is T7.0. The entries are
+a comment on six already filed (T7.3): #716 to #734. The table *From grey to role* above is T7.0. The entries are
 in [`../../DECISIONS.md`](../../DECISIONS.md).

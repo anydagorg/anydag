@@ -1483,6 +1483,7 @@ each project, and one more dot on every row beside a tag's.
 places, working it), filed at `status: triage` for the maintainer to mark ready, and a comment on
 each of the six issues of the first split that the module changes (#664, #668, #670, #674, #675,
 #679). The list, its order and what each issue builds are in [`tasks/SPLIT.md`](tasks/SPLIT.md).
+Filed the same day as #716 to #734, and the six comments posted.
 
 **Why.** The app has to work after every issue: the model lands first under today's page, then the
 places replace the page, then the ways of working it.
