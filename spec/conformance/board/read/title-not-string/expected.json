@@ -1,0 +1,12 @@
+{
+  "about": "A `title:` that is not a non-empty string is no title.",
+  "title": null,
+  "pages": [],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [],
+  "links": [],
+  "diagnostics": []
+}

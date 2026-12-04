@@ -1,0 +1,90 @@
+{
+  "about": "Attributes a tab, column or row does not know are kept and warned `WT_UNKNOWN_ATTR`.",
+  "frontmatter": null,
+  "description": "",
+  "tabs": [
+    {
+      "id": "t",
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [
+        [
+          "color",
+          "red"
+        ]
+      ],
+      "line": 1,
+      "columns": [
+        {
+          "id": "a",
+          "name": "A",
+          "type": "text",
+          "w": 160,
+          "extra": [
+            [
+              "bogus",
+              true
+            ]
+          ]
+        },
+        {
+          "id": "b",
+          "name": "B",
+          "type": "text",
+          "extra": [
+            [
+              "x",
+              1
+            ]
+          ]
+        }
+      ],
+      "rows": [
+        {
+          "id": "r1",
+          "h": 30,
+          "cells": [
+            "a",
+            "b"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "a"
+            },
+            {
+              "ok": true,
+              "value": "b"
+            }
+          ],
+          "extra": [],
+          "line": 5
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 1,
+      "col": 1,
+      "code": "WT_UNKNOWN_ATTR",
+      "severity": "warning",
+      "tab": "t"
+    },
+    {
+      "line": 3,
+      "col": 2,
+      "code": "WT_UNKNOWN_ATTR",
+      "severity": "warning",
+      "tab": "t"
+    },
+    {
+      "line": 3,
+      "col": 23,
+      "code": "WT_UNKNOWN_ATTR",
+      "severity": "warning",
+      "tab": "t"
+    }
+  ]
+}

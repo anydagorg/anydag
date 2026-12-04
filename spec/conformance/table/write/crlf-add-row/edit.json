@@ -1,0 +1,13 @@
+{
+  "about": "A line added to a CRLF table is CRLF.",
+  "ops": [
+    {
+      "op": "addRow",
+      "tab": "other",
+      "id": "r10",
+      "values": {
+        "a": "y"
+      }
+    }
+  ]
+}

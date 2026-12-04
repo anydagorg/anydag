@@ -1,0 +1,14 @@
+{
+  "about": "An empty table: `WT_EMPTY`.",
+  "frontmatter": null,
+  "description": "",
+  "tabs": [],
+  "diagnostics": [
+    {
+      "line": 1,
+      "col": 1,
+      "code": "WT_EMPTY",
+      "severity": "warning"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "about": "A second item writing an id already taken is renamed to a fresh auto id and reported `EB_DUPLICATE_ID`.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "first",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "second",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "md-2",
+      "type": "md",
+      "prose": false,
+      "line": 9,
+      "attrs": [],
+      "body": "third",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": [
+    {
+      "line": 5,
+      "code": "EB_DUPLICATE_ID",
+      "severity": "error"
+    }
+  ]
+}

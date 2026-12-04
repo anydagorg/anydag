@@ -1,0 +1,17 @@
+{
+  "about": "A project, with a hue from the ten.",
+  "bom": false,
+  "frontmatter": "project: Active\nhue: TEAL",
+  "body": "",
+  "title": null,
+  "id": null,
+  "task": null,
+  "project": {
+    "status": "active",
+    "hue": "teal"
+  },
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

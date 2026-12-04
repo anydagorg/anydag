@@ -1,0 +1,99 @@
+{
+  "about": "A `note` fence is an `md` item with `note` true; `note` and `hidden` are flags on any fence; `image` keeps its caption as body.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "n",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "n"
+        ],
+        [
+          "x",
+          0
+        ],
+        [
+          "y",
+          0
+        ]
+      ],
+      "body": "A sticky.",
+      "page": "page-1",
+      "note": true,
+      "hidden": false,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "m",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "m"
+        ],
+        [
+          "note",
+          true
+        ],
+        [
+          "hidden",
+          true
+        ],
+        [
+          "group",
+          "g1"
+        ]
+      ],
+      "body": "flagged",
+      "page": "page-1",
+      "note": true,
+      "hidden": true,
+      "group": "g1"
+    },
+    {
+      "id": "i",
+      "type": "image",
+      "prose": false,
+      "line": 9,
+      "attrs": [
+        [
+          "id",
+          "i"
+        ],
+        [
+          "src",
+          "attachments/a.png"
+        ],
+        [
+          "w",
+          200
+        ]
+      ],
+      "body": "A caption.",
+      "page": "page-1",
+      "note": false,
+      "hidden": false,
+      "w": 200,
+      "src": "attachments/a.png"
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

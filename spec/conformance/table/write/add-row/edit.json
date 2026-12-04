@@ -1,0 +1,14 @@
+{
+  "about": "A row added after another, with its id given.",
+  "ops": [
+    {
+      "op": "addRow",
+      "tab": "deals",
+      "id": "r3",
+      "values": {
+        "name": "Gamma"
+      },
+      "after": "r1"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "about": "Oddity: a quiz takes any `---` pair at the start as frontmatter, unlike a note (#643).",
+  "frontmatter": "---\nJust a rule pair\n---\n",
+  "description": "",
+  "shuffle": false,
+  "questions": [
+    {
+      "id": "q",
+      "prompt": "Q",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 7
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 8
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 5
+    }
+  ],
+  "diagnostics": []
+}

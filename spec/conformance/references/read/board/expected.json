@@ -1,0 +1,32 @@
+{
+  "about": "On a board, references are read in `md` and `note` bodies and loose prose, and an image's `src`; a diagram's DSL holds none.",
+  "refs": [
+    {
+      "id": "k3f9x2m1qa",
+      "type": "link",
+      "text": "Plan"
+    },
+    {
+      "id": "",
+      "wiki": "Wiki",
+      "type": "link",
+      "text": "Wiki"
+    },
+    {
+      "id": "a0b1c2d3e4",
+      "type": "embed",
+      "text": "Embed"
+    },
+    {
+      "id": "b0b1c2d3e4",
+      "type": "embed",
+      "text": "A caption"
+    },
+    {
+      "id": "",
+      "wiki": "prose link",
+      "type": "link",
+      "text": "prose link"
+    }
+  ]
+}

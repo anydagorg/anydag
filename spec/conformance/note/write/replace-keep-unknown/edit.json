@@ -1,0 +1,7 @@
+{
+  "about": "A key's line is replaced where it is, a new key goes after the last non-blank line; comments and unknown keys are untouched.",
+  "frontmatter": {
+    "status": "done",
+    "due": "2026-10-03"
+  }
+}

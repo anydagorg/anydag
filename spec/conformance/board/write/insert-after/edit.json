@@ -1,0 +1,16 @@
+{
+  "about": "An insert after an item goes directly after its block, a blank line either side.",
+  "ops": [
+    {
+      "insert": {
+        "type": "md",
+        "attrs": {
+          "x": 1,
+          "id": "new"
+        },
+        "body": "placed"
+      },
+      "after": "a"
+    }
+  ]
+}

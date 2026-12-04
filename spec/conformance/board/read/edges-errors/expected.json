@@ -1,0 +1,170 @@
+{
+  "about": "Link diagnostics: an unknown end with a suggestion (the link hangs `loose`), both ends unknown (the link is dropped), a bad hue and a bad `via` (warnings), and syntax errors.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "a",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "b",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "b"
+        ]
+      ],
+      "body": "b",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "e",
+      "type": "edges",
+      "prose": false,
+      "line": 9,
+      "attrs": [
+        [
+          "id",
+          "e"
+        ]
+      ],
+      "body": "a --> bb\nghost --> b\nghost --> phantom\na --> b hue=purple\na --> b via=oops\na -->\na b",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [
+    {
+      "id": "e-1",
+      "fence": "e",
+      "from": {
+        "item": "a"
+      },
+      "to": {
+        "item": "bb"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "loose": "to",
+      "line": 10
+    },
+    {
+      "id": "e-2",
+      "fence": "e",
+      "from": {
+        "item": "ghost"
+      },
+      "to": {
+        "item": "b"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "loose": "from",
+      "line": 11
+    },
+    {
+      "id": "e-4",
+      "fence": "e",
+      "from": {
+        "item": "a"
+      },
+      "to": {
+        "item": "b"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 13
+    },
+    {
+      "id": "e-5",
+      "fence": "e",
+      "from": {
+        "item": "a"
+      },
+      "to": {
+        "item": "b"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 14
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 10,
+      "code": "EB_LINK_UNKNOWN_ITEM",
+      "severity": "error"
+    },
+    {
+      "line": 11,
+      "code": "EB_LINK_UNKNOWN_ITEM",
+      "severity": "error"
+    },
+    {
+      "line": 12,
+      "code": "EB_LINK_UNKNOWN_ITEM",
+      "severity": "error"
+    },
+    {
+      "line": 12,
+      "code": "EB_LINK_UNKNOWN_ITEM",
+      "severity": "error"
+    },
+    {
+      "line": 13,
+      "col": 9,
+      "code": "W_UNKNOWN_HUE",
+      "severity": "warning"
+    },
+    {
+      "line": 14,
+      "col": 9,
+      "code": "WB_BAD_VIA",
+      "severity": "warning"
+    },
+    {
+      "line": 15,
+      "col": 6,
+      "code": "EB_LINK_SYNTAX",
+      "severity": "error"
+    },
+    {
+      "line": 16,
+      "col": 3,
+      "code": "EB_LINK_SYNTAX",
+      "severity": "error"
+    }
+  ]
+}
