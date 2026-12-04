@@ -594,7 +594,7 @@ operated; and nothing in `site/` changes until the depths are agreed.
 | Depth | Subject | State |
 |---|---|---|
 | L1 | Brief and audit | **Agreed** 4 December 2026 |
-| L2 | The story | not started |
+| L2 | The story | **Open** |
 | L3 | The first screen | not started |
 | L4 | The sections in grey | not started |
 | L5 | Colour, type, pictures and motion | not started |
@@ -653,3 +653,22 @@ words, as a last and smaller step.
 the work for little.
 
 **Rejected.** *Both together*. *The page only*, which leaves the two disagreeing.
+
+#### L1.5 The page shows a complex Graph
+
+**Decided** by the maintainer on 4 December 2026, while L2 was being drawn: the Graph is on the
+page, and it is a dense one, because people like it.
+
+**What it costs.** The Graph draws `[[wikilinks]]` and `dag:` references only, so one of the two
+vaults has to hold several hundred linked notes. A small vault's Graph is a ring of loose dots.
+
+### L2: the story
+
+**Open.** Presented on 4 December 2026 as [`landing/02-story/STORY.md`](landing/02-story/STORY.md)
+and [`landing/02-story/story.html`](landing/02-story/story.html). Two decisions are asked, each with
+the recommendation first:
+
+1. **The story**: the loop (write, connect, map, remember, plan); the folder (each kind of file
+   beside what it becomes); or two vaults, one after the other.
+2. **How the two vaults share the page**: each section takes the vault that shows it best; one
+   switch flips every picture; or both vaults in every section.
