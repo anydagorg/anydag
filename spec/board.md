@@ -67,8 +67,9 @@ with LF. Nothing inside a fence is scanned for fences, so a body may quote a sho
 `~~~` opens nothing on a board. Cases: `longer-fence`, `fence-shapes`.
 
 A fence that never closes runs to the end of the file. Its body is every line after the opener, and
-it ends with the file's final line break if there is one. **No diagnostic is raised (Oddity, #644;
-the line break, #645).** Case: `unclosed-fence`.
+it ends with the file's final line break if there is one (**Oddity, #645**). The item is still
+read, and a `WB_OPEN_FENCE` warning is raised on the opener's line (#644), because any fence
+written after it lands inside it. Case: `unclosed-fence`.
 
 What a fence is depends on its info word:
 
@@ -220,7 +221,7 @@ is reported once. Cases: `edges`, `edges-errors`, `edges-nodes`, `edges-pages`.
 | `EB_DUPLICATE_ID` | error | the opener | — |
 | `EB_EXPECTED_ID` `EB_UNTERMINATED_STRING` `EB_EXPECTED_VALUE` `EB_UNEXPECTED` | error | the opener | 1-based |
 | `EB_BAD_DIR` `EB_BAD_ASPECT` `EB_BAD_FRAME` `EB_BAD_LAYOUT` | error | the opener | — |
-| `WB_BAD_HUE` `WB_BAD_AS` | warning | the opener | — |
+| `WB_BAD_HUE` `WB_BAD_AS` `WB_OPEN_FENCE` | warning | the opener | — |
 | `EB_UNKNOWN_PAGE` | error | the opener | — |
 | `EB_LINK_SYNTAX` | error | the statement's line | 1-based |
 | `W_UNKNOWN_HUE` `WB_BAD_VIA` | warning | the statement's line | 1-based |

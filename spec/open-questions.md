@@ -11,6 +11,7 @@ same commit.
 | Issue | Kind | What changed | Cases |
 |---|---|---|---|
 | [#642](https://github.com/mouhcineToumi/anydag/issues/642) | board | An attribute-list error's `col` is the 1-based column on the opener's line. It was the 0-based offset into the text between the braces. | `board/read/attr-errors` |
+| [#644](https://github.com/mouhcineToumi/anydag/issues/644) | board | A fence never closed is reported `WB_OPEN_FENCE`, a warning on its opener. It raised nothing. | `board/read/unclosed-fence` |
 
 ## Oddities
 
@@ -18,7 +19,6 @@ same commit.
 |---|---|---|---|
 | [#460](https://github.com/mouhcineToumi/anydag/issues/460) | quiz, table | A byte-order mark hides the frontmatter: the `---` pair behind it is read as description text. (Boards and notes look behind it.) | `quiz/read/bom`, `table/read/bom` |
 | [#643](https://github.com/mouhcineToumi/anydag/issues/643) | board, quiz, table | Any leading `---` pair is the frontmatter, whatever it holds, where a note asks whether it is YAML. On a board, the closing `---` may have text after it on its line. | `board/read/frontmatter-not-mapping`, `board/read/frontmatter-trailing-text`, `quiz/read/frontmatter-not-mapping` |
-| [#644](https://github.com/mouhcineToumi/anydag/issues/644) | board | A fence never closed runs to the end of the file with no diagnostic. | `board/read/unclosed-fence` |
 | [#645](https://github.com/mouhcineToumi/anydag/issues/645) | board | Setting the body of an unclosed fence drops the file's final line break. | `board/write/unclosed-set-body` |
 | [#646](https://github.com/mouhcineToumi/anydag/issues/646) | board, table | An attribute key with an upper-case letter after the first (`fooBar=1`) is split into a flag and a second key, silently. | `board/read/attr-key-case` |
 | [#647](https://github.com/mouhcineToumi/anydag/issues/647) | board | A negative or non-numeric `aspect=` is reported `EB_BAD_ASPECT` and still applied. | `board/read/bad-values` |
