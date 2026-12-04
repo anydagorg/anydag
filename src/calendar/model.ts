@@ -51,7 +51,31 @@ export interface CalItem {
   at?: { start: number; end: number };
   task?: Task;
   event?: NoteEvent;
+  /**
+   * An event from another calendar (#738): not a file, so `name` is only a key, and it is never
+   * opened, moved or renamed here. It says which calendar it is from and when that was read.
+   */
+  outside?: OutsideFrom;
 }
+
+/** Where an outside event is from: its calendar's name, when its copy was read, and its place. */
+interface OutsideFrom {
+  calendar: string;
+  read: string | null;
+  where?: string;
+}
+
+/** An occurrence of an event from another calendar, as the calendar places it. */
+export interface OutsideItem extends OutsideFrom {
+  /** Its calendar's id and the event's own, which with its start make a key no file can have. */
+  id: string;
+  uid: string;
+  title: string;
+  event: NoteEvent;
+}
+
+/** The key an outside event is drawn under: `name` for an item that has no file. */
+const outsideKey = (o: Pick<OutsideItem, "id" | "uid" | "event">): string => `outside:${o.id}:${o.uid}:${o.event.start}`;
 
 /** What the calendar reads off `/__board/list` — the page's `BoardTree` and the CLI's listing both have it. */
 export interface Listing {
@@ -62,6 +86,8 @@ export interface Listing {
   created?: Readonly<Record<string, string>>;
   /** The templates folder: what is in it is never on the calendar, whatever its frontmatter says. */
   templates?: string | null;
+  /** The other calendars' events over the days asked for (`/api/calendars/events`): drawn with the events. */
+  outside?: readonly OutsideItem[];
 }
 
 /* -- days ------------------------------------------------------------------------------------- */
@@ -219,6 +245,12 @@ export function placeTask(task: Task): Pick<CalItem, "first" | "last"> | undefin
 
 const RANK: Readonly<Record<CalKind, number>> = { event: 0, task: 1, note: 2 };
 
+/** An event from another calendar, placed as an event is, under a key no file has. */
+function outsideItem(o: OutsideItem): CalItem {
+  const outside: OutsideFrom = { calendar: o.calendar, read: o.read, ...(o.where ? { where: o.where } : {}) };
+  return { kind: "event", name: outsideKey(o), title: o.title, ...placeEvent(o.event), event: o.event, outside };
+}
+
 /**
  * Everything the listing puts on the calendar, of the kinds `show` names, that touches `first` to
  * `last` — in the order a day reads them: what starts earlier, then what lasts longer, then events
@@ -231,36 +263,42 @@ export function itemsOf(
   last: string,
   keep: (name: string) => boolean = () => true,
 ): CalItem[] {
+  /* An outside event is in no project and carries no tag, so a project's or a tag's filter leaves it out through `keep`. */
+  const outside = show.has("event") ? (listing.outside ?? []).map(outsideItem) : [];
+  return [...fileItems(listing, show), ...outside]
+    .filter((item) => item.last >= first && item.first <= last && keep(item.name))
+    .sort(
+      (a, b) =>
+        a.first.localeCompare(b.first) ||
+        daysBetween(b.first, b.last) - daysBetween(a.first, a.last) ||
+        RANK[a.kind] - RANK[b.kind] ||
+        (a.at?.start ?? 0) - (b.at?.start ?? 0) ||
+        collation({ numeric: true }).compare(a.title, b.title),
+    );
+}
+
+/** Every file the listing puts on the calendar, of the kinds `show` names, on whatever days. */
+function fileItems(listing: Listing, show: ReadonlySet<CalKind>): CalItem[] {
   const title = (name: string) => listing.titles?.[name] ?? name.slice(name.lastIndexOf("/") + 1);
   const out: CalItem[] = [];
-  const add = (item: CalItem) => {
-    if (item.last >= first && item.first <= last && keep(item.name)) out.push(item);
-  };
   for (const name of listing.notes) {
     if (inTemplates(name, listing.templates)) continue;
     const task = listing.tasks?.[name];
     const event = listing.events?.[name];
     if (task) {
       const at = show.has("task") ? placeTask(task) : undefined;
-      if (at) add({ kind: "task", name, title: title(name), ...at, allDay: true, task });
+      if (at) out.push({ kind: "task", name, title: title(name), ...at, allDay: true, task });
     } else if (event) {
-      if (show.has("event")) add({ kind: "event", name, title: title(name), ...placeEvent(event), event });
+      if (show.has("event")) out.push({ kind: "event", name, title: title(name), ...placeEvent(event), event });
     } else if (show.has("note")) {
       const made = listing.created?.[name];
       if (made) {
         const day = dayOf(new Date(made));
-        add({ kind: "note", name, title: title(name), first: day, last: day, allDay: true });
+        out.push({ kind: "note", name, title: title(name), first: day, last: day, allDay: true });
       }
     }
   }
-  return out.sort(
-    (a, b) =>
-      a.first.localeCompare(b.first) ||
-      daysBetween(b.first, b.last) - daysBetween(a.first, a.last) ||
-      RANK[a.kind] - RANK[b.kind] ||
-      (a.at?.start ?? 0) - (b.at?.start ?? 0) ||
-      collation({ numeric: true }).compare(a.title, b.title),
-  );
+  return out;
 }
 
 /* -- lanes: bars across a run of days --------------------------------------------------------- */
@@ -398,6 +436,9 @@ export function clock(at: number | Date): string {
 export function dayWords(day: string, thisYear: string = dayOf(new Date()).slice(0, 4)): string {
   return (day.slice(0, 4) === thisYear ? DAY_WORDS : DAY_YEAR).format(calendarDate(day));
 }
+
+/** When a moment was, in words, here — `Wed, Dec 2, 10:00`: when another calendar's copy was read. */
+export const momentWords = (at: string): string => `${dayWords(dayOf(new Date(at)))}, ${clock(Date.parse(at))}`;
 
 /**
  * When an event is, in words, here: `Sat, Oct 3, 09:00 – 17:00`, `Mon, Oct 12 – Wed, Oct 14`, or a

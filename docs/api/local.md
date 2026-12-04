@@ -93,6 +93,11 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/tags/rename`](#op-renametag) | Rename a tag in every document |
 | `POST` | [`/__board/tags/delete`](#op-deletetag) | Take a tag off every document |
 | `POST` | [`/__board/tags/color`](#op-colortag) | Set a tag's colour |
+| `GET` | [`/api/calendars`](#op-calendars) | The other calendars |
+| `POST` | [`/api/calendars/add`](#op-addcalendar) | Add another calendar |
+| `POST` | [`/api/calendars/read`](#op-readcalendars) | Read the other calendars again |
+| `POST` | [`/api/calendars/remove`](#op-removecalendar) | Forget another calendar |
+| `GET` | [`/api/calendars/events`](#op-calendarevents) | The other calendars' events between two days |
 | `GET` | [`/__board/chats`](#op-chats) | The chats |
 | `GET` | [`/__board/chat/models`](#op-chatmodels) | Which harnesses are installed, and their models |
 | `POST` | [`/__board/chat`](#op-newchat) | Start a chat |
@@ -1280,6 +1285,106 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+## calendars
+
+Other calendars, read by address: this machine's, kept in the app's home and never answered with their addresses.
+
+<a id="op-calendars"></a>
+
+### `GET /api/calendars`
+
+**The other calendars.** This machine's, the same for every vault. Never their addresses.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `calendars`.
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { calendars: list of [`Calendar`](#schema-calendar) } | Every calendar. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-addcalendar"></a>
+
+### `POST /api/calendars/add`
+
+**Add another calendar.** By its address, which is read at once over `https:` only, from a public address only, under a size and a time limit — or from a file's text. What cannot be read is not kept.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `addCalendar`.
+
+Body (`application/json`): [`AddCalendarBody`](#schema-addcalendarbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { calendar: [`Calendar`](#schema-calendar) } | The calendar added. |
+| 400 | [`Refusal`](#schema-refusal) | Not an address, not `https:` or `webcal:`, a name or password in it, an address on this machine or its network (`private`), or a file that is not a calendar or is too large. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 409 | [`Refusal`](#schema-refusal) | There are already 50 calendars: `full`. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+| 502 | [`Refusal`](#schema-refusal) | The address could not be read: `resolve`, `redirects`, `status`, `too-large`, `timeout`, `network` or `not-a-calendar`. |
+
+<a id="op-readcalendars"></a>
+
+### `POST /api/calendars/read`
+
+**Read the other calendars again.** With `id`, that calendar now. Without, every calendar not read in the last few minutes: what opening the calendar does. A read that fails keeps the last copy and says why in `problem`.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `readCalendars`.
+
+Body (`application/json`): [`ReadCalendarBody`](#schema-readcalendarbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { calendars: list of [`Calendar`](#schema-calendar) } | Every calendar, as read. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No calendar has that id. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-removecalendar"></a>
+
+### `POST /api/calendars/remove`
+
+**Forget another calendar.** Its address and its copy, from this machine.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `removeCalendar`.
+
+Body (`application/json`): [`RemoveCalendarBody`](#schema-removecalendarbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { calendars: list of [`Calendar`](#schema-calendar) } | The calendars left. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No calendar has that id. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-calendarevents"></a>
+
+### `GET /api/calendars/events`
+
+**The other calendars' events between two days.** From each calendar's last copy, repeats worked out. At most 400 days.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `calendarEvents`.
+
+| Parameter | In | Type | Required | Description |
+|---|---|---|---|---|
+| `from` | query | string | yes | The first day, `YYYY-MM-DD`. |
+| `to` | query | string | yes | The last day, `YYYY-MM-DD`, inclusive. |
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { events: list of [`OutsideEvent`](#schema-outsideevent); calendars: list of [`Calendar`](#schema-calendar) } | The occurrences, soonest first, and the calendars they are from. |
+| 400 | [`Refusal`](#schema-refusal) | A day that is not one, or a range backwards or longer than 400 days. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
@@ -3279,6 +3384,68 @@ A tag's colour, which registers it.
 |---|---|---|---|
 | `tag` | string, matching `[\p{L}]` | yes | The tag. |
 | `hue` | `"indigo"` or `"teal"` or `"coral"` or `"spruce"` or `"ochre"` or `"violet"` or `"magenta"` or `"moss"` or `"crimson"` or `"bronze"`, or `null` | yes | One of the ten hues, or `null` for the default its name hashes to. |
+
+<a id="schema-calendar"></a>
+
+### `Calendar`
+
+Another calendar, as the page and an agent see it: never its address. `read` is when the copy drawn was read, `tried` when it was last tried, and `problem` why that failed (`null` when it landed).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `name` | string | yes |  |
+| `from` | `"address"` or `"file"` | yes |  |
+| `read` | string, or `null` | yes |  |
+| `tried` | string, or `null` | yes |  |
+| `problem` | `"address"` or `"scheme"` or `"credentials"` or `"private"` or `"resolve"` or `"redirects"` or `"status"` or `"too-large"` or `"timeout"` or `"network"` or `"not-a-calendar"`, or `null` | yes |  |
+
+<a id="schema-addcalendarbody"></a>
+
+### `AddCalendarBody`
+
+A calendar to add: `address`, which is read at once and kept only if it reads, or `text`, a calendar file's contents, read once. Never both.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | no | What to call it; left out, what the calendar calls itself. |
+| `address` | string | no | Where the calendar is published: `https://` or `webcal://`. Kept on this machine and never answered again. |
+| `text` | string | no | A calendar file's contents, at most 5 MB. |
+
+<a id="schema-readcalendarbody"></a>
+
+### `ReadCalendarBody`
+
+Which calendar to read again now; left out, every one not read lately.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | no | The calendar's id. |
+
+<a id="schema-removecalendarbody"></a>
+
+### `RemoveCalendarBody`
+
+Which calendar to forget, its copy with it.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | no | The calendar's id. |
+
+<a id="schema-outsideevent"></a>
+
+### `OutsideEvent`
+
+One occurrence of an event from another calendar. `start` and `end` are spelt as a vault event's are: a date is all day and its `end` the last day, inclusive; a time ends in `Z`, or carries no offset when the calendar wrote a floating time. `calendar` is the calendar's id.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `calendar` | string | yes |  |
+| `uid` | string | yes |  |
+| `title` | string | yes |  |
+| `where` | string | no |  |
+| `start` | string | yes |  |
+| `end` | string | no |  |
 
 <a id="schema-newchatbody"></a>
 

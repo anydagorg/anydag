@@ -31,6 +31,7 @@ import { cloudOn } from "./features";
 import { failure } from "./http";
 import { scoped } from "./scope";
 import { chatGuard, chatRoutes } from "./routes/chat";
+import { calendarRoutes } from "./routes/calendars";
 import { docRoutes } from "./routes/docs";
 import { eventRoutes } from "./routes/events";
 import { feedbackRoutes } from "./routes/feedback";
@@ -336,6 +337,7 @@ export function routes(opts: ServerOptions, passed: WeakSet<Request>): Hono {
   trashRoutes(app, s);
   templateRoutes(app, s);
   tagRoutes(app, s);
+  calendarRoutes(app, s);
   if (cloud) {
     syncRoutes(app, s);
     telemetryRoutes(app, s);

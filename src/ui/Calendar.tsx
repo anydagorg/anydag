@@ -26,6 +26,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type DragEvent as ReactDragEvent,
   type RefObject,
   useSyncExternalStore,
 } from "react";
@@ -50,6 +51,7 @@ import {
   lanes,
   minutesAt,
   momentAt,
+  momentWords,
   monthDays,
   placeEvent,
   rangeOf,
@@ -71,7 +73,10 @@ import {
   type CalItem,
   type CalKind,
   type CalView,
+  type OutsideItem,
 } from "@/calendar/model";
+import { PROBLEM_WORDS, addCalendar, type OutsideCalendar } from "@/calendar/outside";
+import { useOutside } from "@/calendar/useOutside";
 import { menuKey, menuWithin } from "@/calendar/menu";
 import { useZone } from "@/calendar/usePrefs";
 import { dayOf, momentOf, timeOf, type NoteEvent } from "@/note/event";
@@ -158,8 +163,11 @@ const sameTask = (a: Task | undefined, b: Task): boolean =>
 const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean =>
   !!a && !!b && a.start === b.start && a.end === b.end;
 
-/** Whether an item moves when it is dragged: an event or a task, never a note, whose day is the store's. */
-const movable = (item: CalItem): boolean => item.kind === "event" || item.kind === "task";
+/**
+ * Whether an item moves when it is dragged: an event or a task — never a note, whose day is the
+ * store's, nor an event from another calendar, which is not this app's to change.
+ */
+const movable = (item: CalItem): boolean => (item.kind === "event" && !item.outside) || item.kind === "task";
 
 /** Which end of a bar or a block a press was on: its start (left, or top) or its end (right, or bottom). */
 type Edge = "start" | "end";
@@ -321,9 +329,32 @@ export function CalendarView({
     return { ...list, tasks, events };
   }, [list, pending]);
 
+  /* The other calendars' events over these days (#738): read when the calendar opens, drawn among
+     the vault's, and never a file. */
+  const outside = useOutside(first, last);
+  const dropped = useCalendarDrop();
+  const outsideItems = useMemo(() => {
+    const byId = new Map(outside.calendars.map((c) => [c.id, c]));
+    return outside.events.map(
+      (e): OutsideItem => ({
+        id: e.calendar,
+        uid: e.uid,
+        title: e.title,
+        calendar: byId.get(e.calendar)?.name ?? "Another calendar",
+        read: byId.get(e.calendar)?.read ?? null,
+        ...(e.where ? { where: e.where } : {}),
+        event: { start: e.start, ...(e.end ? { end: e.end } : {}) },
+      }),
+    );
+  }, [outside]);
+  const withOutside = useMemo(() => ({ ...listing, outside: outsideItems }), [listing, outsideItems]);
+
   const shown = useMemo(() => new Set(CAL_KINDS.filter((k) => !hidden.has(k))), [hidden]);
   /* `zone` is not an argument: `itemsOf` reads it through `src/note/zone.ts`. */
-  const items = useMemo(() => itemsOf(listing, shown, first, last, inScope), [listing, shown, first, last, inScope, zone]);
+  const items = useMemo(
+    () => itemsOf(withOutside, shown, first, last, inScope),
+    [withOutside, shown, first, last, inScope, zone],
+  );
 
   /* An item dropped somewhere else, or with an edge pulled: what it becomes is shown at once, and
      what the server wrote — or what the list says, when it refused — once it answers. */
@@ -406,7 +437,14 @@ export function CalendarView({
   const scopeValue = scope.kind === "project" ? scope.name : scope.kind === "none" ? NO_PROJECT : "";
 
   return (
-    <main className="dag-calendar" data-dag-calendar={view} data-dag-calendar-first={first} data-dag-calendar-last={last}>
+    <main
+      className="dag-calendar"
+      data-dag-calendar={view}
+      data-dag-calendar-first={first}
+      data-dag-calendar-last={last}
+      onDragOver={dropped.onDragOver}
+      onDrop={dropped.onDrop}
+    >
       {/* The title on the left and every control in one cluster on the right: the day's
           arrows were on the left, the views in the middle and the filters on the right, so moving a
           week and changing what showed were three trips across the page. */}
@@ -489,6 +527,8 @@ export function CalendarView({
           </span>
         </div>
       </div>
+      <Stale calendars={outside.calendars} />
+      <Dropped said={dropped.said} />
       {view === "month" && phone ? (
         <DotMonth
           first={first}
@@ -545,6 +585,66 @@ export function CalendarView({
       {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
       {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
     </main>
+  );
+}
+
+/** Whether a dropped file is a calendar file, by its type or its name. */
+const isCalendarFile = (f: File): boolean => f.type === "text/calendar" || /\.ics$/i.test(f.name);
+
+/**
+ * A calendar file dropped on the calendar is read the same way an address is, once (#738, C2.0): it
+ * becomes another calendar, named what it calls itself or after the file, listed in Settings. Any
+ * other drop is left alone. What it says is a line under the header, the server's words on a refusal.
+ */
+/** What a calendar file dropped on the calendar came to: added, or the server's refusal. */
+function Dropped({ said }: { said: string | null }) {
+  if (!said) return null;
+  return (
+    <p className="dag-calendar__stale" data-dag-cal-dropped="" role="status">
+      {said}
+    </p>
+  );
+}
+
+function useCalendarDrop() {
+  const [said, setSaid] = useState<string | null>(null);
+  const onDragOver = useCallback((e: ReactDragEvent<HTMLElement>) => {
+    if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+  }, []);
+  const onDrop = useCallback((e: ReactDragEvent<HTMLElement>) => {
+    const files = Array.from(e.dataTransfer.files).filter(isCalendarFile);
+    if (!files.length) return;
+    e.preventDefault();
+    void (async () => {
+      for (const f of files) {
+        const text = await f.text();
+        const name = /^X-WR-CALNAME:/im.test(text) ? "" : f.name.replace(/\.ics$/i, "");
+        const got = await addCalendar({ name, text }).then(
+          (c) => `Added ${c.name}, read once from the file. Settings lists it under Other calendars.`,
+          (err: Error) => `${err.message} Nothing was added.`,
+        );
+        setSaid(got);
+      }
+    })();
+  }, []);
+  return { said, onDragOver, onDrop };
+}
+
+/**
+ * A line for each other calendar whose last read failed: its last copy is what is drawn, and it says
+ * when that was read (#738). Nothing when every calendar read.
+ */
+function Stale({ calendars }: { calendars: readonly OutsideCalendar[] }) {
+  const stale = calendars.filter((c) => c.problem && c.read);
+  if (!stale.length) return null;
+  return (
+    <p className="dag-calendar__stale" data-dag-cal-stale="" role="status">
+      {stale.map((c) => (
+        <span key={c.id} data-dag-cal-stale-calendar={c.id}>
+          {c.name} could not be read just now ({PROBLEM_WORDS[c.problem!]}): showing the copy read {momentWords(c.read!)}.
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -806,22 +906,8 @@ function KindMark({ kind, item }: { kind: CalKind; item?: CalItem }) {
   return <Icon size={12} strokeWidth={2} aria-hidden="true" className="dag-calendar__mark" />;
 }
 
-/**
- * One thing on the calendar, as a link to its note: its mark, a timed event's hour, and its title.
- * The press is stopped, so it is never the start of a range somebody meant to draw. A right-click,
- * and `shift+F10` or the context-menu key on its focus, ask the page for its menu.
- */
-function ItemLink({
-  item,
-  style,
-  before,
-  after,
-  short,
-  grab,
-  axis,
-  onOpen,
-  onMenu,
-}: {
+/** What every item on the calendar is drawn with. */
+interface ItemProps {
   item: CalItem;
   style?: CSSProperties;
   before?: boolean;
@@ -835,7 +921,21 @@ function ItemLink({
   onOpen(name: string): void;
   /** The item's menu, at the pointer or under it. Absent where there is none to offer. */
   onMenu?: AskMenu;
-}) {
+}
+
+/** One thing on the calendar: a file's, as a link to it, or another calendar's, which is no file. */
+function ItemLink(props: ItemProps) {
+  const { item } = props;
+  if (item.outside) return <OutsideLink {...props} from={item.outside} />;
+  return <FileLink {...props} />;
+}
+
+/**
+ * One thing on the calendar that is a file, as a link to its note: its mark, a timed event's hour,
+ * and its title. The press is stopped, so it is never the start of a range somebody meant to draw. A
+ * right-click, and `shift+F10` or the context-menu key on its focus, ask the page for its menu.
+ */
+function FileLink({ item, style, before, after, short, grab, axis, onOpen, onMenu }: ItemProps) {
   /* Set when the press became a drag, and cleared when the next press starts — never in `onClick`,
      which a drop that ends somewhere else never sends (the sidebar's lesson). */
   const moved = useRef(false);
@@ -913,6 +1013,47 @@ function ItemLink({
         <span className="dag-calendar__edge" data-dag-cal-edge="end" data-axis={axis} aria-hidden="true" />
       ) : null}
     </a>
+  );
+}
+
+/**
+ * An event from another calendar (#738): drawn where a vault event would be, told apart by its shape —
+ * a dashed outline, slate words, no fill (C6.0) — and inert. It is not a link, because it is no file;
+ * it is not picked up, because it is not this app's to move; it has no menu yet (*Keep in the vault*
+ * is #739). Its words say which calendar it is from and when that was read. **Everything it says is
+ * text**: the title and the place are a stranger's, and React draws them as text, nothing more.
+ */
+function OutsideLink({ item, from, style, before, after, short }: ItemProps & { from: NonNullable<CalItem["outside"]> }) {
+  const time = item.at && !item.allDay ? clock(item.at.start) : null;
+  const words = [
+    `${item.title} — ${item.event ? whenWords(item.event) : ""}`,
+    from.where ? `at ${from.where}` : null,
+    `From ${from.calendar}${from.read ? `, read ${momentWords(from.read)}` : ""}`,
+  ]
+    .filter(Boolean)
+    .join(". ");
+  return (
+    <span
+      className="dag-calendar__item"
+      data-dag-cal-item={item.name}
+      data-kind="event"
+      data-outside=""
+      data-before={before ? "" : undefined}
+      data-after={after ? "" : undefined}
+      data-short={short ? "" : undefined}
+      style={style}
+      title={words}
+      aria-label={words}
+      role="note"
+      /* A keyboard reaches it, to hear what it is and which calendar it is from. */
+      tabIndex={0}
+      /* Never the start of a range somebody meant to draw, nor of a drag. */
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <KindMark kind="event" item={item} />
+      {time ? <span className="dag-calendar__time">{time}</span> : null}
+      <span className="dag-calendar__name">{item.title}</span>
+    </span>
   );
 }
 

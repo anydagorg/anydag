@@ -625,3 +625,22 @@ html[data-dag-cal-pulling="y"] * { cursor: ns-resize !important; }
 .dag-projectbar + .dag-eventbar { margin-top: -12px; }
 .dag-sidebar__event { flex: none; }
 
+
+/* An event from another calendar (#738): told from the vault's own by its shape, not a hue (C6.0,
+   C6.1) — `paper` with a dashed `outline` and `slate` words, in every layout. Last in the file, so it
+   wins over a layout's solid edge. It is not a link and does not move: no hand, no grab. */
+.dag-calendar__item[data-outside] {
+  color: var(--dag-color-slate);
+  background: var(--dag-color-paper);
+  border: 1px dashed var(--dag-color-outline);
+  cursor: default;
+}
+.dag-calendar__item[data-outside] .dag-calendar__mark { color: var(--dag-color-slate); }
+.dag-calendar__stale {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-size: var(--chrome-text-sm);
+  color: var(--dag-color-slate);
+}

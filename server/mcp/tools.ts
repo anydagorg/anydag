@@ -166,6 +166,36 @@ const inFolder = (folder: string | undefined, leaf: string) =>
   folder && folder.replace(/^\/+|\/+$/g, "") ? `${folder.replace(/^\/+|\/+$/g, "")}/${leaf}` : leaf;
 
 /** The first and last day an event touches, as written. */
+/**
+ * The other calendars' occurrences that touch `since` to `until` (#738): read from the copies the app
+ * keeps, named by their calendar, never by an address — the route answers none.
+ */
+async function outsideFor(kit: Kit, ask: { since?: string; until?: string; project?: string; tag?: string }) {
+  const { since, until, project, tag } = ask;
+  /* A project or a tag leaves them out: they are in none and carry none. */
+  const inScope = (!project || project === "none") && (!tag || tag === "none");
+  if (!since || !until || !inScope) return {};
+  return { outside: until < since ? [] : await outsideEvents(kit, since, until) };
+}
+
+async function outsideEvents(kit: Kit, since: string, until: string) {
+  const got = await kit.api("GET", `/api/calendars/events?from=${since}&to=${until}`);
+  const names = new Map<string, string>((got.calendars as { id: string; name: string }[]).map((c) => [c.id, c.name]));
+  return (got.events as { calendar: string; title: string; start: string; end?: string; where?: string }[])
+    .filter((e) => {
+      const [first, last] = eventDays(e);
+      return last >= since && first <= until;
+    })
+    .map((e) => ({
+      calendar: names.get(e.calendar) ?? null,
+      title: e.title,
+      start: e.start,
+      end: e.end ?? null,
+      all_day: isDay(e.start),
+      where: e.where ?? null,
+    }));
+}
+
 function eventDays(event: { start: string; end?: string }): [string, string] {
   const first = event.start.slice(0, 10);
   const end = event.end;
@@ -1050,7 +1080,8 @@ const eventTools: Tool[] = [
     name: "event_list",
     description: withNote(
       "Every event — a note whose frontmatter has a `start:` and no `status:` — soonest first, with its title, `start`, `end`, whether it is `all_day`, and the project it is in.\n\n" +
-        "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its folder or its note, or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.",
+        "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its folder or its note, or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.\n\n" +
+        "With both `since` and `until`, `outside` lists the events of the person's other calendars on those days too (`calendar_list` names them), each occurrence of a repeat on its own: `{calendar, title, start, end, all_day, where}`. They are not files and cannot be changed here: read from the last copy the app has, which may be a few minutes old. They are in no project and carry no tags, so `project` or `tag` (but `none`) leaves them out.",
     ),
     write: false,
     input: {
@@ -1091,7 +1122,22 @@ const eventTools: Tool[] = [
           a.start.localeCompare(b.start) ||
           (a.title ?? a.name).localeCompare(b.title ?? b.name),
       );
-      return { events, time_zone: await zoneOf(kit, v) };
+      return { events, ...(await outsideFor(kit, { since, until, project, tag })), time_zone: await zoneOf(kit, v) };
+    },
+  }),
+  tool({
+    name: "calendar_list",
+    description:
+      "The person's other calendars — ones they added in Settings by the address another calendar app publishes, or from a file — by name: `{id, name, from, read, problem}`. `read` is when the copy the app draws was read, and `problem`, when not null, why the last read failed (the copy stays). **Never an address**: it is the person's secret, kept on this machine, and no tool answers or takes one; adding, reading again and removing a calendar are the person's, in Settings. Their events are in `event_list`'s `outside`.",
+    write: false,
+    input: {},
+    run: async (_, kit) => {
+      const got = await kit.api("GET", "/api/calendars");
+      return {
+        calendars: (
+          got.calendars as { id: string; name: string; from: string; read: string | null; problem: string | null }[]
+        ).map((c) => ({ id: c.id, name: c.name, from: c.from, read: c.read, problem: c.problem })),
+      };
     },
   }),
   tool({
