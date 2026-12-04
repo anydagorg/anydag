@@ -28,7 +28,7 @@ project still to be added link to it, so keep other notes from linking to it.
 
 ## Still to be added
 
-These wait for the new task and project formats (#716):
+These wait for the new task format (#716). The project's own format, `kind: project`, is #719.
 
 | File | What it is | Links |
 |---|---|---|

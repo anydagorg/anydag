@@ -22,8 +22,8 @@ Open it with `anydag serve "docs/showcase/engineering/Platform team"` (see
 
 ## Still to be added
 
-The tasks, the project and the events wait for the new task format (#716) and event format (#735).
-The pictures treat **today as Thursday 12 November 2026**.
+The tasks and the events wait for the new task format (#716) and event format (#735). The project's
+own format, `kind: project`, is #719. The pictures treat **today as Thursday 12 November 2026**.
 
 ### The project
 
