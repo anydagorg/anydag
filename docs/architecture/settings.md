@@ -284,12 +284,13 @@ note. Those are not theme tokens, like `--board-flow-*` and `--inspector-w`: no 
 about how big one person reads.
 `dag-settings__*` is also the vocabulary of other cards (the rewrite
 dialog, the delete questions), so a change to one of its rules is a change to all of them.
-The CSS is chrome and lives in `chrome.css`; it asks the theme for one thing only — `--dag-color-shadow`,
-the translucent elevation colour every dialog and floating card draws with — because a shadow is a
-colour the theme owns while how wide a dialog is is not. In `paper-dark` it is black, so the card sits
-on a dark edge rather than glowing; in `paper` and `neutral` it is a soft tint of ink. The geometry
-is `--dag-ui-elevation-modal`, and the Settings modal, the board browser, the rewrite dialog and the
-welcome card all read it.
+The CSS is chrome and lives in `chrome.css`; beside the colours every card reads, it asks the theme for
+`--dag-color-shadow`, the translucent elevation colour every dialog and floating card draws with —
+because a shadow is a colour the theme owns while how wide a dialog is is not. In `paper-dark` it is
+black, so the card sits on a dark edge rather than glowing; in `paper` and `neutral` it is a soft
+tint of ink. The geometry is `--dag-ui-elevation-modal`, and the Settings modal, the board browser,
+the rewrite dialog and the welcome card all read it. What a dialog dims the page with is its own
+role, `--dag-color-scrim` (#684).
 
 **Contrast is a token choice, not a theme edit.** `muted` is 2.6:1 on Neutral's white card and 2.4:1
 on its panel, so text a person must read inside `[data-dag-settings]` — headings, hints,
