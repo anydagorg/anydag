@@ -594,7 +594,7 @@ operated; and nothing in `site/` changes until the depths are agreed.
 | Depth | Subject | State |
 |---|---|---|
 | L1 | Brief and audit | **Agreed** 4 December 2026 |
-| L2 | The story | **Open** |
+| L2 | The story | **Agreed** 4 December 2026 |
 | L3 | The first screen | not started |
 | L4 | The sections in grey | not started |
 | L5 | Colour, type, pictures and motion | not started |
@@ -664,11 +664,52 @@ vaults has to hold several hundred linked notes. A small vault's Graph is a ring
 
 ### L2: the story
 
-**Open.** Presented on 4 December 2026 as [`landing/02-story/STORY.md`](landing/02-story/STORY.md)
-and [`landing/02-story/story.html`](landing/02-story/story.html). Two decisions are asked, each with
-the recommendation first:
+**Agreed 4 December 2026.** Presented as [`landing/02-story/STORY.md`](landing/02-story/STORY.md)
+and [`landing/02-story/story.html`](landing/02-story/story.html).
 
-1. **The story**: the loop (write, connect, map, remember, plan); the folder (each kind of file
-   beside what it becomes); or two vaults, one after the other.
-2. **How the two vaults share the page**: each section takes the vault that shows it best; one
-   switch flips every picture; or both vaults in every section.
+#### L2.0 What is settled with no fork
+
+- **One action, placed twice.** Download sits under the headline, a button for each system, and once
+  more at the foot beside a last picture. The header carries the wordmark, Download, GitHub and the
+  theme.
+- **A claim beside its picture.** No grid of cards and no gallery.
+- **A picture that can be read.** A crop of the page, not the whole window; on a desktop the app's
+  13 px text is drawn no smaller than 11 px.
+- **The Graph is the widest picture**, in a section of its own, from the large vault (L1.5).
+- **Each claim once.** Ownership is one section, built on the table of promises. About 450 words on
+  the page, against 964.
+- **The button fetches the file** for the system the page detects; with scripting off it opens the
+  release page.
+- **Nothing the project does not have**: no number, quote or logo is invented.
+
+#### L2.1 The story is the loop
+
+**Decided.** The page is ordered by what a person does: the first screen, then *Write* (a note),
+*Connect* (the Graph), *Map* (a few lines of a board's text beside the diagram they draw),
+*Remember* (a quiz), *Plan* (tasks and the week), *Yours* (the folder and the table of promises),
+*Your agent* (the MCP command and what it drew), and the download again. About 7.3 screens at
+1440 px and nine pictures.
+
+**Why.** The product's claim is the loop, and this is the only order that shows it as five moments a
+visitor can name. It keeps the folder story's best device where it is the point, in *Map*.
+
+**Rejected.** *The folder* (each kind of file as its text beside its page): raw Markdown five times
+reads as a developer's tool to the learner, which takes from one reader to serve the other. *Two
+vaults*, one after the other: two pages glued together, the loop told twice, twelve pictures.
+
+**Accepted cost.** Ownership waits until the sixth section, so the first screen has to carry one
+line of it.
+
+#### L2.2 Each section takes the vault that shows it best
+
+**Decided.** *Write*, *Connect* and *Remember* are drawn from the study vault; *Map*, *Plan* and
+*Your agent* from the engineering vault. There is no switch.
+
+**Why.** One page with nothing hidden, which works with scripting off, and every visitor sees both
+kinds of work.
+
+**Rejected.** *One switch that flips every picture*: twice the pictures, a control to explain, and a
+default to choose for a reader the page cannot know. *Both vaults in every section*: two pictures at
+half the size bring back the thumbnails of finding 2.
+
+**Accepted cost.** A learner meets an ERD in *Map*, and a builder a quiz on memory.
