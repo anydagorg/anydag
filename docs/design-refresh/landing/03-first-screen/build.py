@@ -31,7 +31,7 @@ def text(x, y, w, size, body, cls="", lh=1.3, extra=""):
 
 # ---- pictures, as SVG in the app's own pixels ------------------------------------------------
 
-def graph_svg(w, h, n, seed):
+def graph_svg(w, h, n, seed, scale=None):
     r = random.Random(seed)
     k = max(6, n // 30)
     centres = [(r.uniform(.12, .88) * w, r.uniform(.14, .86) * h) for _ in range(k)]
@@ -53,7 +53,7 @@ def graph_svg(w, h, n, seed):
         for j in targets:
             if j != i:
                 edges.append((i, j)); deg[i] += 1; deg[j] += 1
-    s = w / 300
+    s = scale or w / 300
     out = [f'<g class="e" style="stroke-width:{.4 * s:.2f}">']
     out += [f'<path d="M{pts[a][0]:.0f} {pts[a][1]:.0f}L{pts[b][0]:.0f} {pts[b][1]:.0f}"/>' for a, b in edges]
     out.append('</g>')

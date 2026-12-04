@@ -596,7 +596,7 @@ operated; and nothing in `site/` changes until the depths are agreed.
 | L1 | Brief and audit | **Agreed** 4 December 2026 |
 | L2 | The story | **Agreed** 4 December 2026 |
 | L3 | The first screen | **Agreed** 4 December 2026 |
-| L4 | The sections in grey | not started |
+| L4 | The sections in grey | **Open** |
 | L5 | Colour, type, pictures and motion | not started |
 
 ### L1: brief and audit
@@ -764,3 +764,14 @@ fold.
 
 **Rejected.** *Split*, words left and the app right: the app gets the screen's height and loses half
 its width.
+
+### L4: the sections
+
+**Open.** Presented on 4 December 2026 as
+[`landing/04-sections/SECTIONS.md`](landing/04-sections/SECTIONS.md) and
+[`landing/04-sections/sections.html`](landing/04-sections/sections.html). Two decisions are asked,
+each with the recommendation first:
+
+1. **The form of a section**: each picture the width it needs; alternating halves; or a rail of
+   verbs.
+2. **How wide the Graph is**: edge to edge, or in the container.
