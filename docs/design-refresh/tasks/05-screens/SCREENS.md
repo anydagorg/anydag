@@ -60,3 +60,9 @@ writes the page; the window and its furniture are depth 4's (`../../04-screens/`
 | C. Nothing | The dates, and the bands say the rest | The least | How much of the promise is kept is a sum to do by eye |
 
 The comparisons with Linear and GitHub are from memory, not re-read for this depth.
+
+## What was agreed
+
+On 4 December 2026, the screens as drawn and the recommendation in all four decisions: slots that
+keep their place, one column in the file's order, a project as one page, and a count and a bar for
+the week. Recorded as T5.0 to T5.4.

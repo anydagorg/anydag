@@ -989,7 +989,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 | T2 | The task: number, states, history, links between tasks | **Agreed** 4 December 2026 |
 | T3 | Time, projects and kinds: the week, projects, converting | **Agreed** 4 December 2026 |
 | T4 | The places | **Agreed** 4 December 2026 |
-| T5 | The screens in grey | **Open**, presented 4 December 2026 |
+| T5 | The screens in grey | **Agreed** 4 December 2026 |
 | T6 | Interaction | not started |
 | T7 | Colour, and the split into issues | not started |
 
@@ -1284,7 +1284,77 @@ target date.
 
 ### T5: the screens in grey
 
-**Open.** Presented 4 December 2026 as [`tasks/05-screens/SCREENS.md`](tasks/05-screens/SCREENS.md)
-and [`tasks/05-screens/screens.html`](tasks/05-screens/screens.html). Four decisions are asked: what
-a row carries at the right, where the sub-tasks and the log sit in a task, a project's page, and how
-the week says how it is going.
+**Agreed 4 December 2026.** Presented as [`tasks/05-screens/SCREENS.md`](tasks/05-screens/SCREENS.md)
+and [`tasks/05-screens/screens.html`](tasks/05-screens/screens.html). The maintainer took the
+recommendation in all four decisions.
+
+#### T5.0 The screens, as drawn
+
+**Decided.** This week, a task beside the list, All tasks as a list and as a board, a project,
+Inbox and Projects are the agreed model and places inside the agreed shell, as drawn. In
+particular:
+
+- **This week** is Today, Left this week with *Pull from Todo* as its last row, then Done this
+  week, each done row saying the day it was finished. A done row keeps its place and loses its
+  weight.
+- **A task** is its title with the number after it, the property line of 5.3 with the state mark in
+  front, the description with its check items, the sub-tasks as rows, then the log with a field to
+  add a line.
+- **All tasks** puts what needs the person first: In review, In progress, Todo with the overdue
+  task first, Backlog, then Done and Cancelled folded to a heading.
+- **The seven states are seven marks**, told apart by shape: dotted for Inbox, dashed for Backlog,
+  open for Todo, half for In progress, three quarters for In review, full for Done, struck for
+  Cancelled.
+- **Heavy means needs you**: *Overdue* and *Waiting for you*, and nothing else in a list.
+- **A board's card** is the number, the title and one line of facts; a column folded is its mark
+  and its count; a long column ends with how many more it holds.
+- **Inbox** offers the four answers on the row in hand: this week, Todo, Backlog, cancel.
+
+#### T5.1 A row's facts sit in slots that keep their place
+
+**Decided.** Project, priority and date each have a fixed slot at the right of a row, filled or
+empty. Under 720 px a row keeps the date and drops the other two.
+
+**Why.** The eye runs down a column, so what is due is found without reading every row. It refines
+the one list row of 4.0, which said only that the facts are quiet and at the right.
+
+**Rejected.** *A run of words* (as depth 4 drew it): dates do not line up. *Two lines* (GitHub
+Issues): a third fewer tasks in view, and a second row size beside the one 5.1 agreed.
+
+**Accepted cost.** Empty slots leave gaps in a sparse list.
+
+#### T5.2 A task is one column, in the file's order
+
+**Decided.** The description, the sub-tasks, then the log, top to bottom, as the file has them.
+
+**Why.** One scroll and nothing hidden, and what an agent did is read where the task is read.
+
+**Rejected.** *The log behind a switch*: a count has to say something happened. *The log in
+Details*: it shows only while the panel is open, and never beside the Assistant (3.1).
+
+**Accepted cost.** A long log makes a long page.
+
+#### T5.3 A project is one page
+
+**Decided.** A project's page is the reading column: its title, a property line with its state,
+target date and progress, its goal, then its tasks under their milestones. The text is the
+project's file; the rows are drawn by the app from the tasks that name the project. Display offers
+the board, as for any list (T4.4).
+
+**Why.** The goal and the work are read together, which is what finding 7 lacked.
+
+**Rejected.** *Overview and Tasks* (Linear's project): the goal and the work are never seen
+together. *The list, with the goal in Details*: a project has no page of its own.
+
+**Accepted cost.** A project of forty tasks is a long page; Display can fold finished milestones.
+
+#### T5.4 The week says how it is going with a count and a bar
+
+**Decided.** The header of This week says how many of the week's tasks are done, beside a bar.
+
+**Why.** Quiet, one line and no new control.
+
+**Rejected.** *The seven days* (a strip to drop a task on): 36 px more before the first row, and a
+second way to pick a day. *Nothing*: how much of the promise is kept is a sum to do by eye.
+
+**Accepted cost.** It says how much, not when.
