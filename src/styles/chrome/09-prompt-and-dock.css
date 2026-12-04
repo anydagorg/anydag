@@ -294,10 +294,10 @@
    while the menu is open the whole dock is a popover, over the problems list and the notices. */
 .dag-dock:has(.dag-more__menu) { z-index: var(--dag-ui-layer-popover); }
 /* `--canvas-right` is whatever the panels take, so this stays 12px off the *drawing's* edge
-   instead of being drawn on top of the library. */
+   instead of being drawn on top of the panel beside it. */
 .dag-zoombar { right: calc(var(--canvas-right, 0px) + 12px); }
 /* And while the drawing is wide enough for both. Under about 690px of canvas — a 800×700 window
-   with the library open leaves 528 — the dock, centred on `--canvas-mid`, reaches the cluster
+   with the sidebar docked leaves 567 — the dock, centred on `--canvas-mid`, reaches the cluster
    pinned to `--canvas-right`, and the cluster, later in the DOM on the same layer, took every press
    meant for the dock's last controls (#395). No media query can see this: the canvas is the window
    minus whatever panels are open. `useBottomBars` measures the two boxes (`src/ui/bottomBars.ts`)

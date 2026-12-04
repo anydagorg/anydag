@@ -4,26 +4,52 @@
 
 ### The library
 
-`src/board/library/` is the data and `src/edit/Library.tsx` the panel. Everything in it is a
+`src/board/library/` is the data and `src/edit/Library.tsx` the tray. Everything in it is a
 **blueprint**, and a blueprint may be composed of other blueprints — see *Composition* below for
-why that is the shape. Three things about the panel itself:
+why that is the shape.
+
+**The tray** rises from the board's dock (decision 3.0 of the design refresh, #673; its rule is
+*The dock's tray* in [`DESIGN.md`](../../DESIGN.md)). It is opened by the dock's button, `space L`,
+the empty board's tile, or the save of a component, and `dag:library` remembers it. Five things hold
+it together:
+
+- **It is out of the flex tree.** It is positioned in `.dag-body` on `--canvas-mid`, no wider than
+  `--canvas-w`, so opening it never resizes the drawing. Its foot reads `--bars-top`, which
+  `useBottomBars` measures from the higher of the two bars: on a narrow canvas the zoom cluster is
+  lifted above the dock (#395), and the tray has to stand above that too.
+- **A placement closes it** — a click, a drop, a part appended, a key — and puts the focus on the
+  board. A drag released outside the canvas, or back in the tray, places nothing and leaves it open.
+- **The keys do what the pointer does.** Enter or Space on a focused entry is a click; with Shift, a
+  part joins the one selected diagram of its type, which is what dropping it there does. A leader in
+  an empty search is still the leader, so `space L` closes what it opened.
+- **Escape is offered to the tray by the board's own key chain** (`escapeOver` in
+  `src/edit/useEditor.ts`), after Settings, the shortcut sheet and the dock's `⋯`, and before the
+  pick and the selection. The chain leaves a focused button alone, so the tray listens for those
+  itself.
+- **The focus goes back to what had it** when the tray closes with the focus inside. Only a tray a
+  person asked for takes the caret, and never under a coarse pointer, where it would raise a
+  keyboard over the tray.
+
+Three more about what is in it:
 
 - **A fragment is anything at layer 2 or below**, and it can only join a diagram of its own type:
   the same word means different things to two parsers. Dropped on the paper it starts a new diagram
   with just that in it; dropped on a diagram it is appended after one blank line.
-- **The drag is pointer events, not HTML drag-and-drop.** The canvas sets `touch-action: none` and
-  listens for pointers; the native API would hand it a `dragover` storm and a ghost it cannot
-  style. The ghost is a painted chip, the drop target under it is marked with a painted
-  `data-dag-drop`, and nothing reaches React until the drop.
+- **The drag is pointer events, not HTML drag-and-drop** (`src/edit/trayDrag.ts`). The canvas sets
+  `touch-action: none` and listens for pointers; the native API would hand it a `dragover` storm and
+  a ghost it cannot style. The ghost is a painted chip, the drop target under it is marked with a
+  painted `data-dag-drop`, and nothing reaches React until the drop. The tray lies over the canvas,
+  so once a drag has left it the tray is painted `data-dag-library-aside` — unseen and passed
+  through by the pointer — until the drag ends. Escape gives a drag up.
 - **The icons are an explicit map**, not `import * as Lucide`: the namespace is twelve hundred
-  glyphs for the forty the panel uses, and tree-shaking cannot see through a name looked up at
+  glyphs for the forty the tray uses, and tree-shaking cannot see through a name looked up at
   runtime. `test/library.test.ts` reads that map back out of the TSX and fails on a blueprint
   naming a glyph it does not hold — without it a typo falls back to a generic box and says nothing.
 
 **The Objects shelves are not in a plain listing**. `libraryList` — and so
 `GET /__board/library`, and the MCP `library` tool — leaves the 1,724 pictures out
 and `objects` says how many there are and on which shelves; `q` searches everything, the pictures
-included, the way the panel's box does, and lists at most `OBJECT_LIMIT` of them. Seventeen hundred
+included, the way the tray's box does, and lists at most `OBJECT_LIMIT` of them. Seventeen hundred
 entries of one statement shape is a third of a context window spent saying one thing, and an agent
 asking for a truck wants the truck. The prompt card's system prompt names the two hand-picked
 shelves' pictures in one line for the same reason.
