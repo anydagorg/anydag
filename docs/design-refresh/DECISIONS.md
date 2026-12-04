@@ -593,7 +593,7 @@ operated; and nothing in `site/` changes until the depths are agreed.
 
 | Depth | Subject | State |
 |---|---|---|
-| L1 | Brief and audit | **Open** |
+| L1 | Brief and audit | **Agreed** 4 December 2026 |
 | L2 | The story | not started |
 | L3 | The first screen | not started |
 | L4 | The sections in grey | not started |
@@ -601,13 +601,55 @@ operated; and nothing in `site/` changes until the depths are agreed.
 
 ### L1: brief and audit
 
-**Open.** Presented on 4 December 2026 as [`landing/01-audit/AUDIT.md`](landing/01-audit/AUDIT.md)
-and [`landing/01-audit/audit.html`](landing/01-audit/audit.html). Four decisions are asked, each
-with the recommendation first:
+**Agreed 4 December 2026.** Presented as [`landing/01-audit/AUDIT.md`](landing/01-audit/AUDIT.md)
+and [`landing/01-audit/audit.html`](landing/01-audit/audit.html). The eight findings there are the
+problem list.
 
-1. **Who the page speaks to**: two readers on one page; five personas as #259 proposes; or the
-   learner, as today.
-2. **What the page shows as proof**: pictures drawn by a script from committed vaults; the diagrams
-   alone; or hand captures, as today.
-3. **How far the redesign goes**: restructure; restyle; or polish.
-4. **The README**: the page first and the README after; both together; or the page only.
+#### L1.1 The page speaks to two readers
+
+**Decided.** The learner and the builder, on one page. Each sees a vault like theirs: a study vault
+and an engineering vault whose boards use the grammars for a kind of system (ERD, sequence, C4).
+
+**Why.** It is decision 1.1 carried to the page, and the technical diagrams are the rarest thing the
+product does and the one thing the page never draws (finding 4).
+
+**Rejected.** *Five personas*, as #259 proposed: five vaults and thirty pictures or more, a page that
+becomes a catalogue, and two readers (a manager, an artist) `PRODUCT.md` does not name. *The
+learner, as today*: half of the product stays undrawn.
+
+**Accepted cost.** Two vaults to write and keep, and a page that has to stay one story.
+
+#### L1.2 The proof is drawn by a script
+
+**Decided.** Every picture of the app on the page is drawn by one command from vaults kept in the
+repository, in light and dark.
+
+**Why.** The app's chrome changes with #663 to #684, so a picture taken by hand is wrong within
+weeks (finding 5). With a script the page can be designed now and its pictures taken again when the
+shell lands.
+
+**Rejected.** *The diagrams alone*: never stale, but it shows a diagram tool and drops notes,
+quizzes, tables and tasks. *Hand captures*: nothing to build, and nobody can reproduce them.
+
+**Accepted cost.** The script and the two vaults are real work, and belong to the implementation.
+
+#### L1.3 The page is restructured
+
+**Decided.** A new story, a new first screen and new sections. Every fact stays, and so do the
+identity (Paper, Inter, the brush-pen mark) and the page as it is built: plain HTML, CSS and
+JavaScript, no build, no analytics, no cookies, working with scripting off.
+
+**Why.** Six of the eight findings are about what the page says and shows, not how it looks.
+
+**Rejected.** *Restyle*, which settles finding 8 and the dark pictures only. *Polish*, which leaves
+the page as it is.
+
+#### L1.4 The page first, the README after
+
+**Decided.** The depths design the page. The repository's README then takes the page's pictures and
+words, as a last and smaller step.
+
+**Why.** GitHub's Markdown allows few of the page's decisions, so drawing both at each depth doubles
+the work for little.
+
+**Rejected.** *Both together*. *The page only*, which leaves the two disagreeing.
