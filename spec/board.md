@@ -288,8 +288,8 @@ prose in an `md` fence that carries its id. Cases: `set-body`, `set-body-longer-
 separated by one space, with no braces (the fence line adds them). `id` is written `#id`, a flag as
 its bare key, a number as its shortest ECMAScript form, and a string bare when it matches
 `^[A-Za-z0-9_][A-Za-z0-9_.\-/]*$` and does not start with a digit. Otherwise the string is
-double-quoted, with `\` and `"` escaped. **Oddity (#651):** a line break in a string is written
-raw, which breaks the fence line in two. Case: `set-attrs-newline`.
+double-quoted, with `\` and `"` escaped and a line break written `\n`, so the fence line stays one
+line and the value reads back as written (#651). Case: `set-attrs-newline`.
 
 **A fresh fence** is ``<ticks><type> {<attrs>}`` (or ``<ticks><type>`` with no attributes), the
 body, and ``<ticks>``. `<ticks>` is three backticks, or one more than the longest backtick run

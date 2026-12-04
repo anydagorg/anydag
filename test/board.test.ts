@@ -60,6 +60,13 @@ describe("attributes round-trip", () => {
     expect(serializeAttrs(attrs)).toBe("#map x=-176 y=-8.5 w=520");
   });
 
+  it("writes a line break in a string as \\n, and reads it back as one (#651)", () => {
+    const value = 'two\nlines, a "quote" and a \\n that is text';
+    const written = serializeAttrs({ map: { id: "a", title: value }, order: ["id", "title"] });
+    expect(written).not.toContain("\n");
+    expect(parseAttrs(written).map.title).toBe(value);
+  });
+
   it("serialises without braces, because the fence line owns those", () => {
     expect(serializeAttrs(parseAttrs("#a"))).toBe("#a");
   });

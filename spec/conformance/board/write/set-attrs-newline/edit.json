@@ -1,5 +1,5 @@
 {
-  "about": "Oddity: a string value holding a line break is written raw, so the fence line breaks in two and the item is lost to prose (#651).",
+  "about": "A string value holding a line break is written with `\\n`, so the fence stays on one line and the value reads back as written (#651).",
   "ops": [
     {
       "id": "a",

@@ -122,6 +122,13 @@ export function parseAttrs(src: string, errors: AttrError[] = []): Attrs {
 }
 
 /**
+ * A string's text between its quotes: `\` and `"` escaped, and a line break written `\n`, which is
+ * what `parseAttrs` reads back as one. Written raw, a break split the fence line in two and the item
+ * became prose (#651).
+ */
+const quoted = (v: string): string => v.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n");
+
+/**
  * The inverse of `parseAttrs`, **without** the braces.
  *
  * The braces belong to the fence line, and `rewriteFenceAttrs` is what writes one. Both functions
@@ -146,7 +153,7 @@ export function serializeAttrs(attrs: Attrs): string {
       continue;
     }
     const bare = /^[A-Za-z0-9_][A-Za-z0-9_.\-/]*$/.test(v) && !/^\d/.test(v);
-    parts.push(bare ? `${key}=${v}` : `${key}="${v.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`);
+    parts.push(bare ? `${key}=${v}` : `${key}="${quoted(v)}"`);
   }
   return parts.join(" ");
 }
