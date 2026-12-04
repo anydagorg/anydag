@@ -24,6 +24,7 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`landing/05-colour/`](landing/05-colour/) | the landing page, depth L5: the page in Paper and Paper Dark, the ground under the Graph, whether it moves, and the headline's face |
 | [`landing/SPLIT.md`](landing/SPLIT.md) | the landing page's split into issues: what changed in #259 and the four filed beside it (#705 to #707, #709) |
 | [`tasks/01-brief/`](tasks/01-brief/) | the task module, depth T1: nine findings on tasks as they ship, what stays, and the two decisions a redesign from scratch needs first |
+| [`tasks/02-task/`](tasks/02-task/) | the task module, depth T2: a task in the folder and in the app, what it is called, its states, what it remembers and how tasks know each other |
 
 Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.
 Depth 5's page is written the same way by `python3 docs/design-refresh/05-components/build.py`. Depth 4's page is written by `python3 docs/design-refresh/04-screens/build.py` from one definition per

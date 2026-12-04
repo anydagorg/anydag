@@ -986,7 +986,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 | Depth | Subject | State |
 |---|---|---|
 | T1 | Brief and audit | **Agreed** 4 December 2026 |
-| T2 | The task: number, states, history, links between tasks | not started |
+| T2 | The task: number, states, history, links between tasks | **Open** |
 | T3 | Time, projects and kinds: the week, projects, converting | not started |
 | T4 | The places | not started |
 | T5 | The screens in grey | not started |
@@ -1046,3 +1046,14 @@ at T6.
 now; tasks are just files (no number, history, sub-tasks or real projects); too rigid to organise
 (three statuses, a filter that is forgotten); and how the screens feel (opening a task leaves the
 list, controls come first, a task's page is a note with a panel). No depth is skipped or thinned.
+
+### T2: what a task is
+
+**Open.** Presented on 4 December 2026 as [`tasks/02-task/TASK.md`](tasks/02-task/TASK.md) and
+[`tasks/02-task/task.html`](tasks/02-task/task.html). Four decisions are asked, each with the
+recommendation first:
+
+1. **What a task is called**: a number in the vault; a key for each project; or no number.
+2. **The states**: seven, fixed; yours, in three groups; or five, fixed.
+3. **What a task remembers**: a log kept in the file; dates only; or nothing.
+4. **How tasks know each other**: sub-tasks and blocked by; sub-tasks only; or check items only.
