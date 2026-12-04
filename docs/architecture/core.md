@@ -33,8 +33,21 @@ worker thread, and `/__board/list` and `/__board/index` — over fixtures with C
 mark, mixed-case suffixes, hidden and refused names, links in and out, names that sort differently
 in UTF-16 and UTF-8, a name and a text that are not UTF-8, and a file and a folder nobody may read.
 CI's `core` job runs it on Linux and macOS with `ANYDAG_CORE=on`, where a missing binding fails
-rather than skips, and on Linux runs the store's whole suite with every listing the core's. What
-makes them equal, each a place a port goes wrong without failing anywhere else:
+rather than skips, and on Linux runs the store's whole suite with every listing the core's.
+
+**The core is also held to the file-format spec**, not only to the TypeScript (#703).
+`anydag-core/tests/spec.rs` reads the spec's own case files, as any second implementation would, in
+`cargo test`:
+- `vault/paths.json` with `classify`;
+- `vault/names.json` with `refused`;
+- and every note, quiz and table read case that has a frontmatter, with `opens_with_block`: a block
+  the core missed would hand the listing `""` and lose the document's title, task and tags.
+
+`core-listing.test.ts` catches the core and the TypeScript disagreeing on its fixtures. `spec.rs`
+catches the core disagreeing with the format on the spec's cases, which a fixture never thought of. A
+rule the core takes over from the TypeScript brings its spec cases into `spec.rs` in the same change.
+
+What makes the two listings equal, each a place a port goes wrong without failing anywhere else:
 
 - **A JavaScript string is UTF-16.** `a < b` compares code units, so `😀` sorts before `～`, where
   Rust's byte order puts it after; `.length` and `.slice` count code units; `toLowerCase` lowers a

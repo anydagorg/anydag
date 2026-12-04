@@ -3,6 +3,9 @@
 Input files and the answers a reader or a writer must give for them. There is no code here, so any
 implementation in any language can run the suite. AnyDag's own runner is
 [`test/spec-conformance.test.ts`](../../test/spec-conformance.test.ts), and it runs in `npm run checks`.
+AnyDag's Rust core runs the cases for what it decides itself (the vault's paths and names, and
+whether a text opens with a frontmatter block) in
+[`core/anydag-core/tests/spec.rs`](../../core/anydag-core/tests/spec.rs), under `cargo test`.
 
 The suite is dedicated to the public domain ([CC0 1.0](LICENSE.md)). Copy it into any test suite.
 
@@ -141,7 +144,7 @@ already, so no case relies on a random id.
 
 | File | Each case | `expected` |
 |---|---|---|
-| `vault/paths.json` | `path`, vault-relative | `{"kind", "name"}`, or `null` when it is no document |
+| `vault/paths.json` | `path`, vault-relative, classified with the file's `types` as the attachment extensions | `{"kind", "name"}`, or `null` when it is no document |
 | `vault/names.json` | `name` a writer would create | `true` when the name is refused |
 | `vault/ids.json`, `front` | `text`, a whole document | its id, `null` for none, `false` for a foreign one |
 | `vault/ids.json`, `valid` | `value`, any JSON | whether it has the id shape |
