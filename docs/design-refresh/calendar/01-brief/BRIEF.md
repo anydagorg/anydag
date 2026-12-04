@@ -99,6 +99,12 @@ device's events in it (between A and B).
 The ten findings are four kinds of problem: **it does not show the plan** (1, 2, 3); **it is hard
 to read** (4, 5); **an event is thin and alone** (7, 8); **how it feels** (6, 9, 10).
 
+## What was agreed
+
+On 4 December 2026: **1 B**, the week's plan, in time; **2 B**, other calendars are read, by
+address; and all four kinds of problem weigh. Recorded as C1.0 to C1.3 in
+[`../../DECISIONS.md`](../../DECISIONS.md).
+
 ## The depths after this one
 
 | Depth | Subject |

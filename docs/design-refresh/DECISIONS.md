@@ -1501,7 +1501,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 
 | Depth | Subject | State |
 |---|---|---|
-| C1 | Brief and audit | **Open**, presented 4 December 2026 |
+| C1 | Brief and audit | **Agreed** 4 December 2026 |
 | C2 | What is on it: the event, a task's dates, notes, projects | |
 | C3 | The ranges and layouts | |
 | C4 | The screens in grey | |
@@ -1510,7 +1510,64 @@ rules hold: grey until the last depth, real content, no app code until the depth
 
 ### C1: brief and audit
 
-**Open.** Presented 4 December 2026 as [`calendar/01-brief/BRIEF.md`](calendar/01-brief/BRIEF.md)
+**Agreed 4 December 2026.** Presented as [`calendar/01-brief/BRIEF.md`](calendar/01-brief/BRIEF.md)
 and [`calendar/01-brief/brief.html`](calendar/01-brief/brief.html), with ten findings on the
-calendar as it ships. Three things are asked: what the calendar is, whether the calendars a person
-already has are shown, and which kinds of problem weigh most.
+calendar as it ships. The maintainer took the recommendation in both decisions.
+
+#### C1.0 What is settled with no fork
+
+- **It lives in the agreed shell** (depths 2 to 7): one page header with the range, the views,
+  Display, *New event* and More; one side panel; find and run. Calendar stays one of the five places.
+- **It reads the agreed task model** (T3, T4.0): `kind: event`; a task has a day, not an hour, and
+  one that needs an hour becomes an event; a task is drawn on its day and a deadline on its due
+  date; the week is the one *Weeks start on* says; kinds convert in one step.
+- **No hue of its own.** A project is its name (T7.2), so an event is not coloured by its project.
+  Only what is overdue has a hue. The drawings are grey until the last depth.
+- **Nothing is kept for its own sake**: the four views, the strip, the card and the event's lines
+  can all change.
+- **What stays**: an event is a plain Markdown file; the arithmetic of `src/calendar/model.ts` and
+  the time zone rule; the gestures (a drag makes, a drag moves, the last pixels pull an end, Enter
+  makes at once); two writers, with every action also an MCP tool; the phone's month with a day's
+  list under it.
+
+#### C1.1 The calendar is the week's plan, in time
+
+**Decided.** The calendar is the other face of *This week*. A day is a list: what is fixed, its
+events with their times, then what is promised, the tasks picked for it. The week's tasks with no
+day yet wait at the side, to be given one. A deadline is a mark on its day. The hours are a layout
+for when overlap matters, not the first thing drawn.
+
+**Why.** It is what tasks were redesigned for, staying on track, seen in time: one picture of what
+the week holds and how it is going. For one person the hour grid is mostly empty, and a list can
+always show a name.
+
+**Rejected.** *Every date in the vault* (what it is today, in the agreed shell): nothing new to
+learn, and it says nothing about the plan. *Your calendar* (a full calendar, hours first, repeats,
+other calendars written to, a task given hours): the most to build, measured against the calendar
+people already have, and it reopens T3.0.
+
+**Accepted cost.** The week is shown in two places, a list in Tasks and days here. They are one
+plan in two layouts and must never be two plans. A person with ten meetings a day will want the
+hours first.
+
+#### C1.2 Other calendars are read, by address
+
+**Decided.** A calendar the person already has is added by the address it publishes, or from a
+file. Its events are drawn among the vault's, quieter, and cannot be changed here. *Keep in the
+vault* makes one a file of its own.
+
+**Why.** The fixed points of a day are part of its plan, and an empty Friday should mean a free
+one. Reading asks for no account.
+
+**Rejected.** *Not here* (as today): the day is planned in two places. *Both ways* (signing in to
+Google or Microsoft and writing back): an account and two writers on a server the app does not own.
+
+**Accepted cost.** The app asks another host for something, only at addresses the person added.
+Those events are not files: they are a copy the app can rebuild, kept outside the vault. Repeats
+have to be read, though not written.
+
+#### C1.3 All four kinds of problem weigh
+
+**Decided.** Asked which of today's problems hurt most, the maintainer chose all four: it does not
+show the plan; it is hard to read; an event is thin and alone; and how it feels. No depth is
+skipped or thinned.
