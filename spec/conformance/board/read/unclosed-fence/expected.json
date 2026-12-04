@@ -1,5 +1,5 @@
 {
-  "about": "An opening fence with no closing run is an item whose body runs to the end of the file, its last line break included. It is reported `WB_OPEN_FENCE` (#644), and its body keeps the final line break (oddity: #645).",
+  "about": "An opening fence with no closing run is an item whose body runs to the end of the file, the file's final line break not included (#645). It is reported `WB_OPEN_FENCE` (#644).",
   "title": null,
   "pages": [
     {
@@ -39,7 +39,7 @@
           "b"
         ]
       ],
-      "body": "service s \"S\"\nservice t \"T\"\n",
+      "body": "service s \"S\"\nservice t \"T\"",
       "page": "page-1",
       "note": false,
       "hidden": false

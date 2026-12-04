@@ -35,12 +35,15 @@ export interface RawFence {
   openEnd: number;
   /**
    * The body's span in the file, its own line breaks as written: from the line after the opening
-   * fence to the end of the last body line, its break outside (to EOF for an unclosed fence).
+   * fence to the end of the last body line, its break outside (the file's last, for an unclosed fence).
    * `body` is this span made LF. Zero body lines and one empty one are both an empty span.
    */
   bodyStart: number;
   bodyEnd: number;
-  /** Character offset just past the closing fence line, its line break outside (or EOF for an unclosed fence). */
+  /**
+   * Character offset just past the closing fence line, its line break outside. For an unclosed fence,
+   * the end of its last line, the file's final break outside.
+   */
   blockEnd: number;
   /** False when the file ended before a closing run of backticks. */
   closed: boolean;
@@ -82,6 +85,37 @@ function closes(line: string, ticks: number): boolean {
   if (end - start < ticks) return false;
   for (let k = start; k < end; k++) if (line[k] !== "`") return false;
   return true;
+}
+
+interface Lines {
+  text: string;
+  lines: string[];
+  /** Where line `i` starts, past a BOM on the first. */
+  from: (i: number) => number;
+  /** Line `i` without its `\r` or a BOM. */
+  content: (i: number) => string;
+}
+
+/**
+ * The body and the end of a fence that opens on line `open` and closes on line `close`, which is
+ * past the last line when it never does. The body is the lines between, or the lines to the end of
+ * the file for an unclosed fence: the file's final line break ends the last line, as a closed
+ * fence's last body line's break does, and is no empty line of its own (#645).
+ */
+function extent(
+  { text, lines, from, content }: Lines,
+  open: number,
+  close: number,
+  bodyStart: number,
+): Pick<RawFence, "body" | "bodyEnd" | "blockEnd" | "closed"> {
+  const closed = close < lines.length;
+  const end = closed ? close : lines.length - (text.endsWith("\n") ? 1 : 0);
+  const inner: string[] = [];
+  for (let k = open + 1; k < end; k++) inner.push(content(k));
+  const bodyEnd = end > open + 1 ? from(end - 1) + content(end - 1).length : bodyStart;
+  const openEnd = from(open) + content(open).length;
+  const blockEnd = closed ? from(close) + content(close).length : end > open + 1 ? bodyEnd : openEnd;
+  return { body: inner.join("\n"), bodyEnd, blockEnd, closed };
 }
 
 /* The braces end the opener but for blanks, so the `{` is where they start; the text starts one past
@@ -130,26 +164,16 @@ export function scanFences(text: string): RawFence[] {
     let j = i + 1;
     while (j < lines.length && !closes(content(j), ticks.length)) j++;
 
-    const inner: string[] = [];
-    for (let k = i + 1; k < j; k++) inner.push(content(k));
-    const body = inner.join("\n");
     const bodyStart = i + 1 < lines.length ? offsets[i + 1]! : text.length;
-    /* An unclosed fence's body runs to EOF, the trailing break included, as its `body` does. */
-    const bodyEnd = j >= lines.length ? text.length : j > i + 1 ? from(j - 1) + content(j - 1).length : bodyStart;
-    const blockEnd = j < lines.length ? from(j) + content(j).length : text.length;
-
     out.push({
       type,
       attrText,
       attrCol,
-      body,
       line: i + 1,
       openStart,
       openEnd,
       bodyStart,
-      bodyEnd,
-      blockEnd,
-      closed: j < lines.length,
+      ...extent({ text, lines, from, content }, i, j, bodyStart),
     });
     i = j + 1;
   }

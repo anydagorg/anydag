@@ -66,8 +66,9 @@ the opener, and optional blanks. Lines between the opener and the closer are the
 with LF. Nothing inside a fence is scanned for fences, so a body may quote a shorter fence.
 `~~~` opens nothing on a board. Cases: `longer-fence`, `fence-shapes`.
 
-A fence that never closes runs to the end of the file. Its body is every line after the opener, and
-it ends with the file's final line break if there is one (**Oddity, #645**). The item is still
+A fence that never closes runs to the end of the file. Its body is every line after the opener. The
+file's final line break, if there is one, ends the last line and is not part of the body, as a
+closed fence's last body line's break is not (#645). The item is still
 read, and a `WB_OPEN_FENCE` warning is raised on the opener's line (#644), because any fence
 written after it lands inside it. Case: `unclosed-fence`.
 
@@ -276,9 +277,11 @@ body has a line that is only (blank-padded) backticks, as long as or longer than
 block is rewritten with a fence one backtick longer than the longest such run, and never shorter
 than three. A fence with zero body lines and one with one empty body line both read as `""`, and a
 rewrite keeps whichever shape it found. An unclosed fence's body is everything after its opening
-line. Loose prose has no fence: a body write replaces the trimmed text. An `attrs` write wraps the
+line, and the file's final line break stays after the new body. When the opener was the file's last
+line, the body goes after its line break, or after a new one, and a final break the file had stays
+final (#645). Loose prose has no fence: a body write replaces the trimmed text. An `attrs` write wraps the
 prose in an `md` fence that carries its id. Cases: `set-body`, `set-body-longer-fence`,
-`unclosed-set-body`, `prose-set-attrs`.
+`unclosed-set-body`, `unclosed-opener-last`, `unclosed-crlf`, `prose-set-attrs`.
 
 **Writing an attribute list** is the inverse of reading one. Keys are written in their order,
 separated by one space, with no braces (the fence line adds them). `id` is written `#id`, a flag as

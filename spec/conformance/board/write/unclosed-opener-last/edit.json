@@ -1,0 +1,9 @@
+{
+  "about": "An unclosed fence whose opener is the file's last line gets its body after the opener's break, and the file keeps a final line break (#645).",
+  "ops": [
+    {
+      "id": "b",
+      "body": "one\ntwo"
+    }
+  ]
+}
