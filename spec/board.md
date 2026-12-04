@@ -148,7 +148,7 @@ These are checked on every fence of a known type. Loose prose has none.
 | `x` `y` `w` `h` | a number. Absent means the automatic flow places the item. | ignored when not a number |
 | `title` `subtitle` `group` `src` `page` | a string (a number is read as its text) | — |
 | `dir` | `LR` or `TB` | `EB_BAD_DIR`, dropped |
-| `aspect` | a number ≥ 0 (`0` turns wrapping off) | `EB_BAD_ASPECT`. **Kept anyway (Oddity, #647).** |
+| `aspect` | a number ≥ 0 (`0` turns wrapping off) | `EB_BAD_ASPECT`, dropped (#647) |
 | `frame` | `none` or `full` | `EB_BAD_FRAME`, dropped |
 | `layout` | `fixed` | `EB_BAD_LAYOUT`, dropped |
 | `hue` | one of `indigo teal coral spruce ochre violet magenta moss crimson bronze` | `WB_BAD_HUE` (warning), dropped |

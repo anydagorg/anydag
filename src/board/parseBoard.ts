@@ -6,7 +6,7 @@ import { parseSequence } from "../dsl/sequence";
 import { nearest } from "../dsl/suggest";
 import { parse as parseYaml } from "yaml";
 
-import { flag, num, str } from "./attrs";
+import { flag, num, str, type Attrs } from "./attrs";
 import { endText, parseLinks } from "./links";
 import { locateItems, type Located } from "./locate";
 import { FLOW_DEFAULT } from "./settings";
@@ -110,8 +110,8 @@ export function parseBoard(name: string, text: string): Board {
        chain — a pipeline, a delivery path — reads as a chain only if nothing folds it. `0` is how
        `state` and `flow` say that in the theme, and this is how one board says it. */
     const aspectRaw = attrs.map.aspect;
-    const aspect = num(attrs, "aspect");
-    if (aspectRaw !== undefined && (aspect === undefined || !Number.isFinite(aspect) || aspect < 0))
+    const aspect = aspectOf(attrs);
+    if (aspectRaw !== undefined && aspect === undefined)
       errors.push({
         line,
         code: CODES.EB_BAD_ASPECT,
@@ -130,7 +130,7 @@ export function parseBoard(name: string, text: string): Board {
         severity: "error",
       });
 
-    /* An unknown name is dropped rather than kept broken, unlike `dir`/`aspect`/`frame`: a stray
+    /* An unknown name is a warning rather than an error, unlike `dir`/`aspect`/`frame`: a stray
        `hue=purple` should not stop the item being anything, only stop it wearing a colour nobody
        asked the theme for. Parsed for every item type, the way `dir` is — only `md`/`note`/`image`
        draw it (`hueVars()` in `MarkdownItem`/`ImageItem`), but the fence line means the same thing
@@ -256,6 +256,15 @@ export function parseBoard(name: string, text: string): Board {
  * nothing to hang it from, and the link is dropped — the diagnostic is then the whole report, as it
  * is for a diagram's edge between two names nobody declared.
  */
+/**
+ * `aspect=`, when it is one: a finite number, 0 or more. Anything else is `EB_BAD_ASPECT` and is
+ * dropped, as a bad `dir=` or `frame=` is; it used to be reported and applied anyway (#647).
+ */
+function aspectOf(attrs: Attrs): number | undefined {
+  const n = num(attrs, "aspect");
+  return n !== undefined && Number.isFinite(n) && n >= 0 ? n : undefined;
+}
+
 /**
  * What is wrong with a fence as a fence, before any attribute is read for its meaning: its attribute
  * list, a second use of a written id, and a closing line that never came.
