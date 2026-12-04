@@ -43,6 +43,7 @@ import { readCell, tableDiagnostics } from "../src/table/values";
 import { withTitle } from "../server/frontmatter";
 import { frontId, validId } from "../server/ids";
 import { classify, refusal } from "../server/names";
+import { DEFAULT_TYPES } from "../server/uploads";
 
 const ROOT = path.resolve(__dirname, "../spec/conformance");
 const UPDATE = process.env.SPEC_UPDATE === "1";
@@ -388,9 +389,13 @@ function jsonCases(file: string, key: string, answer: (c: Obj) => Json): void {
 }
 
 describe("spec conformance: vault", () => {
+  /* The attachment extensions are the file's own, so a runner in another language needs no list but
+     the cases'; that they are the app's default set is this side's check. */
+  const types = readJson<Obj>(path.join(ROOT, "vault/paths.json")).types as string[];
+  it("lists the default attachment extensions", () => expect([...types].sort()).toEqual([...DEFAULT_TYPES].sort()));
   it("classifies paths", () =>
     jsonCases("vault/paths.json", "cases", (c) => {
-      const got = classify(c.path as string);
+      const got = classify(c.path as string, new Set(types));
       return got ? { kind: got.kind, name: got.name } : null;
     }));
   it("refuses names", () => jsonCases("vault/names.json", "cases", (c) => refusal(c.name as string) !== null));
