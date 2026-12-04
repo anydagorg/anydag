@@ -21,7 +21,7 @@ import type { CorpusDoc, Unit } from "../src/search/corpus";
 import { LIMIT, type SearchDoc } from "../src/search/engine";
 import { foundOf } from "./handle";
 import { leafOf } from "./names";
-import type { Entry, FileMeta, Meta, Read, ReadPart, Reader } from "./parsing";
+import type { Entry, Farmer, FileMeta, Meta, Read, ReadPart, Reader, Step } from "./parsing";
 import { hitsOf, searchDocs, SPAN } from "./words";
 
 /** About how much JSON one part of the corpus holds. */
@@ -40,8 +40,8 @@ const titleOf = (doc: CorpusDoc | null, listed: string | null, name: string): st
  * `reader` brought up to date with `entries`, its docs left on the shelf: a step at a time, for the
  * worker to drive (`Reader.steps`), or all at once.
  */
-export const catchUp = (reader: Reader, entries: readonly Entry[], chunk?: number): Generator<void, Read> =>
-  reader.steps(entries, reader.current, false, chunk);
+export const catchUp = (reader: Reader, entries: readonly Entry[], chunk?: number, farm?: Farmer | null): Generator<Step, Read> =>
+  reader.steps(entries, reader.current, false, chunk, farm);
 
 /** `catchUp` all at once, where there is no worker. */
 export function caughtUp(reader: Reader, entries: readonly Entry[]): Read {

@@ -114,9 +114,40 @@ are read, parsed and their links resolved again (`search.md`, `server.md`).
 | … the first of a server started again on the same home (`restart.list`), before · since #656 | — | 1.5–1.7 s · 0.35–0.40 s | 6.6–7.4 s · 1.5–1.9 s |
 | `/__board/index` cold · warm | 1.4 s · 57 ms | 11.0 s · 540 ms | 53.0 s · 2.9 s |
 | … warm since #280 · after 200 external writes | 2–3 ms · 0.3–0.8 s | 14–16 ms · 0.33–0.35 s | 36–82 ms · 0.48–0.59 s |
+| … cold since #657, before → after (another machine, below) | too small to farm | 16.5 s → 6.5 s | 97.4 s → 29.2 s |
 | `/__board/search` cold · warm | 2.3 s · 53 ms | 22.6 s · 513 ms | 113 s · 2.8 s |
 | a note opened in the page, to `data-dag-ready` | 0.7 s | 1.1 s | 3.4 s |
 | the search card's first match · next query | 0.8 s · 18 ms | 4.2 s · 111 ms | 20.0 s · 221 ms |
+
+### A cold read over several processes (#657)
+
+A cold `/__board/index` is parsing, nine tenths of it, and it ran on one core: the grammar's worker
+now hands the texts to helper processes and keeps the rest — reading, hashing, `parse.sqlite`, the
+answer's order — itself (`search.md`). Measured on 2026-12-03 with a probe that starts the built
+server on a fresh home (the vault listed into it beforehand, so every id is the same), asks
+`/__board/list`, then times `/__board/index` with `/api/health` asked beside it and the RSS of the
+server and every process under it read from `/proc` every 250 ms; an Intel i7-6700, **4 cores and 8
+threads**, on the bench's generated vaults on tmpfs. Before is the build without the helpers.
+
+| | 10k files (3 runs each) | 50k files (1 run each) |
+|---|---|---|
+| cold `/index`, before | 16.4 · 16.5 s | 97.4 s |
+| … 4 helpers (the default here) | 6.4 · 6.5 · 6.7 s | 29.2 s |
+| … 6 helpers | 5.8–7.2 s | 26.1 s |
+| slowest `/api/health` while it ran, before · 4 helpers | 14–24 · 36–52 ms | 57 · 54 ms |
+| the server and its children at the most while it ran, before · 4 · 6 helpers | 0.48–0.51 · 1.18–1.21 · 1.52 GB | 0.71 · 1.53 · 1.92 GB |
+| the server alone 20 s after, before · 4 helpers | 183 · 176–181 MB | 357 · 360 MB (8 s after) |
+| cold `/corpus`, before · 4 helpers | 34.3 · 16.0 s | — |
+
+**Why four, and not one fewer than the cores.** Four cores with two threads each run two helpers on
+a core at about 60% each, and the turbo comes down as more cores wake: the four helpers spent 30 s of
+CPU on what one process parses in 17.5, and six bought 10% more speed for 400 MB more at 50k. Each
+helper is about 200 MB while it parses — its own heap, the grammar's garbage — so the cap is the
+memory bound: `vault.<n>.index.cold.rss` reports it, and every helper has ended by the time the
+answer is out. The worker is idle two thirds of the time while helpers parse, so more cores than four
+would still pay; `ANYDAG_GRAMMAR_WORKERS` sets the number. The answers are the same bytes:
+`/index`, `/corpus` and a search, compared with one process and with four on 10k files, and `/index`
+on 50k.
 
 ### Editing (#527)
 
@@ -242,6 +273,16 @@ server's peak memory 5–10 MB; the restarted server's peak is 50–80 MB lower,
 In a browser on `anydag serve` the first page load, chunks and fonts
 included, is 0.54 s (`board.empty.first`), and the server is listening 165 ms after it is spawned at
 every vault size.
+
+Most of that cold listing was YAML, and most of the YAML was the same block parsed again: `frontOf`
+(`server/listing.ts`) asked the id, the title, the task, the project, the event and the tags in turn,
+and each found the frontmatter and parsed it itself — five parses of every note. Since #655 the block
+is found and parsed once (`readFront` in `src/note/front.ts`, the same parse that decides whether it
+is a frontmatter at all) and each reader is handed it; `indexTexts` does the same for `/__board/index`.
+Measured in-process (`new Lister(root).list(…)` on the generated vaults, three runs alternated with the
+commit before): 10k files 1.22–1.25 s → 0.57–0.59 s, 50k files 5.5–6.1 s → 2.26–2.32 s, peak RSS
+205 MB → 197 MB; `frontOf` alone over the 10k vault's 9,898 texts 0.86–1.04 s → 0.18–0.29 s. What is
+left of the 50k listing is that one parse (about 1.3 s), the reads (0.5 s) and the stats (0.25 s).
 
 A document with no `id:` opened by name on an app home that has never listed the vault — a first
 launch, a deep link into an imported vault — had its id found by a walk on the server's thread: on

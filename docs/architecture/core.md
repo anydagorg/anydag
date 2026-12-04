@@ -120,14 +120,14 @@ architecture's too (`--target x86_64-apple-darwin`), since one job packages both
 
 Measured in one process on a generated vault of 50,000 files (the bench's generator, `limits.md`):
 the walk is 0.15 s in TypeScript and 0.08 s in the core, and the core's stats and reads of every
-text 0.34 s — and `frontOf` over the same texts is 5.4–9 s on its own. It parses each frontmatter's
-YAML about five times (`frontBlock` once, then `titleOf`, `taskOf`, `projectOf` and `eventOf` each
-again), where one parse of every block is about 1.5 s. So the slice that makes a cold listing fast
-is the frontmatter's, not the walk's: read once in TypeScript, or read in Rust, which needs a YAML
-reading equal to the `yaml` package's on what a vault holds — a parser port this slice left out.
+text 0.34 s — and `frontOf` over the same texts was 5.4–9 s on its own, parsing each frontmatter's
+YAML about five times. So the slice that made a cold listing fast was the frontmatter's, not the
+walk's: each block is now parsed once (`readFront`, #655) and what it says is kept in the home across
+restarts (#656). Reading it in Rust would need a YAML reading equal to the `yaml` package's on what a
+vault holds — a parser port this slice left out.
 
 A cold `/__board/index` is the grammar's worker parsing every text (`server.md`); the listing is
-done before it starts, so no listing slice moves it.
+done before it starts, so no listing slice moves it. It is parsed across helper processes (#657).
 
 ### The next slices, in order
 

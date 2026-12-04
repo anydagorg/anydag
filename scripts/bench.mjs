@@ -637,8 +637,17 @@ async function timedReq(s, p, init) {
  * whole, the corpus of 50k files is 135 MB put together on this thread, which added 15–20 ms to the
  * health check it delayed — the bench's own time, not the server's.
  */
-async function beside(s, p) {
+async function beside(s, p, { mem = false } = {}) {
   let done = false;
+  /* With `mem`, the most the server and its children held while it ran, read every 250 ms: a cold
+     read is parsed by helper processes besides the worker (#657), which end with it. */
+  let peak = null;
+  const sample = () => {
+    const rss = serverMem(s.pid).rss;
+    if (rss !== null) peak = Math.max(peak ?? 0, rss);
+  };
+  const sampling = mem ? setInterval(sample, 250) : null;
+  if (mem) sample();
   const r = (async () => {
     const t = now();
     try {
@@ -661,7 +670,11 @@ async function beside(s, p) {
     asked++;
     worst = Math.max(worst ?? 0, h.ms);
   } while (!done);
-  return { ...(await r), health: worst, asked };
+  if (sampling) {
+    clearInterval(sampling);
+    sample();
+  }
+  return { ...(await r), health: worst, asked, ...(mem ? { peak } : {}) };
 }
 
 /**
@@ -1023,9 +1036,15 @@ async function vaultGroup(n, b) {
   record(`${p}.list.cold`, list1.ms, "ms", `${mb(list1.bytes)?.toFixed(1)} MB answer; walks the vault and fills the index`);
   const list2 = await timedReq(s, "/__board/list");
   record(`${p}.list.warm`, list2.ms, "ms");
-  const idx1 = await beside(s, "/__board/index");
-  record(`${p}.index.cold`, idx1.ms, "ms", "every text parsed in the grammar worker");
+  const idx1 = await beside(s, "/__board/index", { mem: true });
+  record(`${p}.index.cold`, idx1.ms, "ms", "every text parsed in the grammar worker and its helpers");
   record(`${p}.index.cold.health`, idx1.health, "ms", `the slowest /api/health of ${idx1.asked} asked while it ran`);
+  record(
+    `${p}.index.cold.rss`,
+    mb(idx1.peak),
+    "MB",
+    "the most the server, its worker and the worker's helpers held while it ran",
+  );
   const idx2 = await beside(s, "/__board/index");
   record(`${p}.index.warm`, idx2.ms, "ms");
   record(`${p}.index.warm.health`, idx2.health, "ms", `the slowest /api/health of ${idx2.asked} asked while it ran`);

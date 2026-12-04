@@ -10,12 +10,10 @@
  *
  * No browser, no React, no `@/` aliases: the local server imports this through `src/refs/extract.ts`.
  */
-import { parse as parseYaml } from "yaml";
 import { collation } from "../locale";
 
 import { underMark } from "./bom";
-import { frontBlock } from "./front";
-import { QUIET } from "./quiet";
+import { frontBlock, type FrontRead, readFront } from "./front";
 
 /** The three a task can be, in the order work moves through them — the Tasks page's columns. */
 export const STATUSES = ["todo", "in-progress", "done"] as const;
@@ -120,14 +118,12 @@ export function dueOf(raw: unknown): string | undefined {
 
 /** The task a note's text describes, or `undefined` for a note that is not one. */
 export function taskOf(text: string): Task | undefined {
-  const m = frontBlock(text);
-  if (!m) return undefined;
-  let data: unknown;
-  try {
-    data = parseYaml(m[1]!, QUIET);
-  } catch {
-    return undefined;
-  }
+  return taskOfFront(readFront(text));
+}
+
+/** {@link taskOf} over a frontmatter read once (`readFront`). */
+export function taskOfFront(front: FrontRead): Task | undefined {
+  const data = front.data;
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
   const fields = data as { status?: unknown; due?: unknown; start?: unknown; priority?: unknown };
   const status = statusOf(fields.status);
@@ -150,7 +146,11 @@ const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
  * page's *Check items*. A check item inside a code fence is an example, not a step, and is not counted.
  */
 export function taskFactsOf(text: string): Pick<TaskFacts, "items" | "body"> {
-  const m = frontBlock(text);
+  return taskFactsIn(text, frontBlock(text));
+}
+
+/** {@link taskFactsOf} with the frontmatter `text` opens with already found. */
+function taskFactsIn(text: string, m: RegExpExecArray | null): Pick<TaskFacts, "items" | "body"> {
   const body = m ? text.slice(m[0].length) : text;
   if (body.trim() === "") return {};
   let done = 0;
@@ -177,9 +177,14 @@ export function taskFactsOf(text: string): Pick<TaskFacts, "items" | "body"> {
  * the file last changed when the caller knows it. `undefined` for a note that is not a task.
  */
 export function indexedTask(text: string, changed?: number | null): Task | undefined {
-  const task = taskOf(text);
+  return indexedTaskOfFront(text, readFront(text), changed);
+}
+
+/** {@link indexedTask} with `text`'s frontmatter read once (`readFront`): the body is still `text`'s. */
+export function indexedTaskOfFront(text: string, front: FrontRead, changed?: number | null): Task | undefined {
+  const task = taskOfFront(front);
   if (!task) return undefined;
-  return { ...task, ...taskFactsOf(text), ...(changed ? { changed: Math.round(changed) } : {}) };
+  return { ...task, ...taskFactsIn(text, front.block), ...(changed ? { changed: Math.round(changed) } : {}) };
 }
 
 /**

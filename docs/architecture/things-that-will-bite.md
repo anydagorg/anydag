@@ -1119,7 +1119,8 @@
   inside a flow map: it parses, and warns ("Keys with collection values will be stringified") through
   `process.emitWarning` — to the server's stderr each time a template's stat moved, and to the page's
   console, where a warning fails every browser spec. Nothing is wrong with the file. Every parser that
-  reads a note's frontmatter (`taskOf`, `eventOf`, `projectOf`, `splitNote`, `titleOf`) passes
+  reads a note's frontmatter (`readFront` in `src/note/front.ts`, which `taskOf`, `eventOf`, `projectOf`
+  and `titleOf` read through since #655, and `splitNote`) passes
   `src/note/quiet.ts`'s `QUIET`, which keeps errors and drops warnings; a new one must too. **And a
   template's own title is the new note's**, so `{{date}}` is what the sidebar would show for it: a
   template is called by its file's name (`Vault.tree`), and `makes` is read off the text *as it would be
@@ -1168,6 +1169,14 @@
   `Reader` now parses a chunk at a time and the worker says it is alive between chunks
   (`Reader.steps`, `{ alive }`), which resets the clock: a grammar stuck on one file is still ended,
   a big vault is not.
+- **A child caught in a loop never hears its channel close, and outlives the process that started
+  it.** The grammar's worker ends itself when its channel closes, and so do the helpers it parses a
+  cold read with (#657, `server/parse-farm.ts`) — but only between two messages: a helper spinning on
+  a pathological text never reads another, and when the server kills the worker past its deadline
+  (`SIGKILL`, no `exit` handler runs) nothing is left to end the helper. So the worker ends its own
+  helpers first: a batch has 45 s, under the server's 60 s, before its helper is killed; a helper
+  with a batch out when the read lets go is killed rather than disconnected; and the worker kills
+  every helper on `exit`. `test/server/parse-farm.test.ts` holds each with a helper that never answers.
 - **A YAML block list may start at column 0, so a key's lines are not only the indented ones.**
   `withKeys` (`src/note/task.ts`, every frontmatter writer's rule) took a key's line and the lines
   indented under it as the key, which is right for a folded title and wrong for `tags:` followed by

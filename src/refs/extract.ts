@@ -14,20 +14,17 @@
  * Browser-free and alias-free — the local server imports it, as it imports `src/board/`.
  */
 import type { Nodes, Root } from "mdast";
-import { parse as parseYaml } from "yaml";
-
-import { QUIET } from "../note/quiet";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 
 import { isItemType } from "../board/types";
 import { locateItems } from "../board/locate";
-import { eventOf, type NoteEvent } from "../note/event";
-import { frontBlock } from "../note/front";
-import { projectOf, type Project } from "../note/project";
-import { tagsOf } from "../note/tags";
-import { taskOf, type Task } from "../note/task";
+import { eventOfFront, type NoteEvent } from "../note/event";
+import { type FrontRead, readFront } from "../note/front";
+import { projectOfFront, type Project } from "../note/project";
+import { tagsOfFront } from "../note/tags";
+import { taskOfFront, type Task } from "../note/task";
 import { parseQuiz } from "../quiz/parse";
 import { resolveWiki, wikilinkTree, parseWikiUrl, type WikiCandidate, type WikiIndex } from "./wikilinks";
 import { remarkMath } from "../note/math";
@@ -133,14 +130,13 @@ export function refsInBoard(text: string): Ref[] {
 /** A board's or a note's `title:` from its frontmatter, when it has one — what a reference shows. */
 export function titleOf(text: string): string | undefined {
   /* Past a byte-order mark, which a board written by Notepad starts with (#392): `frontBlock` reads behind one. */
-  const m = frontBlock(text);
-  if (!m) return undefined;
-  try {
-    const data = parseYaml(m[1]!, QUIET) as { title?: unknown } | null;
-    return typeof data?.title === "string" && data.title.trim() ? data.title.trim() : undefined;
-  } catch {
-    return undefined;
-  }
+  return titleOfFront(readFront(text));
+}
+
+/** {@link titleOf} over a frontmatter read once (`readFront`). */
+export function titleOfFront(front: FrontRead): string | undefined {
+  const data = front.data as { title?: unknown } | null | undefined;
+  return typeof data?.title === "string" && data.title.trim() ? data.title.trim() : undefined;
 }
 
 /** One document as the index sees it: what it is called, what it points at, and — for a note — whether it is a task. */
@@ -173,13 +169,15 @@ export function indexTexts(texts: Record<string, string>): Record<string, Indexe
     const note = key.endsWith(".note.md");
     const quiz = key.endsWith(".quiz.md");
     const table = key.endsWith(".table.md");
-    const task = note ? taskOf(text) : undefined;
-    const project = note ? projectOf(text) : undefined;
-    const event = note ? eventOf(text) : undefined;
-    const tags = tagsOf(text);
-    const refs = note || quiz || table ? refsInMarkdown(text.slice(frontBlock(text)?.[0].length ?? 0)) : refsInBoard(text);
+    /* The frontmatter found and parsed once, for every reader below (#655). */
+    const front = readFront(text);
+    const task = note ? taskOfFront(front) : undefined;
+    const project = note ? projectOfFront(front) : undefined;
+    const event = note ? eventOfFront(front) : undefined;
+    const tags = tagsOfFront(front);
+    const refs = note || quiz || table ? refsInMarkdown(text.slice(front.block?.[0].length ?? 0)) : refsInBoard(text);
     out[key] = {
-      title: titleOf(text),
+      title: titleOfFront(front),
       ...(task ? { task } : {}),
       ...(project ? { project } : {}),
       ...(event ? { event } : {}),

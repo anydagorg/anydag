@@ -20,6 +20,7 @@ rather than a service on another port (`server/grammar.ts`, `server/handle.ts`).
 | `server/home.ts` | the app's home — `ANYDAG_HOME`, else the platform's data folder — and its `node:sqlite` index |
 | `server/grammar.ts` · `grammar-worker.ts` | the grammar as function calls, its parse caches, and the worker the whole-vault parses run on: a process, ended when idle |
 | `server/parsing.ts` · `pace.ts` | the texts of `/index` and `/corpus` read, parsed and kept where the grammar runs · a whole-vault loop in slices |
+| `server/parse-farm.ts` | a big cold read's parsing spread over helper processes the worker starts, ended when the read is done (#657) |
 | `server/parse-store.ts` · `searching.ts` | what the grammar parsed, kept in `<home>/parse.sqlite` · a vault's corpus and search, answered in the worker |
 | `server/words.ts` · `upkeep.ts` | the corpus's words, an FTS5 index beside its rows in `parse.sqlite` · that index kept up to date as a watched vault changes |
 | `server/routes/` | one module per family: documents, folders, files, meta, events, vaults, preferences |
