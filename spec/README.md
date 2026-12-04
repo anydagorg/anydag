@@ -21,12 +21,13 @@ gets a new version of this spec.
 | [`table.md`](table.md) | `<name>.table.md`: tabs, typed columns, rows, sort and filter, and the table ops |
 | [`references.md`](references.md) | `dag:` references and embeds, `[[wikilinks]]`, and what a wikilink resolves to |
 | [`open-questions.md`](open-questions.md) | every oddity in one list, and the questions v0.2 should settle |
+| [`grammars.md`](grammars.md) | the fourteen diagram grammars inside a board's fences: what a reader of each must agree on, as a model |
 | [`conformance/`](conformance/README.md) | the suite: fixtures, expected JSON, and the result model they are written in |
 
 The fourteen diagram grammars that go inside a board's fences (`arch`, `flow`, `erd`, … `chart`) are
-not part of this spec. They are in [`docs/dsl/`](../docs/dsl/common.md), one sheet per type. This
-spec covers the file around them. The wire protocol, the sync format and the app's own index are
-also out of scope.
+written in [`docs/dsl/`](../docs/dsl/common.md), one sheet per type, and not copied here.
+[`grammars.md`](grammars.md) defines what a reader of them must agree on, and the suite checks it
+(#685). The wire protocol, the sync format and the app's own index are out of scope.
 
 ## Conventions
 

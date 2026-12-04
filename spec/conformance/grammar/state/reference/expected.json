@@ -1,0 +1,268 @@
+{
+  "about": "The first `state` fence of the reference board `state.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "state",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "new",
+      "kind": "state",
+      "title": "New",
+      "meta": "stage = \"new\"",
+      "line": 1
+    },
+    {
+      "id": "screening",
+      "kind": "state",
+      "title": "Screening",
+      "meta": "stage = \"screening\"",
+      "line": 2
+    },
+    {
+      "id": "interview",
+      "kind": "state",
+      "title": "Interview",
+      "meta": "stage = \"interview\"",
+      "line": 3
+    },
+    {
+      "id": "offer",
+      "kind": "state",
+      "title": "Offer",
+      "meta": "stage = \"offer\"",
+      "line": 4
+    },
+    {
+      "id": "hired",
+      "kind": "state",
+      "title": "Hired",
+      "meta": "stage = \"hired\"",
+      "status": "done",
+      "line": 5
+    },
+    {
+      "id": "rejected",
+      "kind": "state",
+      "title": "Rejected",
+      "meta": "stage = \"rejected\"",
+      "status": "muted",
+      "line": 6
+    },
+    {
+      "id": "declined",
+      "kind": "state",
+      "title": "Declined",
+      "meta": "stage = \"declined\"",
+      "status": "muted",
+      "line": 7
+    },
+    {
+      "id": "__start-0",
+      "kind": "start",
+      "title": "",
+      "line": 9
+    },
+    {
+      "id": "__end-1",
+      "kind": "end",
+      "title": "",
+      "line": 14
+    },
+    {
+      "id": "__end-2",
+      "kind": "end",
+      "title": "",
+      "line": 19
+    },
+    {
+      "id": "__end-3",
+      "kind": "end",
+      "title": "",
+      "line": 20
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "__start-0"
+      },
+      "to": {
+        "node": "new"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 9
+    },
+    {
+      "from": {
+        "node": "new"
+      },
+      "to": {
+        "node": "screening"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "shortlist",
+      "line": 10
+    },
+    {
+      "from": {
+        "node": "screening"
+      },
+      "to": {
+        "node": "interview"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "invite",
+      "line": 11
+    },
+    {
+      "from": {
+        "node": "interview"
+      },
+      "to": {
+        "node": "offer"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "send offer",
+      "line": 12
+    },
+    {
+      "from": {
+        "node": "offer"
+      },
+      "to": {
+        "node": "hired"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "accept",
+      "line": 13
+    },
+    {
+      "from": {
+        "node": "hired"
+      },
+      "to": {
+        "node": "__end-1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 14
+    },
+    {
+      "from": {
+        "node": "interview"
+      },
+      "to": {
+        "node": "interview"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "reschedule",
+      "line": 16
+    },
+    {
+      "from": {
+        "node": "new"
+      },
+      "to": {
+        "node": "rejected"
+      },
+      "dash": false,
+      "quiet": true,
+      "head": "chevron",
+      "tail": "none",
+      "label": "reject",
+      "bus": "bus-8",
+      "line": 17
+    },
+    {
+      "from": {
+        "node": "screening"
+      },
+      "to": {
+        "node": "rejected"
+      },
+      "dash": false,
+      "quiet": true,
+      "head": "chevron",
+      "tail": "none",
+      "label": "reject",
+      "bus": "bus-8",
+      "line": 17
+    },
+    {
+      "from": {
+        "node": "interview"
+      },
+      "to": {
+        "node": "rejected"
+      },
+      "dash": false,
+      "quiet": true,
+      "head": "chevron",
+      "tail": "none",
+      "label": "reject",
+      "bus": "bus-8",
+      "line": 17
+    },
+    {
+      "from": {
+        "node": "offer"
+      },
+      "to": {
+        "node": "declined"
+      },
+      "dash": false,
+      "quiet": true,
+      "head": "chevron",
+      "tail": "none",
+      "label": "decline",
+      "line": 18
+    },
+    {
+      "from": {
+        "node": "rejected"
+      },
+      "to": {
+        "node": "__end-2"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 19
+    },
+    {
+      "from": {
+        "node": "declined"
+      },
+      "to": {
+        "node": "__end-3"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 20
+    }
+  ],
+  "diagnostics": []
+}

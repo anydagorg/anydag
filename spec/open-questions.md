@@ -24,8 +24,14 @@ same commit.
 
 ## Oddities
 
-None left: every oddity v0.1 recorded is fixed above. One found later is listed here, with its
-issue, until it is fixed in turn.
+Every oddity v0.1 recorded is fixed above. These were found later, writing the grammar suite, and
+stay here with their issues until they are fixed in turn.
+
+| Issue | Grammar | What the spec records | Cases |
+|---|---|---|---|
+| [#686](https://github.com/mouhcineToumi/anydag/issues/686) | shared | A second string on a node's row is dropped without a diagnostic. | `grammar/arch/row-extra-string` |
+| [#687](https://github.com/mouhcineToumi/anydag/issues/687) | `chart` | A `min` greater than the `max` is kept, with no diagnostic. | `grammar/chart/inverted-range` |
+| [#688](https://github.com/mouhcineToumi/anydag/issues/688) | `gitgraph` | A merge of the branch you are on makes a commit with the same parent edge twice, and no diagnostic. | `grammar/gitgraph/merge-self` |
 
 ## Open questions for v0.2
 
@@ -61,6 +67,6 @@ implementation would have to copy them by accident.
 11. **What a `#part` names.** A `dag:` reference or a wikilink may name a board item, a note heading
     or a `^name` block. The format carries the part as text. It could say how it resolves, and what a
     reader reports when it names nothing.
-12. **Where the grammars' own contract lives.** The fourteen grammars in [`docs/dsl/`](../docs/dsl/common.md)
-    are documented but have no conformance suite. Should they get one, so that a second
-    implementation of a grammar can be checked the same way?
+12. **Where the grammars' own contract lives.** *Settled in v0.2:* the grammars stay written in
+    [`docs/dsl/`](../docs/dsl/common.md), and [`grammars.md`](grammars.md) defines the model a reader
+    of them must produce, checked by `conformance/grammar/` (#685).

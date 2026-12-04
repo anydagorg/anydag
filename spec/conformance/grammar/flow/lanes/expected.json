@@ -1,0 +1,78 @@
+{
+  "about": "Lanes in a flow, a decision, and a node in each lane.",
+  "model": "graph",
+  "type": "flow",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "step",
+      "title": "Receive",
+      "lane": "ops",
+      "hue": "ochre",
+      "line": 2
+    },
+    {
+      "id": "b",
+      "kind": "decision",
+      "title": "Valid?",
+      "lane": "ops",
+      "hue": "ochre",
+      "line": 3
+    },
+    {
+      "id": "c",
+      "kind": "step",
+      "title": "Fix",
+      "lane": "dev",
+      "hue": "indigo",
+      "line": 6
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "b"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "ochre",
+      "line": 8
+    },
+    {
+      "from": {
+        "node": "b"
+      },
+      "to": {
+        "node": "c"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "no",
+      "hue": "ochre",
+      "line": 9
+    }
+  ],
+  "lanes": [
+    {
+      "id": "ops",
+      "label": "Ops",
+      "hue": "ochre",
+      "line": 1
+    },
+    {
+      "id": "dev",
+      "label": "Dev",
+      "hue": "indigo",
+      "line": 5
+    }
+  ],
+  "diagnostics": []
+}

@@ -1,0 +1,71 @@
+{
+  "about": "Actors outside a system boundary, use cases inside it.",
+  "model": "graph",
+  "type": "usecase",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "c",
+      "kind": "actor",
+      "title": "Customer",
+      "line": 1
+    },
+    {
+      "id": "buy",
+      "kind": "usecase",
+      "title": "Buy",
+      "group": "shop",
+      "hue": "indigo",
+      "line": 3
+    },
+    {
+      "id": "pay",
+      "kind": "usecase",
+      "title": "Pay",
+      "group": "shop",
+      "hue": "indigo",
+      "line": 4
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "c"
+      },
+      "to": {
+        "node": "buy"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 6
+    },
+    {
+      "from": {
+        "node": "buy"
+      },
+      "to": {
+        "node": "pay"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "open",
+      "tail": "none",
+      "label": "include",
+      "hue": "indigo",
+      "line": 7
+    }
+  ],
+  "groups": [
+    {
+      "id": "shop",
+      "label": "Shop",
+      "level": 0,
+      "shape": "system",
+      "hue": "indigo",
+      "line": 2
+    }
+  ],
+  "diagnostics": []
+}

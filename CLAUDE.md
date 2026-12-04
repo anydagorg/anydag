@@ -190,8 +190,8 @@ One line each; the full account with the defect that found it is in
 Section names in italics inside those files (*Picking a node*, *The time zone*) are listed with their
 file in the index at the foot of [`docs/architecture/README.md`](docs/architecture/README.md).
 Other reference material: [`spec/`](spec/README.md) (the file formats as a versioned, descriptive spec,
-with a language-neutral conformance suite that `test/spec-conformance.test.ts` holds to the parsers: a
-change to how a file reads or writes is a change to it), `docs/dsl/` (the grammar, one sheet per type), `docs/generate/` (the prompt
+with a language-neutral conformance suite that `test/spec-conformance.test.ts` holds to the parsers, and
+`test/spec-grammars.test.ts` to the fourteen grammars: a change to how a file or a fence reads or writes is a change to it), `docs/dsl/` (the grammar, one sheet per type), `docs/generate/` (the prompt
 card's system prompt), `docs/parity.json` and `docs/PARITY.md`, `skills/anydag/` (the agent skill),
 `icons/README.md`, `desktop/README.md`, `site/README.md` (the landing page at anydag.com).
 

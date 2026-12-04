@@ -1,0 +1,88 @@
+{
+  "about": "Indentation as the tree, a second root, and a line indented deeper than its parent allows.",
+  "model": "graph",
+  "type": "mindmap",
+  "dir": "radial",
+  "nodes": [
+    {
+      "id": "m0",
+      "kind": "topic",
+      "title": "Topic",
+      "root": true,
+      "line": 1
+    },
+    {
+      "id": "m1",
+      "kind": "topic",
+      "title": "Child one",
+      "hue": "indigo",
+      "line": 2
+    },
+    {
+      "id": "m3",
+      "kind": "topic",
+      "title": "Too deep",
+      "hue": "indigo",
+      "line": 3
+    },
+    {
+      "id": "m5",
+      "kind": "topic",
+      "title": "Child two",
+      "hue": "teal",
+      "line": 4
+    },
+    {
+      "id": "m7",
+      "kind": "topic",
+      "title": "Another",
+      "root": true,
+      "line": 5
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "m0"
+      },
+      "to": {
+        "node": "m1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 2
+    },
+    {
+      "from": {
+        "node": "m1"
+      },
+      "to": {
+        "node": "m3"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 3
+    },
+    {
+      "from": {
+        "node": "m0"
+      },
+      "to": {
+        "node": "m5"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 4
+    }
+  ],
+  "diagnostics": []
+}

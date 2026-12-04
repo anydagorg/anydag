@@ -1,0 +1,64 @@
+{
+  "about": "A checkout of a branch never made, and a word that is no command.",
+  "model": "graph",
+  "type": "gitgraph",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "c0",
+      "kind": "commit",
+      "title": "one",
+      "hue": "indigo",
+      "line": 1
+    },
+    {
+      "id": "c1",
+      "kind": "commit",
+      "title": "two",
+      "hue": "teal",
+      "line": 4
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "c0"
+      },
+      "to": {
+        "node": "c1"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 4
+    }
+  ],
+  "lanes": [
+    {
+      "id": "main",
+      "label": "main",
+      "hue": "indigo",
+      "line": 1
+    },
+    {
+      "id": "feature",
+      "label": "feature",
+      "hue": "teal",
+      "line": 1
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 2,
+      "code": "E_NO_BRANCH",
+      "severity": "error"
+    },
+    {
+      "line": 5,
+      "code": "E_UNKNOWN_COMMAND",
+      "severity": "error"
+    }
+  ]
+}

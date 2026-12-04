@@ -1,0 +1,35 @@
+{
+  "about": "A pie of slices with a hue each, a hero number, and values shown.",
+  "model": "chart",
+  "form": "donut",
+  "stacked": false,
+  "horizontal": false,
+  "values": true,
+  "hero": {
+    "value": "1.2M",
+    "label": "users"
+  },
+  "categories": [],
+  "slices": [
+    {
+      "id": "web",
+      "title": "Web",
+      "value": 60,
+      "hue": "teal",
+      "line": 2
+    },
+    {
+      "id": "ios",
+      "title": "iOS",
+      "value": 30,
+      "line": 3
+    },
+    {
+      "id": "and",
+      "title": "Android",
+      "value": 10,
+      "line": 4
+    }
+  ],
+  "diagnostics": []
+}

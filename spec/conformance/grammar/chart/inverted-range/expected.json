@@ -1,0 +1,26 @@
+{
+  "about": "Oddity: a `min` greater than the `max` is kept, with no diagnostic (#687).",
+  "model": "chart",
+  "form": "bar",
+  "stacked": false,
+  "horizontal": false,
+  "values": false,
+  "min": 10,
+  "max": 5,
+  "categories": [
+    "A",
+    "B"
+  ],
+  "series": [
+    {
+      "id": "s",
+      "title": "S",
+      "values": [
+        1,
+        2
+      ],
+      "line": 3
+    }
+  ],
+  "diagnostics": []
+}

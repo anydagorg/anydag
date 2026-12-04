@@ -1,0 +1,31 @@
+{
+  "about": "A first line that is no form.",
+  "model": "chart",
+  "form": "bar",
+  "stacked": false,
+  "horizontal": false,
+  "values": false,
+  "categories": [
+    "A",
+    "B"
+  ],
+  "series": [
+    {
+      "id": "s",
+      "title": "S",
+      "values": [
+        1,
+        2
+      ],
+      "line": 3
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 1,
+      "col": 1,
+      "code": "E_UNKNOWN_KIND",
+      "severity": "error"
+    }
+  ]
+}

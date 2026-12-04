@@ -1,0 +1,223 @@
+{
+  "about": "The first `c4` fence of the reference board `c4.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "c4",
+  "dir": "TB",
+  "nodes": [
+    {
+      "id": "learner",
+      "kind": "person",
+      "title": "Learner",
+      "desc": "Studies for a cloud certification.",
+      "line": 1
+    },
+    {
+      "id": "author",
+      "kind": "person",
+      "title": "Author",
+      "desc": "Writes the tracks, nodes and quizzes.",
+      "line": 2
+    },
+    {
+      "id": "web",
+      "kind": "container",
+      "title": "Web app",
+      "meta": "React 19 · Vite",
+      "desc": "Delivers the skill tree, node pages and quizzes.",
+      "group": "larkspur",
+      "hue": "indigo",
+      "icon": "layout",
+      "line": 5
+    },
+    {
+      "id": "admin",
+      "kind": "container",
+      "title": "Admin app",
+      "meta": "React · Vite",
+      "desc": "Lets an author edit content and publish a track.",
+      "group": "larkspur",
+      "hue": "indigo",
+      "icon": "square-pen",
+      "line": 6
+    },
+    {
+      "id": "api",
+      "kind": "container",
+      "title": "API",
+      "meta": "FastAPI · Python 3.12",
+      "desc": "Serves content, profiles and progress. Verifies every caller.",
+      "group": "larkspur",
+      "hue": "indigo",
+      "line": 7
+    },
+    {
+      "id": "store",
+      "kind": "db",
+      "title": "Database",
+      "meta": "Firestore",
+      "desc": "Holds tracks, nodes, profiles and progress.",
+      "group": "larkspur",
+      "hue": "indigo",
+      "line": 8
+    },
+    {
+      "id": "files",
+      "kind": "db",
+      "title": "Object store",
+      "meta": "Cloud Storage",
+      "desc": "Holds node assets and the public images.",
+      "group": "larkspur",
+      "hue": "indigo",
+      "icon": "archive",
+      "line": 9
+    },
+    {
+      "id": "auth",
+      "kind": "extsystem",
+      "title": "Firebase Auth",
+      "desc": "Signs learners in and issues the id tokens.",
+      "external": true,
+      "line": 12
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "learner"
+      },
+      "to": {
+        "node": "web"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "Uses",
+      "label2": "HTTPS",
+      "line": 14
+    },
+    {
+      "from": {
+        "node": "author"
+      },
+      "to": {
+        "node": "admin"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "Edits content in",
+      "label2": "HTTPS",
+      "line": 15
+    },
+    {
+      "from": {
+        "node": "web"
+      },
+      "to": {
+        "node": "api"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "Reads content and progress",
+      "label2": "JSON/HTTPS",
+      "hue": "indigo",
+      "line": 16
+    },
+    {
+      "from": {
+        "node": "admin"
+      },
+      "to": {
+        "node": "api"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "Writes content",
+      "label2": "JSON/HTTPS",
+      "hue": "indigo",
+      "line": 17
+    },
+    {
+      "from": {
+        "node": "web"
+      },
+      "to": {
+        "node": "auth"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "Signs in with",
+      "label2": "Firebase SDK",
+      "hue": "indigo",
+      "line": 18
+    },
+    {
+      "from": {
+        "node": "api"
+      },
+      "to": {
+        "node": "auth"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "Verifies id tokens with",
+      "label2": "Admin SDK",
+      "hue": "indigo",
+      "line": 19
+    },
+    {
+      "from": {
+        "node": "api"
+      },
+      "to": {
+        "node": "store"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "Reads and writes",
+      "label2": "gRPC",
+      "hue": "indigo",
+      "line": 20
+    },
+    {
+      "from": {
+        "node": "api"
+      },
+      "to": {
+        "node": "files"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "Signs urls for",
+      "label2": "REST",
+      "hue": "indigo",
+      "line": 21
+    }
+  ],
+  "groups": [
+    {
+      "id": "larkspur",
+      "label": "Larkspur",
+      "sublabel": "software system · the scope of this diagram",
+      "level": 0,
+      "shape": "system",
+      "hue": "indigo",
+      "line": 4
+    }
+  ],
+  "diagnostics": []
+}

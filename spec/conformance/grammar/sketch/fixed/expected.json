@@ -1,0 +1,52 @@
+{
+  "about": "A sketch places what it draws: positions and sizes are the author's.",
+  "model": "graph",
+  "type": "sketch",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "box",
+      "title": "Login",
+      "x": 0,
+      "y": 0,
+      "w": 200,
+      "h": 120,
+      "line": 1
+    },
+    {
+      "id": "b",
+      "kind": "button",
+      "title": "Sign in",
+      "x": 40,
+      "y": 80,
+      "line": 2
+    },
+    {
+      "id": "c",
+      "kind": "circle",
+      "title": "",
+      "x": 300,
+      "y": 0,
+      "w": 40,
+      "h": 40,
+      "line": 3
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "a"
+      },
+      "to": {
+        "node": "c"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "line": 4
+    }
+  ],
+  "diagnostics": []
+}

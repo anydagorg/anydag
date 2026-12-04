@@ -1,0 +1,24 @@
+{
+  "about": "Oddity: a second string on a row is dropped without a diagnostic (#686).",
+  "model": "graph",
+  "type": "arch",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "api",
+      "kind": "service",
+      "title": "API",
+      "rows": [
+        {
+          "id": "http",
+          "name": "http",
+          "kind": "port",
+          "detail": "HTTP"
+        }
+      ],
+      "line": 1
+    }
+  ],
+  "edges": [],
+  "diagnostics": []
+}

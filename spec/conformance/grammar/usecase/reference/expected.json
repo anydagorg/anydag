@@ -1,0 +1,242 @@
+{
+  "about": "The first `usecase` fence of the reference board `usecase.board.md`, a real diagram that parses clean.",
+  "model": "graph",
+  "type": "usecase",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "recruiter",
+      "kind": "actor",
+      "title": "Recruiter",
+      "meta": "owns the pipeline",
+      "line": 1
+    },
+    {
+      "id": "manager",
+      "kind": "actor",
+      "title": "Hiring manager",
+      "meta": "reviews and decides",
+      "line": 2
+    },
+    {
+      "id": "candidate",
+      "kind": "actor",
+      "title": "Candidate",
+      "meta": "applies",
+      "line": 3
+    },
+    {
+      "id": "ocr",
+      "kind": "actor",
+      "title": "Mistral OCR",
+      "meta": "a secondary actor",
+      "external": true,
+      "line": 4
+    },
+    {
+      "id": "UC-01",
+      "kind": "usecase",
+      "title": "Upload a CV",
+      "group": "hunteros",
+      "hue": "teal",
+      "line": 7
+    },
+    {
+      "id": "UC-02",
+      "kind": "usecase",
+      "title": "Extract the text",
+      "group": "hunteros",
+      "hue": "teal",
+      "line": 8
+    },
+    {
+      "id": "UC-03",
+      "kind": "usecase",
+      "title": "Publish a dossier",
+      "group": "hunteros",
+      "hue": "teal",
+      "line": 9
+    },
+    {
+      "id": "UC-04",
+      "kind": "usecase",
+      "title": "Anonymise the profile",
+      "group": "hunteros",
+      "hue": "teal",
+      "line": 10
+    },
+    {
+      "id": "UC-05",
+      "kind": "usecase",
+      "title": "Match a candidate to a job",
+      "group": "hunteros",
+      "hue": "teal",
+      "line": 11
+    },
+    {
+      "id": "UC-06",
+      "kind": "usecase",
+      "title": "Move an application on",
+      "group": "hunteros",
+      "hue": "teal",
+      "line": 12
+    },
+    {
+      "id": "UC-07",
+      "kind": "usecase",
+      "title": "Apply to a job",
+      "group": "hunteros",
+      "hue": "teal",
+      "line": 13
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "recruiter"
+      },
+      "to": {
+        "node": "UC-01"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "line": 16
+    },
+    {
+      "from": {
+        "node": "recruiter"
+      },
+      "to": {
+        "node": "UC-03"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "line": 17
+    },
+    {
+      "from": {
+        "node": "recruiter"
+      },
+      "to": {
+        "node": "UC-05"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "line": 18
+    },
+    {
+      "from": {
+        "node": "recruiter"
+      },
+      "to": {
+        "node": "UC-06"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "line": 19
+    },
+    {
+      "from": {
+        "node": "manager"
+      },
+      "to": {
+        "node": "UC-05"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "line": 20
+    },
+    {
+      "from": {
+        "node": "manager"
+      },
+      "to": {
+        "node": "UC-06"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "line": 21
+    },
+    {
+      "from": {
+        "node": "candidate"
+      },
+      "to": {
+        "node": "UC-07"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "line": 22
+    },
+    {
+      "from": {
+        "node": "UC-01"
+      },
+      "to": {
+        "node": "UC-02"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "«include»",
+      "hue": "teal",
+      "line": 23
+    },
+    {
+      "from": {
+        "node": "UC-03"
+      },
+      "to": {
+        "node": "UC-04"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "«include»",
+      "hue": "teal",
+      "line": 24
+    },
+    {
+      "from": {
+        "node": "UC-02"
+      },
+      "to": {
+        "node": "ocr"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "none",
+      "hue": "teal",
+      "line": 25
+    }
+  ],
+  "groups": [
+    {
+      "id": "hunteros",
+      "label": "HunterOS",
+      "sublabel": "the system under discussion",
+      "level": 0,
+      "shape": "system",
+      "hue": "teal",
+      "line": 6
+    }
+  ],
+  "diagnostics": []
+}

@@ -1,0 +1,40 @@
+{
+  "about": "The first `chart` fence of the reference board `chart.board.md`, a real diagram that parses clean.",
+  "model": "chart",
+  "form": "bar",
+  "stacked": false,
+  "horizontal": false,
+  "values": false,
+  "unit": "k",
+  "categories": [
+    "Q1",
+    "Q2",
+    "Q3",
+    "Q4"
+  ],
+  "series": [
+    {
+      "id": "web",
+      "title": "Web",
+      "values": [
+        120,
+        140,
+        160,
+        180
+      ],
+      "line": 3
+    },
+    {
+      "id": "mob",
+      "title": "Mobile",
+      "values": [
+        40,
+        60,
+        90,
+        130
+      ],
+      "line": 4
+    }
+  ],
+  "diagnostics": []
+}

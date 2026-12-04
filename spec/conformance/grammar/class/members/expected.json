@@ -1,0 +1,140 @@
+{
+  "about": "Class members with visibility, attributes and methods in their own compartments, a stereotype, and the UML arrows.",
+  "model": "graph",
+  "type": "class",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "Repo",
+      "kind": "interface",
+      "title": "Repo",
+      "stereotype": "«interface»",
+      "rows": [
+        {
+          "id": "find",
+          "name": "find(id)",
+          "kind": "method",
+          "detail": "Item",
+          "vis": "+"
+        },
+        {
+          "id": "save",
+          "name": "save(item)",
+          "kind": "method",
+          "detail": "void",
+          "vis": "+"
+        }
+      ],
+      "compartments": [
+        [
+          {
+            "id": "find",
+            "name": "find(id)",
+            "kind": "method",
+            "detail": "Item",
+            "vis": "+"
+          },
+          {
+            "id": "save",
+            "name": "save(item)",
+            "kind": "method",
+            "detail": "void",
+            "vis": "+"
+          }
+        ]
+      ],
+      "line": 1
+    },
+    {
+      "id": "SqlRepo",
+      "kind": "class",
+      "title": "SqlRepo",
+      "rows": [
+        {
+          "id": "pool",
+          "name": "pool",
+          "kind": "attr",
+          "detail": "Pool",
+          "vis": "-"
+        },
+        {
+          "id": "find",
+          "name": "find(id)",
+          "kind": "method",
+          "detail": "Item",
+          "vis": "+"
+        }
+      ],
+      "compartments": [
+        [
+          {
+            "id": "pool",
+            "name": "pool",
+            "kind": "attr",
+            "detail": "Pool",
+            "vis": "-"
+          }
+        ],
+        [
+          {
+            "id": "find",
+            "name": "find(id)",
+            "kind": "method",
+            "detail": "Item",
+            "vis": "+"
+          }
+        ]
+      ],
+      "line": 2
+    },
+    {
+      "id": "Base",
+      "kind": "abstract",
+      "title": "Base",
+      "stereotype": "«abstract»",
+      "line": 3
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "SqlRepo"
+      },
+      "to": {
+        "node": "Repo"
+      },
+      "dash": true,
+      "quiet": false,
+      "head": "triangle",
+      "tail": "none",
+      "line": 4
+    },
+    {
+      "from": {
+        "node": "SqlRepo"
+      },
+      "to": {
+        "node": "Base"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "triangle",
+      "tail": "none",
+      "line": 5
+    },
+    {
+      "from": {
+        "node": "Base"
+      },
+      "to": {
+        "node": "Repo"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "none",
+      "tail": "diamond",
+      "line": 6
+    }
+  ],
+  "diagnostics": []
+}
