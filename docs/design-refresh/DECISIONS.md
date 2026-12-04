@@ -974,3 +974,30 @@ afterthought of the page.
 the two vaults replace (L1.1), and a vault to download as a template, which is not on the agreed
 page. Where the page is hosted has no issue: `anydag.com` does not resolve and the choice of host is
 the maintainer's.
+
+## The task module
+
+Started on 4 December 2026, after the app's depths, the landing page and the monochrome theme. The
+maintainer's brief: after notes, tasks matter most, because they keep the work on track, and today's
+module does not feel right; something like GitHub Issues or Linear; from scratch, with nothing kept
+for compatibility; a task, a note and an event convert into each other. The standing rules hold:
+grey until the last depth, real content, no app code until the depths are agreed.
+
+| Depth | Subject | State |
+|---|---|---|
+| T1 | Brief and audit | **Open** |
+| T2 | The model | not started |
+| T3 | The places | not started |
+| T4 | The screens in grey | not started |
+| T5 | Interaction | not started |
+| T6 | Colour, and the split into issues | not started |
+
+### T1: brief and audit
+
+**Open.** Presented on 4 December 2026 as [`tasks/01-brief/BRIEF.md`](tasks/01-brief/BRIEF.md) and
+[`tasks/01-brief/brief.html`](tasks/01-brief/brief.html). Two decisions are asked, each with the
+recommendation first:
+
+1. **What the module is**: a tracker with a week; a tracker; or a planner.
+2. **Who a task can belong to**: me, or an agent I hand it to; or me only.
+
