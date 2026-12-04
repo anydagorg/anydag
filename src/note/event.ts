@@ -27,10 +27,7 @@
  *
  * No browser, no React, no `@/` aliases: the local server imports this through `src/refs/extract.ts`.
  */
-import { parse as parseYaml } from "yaml";
-
-import { QUIET } from "./quiet";
-import { frontBlock } from "./front";
+import { type FrontRead, readFront } from "./front";
 
 import { dueOf, statusOf, withKeys } from "./task";
 import { instantOf, offsetOf, wallOf } from "./zone";
@@ -90,14 +87,12 @@ export const allDay = (event: NoteEvent): boolean => isDay(event.start);
 
 /** The event a note's text describes, or `undefined` for a note that is not one. */
 export function eventOf(text: string): NoteEvent | undefined {
-  const m = frontBlock(text);
-  if (!m) return undefined;
-  let data: unknown;
-  try {
-    data = parseYaml(m[1]!, QUIET);
-  } catch {
-    return undefined;
-  }
+  return eventOfFront(readFront(text));
+}
+
+/** {@link eventOf} over a frontmatter read once (`readFront`). */
+export function eventOfFront(front: FrontRead): NoteEvent | undefined {
+  const data = front.data;
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
   const fields = data as { status?: unknown; start?: unknown; end?: unknown };
   if (statusOf(fields.status)) return undefined;

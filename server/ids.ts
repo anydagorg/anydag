@@ -11,7 +11,7 @@
 import { createHash, randomInt } from "node:crypto";
 
 import { withKeys } from "../src/note/task";
-import { frontBlock } from "../src/note/front";
+import { type FrontRead, readFront } from "../src/note/front";
 
 export const ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
 const ID = /^[0-9a-z]{10}$/;
@@ -51,7 +51,12 @@ const ID_LINE = /^id[ \t]*:[ \t]*(["']?)([^\r\n"']*)\1[ \t]*$/m;
  */
 export function frontId(text: string): string | null | false {
   /* Past a byte-order mark: `frontBlock` reads behind one, which hid the id and minted a fresh one (#392). */
-  const m = frontBlock(text);
+  return idOfFront(readFront(text));
+}
+
+/** {@link frontId} over a frontmatter read once (`readFront`). Its `id:` line, never its YAML. */
+export function idOfFront(front: FrontRead): string | null | false {
+  const m = front.block;
   if (!m) return null;
   const line = ID_LINE.exec(m[1]!);
   if (!line) return null;

@@ -29,28 +29,38 @@ const BLOCK = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/;
 /** A line that opens a mapping's entry: a plain key, then a colon that ends it. */
 const KEY_LINE = /^[\p{L}\p{N}_][\p{L}\p{N}_.-]*[ \t]*:(?:[ \t]|$)/u;
 
-/* The readers of one text ask in turn — the index reads a note's task, project, event, tags and
-   title one after another — so the last block's answer is kept. */
-let last: { inner: string; is: boolean } | null = null;
-
-/** Whether `inner`, the lines between the two `---`, is a frontmatter. */
-function isFront(inner: string): boolean {
-  if (last?.inner === inner) return last.is;
-  const is = judged(inner);
-  last = { inner, is };
-  return is;
+/**
+ * What one block between the two `---` is: whether it is a frontmatter, and what YAML reads in it —
+ * `undefined` when YAML cannot read it. Parsed once, here, for the test and every reader alike.
+ */
+interface Judged {
+  inner: string;
+  is: boolean;
+  data: unknown;
 }
 
-function judged(inner: string): boolean {
-  if (inner.trim() === "") return true;
+/* The readers of one text ask in turn — the index reads a note's task, project, event, tags and
+   title one after another — so the last block's answer is kept. */
+let last: Judged | null = null;
+
+/** Whether `inner`, the lines between the two `---`, is a frontmatter, and what YAML reads in it. */
+function judge(inner: string): Judged {
+  if (last?.inner === inner) return last;
+  last = judged(inner);
+  return last;
+}
+
+function judged(inner: string): Judged {
   let data: unknown;
   try {
     data = parseYaml(inner, QUIET);
   } catch {
+    if (inner.trim() === "") return { inner, is: true, data: undefined };
     const first = inner.split(/\r?\n/).find((l) => l.trim() !== "" && !/^\s*#/.test(l));
-    return first !== undefined && KEY_LINE.test(first);
+    return { inner, is: first !== undefined && KEY_LINE.test(first), data: undefined };
   }
-  return data !== null && typeof data === "object" && !Array.isArray(data);
+  const is = inner.trim() === "" || (data !== null && typeof data === "object" && !Array.isArray(data));
+  return { inner, is, data };
 }
 
 /**
@@ -61,5 +71,28 @@ function judged(inner: string): boolean {
  */
 export function frontBlock(text: string): RegExpExecArray | null {
   const m = BLOCK.exec(text);
-  return m && isFront(m[1]!) ? m : null;
+  return m && judge(m[1]!).is ? m : null;
+}
+
+/** A text's frontmatter found and its YAML read, once, for every reader of it to share. */
+export interface FrontRead {
+  /** {@link frontBlock}'s answer. */
+  block: RegExpExecArray | null;
+  /**
+   * What YAML reads in the block, with `QUIET` — `undefined` when there is no block or YAML cannot
+   * read it, which every reader answers as it answered a parse that threw: with nothing. Shared by
+   * every reader of the text, so read it and never change it.
+   */
+  data: unknown;
+}
+
+/**
+ * `text`'s frontmatter, found and parsed once. A listing of 50,000 files parsed each block five
+ * times, once per reader — the id, the title, the task, the project, the event — and that was most
+ * of a cold listing (#655); `frontOf` (`server/listing.ts`) and `indexTexts` read it here and hand
+ * it to each reader's `…OfFront`, and each reader's `…Of(text)` is that over `readFront(text)`.
+ */
+export function readFront(text: string): FrontRead {
+  const block = frontBlock(text);
+  return { block, data: block ? judge(block[1]!).data : undefined };
 }
