@@ -22,7 +22,7 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`landing/03-first-screen/`](landing/03-first-screen/) | the landing page, depth L3: the first screen drawn to scale at 1440, 1280 and 390 px, with the picture that leads, the sentence and the arrangement |
 | [`landing/04-sections/`](landing/04-sections/) | the landing page, depth L4: the whole page in grey with the real words at 1440 and 390 px, the form of a section, and how wide the Graph is |
 | [`landing/05-colour/`](landing/05-colour/) | the landing page, depth L5: the page in Paper and Paper Dark, the ground under the Graph, whether it moves, and the headline's face |
-| [`landing/SPLIT.md`](landing/SPLIT.md) | the landing page's split into issues, proposed: what changes in #259 and the four issues beside it |
+| [`landing/SPLIT.md`](landing/SPLIT.md) | the landing page's split into issues: what changed in #259 and the four filed beside it (#705 to #707, #709) |
 
 Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.
 Depth 5's page is written the same way by `python3 docs/design-refresh/05-components/build.py`. Depth 4's page is written by `python3 docs/design-refresh/04-screens/build.py` from one definition per

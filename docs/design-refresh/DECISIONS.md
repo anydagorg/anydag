@@ -654,6 +654,11 @@ under the floor.
 outline and tick, not by a tint of colour. Accent on its own tint, the pair `DESIGN.md` forbids, is
 ink on a grey here and passes.
 
+### 8.3 The issue
+
+**Decided.** One issue builds this depth, filed on 4 December 2026 and listed in
+[`SPLIT.md`](SPLIT.md): #708, Neutral becomes monochrome and gains Neutral Dark.
+
 ## The landing page
 
 Added on 4 December 2026, at the maintainer's request, as a second surface with a shorter ladder of
@@ -949,3 +954,23 @@ no font is added.
 **Rejected.** *Bricolage Grotesque for headings*: more voice, and a second identity beside the
 app's. *Literata for headings*: bookish, which suits the learner more than the builder, and the look
 a notes app is expected to have.
+
+### L6: the split into issues
+
+**Agreed 4 December 2026**, as proposed in [`landing/SPLIT.md`](landing/SPLIT.md).
+
+**Decided.** #259 is rewritten to the agreed design and becomes the page itself. Four issues are
+filed beside it: #705 the two showcase vaults, #706 the script that draws the pictures, #707 the
+button that fetches the file, and #709 the README. The order is #705, #706, #259, #709; #707 stands
+alone.
+
+**Why.** The vaults, the script and the page are three pieces of work with three reviews, and the
+page cannot be judged until its pictures can be drawn.
+
+**Rejected.** *One issue for everything*: too large to review, and the vaults would be judged as an
+afterthought of the page.
+
+**Accepted cost.** Two things #259 asked for are gone from it: four or more persona showcases, which
+the two vaults replace (L1.1), and a vault to download as a template, which is not on the agreed
+page. Where the page is hosted has no issue: `anydag.com` does not resolve and the choice of host is
+the maintainer's.

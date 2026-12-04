@@ -73,13 +73,14 @@ that land first.
 
 ### After depth 8
 
-**Proposed on 4 December 2026, not filed.**
+**Agreed and filed on 4 December 2026**, at `status: triage`.
 
 | # | Issue | Builds | Size | Needs |
 |---|---|---|---|---|
-| to file | **Neutral becomes monochrome and gains Neutral Dark.** Neutral's colours move to the agreed values with ink as its accent; `themes/neutral-dark/` is added and Settings lists it; the two are measured into `DESIGN.md`'s contrast tables; `PRODUCT.md` and the README say four themes. Neutral keeps the system's typeface. | 8.0, 8.1, 8.2 | M | #684 |
+| #708 | **Neutral becomes monochrome and gains Neutral Dark.** Neutral's colours move to the agreed values with ink as its accent; `themes/neutral-dark/` is added and Settings lists it; the two are measured into `DESIGN.md`'s contrast tables; `PRODUCT.md` and the README say four themes. Neutral keeps the system's typeface. | 8.0, 8.1, 8.2 | M | #684 |
 
-The landing page has its own split, also proposed: [`landing/SPLIT.md`](landing/SPLIT.md).
+The landing page has its own split, filed the same day as #705 to #707, #709 and the rewritten
+#259: [`landing/SPLIT.md`](landing/SPLIT.md).
 
 ## Order
 
