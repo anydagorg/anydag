@@ -1,8 +1,7 @@
 ---
-title: Quoted
-zeta:
-  - 1
-  - 2
+# a comment
+title: 'Quoted'
+zeta: [1, 2]
 pages:
   - One
   - Two

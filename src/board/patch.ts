@@ -1,9 +1,8 @@
-import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
-
 import { removeRefs } from "../dsl/restate";
 import { serializeAttrs, str, type Attrs, type AttrValue } from "./attrs";
 import { BOM, eolAt, eolOf, lf, withEol } from "./eol";
 import { rewriteFenceAttrs, type RawFence } from "./fences";
+import { withMeta } from "./meta";
 import { locateItems, renderFence, type Located } from "./locate";
 import { isItemType, isLinkType } from "./types";
 
@@ -80,7 +79,7 @@ export interface InsertOp {
  * are one action, and one ctrl+Z should take back both.
  *
  * Keys the board does not know are preserved: this merges into what is there rather than replacing
- * it, and the YAML is written back whole.
+ * it, and changes only the lines of the keys it sets (`meta.ts`, #648).
  */
 export interface MetaOp {
   meta: Record<string, unknown>;
@@ -156,42 +155,6 @@ export function withId(attrs: Record<string, AttrValue>, id: string): Attrs {
  * moves every offset after it; going backwards means the offsets computed by the single
  * `locateItems` at the top stay valid for every op that has not run yet.
  */
-/**
- * Merge keys into the document's frontmatter, writing the block back whole.
- *
- * `bodyStart` is the length of the block `locateItems` matched, so the slice before it is exactly
- * the frontmatter — including the one newline the regex takes after the closing `---`. A file with
- * no frontmatter grows one, separated from the body by a blank line the way every board here is
- * written. Either way it goes behind a BOM (`docStart`), in the line endings of the block it
- * replaces or, for a new one, of the file.
- */
-function withMeta(
-  text: string,
-  { docStart, bodyStart, frontmatter: yaml }: { docStart: number; bodyStart: number; frontmatter: string | null },
-  patch: Record<string, unknown>,
-): string {
-  let meta: Record<string, unknown> = {};
-  if (yaml !== null) {
-    try {
-      meta = (parseYaml(yaml) as Record<string, unknown> | null) ?? {};
-    } catch {
-      /* Unparseable frontmatter is already an `EB_FRONTMATTER` error on the board. Replacing it
-         here would throw away whatever the author was in the middle of writing. */
-      return text;
-    }
-  }
-  for (const [k, v] of Object.entries(patch)) {
-    if (v === null) delete meta[k];
-    else meta[k] = v;
-  }
-  const head = text.slice(0, docStart);
-  const body = text.slice(bodyStart);
-  if (Object.keys(meta).length === 0) return yaml === null ? text : head + body.replace(/^(?:\r?\n)+/, "");
-  const eol = yaml === null ? eolOf(text) : eolAt(text, docStart);
-  const block = withEol(`---\n${stringifyYaml(meta)}---\n`, eol);
-  return yaml === null ? `${head}${block}${eol}${body}` : head + block + body;
-}
-
 /**
  * An unclosed fence with a new body: the text after the old body is the file's final line break or
  * nothing. A fence whose opener's break was the file's last had no body line, and keeps a final

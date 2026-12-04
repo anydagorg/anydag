@@ -302,11 +302,18 @@ when the part before the last dot is (unless the whole word is still another ite
 nobody drew. A statement left with nothing is removed. Links that already named nothing are left
 alone. Case: `remove`.
 
-**Frontmatter ops** merge their keys into the YAML (`null` removes a key) and write the **whole block
-back** in the YAML library's own form. Unknown keys survive, but **comments, quoting and list style
-do not (Oddity, #648)**. If the existing YAML cannot be read, the op changes nothing. A file with
+**Frontmatter ops** merge their keys into the YAML (`null` removes a key) and change **only the
+lines of the keys they set** (#648). A top-level key's lines are its line at column 0 and the lines
+after it up to the next line at column 0 that is not a `-` item, with blank lines at their end left
+out. A key that is set has its lines replaced where they are, by `key:` and its value in YAML's
+block style, two-space indents. A new key is added after the last line of the block. A removed key
+loses its lines. Every other line (comments, blank lines, other keys, their quoting and style) is
+left as written, and the lines a writer adds take the block's line ending. If the existing YAML
+cannot be read, or is not a mapping, the op changes nothing. If a top-level key is not on a line of
+its own (a flow mapping, say), the block is written back whole in YAML's block style. A file with
 no frontmatter grows one, followed by a blank line. When the last key goes, the block goes too, with
-the line breaks after it. Cases: `meta-set`, `meta-new`, `meta-remove-all`.
+the line breaks after it. Cases: `meta-set`, `meta-replace`, `meta-crlf`, `meta-new`,
+`meta-remove-all`.
 
 ### The stamp
 

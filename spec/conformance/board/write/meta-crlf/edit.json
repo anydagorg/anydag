@@ -1,0 +1,10 @@
+{
+  "about": "A frontmatter op on a CRLF block writes the key it adds in CRLF and leaves the other lines as written (#648).",
+  "ops": [
+    {
+      "meta": {
+        "pages": ["One"]
+      }
+    }
+  ]
+}
