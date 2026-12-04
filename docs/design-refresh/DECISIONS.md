@@ -597,7 +597,7 @@ operated; and nothing in `site/` changes until the depths are agreed.
 | L2 | The story | **Agreed** 4 December 2026 |
 | L3 | The first screen | **Agreed** 4 December 2026 |
 | L4 | The sections in grey | **Agreed** 4 December 2026 |
-| L5 | Colour, type, pictures and motion | not started |
+| L5 | Colour, type, pictures and motion | **Open** |
 
 ### L1: brief and audit
 
@@ -809,3 +809,15 @@ the page leaves its container.
 **Rejected.** *In the container*: calmer, and the same width as the note above it.
 
 **Accepted cost.** The picture has to be drawn wide enough for a large screen.
+
+### L5: colour, type, pictures and motion
+
+**Open.** Presented on 4 December 2026 as
+[`landing/05-colour/COLOUR.md`](landing/05-colour/COLOUR.md) and
+[`landing/05-colour/colour.html`](landing/05-colour/colour.html). Three decisions are asked, each
+with the recommendation first:
+
+1. **The ground under the Graph**: the dark theme's ground in both themes; the page's ground; or an
+   accent field.
+2. **Whether the Graph moves**: it settles once; a still; or live.
+3. **The headline's face**: Inter; a grotesque with more character; or a reading serif.
