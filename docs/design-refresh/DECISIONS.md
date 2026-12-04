@@ -1492,3 +1492,25 @@ places replace the page, then the ways of working it.
 for.
 
 **Accepted cost.** The issues point at drawings on `design/652-refresh`, which is not yet pushed.
+
+## The calendar
+
+Started on 4 December 2026, after the task module. The maintainer's brief: most of the app is
+redesigned, so it is the calendar's turn, to be imagined again as the task module was. The standing
+rules hold: grey until the last depth, real content, no app code until the depths are agreed.
+
+| Depth | Subject | State |
+|---|---|---|
+| C1 | Brief and audit | **Open**, presented 4 December 2026 |
+| C2 | What is on it: the event, a task's dates, notes, projects | |
+| C3 | The ranges and layouts | |
+| C4 | The screens in grey | |
+| C5 | Interaction | |
+| C6 | Colour, and the split into issues | |
+
+### C1: brief and audit
+
+**Open.** Presented 4 December 2026 as [`calendar/01-brief/BRIEF.md`](calendar/01-brief/BRIEF.md)
+and [`calendar/01-brief/brief.html`](calendar/01-brief/brief.html), with ten findings on the
+calendar as it ships. Three things are asked: what the calendar is, whether the calendars a person
+already has are shown, and which kinds of problem weigh most.
