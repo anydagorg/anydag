@@ -1,0 +1,341 @@
+<title>AnyDag Calendar Layouts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; each frame is a viewport scaled to its column; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); margin: 0; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 20px/1.3 var(--sans); margin: 56px 0 10px; text-wrap: balance; }
+h3 { font: 600 15px/1.4 var(--sans); margin: 0 0 4px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.soft { color: var(--soft); }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 16px; }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.box p:last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 680px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+.scroll { overflow-x: auto; margin: 20px 0 16px; }
+.cap { font-size: 13px; color: var(--soft); margin: 10px 0 0; }
+.tag { font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+.dir { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; }
+.dir .box.rec { border: 1.5px solid var(--strong); }
+.hl { font: 700 24px/1.15 var(--sans); letter-spacing: -0.02em; margin: 8px 0 10px; text-wrap: balance; }
+
+
+/* The task module, depth T1: the findings and the window sketch the directions are drawn in. No hue anywhere. */
+:root { --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace; }
+h3 .tag { vertical-align: 2px; }
+.note { font-size: 14px; min-width: 0; margin-top: 8px; }
+.note p { margin-bottom: 6px; max-width: 76ch; }
+.scroll { margin: 10px 0 8px; }
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+.finding { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.finding h3 { display: flex; gap: 8px; align-items: baseline; }
+.finding p { font-size: 14px; margin-bottom: 0; }
+.finding img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; margin-top: 12px; }
+.num { flex: none; font: 600 12px var(--sans); color: var(--soft); border: 1px solid var(--fill-3); border-radius: 999px; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+
+.tk { display: grid; grid-template-columns: 172px minmax(0, 1fr); height: 344px; min-width: 760px; border: 1px solid var(--fill-3); border-radius: 10px; overflow: hidden; background: var(--surface); color: var(--fg); font: 400 11.5px/1.4 var(--sans); }
+.tk .sb { background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 6px; display: grid; align-content: start; gap: 1px; min-width: 0; }
+.tk .r { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; border-radius: 6px; white-space: nowrap; min-width: 0; }
+.tk .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tk .n { color: var(--soft); font-size: 10.5px; font-weight: 400; }
+.tk .sb .cur { background: var(--surface); font-weight: 600; }
+.tk .lab { font: 600 9.5px/1.4 var(--sans); color: var(--soft); padding: 9px 6px 2px; }
+.tk .fld { display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 6px; margin: 4px 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--soft); }
+.tk .kb { font: 600 9px var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+.tk .rt { display: grid; grid-template-rows: 34px minmax(0, 1fr); min-width: 0; }
+.tk .hd { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tk .hd b { font-size: 12.5px; }
+.tk .q { color: var(--soft); }
+.tk .pb { background: var(--strong); color: var(--on-strong); font-weight: 600; border-radius: 6px; padding: 2px 9px; }
+.tk .pg { width: 110px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.tk .pg i { display: block; width: 55.5%; height: 100%; background: var(--strong); }
+.tk .ls { overflow: hidden; }
+.tk .bd { display: flex; gap: 6px; align-items: center; height: 24px; padding: 0 12px; font-weight: 600; background: var(--fill-1); border-bottom: 1px solid var(--line); }
+.tk .bd .f { margin-left: auto; font-weight: 400; color: var(--soft); font-size: 10.5px; }
+.tk .tr { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tk .tr .f { color: var(--soft); font-size: 10.5px; }
+.tk .tr .w { font-weight: 600; font-size: 10.5px; }
+.tk .tr.done .g { color: var(--soft); }
+.tk .tr.pull { color: var(--soft); border-bottom: 0; }
+.tk .id { flex: none; width: 24px; font: 400 10.5px var(--mono); color: var(--soft); }
+.tk .s { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.tk .s.bk { border-style: dashed; }
+.tk .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.tk .s.dn { background: var(--soft); }
+.tk .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+
+/* The calendar, depth C1: the week sketches the three directions are drawn in. No hue anywhere. */
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
+.dir.three { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.finding img { aspect-ratio: auto; }
+
+.cw { display: grid; grid-template-rows: 34px minmax(0, 1fr); height: 372px; min-width: 900px; border: 1px solid var(--fill-3); border-radius: 10px; overflow: hidden; background: var(--surface); color: var(--fg); font: 400 11px/1.35 var(--sans); }
+.cw .hd { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cw .hd b { font-size: 12.5px; }
+.cw .g { flex: 1; }
+.cw .q, .cw .n { color: var(--soft); }
+.cw .n { font-size: 10px; font-weight: 400; }
+.cw .pb { background: var(--strong); color: var(--on-strong); font-weight: 600; border-radius: 6px; padding: 2px 9px; }
+.cw .pg { width: 96px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.cw .pg i { display: block; width: 55.5%; height: 100%; background: var(--soft); }
+.cw .sw { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; padding: 1px; gap: 1px; color: var(--soft); }
+.cw .sw span { padding: 1px 8px; border-radius: 4px; }
+.cw .sw .on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+
+/* A week of hours. */
+.hg { min-width: 0; display: grid; grid-template-rows: 22px auto minmax(0, 1fr); }
+.hg .hh, .hg .ad, .hg .hr { display: grid; grid-template-columns: 38px repeat(7, minmax(0, 1fr)); }
+.hg .hh { align-items: center; border-bottom: 1px solid var(--line); color: var(--soft); }
+.hg .d { padding: 0 6px; }
+.hg .d b { color: var(--fg); font-weight: 600; }
+.hg .d.now, .hg .d.now b { color: var(--fg); font-weight: 700; }
+.hg .ad { border-bottom: 1px solid var(--fill-3); min-height: 20px; }
+.hg .gut { font-size: 9px; color: var(--soft); padding: 3px 4px 0; position: relative; }
+.hg .gut span { position: absolute; right: 5px; }
+.hg .c { border-left: 1px solid var(--line); position: relative; min-width: 0; padding: 1px 0; }
+.hg .hr { overflow: hidden; background: repeating-linear-gradient(to bottom, transparent 0 21px, var(--line) 21px 22px); }
+.chip { display: block; margin: 1px 2px; padding: 0 4px; border-radius: 4px; background: var(--fill-1); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip.n { background: none; color: var(--soft); }
+.chip.x { background: none; border: 1px dashed var(--fill-3); }
+.ev { position: absolute; box-sizing: border-box; border-radius: 4px; background: var(--fill-2); border-left: 2px solid var(--soft); padding: 0 4px; font-size: 10px; line-height: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ev.ext { background: var(--surface); border: 1px dashed var(--fill-3); color: var(--soft); }
+.ev.tb { background: var(--surface); border: 1px solid var(--soft); }
+.nowl { position: absolute; left: 0; right: 0; height: 2px; background: var(--fg); }
+
+/* The marks of a task, as the task module drew them. */
+.cw .s { flex: none; width: 10px; height: 10px; margin-top: 2px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.cw .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.cw .s.dn { background: var(--soft); }
+.cw .id { font: 400 10px var(--mono); color: var(--soft); }
+.cw .t { display: flex; gap: 5px; align-items: flex-start; padding: 2px 6px; }
+.cw .t.done { color: var(--soft); }
+.cw .t .w { display: block; font-weight: 600; font-size: 10px; }
+.cw .lh { font: 600 10px/1.4 var(--sans); color: var(--soft); padding: 7px 6px 3px; }
+
+/* B: a week of lists. */
+.pw { display: grid; grid-template-columns: 158px repeat(7, minmax(0, 1fr)); min-height: 0; }
+.pw .ln { background: var(--fill-1); border-right: 1px solid var(--line); }
+.pw .pull { color: var(--soft); padding: 6px 6px 0; display: flex; justify-content: space-between; }
+.pw .dc { border-left: 1px solid var(--line); min-width: 0; padding-bottom: 6px; }
+.pw .dc:nth-child(2) { border-left: 0; }
+.pw .dh { height: 22px; display: flex; gap: 4px; align-items: center; padding: 0 6px; margin-bottom: 3px; border-bottom: 1px solid var(--line); color: var(--soft); }
+.pw .dh b { color: var(--fg); font-weight: 600; }
+.pw .dc.now { background: var(--fill-1); }
+.pw .dc.now .dh, .pw .dc.now .dh b { color: var(--fg); font-weight: 700; }
+.pw .e { padding: 2px 6px; }
+.pw .tm { font: 400 10px var(--mono); color: var(--soft); }
+.pw hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+.pw .due { margin: 3px 6px; padding: 1px 5px; border: 1px solid var(--fill-3); border-radius: 4px; font-size: 10px; }
+.pw .none { display: block; padding: 2px 6px; color: var(--soft); }
+
+/* C: a list of calendars beside the hours. */
+.yw { display: grid; grid-template-columns: 150px minmax(0, 1fr); min-height: 0; }
+.yw .cl { background: var(--fill-1); border-right: 1px solid var(--line); }
+.yw .ck { display: flex; gap: 6px; align-items: center; padding: 2px 6px; }
+.yw .ck::before { content: ""; width: 9px; height: 9px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; background: var(--soft); }
+.yw .ck .n { margin-left: auto; }
+
+/* The task module, depth T2: the file, the anatomy card and the seven state marks. No hue anywhere. */
+.src { margin: 0 0 10px; padding: 12px 14px; background: var(--fill-1); border: 1px solid var(--line); border-radius: 8px; font: 400 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.box .src { font-size: 11.5px; padding: 8px 10px; }
+.box > .m { margin: 8px 0 10px; }
+ol { padding-left: 20px; max-width: 68ch; }
+ol li { margin-bottom: 6px; }
+
+.m { font: 400 12px/1.4 var(--sans); color: var(--fg); }
+.m .s, .m.line .s { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .s.in { border-style: dotted; }
+.m .s.bk { border-style: dashed; }
+.m .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.m .s.rv { background: conic-gradient(var(--soft) 0 75%, transparent 0); }
+.m .s.dn { background: var(--soft); }
+.m .s.cx { background: linear-gradient(45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%); }
+.m .st { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.m .st:last-child { border-bottom: 0; }
+.m .st span:last-child { color: var(--soft); }
+.m.line { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); white-space: nowrap; }
+.m .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.m .id { flex: none; font: 400 11px var(--mono); color: var(--soft); }
+.m .f { color: var(--soft); font-size: 11px; }
+.m .w { font-weight: 600; font-size: 11px; }
+.m.card { background: var(--surface); border: 1px solid var(--fill-3); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+.m.card .top { display: flex; align-items: center; gap: 8px; }
+.m.card .ttl { font-size: 15px; }
+.m.card .props { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0 10px; }
+.m.card .props span { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--soft); font-size: 11px; }
+.m.card p { margin: 0 0 6px; max-width: none; }
+.m.card .chk { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
+.m .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .c.on { background: var(--soft); }
+.m.card .sec { font-weight: 600; margin: 12px 0 5px; padding-top: 9px; border-top: 1px solid var(--line); }
+.m.card .sec .n { font-weight: 400; color: var(--soft); margin-left: 4px; }
+.m.card .m.line { margin-bottom: 4px; height: 26px; }
+.m.card .log { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; padding: 2px 0; color: var(--soft); }
+.m.card .log.say { color: var(--fg); }
+.m.card .log span { color: var(--soft); }
+
+/* The calendar, depth C2: a day as a list, and a notification. No hue anywhere. */
+.m.dl { background: var(--surface); border: 1px solid var(--fill-3); border-radius: 10px; padding: 8px 12px 6px; margin-bottom: 10px; }
+.box .m.dl { margin: 8px 0 10px; padding: 6px 10px 4px; border-color: var(--line); }
+.dl .dhd { display: flex; gap: 8px; align-items: baseline; padding-bottom: 5px; }
+.dl .dhd span { color: var(--soft); font-size: 11px; }
+.dl .rw { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 26px; border-top: 1px solid var(--line); }
+.dl .rw .tm { font: 400 11px var(--mono); color: var(--soft); }
+.dl .rw .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl .rw .f { color: var(--soft); font-size: 11px; white-space: nowrap; }
+.dl .rw .f b { color: var(--fg); }
+.dl .rw .s { justify-self: start; }
+.dl .rw.out { color: var(--soft); border-left: 2px dashed var(--fill-3); margin-left: -8px; padding-left: 6px; }
+.dl .rw.mk { grid-template-columns: auto minmax(0, 1fr) auto; }
+.dl .pill { font: 600 10px/1.5 var(--sans); border: 1px solid var(--fill-3); border-radius: 4px; padding: 0 5px; }
+.dl .ft { border-top: 1px solid var(--line); padding: 5px 0 2px; color: var(--soft); font-size: 11px; }
+.ntf { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--fill-3); border-radius: 8px; background: var(--surface); box-shadow: 0 2px 8px color-mix(in srgb, var(--fg) 12%, transparent); font: 400 12px/1.4 var(--sans); display: grid; gap: 1px; }
+.ntf span { color: var(--soft); font-size: 11px; }
+
+/* The calendar, depth C3: the days down a page, a day in hours, and three months. No hue anywhere. */
+.cw.tall { height: 430px; }
+.cw .m.dl.flat { border: 0; padding: 0; margin: 0; background: none; font-size: 11px; }
+.cw .dl.flat .rw { min-height: 21px; }
+.cw .dl.flat .rw:first-child { border-top: 0; }
+.cw .dl .rw.fin, .cw .dl .rw.fin .id { color: var(--soft); }
+.cw .dl .rw .s { margin-top: 0; }
+.cw .dl .rw.out { margin-left: 0; padding-left: 4px; }
+
+/* B: the days down the page. */
+.pw.down, .pw.hrs { grid-template-columns: 158px minmax(0, 1fr); }
+.dn { min-width: 0; overflow: hidden; }
+.bn { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 0 8px; padding: 3px 12px 3px 10px; border-bottom: 1px solid var(--line); }
+.bn .bh { padding-top: 3px; color: var(--soft); }
+.bn .bh b { color: var(--fg); font-weight: 600; }
+.bn .bh span { display: block; font-size: 10px; }
+.bn.now { background: var(--fill-1); }
+.bn.now .bh, .bn.now .bh b { color: var(--fg); font-weight: 700; }
+.cw.phone { min-width: 0; width: 100%; max-width: 330px; height: auto; grid-template-rows: 34px auto; }
+.cw.phone .bn { grid-template-columns: 56px minmax(0, 1fr); padding: 3px 8px; }
+
+/* The week in hours keeps the plan's side. */
+.pw.hrs .hg { border-left: 0; }
+.chip.tsk { background: none; border: 1px solid var(--line); }
+
+/* A day: its list at the left, its hours at the right. */
+.dw { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; }
+.dw .dlst { border-right: 1px solid var(--line); padding: 6px 10px; }
+.dw .ft2 { border-top: 1px solid var(--line); margin-top: 2px; padding: 5px 0; color: var(--soft); font-size: 10.5px; }
+.dw .lh { padding-left: 0; }
+.dw .hr1 { display: grid; grid-template-columns: 38px minmax(0, 1fr); margin-top: 8px; background: repeating-linear-gradient(to bottom, transparent 0 21px, var(--line) 21px 22px); }
+.dw .hr1 .gut { position: relative; font-size: 9px; color: var(--soft); }
+.dw .hr1 .gut span { position: absolute; right: 5px; }
+.dw .hr1 .c { position: relative; border-left: 1px solid var(--line); }
+
+/* A month. */
+.cw.mon { height: auto; grid-template-rows: 34px auto; }
+.mo { display: grid; grid-template-columns: 112px repeat(7, minmax(0, 1fr)); }
+.mo .mh { display: contents; }
+.mo .mh span { padding: 3px 6px; color: var(--soft); font-size: 10px; border-bottom: 1px solid var(--line); }
+.mo .wk { padding: 5px 8px; border-bottom: 1px solid var(--line); background: var(--fill-1); display: grid; align-content: start; gap: 1px; }
+.mo .wk span { color: var(--soft); font-size: 10px; }
+.mo .dy { min-height: 58px; padding: 3px 4px 4px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; display: grid; align-content: start; gap: 1px; }
+.mo .dy i { font-style: normal; font-size: 10px; color: var(--soft); padding: 0 2px; }
+.mo .dy.now i { color: var(--fg); font-weight: 700; }
+.mo .dy.off i { opacity: 0.55; }
+.mo .l { font-size: 10px; line-height: 1.35; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 3px; }
+.mo .l.k { border: 1px solid var(--fill-3); font-weight: 600; }
+.mo .l.x { color: var(--soft); border-left: 2px dashed var(--fill-3); border-radius: 0; }
+.mo .l.t { position: relative; padding-left: 14px; }
+.mo .l.t::before { content: ""; position: absolute; left: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; border: 1.2px solid var(--soft); box-sizing: border-box; }
+.mo .l.t.fin { color: var(--soft); }
+.mo .l.t.fin::before { background: var(--soft); }
+.mo .l.q { color: var(--soft); }
+
+/* A month as a list of weeks. */
+.wl { display: grid; }
+.wl .wr { display: grid; grid-template-columns: 112px 86px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.wl .wr.now { background: var(--fill-1); }
+.wl .g2 { min-width: 0; }
+</style>
+
+<div class="wrap">
+  <p class="soft" style="font-size:13px">AnyDag design refresh, issue 652 · the calendar, depth C3 · 4 December 2026</p>
+  <h1>The ranges and the layouts</h1>
+  <p class="lede">How much time is shown, and in what shape. The same week throughout, seen on Friday 4 December. These are sketches of structure; the screens at window scale are the next depth.</p>
+
+  <h2>Settled with no fork</h2>
+  <div class="grid three">
+    <div class="box"><h3>Three ranges: Day, Week, Month</h3><p>The switch names how much time is shown. Rows and Days, with its number from 1 to 14, go: a list of a day needs no narrower week. The header's title is the range, <i>Fri 4 Dec</i>, <i>30 Nov to 6 Dec</i>, <i>December 2026</i>, with Today and two arrows beside it.</p></div><div class="box"><h3>It opens on the week</h3><p>This week, as the task module opens on This week. The range last used is this browser's, as now.</p></div><div class="box"><h3>The side holds the plan, not a small month</h3><p>Beside the days sits <i>This week, no day yet</i>, then <i>Pull from Todo</i>. The small month goes; the header's title opens one to jump to a date.</p></div><div class="box"><h3>Display holds what is shown</h3><p>Tasks, the notes' count, each outside calendar by its name, a project and a tag. And the layout, where there is one to choose.</p></div><div class="box"><h3>A day's heading opens the day</h3><p>In a week and in a month. <i>3 more</i> in a month opens that day.</p></div><div class="box"><h3>On a phone</h3><p>A week is its days down the page, today first. A month keeps its dots and the chosen day's list. The plan's side is a sheet opened from the header.</p></div>
+  </div>
+
+  <h2>Decision 1: the week, as lists</h2>
+  <p>C1.1 made a day a list. Seven lists can sit side by side or one under another.</p>
+
+  <h3>A. Side by side, and down the page when narrow <span class="tag">Recommended</span></h3>
+  <div class="scroll"><div class="cw " role="img" aria-label="The week as seven lists: under each day its events with their times, then the tasks picked for that day. At the left, the week's tasks that have no day yet."><div class="hd"><b>Calendar</b><span class="q">30 Nov to 6 Dec</span><span class="pg"><i></i></span><span class="q">5 of 9 done</span><span class="g"></span><span class="sw"><span>Month</span><span class=on>Week</span><span>Day</span></span><span class="q">Display</span><span class="pb">New event</span></div><div class="pw"><div class="ln"><div class="lh">This week, no day yet <span class="n">2</span></div><div class="t "><span class="s td"></span><span><span class="id">#29</span> Fix the export<span class="w">Overdue, Tue 1 Dec</span></span></div><div class="t "><span class="s td"></span><span><span class="id">#35</span> Reply to beta feedback</span></div><div class="pull">Pull from Todo <span class="n">6 waiting</span></div></div><div class="dc"><div class="dh">Mon <b>30</b></div><div class="e"><span class="tm">14:00</span> Call the accountant</div><div class="t done"><span class="s dn"></span><span><span class="id">#22</span> Set up the status page</span></div></div><div class="dc"><div class="dh">Tue <b>1</b></div><div class="t done"><span class="s dn"></span><span><span class="id">#21</span> Draft the survey</span></div><div class="due"><b>Due</b> #29 Fix the export</div></div><div class="dc"><div class="dh">Wed <b>2</b></div><div class="e"><span class="tm">09:30</span> Design review</div><div class="t done"><span class="s dn"></span><span><span class="id">#23</span> Pick five customers</span></div></div><div class="dc"><div class="dh">Thu <b>3</b></div><div class="t done"><span class="s dn"></span><span><span class="id">#20</span> Send the invites</span></div><div class="t done"><span class="s dn"></span><span><span class="id">#24</span> Book the room</span></div><div class="e"><span class="tm">19:30</span> Dinner with Sam</div></div><div class="dc now"><div class="dh">Fri <b>4</b></div><div class="e"><span class="tm">10:00</span> Customer call, Acme</div><div class="e"><span class="tm">10:30</span> Customer call, Globex</div><div class="e"><span class="tm">16:30</span> Dentist</div><hr><div class="t "><span class="s ip"></span><span><span class="id">#31</span> Interview customers</span></div><div class="t "><span class="s td"></span><span><span class="id">#33</span> Write the copy</span></div></div><div class="dc"><div class="dh">Sat <b>5</b></div><div class="e"><span class="tm">11:00</span> Brunch with Leila</div></div><div class="dc"><div class="dh">Sun <b>6</b></div><span class="none">Nothing yet</span></div></div></div></div>
+  <div class="note"><p>Seven columns, as a calendar is known. A row takes the lines its name needs, so nothing is cut. When a column would be narrower than about 120 px, a working number, the week becomes B: that is a window near 1100 px, and every phone.</p>
+    <p class="soft"><b>Costs:</b> names wrap to two or three lines in a column, and a full day makes a tall column beside empty ones. Two shapes of one week to build.</p></div>
+
+  <h3 style="margin-top:22px">B. Down the page, always</h3>
+  <div class="scroll"><div class="cw tall" role="img" aria-label="The week as days down the page: each day is a band across the full width, its events and tasks as rows."><div class="hd"><b>Calendar</b><span class="q">30 Nov to 6 Dec</span><span class="pg"><i></i></span><span class="q">5 of 9 done</span><span class="g"></span><span class="q">Today</span><span class="sw"><span>Day</span><span class=on>Week</span><span>Month</span></span><span class="q">Display</span><span class="pb">New event</span></div><div class="pw down"><div class="ln"><div class="lh">This week, no day yet <span class="n">2</span></div><div class="t "><span class="s td"></span><span><span class="id">#29</span> Fix the export<span class="w">Overdue, Tue 1 Dec</span></span></div><div class="t "><span class="s td"></span><span><span class="id">#35</span> Reply to beta feedback</span></div><div class="pull">Pull from Todo <span class="n">6 waiting</span></div></div><div class="dn"><div class="bn"><div class="bh">Mon <b>30</b></div><div class="m dl flat"><div class="rw "><span class="tm">14:00</span><span class="nm">Call the accountant</span><span class="f"></span></div><div class="rw fin"><span class="s dn"></span><span class="nm"><span class="id">#22</span> Set up the status page</span><span class="f"></span></div></div></div><div class="bn"><div class="bh">Tue <b>1</b></div><div class="m dl flat"><div class="rw mk "><span class="pill">Due</span><span class="nm">#29 Fix the export</span><span class="f"><b>Overdue</b></span></div><div class="rw fin"><span class="s dn"></span><span class="nm"><span class="id">#21</span> Draft the survey</span><span class="f"></span></div></div></div><div class="bn"><div class="bh">Wed <b>2</b></div><div class="m dl flat"><div class="rw "><span class="tm">09:30</span><span class="nm">Design review</span><span class="f">1 h</span></div><div class="rw fin"><span class="s dn"></span><span class="nm"><span class="id">#23</span> Pick five customers</span><span class="f"></span></div></div></div><div class="bn"><div class="bh">Thu <b>3</b></div><div class="m dl flat"><div class="rw "><span class="tm">19:30</span><span class="nm">Dinner with Sam</span><span class="f"></span></div><div class="rw fin"><span class="s dn"></span><span class="nm"><span class="id">#20</span> Send the invites</span><span class="f"></span></div><div class="rw fin"><span class="s dn"></span><span class="nm"><span class="id">#24</span> Book the room</span><span class="f"></span></div></div></div><div class="bn now"><div class="bh">Fri <b>4</b><span>Today</span></div><div class="m dl flat"><div class="rw out"><span class="tm">09:00</span><span class="nm">Standup</span><span class="f">Work</span></div><div class="rw "><span class="tm">10:00</span><span class="nm">Customer call, Acme</span><span class="f">45 min</span></div><div class="rw "><span class="tm">10:30</span><span class="nm">Customer call, Globex</span><span class="f">45 min</span></div><div class="rw "><span class="tm">16:30</span><span class="nm">Dentist</span><span class="f">12 Rue Tarik Ibn Ziad</span></div><div class="rw "><span class="tm">17:30</span><span class="nm">Weekly review</span><span class="f">weekly</span></div><div class="rw "><span class="s ip"></span><span class="nm"><span class="id">#31</span> Interview customers</span><span class="f">Launch</span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#33</span> Write the copy</span><span class="f">Launch</span></div></div></div><div class="bn"><div class="bh">Sat <b>5</b></div><div class="m dl flat"><div class="rw out"><span class="tm">11:00</span><span class="nm">Brunch with Leila</span><span class="f">Family</span></div></div></div><div class="bn"><div class="bh">Sun <b>6</b></div><div class="m dl flat"><div class="rw"><span></span><span class="nm q">Nothing yet</span><span></span></div></div></div></div></div></div></div>
+  <div class="grid two" style="align-items:start;margin-top:10px">
+    <div class="note"><p>Each day is a band across the page, its rows as wide as any list in the app: a time or a mark, a name, a fact at the right. One shape at every width; the phone's week is this with no side.</p>
+      <p class="soft"><b>Costs:</b> it reads as a list, not as a calendar: days are not compared side by side, and a full week runs past the window, as this one does.</p></div>
+    <div><div class="cw phone" role="img" aria-label="The week on a phone: the days down the page, today first."><div class="hd"><b>30 Nov to 6 Dec</b><span class="g"></span><span class="q">Week</span></div><div class="dn"><div class="bn now"><div class="bh">Fri <b>4</b><span>Today</span></div><div class="m dl flat"><div class="rw "><span class="tm">10:00</span><span class="nm">Customer call, Acme</span><span class="f">45 min</span></div><div class="rw "><span class="tm">10:30</span><span class="nm">Customer call, Globex</span><span class="f">45 min</span></div><div class="rw "><span class="tm">16:30</span><span class="nm">Dentist</span><span class="f">12 Rue Tarik Ibn Ziad</span></div><div class="rw "><span class="s ip"></span><span class="nm"><span class="id">#31</span> Interview customers</span><span class="f">Launch</span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#33</span> Write the copy</span><span class="f">Launch</span></div></div></div><div class="bn"><div class="bh">Sat <b>5</b></div><div class="m dl flat"><div class="rw out"><span class="tm">11:00</span><span class="nm">Brunch with Leila</span><span class="f">Family</span></div></div></div><div class="bn"><div class="bh">Sun <b>6</b></div><div class="m dl flat"><div class="rw"><span></span><span class="nm q">Nothing yet</span><span></span></div></div></div></div></div><p class="cap">Either answer, on a phone: the days down the page, today first.</p></div>
+  </div>
+
+  <h2>Decision 2: the hours</h2>
+  <p>C1.1 kept the hours for when overlap matters. Where they are is open.</p>
+
+  <h3>A. A second layout, for a week and for a day <span class="tag">Recommended</span></h3>
+  <div class="scroll"><div class="cw " role="img" aria-label="The week in hours: events at their times, with each day's marks and tasks in a strip above, and the week's tasks with no day at the left."><div class="hd"><b>Calendar</b><span class="q">30 Nov to 6 Dec</span><span class="pg"><i></i></span><span class="q">5 of 9 done</span><span class="g"></span><span class="q">Today</span><span class="sw"><span>Day</span><span class=on>Week</span><span>Month</span></span><span class="q">Display</span><span class="pb">New event</span></div><div class="pw hrs"><div class="ln"><div class="lh">This week, no day yet <span class="n">2</span></div><div class="t "><span class="s td"></span><span><span class="id">#29</span> Fix the export<span class="w">Overdue, Tue 1 Dec</span></span></div><div class="t "><span class="s td"></span><span><span class="id">#35</span> Reply to beta feedback</span></div><div class="pull">Pull from Todo <span class="n">6 waiting</span></div></div><div class="hg"><div class="hh"><span class="gut"></span><span class="d">Mon <b>30</b></span><span class="d">Tue <b>1</b></span><span class="d">Wed <b>2</b></span><span class="d">Thu <b>3</b></span><span class="d now">Fri <b>4</b></span><span class="d">Sat <b>5</b></span><span class="d">Sun <b>6</b></span></div><div class="ad"><span class="gut">All day</span><div class=c></div><div class=c><span class="chip ">Due: #29 Fix the export</span></div><div class=c></div><div class=c></div><div class=c><span class="chip tsk">#31 Interview customers</span><span class="chip tsk">#33 Write the copy</span></div><div class=c></div><div class=c></div></div><div class="hr" style="height:242px"><div class="gut"><span style="top:16px">09:00</span><span style="top:38px">10:00</span><span style="top:60px">11:00</span><span style="top:82px">12:00</span><span style="top:104px">13:00</span><span style="top:126px">14:00</span><span style="top:148px">15:00</span><span style="top:170px">16:00</span><span style="top:192px">17:00</span><span style="top:214px">18:00</span></div><div class="c"><div class="ev " style="top:132px;height:21px;left:calc(0% + 2px);width:calc(100% - 4px)">14:00 Call the accountant</div></div><div class="c"></div><div class="c"><div class="ev " style="top:33px;height:21px;left:calc(0% + 2px);width:calc(100% - 4px)">09:30 Design review</div></div><div class="c"></div><div class="c"><div class="ev ext" style="top:22px;height:15px;left:calc(0% + 2px);width:calc(100% - 4px)">09:00 Standup</div><div class="ev " style="top:44px;height:16px;left:calc(0% + 2px);width:calc(50% - 4px)">10:00 Acme</div><div class="ev " style="top:55px;height:16px;left:calc(50% + 2px);width:calc(50% - 4px)">10:30 Globex</div><div class="ev " style="top:187px;height:16px;left:calc(0% + 2px);width:calc(100% - 4px)">16:30 Dentist</div><div class="ev " style="top:209px;height:15px;left:calc(0% + 2px);width:calc(100% - 4px)">17:30 Weekly review</div><i class="nowl" style="top:79px"></i></div><div class="c"><div class="ev ext" style="top:66px;height:32px;left:calc(0% + 2px);width:calc(100% - 4px)">11:00 Brunch with Leila</div></div><div class="c"></div></div></div></div></div></div>
+  <div class="note"><p>Display offers <i>List</i> or <i>Hours</i>, as it offers List or Board for tasks (T4.4), and each range remembers its own. In Hours, a day's marks and tasks sit in a strip above its events, and the plan's side stays.</p>
+    <p class="soft"><b>Costs:</b> five screens to draw and keep in step: a day and a week in two layouts each, and the month. Hours across a week are narrow again below about 1100 px.</p></div>
+
+  <h3 style="margin-top:22px">B. Only a day is in hours</h3>
+  <div class="scroll"><div class="cw " role="img" aria-label="A day in hours: the day's tasks and notes at the left, its events at their times at the right."><div class="hd"><b>Calendar</b><span class="q">Fri 4 Dec</span><span class="g"></span><span class="q">Today</span><span class="sw"><span class=on>Day</span><span>Week</span><span>Month</span></span><span class="q">Display</span><span class="pb">New event</span></div><div class="dw"><div class="dlst"><div class="m dl flat"><div class="rw "><span class="s ip"></span><span class="nm"><span class="id">#31</span> Interview customers</span><span class="f">Launch</span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#33</span> Write the copy</span><span class="f">Launch</span></div></div><div class="ft2">3 notes made</div><div class="lh">This week, no day yet</div><div class="m dl flat"><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#29</span> Fix the export</span><span class="f"><b>Overdue</b></span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#35</span> Reply to beta feedback</span><span class="f"></span></div></div></div><div class="hr1" style="height:242px"><div class="gut"><span style="top:16px">09:00</span><span style="top:38px">10:00</span><span style="top:60px">11:00</span><span style="top:82px">12:00</span><span style="top:104px">13:00</span><span style="top:126px">14:00</span><span style="top:148px">15:00</span><span style="top:170px">16:00</span><span style="top:192px">17:00</span><span style="top:214px">18:00</span></div><div class="c"><div class="ev ext" style="top:22px;height:15px;left:calc(0% + 2px);width:calc(100% - 4px)">09:00 Standup, Work</div><div class="ev " style="top:44px;height:16px;left:calc(0% + 2px);width:calc(50% - 4px)">10:00 Customer call, Acme</div><div class="ev " style="top:55px;height:16px;left:calc(50% + 2px);width:calc(50% - 4px)">10:30 Customer call, Globex</div><div class="ev " style="top:187px;height:16px;left:calc(0% + 2px);width:calc(100% - 4px)">16:30 Dentist, 12 Rue Tarik Ibn Ziad</div><div class="ev " style="top:209px;height:15px;left:calc(0% + 2px);width:calc(100% - 4px)">17:30 Weekly review</div><i class="nowl" style="top:79px"></i></div></div></div></div></div>
+  <div class="note"><p>A week is always lists and a day is always hours: one shape for each range, and no layout to choose. A day has the room for it: its tasks at the left, its events at their times.</p>
+    <p class="soft"><b>Costs:</b> a free afternoon is found one day at a time. The person whose week is meetings, C1.1's accepted cost, has no week to look at.</p></div>
+
+  <h3 style="margin-top:22px">C. No hours</h3>
+  <div class="grid two"><div><div class="m dl"><div class="dhd"><b>Fri 4 Dec</b><span>Today</span></div><div class="rw out"><span class="tm">09:00</span><span class="nm">Standup</span><span class="f">Work</span></div><div class="rw "><span class="tm">10:00</span><span class="nm">Customer call, Acme</span><span class="f">to 10:45</span></div><div class="rw "><span class="tm">10:30</span><span class="nm">Customer call, Globex</span><span class="f"><b>overlaps Acme</b></span></div><div class="rw "><span class="tm">16:30</span><span class="nm">Dentist</span><span class="f">to 17:15</span></div><div class="rw "><span class="tm">17:30</span><span class="nm">Weekly review</span><span class="f">to 18:00</span></div></div></div>
+  <div class="note"><p>Lists only. An event says when it ends, and one that overlaps another says so in words.</p>
+    <p class="soft"><b>Costs:</b> free time is never seen, only worked out. The least to build, and the gestures that pull an event's end have nowhere to happen.</p></div></div>
+
+  <h2>Decision 3: the month</h2>
+  <p>A task has a day only inside the week being worked. Further out it has a week, so a month cannot put every task on a day.</p>
+
+  <h3>A. Days hold what is fixed; a week says what it holds <span class="tag">Recommended</span></h3>
+  <div class="scroll"><div class="cw mon" role="img" aria-label="A month: each week's row begins with how many tasks it holds; the days hold marks and events."><div class="hd"><b>Calendar</b><span class="q">December 2026</span><span class="g"></span><span class="q">Today</span><span class="sw"><span>Day</span><span>Week</span><span class=on>Month</span></span><span class="q">Display</span><span class="pb">New event</span></div><div class="mo"><div class="mh"><span></span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div class="wk"><b>This week</b><span>5 of 9 done</span></div><div class="dy"><i>30</i><span class="l">14:00 Call the accountant</span></div><div class="dy"><i>1</i><span class="l k">Due #29 Fix the export</span></div><div class="dy"><i>2</i><span class="l">09:30 Design review</span></div><div class="dy"><i>3</i><span class="l">19:30 Dinner with Sam</span></div><div class="dy now"><i>4</i><span class="l x">09:00 Standup</span><span class="l">10:00 Customer call, Acme</span><span class="l q">3 more</span></div><div class="dy"><i>5</i><span class="l x">11:00 Brunch with Leila</span></div><div class="dy"><i>6</i></div><div class="wk"><b>7 to 13 Dec</b><span>4 tasks</span></div><div class="dy"><i>7</i></div><div class="dy"><i>8</i></div><div class="dy"><i>9</i><span class="l k">Beta closes, Launch</span><span class="l">Offsite in Lisbon</span></div><div class="dy"><i>10</i><span class="l">Offsite in Lisbon</span></div><div class="dy"><i>11</i><span class="l">Offsite in Lisbon</span><span class="l">17:30 Weekly review</span></div><div class="dy"><i>12</i><span class="l k">Due #27 Renew the domain</span></div><div class="dy"><i>13</i></div><div class="wk"><b>14 to 20 Dec</b><span>2 tasks</span></div><div class="dy"><i>14</i></div><div class="dy"><i>15</i></div><div class="dy"><i>16</i></div><div class="dy"><i>17</i><span class="l k">Launch review, Launch</span></div><div class="dy"><i>18</i><span class="l k">Target, Launch</span><span class="l">17:30 Weekly review</span></div><div class="dy"><i>19</i></div><div class="dy"><i>20</i></div><div class="wk"><b>21 to 27 Dec</b><span></span></div><div class="dy"><i>21</i></div><div class="dy"><i>22</i></div><div class="dy"><i>23</i></div><div class="dy"><i>24</i></div><div class="dy"><i>25</i></div><div class="dy"><i>26</i></div><div class="dy"><i>27</i></div><div class="wk"><b>28 Dec to 3 Jan</b><span></span></div><div class="dy"><i>28</i></div><div class="dy"><i>29</i></div><div class="dy"><i>30</i></div><div class="dy"><i>31</i></div><div class="dy off"><i>1</i></div><div class="dy off"><i>2</i></div><div class="dy off"><i>3</i></div></div></div></div>
+  <div class="note"><p>A day holds its marks and its events, three lines and then <i>3 more</i>. Each week's row begins with the week itself: how many tasks are planned for it, or how it is going. That cell opens the week, and a task dropped on it is planned for that week.</p>
+    <p class="soft"><b>Costs:</b> a task picked for today is not on today in the month; it is in the week's count.</p></div>
+
+  <h3 style="margin-top:22px">B. Everything on its day</h3>
+  <div class="scroll"><div class="cw mon" role="img" aria-label="A month with tasks on their days as well as marks and events."><div class="hd"><b>Calendar</b><span class="q">December 2026</span><span class="g"></span><span class="q">Today</span><span class="sw"><span>Day</span><span>Week</span><span class=on>Month</span></span><span class="q">Display</span><span class="pb">New event</span></div><div class="mo all"><div class="mh"><span></span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div><div class="wk"><b>This week</b><span></span></div><div class="dy"><i>30</i><span class="l">14:00 Call the accountant</span><span class="l t fin">#22 Set up the status page</span></div><div class="dy"><i>1</i><span class="l k">Due #29 Fix the export</span><span class="l t fin">#21 Draft the survey</span></div><div class="dy"><i>2</i><span class="l">09:30 Design review</span><span class="l t fin">#23 Pick five customers</span></div><div class="dy"><i>3</i><span class="l">19:30 Dinner with Sam</span><span class="l t fin">#20 Send the invites</span><span class="l t fin">#24 Book the room</span></div><div class="dy now"><i>4</i><span class="l x">09:00 Standup</span><span class="l t">#31 Interview customers</span><span class="l q">6 more</span></div><div class="dy"><i>5</i><span class="l x">11:00 Brunch with Leila</span></div><div class="dy"><i>6</i></div><div class="wk"><b>7 to 13 Dec</b><span></span></div><div class="dy"><i>7</i></div><div class="dy"><i>8</i></div><div class="dy"><i>9</i><span class="l k">Beta closes, Launch</span><span class="l">Offsite in Lisbon</span></div><div class="dy"><i>10</i><span class="l">Offsite in Lisbon</span></div><div class="dy"><i>11</i><span class="l">Offsite in Lisbon</span><span class="l">17:30 Weekly review</span></div><div class="dy"><i>12</i><span class="l k">Due #27 Renew the domain</span></div><div class="dy"><i>13</i></div><div class="wk"><b>14 to 20 Dec</b><span></span></div><div class="dy"><i>14</i></div><div class="dy"><i>15</i></div><div class="dy"><i>16</i></div><div class="dy"><i>17</i><span class="l k">Launch review, Launch</span></div><div class="dy"><i>18</i><span class="l k">Target, Launch</span><span class="l">17:30 Weekly review</span></div><div class="dy"><i>19</i></div><div class="dy"><i>20</i></div><div class="wk"><b>21 to 27 Dec</b><span></span></div><div class="dy"><i>21</i></div><div class="dy"><i>22</i></div><div class="dy"><i>23</i></div><div class="dy"><i>24</i></div><div class="dy"><i>25</i></div><div class="dy"><i>26</i></div><div class="dy"><i>27</i></div><div class="wk"><b>28 Dec to 3 Jan</b><span></span></div><div class="dy"><i>28</i></div><div class="dy"><i>29</i></div><div class="dy"><i>30</i></div><div class="dy"><i>31</i></div><div class="dy off"><i>1</i></div><div class="dy off"><i>2</i></div><div class="dy off"><i>3</i></div></div></div></div>
+  <div class="note"><p>Tasks sit on the days they were picked for or finished on, with the marks and events. Future weeks show nothing of their tasks, which have no day yet.</p>
+    <p class="soft"><b>Costs:</b> this week is crowded and every other week looks empty, which says the wrong thing about them.</p></div>
+
+  <h3 style="margin-top:22px">C. A list of weeks</h3>
+  <div class="scroll"><div class="cw mon" role="img" aria-label="A month as a list of its weeks: each week is a row saying how many tasks it holds and what is fixed in it."><div class="hd"><b>Calendar</b><span class="q">December 2026</span><span class="g"></span><span class="q">Today</span><span class="sw"><span>Day</span><span>Week</span><span class=on>Month</span></span><span class="q">Display</span><span class="pb">New event</span></div><div class="wl"><div class="wr now"><b>This week</b><span class="q">5 of 9 done</span><span class="g2">8 events. <b>Overdue:</b> #29 Fix the export</span></div><div class="wr"><b>7 to 13 Dec</b><span class="q">4 tasks</span><span class="g2">Beta closes, Wed 9. Offsite in Lisbon, Wed 9 to Fri 11. Due: #27 Renew the domain, Sat 12</span></div><div class="wr"><b>14 to 20 Dec</b><span class="q">2 tasks</span><span class="g2">Launch review, Thu 17. Target for Launch, Fri 18</span></div><div class="wr"><b>21 to 27 Dec</b><span class="q"></span><span class="g2">Nothing yet</span></div><div class="wr"><b>28 Dec to 3 Jan</b><span class="q"></span><span class="g2">Nothing yet</span></div></div></div></div>
+  <div class="note"><p>No grid. A month is its weeks, each a row that says what it holds in words.</p>
+    <p class="soft"><b>Costs:</b> the shape of a month, which day of the week the 17th is, is gone, and with it the one place a date is found by eye.</p></div>
+
+  <h2>The depths after this one</h2>
+  <div class="scroll"><table><tr><th>Depth</th><th>Subject</th></tr><tr><td>C4</td><td>The screens in grey</td></tr><tr><td>C5</td><td>Interaction: making, moving, opening a thing beside the days, the keys, giving a task a day</td></tr><tr><td>C6</td><td>Colour on the four themes, and the split into issues</td></tr></table></div>
+</div>

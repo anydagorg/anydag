@@ -86,7 +86,7 @@ FRIDAY = day("Fri 4 Dec", "Today",
 WEDNESDAY = day("Wed 9 Dec", "next week",
                 mk("Milestone", "Beta closes", "Launch"),
                 mk("All day", "Offsite in Lisbon", "to Fri 11 Dec"),
-                ev("09:00", "Standup", "Work, weekly", "out"),
+                ev("13:00", "1:1 with Omar", "Work", "out"),
                 tk("td", "#34", "Record the demo", "Launch"))
 
 SATURDAY = day("Sat 12 Dec", "next week",

@@ -33,6 +33,7 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`tasks/SPLIT.md`](tasks/SPLIT.md) | the task module cut into nineteen implementation issues in three waves, and the comments on six issues already filed |
 | [`calendar/01-brief/`](calendar/01-brief/) | the calendar, depth C1: ten findings on the calendar as it ships, what stays, and the two decisions a redesign from scratch needs first |
 | [`calendar/02-model/`](calendar/02-model/) | the calendar, depth C2: what a day holds, an event's file, and four decisions: repeats, reminders, notes, keeping an outside event |
+| [`calendar/03-layouts/`](calendar/03-layouts/) | the calendar, depth C3: Day, Week and Month, and three decisions: the week as lists, where the hours are, what a month shows |
 
 Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.
 Depth 5's page is written the same way by `python3 docs/design-refresh/05-components/build.py`. Depth 4's page is written by `python3 docs/design-refresh/04-screens/build.py` from one definition per

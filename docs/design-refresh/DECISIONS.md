@@ -1503,7 +1503,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 |---|---|---|
 | C1 | Brief and audit | **Agreed** 4 December 2026 |
 | C2 | What is on it: the event, a task's dates, notes, projects | **Agreed** 4 December 2026 |
-| C3 | The ranges and layouts | |
+| C3 | The ranges and layouts | **Open**, presented 4 December 2026 |
 | C4 | The screens in grey | |
 | C5 | Interaction | |
 | C6 | Colour, and the split into issues | |
@@ -1655,3 +1655,9 @@ and says so. Where that calendar is not added, the file is a plain event at the 
 nothing says so. *Not kept*: the meeting and what was said in it are never one thing.
 
 **Accepted cost.** The file can be a step behind the outside calendar until the person says yes.
+
+### C3: the ranges and the layouts
+
+**Open.** Presented 4 December 2026 as [`calendar/03-layouts/LAYOUTS.md`](calendar/03-layouts/LAYOUTS.md)
+and [`calendar/03-layouts/layouts.html`](calendar/03-layouts/layouts.html). Three things are asked:
+how a week of lists is laid out, where the hours are, and what a month shows.
