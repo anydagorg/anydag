@@ -1,0 +1,9 @@
+{
+  "about": "Changing the type rewrites the whole block; id, attributes and body are kept.",
+  "ops": [
+    {
+      "id": "b",
+      "type": "flow"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "about": "An item addressed by its auto id has that id written first on its fence; the other anonymous item is stamped too.",
+  "ops": [
+    {
+      "id": "md-2",
+      "attrs": {
+        "x": 5
+      }
+    }
+  ]
+}

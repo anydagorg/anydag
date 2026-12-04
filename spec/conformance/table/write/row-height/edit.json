@@ -1,0 +1,11 @@
+{
+  "about": "A row's height is an `h=` on its first cell.",
+  "ops": [
+    {
+      "op": "rowHeight",
+      "tab": "deals",
+      "row": "r1",
+      "h": 48
+    }
+  ]
+}

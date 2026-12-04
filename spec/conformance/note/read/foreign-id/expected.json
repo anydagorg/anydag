@@ -1,0 +1,14 @@
+{
+  "about": "An `id:` in some other shape is somebody else's key: read as `false`, neither adopted nor overwritten.",
+  "bom": false,
+  "frontmatter": "id: 202301011200",
+  "body": "",
+  "title": null,
+  "id": false,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

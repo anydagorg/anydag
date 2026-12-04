@@ -1,0 +1,51 @@
+{
+  "about": "A CRLF table reads as its LF twin.",
+  "frontmatter": "---\r\ntitle: W\r\n---\r\n",
+  "description": "",
+  "tabs": [
+    {
+      "id": "t",
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 5,
+      "columns": [
+        {
+          "id": "a",
+          "name": "A",
+          "type": "text",
+          "extra": []
+        },
+        {
+          "id": "b",
+          "name": "B",
+          "type": "number",
+          "extra": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "r1",
+          "cells": [
+            "x",
+            "2"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "x"
+            },
+            {
+              "ok": true,
+              "value": 2
+            }
+          ],
+          "extra": [],
+          "line": 9
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

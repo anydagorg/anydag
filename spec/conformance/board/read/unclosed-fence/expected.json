@@ -1,0 +1,50 @@
+{
+  "about": "An opening fence with no closing run is an item whose body runs to the end of the file, its last line break included. No diagnostic is raised (oddity: #644, #645).",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "closed",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "b",
+      "type": "arch",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "b"
+        ]
+      ],
+      "body": "service s \"S\"\nservice t \"T\"\n",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

@@ -1,0 +1,13 @@
+{
+  "about": "Setting attributes rewrites the opening fence line only: new keys go last, `null` removes one.",
+  "ops": [
+    {
+      "id": "a",
+      "attrs": {
+        "x": 120,
+        "y": -40,
+        "w": null
+      }
+    }
+  ]
+}

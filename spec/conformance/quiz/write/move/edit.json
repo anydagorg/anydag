@@ -1,0 +1,10 @@
+{
+  "about": "Moving a question before another.",
+  "ops": [
+    {
+      "op": "move",
+      "id": "b",
+      "before": "a"
+    }
+  ]
+}

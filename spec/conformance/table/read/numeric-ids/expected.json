@@ -1,0 +1,40 @@
+{
+  "about": "A numeric id is read as the string it is written as.",
+  "frontmatter": null,
+  "description": "",
+  "tabs": [
+    {
+      "id": "7",
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 1,
+      "columns": [
+        {
+          "id": "1",
+          "name": "A",
+          "type": "text",
+          "extra": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "2",
+          "cells": [
+            "x"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "x"
+            }
+          ],
+          "extra": [],
+          "line": 5
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}

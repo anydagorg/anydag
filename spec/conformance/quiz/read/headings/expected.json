@@ -1,0 +1,96 @@
+{
+  "about": "Only `##` delimits; a closing `##` run is dropped; an escaped or non-attribute `{…}` is prompt text.",
+  "frontmatter": null,
+  "description": "# Title is prose",
+  "shuffle": false,
+  "questions": [
+    {
+      "id": "r",
+      "prompt": "Real",
+      "body": "### Not a question",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 7
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 8
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 3
+    },
+    {
+      "id": "e",
+      "prompt": "Ends in braces \\{x}",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 12
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 13
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 10
+    },
+    {
+      "prompt": "Words {not attrs!}",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 17
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 18
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 15
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 15,
+      "col": 1,
+      "code": "WQ_NO_ID",
+      "severity": "warning"
+    }
+  ]
+}

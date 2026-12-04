@@ -1,0 +1,12 @@
+{
+  "about": "A tab's name, sort and filter on its heading.",
+  "ops": [
+    {
+      "op": "setTab",
+      "tab": "deals",
+      "name": "All deals",
+      "sort": "amount:desc",
+      "filter": "name~a"
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "about": "A link may only name items on its own fence's page.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "One"
+    },
+    {
+      "id": "page-2",
+      "name": "Two"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "a",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "b",
+      "type": "md",
+      "prose": false,
+      "line": 9,
+      "attrs": [
+        [
+          "id",
+          "b"
+        ],
+        [
+          "page",
+          "page-2"
+        ]
+      ],
+      "body": "b",
+      "page": "page-2",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "e",
+      "type": "edges",
+      "prose": false,
+      "line": 13,
+      "attrs": [
+        [
+          "id",
+          "e"
+        ]
+      ],
+      "body": "a --> b",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [
+    {
+      "id": "e-1",
+      "fence": "e",
+      "from": {
+        "item": "a"
+      },
+      "to": {
+        "item": "b"
+      },
+      "dash": false,
+      "head": "chevron",
+      "tail": "none",
+      "loose": "to",
+      "line": 14
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 14,
+      "code": "EB_LINK_UNKNOWN_ITEM",
+      "severity": "error"
+    }
+  ]
+}

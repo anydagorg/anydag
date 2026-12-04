@@ -1,0 +1,85 @@
+{
+  "about": "Every attribute value kind: numbers that round-trip, strings that do not (`01`, `-0`, `1e3`), quoted strings with escapes, flags, unknown keys kept in order, a repeated key's last value.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ],
+        [
+          "x",
+          10
+        ],
+        [
+          "y",
+          -176
+        ],
+        [
+          "w",
+          320.5
+        ],
+        [
+          "n",
+          "01"
+        ],
+        [
+          "neg",
+          "-0"
+        ],
+        [
+          "big",
+          "1e3"
+        ],
+        [
+          "s",
+          "say \"hi\""
+        ],
+        [
+          "path",
+          "C:\\x"
+        ],
+        [
+          "two",
+          "a\nb"
+        ],
+        [
+          "bare",
+          "snake_case"
+        ],
+        [
+          "flag",
+          true
+        ],
+        [
+          "k",
+          2
+        ]
+      ],
+      "body": "body",
+      "page": "page-1",
+      "note": false,
+      "hidden": false,
+      "x": 10,
+      "y": -176,
+      "w": 320.5
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

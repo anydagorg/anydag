@@ -1,0 +1,13 @@
+{
+  "about": "Changing a column rewrites its header cell.",
+  "ops": [
+    {
+      "op": "setColumn",
+      "tab": "deals",
+      "column": "amount",
+      "name": "Total",
+      "type": "text",
+      "w": 120
+    }
+  ]
+}

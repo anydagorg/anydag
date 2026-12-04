@@ -1,0 +1,46 @@
+{
+  "about": "Oddity: a key is a letter then lower-case letters, digits and `-`, so `fooBar=1` reads as the flag `foo` and the key `Bar`, with no diagnostic (#646).",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ],
+        [
+          "foo",
+          true
+        ],
+        [
+          "Bar",
+          1
+        ],
+        [
+          "Title",
+          "x"
+        ]
+      ],
+      "body": "body",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

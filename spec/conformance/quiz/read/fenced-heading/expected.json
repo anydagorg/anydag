@@ -1,0 +1,36 @@
+{
+  "about": "A heading or an option inside a fenced block is code.",
+  "frontmatter": null,
+  "description": "",
+  "shuffle": false,
+  "questions": [
+    {
+      "id": "a",
+      "prompt": "Q",
+      "body": "```md\n## not a question\n- [x] nor an option\n```",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 8
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 9
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 1
+    }
+  ],
+  "diagnostics": []
+}

@@ -1,0 +1,36 @@
+{
+  "about": "Oddity: a quiz's frontmatter is not looked for behind a byte-order mark, so the block becomes description (#460).",
+  "frontmatter": null,
+  "description": "﻿---\ntitle: Marked\n---",
+  "shuffle": false,
+  "questions": [
+    {
+      "id": "q",
+      "prompt": "Q",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 7
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 8
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 5
+    }
+  ],
+  "diagnostics": []
+}

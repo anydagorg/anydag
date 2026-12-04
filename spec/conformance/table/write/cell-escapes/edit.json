@@ -1,0 +1,12 @@
+{
+  "about": "A pipe is written `\\|` and a line break `<br>`; the row's `{#id}` stays.",
+  "ops": [
+    {
+      "op": "cell",
+      "tab": "deals",
+      "row": "r2",
+      "column": "name",
+      "value": "a|b\nc"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "about": "Frontmatter YAML cannot read is `EB_FRONTMATTER` on line 1; the board's settings fall back to their defaults.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "body",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": [
+    {
+      "line": 1,
+      "code": "EB_FRONTMATTER",
+      "severity": "error"
+    }
+  ]
+}
