@@ -18,6 +18,7 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`SPLIT.md`](SPLIT.md) | the split into implementation issues (#663 to #684): eighteen agreed after depth 5, four more after depths 6 and 7 |
 | [`landing/01-audit/`](landing/01-audit/) | the landing page, depth L1: `site/` as it ships, measured, with eight findings and the four decisions its redesign needs first (#259) |
 | [`landing/02-story/`](landing/02-story/) | the landing page, depth L2: what is settled, three stories drawn as strips to scale, and how the two vaults share the page |
+| [`landing/03-first-screen/`](landing/03-first-screen/) | the landing page, depth L3: the first screen drawn to scale at 1440, 1280 and 390 px, with the picture that leads, the sentence and the arrangement |
 
 Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.
 Depth 5's page is written the same way by `python3 docs/design-refresh/05-components/build.py`. Depth 4's page is written by `python3 docs/design-refresh/04-screens/build.py` from one definition per

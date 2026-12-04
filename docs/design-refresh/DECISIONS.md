@@ -595,7 +595,7 @@ operated; and nothing in `site/` changes until the depths are agreed.
 |---|---|---|
 | L1 | Brief and audit | **Agreed** 4 December 2026 |
 | L2 | The story | **Agreed** 4 December 2026 |
-| L3 | The first screen | not started |
+| L3 | The first screen | **Open** |
 | L4 | The sections in grey | not started |
 | L5 | Colour, type, pictures and motion | not started |
 
@@ -713,3 +713,16 @@ default to choose for a reader the page cannot know. *Both vaults in every secti
 half the size bring back the thumbnails of finding 2.
 
 **Accepted cost.** A learner meets an ERD in *Map*, and a builder a quiz on memory.
+
+### L3: the first screen
+
+**Open.** Presented on 4 December 2026 as
+[`landing/03-first-screen/FIRST-SCREEN.md`](landing/03-first-screen/FIRST-SCREEN.md) and
+[`landing/03-first-screen/first-screen.html`](landing/03-first-screen/first-screen.html). Three
+decisions are asked, each with the recommendation first:
+
+1. **The picture that leads**: the app open on a board; the app open on the Graph; or the Graph
+   alone, edge to edge.
+2. **The sentence**: *Everything you learn and make, in one folder.*; *Notes, diagrams, quizzes and
+   tasks. One app.*; or today's *Your notes. Your files. Your AI.*
+3. **The arrangement**: stacked, or split.
