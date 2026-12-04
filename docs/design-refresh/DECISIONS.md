@@ -582,3 +582,32 @@ reported. *Keep borrowing the shadow*: the line stays open.
 them in [`SPLIT.md`](SPLIT.md): #681 the keys every page shares, #682 arrivals move and nothing
 else, #683 colour on the new structure, and #684 Paper's accent, the scrim's role and the tooltip's
 layer. With them every decision in this log has an issue that builds it.
+
+## The landing page
+
+Added on 4 December 2026, at the maintainer's request, as a second surface with a shorter ladder of
+its own. Its earlier start is [#259](https://github.com/mouhcineToumi/anydag/issues/259), which
+stays in triage until these depths are agreed and is then rewritten to the agreed design. The
+standing rules above hold, with two changes: the page is a place that persuades, not one that is
+operated; and nothing in `site/` changes until the depths are agreed.
+
+| Depth | Subject | State |
+|---|---|---|
+| L1 | Brief and audit | **Open** |
+| L2 | The story | not started |
+| L3 | The first screen | not started |
+| L4 | The sections in grey | not started |
+| L5 | Colour, type, pictures and motion | not started |
+
+### L1: brief and audit
+
+**Open.** Presented on 4 December 2026 as [`landing/01-audit/AUDIT.md`](landing/01-audit/AUDIT.md)
+and [`landing/01-audit/audit.html`](landing/01-audit/audit.html). Four decisions are asked, each
+with the recommendation first:
+
+1. **Who the page speaks to**: two readers on one page; five personas as #259 proposes; or the
+   learner, as today.
+2. **What the page shows as proof**: pictures drawn by a script from committed vaults; the diagrams
+   alone; or hand captures, as today.
+3. **How far the redesign goes**: restructure; restyle; or polish.
+4. **The README**: the page first and the README after; both together; or the page only.

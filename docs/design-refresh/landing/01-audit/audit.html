@@ -1,0 +1,286 @@
+<title>Landing Page Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide. Greyscale furniture; the only colour is inside the pictures of the page as it ships. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); margin: 0; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 20px/1.3 var(--sans); margin: 56px 0 6px; text-wrap: balance; }
+h3 { font: 600 15px/1.4 var(--sans); margin: 0 0 4px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+ul { margin: 0 0 12px; padding-left: 18px; max-width: 68ch; }
+li { margin-bottom: 4px; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.meta { color: var(--soft); font-size: 13px; }
+code { font-family: var(--mono); font-size: 0.9em; }
+.soft { color: var(--soft); }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.box p:last-child, .box ul:last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+td.n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scroll { overflow-x: auto; }
+.cap { font-size: 13px; color: var(--soft); margin: 6px 0 0; }
+
+/* The page measured: a thumbnail of the whole page with its sections marked at their real offsets. */
+.measured { display: grid; grid-template-columns: minmax(120px, 210px) minmax(0, 1fr); gap: 0 14px; align-items: stretch; max-width: 560px; }
+.measured img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; }
+.marks { position: relative; }
+.marks div { position: absolute; left: 0; right: 0; border-top: 1.5px solid var(--strong); padding-top: 3px; font-size: 12px; line-height: 1.25; }
+.marks b { font-weight: 600; }
+.marks span { color: var(--soft); display: block; }
+
+/* Bars drawn to scale */
+.barcell { min-width: 120px; }
+.bar { height: 10px; background: var(--fill-3); border-radius: 2px; }
+.bar.w { background: var(--strong); }
+
+/* Findings */
+.finding { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 24px; padding: 20px 0; border-top: 1px solid var(--line); align-items: start; }
+.finding > div { min-width: 0; }
+.finding h3 { font-size: 16px; }
+.finding .no { font: 600 13px var(--sans); color: var(--soft); display: block; margin-bottom: 2px; }
+.finding img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; }
+.finding img.phone { max-width: 195px; }
+.pics { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+
+/* Directions */
+.dir { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; margin-top: 10px; }
+.dir .box { padding: 14px 16px; }
+.dir .box.rec { border: 1.5px solid var(--strong); }
+.tag { font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+.dir dl { margin: 8px 0 0; font-size: 13.5px; }
+.dir dt { font-weight: 600; margin-top: 8px; }
+.dir dd { margin: 0; color: var(--soft); }
+.ladder { counter-reset: l; list-style: none; padding: 0; max-width: 68ch; }
+.ladder li { counter-increment: l; display: grid; grid-template-columns: 34px 1fr; padding: 9px 0; border-bottom: 1px solid var(--line); margin: 0; }
+.ladder li::before { content: "L" counter(l); font-weight: 600; }
+.ladder li.now::before { background: var(--strong); color: var(--on-strong); border-radius: 4px; padding: 0 5px; justify-self: start; align-self: start; }
+.ladder span { color: var(--soft); display: block; font-size: 13.5px; }
+</style>
+
+<div class="wrap">
+  <h1>The landing page today, and what its redesign has to settle first</h1>
+  <p class="lede">Depth L1 of the landing page: the brief, the page as it ships in <code>site/</code>, eight findings, and four decisions. Nothing here is a design yet.</p>
+  <p class="meta">Captured 4 December 2026 from <code>site/</code> served locally, at 1440 × 900 and 390 × 844, in both themes. The pictures of the page are in its own colours; everything drawn around them is grey.</p>
+
+  <h2>The brief</h2>
+  <div class="grid three">
+    <div class="box"><h3>The visitor</h3><p>Someone who followed a link from GitHub, a post or a friend. They already keep notes somewhere (Obsidian, Notion, a folder of files) and will give the page under a minute before they decide.</p></div>
+    <div class="box"><h3>What they must come to believe</h3><ul><li>One app does the whole loop: write, map, test, plan.</li><li>The files stay theirs: a folder of Markdown, no account.</li><li>It is real and finished, which only the product itself can show.</li></ul></div>
+    <div class="box"><h3>The one action</h3><p>Download it for their system. The second is to read the source. Nothing else on the page competes with those two.</p></div>
+  </div>
+  <p class="cap">Held from <code>site/README.md</code> and #259: plain HTML, CSS and JavaScript with no build; no analytics and no cookies; light and dark; works at phone width and with scripting off; the app's own identity from <code>DESIGN.md</code>.</p>
+
+  <h2>The page, measured</h2>
+  <p>At 1440 px wide the page is 7,755 px tall, which is 8.6 screens. On a phone it is 10,259 px, or 12 screens. It holds 964 words between the header and the footer.</p>
+  <div class="measured">
+    <img src="screens/page-1440.webp" width="420" height="2262" alt="The whole landing page at 1440 px wide, shrunk to a strip.">
+    <div class="marks">
+      <div style="top:1%"><b>Hero</b><span>1.8 screens, 92 words. Headline, paragraph, two buttons, then one picture of the app.</span></div>
+      <div style="top:21.4%"><b>Features</b><span>1.1 screens, 223 words. Six cards, each an icon, a title and a paragraph.</span></div>
+      <div style="top:34.2%"><b>Screenshots</b><span>2.1 screens, 118 words. Six pictures of the app, two to a row.</span></div>
+      <div style="top:58.4%"><b>Why it is free</b><span>0.9 screens, 149 words. A list, and a table of promises.</span></div>
+      <div style="top:68.3%"><b>AI</b><span>0.8 screens, 153 words. A list, and a drawn terminal.</span></div>
+      <div style="top:77.5%"><b>Download</b><span>1.1 screens, 204 words. A button, four cards, install notes.</span></div>
+      <div style="top:90.3%"><b>Closing band</b><span>0.6 screens. A third download button.</span></div>
+      <div style="top:96.7%"><b>Footer</b></div>
+    </div>
+  </div>
+
+  <h2>Eight findings</h2>
+
+  <div class="finding">
+    <div><span class="no">Finding 1</span><h3>The first screen is all words</h3>
+      <p>On a 1440 × 900 screen the picture of the app starts 805 px down, so 95 px of it show. On a phone it starts at about 740 of 844. What the visitor reads first is a tracked label, a three-line headline, a 46-word paragraph, two buttons and a line of small print.</p>
+      <p>The headline, <i>Your notes. Your files. Your AI.</i>, does not say what the thing is. The paragraph under it does.</p></div>
+    <div class="pics"><img src="screens/first-screen-1440.webp" width="1200" height="750" alt="The first screen at 1440 by 900: headline, paragraph and buttons, with the top edge of the app's picture at the bottom." style="flex:1 1 300px;min-width:0">
+      <img class="phone" src="screens/first-screen-390.webp" width="390" height="844" alt="The first screen on a phone."></div>
+  </div>
+
+  <div class="finding">
+    <div><span class="no">Finding 2</span><h3>The product is shown as thumbnails</h3>
+      <p>Each of the six gallery pictures is a whole 1600 × 1000 window drawn about 578 px wide. The app's 13 px text lands at under 5 px. A visitor can see that there is a sidebar and a page, and cannot read a word of either without opening the picture.</p>
+      <p>On a phone the same pictures are 370 px wide.</p></div>
+    <div><img src="screens/gallery-picture-real-size.webp" width="600" height="460" alt="One gallery picture at the size the page draws it: a note whose body text is too small to read.">
+      <p class="cap">One gallery picture at the size the page draws it.</p></div>
+  </div>
+
+  <div class="finding">
+    <div><span class="no">Finding 3</span><h3>The features are told, then shown somewhere else</h3>
+      <p>Six cards say what the app does in 223 words. The pictures come a screen later with captions that say it again: <i>Write</i>, <i>Remember</i>, <i>Keep track</i>. The same six things appear twice, and a claim is never beside its picture.</p></div>
+    <div><div class="scroll"><table>
+      <tr><th>The card says</th><th>The picture's caption says</th></tr>
+      <tr><td>Notes that stay Markdown</td><td>Write. A block editor over plain Markdown</td></tr>
+      <tr><td>Learning that sticks</td><td>Remember. Turn notes into a quiz</td></tr>
+      <tr><td>Tables for real life</td><td>Keep track. Typed columns, coloured tags</td></tr>
+      <tr><td>Tasks, projects and a calendar</td><td>Do the next thing. See the week.</td></tr>
+    </table></div></div>
+  </div>
+
+  <div class="finding">
+    <div><span class="no">Finding 4</span><h3>Only the learner is pictured</h3>
+      <p>Every picture is the study vault: <i>How memory works</i>, <i>Map of learning</i>, <i>Memory basics</i>, <i>Reading list</i>. The builder, who carries equal weight since decision 1.1, gets a drawn terminal and three lines of a list.</p>
+      <p>Twelve of the fourteen diagram types are grammars for a kind of system. None is drawn anywhere on the page: no ERD, no sequence, no C4. <i>Fourteen diagram types</i> is one sentence in a card.</p></div>
+    <div><div class="scroll"><table>
+      <tr><th>What the app can show</th><th>On the page</th></tr>
+      <tr><td>A note, a quiz, a table, tasks, the calendar</td><td>One picture each</td></tr>
+      <tr><td>A mind map and a timeline</td><td>One board, twice (light and dark)</td></tr>
+      <tr><td>ERD, flow, architecture, state, sequence, C4, class and the rest</td><td>Not drawn</td></tr>
+      <tr><td>An agent writing a board through MCP</td><td>Four lines of drawn terminal</td></tr>
+      <tr><td>The Graph, Search, the Assistant</td><td>Not drawn</td></tr>
+    </table></div></div>
+  </div>
+
+  <div class="finding">
+    <div><span class="no">Finding 5</span><h3>The pictures cannot be redrawn, and are about to be wrong</h3>
+      <p>They were captured by hand from a temporary vault that is not in the repository. Every one shows the chrome that issues #663 to #684 replace, so each goes out of date as those land.</p>
+      <p>A dark picture exists only for the board. In the dark theme, five of the six gallery pictures are light rectangles on a dark page.</p></div>
+    <div><img src="screens/gallery-dark.webp" width="1000" height="694" alt="The gallery in the dark theme: light screenshots on a dark page.">
+      <p class="cap">The gallery in the dark theme.</p></div>
+  </div>
+
+  <div class="finding">
+    <div><span class="no">Finding 6</span><h3>The same claims are made three to five times</h3>
+      <p>The page argues by repeating. Each repeat is a section's worth of height that shows nothing new.</p></div>
+    <div><div class="scroll"><table>
+      <tr><th>Claim</th><th>Times</th><th class="barcell"></th></tr>
+      <tr><td>A link to the same release page</td><td class="n">7</td><td><div class="bar w" style="width:100%"></div></td></tr>
+      <tr><td>MIT</td><td class="n">5</td><td><div class="bar" style="width:71%"></div></td></tr>
+      <tr><td>No account</td><td class="n">3</td><td><div class="bar" style="width:43%"></div></td></tr>
+      <tr><td>No cloud</td><td class="n">3</td><td><div class="bar" style="width:43%"></div></td></tr>
+      <tr><td>A primary download button</td><td class="n">3</td><td><div class="bar" style="width:43%"></div></td></tr>
+      <tr><td>The AI you already have, in three wordings</td><td class="n">3</td><td><div class="bar" style="width:43%"></div></td></tr>
+    </table></div></div>
+  </div>
+
+  <div class="finding">
+    <div><span class="no">Finding 7</span><h3>Download does not download</h3>
+      <p>The page works out the visitor's system and writes it on the button. Then every button and every card opens the release page on GitHub, where the visitor picks one file out of sixteen, among <code>.blockmap</code> and <code>.yml</code> files.</p>
+      <p>The four cards differ only in their label. The page says so itself: <i>Every button goes to the latest release on GitHub, where you can pick the file for your computer.</i></p></div>
+    <div><img src="screens/download.webp" width="1000" height="694" alt="The download section: one button, four platform cards and install notes, all leading to the same page.">
+      <p class="cap">Five ways to reach one page.</p></div>
+  </div>
+
+  <div class="finding">
+    <div><span class="no">Finding 8</span><h3>The look is a template's, and it has drifted from the app</h3>
+      <ul>
+        <li>Seven labels in tracked capitals sit above the headings, and the footer adds three.</li>
+        <li>Six icon tiles, a glow behind the hero, a gradient band at the foot, and a terminal drawn with three coloured dots.</li>
+        <li>The accent does six jobs: a headline's last line, the labels, the icon tiles, links, buttons and a whole band. Decision 7.1 gives it one, to mean <i>act</i>.</li>
+        <li>The page's accent is <code>#2f6bf0</code>. Paper's is <code>#2A63E0</code> and the agreed one is <code>#235EDF</code>. The palette is copied by hand into <code>styles.css</code> and no check holds it to the themes.</li>
+        <li>Neutral, the third theme, appears nowhere.</li>
+      </ul></div>
+    <div></div>
+  </div>
+
+  <h2>What works, and stays</h2>
+  <div class="grid two">
+    <div class="box"><h3>The facts, and the table that states them</h3><p>MIT, no account, no cloud, files in a folder, the person's own AI. The small table of promises (<i>Licence: MIT. Account: none. Paywall: none planned.</i>) says in five rows what three sections say in paragraphs. It is the one object on the page a visitor would not find on another product's.</p></div>
+    <div class="box"><h3>How the page is built</h3><p>No build step, no framework, no analytics, no cookies. It works with scripting off, picks its theme before the first paint, ships its own fonts, and every picture has alt text that describes it. The system is detected and named on the button.</p></div>
+  </div>
+  <p class="cap">One thing that is not design: <code>anydag.com</code> does not resolve today, and <code>site/README.md</code> says nothing in the repository publishes the page. The README already links to it.</p>
+
+  <h2>How five other products open</h2>
+  <p class="meta">From memory of their pages, not fetched again today; treat it as a sketch of habits, not a record.</p>
+  <div class="scroll"><table>
+    <tr><th>Product</th><th>The first screen</th><th>How the product is shown below it</th></tr>
+    <tr><td>Obsidian</td><td>What it is for, a download button, and the app</td><td>One claim beside one picture, section by section; a stance on ownership stated once</td></tr>
+    <tr><td>Linear</td><td>One sentence saying what it is, and one large picture of the app</td><td>Parts of the interface cut out and enlarged until they can be read</td></tr>
+    <tr><td>Things</td><td>The name, what it is, and the app</td><td>A long walk through the app in large pictures, a feature at a time</td></tr>
+    <tr><td>Craft</td><td>A short claim and the app</td><td>Documents shown as the things people make with it</td></tr>
+    <tr><td>Notion</td><td>A claim, a sign-up, and the app</td><td>Uses for each kind of team, each on a page of its own</td></tr>
+  </table></div>
+  <p class="cap">All five put the product on the first screen. None leads with a grid of icon cards.</p>
+
+  <h2>Decision 1: who the page speaks to</h2>
+  <div class="dir">
+    <div class="box rec"><h3>A. Two readers, one page <span class="tag">Recommended</span></h3>
+      <p>The learner and the builder, as agreed for the app. One story, the product's own, and each reader sees a vault like theirs: a study vault and an engineering vault.</p>
+      <dl><dt>Optimises for</dt><dd>Honesty about who uses it, and for the technical diagrams, the rarest thing the product does.</dd>
+      <dt>Costs</dt><dd>Two vaults to write and keep. The page must stay one page, not two glued together.</dd>
+      <dt>Nearest</dt><dd>Obsidian shows one app to several kinds of people without naming them.</dd></dl></div>
+    <div class="box"><h3>B. Five personas, as #259 proposes</h3>
+      <p>A developer, an architect, a manager, an artist and a student, with a showcase each.</p>
+      <dl><dt>Optimises for</dt><dd>Every visitor finding work that looks like their own.</dd>
+      <dt>Costs</dt><dd>Five vaults and thirty pictures or more. The page becomes a catalogue. The manager and the artist are not users <code>PRODUCT.md</code> names.</dd>
+      <dt>Nearest</dt><dd>Notion, which gives each use a page of its own.</dd></dl></div>
+    <div class="box"><h3>C. The learner, as today</h3>
+      <p>One reader and the vault that exists.</p>
+      <dl><dt>Optimises for</dt><dd>Focus, and no new content to write.</dd>
+      <dt>Costs</dt><dd>Half of the product stays undrawn, against decision 1.1.</dd>
+      <dt>Nearest</dt><dd>Things, which speaks to one person.</dd></dl></div>
+  </div>
+
+  <h2>Decision 2: what the page shows as proof</h2>
+  <p>The app's chrome is about to change, so this decides whether the page can be designed now.</p>
+  <div class="dir">
+    <div class="box rec"><h3>A. Pictures drawn by a script from committed vaults <span class="tag">Recommended</span></h3>
+      <p>One command redraws every picture, light and dark, from vaults kept in the repository. The same vaults can be downloaded as templates.</p>
+      <dl><dt>Optimises for</dt><dd>Pictures that are never out of date, so the page can be designed now and reshot when the shell lands.</dd>
+      <dt>Costs</dt><dd>The script and the vaults are real work, though #259 already asks for both.</dd></dl></div>
+    <div class="box"><h3>B. The diagrams alone</h3>
+      <p>Boards rendered without the app around them, which the refresh does not touch.</p>
+      <dl><dt>Optimises for</dt><dd>Legibility and stability: a diagram reads at any size, and never goes stale.</dd>
+      <dt>Costs</dt><dd>It shows a diagram tool. Notes, quizzes, tables and tasks drop out of the picture.</dd></dl></div>
+    <div class="box"><h3>C. Hand captures, as today</h3>
+      <p>Take them again by hand when the app changes.</p>
+      <dl><dt>Optimises for</dt><dd>Nothing to build.</dd>
+      <dt>Costs</dt><dd>Wrong at the first shell issue, light only, and nobody can reproduce them.</dd></dl></div>
+  </div>
+
+  <h2>Decision 3: how far the redesign goes</h2>
+  <div class="dir">
+    <div class="box rec"><h3>A. Restructure <span class="tag">Recommended</span></h3>
+      <p>A new story, a new first screen and new sections. Every fact stays, with the identity (Paper, Inter, the brush-pen mark) and the page with no build and no tracking.</p>
+      <dl><dt>Settles</dt><dd>All eight findings.</dd><dt>Costs</dt><dd>The most work, and the depths that follow this one.</dd></dl></div>
+    <div class="box"><h3>B. Restyle</h3>
+      <p>The seven sections stay in their order. The look is brought in line with the refresh: the accent, the labels, the cards.</p>
+      <dl><dt>Settles</dt><dd>Finding 8, and the dark pictures of finding 5.</dd><dt>Leaves</dt><dd>Findings 1 to 4 and 6: the words-first screen, the thumbnails, the repetition.</dd></dl></div>
+    <div class="box"><h3>C. Polish</h3>
+      <p>Fix what can be measured: the dark pictures, the download links, the accent.</p>
+      <dl><dt>Settles</dt><dd>Findings 5 and 7 and one line of 8.</dd><dt>Leaves</dt><dd>The page as it is.</dd></dl></div>
+  </div>
+
+  <h2>Decision 4: the README</h2>
+  <div class="dir">
+    <div class="box rec"><h3>A. The page first, the README after <span class="tag">Recommended</span></h3>
+      <p>The README takes the page's pictures and words once they are agreed, as a last, small step.</p>
+      <dl><dt>Why</dt><dd>GitHub's Markdown allows few of the page's decisions, so designing both at each depth doubles the work for little.</dd></dl></div>
+    <div class="box"><h3>B. Both together</h3>
+      <p>Each depth draws the page and the README side by side.</p>
+      <dl><dt>Costs</dt><dd>Twice the surface at every depth.</dd></dl></div>
+    <div class="box"><h3>C. The page only</h3>
+      <p>The README stays as it is.</p>
+      <dl><dt>Costs</dt><dd>The two would disagree, and #259 asks for both.</dd></dl></div>
+  </div>
+
+  <h2>The depths that follow</h2>
+  <p>Shorter than the app's seven, and still structure before colour: every drawing through L4 is grey.</p>
+  <ol class="ladder">
+    <li class="now"><div>Brief and audit<span>This page.</span></div></li>
+    <li><div>The story<span>What the page says, in what order, and what each section shows.</span></div></li>
+    <li><div>The first screen<span>What a visitor sees before scrolling, at 1440, 1280 and 390 px.</span></div></li>
+    <li><div>The sections<span>Every section in grey at desktop and phone width, with the real words.</span></div></li>
+    <li><div>Colour, type, pictures and motion<span>Onto Paper and Paper Dark, in the roles agreed at depth 7. Then #259 is rewritten to the agreed design before any code.</span></div></li>
+  </ol>
+</div>

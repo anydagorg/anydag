@@ -16,6 +16,7 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`06-motion/`](06-motion/) | depth 6: what moves and for how long (three stages that play), the chord for find and run, the leader key's reach, Escape, F6 and the shared keys |
 | [`07-colour/`](07-colour/) | depth 7: the agreed structure in Paper, Paper Dark and Neutral, how much the accent does, the map from grey to role, and the two open colour questions from `DESIGN.md` |
 | [`SPLIT.md`](SPLIT.md) | the split into implementation issues (#663 to #684): eighteen agreed after depth 5, four more after depths 6 and 7 |
+| [`landing/01-audit/`](landing/01-audit/) | the landing page, depth L1: `site/` as it ships, measured, with eight findings and the four decisions its redesign needs first (#259) |
 
 Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.
 Depth 5's page is written the same way by `python3 docs/design-refresh/05-components/build.py`. Depth 4's page is written by `python3 docs/design-refresh/04-screens/build.py` from one definition per
