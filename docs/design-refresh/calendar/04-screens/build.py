@@ -76,16 +76,16 @@ def frame(w, hd, body, label, tab="Calendar"):
 
 def c_ev(day, e, quiet=True):
     cls = (" out" if e["out"] else "") + (" past" if quiet and over(day, e) else "")
-    return f'<div class="cr{cls}"><span class="tm">{e["label"]}</span>{e["name"]}</div>'
+    return f'<div class="cr{cls}"><span class="tm">{e["label"]}</span> {e["name"]}</div>'
 
 
 def c_tk(state, num, name, warn=""):
     w = f'<span class="w">{warn}</span>' if warn else ""
-    return f'<div class="cr{" fin" if state == "dn" else ""}">{st(state)}<span class="num">{num}</span>{name}{w}</div>'
+    return f'<div class="cr{" fin" if state == "dn" else ""}">{st(state)} <span class="num">{num}</span> {name}{w}</div>'
 
 
 def c_mk(kind, name, warn=""):
-    return f'<div class="cr mk"><b>{kind}</b>{name}{f"<span class=w>{warn}</span>" if warn else ""}</div>'
+    return f'<div class="cr mk"><b>{kind}</b> {name}{f"<span class=w>{warn}</span>" if warn else ""}</div>'
 
 
 def notes(day):
@@ -301,7 +301,7 @@ A('<div class="scroll"><table><tr><th>Rule</th><th>On these screens</th></tr>'
 A('<h2>1. A week, as a list</h2><p>Where the calendar opens (C3.0). Seven columns (C3.1), with the plan at the side.</p>')
 A(S.pair(frame(1440, head("30 Nov to 6 Dec", "Week"), WEEK_LIST, "A week as a list at 1440: the plan's side, then seven columns of events and tasks, Friday marked as today."),
          frame(390, '<b>30 Nov to 6 Dec</b>' + G + BTN("Week") + BTN("Plan 2") + BTN("New", True), BANDS, "A week at 390: the days down the page, from today."),
-         "1440 px. A column is 137 px. The side holds the week's tasks with no day, <i>Pull from Todo</i>, and at its foot what next week already holds. A hairline parts a day's events from its tasks.",
+         "1440 px. A column is about 140 px. The side holds the week's tasks with no day, <i>Pull from Todo</i>, and at its foot what next week already holds. A hairline parts a day's events from its tasks.",
          "390 px. The days down the page, opened at today; earlier days are above. The range is a menu, and the plan's side is a sheet."))
 
 A('<h2>2. A week, in hours</h2><p>C3.2: Display offers List or Hours. The same side; a strip holds each day\'s marks and tasks; the events sit at their times.</p>')

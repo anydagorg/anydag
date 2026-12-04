@@ -59,7 +59,7 @@ PAGE = ('<div class="ti sm">Dentist</div><div class="pl">Fri 4 Dec, 16:30 to 17:
         "<p>Bring the X-rays.</p>")
 CARD = (f'<div class="pc"><div class="ti sm">Dentist</div><div class="pl">Fri 4 Dec, 16:30 to 17:15 · 12 Rue Tarik Ibn Ziad · Reminder 30 min before</div>'
         f'<p>Bring the X-rays.</p><div class="btns">{BTN("Open")}{BTN("More")}</div></div>')
-SEL = '<div class="cr"><span class="tm">16:30</span>Dentist</div>'
+SEL = '<div class="cr"><span class="tm">16:30</span> Dentist</div>'
 FRI = col(4).replace(SEL, SEL.replace('class="cr"', 'class="cr sel"'))
 assert FRI != col(4)
 O_CARD = f'<div class="wkl n3 rel">{FRI}{col(5)}{col(6)}{CARD}</div>'
@@ -68,7 +68,7 @@ O_PANEL = (f'<div class="spl pan"><div class="wkl n1">{FRI}</div><div class="sp"
            + kv("Day", "Fri 4 Dec") + kv("From", "16:30") + kv("To", "17:15") + kv("Where", "12 Rue Tarik Ibn Ziad") + kv("Reminder", "30 min before") + "</div></div>")
 
 # Decision 2: making an event.
-TYPING = '<div class="cr typing"><span class="tm">13:00</span>Lunch with Leila<i></i></div>'
+TYPING = '<div class="cr typing"><span class="tm">13:00</span> Lunch with Leila<i></i></div>'
 M_ROW = f'<div class="wkl n3">{col(3)}{col(4).replace(SEL, TYPING + SEL)}{col(5)}</div>'
 M_CARD = ('<div class="mb"><div class="pc flat">' + kv("Title", "Lunch with Leila") + kv("Day", "Fri 4 Dec") + kv("From", "13:00") + kv("To", "14:00")
           + kv("Where", "") + kv("Repeats", "No") + kv("Reminder", "None") + f'<div class="btns">{BTN("Make event", True)}{BTN("Cancel")}</div></div></div>')

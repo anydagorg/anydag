@@ -20,7 +20,7 @@ each day are This week's, as T5 drew them.
 
 ## The screens, as drawn
 
-1. **A week, as a list**, at 1440 and 390 px. Seven columns of 137 px. The side holds the week's
+1. **A week, as a list**, at 1440 and 390 px. Seven columns of about 140 px. The side holds the week's
    tasks with no day, *Pull from Todo*, and at its foot what next week already holds. A hairline
    parts a day's events from its tasks. On a phone the days run down the page, opened at today;
    the range is a menu and the plan's side is a sheet.

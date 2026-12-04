@@ -1,16 +1,18 @@
 
 /* The calendar, depth C4: what the calendar adds to depth 4's window and depth T5's task marks. Sizes are 0.72 of the app's. No hue. */
-.cg { display: grid; grid-template-columns: 150px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.cg { display: grid; grid-template-columns: 146px minmax(0, 1fr); min-width: 0; min-height: 0; }
 .cg.day { grid-template-columns: 200px minmax(0, 1fr); }
 
 /* The plan's side, and a row in a column */
 .ln { background: var(--fill-1); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; padding-bottom: 6px; }
-.lh { display: flex; gap: 6px; font-weight: 600; font-size: 10.5px; color: var(--soft); padding: 9px 8px 3px; }
+.lh { display: flex; gap: 6px; white-space: nowrap; font-weight: 600; font-size: 10.5px; color: var(--soft); padding: 9px 8px 3px; }
 .lh span { font-weight: 400; }
-.cr { padding: 2.5px 7px; font-size: 11px; line-height: 1.35; overflow-wrap: break-word; min-width: 0; }
+.cr { padding: 2.5px 6px; font-size: 11px; line-height: 1.35; overflow-wrap: break-word; min-width: 0; }
 .cr .tm, .eb .tm, .ml .tm { font: 400 10px var(--mono); color: var(--soft); margin-right: 4px; }
+.cr .tm { margin-right: 0; }
 .cr .st, .hc .st { margin-right: 4px; vertical-align: -1px; }
-.cr .num { display: inline; margin-right: 3px; }
+.cr .st { margin-right: 0; }
+.cr .num { display: inline; }
 .cr .w { display: block; font-weight: 600; font-size: 10.5px; }
 .cr.fin, .cr.past, .cr.nt, .cr.pull { color: var(--soft); }
 .cr.out { color: var(--soft); border-left: 2px dashed var(--fill-3); margin-left: 4px; padding-left: 4px; }

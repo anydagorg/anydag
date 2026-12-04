@@ -1506,7 +1506,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 | C3 | The ranges and layouts | **Agreed** 4 December 2026 |
 | C4 | The screens in grey | **Agreed** 4 December 2026 |
 | C5 | Interaction | **Agreed** 4 December 2026 |
-| C6 | Colour, and the split into issues | |
+| C6 | Colour, and the split into issues | **Open**, presented 4 December 2026 |
 
 ### C1: brief and audit
 
@@ -1861,3 +1861,10 @@ every language the app is used in.
 
 **Accepted cost.** One rule to learn, that the time goes first; where, repeat and reminder are
 set after, on the card.
+
+### C6: colour, and the split into issues
+
+**Open.** Presented 4 December 2026 as [`calendar/06-colour/COLOUR.md`](calendar/06-colour/COLOUR.md),
+[`calendar/06-colour/colour.html`](calendar/06-colour/colour.html) and
+[`calendar/SPLIT.md`](calendar/SPLIT.md). Two things are asked: what has a hue on the calendar, and
+whether the fourteen issues are filed as cut.
