@@ -37,7 +37,7 @@ export type Entry = [key: string, name: string, kind: TextKind, listed?: string]
 /** The texts parsed, by key, into what the question asks of each. */
 export type Parse = (texts: Record<string, string>) => Record<string, Doc>;
 
-const PARSE: Record<Question, Parse> = {
+export const PARSE: Record<Question, Parse> = {
   index: (texts) => indexTexts(texts) as unknown as Record<string, Doc>,
   corpus: (texts) => corpusTexts(texts) as unknown as Record<string, Doc>,
 };
@@ -66,6 +66,159 @@ const sha1 = (text: string): string => createHash("sha1").update(text).digest("h
 /** How many texts, or how much of them, are parsed between two looks at the clock and the shelf. */
 const CHUNK_TEXTS = 500;
 const CHUNK_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Where a big read's texts can be parsed besides this thread: the helpers of `server/parse-farm.ts`.
+ * `open` says whether there are any to be had, `window` how many batches a read keeps out with them.
+ */
+export interface Farmer {
+  readonly open: boolean;
+  readonly window: number;
+  parse(question: Question, texts: Record<string, string>): Promise<Record<string, Doc>>;
+}
+
+/** How many texts, or how much of them, go to a helper at once: small, so the last of a read is spread too. */
+const JOB_TEXTS = 100;
+const JOB_BYTES = 512 * 1024;
+
+/**
+ * A read farms when its first chunk to parse is full with more than this many entries still to
+ * read: a cold vault, not a burst of saves, nor a small vault, which one process parses in a second
+ * or two and helpers would only slow by starting.
+ */
+const FARM_REST = 1000;
+
+/** What a read yields between two steps: nothing — a chunk is done — or a batch out with a helper, to wait for. */
+export type Step = Promise<unknown> | void;
+
+/** Texts to parse and their stamps, by key, in the order they were read; `bytes` their length. */
+interface Batch {
+  texts: Record<string, string>;
+  stamps: Map<string, Kept>;
+  bytes: number;
+}
+
+const noBatch = (): Batch => ({ texts: {}, stamps: new Map(), bytes: 0 });
+
+/**
+ * The texts one read has to parse: parsed here a chunk at a time — or, farmed (#657), sent to the
+ * helpers in batches of `JOB_TEXTS` and taken in in the order they went, a few kept out at once so no
+ * helper waits — and kept on the shelf a chunk at a time as they are taken in (`keep`).
+ */
+class Parsing {
+  private batch = noBatch();
+  private farming = false;
+  /** The batches out with the helpers, oldest first, each with its docs once they are in. */
+  private away: { batch: Batch; docs?: Record<string, Doc>; done: Promise<void> }[] = [];
+  /** How many texts were taken in since the shelf last kept them. */
+  private unkept = 0;
+
+  constructor(
+    private readonly parse: Parse,
+    private readonly chunk: number,
+    /** What a batch made, taken into the read's answer. */
+    private readonly take: (texts: Record<string, string>, stamps: Map<string, Kept>, docs: Record<string, Doc>) => void,
+    /** What was taken in, kept on the shelf; `false` when that failed. */
+    private readonly keep: () => boolean,
+    /** Where to farm, for which question — `null` for a read that parses here only. */
+    private readonly farm: { farm: Farmer; question: Question } | null,
+  ) {}
+
+  /**
+   * One text to parse, with `rest` entries still to read from it on. A read farms once its first
+   * chunk is full with more than `FARM_REST` to go; `false` when the shelf failed.
+   */
+  *add(key: string, text: string, k: Kept, rest: number): Generator<Step, boolean> {
+    const b = this.batch;
+    b.texts[key] = text;
+    b.stamps.set(key, k);
+    b.bytes += text.length;
+    if (this.farming) {
+      if (b.stamps.size < JOB_TEXTS && b.bytes < JOB_BYTES) return true;
+      this.send();
+      return yield* this.land(this.farm!.farm.window - 1);
+    }
+    if (b.stamps.size < this.chunk && b.bytes < CHUNK_BYTES) return true;
+    if (this.farm && rest > FARM_REST) {
+      this.farming = true;
+      this.send();
+      return true;
+    }
+    this.flush();
+    if (!this.kept()) return false;
+    yield;
+    return true;
+  }
+
+  /** The last of the texts parsed, and every batch out taken in; `false` when the shelf failed. */
+  *end(): Generator<Step, boolean> {
+    if (!this.farming) {
+      this.flush();
+      return true;
+    }
+    this.send();
+    return yield* this.land(0);
+  }
+
+  private taken(b: Batch, docs: Record<string, Doc>): void {
+    this.take(b.texts, b.stamps, docs);
+    this.unkept += b.stamps.size;
+  }
+
+  private kept(): boolean {
+    if (!this.keep()) return false;
+    this.unkept = 0;
+    return true;
+  }
+
+  private flush(): void {
+    const b = this.batch;
+    if (!b.stamps.size) return;
+    this.batch = noBatch();
+    this.taken(b, this.parse(b.texts));
+  }
+
+  /** The texts read so far, to the helpers in batches. */
+  private send(): void {
+    const { farm, question } = this.farm!;
+    const all = this.batch;
+    this.batch = noBatch();
+    let b = noBatch();
+    const go = (): void => {
+      if (!b.stamps.size) return;
+      const job: (typeof this.away)[number] = { batch: b, done: Promise.resolve() };
+      job.done = farm.parse(question, b.texts).then((docs) => {
+        job.docs = docs;
+      });
+      // A batch that fails while an older one is waited for fails the read when its turn comes.
+      job.done.catch(() => undefined);
+      this.away.push(job);
+      b = noBatch();
+    };
+    for (const [key, k] of all.stamps) {
+      b.texts[key] = all.texts[key]!;
+      b.stamps.set(key, k);
+      b.bytes += k.bytes;
+      if (b.stamps.size >= JOB_TEXTS || b.bytes >= JOB_BYTES) go();
+    }
+    go();
+  }
+
+  /** The oldest batches out, waited for and taken in, until no more than `rest` are out; `false` when the shelf failed. */
+  private *land(rest: number): Generator<Step, boolean> {
+    while (this.away.length > rest) {
+      const job = this.away[0]!;
+      if (!job.docs) yield job.done;
+      this.away.shift();
+      this.taken(job.batch, job.docs!);
+      if (this.unkept >= this.chunk) {
+        if (!this.kept()) return false;
+        yield;
+      }
+    }
+    return true;
+  }
+}
 
 /** A name for an answer: random, so one kept on disk is never taken for another process's of the same number. */
 const newTurn = (): number => Math.floor(Math.random() * 2 ** 48);
@@ -160,8 +313,20 @@ export class Reader {
    * is not taken for a grammar stuck on one file (the deadline is per chunk), and a worker ended half
    * way leaves what it parsed for the next. With `answer` false the docs are not gathered: a corpus or
    * a search reads them from the shelf as it needs them.
+   *
+   * **With a `farm`, a big read is parsed by several processes** (#657): once its first chunk to
+   * parse is full with most of the vault still to read (`FARM_REST`), its texts go to the farm's
+   * helpers in small batches while this thread goes on reading, and each batch's docs are taken in
+   * the order the batches went — what is kept, and answered, is what parsing here would have made.
+   * The read yields the batch it waits for; whoever drives it awaits it (`drive`, in the worker).
    */
-  *steps(entries: readonly Entry[], since: number | null, answer = true, chunk = CHUNK_TEXTS): Generator<void, Read> {
+  *steps(
+    entries: readonly Entry[],
+    since: number | null,
+    answer = true,
+    chunk = CHUNK_TEXTS,
+    farm: Farmer | null = null,
+  ): Generator<Step, Read> {
     this.load();
     const now = new Map<string, Kept>();
     const missing: string[] = [];
@@ -171,15 +336,11 @@ export class Reader {
     const touch: [string, Stamp][] = [];
     let parsed = 0;
     let saved = false;
-    let batch: Record<string, string> = {};
-    let batchStamps = new Map<string, Kept>();
-    let batchBytes = 0;
-    const flush = (): void => {
-      const keys = Object.keys(batch);
-      if (!keys.length) return;
-      const docs = this.parse(batch);
+    /** What a batch made, taken in. */
+    const take = (texts: Record<string, string>, stamps: Map<string, Kept>, docs: Record<string, Doc>): void => {
+      const keys = Object.keys(texts);
       for (const key of keys) {
-        const k = batchStamps.get(key)!;
+        const k = stamps.get(key)!;
         const doc = docs[key] ?? null;
         if (!this.shelf) k.doc = doc;
         now.set(key, k);
@@ -187,15 +348,25 @@ export class Reader {
         if (answer) fresh.push([key, doc]);
       }
       parsed += keys.length;
-      batch = {};
-      batchStamps = new Map();
-      batchBytes = 0;
     };
+    /** Kept as it goes, under no answer's name until the last part is down; `false` when the shelf failed. */
+    const keep = (): boolean => {
+      if (this.shelf && this.question && !this.save(put, [], [], null)) return false;
+      saved = this.shelf !== null;
+      put = [];
+      return true;
+    };
+    /* Only a reader parsing as the helpers do — its question's own parse — farms; a test's reader
+       with a parse of its own never does. */
+    const question = this.question;
+    const farmable = farm?.open && question !== null && this.parse === PARSE[question] ? { farm, question } : null;
+    const parsing = new Parsing(this.parse, chunk, take, keep, farmable);
     const restamp = (key: string, k: Kept) => {
       now.set(key, k);
       touch.push([key, k]);
     };
-    for (const [key, name, kind, listed] of entries) {
+    for (let i = 0; i < entries.length; i++) {
+      const [key, name, kind, listed] = entries[i]!;
       const had = this.kept.get(key);
       if (listed !== undefined && had?.listed === listed) {
         now.set(key, had);
@@ -208,20 +379,11 @@ export class Reader {
         else restamp(key, { ...got.kept, listed: listed ?? null });
       } else if (had?.sha === got.sha) restamp(key, { ...had, stat: got.stat, listed: listed ?? null, bytes: got.text.length });
       else {
-        batch[key] = got.text;
-        batchStamps.set(key, { stat: got.stat, listed: listed ?? null, sha: got.sha, bytes: got.text.length });
-        batchBytes += got.text.length;
-        if (batchStamps.size >= chunk || batchBytes >= CHUNK_BYTES) {
-          flush();
-          // Kept as it goes, under no answer's name until the last part is down.
-          if (this.shelf && this.question && !this.save(put, [], [], null)) return this.read(entries, null);
-          saved = this.shelf !== null;
-          put = [];
-          yield;
-        }
+        const k: Kept = { stat: got.stat, listed: listed ?? null, sha: got.sha, bytes: got.text.length };
+        if (!(yield* parsing.add(key, got.text, k, entries.length - i))) return this.read(entries, null);
       }
     }
-    flush();
+    if (!(yield* parsing.end())) return this.read(entries, null);
     const drop: string[] = [];
     for (const key of this.kept.keys()) if (!now.has(key)) drop.push(key);
     const whole = since !== this.turn;

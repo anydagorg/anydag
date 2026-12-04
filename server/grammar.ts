@@ -50,6 +50,13 @@ export function useGrammarWorker(file: string | null | undefined): void {
   thread = undefined;
 }
 
+/** End the worker, once it has exited: the next question starts another — for a test that changes what it starts with. */
+export async function endGrammarWorker(): Promise<void> {
+  const t = thread;
+  thread = undefined;
+  await t?.close();
+}
+
 /** The built worker beside this bundle, or none — the unit suite runs the TypeScript, and asks inline. */
 function workerFile(): string | null {
   if (workerOverride !== undefined) return workerOverride;
