@@ -118,7 +118,7 @@ export function TasksMenu({
       {rows.map((row) => {
         if (row.kind === "heading")
           return (
-            <p key={row.key} className="dag-tasks-menu__heading" role="presentation">
+            <p key={row.key} className="dag-tasks-menu__heading dag-voice-label" role="presentation">
               {row.label}
             </p>
           );

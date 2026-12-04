@@ -64,6 +64,15 @@ reads `-leading-*`, and a weight is `regular` or `strong` (500 and 700 became 60
 `button { font: inherit }` is in `base.css` once. What stays typed is not chrome type: the diagram's
 `--dag-type-*` on the pending, error and broken cards and a card's markdown, the lockup's `calc`,
 an `em`. `e2e/type.spec.ts` reads one size for `.dag-more__item` in three menus.
+**A row became a size, and type four voices** (#663, decisions 5.1 and 5.2 of the design refresh,
+#652). `ui.row.list` (36) is a line of a page's list and `ui.row.sidebar` (30) a row of the sidebar
+or a menu; the chrome reads them as `--chrome-row-*`, at the person's Text size like the words, and
+under 720px a row is `--dag-ui-control-touch`. `check-literals.mjs` lists every list the chrome draws
+and fails on a row height typed as a number — a task had been 39px and a Home file 30, with nothing
+saying either. The voices are four classes in `chrome/01-base.css` (`dag-voice-title`, `-label`,
+`-row`, `-fact`), told apart by weight and tone; heavy weight inside a list is the current row or
+what needs the person, and nothing else. `e2e/text-size.spec.ts` measures the rows at all three
+steps, and that the sidebar's virtual tree places its rows at the scaled height.
 Which of these a screen should use for what — colour roles with their measured contrast, the type
 scale, the controls, the layers, focus, motion, icons and the voice — is [`DESIGN.md`](../../DESIGN.md)
 at the root, held to the code by `check:design`.
