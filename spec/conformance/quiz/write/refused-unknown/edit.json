@@ -1,0 +1,9 @@
+{
+  "about": "An op naming no question refuses the list.",
+  "ops": [
+    {
+      "op": "remove",
+      "id": "ghost"
+    }
+  ]
+}

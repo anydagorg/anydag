@@ -1,0 +1,9 @@
+{
+  "about": "Replacing a body touches the lines between the fences.",
+  "ops": [
+    {
+      "id": "a",
+      "body": "alpha, rewritten\nover two lines"
+    }
+  ]
+}

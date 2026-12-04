@@ -1,0 +1,51 @@
+{
+  "about": "A fence whose info word is not an item type is reported `EB_UNKNOWN_TYPE` and is no item; its bytes are in no item.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "before",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": false,
+      "line": 9,
+      "attrs": [],
+      "body": "after",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": [
+    {
+      "line": 5,
+      "code": "EB_UNKNOWN_TYPE",
+      "severity": "error"
+    }
+  ]
+}

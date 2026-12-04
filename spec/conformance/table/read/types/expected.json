@@ -1,0 +1,190 @@
+{
+  "about": "Each column type reading its cells, and `WT_CELL` for a value it cannot read; a select with no declared options takes anything.",
+  "frontmatter": null,
+  "description": "",
+  "tabs": [
+    {
+      "id": "t",
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 1,
+      "columns": [
+        {
+          "id": "d",
+          "name": "D",
+          "type": "date",
+          "extra": []
+        },
+        {
+          "id": "c",
+          "name": "C",
+          "type": "checkbox",
+          "extra": []
+        },
+        {
+          "id": "l",
+          "name": "L",
+          "type": "link",
+          "extra": []
+        },
+        {
+          "id": "s",
+          "name": "S",
+          "type": "select",
+          "extra": []
+        },
+        {
+          "id": "n",
+          "name": "N",
+          "type": "number",
+          "extra": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "r1",
+          "cells": [
+            "2026-02-30",
+            "maybe",
+            "[Plan](dag:k3f9x2m1qa)",
+            "anything",
+            "1 200"
+          ],
+          "values": [
+            {
+              "ok": false,
+              "value": "2026-02-30"
+            },
+            {
+              "ok": false,
+              "value": "maybe"
+            },
+            {
+              "ok": true,
+              "value": {
+                "text": "Plan",
+                "url": "dag:k3f9x2m1qa",
+                "ref": {
+                  "id": "k3f9x2m1qa"
+                }
+              }
+            },
+            {
+              "ok": true,
+              "value": "anything"
+            },
+            {
+              "ok": true,
+              "value": 1200
+            }
+          ],
+          "extra": [],
+          "line": 5
+        },
+        {
+          "id": "r2",
+          "cells": [
+            "2026-02-28",
+            "[x]",
+            "https://e.com",
+            "x",
+            "abc"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "2026-02-28"
+            },
+            {
+              "ok": true,
+              "value": true
+            },
+            {
+              "ok": true,
+              "value": {
+                "text": "https://e.com",
+                "url": "https://e.com"
+              }
+            },
+            {
+              "ok": true,
+              "value": "x"
+            },
+            {
+              "ok": false,
+              "value": "abc"
+            }
+          ],
+          "extra": [],
+          "line": 6
+        },
+        {
+          "id": "r3",
+          "cells": [
+            "",
+            "",
+            "not a link",
+            "",
+            ""
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": null
+            },
+            {
+              "ok": true,
+              "value": false
+            },
+            {
+              "ok": false,
+              "value": "not a link"
+            },
+            {
+              "ok": true,
+              "value": null
+            },
+            {
+              "ok": true,
+              "value": null
+            }
+          ],
+          "extra": [],
+          "line": 7
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 5,
+      "col": 2,
+      "code": "WT_CELL",
+      "severity": "warning",
+      "tab": "t"
+    },
+    {
+      "line": 5,
+      "col": 21,
+      "code": "WT_CELL",
+      "severity": "warning",
+      "tab": "t"
+    },
+    {
+      "line": 6,
+      "col": 47,
+      "code": "WT_CELL",
+      "severity": "warning",
+      "tab": "t"
+    },
+    {
+      "line": 7,
+      "col": 13,
+      "code": "WT_CELL",
+      "severity": "warning",
+      "tab": "t"
+    }
+  ]
+}

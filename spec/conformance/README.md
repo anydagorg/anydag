@@ -1,0 +1,161 @@
+# The conformance suite, v0.1
+
+Input files and the answers a reader or a writer must give for them. There is no code here, so any
+implementation in any language can run the suite. AnyDag's own runner is
+[`test/spec-conformance.test.ts`](../../test/spec-conformance.test.ts), and it runs in `npm run checks`.
+
+The suite is dedicated to the public domain ([CC0 1.0](LICENSE.md)). Copy it into any test suite.
+
+## Layout
+
+```
+conformance/
+  <kind>/read/<case>/input.<ext>       a file
+  <kind>/read/<case>/expected.json     what a reader reports for it
+  <kind>/write/<case>/input.<ext>      a file
+  <kind>/write/<case>/edit.json        an edit
+  <kind>/write/<case>/output.<ext>     the bytes the writer leaves, exactly
+  <kind>/write/<case>/expected.json    instead of output: {"refused": true}, nothing written
+  vault/paths.json  vault/names.json  vault/ids.json  references/resolve.json
+```
+
+`<kind>` is `board` (`.board.md`), `note` (`.md`), `quiz` (`.quiz.md`), `table` (`.table.md`)
+or `references` (read only, `.md` or `.board.md`). Every `expected.json` and `edit.json` has an
+`about`: one sentence saying what the case holds. It is not part of the answer, and a runner copies
+it across before comparing.
+
+**Read the files as bytes.** Line endings, byte-order marks and the presence of a final line break
+are what many cases are about. The repository's `.gitattributes` marks this folder `-text` so that
+git never converts them. A copy of the suite must keep that.
+
+## How a case passes
+
+- **Reading.** Decode `input.<ext>` as UTF-8, keeping any byte-order mark. Read it, project the
+  result into the model below, and compare it with `expected.json` without `about`, as JSON values.
+  Object key order does not matter. Array order does.
+- **Writing.** Apply `edit.json` to `input.<ext>`. If an `output.<ext>` is there, the result must
+  equal it byte for byte. If an `expected.json` is there, the writer must refuse and write nothing.
+- **JSON-only files.** Each holds a list of cases, and each case has its input and `expected`. A
+  runner computes its answer and compares.
+
+Fields a reader has no value for are **left out**, never `null`, except where the model below says
+`null`. The suite never checks a diagnostic's `message`, only its `code`, `severity`, `line`,
+`col` and the id fields. The order diagnostics are reported in is not part of the format, so the
+expected lists are sorted by `line`, then `col` (absent counts as 0), then `code`, and a runner
+sorts its own the same way.
+
+A **diagnostic** is `{"line", "col"?, "code", "severity": "error" | "warning", "question"?, "tab"?}`.
+
+## The result model
+
+### Board ([`board.md`](../board.md))
+
+```jsonc
+{
+  "title": "…" | null,
+  "pages": [{"id", "name"}],
+  "flow": {"width", "gap"},
+  "items": [{
+    "id", "type", "prose": bool, "line",
+    "attrs": [["key", value], …],          // in order; value is a string, number or true
+    "body",                                // LF, no fence lines
+    "page", "note": bool, "hidden": bool,
+    // when present and valid:
+    "x", "y", "w", "h", "title", "subtitle", "hue", "group", "dir", "frame", "aspect", "layout", "as", "src"
+  }],
+  "links": [{
+    "id", "fence",
+    "from": {"item", "node"?, "group"?: true}, "to": {…},
+    "dash": bool, "head", "tail", "label"?, "label2"?, "hue"?, "quiet"?: true,
+    "via"?: {"x", "y"}, "loose"?: "from" | "to", "line"
+  }],
+  "diagnostics": [ … ]                     // the board's; `warn` is written `warning`
+}
+```
+
+Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title": "…"}`.
+
+### Note ([`note.md`](../note.md))
+
+```jsonc
+{
+  "bom": bool,
+  "frontmatter": "inner text" | null,       // the lines between the two `---`
+  "body",                                   // everything after the block, as written
+  "title": "…" | null,
+  "id": "k3f9x2m1qa" | null | false,        // false: a foreign `id:`
+  "task": {"status", "due"?, "start"?, "priority"?} | null,
+  "project": {"status", "hue"?} | null,
+  "event": {"start", "end"?} | null,
+  "tags": ["…"],
+  "refs": [reference],
+  "math": [{"tex", "display": bool, "block": bool}]
+}
+```
+
+Edit: `{"frontmatter": {key: "value" | null}}`, `{"tags": {"add"?, "remove"?, "rename"?}}` or
+`{"title": "…"}`.
+
+### Quiz ([`quiz.md`](../quiz.md))
+
+```jsonc
+{
+  "frontmatter": "the whole block, both `---` lines and the break after" | null,
+  "description", "shuffle": bool,
+  "questions": [{
+    "id"?, "prompt", "body",
+    "options": [{"text", "correct", "pin", "pinned", "line"}],
+    "why", "open", "card", "multiFlag", "multi", "stray"?, "line"
+  }],
+  "diagnostics": [ … ]
+}
+```
+
+Edit: `{"ops": [quiz ops]}`. A case never relies on a random id, so every `set` names one.
+
+### Table ([`table.md`](../table.md))
+
+```jsonc
+{
+  "frontmatter": "the whole block" | null,
+  "description",
+  "tabs": [{
+    "id"?, "name", "sortText"?, "sort": [{"column", "desc"}], "filterText"?, "filter": [{"column", "op", "value"}],
+    "extra": [["key", value]], "line",
+    "columns": [{"id"?, "name", "type", "options"?, "w"?, "extra": […]}],
+    "rows": [{"id"?, "h"?, "cells": ["text"], "values": [{"ok": bool, "value"}], "extra": […], "line"}]
+  }],
+  "diagnostics": [ … ]                      // `WT_CELL` included
+}
+```
+
+A row's `values` hold one entry per column: the cell read by its column's type (`ok: false` keeps
+the text). Edit: `{"ops": [table ops]}`, after the stamp. Every row in a write case has an id
+already, so no case relies on a random id.
+
+### References ([`references.md`](../references.md))
+
+`{"refs": [{"id", "wiki"?, "type": "link" | "embed", "part"?, "text"}]}`.
+
+### The JSON-only files
+
+| File | Each case | `expected` |
+|---|---|---|
+| `vault/paths.json` | `path`, vault-relative | `{"kind", "name"}`, or `null` when it is no document |
+| `vault/names.json` | `name` a writer would create | `true` when the name is refused |
+| `vault/ids.json`, `front` | `text`, a whole document | its id, `null` for none, `false` for a foreign one |
+| `vault/ids.json`, `valid` | `value`, any JSON | whether it has the id shape |
+| `references/resolve.json` | `target` of a wikilink, against `docs` | the `name` of the document it resolves to, or `null` |
+
+## Changing the suite
+
+A case is a claim about the format. Generate its answer from the reference implementation, then
+**read it**: a fixture nobody read is not a spec. With AnyDag's runner,
+
+```sh
+SPEC_UPDATE=1 npx vitest run test/spec-conformance.test.ts
+```
+
+writes every `expected.json`, `output.*` and JSON `expected` from the current code. Review the
+diff before committing it. A change to an answer is a change to the format and needs a new spec
+version (see [`../README.md`](../README.md), *Versioning*).

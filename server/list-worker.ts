@@ -2,7 +2,8 @@
  * The vault's listing on a thread of its own (`server/listing.ts`): the walk, every stat and every
  * frontmatter read, which on 50,000 files is seconds the server's one thread used to spend with every
  * other request waiting (#283). One `Lister` per vault folder, so a second listing reads only the
- * texts whose stat moved.
+ * texts whose stat moved — and, from the app's home (`server/front-store.ts`), so does the first one
+ * of a server started again (#656).
  *
  * Built beside each bundle that serves (`server/build.mjs`, `cli/build.mjs`), as the grammar's
  * worker is; where there is none, `listVault` lists inline.
@@ -40,7 +41,7 @@ parentPort?.on("message", (m: ListAsk) => {
       listing = { ...walk(m.root, types), found: [] };
     } else {
       let lister = listers.get(m.root);
-      if (!lister) listers.set(m.root, (lister = new Lister(m.root)));
+      if (lister?.home !== m.home) listers.set(m.root, (lister = new Lister(m.root, m.home)));
       listing = lister.list(types);
     }
   } catch (e) {

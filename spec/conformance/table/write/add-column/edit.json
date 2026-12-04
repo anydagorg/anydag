@@ -1,0 +1,17 @@
+{
+  "about": "A column added after another, header, delimiter and every row.",
+  "ops": [
+    {
+      "op": "addColumn",
+      "tab": "deals",
+      "id": "stage",
+      "name": "Stage",
+      "type": "select",
+      "options": [
+        "Lead",
+        "Won"
+      ],
+      "after": "name"
+    }
+  ]
+}

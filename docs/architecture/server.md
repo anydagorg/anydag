@@ -14,7 +14,7 @@ rather than a service on another port (`server/grammar.ts`, `server/handle.ts`).
 | `server/app.ts` | the gate — the `Host`, then the token — which vault a request means, the routes, and the built page |
 | `server/context.ts` | the `Session`: the open vaults, `?vault=<id>` through `AsyncLocalStorage`, so no route learned there is more than one |
 | `server/vault.ts` | the store over a folder: every kind listed and foldered, names that are titles, ids in frontmatter, attachments, the watcher |
-| `server/listing.ts` · `list-worker.ts` | the listing as the disk gives it — the walk, every stat and frontmatter read — and the worker it runs on |
+| `server/listing.ts` · `list-worker.ts` · `front-store.ts` | the listing as the disk gives it — the walk, every stat and frontmatter read — the worker it runs on, and what each frontmatter says, kept in `<home>/fronts.sqlite` |
 | `server/kept.ts` | the listing kept between answers while the vault is watched, and the tree it makes, changed only where something moved |
 | `server/home.ts` | the app's home — `ANYDAG_HOME`, else the platform's data folder — and its `node:sqlite` index |
 | `server/grammar.ts` · `grammar-worker.ts` | the grammar as function calls, its parse caches, and the worker the whole-vault parses run on: a process, ended when idle |
@@ -37,7 +37,9 @@ Nine things are load-bearing:
   (`/api/tabs`, `sidebar.md`) and nothing else. Beside it,
   `parse.sqlite` is what the grammar made of each text, a cache by stat and sha1, and the search's FTS5
   index of their words (#267): delete it and the vault is parsed and indexed again, in the
-  background once a watched vault opens, or by the next question. **SQLite is never in the vault**, because a sync tool copies
+  background once a watched vault opens, or by the next question. `fronts.sqlite` is what each text's
+  frontmatter says against the stamp it was read at (#656): delete it and the next listing reads every
+  text again. **SQLite is never in the vault**, because a sync tool copies
   a database while it is written.
 - **Frontmatter wins.** Two files with one id — a copy made in a file manager — keep it for the
   older by created date, and the copy is given a new id, written into it. A file moved outside the
@@ -73,7 +75,8 @@ Nine things are load-bearing:
 - **No request waits behind the listing** (#283). `Vault.tree()` — what `/__board/list`, `/index`,
   `/corpus` and every other whole-vault read start from — walks the folder and reads every text's
   frontmatter on a worker (`server/list-worker.ts`, which keeps each text's frontmatter against its
-  stat, so a second listing reads only what changed), sends it back in parts asked for one at a time,
+  stat, so a second listing reads only what changed — and keeps it in the app's home too, so the first
+  listing of a server started again does, #656), sends it back in parts asked for one at a time,
   and brings the index into line in slices of 8 ms, each its own transaction, handing the thread back
   between them; `/__board/list` writes its 9 MB of JSON a key at a time the same way. On 50,000 files
   the first listing held every request for 5 s, the board the person opened included, and a warm one
@@ -121,6 +124,16 @@ Nine things are load-bearing:
   in-place write the watcher reports anyway. `ANYDAG_TEST_WATCH=1 npx vitest run test/server` runs the
   store's contracts with every vault watched, which CI does beside the fast tier;
   `test/server/kept.test.ts` compares the kept tree with a walk's after each kind of change.
+  **A restart costs a stat per file, not a read** (#656): what the listing's worker keeps of each
+  text's frontmatter is kept in `<home>/fronts.sqlite` too (`server/front-store.ts`), a row per text
+  with the stamp — mtime, size, inode — it was read at, written in one transaction per listing on the
+  worker's own connection. Its own file rather than a table in `anydag.sqlite`, so a cold listing's
+  50,000 rows never hold the lock the server's thread writes the index under. The first listing of a
+  server started again takes each stored front whose stamp still matches and reads the rest — on
+  50,000 files 6.7 s became 1.5 s (`limits.md`) — and a row another build cut (the listing worker's
+  bundle, hashed) is not trusted. `test/server/front-store.test.ts` holds `/__board/list` and
+  `/__board/index` to what reading every text answers, after files changed every way a stamp can
+  while the server was down.
 - **On Linux a folder made with a folder already in it gets a watcher of its own** (#405). inotify
   watches one folder at a time, and `@parcel/watcher` starts watching a new folder when it hears it
   made, without looking inside: `mkdir -p a/b` left `a/b` unwatched for good, and a file written into

@@ -1,0 +1,35 @@
+{
+  "about": "A tab with no table under it yet, and a table with no rows.",
+  "frontmatter": null,
+  "description": "",
+  "tabs": [
+    {
+      "id": "e",
+      "name": "Empty tab",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 1,
+      "columns": [],
+      "rows": []
+    },
+    {
+      "id": "t",
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 3,
+      "columns": [
+        {
+          "id": "a",
+          "name": "A",
+          "type": "text",
+          "extra": []
+        }
+      ],
+      "rows": []
+    }
+  ],
+  "diagnostics": []
+}

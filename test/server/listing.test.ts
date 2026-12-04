@@ -6,6 +6,7 @@ import "./sqlite-shim";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { setImmediate as yieldNow } from "node:timers/promises";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -112,6 +113,26 @@ describe("the listing's worker", () => {
     if (watchedFromTheStart)
       await until(async () => (await env.vault.tree()).titles.a === "Second, and longer", 5000, "the new title");
     expect((await env.vault.tree()).titles.a).toBe("Second, and longer");
+  });
+
+  it("a worker started again lists from the fronts the home kept, on a connection of its own (#656)", async () => {
+    useListWorker(path.join(dir, "list-worker.mjs"));
+    write(env.root, "a.md", "---\ntitle: First\n---\n");
+    expect((await env.vault.tree()).titles.a).toBe("First");
+    await env.vault.close();
+    // The row the worker wrote, its title changed and its stamp left: only the row can answer it.
+    const db = new DatabaseSync(path.join(env.homeDir, "fronts.sqlite"));
+    try {
+      const row = db.prepare("select front from fronts where path = 'a.md'").get() as { front: string };
+      db.prepare("update fronts set front = ? where path = 'a.md'").run(
+        JSON.stringify({ ...JSON.parse(row.front), title: "Kept" }),
+      );
+    } finally {
+      db.close();
+    }
+    env = env.reopen();
+    useListWorker(path.join(dir, "list-worker.mjs"));
+    expect((await env.vault.tree()).titles.a).toBe("Kept");
   });
 });
 

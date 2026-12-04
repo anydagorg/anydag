@@ -1,0 +1,11 @@
+{
+  "about": "Moving a row moves its line.",
+  "ops": [
+    {
+      "op": "moveRow",
+      "tab": "deals",
+      "row": "r2",
+      "before": "r1"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "about": "An open question, a flashcard, `multi` written, and more than one correct option.",
+  "frontmatter": null,
+  "description": "",
+  "shuffle": false,
+  "questions": [
+    {
+      "id": "o",
+      "prompt": "Open?",
+      "body": "",
+      "options": [],
+      "why": "The model answer.",
+      "open": true,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 1
+    },
+    {
+      "id": "c",
+      "prompt": "Card",
+      "body": "",
+      "options": [],
+      "why": "The back.",
+      "open": true,
+      "card": true,
+      "multiFlag": false,
+      "multi": false,
+      "line": 5
+    },
+    {
+      "id": "m",
+      "prompt": "Pick all",
+      "body": "",
+      "options": [
+        {
+          "text": "a",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 11
+        },
+        {
+          "text": "b",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 12
+        },
+        {
+          "text": "c",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 13
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": true,
+      "multi": true,
+      "line": 9
+    },
+    {
+      "id": "t",
+      "prompt": "Two right",
+      "body": "",
+      "options": [
+        {
+          "text": "a",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 17
+        },
+        {
+          "text": "b",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 18
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": true,
+      "line": 15
+    }
+  ],
+  "diagnostics": []
+}

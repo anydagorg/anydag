@@ -1,0 +1,14 @@
+{
+  "about": "A new block takes the file's line ending.",
+  "ops": [
+    {
+      "insert": {
+        "type": "md",
+        "attrs": {
+          "id": "n"
+        },
+        "body": "x\ny"
+      }
+    }
+  ]
+}

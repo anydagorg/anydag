@@ -1,0 +1,9 @@
+{
+  "about": "Removing a tab.",
+  "ops": [
+    {
+      "op": "removeTab",
+      "tab": "deals"
+    }
+  ]
+}

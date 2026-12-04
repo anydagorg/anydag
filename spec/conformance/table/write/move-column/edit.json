@@ -1,0 +1,11 @@
+{
+  "about": "Moving a column moves its cell on every line.",
+  "ops": [
+    {
+      "op": "moveColumn",
+      "tab": "deals",
+      "column": "amount",
+      "before": "name"
+    }
+  ]
+}
