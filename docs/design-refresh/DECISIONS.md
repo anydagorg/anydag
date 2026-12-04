@@ -989,7 +989,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 | T2 | The task: number, states, history, links between tasks | **Agreed** 4 December 2026 |
 | T3 | Time, projects and kinds: the week, projects, converting | **Agreed** 4 December 2026 |
 | T4 | The places | **Agreed** 4 December 2026 |
-| T5 | The screens in grey | not started |
+| T5 | The screens in grey | **Open**, presented 4 December 2026 |
 | T6 | Interaction | not started |
 | T7 | Colour, and the split into issues | not started |
 
@@ -1281,3 +1281,10 @@ board and a timeline*: one person's vault has few dated projects, and the calend
 target date.
 
 **Accepted cost.** A second layout to draw, to key and to keep in step with the list.
+
+### T5: the screens in grey
+
+**Open.** Presented 4 December 2026 as [`tasks/05-screens/SCREENS.md`](tasks/05-screens/SCREENS.md)
+and [`tasks/05-screens/screens.html`](tasks/05-screens/screens.html). Four decisions are asked: what
+a row carries at the right, where the sub-tasks and the log sit in a task, a project's page, and how
+the week says how it is going.
