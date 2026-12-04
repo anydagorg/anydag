@@ -3,7 +3,7 @@ import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 import { removeRefs } from "../dsl/restate";
 import { serializeAttrs, str, type Attrs, type AttrValue } from "./attrs";
 import { BOM, eolAt, eolOf, lf, withEol } from "./eol";
-import { rewriteFenceAttrs } from "./fences";
+import { rewriteFenceAttrs, type RawFence } from "./fences";
 import { locateItems, renderFence, type Located } from "./locate";
 import { isItemType, isLinkType } from "./types";
 
@@ -192,6 +192,16 @@ function withMeta(
   return yaml === null ? `${head}${block}${eol}${body}` : head + block + body;
 }
 
+/**
+ * An unclosed fence with a new body: the text after the old body is the file's final line break or
+ * nothing. A fence whose opener's break was the file's last had no body line, and keeps a final
+ * break after its new one.
+ */
+function unclosedBody(out: string, fence: RawFence, written: string, eol: string): string {
+  const empty = fence.bodyEnd === fence.bodyStart && fence.bodyStart === out.length;
+  return out.slice(0, fence.bodyStart) + written + (empty && written ? eol : out.slice(fence.bodyEnd));
+}
+
 export function applyPatch(text: string, ops: PatchOp[]): PatchResult {
   const located = locateItems(text, isItemType);
   const byId = new Map<string, Located>();
@@ -322,9 +332,10 @@ export function applyPatch(text: string, ops: PatchOp[]): PatchResult {
       const written = withEol(sent, eol);
       const bodyStart = fence.bodyStart;
       if (!fence.closed) {
-        /* An unclosed fence runs to the end of the file, so the body is everything after the open
-           line — and when the open line is the last line, there is not even a newline yet. */
-        out = bodyStart > fence.openEnd ? out.slice(0, bodyStart) + written : `${out}${eol}${written}`;
+        /* An unclosed fence runs to the end of the file. What follows its body is the file's final
+           line break, if it has one, and it stays (#645); when the open line is the last line, the
+           body goes after its break, or after a new one. */
+        out = bodyStart > fence.openEnd ? unclosedBody(out, fence, written, eol) : `${out}${eol}${written}`;
       } else {
         const closeStart = out.lastIndexOf("\n", fence.blockEnd - 1) + 1;
         /* Zero body lines and one empty body line both read back as `""`; only the offsets tell

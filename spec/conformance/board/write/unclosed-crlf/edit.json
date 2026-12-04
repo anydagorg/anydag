@@ -1,0 +1,9 @@
+{
+  "about": "An unclosed fence in a CRLF file: its new body is CRLF, and the file's final CRLF stays (#645).",
+  "ops": [
+    {
+      "id": "b",
+      "body": "new\nlines"
+    }
+  ]
+}

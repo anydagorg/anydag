@@ -1,5 +1,5 @@
 {
-  "about": "An unclosed fence's body is everything after its opening line (#645).",
+  "about": "An unclosed fence's body is everything after its opening line, and the file's final line break stays after the new one (#645).",
   "ops": [
     {
       "id": "b",
