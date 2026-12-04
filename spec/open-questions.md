@@ -15,6 +15,7 @@ same commit.
 | [#645](https://github.com/mouhcineToumi/anydag/issues/645) | board | An unclosed fence's body stops before the file's final line break, and setting it keeps that break. The body held the break, and a write dropped it. | `board/read/unclosed-fence`, `board/write/unclosed-set-body`, `board/write/unclosed-opener-last`, `board/write/unclosed-crlf` |
 | [#646](https://github.com/mouhcineToumi/anydag/issues/646) | board, table | An attribute key may hold upper-case letters anywhere: `fooBar=1` is the key `fooBar`. It was split into the flag `foo` and the key `Bar`, silently. | `board/read/attr-key-case` |
 | [#647](https://github.com/mouhcineToumi/anydag/issues/647) | board | A negative or non-numeric `aspect=` is reported `EB_BAD_ASPECT` and dropped, as a bad `dir=` or `frame=` is. It was applied anyway. | `board/read/bad-values` |
+| [#648](https://github.com/mouhcineToumi/anydag/issues/648) | board | A frontmatter op changes only the lines of the keys it sets. It wrote the whole block back, losing comments, quoting and list style. | `board/write/meta-set`, `board/write/meta-replace`, `board/write/meta-crlf` |
 | [#651](https://github.com/mouhcineToumi/anydag/issues/651) | board, table | A line break in an attribute string is written `\n`. It was written raw, which broke the fence line in two and turned the item into prose. | `board/write/set-attrs-newline` |
 
 ## Oddities
@@ -23,7 +24,6 @@ same commit.
 |---|---|---|---|
 | [#460](https://github.com/mouhcineToumi/anydag/issues/460) | quiz, table | A byte-order mark hides the frontmatter: the `---` pair behind it is read as description text. (Boards and notes look behind it.) | `quiz/read/bom`, `table/read/bom` |
 | [#643](https://github.com/mouhcineToumi/anydag/issues/643) | board, quiz, table | Any leading `---` pair is the frontmatter, whatever it holds, where a note asks whether it is YAML. On a board, the closing `---` may have text after it on its line. | `board/read/frontmatter-not-mapping`, `board/read/frontmatter-trailing-text`, `quiz/read/frontmatter-not-mapping` |
-| [#648](https://github.com/mouhcineToumi/anydag/issues/648) | board | A frontmatter op rewrites the whole YAML block, so comments, quoting and list style are lost. | `board/write/meta-set` |
 | [#649](https://github.com/mouhcineToumi/anydag/issues/649) | quiz | A question added to a CRLF quiz is written LF, and the line before it loses its CR. | `quiz/write/crlf-add` |
 | [#650](https://github.com/mouhcineToumi/anydag/issues/650) | all | A YAML comment after a document's `id:` makes the id foreign. | `vault/ids.json` |
 

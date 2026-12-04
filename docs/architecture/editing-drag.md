@@ -150,7 +150,9 @@ that list, closed where closing it was honest.
   `locateItems` computed. It rides in `applyPatch` rather than in a route of its own so a page added
   and a card moved onto it are one history entry. The whole `pages` list travels on every write:
   `parseBoard` derives it from what the items use when the frontmatter declares none, so writing
-  only the new page would drop the ones it had inferred.
+  only the new page would drop the ones it had inferred. It changes only the lines of the keys it sets
+  (`src/board/meta.ts`, #648): it once wrote the whole block back with `yaml`'s `stringify`, and adding
+  a page dropped every comment in it and rewrote the quoting of keys nobody touched.
 - **A board is a file, and the list can make one.** `/create`, `/rename`, `/duplicate` and
   `/delete` are the list's operations on it, and the last three carry the board's `.assets/` with
   them — an image lives beside the board that pasted it.
