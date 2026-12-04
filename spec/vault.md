@@ -46,16 +46,17 @@ Boards, notes, quizzes and tables carry a permanent **id** in the `id:` key of t
   any ten characters from `[0-9a-z]`.
 - **Where it is read.** The frontmatter block is found by the note rule ([`note.md`](note.md),
   *Frontmatter*), whatever the kind, behind a byte-order mark if there is one. The id line is
-  then matched **as text, not as YAML**: a line `id:` at column 0, optional blanks, a value
-  optionally wrapped in one matching pair of `"` or `'`, and optional trailing blanks. The reader
-  gives one of three answers:
+  then read **line by line, the way YAML reads that line**: a line `id:` at column 0, optional
+  blanks, and a value. A value in one matching pair of `"` or `'` is what is between them, and may be
+  followed by a comment. A bare value ends at a comment, a `#` after a blank (#650); a `#` with no
+  blank before it is part of the value. The value is trimmed. A quote left open, text after a
+  closing quote that is not a comment, or a quote inside a bare value, reads as no `id:` line at
+  all. The reader gives one of three answers:
   - the id, when the trimmed value has the shape above;
   - **none**, when there is no frontmatter or no such line;
   - **foreign**, when the line is there and holds something else (`id: 202301011200`, a
     Zettelkasten key). A foreign `id:` belongs to someone else. The app never adopts it and a writer
     never overwrites it.
-- **Oddity (#650).** Because the line is read as text, a YAML comment after the id
-  (`id: k3f9x2m1qa # mine`) makes the id foreign.
 
 Cases: [`conformance/vault/ids.json`](conformance/vault/ids.json), and `ids` / `foreign-id` under
 [`conformance/note/read/`](conformance/note/read).

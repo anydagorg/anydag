@@ -17,6 +17,7 @@ same commit.
 | [#647](https://github.com/mouhcineToumi/anydag/issues/647) | board | A negative or non-numeric `aspect=` is reported `EB_BAD_ASPECT` and dropped, as a bad `dir=` or `frame=` is. It was applied anyway. | `board/read/bad-values` |
 | [#648](https://github.com/mouhcineToumi/anydag/issues/648) | board | A frontmatter op changes only the lines of the keys it sets. It wrote the whole block back, losing comments, quoting and list style. | `board/write/meta-set`, `board/write/meta-replace`, `board/write/meta-crlf` |
 | [#651](https://github.com/mouhcineToumi/anydag/issues/651) | board, table | A line break in an attribute string is written `\n`. It was written raw, which broke the fence line in two and turned the item into prose. | `board/write/set-attrs-newline` |
+| [#650](https://github.com/mouhcineToumi/anydag/issues/650) | all | A YAML comment after a document's `id:` is not part of the id. It made the id foreign. | `vault/ids.json` |
 
 ## Oddities
 
@@ -25,7 +26,6 @@ same commit.
 | [#460](https://github.com/mouhcineToumi/anydag/issues/460) | quiz, table | A byte-order mark hides the frontmatter: the `---` pair behind it is read as description text. (Boards and notes look behind it.) | `quiz/read/bom`, `table/read/bom` |
 | [#643](https://github.com/mouhcineToumi/anydag/issues/643) | board, quiz, table | Any leading `---` pair is the frontmatter, whatever it holds, where a note asks whether it is YAML. On a board, the closing `---` may have text after it on its line. | `board/read/frontmatter-not-mapping`, `board/read/frontmatter-trailing-text`, `quiz/read/frontmatter-not-mapping` |
 | [#649](https://github.com/mouhcineToumi/anydag/issues/649) | quiz | A question added to a CRLF quiz is written LF, and the line before it loses its CR. | `quiz/write/crlf-add` |
-| [#650](https://github.com/mouhcineToumi/anydag/issues/650) | all | A YAML comment after a document's `id:` makes the id foreign. | `vault/ids.json` |
 
 ## Open questions for v0.2
 

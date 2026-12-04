@@ -72,9 +72,29 @@
       "expected": null
     },
     {
-      "about": "oddity: the id line is read as text, not YAML, so a comment after the id makes it another shape (#650)",
+      "about": "a YAML comment after the id is not part of it, as YAML reads it (#650)",
       "text": "---\nid: k3f9x2m1qa # mine\n---\n",
+      "expected": "k3f9x2m1qa"
+    },
+    {
+      "about": "a comment after a quoted id is not part of it either (#650)",
+      "text": "---\nid: \"k3f9x2m1qa\" # mine\n---\n",
+      "expected": "k3f9x2m1qa"
+    },
+    {
+      "about": "a `#` inside quotes is part of the value, so the id is foreign",
+      "text": "---\nid: \"a #b\"\n---\n",
       "expected": false
+    },
+    {
+      "about": "a `#` with no blank before it is part of a bare value, so the id is foreign",
+      "text": "---\nid: abc#def\n---\n",
+      "expected": false
+    },
+    {
+      "about": "a quote left open is no id at all",
+      "text": "---\nid: \"abc\n---\n",
+      "expected": null
     },
     {
       "about": "trailing blanks are trimmed",
