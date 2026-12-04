@@ -1502,7 +1502,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 | Depth | Subject | State |
 |---|---|---|
 | C1 | Brief and audit | **Agreed** 4 December 2026 |
-| C2 | What is on it: the event, a task's dates, notes, projects | |
+| C2 | What is on it: the event, a task's dates, notes, projects | **Open**, presented 4 December 2026 |
 | C3 | The ranges and layouts | |
 | C4 | The screens in grey | |
 | C5 | Interaction | |
@@ -1571,3 +1571,9 @@ have to be read, though not written.
 **Decided.** Asked which of today's problems hurt most, the maintainer chose all four: it does not
 show the plan; it is hard to read; an event is thin and alone; and how it feels. No depth is
 skipped or thinned.
+
+### C2: what is on the calendar
+
+**Open.** Presented 4 December 2026 as [`calendar/02-model/MODEL.md`](calendar/02-model/MODEL.md)
+and [`calendar/02-model/model.html`](calendar/02-model/model.html). Four things are asked: an event
+that repeats, reminders, what notes do on the calendar, and what keeping an outside event makes.

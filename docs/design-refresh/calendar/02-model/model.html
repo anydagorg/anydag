@@ -1,0 +1,308 @@
+<title>AnyDag Calendar Model</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; each frame is a viewport scaled to its column; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); margin: 0; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 20px/1.3 var(--sans); margin: 56px 0 10px; text-wrap: balance; }
+h3 { font: 600 15px/1.4 var(--sans); margin: 0 0 4px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.soft { color: var(--soft); }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 16px; }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.box p:last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 680px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+.scroll { overflow-x: auto; margin: 20px 0 16px; }
+.cap { font-size: 13px; color: var(--soft); margin: 10px 0 0; }
+.tag { font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+.dir { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; }
+.dir .box.rec { border: 1.5px solid var(--strong); }
+.hl { font: 700 24px/1.15 var(--sans); letter-spacing: -0.02em; margin: 8px 0 10px; text-wrap: balance; }
+
+
+/* The task module, depth T1: the findings and the window sketch the directions are drawn in. No hue anywhere. */
+:root { --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace; }
+h3 .tag { vertical-align: 2px; }
+.note { font-size: 14px; min-width: 0; margin-top: 8px; }
+.note p { margin-bottom: 6px; max-width: 76ch; }
+.scroll { margin: 10px 0 8px; }
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+.finding { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.finding h3 { display: flex; gap: 8px; align-items: baseline; }
+.finding p { font-size: 14px; margin-bottom: 0; }
+.finding img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; margin-top: 12px; }
+.num { flex: none; font: 600 12px var(--sans); color: var(--soft); border: 1px solid var(--fill-3); border-radius: 999px; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+
+.tk { display: grid; grid-template-columns: 172px minmax(0, 1fr); height: 344px; min-width: 760px; border: 1px solid var(--fill-3); border-radius: 10px; overflow: hidden; background: var(--surface); color: var(--fg); font: 400 11.5px/1.4 var(--sans); }
+.tk .sb { background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 6px; display: grid; align-content: start; gap: 1px; min-width: 0; }
+.tk .r { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; border-radius: 6px; white-space: nowrap; min-width: 0; }
+.tk .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tk .n { color: var(--soft); font-size: 10.5px; font-weight: 400; }
+.tk .sb .cur { background: var(--surface); font-weight: 600; }
+.tk .lab { font: 600 9.5px/1.4 var(--sans); color: var(--soft); padding: 9px 6px 2px; }
+.tk .fld { display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 6px; margin: 4px 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--soft); }
+.tk .kb { font: 600 9px var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+.tk .rt { display: grid; grid-template-rows: 34px minmax(0, 1fr); min-width: 0; }
+.tk .hd { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tk .hd b { font-size: 12.5px; }
+.tk .q { color: var(--soft); }
+.tk .pb { background: var(--strong); color: var(--on-strong); font-weight: 600; border-radius: 6px; padding: 2px 9px; }
+.tk .pg { width: 110px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.tk .pg i { display: block; width: 55.5%; height: 100%; background: var(--strong); }
+.tk .ls { overflow: hidden; }
+.tk .bd { display: flex; gap: 6px; align-items: center; height: 24px; padding: 0 12px; font-weight: 600; background: var(--fill-1); border-bottom: 1px solid var(--line); }
+.tk .bd .f { margin-left: auto; font-weight: 400; color: var(--soft); font-size: 10.5px; }
+.tk .tr { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tk .tr .f { color: var(--soft); font-size: 10.5px; }
+.tk .tr .w { font-weight: 600; font-size: 10.5px; }
+.tk .tr.done .g { color: var(--soft); }
+.tk .tr.pull { color: var(--soft); border-bottom: 0; }
+.tk .id { flex: none; width: 24px; font: 400 10.5px var(--mono); color: var(--soft); }
+.tk .s { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.tk .s.bk { border-style: dashed; }
+.tk .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.tk .s.dn { background: var(--soft); }
+.tk .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+
+/* The calendar, depth C1: the week sketches the three directions are drawn in. No hue anywhere. */
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
+.dir.three { grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+.finding img { aspect-ratio: auto; }
+
+.cw { display: grid; grid-template-rows: 34px minmax(0, 1fr); height: 372px; min-width: 900px; border: 1px solid var(--fill-3); border-radius: 10px; overflow: hidden; background: var(--surface); color: var(--fg); font: 400 11px/1.35 var(--sans); }
+.cw .hd { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cw .hd b { font-size: 12.5px; }
+.cw .g { flex: 1; }
+.cw .q, .cw .n { color: var(--soft); }
+.cw .n { font-size: 10px; font-weight: 400; }
+.cw .pb { background: var(--strong); color: var(--on-strong); font-weight: 600; border-radius: 6px; padding: 2px 9px; }
+.cw .pg { width: 96px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.cw .pg i { display: block; width: 55.5%; height: 100%; background: var(--soft); }
+.cw .sw { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; padding: 1px; gap: 1px; color: var(--soft); }
+.cw .sw span { padding: 1px 8px; border-radius: 4px; }
+.cw .sw .on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+
+/* A week of hours. */
+.hg { min-width: 0; display: grid; grid-template-rows: 22px auto minmax(0, 1fr); }
+.hg .hh, .hg .ad, .hg .hr { display: grid; grid-template-columns: 38px repeat(7, minmax(0, 1fr)); }
+.hg .hh { align-items: center; border-bottom: 1px solid var(--line); color: var(--soft); }
+.hg .d { padding: 0 6px; }
+.hg .d b { color: var(--fg); font-weight: 600; }
+.hg .d.now, .hg .d.now b { color: var(--fg); font-weight: 700; }
+.hg .ad { border-bottom: 1px solid var(--fill-3); min-height: 20px; }
+.hg .gut { font-size: 9px; color: var(--soft); padding: 3px 4px 0; position: relative; }
+.hg .gut span { position: absolute; right: 5px; }
+.hg .c { border-left: 1px solid var(--line); position: relative; min-width: 0; padding: 1px 0; }
+.hg .hr { overflow: hidden; background: repeating-linear-gradient(to bottom, transparent 0 21px, var(--line) 21px 22px); }
+.chip { display: block; margin: 1px 2px; padding: 0 4px; border-radius: 4px; background: var(--fill-1); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip.n { background: none; color: var(--soft); }
+.chip.x { background: none; border: 1px dashed var(--fill-3); }
+.ev { position: absolute; box-sizing: border-box; border-radius: 4px; background: var(--fill-2); border-left: 2px solid var(--soft); padding: 0 4px; font-size: 10px; line-height: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ev.ext { background: var(--surface); border: 1px dashed var(--fill-3); color: var(--soft); }
+.ev.tb { background: var(--surface); border: 1px solid var(--soft); }
+.nowl { position: absolute; left: 0; right: 0; height: 2px; background: var(--fg); }
+
+/* The marks of a task, as the task module drew them. */
+.cw .s { flex: none; width: 10px; height: 10px; margin-top: 2px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.cw .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.cw .s.dn { background: var(--soft); }
+.cw .id { font: 400 10px var(--mono); color: var(--soft); }
+.cw .t { display: flex; gap: 5px; align-items: flex-start; padding: 2px 6px; }
+.cw .t.done { color: var(--soft); }
+.cw .t .w { display: block; font-weight: 600; font-size: 10px; }
+.cw .lh { font: 600 10px/1.4 var(--sans); color: var(--soft); padding: 7px 6px 3px; }
+
+/* B: a week of lists. */
+.pw { display: grid; grid-template-columns: 158px repeat(7, minmax(0, 1fr)); min-height: 0; }
+.pw .ln { background: var(--fill-1); border-right: 1px solid var(--line); }
+.pw .pull { color: var(--soft); padding: 6px 6px 0; display: flex; justify-content: space-between; }
+.pw .dc { border-left: 1px solid var(--line); min-width: 0; padding-bottom: 6px; }
+.pw .dc:nth-child(2) { border-left: 0; }
+.pw .dh { height: 22px; display: flex; gap: 4px; align-items: center; padding: 0 6px; margin-bottom: 3px; border-bottom: 1px solid var(--line); color: var(--soft); }
+.pw .dh b { color: var(--fg); font-weight: 600; }
+.pw .dc.now { background: var(--fill-1); }
+.pw .dc.now .dh, .pw .dc.now .dh b { color: var(--fg); font-weight: 700; }
+.pw .e { padding: 2px 6px; }
+.pw .tm { font: 400 10px var(--mono); color: var(--soft); }
+.pw hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+.pw .due { margin: 3px 6px; padding: 1px 5px; border: 1px solid var(--fill-3); border-radius: 4px; font-size: 10px; }
+.pw .none { display: block; padding: 2px 6px; color: var(--soft); }
+
+/* C: a list of calendars beside the hours. */
+.yw { display: grid; grid-template-columns: 150px minmax(0, 1fr); min-height: 0; }
+.yw .cl { background: var(--fill-1); border-right: 1px solid var(--line); }
+.yw .ck { display: flex; gap: 6px; align-items: center; padding: 2px 6px; }
+.yw .ck::before { content: ""; width: 9px; height: 9px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; background: var(--soft); }
+.yw .ck .n { margin-left: auto; }
+
+/* The task module, depth T2: the file, the anatomy card and the seven state marks. No hue anywhere. */
+.src { margin: 0 0 10px; padding: 12px 14px; background: var(--fill-1); border: 1px solid var(--line); border-radius: 8px; font: 400 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.box .src { font-size: 11.5px; padding: 8px 10px; }
+.box > .m { margin: 8px 0 10px; }
+ol { padding-left: 20px; max-width: 68ch; }
+ol li { margin-bottom: 6px; }
+
+.m { font: 400 12px/1.4 var(--sans); color: var(--fg); }
+.m .s, .m.line .s { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .s.in { border-style: dotted; }
+.m .s.bk { border-style: dashed; }
+.m .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.m .s.rv { background: conic-gradient(var(--soft) 0 75%, transparent 0); }
+.m .s.dn { background: var(--soft); }
+.m .s.cx { background: linear-gradient(45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%); }
+.m .st { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.m .st:last-child { border-bottom: 0; }
+.m .st span:last-child { color: var(--soft); }
+.m.line { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); white-space: nowrap; }
+.m .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.m .id { flex: none; font: 400 11px var(--mono); color: var(--soft); }
+.m .f { color: var(--soft); font-size: 11px; }
+.m .w { font-weight: 600; font-size: 11px; }
+.m.card { background: var(--surface); border: 1px solid var(--fill-3); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+.m.card .top { display: flex; align-items: center; gap: 8px; }
+.m.card .ttl { font-size: 15px; }
+.m.card .props { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0 10px; }
+.m.card .props span { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--soft); font-size: 11px; }
+.m.card p { margin: 0 0 6px; max-width: none; }
+.m.card .chk { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
+.m .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .c.on { background: var(--soft); }
+.m.card .sec { font-weight: 600; margin: 12px 0 5px; padding-top: 9px; border-top: 1px solid var(--line); }
+.m.card .sec .n { font-weight: 400; color: var(--soft); margin-left: 4px; }
+.m.card .m.line { margin-bottom: 4px; height: 26px; }
+.m.card .log { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; padding: 2px 0; color: var(--soft); }
+.m.card .log.say { color: var(--fg); }
+.m.card .log span { color: var(--soft); }
+
+/* The calendar, depth C2: a day as a list, and a notification. No hue anywhere. */
+.m.dl { background: var(--surface); border: 1px solid var(--fill-3); border-radius: 10px; padding: 8px 12px 6px; margin-bottom: 10px; }
+.box .m.dl { margin: 8px 0 10px; padding: 6px 10px 4px; border-color: var(--line); }
+.dl .dhd { display: flex; gap: 8px; align-items: baseline; padding-bottom: 5px; }
+.dl .dhd span { color: var(--soft); font-size: 11px; }
+.dl .rw { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 26px; border-top: 1px solid var(--line); }
+.dl .rw .tm { font: 400 11px var(--mono); color: var(--soft); }
+.dl .rw .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dl .rw .f { color: var(--soft); font-size: 11px; white-space: nowrap; }
+.dl .rw .f b { color: var(--fg); }
+.dl .rw .s { justify-self: start; }
+.dl .rw.out { color: var(--soft); border-left: 2px dashed var(--fill-3); margin-left: -8px; padding-left: 6px; }
+.dl .rw.mk { grid-template-columns: auto minmax(0, 1fr) auto; }
+.dl .pill { font: 600 10px/1.5 var(--sans); border: 1px solid var(--fill-3); border-radius: 4px; padding: 0 5px; }
+.dl .ft { border-top: 1px solid var(--line); padding: 5px 0 2px; color: var(--soft); font-size: 11px; }
+.ntf { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--fill-3); border-radius: 8px; background: var(--surface); box-shadow: 0 2px 8px color-mix(in srgb, var(--fg) 12%, transparent); font: 400 12px/1.4 var(--sans); display: grid; gap: 1px; }
+.ntf span { color: var(--soft); font-size: 11px; }
+</style>
+
+<div class="wrap">
+  <p class="soft" style="font-size:13px">AnyDag design refresh, issue 652 · the calendar, depth C2 · 4 December 2026</p>
+  <h1>What is on the calendar</h1>
+  <p class="lede">The things themselves, before any screen: what a day holds, what an event's file says, and what comes from outside the vault. Which layouts draw them is the next depth.</p>
+
+  <h2>What a day holds</h2>
+  <p>Not a screen: the parts a screen will have to place, drawn with every recommendation below.</p>
+  <div class="grid two">
+    <div><div class="m dl"><div class="dhd"><b>Fri 4 Dec</b><span>Today</span></div><div class="rw out"><span class="tm">09:00</span><span class="nm">Standup</span><span class="f">Work, weekly</span></div><div class="rw "><span class="tm">10:00</span><span class="nm">Customer call, Acme</span><span class="f">45 min</span></div><div class="rw "><span class="tm">10:30</span><span class="nm">Customer call, Globex</span><span class="f">45 min</span></div><div class="rw "><span class="tm">16:30</span><span class="nm">Dentist</span><span class="f">12 Rue Tarik Ibn Ziad</span></div><div class="rw "><span class="tm">17:30</span><span class="nm">Weekly review</span><span class="f">weekly</span></div><div class="rw "><span class="s ip"></span><span class="nm"><span class="id">#31</span> Interview customers</span><span class="f">Launch</span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#33</span> Write the copy</span><span class="f">Launch</span></div><div class="ft">3 notes made</div></div><p class="cap">Today. An outside event (<i>Standup</i>, from Work) among the vault's own, an event with a place, one that repeats, then the two tasks picked for the day.</p></div>
+    <div><div class="m dl"><div class="dhd"><b>Wed 9 Dec</b><span>next week</span></div><div class="rw mk "><span class="pill">Milestone</span><span class="nm">Beta closes</span><span class="f">Launch</span></div><div class="rw mk "><span class="pill">All day</span><span class="nm">Offsite in Lisbon</span><span class="f">to Fri 11 Dec</span></div><div class="rw out"><span class="tm">09:00</span><span class="nm">Standup</span><span class="f">Work, weekly</span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#34</span> Record the demo</span><span class="f">Launch</span></div></div><div class="m dl"><div class="dhd"><b>Sat 12 Dec</b><span>next week</span></div><div class="rw mk "><span class="pill">Due</span><span class="nm">#27 Renew the domain</span><span class="f"></span></div><div class="rw out"><span class="tm">11:00</span><span class="nm">Brunch with Leila</span><span class="f">Family</span></div></div><div class="m dl"><div class="dhd"><b>This week, no day yet</b><span>2</span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#29</span> Fix the export</span><span class="f"><b>Overdue, Tue 1 Dec</b></span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#35</span> Reply to beta feedback</span><span class="f">Site</span></div></div><p class="cap">Marks come first: a project's milestone, an event that lasts days, a deadline. Beside the days, the week's tasks that have no day yet.</p></div>
+  </div>
+
+  <h2>An event, in the folder</h2>
+  <div class="grid two">
+    <div><pre class="src">---
+title: Dentist
+kind: event
+start: 2026-12-04T16:30+00:00
+end: 2026-12-04T17:15+00:00
+where: 12 Rue Tarik Ibn Ziad
+remind: 30m
+---
+Bring the X-rays.</pre><p class="cap">A Markdown file like any note. Two new lines: where it is, and when to say so.</p></div>
+    <div><pre class="src">---
+title: Weekly review
+kind: event
+start: 2026-12-04T17:30+00:00
+end: 2026-12-04T18:00+00:00
+repeat: weekly
+until: 2027-03-26
+skip: [2026-12-25]
+---
+What moved, what slipped, what next week holds.</pre><p class="cap">One file is the whole series. A week it does not happen is a date in <code>skip:</code>.</p></div>
+  </div>
+
+  <h2>Settled with no fork</h2>
+  <div class="grid three">
+    <div class="box"><h3>A day holds marks, events, then tasks</h3><p>Its marks first: a deadline, a project's milestone or target, an event that lasts all day. Then its events in the order of their times. Then the tasks picked for it. A finished task stays on the day it was finished.</p></div><div class="box"><h3>An event is its own kind</h3><p><code>kind: event</code>, with <code>start:</code> and <code>end:</code> as today: a date is all day, a time is a time and carries its offset. An event that spans days is one mark across them.</p></div><div class="box"><h3>A place is a line</h3><p><code>where:</code> holds an address or a link, and a link opens. It is the one fact about an event a person looks for in a hurry.</p></div><div class="box"><h3>A task is here three ways</h3><p>On its day. Beside the days when it has a week and no day. As a mark on its due date, which says <i>Overdue</i> once passed. It is never given an hour (T3.0).</p></div><div class="box"><h3>A project is its marks</h3><p>Each milestone and the target date are marks on their days, saying the project's name. Moving a mark changes the date in the project's file.</p></div><div class="box"><h3>An outside calendar is a name and an address</h3><p>The address is a secret: whoever holds it reads the calendar. It is kept in the app's home on this machine, never in the vault and never synced. It is read when the calendar opens and on asking. Offline, the last copy is drawn and says when it was read. A calendar file dropped on the page is read the same way, once.</p></div><div class="box"><h3>An outside event is not a file</h3><p>It says which calendar it is from, is told from the vault's own by its shape, cannot be moved or renamed, and is not counted in what the week has done.</p></div>
+  </div>
+
+  <h2>Decision 1: an event that repeats</h2>
+  <div class="dir three">
+    <div class="box"><h3>A. It does not</h3><pre class="src">Weekly review 2026-12-04.md
+Weekly review 2026-12-11.md
+Weekly review 2026-12-18.md</pre><p>As today. A weekly review is a file a week, made by hand or by duplicating.</p><p class="soft">Nothing to build or to learn. Finding 7 stands, and an outside calendar's repeats are still read.</p></div>
+    <div class="box rec"><h3>B. A line, in a few words <span class="tag">Recommended</span></h3><pre class="src">repeat: weekly
+until: 2027-03-26
+skip: [2026-12-25]</pre><p><code>repeat:</code> says daily, weekdays, weekly, every 2 weeks, monthly or yearly, and <code>until:</code> when it stops. One file is the series. Moving one asks <i>this one</i> or <i>all</i>: this one becomes a file of its own, and the series skips that date.</p><p class="soft">A file a person can read and write by hand. It cannot say <i>the third Thursday</i>, and every move of a repeating event asks a question.</p></div>
+    <div class="box"><h3>C. The calendar standard's rules</h3><pre class="src">rrule: FREQ=MONTHLY;BYDAY=3TH;COUNT=12</pre><p>The rule every calendar exchanges, kept as it is written there.</p><p class="soft">Says anything, and an event kept from outside keeps its rule. Nobody reads or writes it by hand, so it needs a builder on the page.</p></div>
+  </div>
+
+  <h2>Decision 2: reminders</h2>
+  <p>Left open for the whole app at T2.0. A reminder is the first time the app would speak without being looked at.</p>
+  <div class="dir three">
+    <div class="box"><h3>A. None</h3><p>As today. The calendar is read, never heard.</p><p class="soft">Nothing to trust and nothing to doubt. An event typed only here is easy to miss; the calendars read from outside still remind on the phone they live on.</p></div>
+    <div class="box rec"><h3>B. On an event, while the app is open <span class="tag">Recommended</span></h3><div class="ntf"><b>Dentist, in 30 minutes</b><span>16:30, 12 Rue Tarik Ibn Ziad</span></div><p><code>remind: 30m</code> on an event. The desktop app shows the system's notification; in a browser, the page asks for permission once.</p><p class="soft">Enough for a call in half an hour. It is silent when the app is closed, and Settings has to say so plainly.</p></div>
+    <div class="box"><h3>C. On events, deadlines and the morning</h3><div class="ntf"><b>Today: 2 tasks, 5 events</b><span>Fix the export is overdue</span></div><p>Everything in B, and a deadline the day before, and one line each morning saying what the day holds.</p><p class="soft">The app keeps the day in front of the person. Three more things that can interrupt, and a morning line is unwelcome on a day off.</p></div>
+  </div>
+
+  <h2>Decision 3: notes</h2>
+  <p>Today a note sits on the day it was made, among the plans (finding 3).</p>
+  <div class="dir three">
+    <div class="box"><h3>A. Plans only</h3><div class="m dl"><div class="dhd"><b>Fri 4 Dec</b><span>Today</span></div><div class="rw "><span class="tm">16:30</span><span class="nm">Dentist</span><span class="f"></span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#33</span> Write the copy</span><span class="f"></span></div></div><p>Notes leave the calendar. What was written when is found from Home and from search.</p><p class="soft">The calendar says one thing. The answer to <i>what did I write last Tuesday</i> moves elsewhere.</p></div>
+    <div class="box rec"><h3>B. A count on the day <span class="tag">Recommended</span></h3><div class="m dl"><div class="dhd"><b>Fri 4 Dec</b><span>Today</span></div><div class="rw "><span class="tm">16:30</span><span class="nm">Dentist</span><span class="f"></span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#33</span> Write the copy</span><span class="f"></span></div><div class="ft">3 notes made</div></div><p>A day says how many notes were made on it. The count opens their list. No note is a row among the plans.</p><p class="soft">The memory stays, out of the way. One more small thing on every day that has notes.</p></div>
+    <div class="box"><h3>C. A note for each day</h3><div class="m dl"><div class="dhd"><b>Fri 4 Dec</b><span>Today</span></div><div class="rw "><span class="tm">16:30</span><span class="nm">Dentist</span><span class="f"></span></div><div class="rw "><span class="s td"></span><span class="nm"><span class="id">#33</span> Write the copy</span><span class="f"></span></div><div class="ft">Open the day's note</div></div><pre class="src">Days/2026-12-04.md</pre><p>Each day has a note of its own, made the first time it is opened from the day's heading.</p><p class="soft">The daily note of Obsidian and Craft. A new habit and a folder of dated files; it can be added later without undoing B.</p></div>
+  </div>
+
+  <h2>Decision 4: keeping an outside event</h2>
+  <p><i>Keep in the vault</i> makes a file for an event that came from another calendar, so notes can be written on it.</p>
+  <div class="dir three">
+    <div class="box"><h3>A. A copy that goes its own way</h3><div class="m dl"><div class="dhd"><b>Tue 1 Dec</b><span></span></div><div class="rw "><span class="tm">13:00</span><span class="nm">1:1 with Omar</span><span class="f"></span></div></div><p>A plain event with the time copied. The outside event is no longer drawn.</p><p class="soft">The simplest file. When the meeting moves in the outside calendar, the copy is wrong and nothing says so.</p></div>
+    <div class="box rec"><h3>B. A note tied to the outside event <span class="tag">Recommended</span></h3><div class="m dl"><div class="dhd"><b>Tue 1 Dec</b><span></span></div><div class="rw out"><span class="tm">13:00</span><span class="nm">1:1 with Omar</span><span class="f">Work, has a note</span></div></div><pre class="src">from: Work
+uid: 7f3a09c2@calendar.example</pre><p>The file says which calendar it is from. One row is drawn, not two. When the outside event moves, the row shows the new time and offers to update the file; when it is gone, the file stays and says so.</p><p class="soft">Notes on a meeting survive the meeting moving. The file is never rewritten by a refresh, so it can be a step behind until the person says yes.</p></div>
+    <div class="box"><h3>C. Not kept</h3><div class="m dl"><div class="dhd"><b>Tue 1 Dec</b><span></span></div><div class="rw out"><span class="tm">13:00</span><span class="nm">1:1 with Omar</span><span class="f">Work</span></div></div><p>An outside event is only looked at. Notes about it are a note, linked by hand.</p><p class="soft">Nothing to keep in step. The meeting and what was said in it are never one thing.</p></div>
+  </div>
+  <div class="grid two" style="margin-top:14px">
+    <div><pre class="src">---
+title: 1:1 with Omar
+kind: event
+from: Work
+uid: 7f3a09c2@calendar.example
+start: 2026-12-01T13:00+00:00
+end: 2026-12-01T14:00+00:00
+---
+Ask about the pricing page.</pre><p class="cap">Decision 4 B: the kept event's file. <code>from:</code> names the calendar and <code>uid:</code> is the outside event's own id, so the tie survives a rebuilt index and another machine. Where that calendar is not added, the file is a plain event at the time it holds.</p></div>
+  </div>
+
+  <h2>Left out, and why</h2>
+  <div class="scroll"><table><tr><th>Left out</th><th>Why</th></tr><tr><td>Guests and invitations</td><td>One person's calendar. Who is coming is written in the text</td></tr><tr><td>A colour for each event</td><td>A project is its name (T7.2), and hue is kept for what is overdue</td></tr><tr><td>Busy and free</td><td>Nothing here is shared, so nothing asks</td></tr><tr><td>An hour on a task</td><td>A thing with an hour is an event (T3.0)</td></tr><tr><td>Repeating tasks</td><td>Left out at T2.0; an event repeats, a task is done once</td></tr><tr><td>Writing to an outside calendar</td><td>Rejected at C1.2</td></tr></table></div>
+
+  <h2>The depths after this one</h2>
+  <div class="scroll"><table><tr><th>Depth</th><th>Subject</th></tr><tr><td>C3</td><td>The ranges and layouts: month, week and day, what Rows and Days become, a list of what is coming, the phone</td></tr><tr><td>C4</td><td>The screens in grey</td></tr><tr><td>C5</td><td>Interaction: making, moving, opening a thing beside the days, the keys, giving a task a day</td></tr><tr><td>C6</td><td>Colour on the four themes, and the split into issues</td></tr></table></div>
+</div>
