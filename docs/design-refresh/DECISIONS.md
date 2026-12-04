@@ -1506,7 +1506,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 | C3 | The ranges and layouts | **Agreed** 4 December 2026 |
 | C4 | The screens in grey | **Agreed** 4 December 2026 |
 | C5 | Interaction | **Agreed** 4 December 2026 |
-| C6 | Colour, and the split into issues | **Open**, presented 4 December 2026 |
+| C6 | Colour, and the split into issues | **Agreed** 4 December 2026 |
 
 ### C1: brief and audit
 
@@ -1864,7 +1864,59 @@ set after, on the card.
 
 ### C6: colour, and the split into issues
 
-**Open.** Presented 4 December 2026 as [`calendar/06-colour/COLOUR.md`](calendar/06-colour/COLOUR.md),
+**Agreed 4 December 2026.** Presented as [`calendar/06-colour/COLOUR.md`](calendar/06-colour/COLOUR.md),
 [`calendar/06-colour/colour.html`](calendar/06-colour/colour.html) and
-[`calendar/SPLIT.md`](calendar/SPLIT.md). Two things are asked: what has a hue on the calendar, and
-whether the fourteen issues are filed as cut.
+[`calendar/SPLIT.md`](calendar/SPLIT.md). The maintainer took the recommendation in both
+decisions. No hue was invented and no role was added: the grey screens of C4 take the roles depth
+7 agreed, on the four themes depth 8 leaves.
+
+#### C6.0 Settled with no fork: from grey to role
+
+- **Surfaces.** The page is `paper`. The plan's side, a week's cell in a month and today's column
+  are `paper100`. The card a thing opens as is `card` with an `outline` border and a menu's shadow.
+- **Events.** An event of the vault, in Hours, is `paper200` with a `slate` edge and `ink` words;
+  across days it is a `paper200` band. One that is over is `paper100` with `slate` words. One from
+  another calendar is `paper` with a dashed `outline` and `slate` words: told by shape.
+- **Marks and words.** A deadline, a milestone and a target have an `outline` border and `ink`
+  words. *Overdue* is `dangerText` and heavy. A task's state mark and the week's bar are `slate`,
+  shape and length only (T7.0).
+- **Where you are.** Today's disc and the line of now are `ink` with `paper` figures: grey and
+  weight, as 7.1 says of what is current. The thing whose card is open is `paper200` and heavy.
+- **What can be acted on.** The row the keys are on and a row being typed have the `accent` ring.
+  A day, or a week's cell, that a thing is dragged onto is `accentSoft` with an `accent` outline.
+  *New event* is `accent` with `card` text, the one strong shape on the page.
+
+#### C6.1 Only what is overdue has a hue
+
+**Decided.** On the calendar the accent says what can be acted on and `dangerText` says *Overdue*.
+Today, now, an event and the calendar it came from are ink, slate and shape.
+
+**Why.** It is depth 7 and T7.1 as agreed, and the page reads the same in Neutral and Neutral
+Dark, where the accent is ink.
+
+**Rejected.** *Now is the accent* (today's disc and the line of now): most calendars do it and now
+is found at a glance, but it amends 7.1, since the accent would say where you are as well as what
+can be acted on, and in Neutral it is ink again. *Each calendar has a hue* (Notion Calendar,
+Google Calendar, from memory): a hue on every event, a colour to pick for each calendar, greys in
+Neutral, and what C2.0 left out.
+
+**Accepted cost.** Now is found by its weight, not by a colour, and two calendars are not told
+apart without reading.
+
+#### C6.2 The split is filed
+
+**Decided.** The calendar is fourteen implementation issues in three waves (the model, the
+screens, working it), filed at `status: triage` for the maintainer to mark ready, and a comment on
+each of six issues already filed that the calendar changes (#668, #678, #679, #720, #721, #729).
+The list, its order and what each issue builds are in [`calendar/SPLIT.md`](calendar/SPLIT.md).
+Filed the same day as #735 to #748, and the six comments posted.
+
+**Why.** The app has to work after every issue: the event's file and the range's answer land
+first under today's calendar, then the screens replace it, then the ways of working it.
+
+**Rejected.** *Agreeing the cut and filing later*, and *changing the cut first*: neither was asked
+for.
+
+**Accepted cost.** The issues point at drawings on `design/652-refresh`, which is not yet pushed.
+Six questions are left open in the issues that own them, listed at the foot of `calendar/SPLIT.md`;
+one of them corrects C5.0, which named a clock setting the app does not have.

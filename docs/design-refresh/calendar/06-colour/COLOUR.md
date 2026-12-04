@@ -43,6 +43,12 @@ Dark, and a row's states on all four.
 Fourteen issues in three waves, and a comment on six already filed: [`../SPLIT.md`](../SPLIT.md).
 File them and comment, or change the cut first.
 
+## What was agreed
+
+On 4 December 2026: **1 A**, only what is overdue has a hue; **2**, the fourteen issues are filed
+as cut, and the six comments posted. They are #735 to #748. The entries are C6.0 to C6.2 in
+[`../../DECISIONS.md`](../../DECISIONS.md).
+
 ## One correction
 
 C5.0 said *the clock Settings says*. Settings has *Weeks start on* and no choice of clock today.
