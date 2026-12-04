@@ -817,10 +817,12 @@
   overlapping spans (#392). `src/board/eol.ts` holds the rule: a `\r` before `\n` is part of the
   break, a BOM at offset 0 is part of no line. `scanFences` and `locateItems` keep both outside every
   offset and hand out LF bodies; every writer (`applyPatch`, `renameItemId`, the repairs, the server's
-  `withKeys`/`withTitle`) puts the mark back and writes the line endings of the block it replaced, or
-  the file's for a new one (`eolAt`, `eolOf`). An offset counted in an LF `body` is not an offset
-  into a CRLF file — use the fence's `bodyStart`/`bodyEnd`. `test/board-eol.test.ts` runs every op
-  against CRLF, mixed and BOM twins of one board and holds each to the LF twin's result.
+  `withKeys`/`withTitle`) splices in the line endings of the block it replaced, or the file's for a
+  new one (`eolAt`, `eolOf`). An offset counted in an LF `body` is not an offset into a CRLF file —
+  use the fence's `bodyStart`/`bodyEnd`. `test/board-eol.test.ts` runs every op against CRLF, mixed
+  and BOM twins of one board and holds each to the LF twin's result. **The file that lands on disk is
+  then LF with no mark**: the store writes every document in `canonical` form (`VaultStore.write`,
+  #649), the rule the file-format spec states, so a CRLF file read in becomes LF on its first write.
 
 - **A board fence's unquoted attribute ends at the `}` that closes the braces.** `src=plan.assets/x.png}`
   is how a regex over the text reads the last attribute of an image fence if `}` is allowed in a

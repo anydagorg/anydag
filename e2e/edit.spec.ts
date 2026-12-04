@@ -90,12 +90,11 @@ test("a click is not a drag", async ({ page }) => {
 /*
  * A board written on Windows. A CRLF file once read as one prose card, and Delete on it erased the
  * board (#391); a BOM made the frontmatter a card, and the first drag wrote a corrupted file (#392).
- * Both must draw and write as their LF twin does, the file's own line endings and mark kept.
+ * Both must draw and write as their LF twin does, and what is written is LF with no mark (#649).
  */
 const CRLF = BOARD.replace(/\n/g, "\r\n");
-const lone = (text: string) => /(?<!\r)\n/.test(text);
 
-test("Delete on a CRLF board takes one card and keeps the file CRLF (#391)", async ({ page }) => {
+test("Delete on a CRLF board takes one card and writes the file LF (#391, #649)", async ({ page }) => {
   fs.writeFileSync(file, CRLF);
   await open(page);
   await expect(page.locator("[data-dag-item]")).toHaveCount(2);
@@ -106,13 +105,13 @@ test("Delete on a CRLF board takes one card and keeps the file CRLF (#391)", asy
   await expect.poll(() => fs.readFileSync(file, "utf8"), { timeout: 5_000 }).not.toContain("The first item.");
 
   const after = fs.readFileSync(file, "utf8");
-  expect(after).toContain("```md {#two}\r\nThe second item.\r\n```");
-  expect(after.startsWith("---\r\ntitle: Drag me\r\n---\r\n")).toBe(true);
-  expect(lone(after)).toBe(false);
+  expect(after).toContain("```md {#two}\nThe second item.\n```");
+  expect(after.startsWith("---\ntitle: Drag me\n---\n")).toBe(true);
+  expect(after).not.toContain("\r");
   await expect(page.locator("[data-dag-item]")).toHaveCount(1);
 });
 
-test("a drag on a BOM board pins the cards and keeps the mark (#392)", async ({ page }) => {
+test("a drag on a BOM board pins the cards and writes it LF with no mark (#392, #649)", async ({ page }) => {
   fs.writeFileSync(file, `﻿${CRLF}`);
   await open(page);
   await expect(page.locator("[data-dag-item]")).toHaveCount(2);
@@ -127,11 +126,11 @@ test("a drag on a BOM board pins the cards and keeps the mark (#392)", async ({ 
   await expect.poll(() => fs.readFileSync(file, "utf8"), { timeout: 5_000 }).toMatch(/```md \{#one x=\d+ y=\d+\}/);
 
   const after = fs.readFileSync(file, "utf8");
-  expect(after.startsWith("﻿---\r\ntitle: Drag me\r\n---\r\n")).toBe(true);
-  expect(after.indexOf("﻿", 1)).toBe(-1);
-  expect(after).toMatch(/```md \{#two x=\d+ y=\d+\}\r\nThe second item\.\r\n```/);
+  expect(after.startsWith("---\ntitle: Drag me\n---\n")).toBe(true);
+  expect(after).not.toContain("\ufeff");
+  expect(after).toMatch(/```md \{#two x=\d+ y=\d+\}\nThe second item\.\n```/);
   expect(after.split("\n").length).toBe(CRLF.split("\n").length);
-  expect(lone(after)).toBe(false);
+  expect(after).not.toContain("\r");
   await page.reload();
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
   await expect(page.locator("[data-dag-item]")).toHaveCount(2);

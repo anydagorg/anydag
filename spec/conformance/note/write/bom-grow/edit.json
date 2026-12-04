@@ -1,5 +1,5 @@
 {
-  "about": "A frontmatter grown in a marked file goes behind the mark.",
+  "about": "A frontmatter grown in a marked note goes at the start, and the mark is dropped (#649).",
   "frontmatter": {
     "status": "todo"
   }

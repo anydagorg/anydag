@@ -1,5 +1,5 @@
 {
-  "about": "A CRLF board edited stays CRLF: the body is written with the block's line ending.",
+  "about": "A CRLF board with a body set is written LF, every line (#649).",
   "ops": [
     {
       "id": "a",

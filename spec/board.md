@@ -239,12 +239,9 @@ was: other items, prose, comments, padding and unknown attributes.
 
 ### Line endings and the mark
 
-- A block written over an existing one takes **that block's** line ending, the one on its first
-  line (or the file's, if that line is the last).
-- A new block takes the **file's**: CRLF when more than half of the file's line breaks are CRLF,
-  otherwise LF.
-- A body sent in an edit is read as LF, so a CRLF body is not a change to every line.
-- A byte-order mark stays at offset 0. A new frontmatter goes behind it.
+The written file is in the canonical form ([`README.md`](README.md), *Conventions*): every line
+break LF and no byte-order mark, whatever the file held (#649). A body sent in an edit may be LF or
+CRLF, and is written LF.
 
 Cases: `crlf-set-body`, `crlf-insert`, `mixed-eol-set-attrs`, `bom-meta`.
 
@@ -271,7 +268,7 @@ type; an insert's `after`, or a move's `before` or `after`, that names no item. 
 block to the first, so that each one's offsets are still valid. Appends follow, in the order given.
 Then moves, each against the file as the one before it left it. Frontmatter ops come last.
 
-**A body** is spliced between the fence lines and written in the block's line ending. If the new
+**A body** is spliced between the fence lines. If the new
 body has a line that is only (blank-padded) backticks, as long as or longer than the fence, the
 block is rewritten with a fence one backtick longer than the longest such run, and never shorter
 than three. A fence with zero body lines and one with one empty body line both read as `""`, and a
@@ -306,7 +303,7 @@ after it up to the next line at column 0 that is not a `-` item, with blank line
 out. A key that is set has its lines replaced where they are, by `key:` and its value in YAML's
 block style, two-space indents. A new key is added after the last line of the block. A removed key
 loses its lines. Every other line (comments, blank lines, other keys, their quoting and style) is
-left as written, and the lines a writer adds take the block's line ending. If the existing YAML
+left as written. If the existing YAML
 cannot be read, or is not a mapping, the op changes nothing. If a top-level key is not on a line of
 its own (a flow mapping, say), the block is written back whole in YAML's block style. A file with
 no frontmatter grows one, followed by a blank line. When the last key goes, the block goes too, with

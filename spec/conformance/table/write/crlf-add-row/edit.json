@@ -1,5 +1,5 @@
 {
-  "about": "A line added to a CRLF table is CRLF.",
+  "about": "A row added to a CRLF table: the whole table is written LF (#649).",
   "ops": [
     {
       "op": "addRow",

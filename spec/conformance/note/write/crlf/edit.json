@@ -1,5 +1,5 @@
 {
-  "about": "A CRLF frontmatter is written CRLF.",
+  "about": "A frontmatter write on a CRLF note leaves the whole note LF (#649).",
   "frontmatter": {
     "status": "todo"
   }

@@ -20,6 +20,7 @@ import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { describe, expect, it } from "vitest";
 
+import { canonical } from "../src/board/eol";
 import { applyPatch, type PatchOp } from "../src/board/patch";
 import { locateItems } from "../src/board/locate";
 import { parseBoard } from "../src/board/parseBoard";
@@ -343,7 +344,10 @@ function writeCase(dir: string, write: (text: string, edit: never) => string | n
   const ext = input.slice("input".length);
   const text = fs.readFileSync(path.join(dir, input), "utf8");
   const edit = readJson<Obj>(path.join(dir, "edit.json"));
-  const out = write(text, edit as never);
+  /* The store writes every document in its canonical form, LF and no mark (`VaultStore.write`, #649):
+     the last step of every write, after the edit and the stamp. */
+  const written = write(text, edit as never);
+  const out = written === null ? null : canonical(written);
   const outFile = path.join(dir, `output${ext}`);
   const refusedFile = path.join(dir, "expected.json");
   if (UPDATE) {

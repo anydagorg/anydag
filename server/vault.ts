@@ -33,6 +33,7 @@ import { setImmediate as yieldNow } from "node:timers/promises";
 
 import watcher from "@parcel/watcher";
 
+import { canonical } from "../src/board/eol";
 import type { NoteEvent } from "../src/note/event";
 import type { Project } from "../src/note/project";
 import type { Task } from "../src/note/task";
@@ -1442,7 +1443,7 @@ export class Vault {
       }
       const had = frontId(text);
       if (had === false && !force) return false;
-      if (had !== row.id) writeAtomic(abs, withId(text, row.id));
+      if (had !== row.id) writeDocument(abs, withId(text, row.id));
     }
     this.putRow({ ...row, minted: 1 });
     return true;
@@ -1520,7 +1521,7 @@ export class Vault {
     }
     if (base != null && base !== now.base) throw new Conflict(now.base, now.text);
     const own = frontId(now.text);
-    const body = typeof own === "string" && frontId(text) === null ? withId(text, own) : text;
+    const body = canonical(typeof own === "string" && frontId(text) === null ? withId(text, own) : text);
     if (now.text !== body) {
       writeAtomic(file, body);
       this.mintTargets(body, now.text);
@@ -1544,14 +1545,15 @@ export class Vault {
     const abs = this.writeAt(file);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     if (comp !== null) {
-      writeAtomic(abs, text);
-      this.emit({ type: "doc", kind: "board", name: settled, sha1: sha1(text), title: titleOf(text) ?? null });
+      const body = canonical(text);
+      writeAtomic(abs, body);
+      this.emit({ type: "doc", kind: "board", name: settled, sha1: sha1(body), title: titleOf(body) ?? null });
       return settled;
     }
     const taken = (x: string): boolean => !!this.home.docById(this.id, x);
     const own = frontId(text);
     const id = validId(opts.id) && !taken(opts.id) ? opts.id : own && !taken(own) ? own : mint(taken);
-    const body = own === false ? text : withId(text, id);
+    const body = canonical(own === false ? text : withId(text, id));
     writeAtomic(abs, body);
     this.putRow({
       vault: this.id,
@@ -1623,7 +1625,7 @@ export class Vault {
     if (copy) {
       const own = frontId(text);
       const id = mint((x) => !!this.home.docById(this.id, x));
-      writeAtomic(toAbs, own === false ? text : own ? withId(text, id) : text);
+      writeDocument(toAbs, own === false ? text : own ? withId(text, id) : text);
       this.putRow({ vault: this.id, id, path: target, kind, created: instant(), minted: own ? 1 : 0, title: null });
       const assets = this.abs(assetsPrefix(name));
       if (isDir(assets)) fs.cpSync(assets, this.abs(assetsPrefix(settled)), { recursive: true });
@@ -1631,7 +1633,7 @@ export class Vault {
     }
     const next = opts.edit ? opts.edit(text) : text;
     if (caseOnly || next !== text) {
-      writeAtomic(toAbs, next);
+      writeDocument(toAbs, next);
       if (!caseOnly || !sameFile(fromAbs, toAbs)) fs.rmSync(fromAbs, { force: true });
     } else moveFile(fromAbs, toAbs);
     const assets = this.abs(assetsPrefix(name));
@@ -2000,7 +2002,7 @@ export class Vault {
       if (kept.kind !== "file" && kept.minted) {
         const abs = this.writeAt(file);
         try {
-          writeAtomic(abs, withId(fs.readFileSync(abs, "utf8"), id));
+          writeDocument(abs, withId(fs.readFileSync(abs, "utf8"), id));
         } catch {
           /* a file that would not take it: the next walk gives it one */
         }
@@ -2930,6 +2932,14 @@ export function writeAtomic(file: string, text: string | Uint8Array): void {
     fs.rmSync(tmp, { force: true });
     throw e;
   }
+}
+
+/**
+ * A document's text written as every writer leaves one (#649): LF, no byte-order mark. Attachments,
+ * records and the app's own JSON go through `writeAtomic` as they are.
+ */
+function writeDocument(file: string, text: string): void {
+  writeAtomic(file, canonical(text));
 }
 
 /** `${size}:${sha1}` of an attachment's bytes. */

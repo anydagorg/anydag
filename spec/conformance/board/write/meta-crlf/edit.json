@@ -1,9 +1,11 @@
 {
-  "about": "A frontmatter op on a CRLF block writes the key it adds in CRLF and leaves the other lines as written (#648).",
+  "about": "A frontmatter op on a CRLF block adds its key and leaves the other lines as written (#648), and the file is written LF (#649).",
   "ops": [
     {
       "meta": {
-        "pages": ["One"]
+        "pages": [
+          "One"
+        ]
       }
     }
   ]

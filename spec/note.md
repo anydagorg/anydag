@@ -132,9 +132,8 @@ A note's body belongs to the person, and an editor writes only the blocks the pe
 spec does not fix how Markdown is re-serialised. It fixes the **frontmatter writers**, which change
 only the lines they are about:
 
-- The mark stays at offset 0, and the writer works behind it.
-- The block's own line ending is used: CRLF if the frontmatter block holds one, else LF. A new block
-  is LF.
+- The note is written in the canonical form ([`README.md`](README.md), *Conventions*): LF, and a
+  byte-order mark dropped (#649).
 - A note with no frontmatter grows one at the start, **with no blank line after it** (the body starts
   at once). If nothing would go in it, nothing is written.
 

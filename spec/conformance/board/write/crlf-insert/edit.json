@@ -1,5 +1,5 @@
 {
-  "about": "A new block takes the file's line ending.",
+  "about": "A new block in a CRLF board: the whole file is written LF (#649).",
   "ops": [
     {
       "insert": {
