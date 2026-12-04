@@ -1,0 +1,10 @@
+{
+  "about": "A byte-order mark stays at offset 0 through a frontmatter write.",
+  "ops": [
+    {
+      "meta": {
+        "title": "Still marked"
+      }
+    }
+  ]
+}

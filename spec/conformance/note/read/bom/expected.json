@@ -1,0 +1,16 @@
+{
+  "about": "A byte-order mark is kept and never read: the frontmatter behind it is found.",
+  "bom": true,
+  "frontmatter": "title: Marked\nstatus: done",
+  "body": "\nbody\n",
+  "title": "Marked",
+  "id": null,
+  "task": {
+    "status": "done"
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

@@ -163,6 +163,7 @@ One line each; the full account with the defect that found it is in
 | tasks, projects, the calendar, time zones | [`tasks-projects-calendar.md`](docs/architecture/tasks-projects-calendar.md) |
 | quizzes · tables · attachments | [`quizzes.md`](docs/architecture/quizzes.md) · [`tables.md`](docs/architecture/tables.md) · [`attachments.md`](docs/architecture/attachments.md) |
 | ids, `dag:` references, embeds, backlinks, wikilinks, `?view=1` | [`references.md`](docs/architecture/references.md) |
+| what a file in a vault means, for a reader or writer that is not this code | [`spec/`](spec/README.md) and its conformance suite |
 | search · the trash · the lock | [`search.md`](docs/architecture/search.md) · [`trash.md`](docs/architecture/trash.md) · [`lock.md`](docs/architecture/lock.md) |
 | the graph view: `/__board/graph`, its fields, the view model | [`graph.md`](docs/architecture/graph.md) |
 | settings and preferences | [`settings.md`](docs/architecture/settings.md) |
@@ -181,7 +182,9 @@ One line each; the full account with the defect that found it is in
 
 Section names in italics inside those files (*Picking a node*, *The time zone*) are listed with their
 file in the index at the foot of [`docs/architecture/README.md`](docs/architecture/README.md).
-Other reference material: `docs/dsl/` (the grammar, one sheet per type), `docs/generate/` (the prompt
+Other reference material: [`spec/`](spec/README.md) (the file formats as a versioned, descriptive spec,
+with a language-neutral conformance suite that `test/spec-conformance.test.ts` holds to the parsers: a
+change to how a file reads or writes is a change to it), `docs/dsl/` (the grammar, one sheet per type), `docs/generate/` (the prompt
 card's system prompt), `docs/parity.json` and `docs/PARITY.md`, `skills/anydag/` (the agent skill),
 `icons/README.md`, `desktop/README.md`, `site/README.md` (the landing page at anydag.com).
 

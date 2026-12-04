@@ -1,0 +1,36 @@
+{
+  "about": "Frontmatter, description, a question with a body, two options and an explanation.",
+  "frontmatter": "---\ntitle: Postgres\n---\n",
+  "description": "The description.",
+  "shuffle": false,
+  "questions": [
+    {
+      "id": "q1",
+      "prompt": "What does VACUUM reclaim?",
+      "body": "More prompt.",
+      "options": [
+        {
+          "text": "Index bloat only",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 11
+        },
+        {
+          "text": "Dead tuples",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 12
+        }
+      ],
+      "why": "Explanation.\nSecond line.",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 7
+    }
+  ],
+  "diagnostics": []
+}

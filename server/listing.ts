@@ -24,6 +24,7 @@ import { tagsOfFront } from "../src/note/tags";
 import { indexedTaskOfFront, type Task } from "../src/note/task";
 import { parseQuiz } from "../src/quiz/parse";
 import { titleOfFront } from "../src/refs/extract";
+import { loadFronts, saveFronts } from "./front-store";
 import { idOfFront } from "./ids";
 import { classify, ignored, type Kind, refusal, type TextKind } from "./names";
 
@@ -206,22 +207,46 @@ const stampOf = (st: fs.Stats): string => `${st.mtimeMs}:${st.size}:${st.ino}`;
 /**
  * The listing of one folder, keeping each text's frontmatter against the stat it was read at, so a
  * second listing reads only what changed. One per vault, on whichever thread lists it.
+ *
+ * With a `home`, what it keeps is also kept there (`server/front-store.ts`, #656): its first listing
+ * starts from the fronts the home holds for the folder, so a server started again reads only the
+ * texts whose stamp moved while it was down, and each listing writes what it read again and what went.
  */
 export class Lister {
   private fronts = new Map<string, Front>();
+  /** Whether `fronts` has been started from the home's: on the first listing, once. */
+  private loaded = false;
 
-  constructor(readonly root: string) {}
+  constructor(
+    readonly root: string,
+    readonly home: string | null = null,
+  ) {}
 
   list(types: ReadonlySet<string>): Listing {
     const { docs, folders, marks } = walk(this.root, types);
+    if (!this.loaded) {
+      this.loaded = true;
+      if (this.home !== null && !this.fronts.size) this.fronts = loadFronts(this.home, this.root);
+    }
+    const had = this.fronts;
     const kept = new Map<string, Front>();
+    const put: [string, Front][] = [];
     const inside = insideOf(this.root);
     const found = docs.map((d) => {
-      const f = readFound(this.root, d, this.fronts.get(d.file), inside);
-      if (f.front) kept.set(d.file, f.front);
+      const was = had.get(d.file);
+      const f = readFound(this.root, d, was, inside);
+      if (f.front) {
+        kept.set(d.file, f.front);
+        if (f.front !== was) put.push([d.file, f.front]);
+      }
       return f;
     });
     this.fronts = kept;
+    if (this.home !== null) {
+      const drop: string[] = [];
+      for (const file of had.keys()) if (!kept.has(file)) drop.push(file);
+      if (put.length || drop.length) saveFronts(this.home, this.root, put, drop);
+    }
     return { docs, folders, marks, found };
   }
 }
@@ -249,8 +274,15 @@ export function insideOf(root: string): (abs: string) => boolean {
 
 /* -- the thread ----------------------------------------------------------------------------- */
 
-/** What goes to the worker — a listing, the next part of one, a vault closed — and what comes back. */
-export type ListAsk = { id: number; root: string; types: string[]; walkOnly: boolean } | { next: number } | { forget: string };
+/**
+ * What goes to the worker — a listing, the next part of one, a vault closed — and what comes back. A
+ * listing's `home` is the app's home, whose `fronts.sqlite` keeps what each text's frontmatter says;
+ * `null` keeps it in memory only.
+ */
+export type ListAsk =
+  | { id: number; root: string; home: string | null; types: string[]; walkOnly: boolean }
+  | { next: number }
+  | { forget: string };
 /**
  * A listing comes back in parts of `PART` documents and then its folders, **each part asked for
  * after the last was read**: one message of 50,000 documents took 120 ms to read on the thread that
@@ -328,14 +360,14 @@ class Thread {
     return w;
   }
 
-  ask(root: string, types: ReadonlySet<string>, walkOnly: boolean): Promise<Listing> {
+  ask(root: string, home: string | null, types: ReadonlySet<string>, walkOnly: boolean): Promise<Listing> {
     const w = (this.worker ??= this.start());
     const id = this.next++;
     return new Promise((ok, no) => {
       this.waiting.set(id, { ok, no, docs: [], found: [] });
       // An idle worker does not hold the process open; one with a question out does.
       w.ref();
-      w.postMessage({ id, root, types: [...types], walkOnly } satisfies ListAsk);
+      w.postMessage({ id, root, home, types: [...types], walkOnly } satisfies ListAsk);
     });
   }
 
@@ -368,7 +400,7 @@ export async function listVault(lister: Lister, types: ReadonlySet<string>, walk
   const t = theThread();
   if (t) {
     try {
-      return await t.ask(lister.root, types, walkOnly);
+      return await t.ask(lister.root, lister.home, types, walkOnly);
     } catch (e) {
       console.warn(`anydag: listing ${lister.root} inline: ${(e as Error)?.message ?? e}`);
     }

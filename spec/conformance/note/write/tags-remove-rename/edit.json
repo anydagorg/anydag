@@ -1,0 +1,12 @@
+{
+  "about": "Removing and renaming keep the others in place.",
+  "tags": {
+    "remove": [
+      "A"
+    ],
+    "rename": {
+      "from": "b",
+      "to": "B2"
+    }
+  }
+}

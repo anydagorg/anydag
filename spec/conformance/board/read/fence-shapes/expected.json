@@ -1,0 +1,61 @@
+{
+  "about": "An opener may be indented; a closer may be indented and followed by blanks; `~~~` opens nothing; a backtick run with text after it does not close.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "indented opener",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": true,
+      "line": 5,
+      "attrs": [],
+      "body": "~~~md\ntilde is not a board fence\n~~~",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "b",
+      "type": "md",
+      "prose": false,
+      "line": 9,
+      "attrs": [
+        [
+          "id",
+          "b"
+        ]
+      ],
+      "body": "not closed by text after ticks\n``` trailing\nstill body",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

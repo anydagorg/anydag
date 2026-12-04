@@ -1,0 +1,326 @@
+{
+  "about": "Every diagnostic a question can raise.",
+  "frontmatter": null,
+  "description": "",
+  "shuffle": false,
+  "questions": [
+    {
+      "id": "p",
+      "prompt": "",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 3
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 4
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 1
+    },
+    {
+      "id": "a",
+      "prompt": "One option",
+      "body": "",
+      "options": [
+        {
+          "text": "only",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 8
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 6
+    },
+    {
+      "id": "b",
+      "prompt": "None right",
+      "body": "",
+      "options": [
+        {
+          "text": "x",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 12
+        },
+        {
+          "text": "y",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 13
+        },
+        {
+          "text": "",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 14
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 10
+    },
+    {
+      "id": "c",
+      "prompt": "No options",
+      "body": "Just prose.",
+      "options": [],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 16
+    },
+    {
+      "id": "d",
+      "prompt": "Stray",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 22
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 23
+        }
+      ],
+      "why": "why",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "stray": "stray paragraph",
+      "line": 20
+    },
+    {
+      "id": "a",
+      "prompt": "Dup",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 31
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 32
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 29
+    },
+    {
+      "prompt": "No id",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 36
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 37
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 34
+    },
+    {
+      "id": "u",
+      "prompt": "Unknown",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 41
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 42
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 39
+    },
+    {
+      "id": "mo",
+      "prompt": "Multi open",
+      "body": "",
+      "options": [],
+      "why": "answer",
+      "open": true,
+      "card": false,
+      "multiFlag": true,
+      "multi": true,
+      "line": 44
+    },
+    {
+      "id": "co",
+      "prompt": "Card with options",
+      "body": "",
+      "options": [
+        {
+          "text": "y",
+          "correct": true,
+          "pin": false,
+          "pinned": false,
+          "line": 50
+        },
+        {
+          "text": "n",
+          "correct": false,
+          "pin": false,
+          "pinned": false,
+          "line": 51
+        }
+      ],
+      "why": "",
+      "open": false,
+      "card": false,
+      "multiFlag": false,
+      "multi": false,
+      "line": 48
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 1,
+      "col": 1,
+      "code": "EQ_NO_PROMPT",
+      "severity": "error",
+      "question": "p"
+    },
+    {
+      "line": 8,
+      "col": 1,
+      "code": "EQ_ONE_OPTION",
+      "severity": "error",
+      "question": "a"
+    },
+    {
+      "line": 12,
+      "col": 1,
+      "code": "EQ_NO_ANSWER",
+      "severity": "error",
+      "question": "b"
+    },
+    {
+      "line": 14,
+      "col": 1,
+      "code": "EQ_EMPTY_OPTION",
+      "severity": "error",
+      "question": "b"
+    },
+    {
+      "line": 16,
+      "col": 1,
+      "code": "EQ_NO_OPTIONS",
+      "severity": "error",
+      "question": "c"
+    },
+    {
+      "line": 27,
+      "col": 1,
+      "code": "EQ_STRAY",
+      "severity": "error",
+      "question": "d"
+    },
+    {
+      "line": 29,
+      "col": 1,
+      "code": "EQ_DUPLICATE_ID",
+      "severity": "error",
+      "question": "a"
+    },
+    {
+      "line": 34,
+      "col": 1,
+      "code": "WQ_NO_ID",
+      "severity": "warning"
+    },
+    {
+      "line": 39,
+      "col": 1,
+      "code": "WQ_UNKNOWN_ATTR",
+      "severity": "warning",
+      "question": "u"
+    },
+    {
+      "line": 44,
+      "col": 1,
+      "code": "WQ_UNKNOWN_ATTR",
+      "severity": "warning",
+      "question": "mo"
+    },
+    {
+      "line": 48,
+      "col": 1,
+      "code": "WQ_UNKNOWN_ATTR",
+      "severity": "warning",
+      "question": "co"
+    }
+  ]
+}

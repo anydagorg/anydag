@@ -1,0 +1,10 @@
+{
+  "about": "Removing a column takes its cell from every line.",
+  "ops": [
+    {
+      "op": "removeColumn",
+      "tab": "deals",
+      "column": "name"
+    }
+  ]
+}

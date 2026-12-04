@@ -1,0 +1,23 @@
+{
+  "about": "Two appends land in the order given.",
+  "ops": [
+    {
+      "insert": {
+        "type": "md",
+        "attrs": {
+          "id": "n1"
+        },
+        "body": "one"
+      }
+    },
+    {
+      "insert": {
+        "type": "md",
+        "attrs": {
+          "id": "n2"
+        },
+        "body": "two"
+      }
+    }
+  ]
+}

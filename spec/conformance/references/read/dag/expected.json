@@ -1,0 +1,26 @@
+{
+  "about": "`dag:` references: a link, a part after `#`, an embed; an id that is not ten lower-case characters is no reference.",
+  "refs": [
+    {
+      "id": "k3f9x2m1qa",
+      "type": "link",
+      "text": "Plan"
+    },
+    {
+      "id": "k3f9x2m1qa",
+      "part": "arch1",
+      "type": "link",
+      "text": "Item"
+    },
+    {
+      "id": "a0b1c2d3e4",
+      "type": "embed",
+      "text": "Embed"
+    },
+    {
+      "id": "k3f9x2m1qa",
+      "type": "link",
+      "text": "Plan"
+    }
+  ]
+}

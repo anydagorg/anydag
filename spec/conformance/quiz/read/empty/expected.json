@@ -1,0 +1,15 @@
+{
+  "about": "A quiz with no questions: `WQ_EMPTY` at the first line after the frontmatter.",
+  "frontmatter": "---\ntitle: Nothing yet\n---\n",
+  "description": "Just a description.",
+  "shuffle": false,
+  "questions": [],
+  "diagnostics": [
+    {
+      "line": 4,
+      "col": 1,
+      "code": "WQ_EMPTY",
+      "severity": "warning"
+    }
+  ]
+}

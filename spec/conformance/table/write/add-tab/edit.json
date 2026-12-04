@@ -1,0 +1,11 @@
+{
+  "about": "A tab added after another.",
+  "ops": [
+    {
+      "op": "addTab",
+      "id": "new",
+      "name": "New tab",
+      "after": "deals"
+    }
+  ]
+}

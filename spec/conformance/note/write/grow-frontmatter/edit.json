@@ -1,0 +1,6 @@
+{
+  "about": "A note with no frontmatter grows one, with no blank line after it: the body is the editor's.",
+  "frontmatter": {
+    "status": "todo"
+  }
+}

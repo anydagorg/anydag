@@ -1,0 +1,12 @@
+{
+  "about": "An empty file is a board with no items and no pages: with no `pages:` key the pages are the ones its items are on. The flow is the default.",
+  "title": null,
+  "pages": [],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [],
+  "links": [],
+  "diagnostics": []
+}

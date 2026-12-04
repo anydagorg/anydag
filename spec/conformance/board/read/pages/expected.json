@@ -1,0 +1,84 @@
+{
+  "about": "Declared pages: a string is `page-<n>`, an object keeps its id. An item with no `page=` is on the first page; one naming an undeclared page is `EB_UNKNOWN_PAGE` and moved to the first.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Overview"
+    },
+    {
+      "id": "detail",
+      "name": "Detail"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 7,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "no page named",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "b",
+      "type": "md",
+      "prose": false,
+      "line": 11,
+      "attrs": [
+        [
+          "id",
+          "b"
+        ],
+        [
+          "page",
+          "detail"
+        ]
+      ],
+      "body": "on detail",
+      "page": "detail",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "c",
+      "type": "md",
+      "prose": false,
+      "line": 15,
+      "attrs": [
+        [
+          "id",
+          "c"
+        ],
+        [
+          "page",
+          "ghost"
+        ]
+      ],
+      "body": "on a page nobody declared",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": [
+    {
+      "line": 15,
+      "code": "EB_UNKNOWN_PAGE",
+      "severity": "error"
+    }
+  ]
+}

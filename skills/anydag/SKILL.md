@@ -159,6 +159,10 @@ loop. Writing through the routes works too, and is what the CLI does: `POST /__b
 the server's token (`x-anydag-token`, from `~/.anydag/server.json`); Vite's proxy and
 `anydag` add it for you.
 
+What every file means, byte for byte (frontmatter, fences, attribute lists, ids, line endings, and
+what a writer must leave alone), is the [file-format spec](../../spec/README.md). Read it when you
+write a file directly rather than through a route.
+
 **Deleting a file on disk is for good**: the trash is the server's (`POST /__board/delete` moves a
 document there, and every `rm` and `*_delete` goes through it), and an agent that removes a
 `.board.md` with its own tools has removed it — so delete through the CLI or MCP when you can.

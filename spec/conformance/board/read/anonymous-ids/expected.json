@@ -1,0 +1,78 @@
+{
+  "about": "An item with no `#id` takes the first `<type>-<n>` that no written id and no earlier item holds; loose prose counts as `md`.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": false,
+      "line": 1,
+      "attrs": [],
+      "body": "one",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "md-2",
+      "type": "md",
+      "prose": false,
+      "line": 5,
+      "attrs": [
+        [
+          "id",
+          "md-2"
+        ]
+      ],
+      "body": "two, named",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "md-3",
+      "type": "md",
+      "prose": false,
+      "line": 9,
+      "attrs": [],
+      "body": "three",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "arch-1",
+      "type": "arch",
+      "prose": false,
+      "line": 13,
+      "attrs": [],
+      "body": "service a \"A\"",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "md-4",
+      "type": "md",
+      "prose": true,
+      "line": 17,
+      "attrs": [],
+      "body": "loose prose",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

@@ -1,0 +1,61 @@
+# Oddities and open questions, v0.1
+
+v0.1 describes the code as it is. This page lists every place where that description records
+something inconsistent or surprising (**oddities**, each with an issue), and the questions the
+format has not answered yet (**open questions**, for v0.2). Fixing an oddity changes what a file
+means, so each fix is a new version of this spec, and its fixtures change in the same commit.
+
+## Oddities
+
+| Issue | Kind | What v0.1 records | Cases |
+|---|---|---|---|
+| [#460](https://github.com/mouhcineToumi/anydag/issues/460) | quiz, table | A byte-order mark hides the frontmatter: the `---` pair behind it is read as description text. (Boards and notes look behind it.) | `quiz/read/bom`, `table/read/bom` |
+| [#642](https://github.com/mouhcineToumi/anydag/issues/642) | board | An attribute-list error's `col` is a 0-based offset into the text between the braces, not the line's 1-based column. | `board/read/attr-errors` |
+| [#643](https://github.com/mouhcineToumi/anydag/issues/643) | board, quiz, table | Any leading `---` pair is the frontmatter, whatever it holds, where a note asks whether it is YAML. On a board, the closing `---` may have text after it on its line. | `board/read/frontmatter-not-mapping`, `board/read/frontmatter-trailing-text`, `quiz/read/frontmatter-not-mapping` |
+| [#644](https://github.com/mouhcineToumi/anydag/issues/644) | board | A fence never closed runs to the end of the file with no diagnostic. | `board/read/unclosed-fence` |
+| [#645](https://github.com/mouhcineToumi/anydag/issues/645) | board | Setting the body of an unclosed fence drops the file's final line break. | `board/write/unclosed-set-body` |
+| [#646](https://github.com/mouhcineToumi/anydag/issues/646) | board, table | An attribute key with an upper-case letter after the first (`fooBar=1`) is split into a flag and a second key, silently. | `board/read/attr-key-case` |
+| [#647](https://github.com/mouhcineToumi/anydag/issues/647) | board | A negative or non-numeric `aspect=` is reported `EB_BAD_ASPECT` and still applied. | `board/read/bad-values` |
+| [#648](https://github.com/mouhcineToumi/anydag/issues/648) | board | A frontmatter op rewrites the whole YAML block, so comments, quoting and list style are lost. | `board/write/meta-set` |
+| [#649](https://github.com/mouhcineToumi/anydag/issues/649) | quiz | A question added to a CRLF quiz is written LF, and the line before it loses its CR. | `quiz/write/crlf-add` |
+| [#650](https://github.com/mouhcineToumi/anydag/issues/650) | all | A YAML comment after a document's `id:` makes the id foreign. | `vault/ids.json` |
+| [#651](https://github.com/mouhcineToumi/anydag/issues/651) | board, table | An attribute string holding a line break is written raw, which breaks the fence line in two. | `board/write/set-attrs-newline` |
+
+## Open questions for v0.2
+
+These are not bugs. They are choices the code made without the format deciding them, and a second
+implementation would have to copy them by accident.
+
+1. **A version marker.** No file says which version of the format it was written for. Should a
+   document carry one (a frontmatter key, say `format: 0.2`), or should the vault carry it once in
+   `.anydag/vault.json`, or should the format promise only additive change so that none is needed?
+2. **What a column counts.** Columns count UTF-16 code units, which is what JavaScript strings count.
+   A Rust or Go reader counts bytes or code points natively. Should v0.2 count Unicode code points
+   (or grapheme clusters) and say so?
+3. **One frontmatter rule.** Notes find their frontmatter one way (behind a mark, only when YAML
+   reads a mapping), and boards, quizzes and tables another (#643, #460). The vault reads every
+   kind's `id:` by the note rule. v0.2 should have one rule.
+4. **One line-ending rule for new lines.** A board writes a new block in the file's *majority* line
+   ending. A table writes a new line CRLF if the file has *any* CRLF. A quiz always writes LF (#649).
+   A note's frontmatter writers use the block's own. Which rule should all of them follow?
+5. **One spelling of severity.** The board's reader says `warn`, and the quiz and table readers say
+   `warning`. The suite maps `warn` to `warning`. The wire should have one.
+6. **Typed frontmatter values in the line writer.** The note's key writer writes a value verbatim, so
+   the caller must quote `yes` or `12:30` to keep them strings. Should the writer quote for YAML 1.2
+   itself, as the tag and title writers do?
+7. **Prompts keep their escapes.** A quiz prompt is reported with `\{` and `\#` still in it, the way
+   the heading writes them. Should the reader unescape them, the way a table reads `\|`?
+8. **Column ops rewrite the grid.** Adding, removing or moving a table column rewrites every row of
+   that tab in house form, padding included. That is the one place a table write is not the smallest
+   span, and the one place two people's row edits cannot merge. Is that acceptable for v0.2?
+9. **An empty board has no pages.** A board with no items and no `pages:` has an empty page list,
+   but adding an item creates `page-1` implicitly. Should every board have at least one page?
+10. **Auto ids are positions.** An item with no written id gets `<type>-<n>` from where it is in the
+    file, so inserting a fence above it changes its id. The stamp pins ids on write. Should the format
+    require a written id on every item a link names?
+11. **What a `#part` names.** A `dag:` reference or a wikilink may name a board item, a note heading
+    or a `^name` block. v0.1 carries the part as text. v0.2 could say how it resolves, and what a
+    reader reports when it names nothing.
+12. **Where the grammars' own contract lives.** The fourteen grammars in [`docs/dsl/`](../docs/dsl/common.md)
+    are documented but have no conformance suite. Should they get one, so that a second
+    implementation of a grammar can be checked the same way?

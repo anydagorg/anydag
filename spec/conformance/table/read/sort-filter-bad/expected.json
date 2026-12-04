@@ -1,0 +1,77 @@
+{
+  "about": "A sort key or filter rule that does not read, or names no column, is dropped and warned.",
+  "frontmatter": null,
+  "description": "",
+  "tabs": [
+    {
+      "id": "t",
+      "name": "T",
+      "sortText": "ghost, a:sideways",
+      "sort": [],
+      "filterText": "a~x; nope; ghost=1",
+      "filter": [
+        {
+          "column": "a",
+          "op": "~",
+          "value": "x"
+        }
+      ],
+      "extra": [],
+      "line": 1,
+      "columns": [
+        {
+          "id": "a",
+          "name": "A",
+          "type": "text",
+          "extra": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "r1",
+          "cells": [
+            "x"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "x"
+            }
+          ],
+          "extra": [],
+          "line": 5
+        }
+      ]
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 1,
+      "col": 1,
+      "code": "WT_BAD_FILTER",
+      "severity": "warning",
+      "tab": "t"
+    },
+    {
+      "line": 1,
+      "col": 1,
+      "code": "WT_BAD_FILTER",
+      "severity": "warning",
+      "tab": "t"
+    },
+    {
+      "line": 1,
+      "col": 1,
+      "code": "WT_BAD_SORT",
+      "severity": "warning",
+      "tab": "t"
+    },
+    {
+      "line": 1,
+      "col": 1,
+      "code": "WT_BAD_SORT",
+      "severity": "warning",
+      "tab": "t"
+    }
+  ]
+}

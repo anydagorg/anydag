@@ -1,0 +1,10 @@
+{
+  "about": "Removing a row removes its line.",
+  "ops": [
+    {
+      "op": "removeRow",
+      "tab": "deals",
+      "row": "r1"
+    }
+  ]
+}

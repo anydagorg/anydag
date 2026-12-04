@@ -1,0 +1,11 @@
+{
+  "about": "Moving an anonymous item writes its id down, so it cannot trade ids with the item that now stands where it was.",
+  "ops": [
+    {
+      "id": "md-1",
+      "move": {
+        "before": "a"
+      }
+    }
+  ]
+}

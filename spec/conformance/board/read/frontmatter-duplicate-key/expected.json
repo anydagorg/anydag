@@ -1,0 +1,18 @@
+{
+  "about": "A key written twice is a YAML error, so `EB_FRONTMATTER`.",
+  "title": null,
+  "pages": [],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [],
+  "links": [],
+  "diagnostics": [
+    {
+      "line": 1,
+      "code": "EB_FRONTMATTER",
+      "severity": "error"
+    }
+  ]
+}

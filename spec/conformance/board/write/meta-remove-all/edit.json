@@ -1,0 +1,10 @@
+{
+  "about": "Removing the last key removes the frontmatter and the blank lines after it.",
+  "ops": [
+    {
+      "meta": {
+        "title": null
+      }
+    }
+  ]
+}

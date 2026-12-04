@@ -1,0 +1,9 @@
+{
+  "about": "A CRLF board edited stays CRLF: the body is written with the block's line ending.",
+  "ops": [
+    {
+      "id": "a",
+      "body": "new\nbody"
+    }
+  ]
+}
