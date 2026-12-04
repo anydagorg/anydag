@@ -58,7 +58,7 @@ def graph_svg(w, h, n, seed, scale=None):
     out += [f'<path d="M{pts[a][0]:.0f} {pts[a][1]:.0f}L{pts[b][0]:.0f} {pts[b][1]:.0f}"/>' for a, b in edges]
     out.append('</g>')
     for i, (x, y) in enumerate(pts):
-        out.append(f'<circle class="{"n hub" if deg[i] > 9 else "n"}" cx="{x:.0f}" cy="{y:.0f}" r="{(1 + math.sqrt(deg[i]) * .45) * s:.1f}"/>')
+        out.append(f'<circle class="{"n hub" if deg[i] > 9 else "n"} c{home[i] % 6}" cx="{x:.0f}" cy="{y:.0f}" r="{(1 + math.sqrt(deg[i]) * .45) * s:.1f}"/>')
     return f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">{"".join(out)}</svg>'
 
 

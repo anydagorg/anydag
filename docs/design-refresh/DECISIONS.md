@@ -596,7 +596,7 @@ operated; and nothing in `site/` changes until the depths are agreed.
 | L1 | Brief and audit | **Agreed** 4 December 2026 |
 | L2 | The story | **Agreed** 4 December 2026 |
 | L3 | The first screen | **Agreed** 4 December 2026 |
-| L4 | The sections in grey | **Open** |
+| L4 | The sections in grey | **Agreed** 4 December 2026 |
 | L5 | Colour, type, pictures and motion | not started |
 
 ### L1: brief and audit
@@ -767,11 +767,45 @@ its width.
 
 ### L4: the sections
 
-**Open.** Presented on 4 December 2026 as
+**Agreed 4 December 2026.** Presented as
 [`landing/04-sections/SECTIONS.md`](landing/04-sections/SECTIONS.md) and
-[`landing/04-sections/sections.html`](landing/04-sections/sections.html). Two decisions are asked,
-each with the recommendation first:
+[`landing/04-sections/sections.html`](landing/04-sections/sections.html). The words of every section
+and the picture each one shows are in `SECTIONS.md`.
 
-1. **The form of a section**: each picture the width it needs; alternating halves; or a rail of
-   verbs.
-2. **How wide the Graph is**: edge to edge, or in the container.
+#### L4.0 What is settled with no fork
+
+- **The headings carry the loop.** Each starts with its verb: write, connect, map, remember, plan.
+  No label sits above a heading.
+- **281 words** on the whole page, against 964.
+- **On a phone, a picture is a crop** of the same page, drawn a second time by the script so its
+  text stays near 11 px. Nothing is shrunk to fit.
+- **One quiet band.** *Yours* and the footer sit on the strip tone; the rest is on one ground.
+- **The download ends the page**: the three buttons, the version, the terminal way in, and the
+  app's window once more.
+- **States are said in words** inside the pictures, as the app does (decision 5.0).
+
+#### L4.1 Each picture is the width it needs
+
+**Decided.** The claim leads at the top left of its section. A wide picture (the note, the board,
+tasks and the week) sits under it; a narrow one (a quiz, the table of promises, the agent's command)
+sits beside it.
+
+**Why.** The pictures are the argument and they are not the same shape. This lets each be read at
+the app's real size.
+
+**Rejected.** *Alternating halves*: even, and the template's rhythm; every picture is 640 px wide.
+*A rail of verbs*: the loop as a list, at the cost of a quarter of the width and a script, and gone
+on a phone. The headings already carry the loop.
+
+**Accepted cost.** Each section is composed by hand.
+
+#### L4.2 The Graph runs edge to edge
+
+**Decided.** In *Connect* the Graph is the full width of the screen and 620 px tall: the one place
+the page leaves its container.
+
+**Why.** It is the widest picture, as L2.0 and L1.5 ask, and the page's one large moment.
+
+**Rejected.** *In the container*: calmer, and the same width as the note above it.
+
+**Accepted cost.** The picture has to be drawn wide enough for a large screen.
