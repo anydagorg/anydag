@@ -988,7 +988,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 | T1 | Brief and audit | **Agreed** 4 December 2026 |
 | T2 | The task: number, states, history, links between tasks | **Agreed** 4 December 2026 |
 | T3 | Time, projects and kinds: the week, projects, converting | **Agreed** 4 December 2026 |
-| T4 | The places | **Open**, presented 4 December 2026 |
+| T4 | The places | **Agreed** 4 December 2026 |
 | T5 | The screens in grey | not started |
 | T6 | Interaction | not started |
 | T7 | Colour, and the split into issues | not started |
@@ -1205,6 +1205,79 @@ is a fresh start in Inbox.
 
 ### T4: the places
 
-**Open.** Presented 4 December 2026 as [`tasks/04-places/PLACES.md`](tasks/04-places/PLACES.md) and
-[`tasks/04-places/places.html`](tasks/04-places/places.html). Four decisions are asked: where the
-places sit, how a task opens, how a view is kept, and the shapes a list takes.
+**Agreed 4 December 2026.** Presented as [`tasks/04-places/PLACES.md`](tasks/04-places/PLACES.md)
+and [`tasks/04-places/places.html`](tasks/04-places/places.html). The maintainer took the
+recommendation in all four decisions.
+
+#### T4.0 Settled with no fork
+
+- **The module has five kinds of place.** *Inbox*: the tasks in state Inbox, each to be sent to
+  Todo, to Backlog or cancelled. *This week*: the plan (Today, Left this week, Carried over, Done
+  this week), where the module opens. *All tasks*: every task grouped by state, with Filter, Order
+  and Display; Backlog is one of its bands. *Projects*: every project with its state, target date
+  and progress, each opening as a page. *A kept view* (T4.3).
+- **A task lands where it was made.** From anywhere, in Inbox. In This week, in Todo and in this
+  week. In a project, in that project's Backlog.
+- **A task is still a file.** A new one is made in one folder, `Tasks/` unless the vault says
+  otherwise, named after its title as a note is. Moving it changes nothing.
+- **Home and the calendar read the plan.** Home's Today is today's picks and today's events, then
+  how many are left this week. The calendar draws a task on its day and a deadline on its due date.
+
+#### T4.1 The places sit in the sidebar, under Tasks
+
+**Decided.** The Tasks row opens like a folder: Inbox, This week, All tasks and Projects, then
+whatever the person pinned, a project or a kept view. Closed, it is one row.
+
+**Why.** The week is one click from anywhere and the Inbox count is always in view, which is what
+keeps a plan in front of the person.
+
+**Rejected.** *In the page's header* (a switch, as depth 4 drew *Open, Done, All*): every place is
+two clicks from a note, and a pinned project has nowhere to be. *The sidebar follows the place*:
+a mode in which the files are gone while tasks are open.
+
+**Accepted cost.** Four to eight more rows above the files. **This amends 2.1**: the sidebar is
+still five places then the files, and one of the five has places inside it. It also replaces the
+header switch that 4.0 drew for Tasks.
+
+#### T4.2 A task opens beside the list
+
+**Decided.** The page splits. The list narrows to marks, numbers and titles, and the task takes the
+rest at reading width. J and K walk the list and the task follows. Enter opens it as a page in its
+own tab. When the page is under about 900 px, a working number, the task opens as a page instead.
+
+**Why.** It answers finding 5: a task is read with the list still in view. The split is inside the
+page, so the side panel stays Details or the Assistant (3.1).
+
+**Rejected.** *A sheet over the list* (Linear's peek): it covers the facts of every row and is a
+third thing at the right edge. *A page of its own* (as today): finding 5 stands.
+
+**Accepted cost.** The list loses its facts while a task is open.
+
+#### T4.3 A view is kept by name, in the vault
+
+**Decided.** Every place remembers its own Filter, Order and Display. *Keep view* gives the current
+one a name; it is found in find and run and can be pinned under Tasks. The names are kept in the
+vault's settings folder beside the tags, so they sync and an agent can list them.
+
+**Why.** It answers finding 6 with the least new machinery, and a view an agent can read is a view
+it can work from.
+
+**Rejected.** *Remembered, not named*: one filter per place. *A view is a file* (Obsidian's Bases):
+a new kind of file to parse, edit and give to an agent; nothing here prevents it later.
+
+**Accepted cost.** A list of views to look after.
+
+#### T4.4 A list can be drawn as a board
+
+**Decided.** Display offers *List* or *Board* in All tasks, in a project and in a kept view. A
+board's columns are the states, a card is a task, and dragging a card changes its state. Empty
+columns fold to their heading. This week stays a list, because its bands are days.
+
+**Why.** How work is spread across the states is seen at once, and a board is what the maintainer
+knows from Linear and GitHub.
+
+**Rejected.** *A list only*: a state is changed by a key or a menu, never by a drag. *A list, a
+board and a timeline*: one person's vault has few dated projects, and the calendar already shows a
+target date.
+
+**Accepted cost.** A second layout to draw, to key and to keep in step with the list.

@@ -63,3 +63,9 @@ Finding 6: today a filter is forgotten when the page is left.
 | C. A list, a board and a timeline | A third layout: projects and their milestones along dates | Linear's timeline. It suits many projects with dates | One person's vault has a few, and the calendar already shows a target date |
 
 The comparisons with Linear, GitHub, Notion and Obsidian are from memory, not re-read for this depth.
+
+## What was agreed
+
+On 4 December 2026, the recommendation in all four: the places in the sidebar under Tasks, a task
+opening beside the list, a view kept by name in the vault, and a list that can be drawn as a board.
+Recorded as T4.0 to T4.4. T4.1 amends decision 2.1 and replaces the header switch 4.0 drew.
