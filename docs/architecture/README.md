@@ -46,6 +46,7 @@ its conformance suite. A change here that makes a file read or write differently
 | [`groups-guides-tidy.md`](groups-guides-tidy.md) | `group=`, alignment and spacing guides, and the tidy arithmetic. |
 | [`diagnostics.md`](diagnostics.md) | Diagnostic codes and how they are earned; where a person reads what is wrong with a board. |
 | [`server.md`](server.md) | The one Node process, the token and `Host` gate, the store, and several vaults in one server. |
+| [`core.md`](core.md) | The Rust core: what `core/` owns and must not know, the napi binding, `ANYDAG_CORE` and the fallback, and the order of the slices. |
 | [`desktop.md`](desktop.md) | The Electron shell: the server child, the scheme, the token, signing, and the shim. |
 | [`sync.md`](sync.md) | The end-to-end-encrypted sync client and its server half (`api/`), and the convergence harness. |
 | [`assistant.md`](assistant.md) | The chat about the vault, run on the person's own Claude Code, OpenCode or Codex. |
@@ -66,6 +67,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | An md card's text, in place | [`editing.md`](editing.md) |
 | AnyDag | [`overview.md`](overview.md) |
 | Attachments | [`attachments.md`](attachments.md) |
+| Building it | [`core.md`](core.md) |
 | Charts | [`charts.md`](charts.md) |
 | Choosing a board | [`sidebar.md`](sidebar.md) |
 | Composition | [`library.md`](library.md) |
@@ -78,6 +80,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Dragging a card | [`editing-drag.md`](editing-drag.md) |
 | Editing on the canvas | [`editing.md`](editing.md) |
 | Editing, timed | [`limits.md`](limits.md) |
+| Equal to the byte | [`core.md`](core.md) |
 | Equations | [`notes.md`](notes.md) |
 | Feedback | [`feedback.md`](feedback.md) |
 | Flashcards from a model | [`prompt-cards.md`](prompt-cards.md) |
@@ -117,6 +120,8 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Smart guides | [`groups-guides-tidy.md`](groups-guides-tidy.md) |
 | Sync | [`sync.md`](sync.md) |
 | The api server | [`api.md`](api.md) |
+| The binding | [`core.md`](core.md) |
+| The next slices, in order | [`core.md`](core.md) |
 | The OpenAPI document | [`api.md`](api.md) |
 | The local OpenAPI document | [`server.md`](server.md) |
 | The bench | [`limits.md`](limits.md) |
@@ -131,6 +136,8 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The dock's tooltip | [`getting-around.md`](getting-around.md) |
 | The document tabs | [`sidebar.md`](sidebar.md) |
 | The merge queue | [`gate-and-releases.md`](gate-and-releases.md) |
+| The Rust core | [`core.md`](core.md) |
+| The switch and the fallback | [`core.md`](core.md) |
 | The tabs' keys, their order and their menu | [`sidebar.md`](sidebar.md) |
 | The free canvas | [`free-canvas.md`](free-canvas.md) |
 | The graph route | [`graph.md`](graph.md) |
@@ -156,6 +163,8 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Versions and releases | [`gate-and-releases.md`](gate-and-releases.md) |
 | What a tab keeps while another is in front | [`sidebar.md`](sidebar.md) |
 | What the panel opens on, and what it opens with | [`editing.md`](editing.md) |
+| Where a cold listing's time goes | [`core.md`](core.md) |
+| The Rust core's listing, measured | [`limits.md`](limits.md) |
 | Where the tabs are kept, and their files | [`sidebar.md`](sidebar.md) |
 | Why it stopped being a column | [`sidebar.md`](sidebar.md) |
 | Wikilinks follow a rename | [`references.md`](references.md) |

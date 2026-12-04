@@ -22,6 +22,8 @@
     "stamp": "node scripts/stamp.mjs",
     "anydag": "node cli/anydag.mjs",
     "server:build": "node server/build.mjs",
+    "core:build": "node scripts/core.mjs",
+    "core:check": "cd core && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test",
     "serve": "node server/build.mjs && node server/dist/anydag-server.mjs",
     "parity": "node scripts/parity.mjs",
     "cli:build": "node cli/build.mjs",

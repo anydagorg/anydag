@@ -50,7 +50,7 @@ the maintainer sets the label. An issue with no `agent:` label is not ready.
 - Commits and the **PR title** are [Conventional Commits](https://www.conventionalcommits.org/):
   `feat(notes): …`, `fix(canvas): …`, `docs: …`. CI checks the title. Scopes follow the `area:` labels
   (`canvas`, `dsl`, `notes`, `tables`, `quizzes`, `tasks-calendar`, `sync`, `api`, `desktop`, `cli-mcp`,
-  `assistant`, `ci`).
+  `assistant`, `ci`, `core`).
 - The PR description says `Closes #<issue>` for the `status: ready` issue it implements. CI fails a PR
   into `develop` that does not close one.
 - Keep a PR to one issue and one concern. Merges into `develop` are squash merges, so the PR title

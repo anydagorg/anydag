@@ -4,6 +4,9 @@
 # (`scripts/checks.sh`: typecheck, lint, the `check:*` contracts, parity and the unit suite): no
 # browser, no network.
 #
+# **The Rust core is a job of its own** (`core`, #640): cargo's checks and the two listings held to
+# each other, on Linux and macOS.
+#
 # **Its halves run side by side** (#258): `fast tier` is `checks.sh static` (seven seconds behind the
 # install), `unit` is `checks.sh unit`, and the watched store contracts are a job of their own. In
 # one job they were two minutes on the path to `CI passed`, one after another; apart, the longest is
@@ -126,6 +129,65 @@ jobs:
       - name: The store's contracts over a kept listing
         env:
           ANYDAG_TEST_WATCH: "1"
+          ANYDAG_CLOUD: "on"
+        run: npx vitest run test/server
+
+  # The Rust core (#640): its formatter, its lints and its tests, then the binding built and the two
+  # listings held to each other (`test/server/core-listing.test.ts`) on each system the binding is
+  # built for — a stat is the system's, so the equality is proved per system. `ANYDAG_CORE=on` makes
+  # a missing binding a failure there rather than a skip. On Linux the store's contracts then run
+  # with every listing the core's, as the watched job runs them over a kept listing. Windows is not
+  # built yet (`docs/architecture/core.md`). The runners carry rustup.
+  core:
+    name: core (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - name: The toolchain
+        run: rustup toolchain install stable --profile minimal -c rustfmt,clippy && rustup default stable
+      - name: cargo's registry and target folder
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            cargo-${{ runner.os }}-${{ hashFiles('core/Cargo.lock') }}-
+      - name: cargo fmt --check
+        working-directory: core
+        run: cargo fmt --check
+      - name: cargo clippy -D warnings
+        working-directory: core
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: cargo test
+        working-directory: core
+        run: cargo test --locked
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: The binding
+        run: node scripts/core.mjs --require
+      - name: The core's listing against the TypeScript's
+        env:
+          ANYDAG_CORE: "on"
+        run: npx vitest run test/server/core-listing.test.ts
+      - name: The store's contracts with the core listing
+        if: runner.os == 'Linux'
+        env:
+          ANYDAG_CORE: "on"
           ANYDAG_CLOUD: "on"
         run: npx vitest run test/server
 

@@ -106,6 +106,18 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: node scripts/check-version.mjs "$TAG"
       - run: npm ci
+      # The Rust core's binding (#640), required here so that a package never goes out without it
+      # unnoticed: the build below would skip it on a runner with no Rust. macOS packages both
+      # architectures from one job, so it builds the second one's too. Windows lists in TypeScript
+      # until its stamps are held to Node's (`docs/architecture/core.md`).
+      - name: The Rust core
+        if: runner.os != 'Windows'
+        run: node scripts/core.mjs --require
+      - name: The Rust core for the second macOS architecture
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add x86_64-apple-darwin
+          node scripts/core.mjs --require --target x86_64-apple-darwin
       - name: Build
         run: npm run desktop:build
         env:

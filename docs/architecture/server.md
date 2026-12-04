@@ -15,6 +15,7 @@ rather than a service on another port (`server/grammar.ts`, `server/handle.ts`).
 | `server/context.ts` | the `Session`: the open vaults, `?vault=<id>` through `AsyncLocalStorage`, so no route learned there is more than one |
 | `server/vault.ts` | the store over a folder: every kind listed and foldered, names that are titles, ids in frontmatter, attachments, the watcher |
 | `server/listing.ts` · `list-worker.ts` · `front-store.ts` | the listing as the disk gives it — the walk, every stat and frontmatter read — the worker it runs on, and what each frontmatter says, kept in `<home>/fronts.sqlite` |
+| `server/core.ts` | the Rust core's binding found and loaded, or not, and `ANYDAG_CORE`: the walk and the listing's stats and reads run in Rust when it is there ([`core.md`](core.md)) |
 | `server/kept.ts` | the listing kept between answers while the vault is watched, and the tree it makes, changed only where something moved |
 | `server/home.ts` | the app's home — `ANYDAG_HOME`, else the platform's data folder — and its `node:sqlite` index |
 | `server/grammar.ts` · `grammar-worker.ts` | the grammar as function calls, its parse caches, and the worker the whole-vault parses run on: a process, ended when idle |

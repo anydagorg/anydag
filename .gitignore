@@ -30,6 +30,9 @@ e2e/.auth/
 desktop/dist/
 release/
 
+# The Rust core's build (`core/`): cargo's target folder. `core/dist/` is under `dist/` above.
+core/target/
+
 # Python's byte-code cache, wherever a script leaves it.
 __pycache__/
 
