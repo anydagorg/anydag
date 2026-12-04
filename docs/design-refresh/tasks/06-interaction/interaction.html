@@ -1,0 +1,335 @@
+<title>AnyDag Tasks Interaction</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; every window is drawn to scale in width, at 0.72 of its pixels; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff; --scrim: rgb(0 0 0 / 0.22);
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; --scrim: rgb(0 0 0 / 0.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; --scrim: rgb(0 0 0 / 0.5); color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); }
+::selection { background: var(--fill-3); color: var(--fg); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 21px/1.3 var(--sans); margin: 72px 0 6px; text-wrap: balance; scroll-margin-top: 16px; }
+h3 { font: 600 16px/1.4 var(--sans); margin: 36px 0 4px; }
+h4 { font: 600 13px/1.4 var(--sans); margin: 0 0 6px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 3px; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.meta { color: var(--soft); font-size: 13px; }
+.soft { color: var(--soft); }
+.toc { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; max-width: none; }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 20px; align-items: start; }
+.note { font-size: 14px; min-width: 0; margin-top: 8px; }
+.note p { margin-bottom: 6px; max-width: none; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+th:first-child, td:first-child { white-space: nowrap; font-weight: 600; }
+.scroll { overflow-x: auto; max-width: 100%; }
+.cap { font-size: 13px; color: var(--soft); margin: 6px 0 14px; }
+.rec, .tag { display: inline-block; font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 3px; }
+.tag { border-color: var(--fill-3); color: var(--soft); }
+.ask { border: 1.5px solid var(--strong); border-radius: 10px; padding: 18px; background: var(--surface); margin-top: 28px; }
+.ask ol { margin: 0; padding-left: 20px; } .ask li { margin-bottom: 6px; }
+.pair { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-start; }
+.pair > div { min-width: 0; max-width: 100%; }
+.pair > div:first-child .cap { max-width: 737px; }
+.pair > div:last-child .cap { max-width: 281px; }
+.pair > div:only-child .cap, .pair.same > div .cap { max-width: 737px; }
+
+/* A window */
+.win { box-sizing: border-box; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden;
+  background: var(--surface); font-size: 11.5px; line-height: 1.35; }
+.w1440 { width: 1037px; height: 648px; }
+.w1024 { width: 737px; height: 504px; }
+.w390 { width: 281px; height: 608px; }
+.w1440.sbd { grid-template-columns: 196px minmax(0, 1fr); }
+.w1024.sbd { grid-template-columns: 184px minmax(0, 1fr); }
+.sb { background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 7px; display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 5px; white-space: nowrap; min-width: 0; }
+.row .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row.cur { background: var(--fill-2); font-weight: 600; }
+.row.head { font-weight: 600; }
+.row.q, .row .n { color: var(--soft); }
+.row.in { padding-left: 20px; }
+.ic { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--soft); border-radius: 3px; box-sizing: border-box; }
+.ic.big { width: 15px; height: 15px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+.sec { display: flex; justify-content: space-between; font-weight: 600; font-size: 10.5px; color: var(--soft); padding: 10px 6px 2px; }
+.field { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--fill-3); background: var(--surface); border-radius: 5px; padding: 4px 7px; color: var(--soft); margin: 5px 0 6px; white-space: nowrap; }
+.push { flex: 1; }
+.rt { display: grid; grid-template-rows: 29px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.wrow { display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; background: var(--fill-1); border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; }
+.wrow .nav { align-self: center; display: flex; gap: 5px; margin-right: 6px; }
+.wrow.fold { align-items: center; gap: 6px; }
+.tab { padding: 4px 10px 5px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; color: var(--soft); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tab.cur { background: var(--surface); border-color: var(--line); color: var(--fg); font-weight: 600; margin-bottom: -1px; flex: none; }
+.wrow .end { margin-left: auto; align-self: center; display: flex; gap: 4px; padding-left: 8px; }
+.tg { border: 1px solid var(--fill-3); border-radius: 5px; padding: 1px 7px; background: var(--surface); white-space: nowrap; }
+.tg.on { background: var(--strong); color: var(--on-strong); border-color: var(--strong); font-weight: 600; }
+.under { display: grid; grid-template-columns: minmax(0, 1fr) 259px; min-width: 0; min-height: 0; }
+.under.solo { grid-template-columns: minmax(0, 1fr); }
+.pf { display: grid; grid-template-rows: 29px minmax(0, 1fr) 23px; min-width: 0; min-height: 0; }
+.pf.nofoot { grid-template-rows: 29px minmax(0, 1fr); }
+.hd { display: flex; align-items: center; gap: 7px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; overflow: hidden; }
+.g { flex: 1; }
+.bd { min-width: 0; min-height: 0; overflow: hidden; display: grid; }
+.btn { border: 1px solid var(--fill-3); border-radius: 5px; padding: 1px 8px; background: var(--surface); white-space: nowrap; }
+.btn.p { background: var(--strong); color: var(--on-strong); border-color: var(--strong); font-weight: 600; }
+.btn.wide { min-width: 96px; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--fill-3); border-radius: 5px; overflow: hidden; flex: none; }
+.seg span { padding: 1px 8px; color: var(--soft); }
+.seg span.on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+.chip { border: 1px solid var(--fill-3); border-radius: 999px; padding: 0 7px; white-space: nowrap; font-weight: 400; font-size: 11px; }
+.ft { display: flex; align-items: center; gap: 14px; padding: 0 12px; border-top: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+.ft b { color: var(--fg); font-weight: 600; box-shadow: 0 2px 0 var(--strong); }
+
+/* The side panel */
+.sp { border-left: 1px solid var(--line); background: var(--surface); padding: 12px; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+.sp .t, .pop .t { font-weight: 600; font-size: 12.5px; }
+.sp .h, .pop .h { font-weight: 600; font-size: 10.5px; color: var(--soft); margin-top: 14px; }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.kv span:first-child { color: var(--soft); white-space: nowrap; }
+.kv span:last-child { text-align: right; min-width: 0; }
+.sp .say { margin-top: 60px; text-align: center; color: var(--soft); }
+.sp .f { border: 1.5px solid var(--strong); border-radius: 6px; padding: 8px; color: var(--soft); }
+
+/* Bodies */
+.cv { position: relative; background: repeating-linear-gradient(135deg, transparent 0 7px, var(--fill-1) 7px 8px); overflow: hidden; }
+.lane { position: absolute; left: 5%; top: 9%; right: 12%; height: 22%; border: 1px dashed var(--fill-3); border-radius: 8px; padding: 2px 8px; color: var(--soft); font-size: 10.5px; }
+.nd { position: absolute; border: 1.5px solid var(--soft); background: var(--surface); border-radius: 6px; padding: 5px 9px; white-space: nowrap; }
+.nd.sel { border: 2px solid var(--strong); font-weight: 600; }
+.nd.md { white-space: normal; width: 44%; max-width: 250px; }
+.fl { position: absolute; display: flex; gap: 6px; align-items: center; padding: 5px 9px; background: var(--surface); border: 1px solid var(--fill-3); border-radius: 8px; white-space: nowrap; box-shadow: 0 3px 10px rgb(0 0 0 / 0.08); }
+.fl .ic { width: 12px; height: 12px; }
+.dock { left: 50%; transform: translateX(-50%); bottom: 12px; }
+.zoom { right: 10px; bottom: 12px; }
+.selbar { left: 36%; top: 26%; }
+.tray { left: 50%; transform: translateX(-50%); bottom: 50px; gap: 10px; max-width: 92%; overflow: hidden; }
+.doc { padding: 30px 22px; overflow: hidden; min-width: 0; }
+.doc.wide { padding: 30px 40px; }
+.col { max-width: 468px; margin: 0 auto; }
+.ti { font: 600 21px/1.25 var(--sans); display: flex; align-items: center; }
+.ti.sm { font-size: 15px; gap: 8px; }
+.sum { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; color: var(--soft); margin: 6px 0 16px; }
+.doc p { margin: 0 0 9px; max-width: none; font-size: 12px; line-height: 1.5; }
+.doc .sh { font-weight: 600; font-size: 13.5px; margin-top: 16px; }
+.doc .quote { color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+.h { font-weight: 600; font-size: 10.5px; color: var(--soft); margin: 18px 0 2px; }
+.li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.li .ic { align-self: center; }
+.li .g { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li .w { color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li.over .g, .li.over .w, .tr.over .nm, .tr.over .w { font-weight: 600; color: var(--fg); }
+.cols { display: grid; grid-template-columns: minmax(0, 13fr) minmax(0, 10fr); gap: 36px; margin-top: 4px; }
+.bigfield { display: flex; justify-content: space-between; border: 1.5px solid var(--strong); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; color: var(--soft); }
+.list { overflow: hidden; align-content: start; display: grid; }
+.gh { display: flex; gap: 8px; align-items: baseline; padding: 6px 14px; background: var(--fill-1); font-weight: 600; border-bottom: 1px solid var(--line); }
+.gh .soft { font-weight: 400; }
+.tr { display: flex; gap: 8px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; }
+.tr .nm { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tr .w { color: var(--soft); }
+.tr.add { border-bottom: 0; }
+.hit { padding: 6px 14px 6px 32px; border-bottom: 1px solid var(--line); color: var(--soft); }
+.hit b { color: var(--fg); font-weight: 600; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 22px repeat(5, minmax(0, 1fr)); margin: 10px 12px 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.dow { padding: 3px 7px; font-weight: 600; font-size: 10.5px; color: var(--soft); border-bottom: 1px solid var(--line); }
+.day { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 5px; min-width: 0; overflow: hidden; }
+.day:nth-child(7n) { border-right: 0; }
+.day.out { background: var(--fill-1); color: var(--soft); }
+.dn { font-weight: 600; font-variant-numeric: tabular-nums; height: 17px; }
+.today { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--strong); color: var(--on-strong); }
+.ev { border: 1px solid var(--fill-3); border-radius: 4px; padding: 0 4px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr { position: relative; overflow: hidden; display: grid; }
+.gr svg { width: 100%; height: 100%; }
+.pop { position: absolute; top: 6px; right: 10px; width: 216px; background: var(--surface); border: 1.5px solid var(--strong); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 22px rgb(0 0 0 / 0.14); }
+.stg { display: grid; grid-template-columns: 176px minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.snav { border-right: 1px solid var(--line); padding: 10px 8px; overflow: hidden; }
+.sh2 { font-weight: 600; padding: 10px 6px 3px; }
+.sh2:first-child { padding-top: 0; }
+.sh2 span { display: block; font-weight: 400; color: var(--soft); font-size: 10.5px; }
+.pane { padding: 18px 24px; min-width: 0; max-width: 520px; }
+.set { display: flex; gap: 16px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; margin-top: 10px; }
+.set div { min-width: 0; }
+.set b { display: block; font-weight: 600; }
+.set div span { color: var(--soft); }
+.first { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.first .col { align-self: center; width: 100%; max-width: 380px; padding: 0 20px; box-sizing: border-box; }
+.first p { margin: 8px 0 0; max-width: none; font-size: 12.5px; }
+.logs { display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--fill-1); white-space: nowrap; overflow: hidden; }
+
+/* Overlays */
+.dim { position: absolute; inset: 0; background: var(--scrim); }
+.pal { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); width: 400px; max-width: 86%; background: var(--surface); border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden; box-shadow: 0 14px 34px rgb(0 0 0 / 0.2); }
+.pal .q { display: flex; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 13px; }
+.pal .s { padding: 8px 12px 2px; font-size: 10.5px; font-weight: 600; color: var(--soft); }
+.pal .r { display: flex; gap: 7px; align-items: flex-start; padding: 4px 12px; }
+.pal .r .ic { margin-top: 3px; }
+.pal .r.cur { background: var(--fill-2); font-weight: 600; }
+.pal small { display: block; color: var(--soft); font-size: 10.5px; font-weight: 400; }
+.pal .more { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); margin-top: 5px; padding: 8px 12px; font-weight: 600; }
+.dlg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 648px; height: 468px; display: grid; grid-template-columns: 176px minmax(0, 1fr); background: var(--surface); border: 1.5px solid var(--strong); border-radius: 12px; overflow: hidden; box-shadow: 0 14px 34px rgb(0 0 0 / 0.2); }
+.dlg .snav { background: var(--fill-1); }
+.dlg .snav .ti { margin-bottom: 8px; padding-left: 6px; }
+
+/* A small frame for an alternative */
+.mini { border: 1.5px solid var(--strong); border-radius: 8px; overflow: hidden; background: var(--surface); font-size: 11.5px; line-height: 1.35; min-height: 150px; }
+.mini .hd { height: 29px; }
+.mini .mb { padding: 14px 14px 10px; }
+.mini .mb.two { display: grid; grid-template-columns: minmax(0, 1fr) 46%; padding: 0; min-height: 121px; }
+.mini .mb.two > div:first-child { padding: 14px 12px; }
+.mini .mb p { margin: 8px 0 0; max-width: none; }
+.mini .sp { padding: 8px 10px; }
+.mini .sum { margin: 6px 0 2px; }
+.w390 .tr .chip { display: none; }
+.w390 .doc { padding: 20px 14px; }
+
+/* The task module, depth T5: what tasks add to depth 4's window. Sizes are 0.72 of the app's. No hue. */
+.st { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.st.in { border-style: dotted; }
+.st.bk { border-style: dashed; }
+.st.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.st.rv { background: conic-gradient(var(--soft) 0 75%, transparent 0); }
+.st.dn { background: var(--soft); }
+.st.cx { background: linear-gradient(45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%); }
+.num { flex: none; width: 24px; font: 400 10.5px var(--mono); color: var(--soft); }
+.tr .nm { flex: 0 1 auto; }
+.tr .sub, .tr .need { font-size: 10.5px; color: var(--soft); }
+.tr .need { color: var(--fg); font-weight: 600; }
+.sl { flex: none; color: var(--soft); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl.pj { width: 62px; }
+.sl.pr { width: 50px; }
+.sl.dt { width: 112px; text-align: right; }
+.sl.cnt { width: 40px; text-align: right; }
+.sl.need { color: var(--fg); font-weight: 600; }
+.tr.fin .nm { color: var(--soft); }
+.tr.sel { background: var(--fill-2); }
+.tr.sel .nm { font-weight: 600; }
+.tr.pull { color: var(--soft); }
+.tr.incol { padding-left: 0; padding-right: 0; }
+.tr.two { align-items: flex-start; }
+.tr.two .st { margin-top: 3px; }
+.tr.two > div { display: grid; gap: 1px; min-width: 0; }
+.gh.fold { background: none; font-weight: 400; color: var(--soft); }
+.bar { flex: none; display: inline-block; width: 80px; height: 4px; border-radius: 2px; background: var(--fill-2); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--strong); }
+.pl .bar { margin-left: 8px; vertical-align: 2px; }
+.w390 .sl.pj, .w390 .sl.pr { display: none; }
+.w390 .sl.dt { width: auto; }
+.w390 .doc { padding: 18px 14px; }
+
+/* The split, and a task */
+.split { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.split .list { border-right: 1px solid var(--line); }
+.split .list .tr { padding-left: 10px; padding-right: 8px; }
+.split .list .gh { padding-left: 10px; }
+.split .list .sub { display: none; }
+.tn { font: 400 13px var(--mono); color: var(--soft); margin-left: 9px; }
+.pl { color: var(--soft); margin: 5px 0 14px; }
+.pl .st { margin-right: 5px; vertical-align: -1px; }
+.chk { display: flex; align-items: center; gap: 7px; padding: 2px 0; font-size: 12px; }
+.cb { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--soft); border-radius: 3px; box-sizing: border-box; }
+.cb.on { background: var(--soft); }
+.doc .h span, .mb .h span { font-weight: 400; margin-left: 4px; }
+.lg { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 2px 0; color: var(--soft); }
+.lg.own { color: var(--fg); }
+.lg span { color: var(--soft); }
+.addl { margin-top: 8px; border: 1px solid var(--fill-3); border-radius: 6px; padding: 5px 9px; color: var(--soft); }
+.h.ms { display: flex; gap: 8px; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-top: 16px; }
+.h.ms b { color: var(--fg); font-size: 12px; }
+.h.ms span { font-weight: 400; margin: 0; }
+
+/* The board */
+.kb { display: flex; gap: 8px; padding: 10px 12px; min-width: 0; overflow: hidden; align-items: stretch; }
+.kc { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 7px; border-radius: 8px; background: var(--fill-1); }
+.kc.fold { flex: 0 0 26px; align-items: center; padding: 7px 0; }
+.kh { display: flex; align-items: center; gap: 6px; padding: 1px 2px 4px; white-space: nowrap; }
+.kc.fold .kh { flex-direction: column; gap: 4px; }
+.kv2 { writing-mode: vertical-rl; color: var(--soft); }
+.kd { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+.kd .num { display: block; width: auto; }
+.kf { display: block; color: var(--soft); font-size: 10.5px; margin-top: 2px; }
+.kf b { color: var(--fg); }
+.km { color: var(--soft); padding: 2px 4px; }
+
+/* Small frames */
+.mini .tr { padding-left: 12px; padding-right: 12px; }
+.mini .tr.incol { padding-left: 0; padding-right: 0; }
+.mini .tr .btn { font-size: 10.5px; padding: 0 6px; }
+.mini .mb .pl { margin-bottom: 8px; }
+.mini .sl.dt { width: 96px; }
+.mini.flat { min-height: 0; }
+.mini.flat .tr:last-child { border-bottom: 0; }
+.mini.flat .sl.dt { width: 112px; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.dy { display: grid; gap: 1px; padding: 5px 6px; border-right: 1px solid var(--line); min-width: 0; font-size: 10.5px; }
+.dy:last-child { border-right: 0; }
+.dy span { color: var(--soft); min-height: 14px; white-space: nowrap; overflow: hidden; }
+.dy.now { background: var(--strong); color: var(--on-strong); }
+.dy.now span { color: var(--on-strong); }
+.grid.one { grid-template-columns: minmax(0, 1fr); }
+
+/* The task module, depth T6: a key, the find-and-run sketch and a box. No hue. */
+kbd { font: 600 11px var(--mono); border: 1px solid var(--fill-3); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--surface); white-space: nowrap; }
+table.life td:first-child { font-weight: 400; white-space: normal; width: 38%; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.box p { font-size: 14px; margin: 0; }
+.pk { border: 1.5px solid var(--strong); border-radius: 9px; overflow: hidden; background: var(--surface); }
+.pk .q { display: flex; justify-content: space-between; gap: 8px; padding: 8px 11px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 12.5px; }
+.pk .q .soft { font-weight: 400; }
+.pk .s { padding: 7px 11px 2px; font-size: 10.5px; font-weight: 600; color: var(--soft); }
+.pk .r { display: flex; align-items: center; gap: 6px; padding: 4px 11px; min-width: 0; }
+.pk .r.wrap { flex-wrap: wrap; }
+.pk .r.cur { background: var(--fill-2); font-weight: 600; }
+.pk .r .g { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk .r:last-child { padding-bottom: 8px; }
+.pk kbd, .mini kbd { font-size: 9.5px; }
+.pk .btn, .mini .tr .btn { font-size: 10.5px; padding: 0 6px; }
+.mini .pl b { color: var(--fg); }
+.mini .mb .btns { margin-top: 10px; }
+</style>
+
+<div class="wrap">
+<p class="meta">AnyDag design refresh · issue #652 · the task module, depth T6 · 4 December 2026</p><h1>Tasks, in the hand</h1>
+<p class="lede">How the agreed screens are worked: the keys, what can be dragged where, how a task is made from anywhere, how a week is planned, and how a task is handed to an agent. Motion is depth 6's and is not reopened: what you do to your own tasks is instant, and what arrives moves in.</p>
+<h2>A task's life, by key</h2><p>Six steps, none of which needs the pointer.</p>
+<div class="scroll"><table class="life"><tr><td><kbd>Ctrl/⌘</kbd> <kbd>K</kbd> Call the printer <kbd>Ctrl/⌘</kbd> <kbd>Enter</kbd></td><td>A task is made, in Inbox, from wherever you are.</td></tr><tr><td><kbd>W</kbd></td><td>On Monday, or whenever: it is in this week, in Todo.</td></tr><tr><td><kbd>T</kbd></td><td>This morning: it is under Today.</td></tr><tr><td><kbd>S</kbd> <kbd>4</kbd></td><td>It is In progress. The log says when.</td></tr><tr><td><kbd>L</kbd> Left a message, calling back at three</td><td>A line of yours in the log.</td></tr><tr><td><kbd>Ctrl/⌘</kbd> <kbd>Enter</kbd></td><td>Done. It moves to Done this week, with an Undo.</td></tr></table></div>
+<h2>Settled with no fork: the keys</h2><p>While a row or a card has the focus. They are bare keys, answered only when nothing is being typed into, as the task keys are today; the leader stays the board's (6.3).</p>
+<div class="scroll"><table class="life"><tr><td><kbd>J</kbd> <kbd>K</kbd></td><td>Walk the rows, as now. With a task open beside the list, the task follows.</td></tr><tr><td><kbd>Enter</kbd></td><td>Open the task beside the list. Again: open it as a page in its own tab.</td></tr><tr><td><kbd>Ctrl/⌘</kbd> <kbd>Enter</kbd></td><td>Finish, or reopen. As now, with the Undo where the row was.</td></tr><tr><td><kbd>S</kbd></td><td>The state menu; <kbd>1</kbd> to <kbd>7</kbd> pick. As now, with seven states.</td></tr><tr><td><kbd>W</kbd></td><td>Into this week, or out of it. New.</td></tr><tr><td><kbd>T</kbd></td><td>Picked for today, or put back. New.</td></tr><tr><td><kbd>P</kbd> <kbd>D</kbd> <kbd>M</kbd></td><td>Priority, due date, project. As now; the project no longer moves the file.</td></tr><tr><td><kbd>L</kbd></td><td>Add a line to the log of the task in hand. New.</td></tr><tr><td><kbd>X</kbd></td><td>Select; Shift with <kbd>J</kbd> or <kbd>K</kbd> extends. Every key above then acts on the selection, and the bar at the foot says how many.</td></tr><tr><td><kbd>N</kbd></td><td>A new task in this place, as a row to type in. As now.</td></tr><tr><td><kbd>Esc</kbd></td><td>Close the task beside the list, then let go of the selection, then of the filter.</td></tr></table></div>
+<p class="cap">Inbox has no keys of its own: its four answers are <kbd>W</kbd>, and <kbd>S</kbd> with Todo, Backlog or Cancelled. Every command is also a row in find and run, with its key beside it.</p>
+<h2>Settled with no fork: the pointer</h2>
+<div class="grid three"><div class="box"><h4>One click finishes</h4><p>The state mark is the control. A click finishes the task and leaves an Undo where the row was; a click on a finished mark reopens it in Todo (T2.0).</p></div><div class="box"><h4>A fact is its own menu</h4><p>A click on a slot in a row, or on a word in the property line, opens that fact's menu. An empty slot shows what it would hold under the pointer and on focus.</p></div><div class="box"><h4>The rest is in the menu</h4><p>A row's menu holds <i>Turn into</i>, <i>Hand to</i>, <i>Make a sub-task of</i>, <i>Blocked by</i>, <i>Copy the link</i> and <i>Move to trash</i>.</p></div></div>
+<h3>What can be dragged where</h3><div class="scroll"><table><tr><th>Drag</th><th>Onto</th><th>What happens</th></tr><tr><td>A row or a card</td><td>This week, in the sidebar</td><td>It is in this week</td></tr><tr><td>A row in This week</td><td>Today, or Left this week</td><td>It is picked for today, or put back</td></tr><tr><td>A card on a board</td><td>Another column</td><td>Its state changes (T4.4)</td></tr><tr><td>A row or a card</td><td>A project in the sidebar or in Projects</td><td>It joins the project; its file does not move</td></tr><tr><td>A row or a card</td><td>A day in the calendar</td><td>Its day is that day</td></tr><tr><td>A note in the files</td><td>Inbox or This week</td><td>It becomes a task there (T3.0)</td></tr><tr><td>A row</td><td>Another task</td><td>It becomes that task's sub-task</td></tr></table></div>
+<p class="cap">A list keeps the order its Order says; rows are not dragged into a hand-made order (T3.1). Every drag has a key or a menu that does the same.</p>
+<h2>Decision 1: making a task from anywhere</h2><p>In a place, <kbd>N</kbd> makes a row to type in and the task lands there (T4.0). This is the other case: a thought while a note or a board is open.</p><div class="grid three">
+<div><h4>A. In find and run <span class="rec">Recommended</span></h4><div class="mini"><div class="mb"><div class="pk"><div class="q"><span>Call the printer</span><span class="soft">Ctrl K</span></div><div class="s">Nothing in the vault is called that</div><div class="r cur"><span class="g">New task: Call the printer</span><kbd>Ctrl/⌘</kbd> <kbd>Enter</kbd></div><div class="r"><span class="g">New note: Call the printer</span></div><div class="r"><span class="g">Search the vault for it</span></div></div></div></div><div class="note"><p>The field that is already everywhere. Type the task and press <kbd>Ctrl/⌘</kbd> <kbd>Enter</kbd>: it is made, in Inbox, and the field closes. <i>New task</i> is also a row in the list.</p><p class='soft'>Nothing new to learn or to find a chord for. The field does two jobs, told apart by the key that ends it.</p></div></div>
+<div><h4>B. A field of its own</h4><div class="mini"><div class="mb"><div class="pk"><div class="q"><span>Call the printer</span><span class="soft">New task</span></div><div class="r"><span class="g soft">Lands in Inbox</span><kbd>Enter</kbd></div></div></div></div><div class="note"><p>A second chord opens a one-line field that only makes tasks.</p><p class='soft'>Things' Quick Entry. One meaning per field. It needs a chord the browser and the note editor do not own, and it looks like the first field.</p></div></div>
+<div><h4>C. A dialog</h4><div class="mini"><div class="mb"><div class="pk"><div class="q"><span>Call the printer</span></div><div class="r soft">Add a description</div><div class="r wrap"><span class="chip">Inbox</span><span class="chip">No priority</span><span class="chip">No project</span><span class="chip">Not this week</span></div><div class="r"><span class="g"></span><span class="btn p">Make task</span></div></div></div></div><div class="note"><p>A chord opens a dialog: the title, a description, and the state, priority, project and week.</p><p class='soft'>Linear's new issue. Everything can be said at once, so it asks for decisions at the moment a thought should only be caught.</p></div></div>
+</div>
+<h2>Decision 2: handing a task to an agent</h2><p>T1.2 agreed that a task has a <i>who</i>, and that handed work comes back as waiting for me.</p><div class="grid three">
+<div><h4>A. From the task, to the Assistant <span class="rec">Recommended</span></h4><div class="mini"><div class="mb"><div class="ti sm">Draft the pricing page</div><div class="pl"><span class="st rv"></span>In review · Launch · <b>Waiting for you</b></div><div class="h">Log</div><div class="lg"><span>09:10</span>Handed to the Assistant</div><div class="lg own"><span>09:14</span>Assistant: three sections drafted in Pricing page</div><div class="lg"><span>09:15</span>Came back, In review</div><div class="btns"><span class="btn p">Done</span><span class="btn">Send back</span><span class="btn">Open the chat</span></div></div></div><div class="note"><p><i>Hand to</i> is a word in the property line and a row in the menu. The task's text is the brief, the Assistant works it in a chat tied to the task, writes what it did to the log, and the task comes back In review. You finish it, or send it back with a line.</p><p class='soft'>The <code>who:</code> line is in the file, so an agent outside the app can take a task through MCP the same way. While it works the mark turns, the one thing that loops (6.0).</p></div></div>
+<div><h4>B. A place for handed work</h4><div class="mini"><div class="hd"><b>Handed over</b><span class="soft">2</span></div><div class="tr"><span class="st ip"></span><span class="num">#43</span><span class="nm">Tidy the note templates</span><span class="g"></span><span class="sl dt">Working, 4 min</span></div><div class="tr"><span class="st rv"></span><span class="num">#28</span><span class="nm">Draft the pricing page</span><span class="g"></span><span class="sl dt need">Waiting for you</span></div></div><div class="note"><p>Everything in A, and a place under Tasks that lists what agents hold and what came back.</p><p class='soft'>One list to watch. One more row in the sidebar for something All tasks already shows under In review.</p></div></div>
+<div><h4>C. A line, and nothing else</h4><div class="mini"><div class="mb"><div class="kv"><span>State</span><span>Todo</span></div><div class="kv"><span>Who</span><span>agent</span></div><p class="soft" style="margin-top:10px">An agent connected through MCP lists the tasks handed to it and takes one. The app runs nothing.</p></div></div><div class="note"><p>The app writes <code>who:</code> and stops. An agent connected through MCP finds the task.</p><p class='soft'>The least to build. Nothing happens unless an agent is watching, and the Assistant in the app is not one.</p></div></div>
+</div>
+<h2>Decision 3: planning the week</h2><p>T3.2 agreed that what is unfinished is carried over and asks for an answer. Monday 7 December.</p><div class="grid three">
+<div><h4>A. In place <span class="rec">Recommended</span></h4><div class="mini"><div class="gh">Carried over from last week<span class="soft">2</span></div><div class="tr sel"><span class="st td"></span><span class="num">#29</span><span class="nm">Fix the export</span><span class="g"></span><span class="btn">Keep</span><span class="btn">Backlog</span><span class="btn">Cancel</span></div><div class="tr"><span class="st td"></span><span class="num">#35</span><span class="nm">Reply to beta feedback</span><span class="g"></span><span class="sl dt">second week</span></div><div class="gh">This week<span class="soft">1</span></div><div class="tr "><span class="st td"></span><span class="num">#30</span><span class="nm">Send the release note</span><span class="g"></span></div><div class="tr pull">Pull from Todo</div></div><div class="note"><p>No mode. The carried rows offer their three answers, as an Inbox row does. <i>Pull from Todo</i> opens Todo beside the week, and <kbd>W</kbd> on a row brings it in.</p><p class='soft'>Nothing to start or to finish, so it can be done in half a minute or left. It does not remind you.</p></div></div>
+<div><h4>B. A step, on Monday</h4><div class="mini"><div class="mb"><div class="pk"><div class="q"><span>Plan the week</span><span class="soft">1 of 3</span></div><div class="s">Two tasks were not finished last week</div><div class="r"><span class="st td"></span><span class="g">Fix the export</span><span class="btn">Keep</span><span class="btn">Backlog</span></div><div class="r"><span class="st td"></span><span class="g">Reply to beta feedback</span><span class="btn">Keep</span><span class="btn">Backlog</span></div><div class="r"><span class="g soft">Skip</span><span class="btn p">Next</span></div></div></div></div><div class="note"><p>The first time This week is opened in a new week, a three-step sheet: last week's leftovers, pull from Todo, pick today.</p><p class='soft'>A ritual that makes the habit. A dialog stands between you and the list, and it needs a Skip that is not a failure.</p></div></div>
+<div><h4>C. Nothing of its own</h4><div class="mini"><div class="hd"><b>All tasks</b><span class="soft">Todo</span></div><div class="tr "><span class="st td"></span><span class="num">#29</span><span class="nm">Fix the export</span><span class="g"></span></div><div class="tr "><span class="st td"></span><span class="num">#30</span><span class="nm">Send the release note</span><span class="g"></span></div><div class="tr pull"><kbd>W</kbd> on a row puts it in this week</div></div><div class="note"><p>The carried rows are plain rows. Planning is pressing <kbd>W</kbd> in All tasks.</p><p class='soft'>The least. The carried band only says; it never asks.</p></div></div>
+</div>
+<div class="ask"><h3 style="margin-top:0">What is asked</h3><ol><li><b>Making a task from anywhere.</b> In find and run; a field of its own; or a dialog. Recommended: <b>in find and run</b>.</li><li><b>Handing a task to an agent.</b> From the task, to the Assistant; that and a place for handed work; or a line and nothing else. Recommended: <b>from the task, to the Assistant</b>.</li><li><b>Planning the week.</b> In place; a step on Monday; or nothing of its own. Recommended: <b>in place</b>.</li></ol></div>
+</div>

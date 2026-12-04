@@ -990,7 +990,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 | T3 | Time, projects and kinds: the week, projects, converting | **Agreed** 4 December 2026 |
 | T4 | The places | **Agreed** 4 December 2026 |
 | T5 | The screens in grey | **Agreed** 4 December 2026 |
-| T6 | Interaction | not started |
+| T6 | Interaction | **Open**, presented 4 December 2026 |
 | T7 | Colour, and the split into issues | not started |
 
 The model was one depth when T1 was presented. It is two, because it holds seven decisions.
@@ -1358,3 +1358,10 @@ together. *The list, with the goal in Details*: a project has no page of its own
 second way to pick a day. *Nothing*: how much of the promise is kept is a sum to do by eye.
 
 **Accepted cost.** It says how much, not when.
+
+### T6: interaction
+
+**Open.** Presented 4 December 2026 as
+[`tasks/06-interaction/INTERACTION.md`](tasks/06-interaction/INTERACTION.md) and
+[`tasks/06-interaction/interaction.html`](tasks/06-interaction/interaction.html). Three decisions
+are asked: making a task from anywhere, handing a task to an agent, and planning the week.
