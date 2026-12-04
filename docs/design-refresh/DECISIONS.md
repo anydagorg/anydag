@@ -1505,7 +1505,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 | C2 | What is on it: the event, a task's dates, notes, projects | **Agreed** 4 December 2026 |
 | C3 | The ranges and layouts | **Agreed** 4 December 2026 |
 | C4 | The screens in grey | **Agreed** 4 December 2026 |
-| C5 | Interaction | **Open**, presented 4 December 2026 |
+| C5 | Interaction | **Agreed** 4 December 2026 |
 | C6 | Colour, and the split into issues | |
 
 ### C1: brief and audit
@@ -1798,7 +1798,66 @@ week.
 
 ### C5: interaction
 
-**Open.** Presented 4 December 2026 as
+**Agreed 4 December 2026.** Presented as
 [`calendar/05-interaction/INTERACTION.md`](calendar/05-interaction/INTERACTION.md) and
-[`calendar/05-interaction/interaction.html`](calendar/05-interaction/interaction.html). Two things
-are asked: how a thing is opened from the calendar, and how an event is made.
+[`calendar/05-interaction/interaction.html`](calendar/05-interaction/interaction.html). The
+maintainer took the recommendation in both decisions. Motion is depth 6's and was not reopened.
+
+#### C5.0 Settled with no fork
+
+- **The keys.** One day and one row are in hand. Bare keys, answered only when nothing is being
+  typed into, and proposals to check against the page's own keys when built: `←` `→` the day
+  before or after, the range following past its edge; `↑` `↓` or `J` `K` a day's rows; `Enter`
+  opens what is in hand, and a day from its heading; `N` a new event on the day in hand;
+  `Shift ←` `Shift →` move what is in hand a day earlier or later; in Hours `Shift ↑` `Shift ↓`
+  a quarter of an hour, with `Alt` its end; `1` `2` `3` Day, Week, Month; `H` List or Hours;
+  `[` `]` the range before or after; `.` today; `Esc`. On a task, every key of T6.0 means what
+  it means in Tasks, which is why the ranges are digits. Every command is also a row in find and
+  run.
+- **The pointer.** A press takes a thing in hand and opens it. A task's state mark finishes it.
+  In an event's line, *when* opens the app's date menu with a time to type, in the clock Settings
+  says: one clock everywhere. An event's menu holds *Open in a new tab*, *Duplicate*, *Turn into*,
+  *Copy the link* and *Move to trash*; an event from another calendar has *Keep in the vault* and
+  nothing else.
+- **Drag.** An event to another day, taking the hour it is dropped on in Hours, to the quarter;
+  its lower edge, in Hours, for its end. A task from the side to a day, between days, or back to
+  the side; onto *Next week* or a week's cell in a month, to be planned for that week. A deadline
+  to another day changes the due date; a milestone or a target changes the date in the project's
+  file. A drag over empty hours makes an event. A task dropped on an hour takes the day and no
+  hour. A repeating event asks *this one* or *all*. An event from another calendar does not move.
+  Every drag has a key or a menu that does the same, and a move can be undone.
+- **A reminder's notification** opens the calendar on its event. **Another calendar** is added
+  from Display, and listed, read again and removed in Settings under This computer. **A new
+  event** with a time and no end lasts an hour, a working number; with no time it is all day.
+
+#### C5.1 A thing opens as a card, where it was pressed
+
+**Decided.** A press, or `Enter`, opens a card by the thing: its title, the line of words that
+are each a control, the start of its text, and *Open*. `Enter` again opens it as a page in its own
+tab. It holds for an event, a task and a mark; an event from another calendar already opens this
+way (C4.0).
+
+**Why.** It answers finding 6 without taking the week's shape: at 1440 px a split or a side panel
+leaves too little room for seven columns.
+
+**Rejected.** *Beside the days* (T4.2's split): one rule for the whole app, but the week becomes
+a list down the page for as long as a thing is open. *In Details*: the text is not there, the
+panel takes the Assistant's place, and the week is again a list.
+
+**Accepted cost.** A third way for a thing to open, after the page and the split, and a long note
+needs the second step.
+
+#### C5.2 An event is made as a row to type in
+
+**Decided.** `N`, or a press on the empty part of a day, makes a row in that day. A time typed
+first is its time; `Enter` makes it. *New event* is also a row in find and run, as *New task* is
+(T6.1). In Hours, a drag over the hours still makes one.
+
+**Why.** An event is made the way a task is (T6.0), in the time it takes to type it.
+
+**Rejected.** *A card of fields* (as it ships): seven fields between a thought and its event. *In
+words, in find and run* (Fantastical, Todoist): a reader of dates to build and to be wrong, in
+every language the app is used in.
+
+**Accepted cost.** One rule to learn, that the time goes first; where, repeat and reminder are
+set after, on the card.

@@ -84,5 +84,11 @@ case: the keys, and a week of lists.
 | B. A card of fields | A card asks for the title, the day, the times, the place, the repeat and the reminder | As it ships, and as most calendars do; everything can be said at once | Seven fields stand between a thought and its event |
 | C. In words, in find and run | The field reads a sentence: the day and the time are found in it | The quickest when it is right (Fantastical, Todoist) | A reader of dates to build and to be wrong, in every language the app is used in |
 
+## What was agreed
+
+On 4 December 2026 the maintainer took the recommendation in each: **a thing opens as a card,
+where it was pressed** (C5.1); **an event is made as a row to type in** (C5.2). The entries are in
+[`../../DECISIONS.md`](../../DECISIONS.md).
+
 The comparisons with Notion Calendar, Things, Linear, Fantastical and Todoist are from memory, not
 re-read for this depth.
