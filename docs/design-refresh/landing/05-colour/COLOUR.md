@@ -66,6 +66,14 @@ this depth.
 | B. A grotesque with more character | Bricolage Grotesque for headings only | More voice | A second identity beside the app's, and a font file |
 | C. A reading serif | Literata for headings only | Bookish, which suits the learner | It does not suit the builder, and it is the look a notes app is expected to have |
 
+## What was agreed
+
+On 4 December 2026: **1 C**, the Graph on an accent field; **2 A**, it settles once; **3 A**, Inter.
+Decision 1 went against the recommendation, and it is the page's one exception to decision 7.1. What
+follows from it is in `DECISIONS.md` (L5.1): the field is Paper's accent in both themes, the Graph
+on it is white and does not show its kinds, and the script draws that picture with a palette no
+theme has.
+
 ## After this depth
 
 The design is whole. Issue #259 is rewritten to it, and split where the work divides, before any

@@ -17,7 +17,8 @@
 [class*="th-"] .n.c3 { fill: var(--h3); } [class*="th-"] .n.c4 { fill: var(--h4); } [class*="th-"] .n.c5 { fill: var(--h5); }
 .gband { background: var(--bg); }
 .th-dark .gband.deep { --bg: #15171A; background: #15171A; }
-.aband { background: var(--accent); --fg: #FFFFFF; --soft: rgb(255 255 255 / 0.82); }
+/* The field is Paper's accent in both themes: white measures 5.62 on it, and the sentence at 90% white 4.83. */
+.aband { background: #235EDF; --fg: #FFFFFF; --soft: rgb(255 255 255 / 0.9); }
 .aband .n { fill: #FFFFFF !important; }
 .aband .e path { stroke: rgb(255 255 255 / 0.35) !important; }
 

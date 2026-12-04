@@ -597,7 +597,7 @@ operated; and nothing in `site/` changes until the depths are agreed.
 | L2 | The story | **Agreed** 4 December 2026 |
 | L3 | The first screen | **Agreed** 4 December 2026 |
 | L4 | The sections in grey | **Agreed** 4 December 2026 |
-| L5 | Colour, type, pictures and motion | **Open** |
+| L5 | Colour, type, pictures and motion | **Agreed** 4 December 2026 |
 
 ### L1: brief and audit
 
@@ -812,12 +812,69 @@ the page leaves its container.
 
 ### L5: colour, type, pictures and motion
 
-**Open.** Presented on 4 December 2026 as
+**Agreed 4 December 2026.** Presented as
 [`landing/05-colour/COLOUR.md`](landing/05-colour/COLOUR.md) and
-[`landing/05-colour/colour.html`](landing/05-colour/colour.html). Three decisions are asked, each
-with the recommendation first:
+[`landing/05-colour/colour.html`](landing/05-colour/colour.html). This is the page's last depth.
 
-1. **The ground under the Graph**: the dark theme's ground in both themes; the page's ground; or an
-   accent field.
-2. **Whether the Graph moves**: it settles once; a still; or live.
-3. **The headline's face**: Inter; a grotesque with more character; or a reading serif.
+#### L5.0 What is settled with no fork
+
+- **The page reads the themes' roles**: ground `paper`, the quiet band `paper100`, a picture's frame
+  `card` with an `outline` line, text `ink` and `slate`, in Paper and Paper Dark. The visitor's
+  system picks and the header's switch overrides it.
+- **The palette is read, not copied.** A script writes the page's colour variables from
+  `themes/paper` and `themes/paper-dark` and a check holds them (finding 8 of the audit).
+- **The accent means act** (decision 7.1): the download buttons, links and the focus ring. No
+  coloured headline, label or icon tile. L5.1 is the one exception.
+- **Inter and Fira Code**, as already self-hosted in `site/assets/fonts`: headline 64 px, a
+  section's heading 44 or 40, the sentence under it 18 to 20, small print 14.
+- **Pictures follow the visitor's theme**, and the last one, under the download, is the app in the
+  other theme.
+- **Almost nothing moves.** No reveal on scroll and no parallax; a button answers in 120 ms as in
+  the app; the theme switches at once; pictures are not links, so the lightbox goes.
+- **The script draws nine pictures**, each in two themes and two crops: the board, the note, the
+  Graph, the ERD, the quiz, the tasks, the week, the sequence diagram and the window again.
+
+#### L5.1 The Graph sits on an accent field
+
+**Decided.** In *Connect* the Graph is drawn in white on a field of the accent, edge to edge
+(L4.2). The field is Paper's accent, `#235EDF`, in both themes: white measures 5.62 on it and the
+sentence under the heading, at 90% white, 4.83. Paper Dark's own accent is too light to carry white
+words.
+
+**Why.** The maintainer's choice, against the recommendation: the page's one large moment should
+also be its one field of colour.
+
+**Rejected.** *The dark theme's ground in both themes* (recommended): light on dark, and a showing
+of the second theme, at the cost of one section that does not follow the visitor's theme. *The
+page's ground*: consistent, and in Paper the palest picture on the page.
+
+**Accepted cost.** It is the one place on the page where the accent is a ground and not an action,
+an exception to decision 7.1 that holds on the landing page only. The Graph on it does not show its
+kinds; a hub is told by size. The script draws this picture with a palette no theme has (the ground
+is the accent, the marks are white), so it is not a plain capture of the app.
+
+#### L5.2 The Graph settles once
+
+**Decided.** When the section comes into view the Graph plays a few seconds of itself coming to
+rest, recorded from the app by the script, and then stops for good. With reduced motion, or with
+scripting off, it is the still.
+
+**Why.** Movement is the one thing a graph has that a picture of one does not, and coming to rest
+is what the app does: at rest nothing runs.
+
+**Rejected.** *A still*: nothing to load, and a pattern of dots. *Live*, the app's own Graph on the
+page: the most persuasive, and it puts a built piece of the app, its data and a WebGL scene on a
+page that has no build.
+
+**Accepted cost.** A short recording to make, carry and redraw with the pictures.
+
+#### L5.3 The headings are in Inter
+
+**Decided.** Inter sets everything, at weight 700 for headings.
+
+**Why.** The page then looks like the app it shows, the brush-pen mark stays the only flourish and
+no font is added.
+
+**Rejected.** *Bricolage Grotesque for headings*: more voice, and a second identity beside the
+app's. *Literata for headings*: bookish, which suits the learner more than the builder, and the look
+a notes app is expected to have.

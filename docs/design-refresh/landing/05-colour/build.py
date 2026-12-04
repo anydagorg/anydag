@@ -46,8 +46,7 @@ def section(kind, theme="paper"):
 
 
 def whole(theme):
-    band = "dark" if theme == "paper" else "deep"
-    return S.page([S.s_write, connect(band), S.s_map, S.s_remember, S.s_plan, S.s_yours, S.s_agent, download(theme)])
+    return S.page([S.s_write, connect("accent"), S.s_map, S.s_remember, S.s_plan, S.s_yours, S.s_agent, download(theme)])
 
 
 def specimen(face, name, note, rec=False):
@@ -91,6 +90,7 @@ PAGE = f"""<title>Landing Page Colour</title>
 <div class="wrap">
   <h1>The landing page in colour</h1>
   <p class="lede">Depth L5, the last: the agreed page in Paper and Paper Dark, with three things to choose. The pictures are still sketches; the script draws the real ones from the two vaults.</p>
+  <p class="lede"><b>Agreed on 4 December 2026:</b> the Graph sits on an accent field (1 C), it settles once (2 A), and the headings are in Inter (3 A). The whole page at the foot is drawn that way.</p>
 
   <h2>The first screen, in both themes</h2>
   <div class="grid two">
@@ -137,8 +137,8 @@ PAGE = f"""<title>Landing Page Colour</title>
 
   <h2>The whole page</h2>
   <div class="grid two">
-    {themed("paper", 1440, WPH, WP, "<b>Paper</b>, with the recommended band under the Graph.")}
-    {themed("dark", 1440, WDH, WD, "<b>Paper Dark</b>, with the band one step deeper.")}
+    {themed("paper", 1440, WPH, WP, "<b>Paper</b>, as agreed: the Graph on the accent field.")}
+    {themed("dark", 1440, WDH, WD, "<b>Paper Dark</b>. The field is the same blue in both themes, so its words stay white.")}
   </div>
 
   <h2>After this depth</h2>
