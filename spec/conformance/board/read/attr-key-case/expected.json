@@ -1,5 +1,5 @@
 {
-  "about": "Oddity: a key is a letter then lower-case letters, digits and `-`, so `fooBar=1` reads as the flag `foo` and the key `Bar`, with no diagnostic (#646).",
+  "about": "A key may hold upper-case letters anywhere, so `fooBar=1` is the key `fooBar`, kept as an unknown key (#646).",
   "title": null,
   "pages": [
     {
@@ -23,11 +23,7 @@
           "a"
         ],
         [
-          "foo",
-          true
-        ],
-        [
-          "Bar",
+          "fooBar",
           1
         ],
         [

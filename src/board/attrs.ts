@@ -39,7 +39,10 @@ const IDENT = /[A-Za-z0-9_][A-Za-z0-9_.\-/]*/y;
    has always written `y=-176` back. Nothing could read it: the patch round-tripped a board file
    into one that no longer parsed. */
 const NEGATIVE = /-(?:\d+\.?\d*|\.\d+)/y;
-const KEY = /[a-zA-Z][a-z0-9-]*/y;
+/* A key may hold upper-case letters anywhere (#646): it was a letter and then lower case only, so
+   `fooBar=1` was cut into the flag `foo` and the key `Bar`, silently, and written back that way. The
+   keys the app reads are lower case; any other is kept as written. */
+const KEY = /[a-zA-Z][a-zA-Z0-9-]*/y;
 
 export function parseAttrs(src: string, errors: AttrError[] = []): Attrs {
   const map: Record<string, AttrValue> = {};
