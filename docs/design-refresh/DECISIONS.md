@@ -1504,7 +1504,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 | C1 | Brief and audit | **Agreed** 4 December 2026 |
 | C2 | What is on it: the event, a task's dates, notes, projects | **Agreed** 4 December 2026 |
 | C3 | The ranges and layouts | **Agreed** 4 December 2026 |
-| C4 | The screens in grey | |
+| C4 | The screens in grey | **Open**, presented 4 December 2026 |
 | C5 | Interaction | |
 | C6 | Colour, and the split into issues | |
 
@@ -1721,3 +1721,10 @@ it the one place a date is found by eye.
 
 **Accepted cost.** A task picked for today is not on today in the month; it is in the week's
 count.
+
+### C4: the screens in grey
+
+**Open.** Presented 4 December 2026 as [`calendar/04-screens/SCREENS.md`](calendar/04-screens/SCREENS.md)
+and [`calendar/04-screens/screens.html`](calendar/04-screens/screens.html). Three things are asked:
+how the days already past are drawn, which hours are drawn, and what is shown of what is coming
+past Sunday.
