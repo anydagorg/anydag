@@ -143,6 +143,7 @@ PAGE = f"""<title>AnyDag Monochrome Theme</title>
   <p class="soft" style="font-size:13px">AnyDag design refresh, issue 652 · depth 8, added on 4 December 2026</p>
   <h1>A monochrome theme</h1>
   <p class="lede">The maintainer, on seeing the grey drawings: a note-taking app should sometimes get out of the way with its colours, so make this a theme, near Linear's palette. This is the grey of depths 1 to 6 as a theme: black, white and the greys between, with hue left only where something needs you.</p>
+  <p class="lede"><b>Agreed on 4 December 2026:</b> Neutral becomes it and gains a dark twin (1 A), and its accent is ink (2 A).</p>
 
   <h2>The app in it</h2>
   <p>The Tasks page from depth 7, with the same things in it: the current place, the one primary action, an overdue task, a selected task, a focused task, a link and a toast.</p>

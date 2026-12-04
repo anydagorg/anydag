@@ -68,7 +68,12 @@ Decision 7.1 gives the accent one job: what can be acted on, and what the keyboa
 | B. One quiet indigo | `#4F5BC8` in light, `#8E96F0` in dark: near Linear's accent, darkened a step so it passes on every ground | Closest to Linear's app; a link and a selection read at once | One hue is always on screen |
 | C. Neutral's blue, as it ships | Only the grounds and greys change; the accent stays `#3355FF` | The least change to Neutral | The most vivid accent stays in the plainest theme, and on the new `paper200` it measures 4.497, under the floor, so it would have to move a step |
 
-## What follows, once agreed
+## What was agreed
+
+On 4 December 2026: **1 A**, Neutral becomes it and gains a dark twin, keeping the system's face;
+**2 A**, the accent is ink. Recorded as decisions 8.0 to 8.2.
+
+## What follows
 
 One implementation issue, filed like the others in [`SPLIT.md`](SPLIT.md): the theme folder or
 folders, the Settings labels, the columns in `DESIGN.md`'s contrast tables, `PRODUCT.md` and the

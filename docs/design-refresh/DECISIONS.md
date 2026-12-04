@@ -13,7 +13,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 5 | Components, density and type | **Agreed** 3 December 2026 |
 | 6 | Motion and interaction detail | **Agreed** 3 December 2026 |
 | 7 | Colour, onto the three themes | **Agreed** 3 December 2026 |
-| 8 | A monochrome theme | **Open** |
+| 8 | A monochrome theme | **Agreed** 4 December 2026 |
 
 ## Standing rules
 
@@ -23,7 +23,8 @@ These come from the issue and the maintainer's brief, and hold at every depth.
   from layout, space, size and weight. Selected and current are shown with weight, a grey fill, an
   outline or position, never hue. A design that only works with colour does not work yet.
 - **Three themes ship as now** (Paper, Paper Dark, Neutral). Colour is depth 7 and maps onto the
-  existing `--dag-*` roles in `DESIGN.md`.
+  existing `--dag-*` roles in `DESIGN.md`. Depth 8 amends this: Neutral becomes monochrome and gains
+  a dark twin, so four ship.
 - **The diagram surface is out of scope.** This is the chrome and the shell.
 - **No app code changes** until the depths are agreed. Implementation is split into issues after
   depth 5.
@@ -586,14 +587,72 @@ layer. With them every decision in this log has an issue that builds it.
 
 ## Depth 8: a monochrome theme
 
-**Open.** Presented on 4 December 2026 as [`08-mono/MONO.md`](08-mono/MONO.md) and
-[`08-mono/mono.html`](08-mono/mono.html). The maintainer asked for it on seeing the grey drawings:
-a note-taking app should sometimes get out of the way with its colours. It would amend the standing
-rule that three themes ship as now. Two decisions are asked, each with the recommendation first:
+**Agreed 4 December 2026**, a day after depth 7 closed. Presented as
+[`08-mono/MONO.md`](08-mono/MONO.md) and [`08-mono/mono.html`](08-mono/mono.html). The maintainer
+asked for it on seeing the grey drawings of depths 1 to 6: a note-taking app should sometimes get
+out of the way with its colours, near Linear's palette. It amends the standing rule that three
+themes ship as now.
 
-1. **How it joins the themes**: Neutral becomes it and gains a dark twin; a new pair beside the
-   three; or Neutral becomes it in Inter.
-2. **What the accent is**: ink; one quiet indigo; or Neutral's blue as it ships.
+### 8.0 What is settled with no fork
+
+- **No role is added.** The theme has the same roles as the others and is read by the same chrome.
+  Decisions 7.0 to 7.3 hold in it, the scrim's own role included.
+- **Hue is kept for what needs you.** Danger, warning and success keep their colours and are the
+  only hues in the window. They are Neutral's in light and Paper Dark's in dark, unchanged.
+- **Diagrams are greys**, as Neutral's ten hues already are: a kind is told by shade, size and
+  label. A chart with many series is harder to read than in Paper; that is the theme's known price.
+- **The values are measured.** `08-mono/build.py` computes every pair `DESIGN.md` lists and stops if
+  one of the proposal's is under its floor. `muted` fails as in every theme and stays out of text.
+- **Paper stays the default**, and the landing page stays in Paper and Paper Dark (L5.0).
+
+| Role | Light | Dark |
+|---|---|---|
+| `paper` | `#FFFFFF` | `#141416` |
+| `card` | `#FFFFFF` | `#1D1D20` |
+| `paper100` | `#F4F4F5` | `#0E0E10` |
+| `paper200` | `#EAEAEB` | `#08080A` |
+| `ink` | `#161618` | `#EDEDEE` |
+| `slate` | `#5C5D61` | `#A6A7AC` |
+| `muted` | `#9A9BA0` | `#6C6D73` |
+| `outline` | `#D9D9DC` | `#36363B` |
+| `outlineSoft` | `#E8E8EA` | `#27272B` |
+| `accent` | `#161618` | `#EDEDEE` |
+| `accentSoft` | `#E6E6E8` | `#2B2B30` |
+
+### 8.1 Neutral becomes it, and gains a dark twin
+
+**Decided.** Neutral's colours move to the values above and a second theme, `neutral-dark`, is
+added. Neutral keeps the system's typeface. Settings lists Light, Dark, Neutral and Neutral Dark.
+
+**Why.** Neutral's reason was always to be the plain one, and its accent (`#3355FF`, the most vivid
+of the three) worked against that. This gives the fewest themes, each with a reason, and the plain
+theme a night.
+
+**Rejected.** *A new pair beside the three*, `mono` and `mono-dark` in Inter: exactly the drawings
+and nothing that ships changes, at the cost of five themes, two of them plain and light. *Neutral
+becomes it, in Inter*: the look of the drawings, and no theme left that sets its own typeface, which
+is what proves a theme can.
+
+**Accepted cost.** Someone using Neutral loses the blue. Its screenshots are redrawn. In the app the
+theme is in the system's face, not the Inter the drawings use.
+
+### 8.2 Its accent is ink
+
+**Decided.** In both schemes `accent` is the theme's `ink`: the primary action is the darkest shape
+on the page in light and the lightest in dark, with `card` text. The focus ring, a selected row's
+outline and tick and a link's underline are ink; `accentSoft` is a grey.
+
+**Why.** It is the drawings as they were agreed through depth 6, and nothing has a hue until
+something is overdue or fails.
+
+**Rejected.** *One quiet indigo* (`#4F5BC8`, `#8E96F0`), near Linear's own: a link and a selection
+read at once, and one hue is always on screen. *Neutral's blue as it ships*: the least change; the
+most vivid accent would stay in the plainest theme, and on the new `paper200` it measures 4.497,
+under the floor.
+
+**Accepted cost.** A link is told by its underline alone. Selected differs from current by its
+outline and tick, not by a tint of colour. Accent on its own tint, the pair `DESIGN.md` forbids, is
+ink on a grey here and passes.
 
 ## The landing page
 
