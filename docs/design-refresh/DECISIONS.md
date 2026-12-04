@@ -987,7 +987,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 |---|---|---|
 | T1 | Brief and audit | **Agreed** 4 December 2026 |
 | T2 | The task: number, states, history, links between tasks | **Agreed** 4 December 2026 |
-| T3 | Time, projects and kinds: the week, projects, converting | **Open**, presented 4 December 2026 |
+| T3 | Time, projects and kinds: the week, projects, converting | **Agreed** 4 December 2026 |
 | T4 | The places | not started |
 | T5 | The screens in grey | not started |
 | T6 | Interaction | not started |
@@ -1126,6 +1126,79 @@ a step has no state or date of its own.
 
 ### T3: time, projects and kinds
 
-**Open.** Presented 4 December 2026 as [`tasks/03-time/TIME.md`](tasks/03-time/TIME.md) and
-[`tasks/03-time/time.html`](tasks/03-time/time.html). Four decisions are asked: the day inside the
-week, what happens when a week ends, what a project is, and what a conversion leaves behind.
+**Agreed 4 December 2026.** Presented as [`tasks/03-time/TIME.md`](tasks/03-time/TIME.md) and
+[`tasks/03-time/time.html`](tasks/03-time/time.html). The maintainer took the recommendation in all
+four decisions.
+
+#### T3.0 Settled with no fork
+
+- **The week is the calendar's.** It starts on the day *Weeks start on* says in Settings. A task
+  planned for a week carries `week: 2026-W49`, and a sub-task has a week of its own.
+- **Due is a deadline, and rare.** `due:` is a date something outside the person sets, not a plan.
+  Overdue is said in words.
+- **A task has a day, not an hour.** It shows on the calendar on its day. A thing with an hour is
+  an event, and a task that needs one becomes an event.
+- **Converting is one step from any kind to any other**: *Turn into*, in the page's More menu, in a
+  row's menu and in find and run. A note made a task gains a number and lands in Inbox, or in Todo
+  and this week when it was made by dropping it there. A task made an event starts on its day, else
+  its due date, else today, at the next whole hour for an hour. An event made a task takes the day
+  the event starts. A task that grew becomes a project: its sub-tasks become the project's tasks.
+
+#### T3.1 The week holds a day the person picks
+
+**Decided.** Inside the week, the person picks what today holds, one key on a row. A pick is
+`day: 2026-12-04`. What is not finished goes back to *Left this week* the next morning.
+
+**Why.** It gives two sizes of promise, the week and today, which is what finding 1 lacks. A day is
+never given to a task that is not being done yet.
+
+**Rejected.** *A week in the person's order* (Linear's cycle as it is): nothing separates what
+today holds from the rest of the week. *Every task on a date* (Things): every task needs a date to
+be planned at all, and a date that passes is a small failure each time.
+
+**Accepted cost.** One more line in the file and one more key.
+
+#### T3.2 What is unfinished is carried over, and says so
+
+**Decided.** When a week ends, its unfinished tasks stay at the top of the new week under their own
+heading, each saying how long it has been carried, until the person keeps it, sends it to Backlog
+or cancels it. The log gets a line.
+
+**Why.** The promise stays visible, and the second week of carrying a task is the moment to drop
+it.
+
+**Rejected.** *Back to Todo*: nothing shows that the same task has been pulled four weeks running.
+*Rolled over* (Linear's default): no decision is asked, and a week only grows.
+
+**Accepted cost.** It asks for a decision on Monday.
+
+#### T3.3 A project is a thing of its own kind
+
+**Decided.** `kind: project`: a goal in words, a state (planned, active, paused, done, cancelled),
+a target date, and milestones that group its tasks. How far along it is comes from its tasks. A
+task joins by a line, `project: Launch`, and names a milestone with `milestone:`; its file can be
+anywhere, and joining moves nothing.
+
+**Why.** It answers finding 7: a project today is a folder with three counts. Membership by a line
+lets a task be in a project and stay where it is.
+
+**Rejected.** *A folder, with a goal and a date*: joining still moves the file, and there are no
+milestones. *A view over a tag*: no goal, no date, no state and no sense of being finished.
+
+**Accepted cost.** A renamed project rewrites that line in each of its tasks, as a renamed tag does
+today. The folder no longer means membership, so the projects in a vault today need the same
+conversion command as its tasks (T1.0).
+
+#### T3.4 A conversion removes only the kind
+
+**Decided.** Turning a task into a note, or into an event, removes or changes the `kind` line and
+nothing else. The state, the priority, the week and the day stay in the file, unread, so turning it
+back restores it exactly as it was.
+
+**Why.** Converting is then safe to try and to undo at any distance in time, which is what the
+maintainer asked of the three kinds and what finding 9 lacks.
+
+**Rejected.** *The old kind's lines go*: the file says only what is true now, and converting back
+is a fresh start in Inbox.
+
+**Accepted cost.** A note can carry lines that mean nothing while it is a note.

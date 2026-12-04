@@ -71,3 +71,9 @@ page, reusing depth T1's list rows and depth T2's marks and file blocks.
 | B. The old kind's lines go | The number and the log stay. The state, the priority and the week are removed, and a task made from it again starts in Inbox | The file says only what is true now | Converting back is a fresh start, which is the loss finding 9 describes |
 
 The comparisons with Linear and Things are from memory, not re-read for this depth.
+
+## What was agreed
+
+On 4 December 2026, the recommendation in all four: a week with a day the person picks, unfinished
+tasks carried over and saying so, a project as a thing of its own kind joined by a line, and a
+conversion that removes only the kind. Recorded as T3.0 to T3.4.
