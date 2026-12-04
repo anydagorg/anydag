@@ -1,6 +1,7 @@
 import { parseAttrs, str, type Attrs, type AttrError } from "./attrs";
 import { bomLength, lf, withEol } from "./eol";
 import { scanFences, type RawFence } from "./fences";
+import { frontBlock } from "../note/front";
 
 /**
  * Where every item is in the file, by id.
@@ -61,8 +62,6 @@ export interface Location {
   frontmatter: string | null;
 }
 
-const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n?/;
-
 /**
  * A fence's attributes, and their errors at columns of the opener's line: the parser counts from the
  * first character inside the braces, and the fence knows where that is (#642).
@@ -79,8 +78,11 @@ export function locateItems(text: string, isType: (t: string) => boolean): Locat
      a space, which is how a BOM board once grew a card that started after the mark and was written
      back over it (#392). */
   const docStart = bomLength(text);
-  const m = FRONTMATTER.exec(docStart ? text.slice(docStart) : text);
-  const bodyStart = docStart + (m ? m[0].length : 0);
+  /* The note's rule for whether a leading `---` pair is a frontmatter (#643): a mapping, a blank
+     block, or a broken one opening with a `key:` line, closed by a `---` that ends its line. It reads
+     past the mark itself, so its match starts at 0. */
+  const m = frontBlock(text);
+  const bodyStart = m ? m[0].length : docStart;
   const body = text.slice(bodyStart);
   const fences = scanFences(body);
 

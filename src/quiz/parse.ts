@@ -52,6 +52,7 @@
  *
  * No browser, no React, no `@/` aliases: the local server and the CLI import this verbatim.
  */
+import { leadingFront } from "../note/front";
 import type { QuizCode, QuizDiagnostic } from "./codes";
 
 /** A range of the text, `[start, end)`, in string offsets. */
@@ -124,9 +125,6 @@ export interface Quiz {
   /** `shuffle: true` in the frontmatter: a run shows each question's options in an order of its own. */
   shuffle: boolean;
 }
-
-/** The frontmatter pattern `splitNote`, `titleOf` and `taskOf` use: a block at the very start. */
-const FRONT = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
 
 /** `##` and nothing more, then a space or the end of the line. Three spaces of indent, as CommonMark. */
 const HEADING = /^ {0,3}##(?=[ \t]|$)(.*)$/;
@@ -343,10 +341,9 @@ function startOption(b: Building, m: RegExpExecArray, line: Line): void {
 
 /** Parse a quiz. Never throws: whatever is wrong is a diagnostic. */
 export function parseQuiz(text: string): Quiz {
-  const fm = FRONT.exec(text);
-  const front = fm ? fm[0] : "";
+  const { front, start } = leadingFront(text);
   const firstLine = 1 + (front.match(/\n/g)?.length ?? 0);
-  const lines = linesOf(text, front.length, firstLine);
+  const lines = linesOf(text, start, firstLine);
   const diagnostics: QuizDiagnostic[] = [];
   const say = (code: QuizCode, line: number, col: number, message: string, question?: string) =>
     diagnostics.push({

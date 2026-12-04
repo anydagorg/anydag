@@ -28,6 +28,7 @@
  * No browser, no React, no `@/` aliases: the local server and the CLI import this verbatim.
  */
 import { parseAttrs, type AttrError, type Attrs } from "../board/attrs";
+import { leadingFront } from "../note/front";
 import type { TableCode, TableDiagnostic } from "./codes";
 
 /** A range of the text, `[start, end)`, in string offsets. */
@@ -142,8 +143,6 @@ export interface Table {
   diagnostics: TableDiagnostic[];
 }
 
-/** The frontmatter pattern `splitNote`, `titleOf` and `parseQuiz` use: a block at the very start. */
-const FRONT = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
 const HEADING = /^ {0,3}##(?=[ \t]|$)(.*)$/;
 /** Any ATX heading, which ends a table as another block would. */
 const ANY_HEADING = /^ {0,3}#{1,6}(?=[ \t]|$)/;
@@ -343,10 +342,9 @@ function headingOf(line: string): HeadingRead | null {
 
 /** Parse a table. Never throws: whatever is wrong is a diagnostic. */
 export function parseTable(text: string): Table {
-  const fm = FRONT.exec(text);
-  const front = fm ? fm[0] : "";
+  const { front, start } = leadingFront(text);
   const firstLine = 1 + (front.match(/\n/g)?.length ?? 0);
-  const lines = linesOf(text, front.length, firstLine);
+  const lines = linesOf(text, start, firstLine);
   const diagnostics: TableDiagnostic[] = [];
   const say = (code: TableCode, line: number, col: number, message: string, tab?: string) =>
     diagnostics.push({ code, severity: code.startsWith("E") ? "error" : "warning", line, col, message, ...(tab ? { tab } : {}) });

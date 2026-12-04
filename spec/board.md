@@ -34,14 +34,12 @@ body and prose text is LF, and line numbers are the same as in the file. Cases: 
 
 ### Frontmatter
 
-If the document (after any mark) starts with `---` and a line break, the frontmatter runs to the
-next line that starts with `---`. Formally the block is the shortest match of
-`^---\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n?`. The text between is read as YAML.
-
-- **Oddity (#643).** The block is taken whatever it holds, even when it is not a YAML mapping (a
-  note would read the same pair as two rules). The closing `---` need not end its line, and text
-  after it on that line (`---abc`) is loose prose. Cases: `frontmatter-not-mapping`,
-  `frontmatter-trailing-text`.
+The frontmatter is found by the rule every kind shares ([`note.md`](note.md), *Frontmatter*):
+after any mark, a leading `---` pair whose closing `---` ends its line, and whose inner text is a
+YAML mapping, blank, or a broken block that opens with a `key:` line (#643). The text between is
+read as YAML. A pair that is none of these is not a frontmatter: it is the start of the board, and
+reads as loose prose like any other text. So does a pair whose closing line has text after the
+`---` (`---abc`). Cases: `frontmatter-not-mapping`, `frontmatter-trailing-text`.
 - YAML that cannot be read, a duplicate key included, is `EB_FRONTMATTER` on line 1. The board then
   reads every key as absent. Cases: `frontmatter-invalid`, `frontmatter-duplicate-key`.
 

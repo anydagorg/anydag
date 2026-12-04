@@ -1,6 +1,6 @@
 {
-  "about": "Oddity: the closing `---` need not end its line; what follows it on the line is loose prose (#643).",
-  "title": "X",
+  "about": "A closing `---` with text after it on its line closes no frontmatter, so the pair and what follows are loose prose (#643).",
+  "title": null,
   "pages": [
     {
       "id": "page-1",
@@ -16,9 +16,9 @@
       "id": "md-1",
       "type": "md",
       "prose": true,
-      "line": 3,
+      "line": 1,
       "attrs": [],
-      "body": "abc",
+      "body": "---\ntitle: X\n---abc",
       "page": "page-1",
       "note": false,
       "hidden": false

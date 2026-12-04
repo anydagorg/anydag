@@ -24,8 +24,8 @@ Open roles for the quarter.
 ### The file
 
 The frontmatter, line, fence and description rules are the quiz's ([`quiz.md`](quiz.md),
-*The file*). A table's frontmatter is also taken whatever it holds (#643) and not looked for behind
-a mark (#460). Cases: `bom`, `crlf`, `open-fence`.
+*The file*), the frontmatter's included: the rule every kind shares, behind a mark (#460, #643).
+Cases: `bom`, `crlf`, `open-fence`.
 
 - **Tabs.** A tab starts at a `##` heading, as in a quiz. The heading's text is trimmed and loses a
   closing `#` run. If it ends in `{…}` preceded by white space (or at the start), and the text inside

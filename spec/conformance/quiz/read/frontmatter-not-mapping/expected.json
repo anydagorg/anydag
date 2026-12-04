@@ -1,7 +1,7 @@
 {
-  "about": "Oddity: a quiz takes any `---` pair at the start as frontmatter, unlike a note (#643).",
-  "frontmatter": "---\nJust a rule pair\n---\n",
-  "description": "",
+  "about": "A `---` pair that holds no mapping is not a frontmatter, as in a note: it is description (#643).",
+  "frontmatter": null,
+  "description": "---\nJust a rule pair\n---",
   "shuffle": false,
   "questions": [
     {
