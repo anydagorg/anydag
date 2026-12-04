@@ -10,8 +10,9 @@
  *
  * The rule: **a `\r` before a `\n` is part of the line break, and a BOM at offset 0 is part of no
  * line.** Every reader sees the file as its LF, mark-less twin — a fence's body and a prose item's
- * text are LF — and every writer puts back what it found: the mark untouched, and the line endings
- * of whatever it rewrites (`eolAt`), or of the file (`eolOf`) for something new.
+ * text are LF — and every writer splices in the line endings of whatever it rewrites (`eolAt`), or of
+ * the file (`eolOf`) for something new, so an op on a CRLF text is right on its own. What the store
+ * then writes to disk is `canonical`: LF, no mark (#649), the file-format spec's rule.
  *
  * Browser-free and no `@/` aliases: `src/board/`'s rule.
  */
@@ -23,6 +24,13 @@ export const bomLength = (text: string): number => (text.charCodeAt(0) === 0xfef
 
 /** Every CRLF made LF. A lone `\r` is not a line break anywhere in the format, and stays. */
 export const lf = (text: string): string => (text.includes("\r\n") ? text.replace(/\r\n/g, "\n") : text);
+
+/**
+ * A text as every writer leaves a file: LF line breaks and no byte-order mark (#649). Readers take
+ * CRLF, mixed endings and a mark, since files arrive from every editor there is; what the app writes
+ * back is one form, the one most tools write. A lone `\r` is no line break, and stays.
+ */
+export const canonical = (text: string): string => lf(text.slice(bomLength(text)));
 
 /** `text`, LF or CRLF, with every line break written `eol`. */
 export function withEol(text: string, eol: string): string {

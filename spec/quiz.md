@@ -148,7 +148,8 @@ refused, the whole list writes nothing.
   trailing white space and then one blank line. One added before another question is followed by
   one blank line. A replacement keeps the file's lack of a final line break if the question was last.
   Cases: `set-add-end`, `set-add-before`, `set-replace`, `no-trailing-newline`.
-- **Oddity (#649).** An added question is written LF even in a CRLF file, and the CR before the gap
-  is lost. Case: `crlf-add`.
+- **Line endings.** The quiz is written in the canonical form ([`README.md`](README.md),
+  *Conventions*): every line LF and no byte-order mark, a CRLF file's untouched lines included
+  (#649). Case: `crlf-add`.
 
 Cases: `remove`, `move`.

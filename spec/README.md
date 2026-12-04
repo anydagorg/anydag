@@ -35,10 +35,14 @@ also out of scope.
   counts. Character offsets inside the spec count UTF-16 code units too. (See
   [`open-questions.md`](open-questions.md) on whether v0.2 should count something else.)
 - **Line breaks.** A line ends at LF (`\n`). A CR (`\r`) directly before an LF belongs to the line
-  break, not to the line. A CR on its own is an ordinary character. A file may use LF, CRLF, or a
-  mix.
-- **Byte-order mark.** A file may start with U+FEFF. Every kind ignores it when reading (#460), and
-  boards and notes keep it when writing.
+  break, not to the line. A CR on its own is an ordinary character. A file a reader is given may use
+  LF, CRLF, or a mix.
+- **Byte-order mark.** A file a reader is given may start with U+FEFF. Every kind ignores it when
+  reading (#460).
+- **The canonical form.** Every writer leaves the **whole file** with LF line breaks and no
+  byte-order mark, whatever it read (#649). A CRLF, mixed or marked file becomes LF and unmarked on
+  its first write, the lines the edit was not about included. A CR on its own is not a line break,
+  and stays. This is the form most tools write, and a file copied in from anywhere converges on it.
 - **Frontmatter** is YAML read with the **YAML 1.2 core schema**: `yes`, `on` and `2026-10-03` are
   strings. Every kind finds its frontmatter block by one rule, the note's ([`note.md`](note.md),
   *Frontmatter*): a leading `---` pair, behind a mark if there is one, whose inner text is a
@@ -46,7 +50,8 @@ also out of scope.
 - **Reader and writer.** A *reader* turns a file into the result model. A *writer* takes a file and an
   edit and returns the new file. Each document has a **Reading** part and a **Writing** part. The
   writer rules exist so that two writers, such as a person in the app and an agent writing the file,
-  can share a file. Every writer changes only the bytes its edit is about.
+  can share a file. Every writer changes only the lines its edit is about, then writes the file in
+  the canonical form.
 - **Diagnostics.** A reader never refuses a file. It reports problems as diagnostics, each with a
   stable `code`, a `severity` (`error` or `warning`), a `line`, and for most a `col`. The code is the
   contract. The message is for a person, and the suite does not check it.

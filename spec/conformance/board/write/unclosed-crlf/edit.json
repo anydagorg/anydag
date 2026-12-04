@@ -1,5 +1,5 @@
 {
-  "about": "An unclosed fence in a CRLF file: its new body is CRLF, and the file's final CRLF stays (#645).",
+  "about": "An unclosed fence in a CRLF file: its new body ends with the file's final line break (#645), and the file is written LF (#649).",
   "ops": [
     {
       "id": "b",

@@ -1,5 +1,5 @@
 {
-  "about": "In a mixed file each block keeps its own line ending.",
+  "about": "A file with mixed line endings is written LF throughout, the lines the op did not touch included (#649).",
   "ops": [
     {
       "id": "a",

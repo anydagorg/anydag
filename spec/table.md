@@ -122,8 +122,9 @@ Case: `empty`, `basic`.
 tab's heading line. Rows nobody touched keep their bytes, alignment padding included, so two people
 editing two rows merge.
 
-- **Line endings.** A line a writer adds uses CRLF when the file holds any CRLF, else LF. A line
-  rewritten in place keeps its own ending. Case: `crlf-add-row`.
+- **Line endings.** The table is written in the canonical form ([`README.md`](README.md),
+  *Conventions*): every line LF and no byte-order mark, a CRLF file's untouched lines included
+  (#649). Case: `crlf-add-row`.
 - **House form.** A row the writer writes whole is `| a | b |`: cells separated by ` | `, each cell
   being its text with line breaks as `<br>`, `|` as `\|`, and each line trimmed. The first cell
   carries `{#id h=N}` and any extra attributes. A header cell is the name, then

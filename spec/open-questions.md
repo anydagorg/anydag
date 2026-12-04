@@ -20,12 +20,12 @@ same commit.
 | [#650](https://github.com/mouhcineToumi/anydag/issues/650) | all | A YAML comment after a document's `id:` is not part of the id. It made the id foreign. | `vault/ids.json` |
 | [#643](https://github.com/mouhcineToumi/anydag/issues/643) | board, quiz, table | Every kind finds its frontmatter by the note's rule: a `---` pair that holds a mapping, nothing, or broken YAML opening with a `key:` line, closed by a `---` that ends its line. Boards, quizzes and tables took any leading pair. | `board/read/frontmatter-not-mapping`, `board/read/frontmatter-trailing-text`, `quiz/read/frontmatter-not-mapping` |
 | [#460](https://github.com/mouhcineToumi/anydag/issues/460) | quiz, table | A quiz's and a table's frontmatter is found behind a byte-order mark. The mark hid it, and the block was read as description. | `quiz/read/bom`, `table/read/bom` |
+| [#649](https://github.com/mouhcineToumi/anydag/issues/649) | all | Every writer leaves the whole file LF with no byte-order mark. Each kind chose a new line's ending its own way, kept a CRLF file CRLF and a mark at offset 0, and a quiz mixed the two. | every `crlf*`, `mixed-eol*` and `bom*` write case |
 
 ## Oddities
 
-| Issue | Kind | What the spec records | Cases |
-|---|---|---|---|
-| [#649](https://github.com/mouhcineToumi/anydag/issues/649) | quiz | A question added to a CRLF quiz is written LF, and the line before it loses its CR. | `quiz/write/crlf-add` |
+None left: every oddity v0.1 recorded is fixed above. One found later is listed here, with its
+issue, until it is fixed in turn.
 
 ## Open questions for v0.2
 
@@ -41,9 +41,8 @@ implementation would have to copy them by accident.
 3. **One frontmatter rule.** *Settled in v0.2:* every kind finds its frontmatter by the note's rule,
    behind a mark and only when YAML reads a mapping (or a blank or broken block), so a `---` pair
    means the same in every file (#643, #460).
-4. **One line-ending rule for new lines.** A board writes a new block in the file's *majority* line
-   ending. A table writes a new line CRLF if the file has *any* CRLF. A quiz always writes LF (#649).
-   A note's frontmatter writers use the block's own. Which rule should all of them follow?
+4. **One line-ending rule for new lines.** *Settled in v0.2:* every writer leaves the whole file LF
+   with no byte-order mark, the canonical form most tools write, whatever the file held (#649).
 5. **One spelling of severity.** The board's reader says `warn`, and the quiz and table readers say
    `warning`. The suite maps `warn` to `warning`. The wire should have one.
 6. **Typed frontmatter values in the line writer.** The note's key writer writes a value verbatim, so

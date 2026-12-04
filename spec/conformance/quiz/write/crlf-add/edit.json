@@ -1,5 +1,5 @@
 {
-  "about": "Oddity: an added question is written LF in a CRLF quiz, and the line before it loses its CR (#649).",
+  "about": "A question added to a CRLF quiz: the whole quiz is written LF, and no line keeps a CR (#649).",
   "ops": [
     {
       "op": "set",
