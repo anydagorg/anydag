@@ -987,7 +987,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 |---|---|---|
 | T1 | Brief and audit | **Agreed** 4 December 2026 |
 | T2 | The task: number, states, history, links between tasks | **Agreed** 4 December 2026 |
-| T3 | Time, projects and kinds: the week, projects, converting | not started |
+| T3 | Time, projects and kinds: the week, projects, converting | **Open**, presented 4 December 2026 |
 | T4 | The places | not started |
 | T5 | The screens in grey | not started |
 | T6 | Interaction | not started |
@@ -1123,3 +1123,9 @@ already a link in the text.
 a step has no state or date of its own.
 
 **Accepted cost.** Two more lines to keep true.
+
+### T3: time, projects and kinds
+
+**Open.** Presented 4 December 2026 as [`tasks/03-time/TIME.md`](tasks/03-time/TIME.md) and
+[`tasks/03-time/time.html`](tasks/03-time/time.html). Four decisions are asked: the day inside the
+week, what happens when a week ends, what a project is, and what a conversion leaves behind.

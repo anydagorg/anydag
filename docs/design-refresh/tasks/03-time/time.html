@@ -1,0 +1,250 @@
+<title>AnyDag Tasks Time</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; each frame is a viewport scaled to its column; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); margin: 0; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 20px/1.3 var(--sans); margin: 56px 0 10px; text-wrap: balance; }
+h3 { font: 600 15px/1.4 var(--sans); margin: 0 0 4px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.soft { color: var(--soft); }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 16px; }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.box p:last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 680px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+.scroll { overflow-x: auto; margin: 20px 0 16px; }
+.cap { font-size: 13px; color: var(--soft); margin: 10px 0 0; }
+.tag { font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+.dir { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; }
+.dir .box.rec { border: 1.5px solid var(--strong); }
+.hl { font: 700 24px/1.15 var(--sans); letter-spacing: -0.02em; margin: 8px 0 10px; text-wrap: balance; }
+
+
+/* The task module, depth T1: the findings and the window sketch the directions are drawn in. No hue anywhere. */
+:root { --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace; }
+h3 .tag { vertical-align: 2px; }
+.note { font-size: 14px; min-width: 0; margin-top: 8px; }
+.note p { margin-bottom: 6px; max-width: 76ch; }
+.scroll { margin: 10px 0 8px; }
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+.finding { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.finding h3 { display: flex; gap: 8px; align-items: baseline; }
+.finding p { font-size: 14px; margin-bottom: 0; }
+.finding img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; margin-top: 12px; }
+.num { flex: none; font: 600 12px var(--sans); color: var(--soft); border: 1px solid var(--fill-3); border-radius: 999px; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+
+.tk { display: grid; grid-template-columns: 172px minmax(0, 1fr); height: 344px; min-width: 760px; border: 1px solid var(--fill-3); border-radius: 10px; overflow: hidden; background: var(--surface); color: var(--fg); font: 400 11.5px/1.4 var(--sans); }
+.tk .sb { background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 6px; display: grid; align-content: start; gap: 1px; min-width: 0; }
+.tk .r { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; border-radius: 6px; white-space: nowrap; min-width: 0; }
+.tk .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tk .n { color: var(--soft); font-size: 10.5px; font-weight: 400; }
+.tk .sb .cur { background: var(--surface); font-weight: 600; }
+.tk .lab { font: 600 9.5px/1.4 var(--sans); color: var(--soft); padding: 9px 6px 2px; }
+.tk .fld { display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 6px; margin: 4px 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--soft); }
+.tk .kb { font: 600 9px var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+.tk .rt { display: grid; grid-template-rows: 34px minmax(0, 1fr); min-width: 0; }
+.tk .hd { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tk .hd b { font-size: 12.5px; }
+.tk .q { color: var(--soft); }
+.tk .pb { background: var(--strong); color: var(--on-strong); font-weight: 600; border-radius: 6px; padding: 2px 9px; }
+.tk .pg { width: 110px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.tk .pg i { display: block; width: 55.5%; height: 100%; background: var(--strong); }
+.tk .ls { overflow: hidden; }
+.tk .bd { display: flex; gap: 6px; align-items: center; height: 24px; padding: 0 12px; font-weight: 600; background: var(--fill-1); border-bottom: 1px solid var(--line); }
+.tk .bd .f { margin-left: auto; font-weight: 400; color: var(--soft); font-size: 10.5px; }
+.tk .tr { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tk .tr .f { color: var(--soft); font-size: 10.5px; }
+.tk .tr .w { font-weight: 600; font-size: 10.5px; }
+.tk .tr.done .g { color: var(--soft); }
+.tk .tr.pull { color: var(--soft); border-bottom: 0; }
+.tk .id { flex: none; width: 24px; font: 400 10.5px var(--mono); color: var(--soft); }
+.tk .s { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.tk .s.bk { border-style: dashed; }
+.tk .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.tk .s.dn { background: var(--soft); }
+.tk .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+
+/* The task module, depth T2: the file, the anatomy card and the seven state marks. No hue anywhere. */
+.src { margin: 0 0 10px; padding: 12px 14px; background: var(--fill-1); border: 1px solid var(--line); border-radius: 8px; font: 400 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.box .src { font-size: 11.5px; padding: 8px 10px; }
+.box > .m { margin: 8px 0 10px; }
+ol { padding-left: 20px; max-width: 68ch; }
+ol li { margin-bottom: 6px; }
+
+.m { font: 400 12px/1.4 var(--sans); color: var(--fg); }
+.m .s, .m.line .s { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .s.in { border-style: dotted; }
+.m .s.bk { border-style: dashed; }
+.m .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.m .s.rv { background: conic-gradient(var(--soft) 0 75%, transparent 0); }
+.m .s.dn { background: var(--soft); }
+.m .s.cx { background: linear-gradient(45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%); }
+.m .st { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.m .st:last-child { border-bottom: 0; }
+.m .st span:last-child { color: var(--soft); }
+.m.line { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); white-space: nowrap; }
+.m .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.m .id { flex: none; font: 400 11px var(--mono); color: var(--soft); }
+.m .f { color: var(--soft); font-size: 11px; }
+.m .w { font-weight: 600; font-size: 11px; }
+.m.card { background: var(--surface); border: 1px solid var(--fill-3); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+.m.card .top { display: flex; align-items: center; gap: 8px; }
+.m.card .ttl { font-size: 15px; }
+.m.card .props { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0 10px; }
+.m.card .props span { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--soft); font-size: 11px; }
+.m.card p { margin: 0 0 6px; max-width: none; }
+.m.card .chk { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
+.m .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .c.on { background: var(--soft); }
+.m.card .sec { font-weight: 600; margin: 12px 0 5px; padding-top: 9px; border-top: 1px solid var(--line); }
+.m.card .sec .n { font-weight: 400; color: var(--soft); margin-left: 4px; }
+.m.card .m.line { margin-bottom: 4px; height: 26px; }
+.m.card .log { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; padding: 2px 0; color: var(--soft); }
+.m.card .log.say { color: var(--fg); }
+.m.card .log span { color: var(--soft); }
+
+/* The task module, depth T3: a list small enough to sit in an option, the project card and the map of kinds. No hue. */
+.tk.mini { display: block; height: auto; min-width: 0; margin: 8px 0 10px; }
+.tk.mini .hd { height: 30px; }
+.tk.mini .ls .tr:last-child { border-bottom: 0; }
+.tk.mini .tr .g { overflow: hidden; text-overflow: ellipsis; }
+.m.card .prog { display: flex; align-items: center; gap: 8px; color: var(--soft); margin: 0 0 10px; }
+.m.card .pg { width: 120px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.m.card .pg i { display: block; height: 100%; background: var(--strong); }
+.m.card .ms { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; margin: 8px 0 5px; }
+.m.card .ms span { color: var(--soft); font-size: 11px; }
+.map { display: block; width: 100%; max-width: 720px; height: auto; margin: 12px 0 4px; }
+.map .nd rect { fill: var(--surface); stroke: var(--fill-3); stroke-width: 1.2; }
+.map text { font-family: var(--sans); text-anchor: middle; fill: var(--fg); }
+.map .nm { font-size: 15px; font-weight: 600; }
+.map .sb { font-size: 11.5px; fill: var(--soft); font-family: var(--mono); }
+.map .lb { font-size: 11.5px; fill: var(--soft); }
+.map .ar { fill: none; stroke: var(--soft); stroke-width: 1.3; }
+.map .ah { fill: var(--soft); }
+</style>
+
+<div class="wrap">
+  <p class="soft" style="font-size:13px">AnyDag design refresh, issue 652 · the task module, depth T3 · 4 December 2026</p>
+  <h1>Time, projects and kinds</h1>
+  <p class="lede">The other half of the model: how a week and a day are planned, what happens when a week ends, what a project is, and how a note, a task and an event turn into each other.</p>
+
+  <h2>Settled with no fork</h2>
+  <div class="grid three">
+    <div class="box"><h3>The week is the calendar's</h3><p>It starts on the day <i>Weeks start on</i> says in Settings. A task planned for it carries <code>week: 2026-W49</code>. A sub-task has a week of its own.</p></div>
+    <div class="box"><h3>Due is a deadline, and rare</h3><p><code>due:</code> is a date something outside you sets. It is not a plan: most tasks have a week and no due date. Overdue is said in words.</p></div>
+    <div class="box"><h3>A task has a day, not an hour</h3><p>It shows on the calendar on its day. A thing with an hour is an event; a task that needs one becomes an event in one step.</p></div>
+  </div>
+
+  <h2>Decision 1: the day inside the week</h2>
+  <p>Friday 4 December, with four tasks left in the week.</p>
+  <div class="dir">
+    <div class="box rec"><h3>A. A week, and a day you pick <span class="tag">Recommended</span></h3><div class="tk mini"><div class="hd"><b>This week</b><span class=q>30 Nov to 6 Dec</span></div><div class="ls"><div class="bd">Today <span class="n">2</span></div><div class="tr "><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>Launch</span></div><div class="tr "><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span><span class=f>Launch</span></div><div class="bd">Left this week <span class="n">2</span></div><div class="tr "><span class="s td"></span><span class="id">#29</span><span class="g">Fix the export</span><span class=w>Overdue, Tue 1 Dec</span></div><div class="tr "><span class="s td"></span><span class="id">#35</span><span class="g">Reply to beta feedback</span><span class=f>Site</span></div></div></div><p>Each morning you pick from the week what today holds: one key on a row. A pick is <code>day: 2026-12-04</code>. What is not finished goes back to <i>Left this week</i> the next morning.</p><p class="soft">Two sizes of promise: the week, and today. One more line and one more key. A day never has to be given to a task you are not doing yet.</p></div>
+    <div class="box"><h3>B. A week, in your order</h3><div class="tk mini"><div class="hd"><b>This week</b><span class=q>in the order you drag them</span></div><div class="ls"><div class="tr "><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>Launch</span></div><div class="tr "><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span><span class=f>Launch</span></div><div class="tr "><span class="s td"></span><span class="id">#29</span><span class="g">Fix the export</span><span class=w>Overdue, Tue 1 Dec</span></div><div class="tr "><span class="s td"></span><span class="id">#35</span><span class="g">Reply to beta feedback</span><span class=f>Site</span></div></div></div><p>No day. The week is one list you drag into order, and today is whatever is on top.</p><p class="soft">Linear's cycle as it is. One concept fewer. Nothing separates what today holds from the rest of the week, and the order has to be kept somewhere.</p></div>
+    <div class="box"><h3>C. Every task on a date</h3><div class="tk mini"><div class="hd"><b>Upcoming</b><span class=q>every task on a date</span></div><div class="ls"><div class="bd">Fri 4 Dec, today <span class="n">2</span></div><div class="tr "><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>Launch</span></div><div class="tr "><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span><span class=f>Launch</span></div><div class="bd">Sat 5 Dec <span class="n">1</span></div><div class="tr "><span class="s td"></span><span class="id">#35</span><span class="g">Reply to beta feedback</span><span class=f>Site</span></div><div class="bd">Earlier <span class="n">1</span></div><div class="tr "><span class="s td"></span><span class="id">#29</span><span class="g">Fix the export</span><span class=w>Was Tue 1 Dec</span></div></div></div><p>No week line. Planning is giving each task a date, and this week is the dates that fall in it.</p><p class="soft">Things. It reads like a calendar. Every task needs a date to be planned at all, and a date that passes is a small failure each time.</p></div>
+  </div>
+
+  <h2>Decision 2: when a week ends</h2>
+  <p>Monday 7 December. Two tasks from last week are not finished.</p>
+  <div class="dir">
+    <div class="box rec"><h3>A. Carried over, and it says so <span class="tag">Recommended</span></h3><div class="tk mini"><div class="hd"><b>This week</b><span class=q>7 to 13 Dec</span></div><div class="ls"><div class="bd">Carried over from last week <span class="n">2</span></div><div class="tr "><span class="s td"></span><span class="id">#29</span><span class="g">Fix the export</span><span class=w>Overdue, Tue 1 Dec</span></div><div class="tr "><span class="s td"></span><span class="id">#35</span><span class="g">Reply to beta feedback</span><span class=f>second week</span></div><div class="bd">This week <span class="n">1</span></div><div class="tr "><span class="s td"></span><span class="id">#30</span><span class="g">Send the release note</span><span class=f>Launch</span></div><div class="tr pull"><span class="g">Pull from Todo, 6 waiting</span></div></div></div><p>They stay at the top of the new week under their own heading, each saying how long it has been carried, until you keep it, send it to Backlog or cancel it. The log gets a line.</p><p class="soft">The promise stays visible, and the second week of carrying a task is the moment to drop it. It asks for a decision on Monday.</p></div>
+    <div class="box"><h3>B. Back to Todo</h3><div class="tk mini"><div class="hd"><b>This week</b><span class=q>7 to 13 Dec</span></div><div class="ls"><div class="bd">This week <span class="n">1</span></div><div class="tr "><span class="s td"></span><span class="id">#30</span><span class="g">Send the release note</span><span class=f>Launch</span></div><div class="tr pull"><span class="g">Pull from Todo, 8 waiting</span></div></div></div><p>The week starts empty. What was not finished returns to Todo, to be pulled again or not.</p><p class="soft">A clean start. Nothing shows that the same task has been pulled four weeks running.</p></div>
+    <div class="box"><h3>C. Rolled over</h3><div class="tk mini"><div class="hd"><b>This week</b><span class=q>7 to 13 Dec</span></div><div class="ls"><div class="bd">This week <span class="n">3</span></div><div class="tr "><span class="s td"></span><span class="id">#29</span><span class="g">Fix the export</span><span class=w>Overdue, Tue 1 Dec</span></div><div class="tr "><span class="s td"></span><span class="id">#35</span><span class="g">Reply to beta feedback</span><span class=f>Site</span></div><div class="tr "><span class="s td"></span><span class="id">#30</span><span class="g">Send the release note</span><span class=f>Launch</span></div></div></div><p>They move into the new week by themselves.</p><p class="soft">Linear's default. No decision is asked, and a week stops meaning anything: it only grows.</p></div>
+  </div>
+
+  <h2>Decision 3: what a project is</h2>
+  <div class="grid two">
+    <div><h3>A. A thing of its own kind <span class="tag">Recommended</span></h3><div class="m card">
+  <div class="top"><b class="ttl">Launch</b></div>
+  <div class="props"><span>Active</span><span>Target Fri 18 Dec</span></div>
+  <div class="prog"><span class="pg"><i style="width:37.5%"></i></span>3 of 8 done</div>
+  <p>The spring release: the export fixed, the copy written, five customers heard.</p>
+  <div class="sec">Milestones</div>
+  <div class="ms"><b>Beta closes</b><span>Wed 9 Dec</span><span>2 of 3</span></div>
+  <div class="m line"><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>High</span></div>
+  <div class="ms"><b>Launch review</b><span>Thu 17 Dec</span><span>1 of 5</span></div>
+  <div class="m line"><span class="s td"></span><span class="id">#33</span><span class="g">Write the copy</span><span class=f>High</span></div>
+  <div class="m line"><span class="s td"></span><span class="id">#30</span><span class="g">Send the release note</span></div>
+</div></div>
+    <div><pre class="src">---
+title: Launch
+kind: project
+state: active
+target: 2026-12-18
+milestones:
+  - Beta closes, 2026-12-09
+  - Launch review, 2026-12-17
+---
+The spring release: the export fixed, the copy written,
+five customers heard.</pre>
+      <div class="note"><p><code>kind: project</code>: a goal in words, a state (planned, active, paused, done, cancelled), a target date, and milestones that group its tasks. How far along it is comes from its tasks. <b>A task joins by a line</b>, <code>project: Launch</code>, so its file can be anywhere and joining moves nothing.</p>
+        <p class="soft">Linear's projects. It answers finding 7. A project renamed rewrites that line in each of its tasks, as a renamed tag does today.</p></div></div>
+  </div>
+  <div class="dir" style="margin-top:14px">
+    <div class="box"><h3>B. A folder, with a goal and a date</h3><p>As today: a task is in a project when its file is in the project's folder. The project's note gains a target date and its progress.</p><p class="soft">Nothing new to learn, and the folder is the project in every other editor. Joining still moves the file, a task cannot be in a project and stay where it is, and there are no milestones.</p></div>
+    <div class="box"><h3>C. A view over a tag</h3><p>No project at all. <i>Launch</i> is a tag and a kept view of the tasks that carry it.</p><p class="soft">The least machinery. No goal, no date, no state and no sense of being finished.</p></div>
+  </div>
+
+  <h2>How the kinds convert</h2>
+  <p>Settled at T1.0: any kind becomes any other in one step, and the text, the links, the number and the log stay. The step is <i>Turn into</i> in the page's More menu, in a row's menu and in find and run.</p>
+  <svg class="map" viewBox="0 0 720 210" role="img" aria-label="A note, a task and an event each convert into the other two in one step; a task that grew becomes a project.">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+  <g class="nd"><rect x="20" y="70" width="150" height="56" rx="10"/><text x="95" y="94" class="nm">Note</text><text x="95" y="112" class="sb">no line</text></g>
+  <g class="nd"><rect x="285" y="70" width="150" height="56" rx="10"/><text x="360" y="94" class="nm">Task</text><text x="360" y="112" class="sb">kind: task</text></g>
+  <g class="nd"><rect x="550" y="70" width="150" height="56" rx="10"/><text x="625" y="94" class="nm">Event</text><text x="625" y="112" class="sb">kind: event</text></g>
+  <g class="nd"><rect x="285" y="160" width="150" height="40" rx="10"/><text x="360" y="185" class="nm">Project</text></g>
+  <path class="ar" d="M172 98H283" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ar" d="M437 98H548" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ar" d="M95 68C95 14 625 14 625 68" marker-start="url(#ah)" marker-end="url(#ah)"/>
+  <path class="ar" d="M360 128V158" marker-end="url(#ah)"/>
+  <text x="227" y="88" class="lb">gains a number</text><text x="492" y="88" class="lb">its day, at an hour</text>
+  <text x="360" y="22" class="lb">a note with a time</text><text x="444" y="148" class="lb" style="text-anchor:start">a task that grew</text>
+</svg>
+  <div class="scroll"><table>
+    <tr><th>Converting</th><th>What happens</th></tr>
+    <tr><td>Note to task</td><td>It gains <code>kind: task</code> and a number if it never had one. It lands in Inbox, or in Todo and this week if it was made a task by dropping it there.</td></tr><tr><td>Task to event</td><td>It starts on the task's day, else its due date, else today, at the next whole hour and for an hour. Its state is no longer shown.</td></tr><tr><td>Event to task</td><td>Its day is the day the event starts. Its state is the one it had before, else Todo.</td></tr><tr><td>Task or event to note</td><td>Only the kind goes. The number still links to it.</td></tr><tr><td>Task to project</td><td>For a task that grew: its sub-tasks become the project's tasks, and its description the project's.</td></tr>
+  </table></div>
+
+  <h2>Decision 4: what a conversion leaves behind</h2>
+  <p>The task <i>Interview customers</i>, turned into a note.</p>
+  <div class="dir">
+    <div class="box rec"><h3>A. Everything stays in the file <span class="tag">Recommended</span></h3><pre class="src">title: Interview customers
+number: 31
+state: in-progress
+priority: high
+week: 2026-W49
+---
+Five calls about the export.</pre><p>Only the kind line goes. The state, the priority and the week stay, unread, so turning it back into a task restores it exactly as it was.</p><p class="soft">Converting is safe to try and to undo, at any distance in time. A note can carry lines that mean nothing while it is a note.</p></div>
+    <div class="box"><h3>B. The old kind's lines go</h3><pre class="src">title: Interview customers
+number: 31
+---
+Five calls about the export.</pre><p>The number and the log stay. The state, the priority and the week are removed, and a task made from it again starts in Inbox.</p><p class="soft">The file says only what is true now. Converting back is a fresh start, which is the loss finding 9 describes.</p></div>
+  </div>
+
+  <h2>What is asked</h2>
+  <ol>
+    <li><b>The day inside the week.</b> A week and a day you pick; a week in your order; or every task on a date. Recommended: <b>a week, and a day you pick</b>.</li>
+    <li><b>When a week ends.</b> Carried over and it says so; back to Todo; or rolled over. Recommended: <b>carried over</b>.</li>
+    <li><b>What a project is.</b> A thing of its own kind, joined by a line; a folder with a goal and a date; or a view over a tag. Recommended: <b>its own kind</b>.</li>
+    <li><b>What a conversion leaves behind.</b> Everything stays in the file; or the old kind's lines go. Recommended: <b>everything stays</b>.</li>
+  </ol>
+</div>
