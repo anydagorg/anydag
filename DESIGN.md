@@ -69,8 +69,8 @@ Rules that follow from these roles:
 - **Words in a role colour use its `…Text` token**, not the bare one: `dangerText`, not `danger`.
   The bare token is for fills, borders and glyphs.
 - **`accent` on `accentSoft` is forbidden.** It measured 4.0:1 in Paper before #204. It clears the
-  floor since #684 (4.83 in Paper, 5.27 in Paper Dark, 4.53 in Neutral), by the least of any accent
-  pair in Neutral, and the rule stands: the current sidebar row is `ink` on `accentSoft`
+  floor since #684 (4.83 in Paper, 5.27 in Paper Dark, 4.53 in Neutral, where it is the accent pair
+  closest to the floor), and the rule stands: the current sidebar row is `ink` on `accentSoft`
   (`.dag-sidebar__row--on`).
 - **`muted` is never used for text in the chrome** (#202). Counts, timestamps, hints and
   placeholders are `slate`; Settings paints its placeholders and units in `slate` too (`[data-dag-settings] .dag-textfield`), and
@@ -305,8 +305,8 @@ board's dock. It draws at most three toasts; a fourth waits under them.
 `Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, Search and the logs
 question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
 scrim, painted in `--dag-color-scrim`. **A surface that dims the page reads that role**, never
-`color.shadow` or a mix of `ink`. Tab and Shift+Tab stay inside it. Escape and a press on the scrim close it, unless the caller
-is busy. Every key aimed at it stops at its edge. **Everything behind it is `inert`**, except the
+`color.shadow` or a mix of `ink`. Tab and Shift+Tab stay inside it. Escape and a press on the scrim
+close it, unless the caller is busy. Every key aimed at it stops at its edge. **Everything behind it is `inert`**, except the
 toast stack. A dialog's corner is `--dag-ui-radius-dialog` and its shadow
 `--dag-ui-elevation-modal`. Its head has an `IconButton` to close or go back, and its foot has
 `Button`s with at most one `primary`. Feedback and the logs question are built this way. Settings
@@ -413,8 +413,8 @@ There is no `VOICE.md` or `PRODUCT.md`. These rules are what the shipped copy do
 
 ## Open decisions for the owner
 
-None is open. The last three were closed with #684, which builds the design refresh's (#652)
-decisions:
+None is open. The last three were closed with #684, which builds decisions of the design refresh
+(#652), recorded in `docs/design-refresh/DECISIONS.md`:
 
 - **Paper's `accent` is `#235EDF`** (decision 7.2). It moved one step from `#2A63E0`, which measured
   4.27 on `paper200`, so that the accent passes on every ground (*Contrast, measured*). Rejected:
