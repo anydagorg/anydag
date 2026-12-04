@@ -111,6 +111,7 @@ are read, parsed and their links resolved again (`search.md`, `server.md`).
 | server spawn to listening, vault opened | 164 ms | 168 ms | 167 ms |
 | `/__board/list` cold · warm | 168 · 25 ms | 1.1 s · 232 ms | 5.2 s · 1.1 s |
 | … warm since #280 | 3–4 ms | 12–37 ms | 24–63 ms |
+| … the first of a server started again on the same home (`restart.list`), before · since #656 | — | 1.5–1.7 s · 0.35–0.40 s | 6.6–7.4 s · 1.5–1.9 s |
 | `/__board/index` cold · warm | 1.4 s · 57 ms | 11.0 s · 540 ms | 53.0 s · 2.9 s |
 | … warm since #280 · after 200 external writes | 2–3 ms · 0.3–0.8 s | 14–16 ms · 0.33–0.35 s | 36–82 ms · 0.48–0.59 s |
 | `/__board/search` cold · warm | 2.3 s · 53 ms | 22.6 s · 513 ms | 113 s · 2.8 s |
@@ -223,11 +224,22 @@ The window is the same at every size, and since #283 so is the board. Each launc
 server, and its first `/__board/list` walks the whole vault — 5.2 s on 50k files. **Before #283 it did
 so on the server's one thread**: every request waited, `/api/health` and the board's own `/__board/get`
 4–5.7 s against 3 ms and 1 ms alone, and the second launch was barely faster because nothing of the
-walk survives the process. Now the walk and the frontmatter reads are on a worker and the index is
+walk survived the process. Now the walk and the frontmatter reads are on a worker and the index is
 reconciled in 8 ms slices (`server.md`), and while the cold listing runs the slowest `/api/health` is
 17 ms and the slowest `/__board/get` 37 ms on 50k files (`desktop.startup.*.list.*`, asked back to
 back for as long as it runs — over 10,000 of each). The listing itself takes as long as it did; the
-sidebar fills in when it arrives. In a browser on `anydag serve` the first page load, chunks and fonts
+sidebar fills in when it arrives. **Since #656 the walk's frontmatter survives the process**: the
+listing's worker keeps each text's front in `<home>/fronts.sqlite` against the stamp it was read at, so
+the first listing of a server started again on the same home stats every file and reads none that did
+not move. On 50k files that first listing went from 6.6–7.4 s to 1.5–1.9 s and on 10k from 1.5–1.7 s to
+0.35–0.40 s (three runs each of a probe that lists on a fresh home, stops the server, starts it again on
+that home and times its first `/__board/list`; the same answer's bytes both times; load average 1 to
+11 on 8 cores while it ran). What is left at 50k is about 0.6 s on the worker — the walk 0.14 s, the
+stored fronts read 0.1 s, a stat of every file 0.36 s — and the rest on the server's thread: the parts
+brought over, the index reconciled and the 8.5 MB answer written, which a walk on a warm process costs
+too. Writing the rows costs a cold listing about 0.13 s at 50k (one transaction, 6 MB of file), and the
+server's peak memory 5–10 MB; the restarted server's peak is 50–80 MB lower, since it parses no YAML.
+In a browser on `anydag serve` the first page load, chunks and fonts
 included, is 0.54 s (`board.empty.first`), and the server is listening 165 ms after it is spawned at
 every vault size.
 
