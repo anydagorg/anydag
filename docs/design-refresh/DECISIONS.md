@@ -991,7 +991,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 | T4 | The places | **Agreed** 4 December 2026 |
 | T5 | The screens in grey | **Agreed** 4 December 2026 |
 | T6 | Interaction | **Agreed** 4 December 2026 |
-| T7 | Colour, and the split into issues | not started |
+| T7 | Colour, and the split into issues | **Open**, presented 4 December 2026 |
 
 The model was one depth when T1 was presented. It is two, because it holds seven decisions.
 
@@ -1428,3 +1428,10 @@ needing a Skip that is not a failure. *Nothing of its own*: the carried band onl
 asks.
 
 **Accepted cost.** It does not remind the person to plan.
+
+### T7: colour, and the split into issues
+
+**Open.** Presented 4 December 2026 as [`tasks/07-colour/COLOUR.md`](tasks/07-colour/COLOUR.md),
+[`tasks/07-colour/colour.html`](tasks/07-colour/colour.html) and [`tasks/SPLIT.md`](tasks/SPLIT.md).
+Three things are asked: what has a hue on a task screen, a project's colour, and whether to file the
+nineteen issues and comment on the six already filed.
