@@ -1,8 +1,3 @@
-```md {#md-1}
-```md {#a title="two
-lines"}
+```md {#a title="two\nlines"}
 x
 ```
-````md {#md-2}
-```
-````
