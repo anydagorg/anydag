@@ -26,6 +26,7 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`tasks/01-brief/`](tasks/01-brief/) | the task module, depth T1: nine findings on tasks as they ship, what stays, and the two decisions a redesign from scratch needs first |
 | [`tasks/02-task/`](tasks/02-task/) | the task module, depth T2: a task in the folder and in the app, what it is called, its states, what it remembers and how tasks know each other |
 | [`tasks/03-time/`](tasks/03-time/) | the task module, depth T3: the day inside the week, what happens when a week ends, what a project is, and how a note, a task and an event convert |
+| [`tasks/04-places/`](tasks/04-places/) | the task module, depth T4: the module's places, where they sit, how a task opens, how a view is kept, and list or board |
 
 Each later depth adds a numbered folder with its wireframes as HTML, opened in a browser as they are.
 Depth 5's page is written the same way by `python3 docs/design-refresh/05-components/build.py`. Depth 4's page is written by `python3 docs/design-refresh/04-screens/build.py` from one definition per

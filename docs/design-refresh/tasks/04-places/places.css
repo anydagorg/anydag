@@ -1,0 +1,31 @@
+
+/* The task module, depth T4: a sidebar row inside a place, the header's switch, the task pane and the board. No hue. */
+.tk .sb .r.in { padding-left: 20px; }
+.tk .sb .r.soft { color: var(--soft); margin-top: 6px; }
+.tk .sw { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.tk .sw span { padding: 2px 8px; color: var(--soft); }
+.tk .sw .on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+.tk .rt { position: relative; }
+.tk .spl { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 0; }
+.tk .tr.sel { background: var(--fill-2); font-weight: 600; }
+.tk .pane { border-left: 1px solid var(--line); padding: 12px 18px; min-width: 0; overflow: hidden; }
+.tk .pane .pt { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+.tk .pane .pt .id { width: auto; }
+.tk .pane .pl { color: var(--soft); font-size: 10.5px; margin: 3px 0 9px; }
+.tk .pane p { margin: 0 0 7px; font-size: 11.5px; max-width: none; }
+.tk .pane .chk { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
+.tk .c.on { background: var(--soft); }
+.tk .pane .sec { font-weight: 600; margin: 11px 0 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.tk .pane .lg { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 1px 0; color: var(--soft); }
+.tk .pane .lg.say { color: var(--fg); }
+.tk .pane .lg span { color: var(--soft); }
+.tk .peek { position: absolute; top: 34px; right: 0; bottom: 0; width: 340px; background: var(--surface); border-left: 1.5px solid var(--fill-3); }
+.tk .peek .pane { border-left: 0; }
+.tk .full { display: grid; justify-content: center; }
+.tk .full .pane { width: 440px; border-left: 0; }
+.brd { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; font: 400 10.5px/1.35 var(--sans); color: var(--fg); }
+.brd .col { display: grid; gap: 4px; align-content: start; min-height: 150px; min-width: 0; padding: 6px; border-radius: 8px; background: var(--fill-1); }
+.brd .col > b { padding: 1px 2px 3px; }
+.brd .n { color: var(--soft); font-weight: 400; }
+.brd .cd { padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); overflow-wrap: anywhere; }
+.brd .id { display: block; font: 400 10px var(--mono); color: var(--soft); }

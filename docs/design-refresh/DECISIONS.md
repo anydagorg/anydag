@@ -988,7 +988,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 | T1 | Brief and audit | **Agreed** 4 December 2026 |
 | T2 | The task: number, states, history, links between tasks | **Agreed** 4 December 2026 |
 | T3 | Time, projects and kinds: the week, projects, converting | **Agreed** 4 December 2026 |
-| T4 | The places | not started |
+| T4 | The places | **Open**, presented 4 December 2026 |
 | T5 | The screens in grey | not started |
 | T6 | Interaction | not started |
 | T7 | Colour, and the split into issues | not started |
@@ -1202,3 +1202,9 @@ maintainer asked of the three kinds and what finding 9 lacks.
 is a fresh start in Inbox.
 
 **Accepted cost.** A note can carry lines that mean nothing while it is a note.
+
+### T4: the places
+
+**Open.** Presented 4 December 2026 as [`tasks/04-places/PLACES.md`](tasks/04-places/PLACES.md) and
+[`tasks/04-places/places.html`](tasks/04-places/places.html). Four decisions are asked: where the
+places sit, how a task opens, how a view is kept, and the shapes a list takes.
