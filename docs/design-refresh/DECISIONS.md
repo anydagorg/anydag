@@ -986,7 +986,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 | Depth | Subject | State |
 |---|---|---|
 | T1 | Brief and audit | **Agreed** 4 December 2026 |
-| T2 | The task: number, states, history, links between tasks | **Open** |
+| T2 | The task: number, states, history, links between tasks | **Agreed** 4 December 2026 |
 | T3 | Time, projects and kinds: the week, projects, converting | not started |
 | T4 | The places | not started |
 | T5 | The screens in grey | not started |
@@ -1049,11 +1049,77 @@ list, controls come first, a task's page is a note with a panel). No depth is sk
 
 ### T2: what a task is
 
-**Open.** Presented on 4 December 2026 as [`tasks/02-task/TASK.md`](tasks/02-task/TASK.md) and
-[`tasks/02-task/task.html`](tasks/02-task/task.html). Four decisions are asked, each with the
-recommendation first:
+**Agreed 4 December 2026.** Presented as [`tasks/02-task/TASK.md`](tasks/02-task/TASK.md) and
+[`tasks/02-task/task.html`](tasks/02-task/task.html), which show a task's file with every decision
+below in it.
 
-1. **What a task is called**: a number in the vault; a key for each project; or no number.
-2. **The states**: seven, fixed; yours, in three groups; or five, fixed.
-3. **What a task remembers**: a log kept in the file; dates only; or nothing.
-4. **How tasks know each other**: sub-tasks and blocked by; sub-tasks only; or check items only.
+#### T2.0 What is settled with no fork
+
+- **A line says the kind**: `kind: task`. The kind can then change and everything else stays.
+- **Priority stays four words**: urgent, high, medium, low, or none (#311).
+- **Labels are tags.** A task carries the vault's tags like any document.
+- **Who is me, unless it says so.** No line means mine; `who:` names an agent.
+- **One click still finishes**, with the Undo where the click was. Cancelling is in the menu, and a
+  finished task reopened goes to Todo.
+- **The description is a note**, with the whole editor. Check items stay for the small steps.
+- **Left out**: estimates, recurring tasks, reminders, other people, fields of your own and time
+  tracking, each for the reason in `TASK.md`.
+
+#### T2.1 A task has a number in the vault
+
+**Decided.** `#31`: one count for the whole vault, never reused, minted when something first
+becomes a task and kept through every conversion. Typed in a note it links to the task; typed in
+find and run it opens it.
+
+**Why.** It is short, it can be said, and it does not change when a task moves project.
+
+**Rejected.** *A key for each project* (`LAU-31`): the name says where a task belongs, at the cost
+of letters for every project, some for tasks with none, and a rename on every move. *No number*:
+nothing to keep, and a task cannot be named by anything shorter than its title.
+
+**Accepted cost.** The number says nothing about the project. The count has to be kept right with
+two writers.
+
+#### T2.2 Seven states, fixed
+
+**Decided.** Waiting: **Inbox** (captured, not yet decided), **Backlog** (worth doing, not now),
+**Todo** (next). Under way: **In progress**, **In review** (the work is back and waits for me).
+Finished: **Done**, **Cancelled**.
+
+**Why.** Each answers a finding: Inbox for capture, Backlog for *not yet*, Cancelled for *decided
+not to*, In review for an agent's returned work. Fixed words are ones the file, the app and an
+agent all know.
+
+**Rejected.** *Yours, in three groups*: fits any way of working, and costs a settings page, a list
+every reader must look up and columns that differ between vaults. *Five, fixed*: fewer words, with
+Inbox and review as marks beside the state.
+
+**Accepted cost.** A state cannot be renamed or added.
+
+#### T2.3 A task keeps a log, in its file
+
+**Decided.** The last section of the file is its log. The app adds a line when the state, the week,
+the project or the owner changes, and the person adds lines of their own.
+
+**Why.** A task then explains itself months later, and an agent's work has a place to be reported.
+In the file, it is carried by sync and readable in any editor.
+
+**Rejected.** *Dates only* (made, started, finished): almost nothing is written, and why a task
+slipped has nowhere to go. *Nothing*: finding 4 stands.
+
+**Accepted cost.** Every change of state is a line written to the file, which shows in git and in
+sync.
+
+#### T2.4 Sub-tasks are tasks, and a task can be blocked
+
+**Decided.** A sub-task is a task with a `parent:`, so it has its own number, state and week, and
+its parent shows how many are done. `blocked-by:` names a task that must finish first, and a list
+says so. Check items stay for steps too small to track.
+
+**Why.** It answers finding 8 with the two relations a person working alone uses. *Related* is
+already a link in the text.
+
+**Rejected.** *Sub-tasks only*: waiting on another task would be said in words. *Check items only*:
+a step has no state or date of its own.
+
+**Accepted cost.** Two more lines to keep true.

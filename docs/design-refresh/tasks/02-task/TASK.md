@@ -90,3 +90,8 @@ has open, completed and cancelled, with Someday as a place. From memory.
 | Other people | The vault has one user. *Who* is me or an agent |
 | Fields of your own | Tags already say what a task is about. A custom field is a settings surface and a line no other reader understands |
 | Time tracking | The log says when a task started and finished |
+
+## What was agreed
+
+On 4 December 2026, the recommendation in all four: a number in the vault, seven fixed states, a
+log kept in the file, and sub-tasks with blocked by. Recorded as T2.0 to T2.4.
