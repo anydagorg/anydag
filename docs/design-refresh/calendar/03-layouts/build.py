@@ -57,7 +57,8 @@ def band(name, n, rows, now=False):
 
 
 # Decision 1. A: seven columns of lists is depth C1's drawing. B: the days down the page.
-COLUMNS = B.PLAN
+COLUMNS = B.PLAN.replace(B.switch("Month", "Week", "Day", cur=1), '<span class="q">Today</span>' + B.switch("Day", "Week", "Month", cur=1))
+assert COLUMNS != B.PLAN
 DOWN = B.window(head("Calendar", "30 Nov to 6 Dec", 1, BAR),
                 f'<div class="pw down">{LANE}<div class="dn">' + "".join(band(n, d, r, d == 4) for n, d, r in WEEK) + "</div></div>",
                 "The week as days down the page: each day is a band across the full width, its events and tasks as rows.", "tall")

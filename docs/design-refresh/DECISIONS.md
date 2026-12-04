@@ -1503,7 +1503,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 |---|---|---|
 | C1 | Brief and audit | **Agreed** 4 December 2026 |
 | C2 | What is on it: the event, a task's dates, notes, projects | **Agreed** 4 December 2026 |
-| C3 | The ranges and layouts | **Open**, presented 4 December 2026 |
+| C3 | The ranges and layouts | **Agreed** 4 December 2026 |
 | C4 | The screens in grey | |
 | C5 | Interaction | |
 | C6 | Colour, and the split into issues | |
@@ -1658,6 +1658,66 @@ nothing says so. *Not kept*: the meeting and what was said in it are never one t
 
 ### C3: the ranges and the layouts
 
-**Open.** Presented 4 December 2026 as [`calendar/03-layouts/LAYOUTS.md`](calendar/03-layouts/LAYOUTS.md)
-and [`calendar/03-layouts/layouts.html`](calendar/03-layouts/layouts.html). Three things are asked:
-how a week of lists is laid out, where the hours are, and what a month shows.
+**Agreed 4 December 2026.** Presented as [`calendar/03-layouts/LAYOUTS.md`](calendar/03-layouts/LAYOUTS.md)
+and [`calendar/03-layouts/layouts.html`](calendar/03-layouts/layouts.html). The maintainer took the
+recommendation in all three decisions.
+
+#### C3.0 Settled with no fork
+
+- **Three ranges: Day, Week, Month.** The switch names how much time is shown. *Rows* and *Days*,
+  with its number from 1 to 14, go. The header's title is the range, *Fri 4 Dec*,
+  *30 Nov to 6 Dec*, *December 2026*, with Today and two arrows beside it.
+- **It opens on the week**, this week. The range last used is this browser's, as now.
+- **The side holds the plan, not a small month**: *This week, no day yet*, then *Pull from Todo*.
+  The small month goes; the header's title opens one, to jump to a date.
+- **Display holds what is shown**: tasks, the notes' count, each outside calendar by its name, a
+  project and a tag. And the layout, where there is one to choose.
+- **A day's heading opens the day**, in a week and in a month. *3 more* in a month opens that day.
+- **On a phone** a week is its days down the page, today first. A month keeps its dots and the
+  chosen day's list. The plan's side is a sheet opened from the header.
+
+#### C3.1 A week of lists is seven columns, and days down the page when narrow
+
+**Decided.** Seven columns side by side; a row takes the lines its name needs. When a column would
+be narrower than about 120 px, a working number, the week becomes its days down the page, each a
+band across the full width: a window near 1100 px, and every phone.
+
+**Why.** It reads as a calendar, and days are compared at a glance.
+
+**Rejected.** *Down the page, always* (Things' Upcoming): one shape at every width and no name
+ever cut, but it reads as a list, and a full week runs past the window.
+
+**Accepted cost.** Names wrap to two or three lines, a full day is a tall column beside empty
+ones, and one week has two shapes to build.
+
+#### C3.2 The hours are a second layout, for a week and for a day
+
+**Decided.** Display offers *List* or *Hours*, as it offers List or Board for tasks (T4.4), and
+each range remembers its own. In Hours a day's marks and tasks sit in a strip above its events,
+and the plan's side stays. A month has one layout.
+
+**Why.** The person whose week is meetings has the week they know, which pays back the cost C1.1
+accepted.
+
+**Rejected.** *Only a day is in hours*: one shape for each range, but a free afternoon is found
+one day at a time. *No hours*: the least to build, but free time is never seen, and pulling an
+event's end has nowhere to happen.
+
+**Accepted cost.** Five screens to draw and keep in step: a day and a week in two layouts each,
+and the month. Hours across a week are narrow again below about 1100 px.
+
+#### C3.3 In a month, days hold what is fixed and a week says what it holds
+
+**Decided.** A day holds its marks and its events, three lines and then *3 more*. Each week's row
+begins with the week itself: how many tasks are planned for it, or how it is going. That cell
+opens the week, and a task dropped on it is planned for that week.
+
+**Why.** A task has a day only inside the week being worked (T3), so this is the one month that
+says the truth about every week.
+
+**Rejected.** *Everything on its day*: this week is crowded and every other week looks empty,
+which says the wrong thing about them. *A list of weeks*: the shape of a month is gone, and with
+it the one place a date is found by eye.
+
+**Accepted cost.** A task picked for today is not on today in the month; it is in the week's
+count.

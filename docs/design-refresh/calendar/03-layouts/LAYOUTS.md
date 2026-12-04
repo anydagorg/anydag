@@ -56,5 +56,12 @@ cannot put every task on a day.
 | B. Everything on its day | Tasks sit on the days they were picked for or finished on, with the marks and events | What a month grid usually shows | This week is crowded and every other week looks empty, which says the wrong thing about them |
 | C. A list of weeks | No grid. A month is its weeks, each a row that says what it holds in words | The plainest reading of *a task has a week* | The shape of a month is gone, and with it the one place a date is found by eye |
 
+## What was agreed
+
+On 4 December 2026 the maintainer took the recommendation in each: **a week of lists is seven
+columns, and days down the page when narrow** (C3.1); **the hours are a second layout, for a week
+and for a day** (C3.2); **in a month, days hold what is fixed and a week says what it holds**
+(C3.3). The entries are in [`../../DECISIONS.md`](../../DECISIONS.md).
+
 The comparisons with Things, Notion Calendar, Linear, Craft and Obsidian are from memory, not
 re-read for this depth.
