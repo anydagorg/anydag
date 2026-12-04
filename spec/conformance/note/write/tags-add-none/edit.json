@@ -1,0 +1,9 @@
+{
+  "about": "With no `tags:` a flow list is written; a word YAML would misread is quoted.",
+  "tags": {
+    "add": [
+      "meeting",
+      "yes"
+    ]
+  }
+}

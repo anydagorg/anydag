@@ -17,13 +17,12 @@
  * Plain Node only: it is bundled into the worker.
  */
 
-import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
-import { fileURLToPath } from "node:url";
 import zlib from "node:zlib";
 
+import { codeHash } from "./code-hash";
 import { createTables, dropTables, SPAN, WordIndex } from "./words";
 
 /** What one text was when it was last read: its stat, the kept listing's stamp for it then, its sha1 and its length. */
@@ -36,25 +35,6 @@ export interface Stamp {
 
 /** What the grammar made of one text. */
 type Doc = Record<string, unknown>;
-
-/**
- * The code that parses: the file this is bundled into — the worker in a build — hashed. A row cut by
- * other code is not trusted, so a new build parses again rather than answering with an old one's units.
- */
-let code: string | undefined;
-function codeHash(): string {
-  if (code === undefined) {
-    try {
-      code = createHash("sha1")
-        .update(fs.readFileSync(fileURLToPath(import.meta.url)))
-        .digest("hex")
-        .slice(0, 16);
-    } catch {
-      code = "unknown";
-    }
-  }
-  return code;
-}
 
 /** Rows written in one transaction: a cold vault is many, and the log is checkpointed between them, so it stays small. */
 const BATCH = 500;

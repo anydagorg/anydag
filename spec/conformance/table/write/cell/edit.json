@@ -1,0 +1,12 @@
+{
+  "about": "Setting a cell splices that cell's segment only; the author's padding elsewhere stays.",
+  "ops": [
+    {
+      "op": "cell",
+      "tab": "deals",
+      "row": "r1",
+      "column": "amount",
+      "value": "1,250"
+    }
+  ]
+}

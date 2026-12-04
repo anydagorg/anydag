@@ -1,0 +1,75 @@
+# The AnyDag file formats, v0.1
+
+An AnyDag vault is a folder of plain files. This spec says what those files mean, so a tool,
+an agent or a second implementation can read and write a vault without reading AnyDag's code. It
+comes with a conformance suite that any implementation can run.
+
+**v0.1 describes what AnyDag's parsers accept and write today.** It describes the code as it is.
+Where the code does something inconsistent or surprising, the spec records what it does, marks it
+**Oddity**, and links the issue that may change it. A change to any rule here is a change to the
+format, and it gets a new version of this spec.
+
+## The documents
+
+| File | What it covers |
+|---|---|
+| [`vault.md`](vault.md) | the folder: which files are documents and of which kind, names, document ids, the `.anydag/` folder, what opening a vault may write |
+| [`board.md`](board.md) | `<name>.board.md`: frontmatter, fences, attribute lists, item ids, pages, `edges` links, line endings and byte-order marks, and the patch a writer applies |
+| [`note.md`](note.md) | `<name>.md` (and `.note.md`): frontmatter, title, tasks, projects, events, tags, equations, and the frontmatter writers |
+| [`quiz.md`](quiz.md) | `<name>.quiz.md`: questions, options, explanations, flashcards, and the three question ops |
+| [`table.md`](table.md) | `<name>.table.md`: tabs, typed columns, rows, sort and filter, and the table ops |
+| [`references.md`](references.md) | `dag:` references and embeds, `[[wikilinks]]`, and what a wikilink resolves to |
+| [`open-questions.md`](open-questions.md) | every oddity in one list, and the questions v0.2 should settle |
+| [`conformance/`](conformance/README.md) | the suite: fixtures, expected JSON, and the result model they are written in |
+
+The fourteen diagram grammars that go inside a board's fences (`arch`, `flow`, `erd`, … `chart`) are
+not part of this spec. They are in [`docs/dsl/`](../docs/dsl/common.md), one sheet per type. This
+spec covers the file around them. The wire protocol, the sync format and the app's own index are
+also out of scope.
+
+## Conventions
+
+- **Text.** Every document is UTF-8. Line numbers are 1-based. A **column** is 1-based and counts
+  **UTF-16 code units** from the start of the line, because that is what the reference implementation
+  counts. Character offsets inside the spec count UTF-16 code units too. (See
+  [`open-questions.md`](open-questions.md) on whether v0.2 should count something else.)
+- **Line breaks.** A line ends at LF (`\n`). A CR (`\r`) directly before an LF belongs to the line
+  break, not to the line. A CR on its own is an ordinary character. A file may use LF, CRLF, or a
+  mix.
+- **Byte-order mark.** A file may start with U+FEFF. Boards and notes ignore it when reading and keep
+  it when writing. Quizzes and tables do not yet look past it (*Oddity*, #460).
+- **Frontmatter** is YAML read with the **YAML 1.2 core schema**: `yes`, `on` and `2026-10-03` are
+  strings. Each kind's document says how its frontmatter block is found, because the kinds do not
+  yet agree (*Oddity*, #643).
+- **Reader and writer.** A *reader* turns a file into the result model. A *writer* takes a file and an
+  edit and returns the new file. Each document has a **Reading** part and a **Writing** part. The
+  writer rules exist so that two writers, such as a person in the app and an agent writing the file,
+  can share a file. Every writer changes only the bytes its edit is about.
+- **Diagnostics.** A reader never refuses a file. It reports problems as diagnostics, each with a
+  stable `code`, a `severity` (`error` or `warning`), a `line`, and for most a `col`. The code is the
+  contract. The message is for a person, and the suite does not check it.
+- **Must, may.** *Must* is a rule an implementation has to follow to pass the suite. *May* is a choice
+  it is free to make.
+
+## Conformance
+
+[`conformance/`](conformance/README.md) holds input files, the JSON a reader must produce from them,
+and for writers the input, the edit and the output bytes. It contains no code. Every kind is covered,
+along with the edge cases: CRLF, mixed endings, byte-order marks, unknown frontmatter keys, duplicate
+and missing ids, and malformed fences. AnyDag's own TypeScript parsers pass it in the gate
+(`test/spec-conformance.test.ts`, part of `npm run checks`), so this spec cannot drift from the code
+without a test failing.
+
+## Versioning
+
+This is **v0.1**. A file does not say which version it was written for (see
+[`open-questions.md`](open-questions.md)). Within a major version, a change that makes a file read
+differently is a new minor version, and its fixtures change in the same commit. The oddities linked
+from these pages are the first such changes on the table.
+
+## Licence
+
+The spec text (every `.md` file under `spec/` except those in `conformance/`) is licensed
+**[CC BY 4.0](LICENSE.md)**. The conformance suite, meaning everything under `spec/conformance/`, is
+dedicated to the public domain under **[CC0 1.0](conformance/LICENSE.md)**. Anyone may implement
+the format, and copy the fixtures into any test suite under any licence, with nothing to carry along.

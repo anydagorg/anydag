@@ -103,6 +103,8 @@ missed until you get them right.
 
 - **Everything is a plain file** in a folder you choose: notes are Markdown, and so are boards,
   quizzes and tables. Back it up, put it in git, open it in another editor, or leave and keep it all.
+  What each file means is written down in an [open spec](spec/README.md), so other tools can read
+  and write them too.
 - **Nothing leaves your computer** unless you ask. There is no account and no cloud.
 - **Nothing is lost by accident.** Deleted files wait thirty days in the trash, and a read-only lock
   stops stray edits.
@@ -151,6 +153,8 @@ npm run checks       # lint, typechecks, contracts and unit tests (what every co
   needs. [AGENTS.md](AGENTS.md) is the short version for AI coding agents.
 - [`docs/architecture/`](docs/architecture/README.md): how the code is built, one file per area.
 - [`docs/dsl/`](docs/dsl/): the diagram language, one page per diagram type.
+- [`spec/`](spec/README.md): the file formats as a versioned spec, with a conformance suite any
+  implementation can run.
 - [`docs/RELEASING.md`](docs/RELEASING.md): how releases and nightlies are cut.
 - [SECURITY.md](SECURITY.md): report a vulnerability privately, not in an issue.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how we treat each other.

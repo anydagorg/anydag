@@ -1,0 +1,14 @@
+{
+  "about": "An insert of an unknown type is refused.",
+  "ops": [
+    {
+      "insert": {
+        "type": "nope",
+        "attrs": {
+          "id": "z"
+        },
+        "body": "x"
+      }
+    }
+  ]
+}

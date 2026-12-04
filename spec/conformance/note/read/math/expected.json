@@ -1,0 +1,30 @@
+{
+  "about": "Equations: `$…$` by Pandoc's rule, `$$…$$` in a line is display, `$$` lines are a block; prices and code are not maths.",
+  "bom": false,
+  "frontmatter": null,
+  "body": "Inline $x^2$ and display $$\\sum_i i$$ mid-line.\n\nBetween $5 and $10 is a price. Escaped \\$x\\$ too.\n\n$$\na = b\n$$\n\n`$code$` is code.\n",
+  "title": null,
+  "id": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": [
+    {
+      "tex": "x^2",
+      "display": false,
+      "block": false
+    },
+    {
+      "tex": "\\sum_i i",
+      "display": true,
+      "block": false
+    },
+    {
+      "tex": "a = b",
+      "display": true,
+      "block": true
+    }
+  ]
+}

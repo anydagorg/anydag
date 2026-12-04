@@ -1,0 +1,45 @@
+{
+  "about": "A byte-order mark with no frontmatter: the prose item starts after the mark.",
+  "title": null,
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Board"
+    }
+  ],
+  "flow": {
+    "width": 4000,
+    "gap": 80
+  },
+  "items": [
+    {
+      "id": "md-1",
+      "type": "md",
+      "prose": true,
+      "line": 1,
+      "attrs": [],
+      "body": "Loose prose after a mark.",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    },
+    {
+      "id": "a",
+      "type": "md",
+      "prose": false,
+      "line": 3,
+      "attrs": [
+        [
+          "id",
+          "a"
+        ]
+      ],
+      "body": "body",
+      "page": "page-1",
+      "note": false,
+      "hidden": false
+    }
+  ],
+  "links": [],
+  "diagnostics": []
+}

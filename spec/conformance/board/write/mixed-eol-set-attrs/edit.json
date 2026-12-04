@@ -1,0 +1,15 @@
+{
+  "about": "In a mixed file each block keeps its own line ending.",
+  "ops": [
+    {
+      "id": "a",
+      "body": "a2"
+    },
+    {
+      "id": "b",
+      "attrs": {
+        "x": 1
+      }
+    }
+  ]
+}

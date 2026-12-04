@@ -1,0 +1,12 @@
+{
+  "about": "Before any op, a tab and a column with no id are given the slug of their name.",
+  "ops": [
+    {
+      "op": "cell",
+      "tab": "deals",
+      "row": "r1",
+      "column": "name",
+      "value": "b"
+    }
+  ]
+}

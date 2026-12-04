@@ -1,0 +1,11 @@
+{
+  "about": "Setting an attribute on loose prose wraps it in an `md` fence carrying its id.",
+  "ops": [
+    {
+      "id": "md-1",
+      "attrs": {
+        "x": 3
+      }
+    }
+  ]
+}

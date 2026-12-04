@@ -8,6 +8,10 @@ then read the file for your area.
 The text records the defects that shaped the code. When you fix something that bit you, add it to
 the file for that area, not to a new place.
 
+What the files in a vault mean, as a contract for anyone who reads or writes them without this code,
+is not here: it is the file-format spec in [`spec/`](../../spec/README.md), held to the parsers by
+its conformance suite. A change here that makes a file read or write differently changes it too.
+
 ## Files
 
 | File | What it holds |

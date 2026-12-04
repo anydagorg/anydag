@@ -1,0 +1,10 @@
+{
+  "about": "A frontmatter op on a file with none grows one, a blank line before the body.",
+  "ops": [
+    {
+      "meta": {
+        "title": "Grown"
+      }
+    }
+  ]
+}

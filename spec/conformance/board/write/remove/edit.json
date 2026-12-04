@@ -1,0 +1,9 @@
+{
+  "about": "Removing an item takes its block and one separating blank line, and every link that names it out of every `edges` fence; a chain through it is split, not joined.",
+  "ops": [
+    {
+      "id": "b",
+      "remove": true
+    }
+  ]
+}

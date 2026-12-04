@@ -1,0 +1,9 @@
+{
+  "about": "A question ending the file with no newline keeps having none.",
+  "ops": [
+    {
+      "op": "set",
+      "markdown": "## A! {#a}\n- [x] y\n- [ ] n\n"
+    }
+  ]
+}

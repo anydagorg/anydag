@@ -1,0 +1,9 @@
+{
+  "about": "An added tag goes at the end in the list's own style; one already there in any case is no change.",
+  "tags": {
+    "add": [
+      "b",
+      "A"
+    ]
+  }
+}

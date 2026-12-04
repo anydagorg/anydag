@@ -82,7 +82,10 @@ what the core added to the process), and says `Kept` while it holds; the TypeScr
 the frontmatter. A text that turns out unreadable loses its stamp, so it is stale again next time.
 When the core keeps a text the TypeScript holds nothing for at that stamp — a hash that collides,
 a lister made again — `readFound` reads it itself, so the two can never disagree about what is
-current.
+current. The frontmatter the TypeScript keeps is also kept in the home (`fronts.sqlite`, #656), the
+core's stamps are not: after a restart the core reads every text once more (0.34 s at 50,000), and
+`frontOf` runs only for those whose stamp moved. Handing the core the kept stamps would spare those
+reads too; it is left for a later slice.
 
 ### The switch and the fallback
 

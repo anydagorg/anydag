@@ -1,0 +1,14 @@
+{
+  "about": "A block of blank lines is a frontmatter.",
+  "bom": false,
+  "frontmatter": "",
+  "body": "body\n",
+  "title": null,
+  "id": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}
