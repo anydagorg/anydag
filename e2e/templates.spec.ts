@@ -122,8 +122,10 @@ test("with no title the note starts Untitled, and its title is the first thing a
   await expect.poll(() => fs.existsSync(path.join(dir, "Untitled.md"))).toBe(true);
 });
 
-test("a template that carries a status makes a task, and the template is never on the Tasks page", async ({ page }) => {
-  put(`${tpl}/Chore.md`, "---\nstatus: todo\ndue: {{date:YYYY-MM-DD}}\n---\n# {{title}}\n");
+test("a template of kind task makes a task with a number of its own, and the template is never on the Tasks page", async ({
+  page,
+}) => {
+  put(`${tpl}/Chore.md`, "---\nkind: task\nstate: todo\ndue: {{date:YYYY-MM-DD}}\n---\n# {{title}}\n");
   await templatesFolder(page, tpl);
   await openAnchor(page);
   await newFile(page, "template");
@@ -132,12 +134,14 @@ test("a template that carries a status makes a task, and the template is never o
   await page.locator(`[data-dag-template="${tpl}/Chore"]`).click();
   await opened(page, `${folder}/Ship it`);
   await expect.poll(() => fs.existsSync(path.join(dir, "Ship it.md"))).toBe(true);
-  expect(read(`${folder}/Ship it.md`)).toMatch(/^---\nstatus: todo\ndue: \d{4}-\d\d-\d\d\nid: \w+\n---\n/);
+  expect(read(`${folder}/Ship it.md`)).toMatch(
+    /^---\nkind: task\nnumber: \d+\nstate: todo\ndue: \d{4}-\d\d-\d\d\nid: \w+\n---\n/,
+  );
 
   await page.goto("/?tasks=1");
   await page.locator("[data-dag-tasks-filter]").fill(folder);
   await expect(page.locator(`[data-dag-task-row="${folder}/Ship it"]`)).toBeVisible();
-  /* The template carries a status too, and is not a row. */
+  /* The template says it is a task too, and is not a row. */
   await expect(page.locator(`[data-dag-task-row="${tpl}/Chore"]`)).toHaveCount(0);
 });
 

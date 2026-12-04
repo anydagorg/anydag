@@ -1,0 +1,6 @@
+{
+  "about": "A `who` YAML would read as something else, or holding a `:` or `#`, is written as a JSON string; `null` takes it out.",
+  "task": {
+    "who": "yes"
+  }
+}

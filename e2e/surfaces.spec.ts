@@ -122,12 +122,12 @@ const FILES: Record<string, string> = {
   "Pipeline.table.md": TABLE,
   "Postgres basics.quiz.md": QUIZ,
   "launch/Launch.md": "---\nproject: active\nhue: teal\n---\n# Launch\n\nThe spring release.\n",
-  "launch/Write the copy.md": "---\nstatus: todo\ndue: 2031-03-12\npriority: high\n---\n# Write the copy\n",
-  "launch/Interview customers.md": "---\nstatus: in-progress\ndue: 2031-03-11\n---\n# Interview customers\n",
-  "launch/Book the room.md": "---\nstatus: done\n---\n# Book the room\n",
+  "launch/Write the copy.md": "---\nkind: task\nstate: todo\ndue: 2031-03-12\npriority: high\n---\n# Write the copy\n",
+  "launch/Interview customers.md": "---\nkind: task\nstate: in-progress\ndue: 2031-03-11\n---\n# Interview customers\n",
+  "launch/Book the room.md": "---\nkind: task\nstate: done\n---\n# Book the room\n",
   "launch/Launch review.md": "---\nstart: 2031-03-13T14:00+00:00\nend: 2031-03-13T15:00+00:00\n---\n# Launch review\n",
   "launch/Beta closes.md": "---\nstart: 2031-03-14\n---\n# Beta closes\n",
-  "Renew the domain.md": "---\nstatus: todo\ndue: 2031-03-20\n---\n# Renew the domain\n",
+  "Renew the domain.md": "---\nkind: task\nstate: todo\ndue: 2031-03-20\n---\n# Renew the domain\n",
 };
 
 /* ── The vault ──────────────────────────────────────────────────────────────────────────────── */

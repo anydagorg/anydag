@@ -1,12 +1,13 @@
 {
-  "about": "Values that are not what their key holds are none: an impossible date, a time as a start, an unknown priority.",
+  "about": "Values that are not what their key holds are none: a state outside the seven reads as Inbox, and an impossible date, a time as a start, an unknown priority, a number below one and a `who` that is not a string are absent.",
   "bom": false,
-  "frontmatter": "status: todo\ndue: 2026-02-30\nstart: 2026-10-01T09:00\npriority: P1",
+  "frontmatter": "kind: task\nnumber: 0\nstate: blocked\ndue: 2026-02-30\nstart: 2026-10-01T09:00\npriority: P1\nwho: 3",
   "body": "",
   "title": null,
   "id": null,
+  "kind": "task",
   "task": {
-    "status": "todo"
+    "state": "inbox"
   },
   "project": null,
   "event": null,

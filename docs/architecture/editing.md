@@ -108,7 +108,7 @@ is not also in the document Claude reads. `src/edit/useEditor.ts` turns gestures
 | sidebar rows picked with ctrl, ⌘ or shift — or a long press, on a phone — then the bar, a picked row's menu or a drag | each of them moved into a folder or another vault, or to the trash — the single operation, once per thing; let go on the board, a card for each file, in one write |
 | a file's Add to favourites | `dag:favourites`, a preference: nothing in any board |
 | a sidebar row let go over the canvas | an `md` card whose whole body is `![Title](dag:<id>)`, where the pointer let go — the library's *Your notes* card |
-| a task card's status button | `status:` in the **task's** file, through `/__board/task`; the board's own file is not touched |
+| a task card's state button | `state:` in the **task's** file, through `/__board/task`; the board's own file is not touched |
 | a board dragged onto a folder, or its Move menu | that board renamed into the folder — `.assets/` and all |
 | ctrl+Z, ctrl+shift+Z | a whole earlier (or later) version of the file, through `/put` — undo is a version, not an inverse op |
 

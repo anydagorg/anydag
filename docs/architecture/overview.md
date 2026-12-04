@@ -38,9 +38,10 @@ And **Markdown anywhere holds equations**: TeX between dollars — `$x^2$` in a 
 their own — drawn by KaTeX in a note, its editor, a board's text card, a quiz and the PDF, with a single
 `$` read by Pandoc's rule so a price stays a price. See *Equations*.
 
-And **a note can be a task**: a `status:` in its frontmatter — `todo`, `in-progress` or `done` — and
-an optional `due:` date make it one. **A folder can be a project**: a note with a `project:` in it.
-**The three are on one timeline**: a note with a `start:` and no `status:` is an **event**, and the
+And **a note can be a task**: `kind: task` in its frontmatter makes it one, with the vault's
+`number:` (`#31`, which any note can link by), one of seven `state:`s, and an optional `due:` date
+and `who:`. **A folder can be a project**: a note with a `project:` in it.
+**The three are on one timeline**: a note with a `start:` that is not a task is an **event**, and the
 **Calendar** draws events, tasks and notes. See *Tasks*, *Projects* and *The calendar*.
 
 And a person can **write a quiz** (`<name>.quiz.md`, practised a question at a time, the misses kept

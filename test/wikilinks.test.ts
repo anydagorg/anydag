@@ -7,7 +7,19 @@ import { describe, expect, it } from "vitest";
 
 import { blocksToMd, load, mdToBlocks, saved, settle } from "../src/note/markdown";
 import { indexTexts, refsInMarkdown, resolveWikiRefs } from "../src/refs/extract";
-import { parseWikiUrl, resolveWiki, wikiLabel, wikilinksIn, wikilinkTree, wikiUrl } from "../src/refs/wikilinks";
+import {
+  linksIn,
+  parseTaskUrl,
+  parseWikiUrl,
+  resolveTask,
+  resolveWiki,
+  taskRefsIn,
+  taskUrl,
+  wikiLabel,
+  wikilinksIn,
+  wikilinkTree,
+  wikiUrl,
+} from "../src/refs/wikilinks";
 
 describe("wikilinksIn", () => {
   it("reads a target, a part after #, and an alias after |", () => {
@@ -207,5 +219,73 @@ describe("the note editor", () => {
       i === 1 ? { ...b, content: [...(b.content as object[]), { type: "text", text: "!", styles: {} }] } : b,
     );
     expect(saved(held, edited as never).body).toBe("# Title\n\nSee **[[Plan]]** now.!\n");
+  });
+});
+
+describe("a task's number, `#31` (#716)", () => {
+  it("is a # and up to nine digits standing on their own", () => {
+    expect(taskRefsIn("#31 and (#7), #1234567890 too long, a#3, #4a, C#, &#31; ##5 x/#6 #0").map((t) => t.number)).toEqual([
+      31, 7,
+    ]);
+    expect(taskRefsIn("Fix #12.")[0]).toEqual({ number: 12, raw: "#12", index: 4 });
+  });
+
+  it("is never inside a wikilink, which names a heading with it", () => {
+    expect(linksIn("[[Plan#31]] and #31").map((l) => [l.type, l.raw])).toEqual([
+      ["wiki", "[[Plan#31]]"],
+      ["task", "#31"],
+    ]);
+  });
+
+  it("carries its number through its URL", () => {
+    expect(parseTaskUrl(taskUrl(31))).toBe(31);
+    expect(parseTaskUrl("wiki:31")).toBeNull();
+    expect(parseTaskUrl("task:x")).toBeNull();
+  });
+
+  it("is a link the remark plugin makes, and code holds none", () => {
+    const t = unified().use(remarkParse).use(remarkGfm).parse("See #31.\n\n`#32`\n") as Root;
+    wikilinkTree(t);
+    const para = t.children[0] as { children: { type: string; url?: string }[] };
+    expect(para.children.map((c) => c.type)).toEqual(["text", "link", "text"]);
+    expect(para.children[1]!.url).toBe("task:31");
+    expect(JSON.stringify(t.children[1])).not.toContain("task:");
+  });
+
+  it("names the task carrying that number, the shortest name of two that both do", () => {
+    const docs = [
+      { id: "t000000001", name: "Tasks/Long name", kind: "note", task: { number: 31 } },
+      { id: "t000000002", name: "Tasks/Fix", kind: "note", task: { number: 31 } },
+      { id: "t000000003", name: "Plain", kind: "note", title: "31" },
+    ];
+    expect(resolveTask(31, docs)?.id).toBe("t000000002");
+    expect(resolveTask(32, docs)).toBeUndefined();
+  });
+
+  it("is a reference the index counts, and the vault's list gives it the task's id", () => {
+    const refs = refsInMarkdown("Blocked on #31 and [[Plan]].");
+    expect(refs).toEqual([
+      { id: "", task: 31, type: "link", text: "#31" },
+      { id: "", wiki: "Plan", type: "link", text: "Plan" },
+    ]);
+    const docs = [
+      { id: "b000000001", name: "Plan", kind: "note" },
+      { id: "b000000002", name: "Fix", kind: "note", task: { number: 31 } },
+    ];
+    expect(resolveWikiRefs(refs, docs).map((r) => r.id)).toEqual(["b000000002", "b000000001"]);
+  });
+
+  it("is held by the note editor as a reference and written back as typed, also at a line's start", () => {
+    const md = "#31 is blocked on #7.";
+    const blocks = mdToBlocks(md);
+    expect(blocks[0]!.content).toEqual([
+      { type: "ref", props: { href: "task:31", title: "#31" } },
+      { type: "text", text: " is blocked on ", styles: {} },
+      { type: "ref", props: { href: "task:7", title: "#7" } },
+      { type: "text", text: ".", styles: {} },
+    ]);
+    expect(blocksToMd(blocks)).toBe(md);
+    /* Typed as text in an edited block, it is not escaped into `\\#31` either. */
+    expect(blocksToMd([{ type: "paragraph", content: [{ type: "text", text: "#40 next", styles: {} }] }])).toBe("#40 next");
   });
 });

@@ -60,7 +60,7 @@ describe("writing an event", () => {
       /* The note editor carries the frontmatter byte for byte and the body is the page's. */
       expect(splitNote(text).body).toBe("body\n");
       expect(splitNote(text).title).toBe("T");
-      /* An event is never a task: nothing here wrote a status. */
+      /* An event is never a task: nothing here wrote the kind. */
       expect(taskOf(text)).toBeUndefined();
     }
   });
@@ -114,12 +114,12 @@ describe("the index", () => {
   it("says which notes are events, and never a board or a task", () => {
     const docs = indexTexts({
       "a.note.md": "---\ntitle: A\nstart: 2026-10-12\n---\n",
-      "b.note.md": "---\ntitle: B\nstatus: todo\nstart: 2026-10-12\n---\n",
+      "b.note.md": "---\ntitle: B\nkind: task\nstate: todo\nstart: 2026-10-12\n---\n",
       c: "---\ntitle: C\nstart: 2026-10-12\n---\n",
     });
     expect(docs["a.note.md"]!.event).toEqual({ start: "2026-10-12" });
     expect(docs["b.note.md"]!.event).toBeUndefined();
-    expect(docs["b.note.md"]!.task).toEqual({ status: "todo", start: "2026-10-12" });
+    expect(docs["b.note.md"]!.task).toEqual({ state: "todo", start: "2026-10-12" });
     expect(docs["c"]!.event).toBeUndefined();
   });
 });

@@ -55,7 +55,7 @@ function vault() {
   );
   fs.writeFileSync(
     path.join(dir, "send.note.md"),
-    `---\ntitle: Book the interviews\nstatus: todo\ntags: [${pricing}, ${tag("q4")}]\n---\nFive calls.\n`,
+    `---\ntitle: Book the interviews\nkind: task\nstate: todo\ntags: [${pricing}, ${tag("q4")}]\n---\nFive calls.\n`,
   );
   fs.writeFileSync(
     path.join(dir, "flow.board.md"),

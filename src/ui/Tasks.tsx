@@ -37,15 +37,18 @@ import { folderOf, projectFolders, projectFor, type Project } from "@/note/proje
 import {
   overdue,
   PRIORITY_LABEL,
-  STATUS_LABEL,
-  STATUSES,
+  STATE_LABEL,
+  STATES,
+  TASKS_FOLDER_DEFAULT,
+  withTask,
   titleStem,
   today,
-  toggledStatus,
+  toggledState,
+  finished,
   type Priority,
   type Task,
   type TaskChange,
-  type TaskStatus,
+  type TaskState,
 } from "@/note/task";
 import { withTags } from "@/note/tags";
 import { LOCK_HINT, refuseLocked } from "@/settings/lock";
@@ -144,7 +147,7 @@ interface Into {
   tag?: string;
 }
 const same = (a: Task | undefined, b: Task | undefined) =>
-  a?.status === b?.status && a?.due === b?.due && a?.priority === b?.priority;
+  a?.state === b?.state && a?.due === b?.due && a?.priority === b?.priority;
 
 /** List or board, at the end of the top bar: a radiogroup of two, because it is one choice. */
 export function LayoutToggle({ layout, onLayout }: { layout: TasksLayout; onLayout(next: TasksLayout): void }) {
@@ -182,7 +185,7 @@ function tabCounts(list: BoardTree): Record<TaskTab, number> {
   for (const [name, task] of Object.entries(list.tasks)) {
     if (!listed.has(name)) continue;
     out.all++;
-    out[task.status === "done" ? "done" : "open"]++;
+    out[finished(task.state) ? "done" : "open"]++;
   }
   return out;
 }
@@ -228,8 +231,15 @@ export function TaskTabs({
  * A task's text when it is typed into the Tasks page: its title, the column it was typed into, and
  * the tag the page is showing, if it shows one — a task typed in there stays in view.
  */
-const taskText = (title: string, status: TaskStatus, tag?: string): string => {
-  const text = `---\ntitle: ${JSON.stringify(title)}\nstatus: ${status}\n---\n`;
+/**
+ * The folder a task typed in is made in: the project's while one project is showing, and the vault's
+ * tasks folder otherwise (#716).
+ */
+const newTaskFolder = (project: string | null | undefined, taskFolder: string | undefined): string =>
+  project ? folderOf(project) : (taskFolder ?? TASKS_FOLDER_DEFAULT);
+
+const taskText = (title: string, state: TaskState, tag?: string): string => {
+  const text = withTask(`---\ntitle: ${JSON.stringify(title)}\n---\n`, { kind: "task", state });
   return tag ? withTags(text, { add: [tag] }) : text;
 };
 
@@ -238,7 +248,7 @@ interface Settling {
   name: string;
   title: string;
   was: Task;
-  to: TaskStatus;
+  to: TaskState;
 }
 
 /** What a menu on the page is for: one property of some tasks, the filter, or how the list is drawn. */
@@ -345,6 +355,8 @@ export function TasksView({
   /* So is a tag filter: a task made while one tag is showing carries it, and stays in view. */
   const shownTag = tagFilter.kind === "tag" ? tagFilter.name : null;
   useEffect(() => setDraft((d) => ({ ...d, tags: shownTag ? [shownTag] : undefined })), [shownTag]);
+  /* Made in the vault's tasks folder when it is in no project (#716). */
+  useEffect(() => setDraft((d) => ({ ...d, folder: list.taskFolder })), [list.taskFolder]);
   useEffect(() => {
     if (!fresh) return;
     const t = setTimeout(() => setFresh(null), FRESH_MS);
@@ -399,7 +411,7 @@ export function TasksView({
   );
   /* The board shows every status; the list, the tab's. A row just checked keeps the tab it was on. */
   const tabbed = useMemo(
-    () => (layout === "board" ? allRows : allRows.filter((r) => onTab(r.place.status, tab))),
+    () => (layout === "board" ? allRows : allRows.filter((r) => onTab(r.place.state, tab))),
     [allRows, layout, tab],
   );
   const now = today();
@@ -416,7 +428,7 @@ export function TasksView({
   const then = doneOrder ? display.doneTie : display.tie;
   const groups = useMemo(() => {
     const all = groupRows(rows.map(placed), display.group, compareRows(order, then), now);
-    const onIt = display.group === "status" ? all.filter((g) => onTab(g.key as TaskStatus, tab)) : all;
+    const onIt = display.group === "status" ? all.filter((g) => onTab(g.key as TaskState, tab)) : all;
     /* An empty group is where its `+` is, so it stays — unless the filter on the same field leaves it out. */
     const field = display.group === "status" || display.group === "priority" ? display.group : null;
     const kept = field ? (filters[field] as string[]) : [];
@@ -443,12 +455,14 @@ export function TasksView({
   const change = useCallback(async (row: Row, next: TaskChange) => {
     /* Built rather than spread: a `due: null` in the change is a task with no date, and an object
          holding `null` would never compare equal to the list's and never be let go of. */
-    const status = next.status ?? row.task.status;
+    const state = next.state ?? row.task.state;
     const due = next.due === undefined ? row.task.due : (next.due ?? undefined);
     const priority = next.priority === undefined ? row.task.priority : (next.priority ?? undefined);
     /* And a start date, which nothing here changes and nothing here may drop. */
     const want: Task = {
-      status,
+      state,
+      ...(row.task.number ? { number: row.task.number } : {}),
+      ...(row.task.who ? { who: row.task.who } : {}),
       ...(due ? { due } : {}),
       ...(row.task.start ? { start: row.task.start } : {}),
       ...(priority ? { priority } : {}),
@@ -473,9 +487,9 @@ export function TasksView({
   );
   /* A click on the mark: done, or to do again — and the row stays put until the toast goes. */
   const onCheck = useCallback(
-    (row: Row, to: TaskStatus) => {
+    (row: Row, to: TaskState) => {
       setSettling((had) => ({ name: row.name, title: row.title, was: had?.name === row.name ? had.was : row.task, to }));
-      void change(row, { status: to }).then((got) => {
+      void change(row, { state: to }).then((got) => {
         /* Refused: there is nothing to undo, and the row goes back by itself. */
         if (got === undefined) setSettling((had) => (had?.name === row.name ? null : had));
       });
@@ -486,7 +500,7 @@ export function TasksView({
     if (!settling) return;
     const row = allRows.find((r) => r.name === settling.name);
     setSettling(null);
-    if (row) onChange(row, { status: settling.was.status });
+    if (row) onChange(row, { state: settling.was.state });
   }, [settling, allRows, onChange]);
 
   /* One change to several tasks: a write each, and a word at the foot for the ones refused. */
@@ -554,22 +568,19 @@ export function TasksView({
   const total = Object.keys(list.tasks).length;
   /* A board column is in the Order button's order, as a group of the list is (#311). */
   const boardOrder = compareRows(order, then);
-  const by = (status: TaskStatus) =>
+  const by = (state: TaskState) =>
     rows
-      .filter((r) => r.place.status === status)
+      .filter((r) => r.place.state === state)
       .map(placed)
       .sort(boardOrder)
       .map((p) => p.row);
   /* The order the rows are drawn in, which a task's page steps through ("2 of 13"). */
   useEffect(() => {
     const drawn =
-      layout === "board"
-        ? STATUSES.flatMap((s) => by(s).map((r) => r.name))
-        : groups.flatMap((g) => g.rows.map((p) => p.row.name));
+      layout === "board" ? STATES.flatMap((s) => by(s).map((r) => r.name)) : groups.flatMap((g) => g.rows.map((p) => p.row.name));
     rememberOrder(drawn);
   }, [rows, groups, layout]);
-  /* A task typed in while one project is showing is made in that project's folder. */
-  const into = { folder: scopedProject ? folderOf(scopedProject) : "", tag: shownTag ?? undefined };
+  const into = { folder: newTaskFolder(scopedProject, list.taskFolder), tag: shownTag ?? undefined };
   /* A row names its project, unless the page is already showing only that project's. */
   const chip = (r: Row) => (r.project && scopedProject !== r.project.name ? r.project : undefined);
   const live = locked ? undefined : onCheck;
@@ -680,9 +691,8 @@ export function TasksView({
       e.preventDefault();
       if (locked) return void refuseLocked();
       const targets = targetsFor(at);
-      if (targets.length === 1) onCheck(targets[0]!, toggledStatus(targets[0]!.task.status));
-      else if (targets.length)
-        void changeAll(targets, { status: targets.every((r) => r.task.status === "done") ? "todo" : "done" });
+      if (targets.length === 1) onCheck(targets[0]!, toggledState(targets[0]!.task.state));
+      else if (targets.length) void changeAll(targets, { state: targets.every((r) => finished(r.task.state)) ? "todo" : "done" });
       return;
     }
     if (e.ctrlKey || e.shiftKey || e.repeat) return;
@@ -749,10 +759,10 @@ export function TasksView({
   const menuRows = (m: MenuFor): MenuRow[] => {
     switch (m.of) {
       case "status": {
-        const one = m.rows.length === 1 ? m.rows[0]!.task.status : null;
-        return statusRows(one, (status) => {
-          const targets = m.rows.filter((r) => r.task.status !== status);
-          if (targets.length) void changeAll(targets, { status });
+        const one = m.rows.length === 1 ? m.rows[0]!.task.state : null;
+        return statusRows(one, (state) => {
+          const targets = m.rows.filter((r) => r.task.state !== state);
+          if (targets.length) void changeAll(targets, { state });
         });
       }
       case "priority": {
@@ -826,7 +836,7 @@ export function TasksView({
   const preset = (g: RowGroup<Placed>): Partial<NewTaskDraft> | null => {
     switch (g.by) {
       case "status":
-        return { status: g.key as TaskStatus };
+        return { state: g.key as TaskState };
       case "priority":
         return { priority: g.key === "none" ? null : (g.key as Priority) };
       case "project":
@@ -939,7 +949,7 @@ export function TasksView({
       {total === 0 ? (
         <p className="dag-tasks__intro" data-dag-tasks-empty="">
           No tasks yet. Type a title above and press Enter, or press <kbd className="dag-tasks-kbd">C</kbd> for one with a
-          description. Any note becomes a task when it is given a status on its own page.
+          description. Any note becomes a task with Make it a task on its own page.
         </p>
       ) : null}
       {layout === "board" ? (
@@ -1050,7 +1060,7 @@ export function TasksView({
           renew={settling}
           onTimeout={() => setSettling(null)}
           onDismiss={() => setSettling(null)}
-          title={`${STATUS_LABEL[settling.to]}: ${settling.title}`}
+          title={`${STATE_LABEL[settling.to]}: ${settling.title}`}
           data-dag-task-toast={settling.name}
           actions={
             <Button size="sm" data-dag-task-undo="" onClick={undo}>
@@ -1058,7 +1068,7 @@ export function TasksView({
             </Button>
           }
         >
-          <ToastWords>{`${STATUS_LABEL[settling.to]}: `}</ToastWords>
+          <ToastWords>{`${STATE_LABEL[settling.to]}: `}</ToastWords>
           <ToastName text={settling.title} />
         </Toast>
       ) : notice ? (
@@ -1142,7 +1152,7 @@ function TaskRow({
   chip: Row["project"];
   onOpen(name: string): void;
   /** Absent while the app is locked. */
-  onCheck?(row: Row, to: TaskStatus): void;
+  onCheck?(row: Row, to: TaskState): void;
   onMenu(row: Row, at: Spot, of?: "status" | "priority"): void;
   /** Ctrl/Cmd- or Shift-click: into the selection or out of it. Absent while the app is locked. */
   onPick?(name: string, range: boolean): void;
@@ -1165,7 +1175,7 @@ function TaskRow({
       data-dag-task-row={r.name}
       data-fresh={fresh ? "" : undefined}
       data-selected={selected ? "" : undefined}
-      data-done={r.task.status === "done" ? "" : undefined}
+      data-done={finished(r.task.state) ? "" : undefined}
       onClickCapture={(e: ReactMouseEvent) => {
         if (!onPick || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
         e.preventDefault();
@@ -1199,7 +1209,7 @@ function TaskRow({
           <PriorityMark priority={r.task.priority} />
         </span>
       )}
-      <StatusButton status={r.task.status} label={r.title} onStatus={onCheck ? (next) => onCheck(r, next) : undefined} />
+      <StatusButton state={r.task.state} label={r.title} onState={onCheck ? (next) => onCheck(r, next) : undefined} />
       <button
         type="button"
         className="dag-tasks__title"
@@ -1434,7 +1444,7 @@ export function afterQuickAdd(state: QuickAddState, answer: QuickAddAnswer): Qui
  * says what Enter does. A create that did not land keeps the title and says why — the server's own
  * words, or the top bar's *Read only* pill shaking when the app is locked.
  */
-export function QuickAdd({ status, into, locked }: { status: TaskStatus; into: Into; locked: boolean }) {
+export function QuickAdd({ status, into, locked }: { status: TaskState; into: Into; locked: boolean }) {
   const [state, setState] = useState<QuickAddState>({ title: "", problem: null });
   const [busy, setBusy] = useState(false);
   const make = async () => {
@@ -1466,7 +1476,7 @@ export function QuickAdd({ status, into, locked }: { status: TaskStatus; into: I
         <input
           type="text"
           placeholder={NEW_TASK_HINT}
-          aria-label={`New task in ${STATUS_LABEL[status]} — type a title and press Enter`}
+          aria-label={`New task in ${STATE_LABEL[status]} — type a title and press Enter`}
           value={state.title}
           disabled={busy}
           data-dag-task-add={status}
@@ -1507,11 +1517,11 @@ function Columns({
   into,
   locked,
 }: {
-  by(status: TaskStatus): Row[];
+  by(status: TaskState): Row[];
   onOpen(name: string): void;
   /** Absent while the app is locked. */
   onChange?(row: Row, next: TaskChange): void;
-  onCheck?(row: Row, to: TaskStatus): void;
+  onCheck?(row: Row, to: TaskState): void;
   chip(row: Row): Row["project"];
   into: Into;
   locked: boolean;
@@ -1522,7 +1532,7 @@ function Columns({
     const card = e.currentTarget;
     const sx = e.clientX;
     const sy = e.clientY;
-    let to: TaskStatus | null = null;
+    let to: TaskState | null = null;
     const clear = () => {
       for (const el of board.current?.querySelectorAll<HTMLElement>("[data-dag-tasks-over]") ?? [])
         delete el.dataset.dagTasksOver;
@@ -1533,12 +1543,12 @@ function Columns({
         card.style.translate = `${ev.clientX - sx}px ${ev.clientY - sy}px`;
         clear();
         const col = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-dag-tasks-column]");
-        const status = col?.dataset.dagTasksColumn as TaskStatus | undefined;
-        to = status && status !== row.task.status ? status : null;
+        const state = col?.dataset.dagTasksColumn as TaskState | undefined;
+        to = state && state !== row.task.state ? state : null;
         if (to && col) col.dataset.dagTasksOver = "";
       },
       onDrop() {
-        if (to) onChange?.(row, { status: to });
+        if (to) onChange?.(row, { state: to });
       },
       onClick() {
         onOpen(row.name);
@@ -1553,13 +1563,13 @@ function Columns({
 
   return (
     <div className="dag-tasks__columns" ref={board}>
-      {STATUSES.map((status) => {
+      {STATES.map((status) => {
         const rows = by(status);
         return (
-          <section key={status} className="dag-tasks__column" data-dag-tasks-column={status} aria-label={STATUS_LABEL[status]}>
+          <section key={status} className="dag-tasks__column" data-dag-tasks-column={status} aria-label={STATE_LABEL[status]}>
             <h2 className="dag-tasks__head">
-              <TaskGlyph status={status} />
-              <span>{STATUS_LABEL[status]}</span>
+              <TaskGlyph state={status} />
+              <span>{STATE_LABEL[status]}</span>
               <span className="dag-tasks__n">{rows.length}</span>
             </h2>
             <div className="dag-tasks__cards" role="list">
@@ -1581,9 +1591,9 @@ function Columns({
                 >
                   <div className="dag-tasks__card-top">
                     <StatusButton
-                      status={r.task.status}
+                      state={r.task.state}
                       label={r.title}
-                      onStatus={onCheck ? (next) => onCheck(r, next) : undefined}
+                      onState={onCheck ? (next) => onCheck(r, next) : undefined}
                     />
                     <span className="dag-tasks__card-title">{r.title}</span>
                   </div>

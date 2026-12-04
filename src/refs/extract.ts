@@ -26,7 +26,15 @@ import { projectOfFront, type Project } from "../note/project";
 import { tagsOfFront } from "../note/tags";
 import { taskOfFront, type Task } from "../note/task";
 import { parseQuiz } from "../quiz/parse";
-import { resolveWiki, wikilinkTree, parseWikiUrl, type WikiCandidate, type WikiIndex } from "./wikilinks";
+import {
+  parseTaskUrl,
+  resolveTask,
+  resolveWiki,
+  wikilinkTree,
+  parseWikiUrl,
+  type WikiCandidate,
+  type WikiIndex,
+} from "./wikilinks";
 import { remarkMath } from "../note/math";
 
 type RefType = "link" | "embed";
@@ -39,6 +47,8 @@ export interface Ref {
   id: string;
   /** A `[[wikilink]]`'s target, as written: what it names, rather than which document. */
   wiki?: string;
+  /** A `#31`'s number: the task it names, by the vault's count rather than by id (#716). */
+  task?: number;
   type: RefType;
   /** A block anchor or an item id inside the target, after the `#`. */
   part?: string;
@@ -63,12 +73,23 @@ export const dagUrl = (id: string, part?: string): string => (part ? `dag:${id}#
  * own pictures relative to its folder (`NoteMarkdown`, `QuizMarkdown`) hands them to the caller's
  * `img` instead. Asking the asset route for one was a 403 and a broken image (#396).
  */
-export const isRefUrl = (url: string): boolean => parseDagUrl(url) !== null || parseWikiUrl(url) !== null;
+export const isRefUrl = (url: string): boolean =>
+  parseDagUrl(url) !== null || parseWikiUrl(url) !== null || parseTaskUrl(url) !== null;
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath);
 
 const textOf = (n: Nodes): string =>
   "value" in n && typeof n.value === "string" ? n.value : "children" in n ? (n.children as Nodes[]).map(textOf).join("") : "";
+
+/** The reference a link's or an image's URL makes — by id, by name or by a task's number — or none. */
+function refAt(url: string, type: Ref["type"], text: string): Ref | null {
+  const hit = parseDagUrl(url);
+  if (hit) return { ...hit, type, text };
+  const wiki = parseWikiUrl(url);
+  if (wiki?.target) return { id: "", wiki: wiki.target, ...(wiki.part ? { part: wiki.part } : {}), type, text };
+  const task = parseTaskUrl(url);
+  return task === null ? null : { id: "", task, type, text };
+}
 
 /** Every reference in a piece of Markdown, in document order. Code is code, and holds none. */
 export function refsInMarkdown(md: string): Ref[] {
@@ -76,12 +97,8 @@ export function refsInMarkdown(md: string): Ref[] {
   const walk = (n: Nodes) => {
     if (n.type === "code" || n.type === "inlineCode") return;
     if (n.type === "link" || n.type === "image") {
-      const text = n.type === "image" ? (n.alt ?? "") : textOf(n);
-      const type = n.type === "image" ? "embed" : "link";
-      const hit = parseDagUrl(n.url);
-      if (hit) out.push({ ...hit, type, text });
-      const wiki = parseWikiUrl(n.url);
-      if (wiki?.target) out.push({ id: "", wiki: wiki.target, ...(wiki.part ? { part: wiki.part } : {}), type, text });
+      const ref = refAt(n.url, n.type === "image" ? "embed" : "link", n.type === "image" ? (n.alt ?? "") : textOf(n));
+      if (ref) out.push(ref);
     }
     if ("children" in n) for (const c of n.children as Nodes[]) walk(c);
   };
@@ -92,17 +109,25 @@ export function refsInMarkdown(md: string): Ref[] {
 }
 
 /**
- * Every wikilink's id, from the vault's list: what `[[Plan]]` names now. One that names nothing keeps
- * `id: ""`, which no document has, so it is a backlink of nothing until the note it names exists.
+ * Every wikilink's id, from the vault's list: what `[[Plan]]` names now — and every `#31`'s, the task
+ * carrying that number now. One that names nothing keeps `id: ""`, which no document has, so it is a
+ * backlink of nothing until the note it names exists.
  */
-export function resolveWikiRefs<R extends Pick<Ref, "id" | "wiki">>(
+export function resolveWikiRefs<R extends Pick<Ref, "id" | "wiki" | "task">>(
   refs: readonly R[],
   docs: readonly WikiCandidate[] | WikiIndex<WikiCandidate>,
 ): R[] {
-  const resolve = Array.isArray(docs)
-    ? (t: string) => resolveWiki(t, docs as readonly WikiCandidate[])
-    : (t: string) => (docs as WikiIndex<WikiCandidate>).resolve(t);
-  return refs.map((r) => (r.wiki === undefined ? r : { ...r, id: resolve(r.wiki)?.id ?? "" }));
+  const list = Array.isArray(docs) ? (docs as readonly WikiCandidate[]) : null;
+  const ix = docs as WikiIndex<WikiCandidate>;
+  const resolve = (t: string) => (list ? resolveWiki(t, list) : ix.resolve(t));
+  const task = (n: number) => (list ? resolveTask(n, list) : ix.task(n));
+  return refs.map((r) =>
+    r.wiki !== undefined
+      ? { ...r, id: resolve(r.wiki)?.id ?? "" }
+      : r.task !== undefined
+        ? { ...r, id: task(r.task)?.id ?? "" }
+        : r,
+  );
 }
 
 /**

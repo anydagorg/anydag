@@ -15,7 +15,7 @@ import type { Board } from "./types";
 import type { EventChange, NoteEvent } from "../note/event";
 import { UNTITLED } from "../note/format";
 import type { Project, ProjectChange } from "../note/project";
-import type { Task, TaskChange, TaskStatus } from "../note/task";
+import type { Task, TaskChange, TaskState } from "../note/task";
 import { blankTable } from "../table/write";
 
 /**
@@ -529,6 +529,11 @@ export interface BoardTree {
    */
   templates?: string | null;
   /**
+   * The folder a new task is made in: the vault's setting, else `Tasks` (#716). Absent before the
+   * first answer, and then `TASKS_FOLDER_DEFAULT` is what it is.
+   */
+  taskFolder?: string;
+  /**
    * When each file was made, by name — an instant in UTC, the store's record beside the id and never a
    * line in the file. The day the calendar puts a note on.
    */
@@ -602,7 +607,9 @@ export const everyFile = (tree: KindLists): { name: string; kind: FileKind }[] =
  * a `changed` under a minute on is the same.
  */
 const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
-  a?.status === b?.status &&
+  a?.state === b?.state &&
+  a?.number === b?.number &&
+  a?.who === b?.who &&
   a?.priority === b?.priority &&
   a?.due === b?.due &&
   a?.start === b?.start &&
@@ -629,6 +636,7 @@ function treeOf(d: Partial<BoardTree>, fresh: boolean): BoardTree {
     events: d.events ?? {},
     tags: d.tags ?? {},
     templates: d.templates ?? null,
+    ...(typeof d.taskFolder === "string" ? { taskFolder: d.taskFolder } : {}),
     created: d.created ?? {},
     ids: d.ids ?? {},
     quizzes: d.quizzes ?? [],
@@ -985,11 +993,11 @@ export const blankNoteText = (title: string = UNTITLED): string => `---\ntitle: 
 
 /**
  * What a task made from the sidebar or the Tasks page starts as: a note, titled *Untitled*
- * like any other, with a status — which is the whole of what makes it a task. A column's own `+`
- * starts it in that column.
+ * like any other, that says `kind: task` and has a state (#716). The server gives it the vault's next
+ * number in the same write that makes it. A column's own `+` starts it in that column.
  */
-export const blankTaskText = (status: TaskStatus = "todo", title: string = UNTITLED): string =>
-  `---\ntitle: ${titleScalar(title)}\nstatus: ${status}\n---\n`;
+export const blankTaskText = (state: TaskState = "todo", title: string = UNTITLED): string =>
+  `---\ntitle: ${titleScalar(title)}\nkind: task\nstate: ${state}\n---\n`;
 
 /**
  * What an event made from the sidebar or the calendar starts as: a note titled as asked —
@@ -1080,14 +1088,24 @@ export const retitleFile = (name: string, title: string, kind: FileKind = "board
   nameFrom("retitle", { name, title, kind, follow });
 
 /**
- * Change a note's status or due date, make it a task, or make it a plain note again: the
- * `status:` and `due:` lines of its frontmatter and nothing else, through `POST /__board/task`. A
- * key left out stays as it is and `null` takes it out. Resolves to the task the note is now — `null`
- * for a plain note — or `undefined` when the write was refused.
+ * Change a task's state, priority, dates or who, make a note a task (`kind: "task"`, given the
+ * vault's next number), or make it a plain note again (`kind: null`, the kind line alone): those
+ * lines of its frontmatter and nothing else, through `POST /__board/task`. A key left out stays as it
+ * is and `null` takes it out. Resolves to the task the note is now — `null` for a plain note — or
+ * `undefined` when the write was refused.
  */
 export const setTask = async (name: string, change: TaskChange): Promise<Task | null | undefined> => {
   const done = await boardCall<{ task?: Task | null }>("task", { name, ...change });
   return done.ok ? (done.data.task ?? null) : undefined;
+};
+
+/**
+ * The vault's next task number, for a page that makes a task in the text it holds (the task's own
+ * page): the server counts it, so it is never one another writer has. `undefined` when refused.
+ */
+export const mintTaskNumber = async (): Promise<number | undefined> => {
+  const done = await boardCall<{ number?: number }>("task/number", {});
+  return done.ok && typeof done.data.number === "number" ? done.data.number : undefined;
 };
 
 /**

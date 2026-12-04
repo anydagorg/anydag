@@ -2,11 +2,11 @@ import { Calendar, CalendarDays, ChevronDown, Folder, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import type { Spot } from "@/calendar/menu";
-import { PRIORITY_LABEL, STATUS_LABEL, overdue, type Task, type TaskChange, type TaskFacts } from "@/note/task";
+import { numberText, PRIORITY_LABEL, STATE_LABEL, overdue, type Task, type TaskChange, type TaskFacts } from "@/note/task";
 import { LinkedFrom } from "@/refs/Backlinks";
 
 import { ProjectChip, ProjectGlyph } from "./ProjectBar";
-import { dueText, PriorityMark, TaskGlyph } from "./TaskGlyph";
+import { dueText, PriorityMark, TaskGlyph, WhoMark } from "./TaskGlyph";
 import { dueRows, priorityRows, projectRows, showDatePicker, statusRows, type ProjectChoice } from "./taskMenus";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
 import { changedWords, dueDistance } from "./taskModel";
@@ -45,7 +45,7 @@ function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
   const rows = (field: Field): MenuRow[] => {
     switch (field) {
       case "status":
-        return statusRows(task.status, (status) => status !== task.status && onChange({ status }));
+        return statusRows(task.state, (state) => state !== task.state && onChange({ state }));
       case "priority":
         return priorityRows(task.priority ?? null, (priority) => priority !== (task.priority ?? null) && onChange({ priority }));
       case "project":
@@ -111,19 +111,27 @@ export function TaskPanel(props: TaskProps) {
     </button>
   );
   return (
-    <aside className="dag-taskpanel" data-dag-taskbar={task.status} aria-label="Properties">
+    <aside className="dag-taskpanel" data-dag-taskbar={task.state} aria-label="Properties">
       <h2 className="dag-taskpanel__head">Properties</h2>
       <div className="dag-taskpanel__grid">
+        {task.number ? (
+          <>
+            <span className="dag-taskpanel__label">Number</span>
+            <span className="dag-taskpanel__value" data-dag-taskbar-number={task.number}>
+              {numberText(task.number)}
+            </span>
+          </>
+        ) : null}
         <span className="dag-taskpanel__label">Status</span>
         <span className="dag-taskpanel__value">
           {pick(
             "status",
-            task.status,
+            task.state,
             <>
-              <TaskGlyph status={task.status} />
-              {STATUS_LABEL[task.status]}
+              <TaskGlyph state={task.state} />
+              {STATE_LABEL[task.state]}
             </>,
-            `Status: ${STATUS_LABEL[task.status]}`,
+            `Status: ${STATE_LABEL[task.state]}`,
           )}
         </span>
         <span className="dag-taskpanel__label">Priority</span>
@@ -151,6 +159,14 @@ export function TaskPanel(props: TaskProps) {
             `Project: ${chosen ? chosen.title : "none"}`,
           )}
         </span>
+        {task.who ? (
+          <>
+            <span className="dag-taskpanel__label">Who</span>
+            <span className="dag-taskpanel__value" data-dag-taskbar-who={task.who}>
+              {task.who}
+            </span>
+          </>
+        ) : null}
         <span className="dag-taskpanel__label">Starts</span>
         <span className="dag-taskpanel__value dag-facts__value">
           <DateField
@@ -176,7 +192,7 @@ export function TaskPanel(props: TaskProps) {
           {task.due ? (
             <>
               <span className="dag-taskpanel__distance" data-late={late ? "" : undefined} data-dag-taskbar-distance="">
-                {dueDistance(task.due, task.status)}
+                {dueDistance(task.due, task.state)}
               </span>
               <button
                 type="button"
@@ -260,17 +276,18 @@ export function TaskPropsLine(props: TaskProps) {
     </button>
   );
   return (
-    <div className="dag-taskline-pills dag-tasks-pills" data-dag-taskbar={task.status}>
+    <div className="dag-taskline-pills dag-tasks-pills" data-dag-taskbar={task.state}>
+      {task.number ? <span data-dag-taskbar-number={task.number}>{numberText(task.number)}</span> : null}
       {pill(
         "status",
-        task.status,
+        task.state,
         true,
         <>
-          <TaskGlyph status={task.status} />
-          <span>{STATUS_LABEL[task.status]}</span>
+          <TaskGlyph state={task.state} />
+          <span>{STATE_LABEL[task.state]}</span>
           <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
         </>,
-        `Status: ${STATUS_LABEL[task.status]}`,
+        `Status: ${STATE_LABEL[task.state]}`,
       )}
       {pill(
         "priority",
@@ -311,13 +328,14 @@ export function TaskPropsLine(props: TaskProps) {
         <>
           <Calendar size={14} strokeWidth={2} aria-hidden="true" />
           <span>{task.due ? dueText(task.due) : "Due date"}</span>
-          {task.due && dueDistance(task.due, task.status) ? (
-            <span className="dag-taskpanel__distance">{dueDistance(task.due, task.status)}</span>
+          {task.due && dueDistance(task.due, task.state) ? (
+            <span className="dag-taskpanel__distance">{dueDistance(task.due, task.state)}</span>
           ) : null}
         </>,
         `Due date: ${task.due ?? "none"}`,
         { "data-late": late ? "" : undefined },
       )}
+      <WhoMark who={task.who} hook="data-dag-taskbar-who" />
       {pickers}
       {element}
     </div>

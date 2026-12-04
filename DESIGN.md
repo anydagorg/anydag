@@ -374,6 +374,14 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
   promoted thing (`dag-icon--accent`), and `dangerText` in a danger control.
 - **An icon-only control is an `IconButton`**, so it has a name and a tooltip. A control that has to
   be understood at first sight gets words (a `Button` with an icon before them).
+- **A task's state is one mark of seven** (`TaskGlyph`, #716), the same everywhere a task is drawn —
+  a row, a card, an embed, the sidebar, the calendar, a menu: a dashed circle with a dot for Inbox, a
+  dashed one for Backlog, an empty one for Todo, a half-filled one for In progress, one with a dot
+  for In review, a ticked one for Done and a crossed one for Cancelled. The shape says the state and the
+  colour only sorts them: `slate` for the waiting three and Cancelled, `warningText` for the two
+  under way, `successText` for Done. Never a colour alone, and never a word in its place where a row
+  has room only for the mark: the state's name is its tooltip and its label. The mark is the task's
+  checkbox; a finished task's row is struck through.
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 

@@ -34,7 +34,7 @@ import { whenWords } from "@/calendar/model";
 import type { NoteEvent } from "@/note/event";
 import { splitNote } from "@/note/format";
 import { PROJECT_LABEL, type Project } from "@/note/project";
-import { PRIORITY_LABEL, STATUS_LABEL, type Task, type TaskStatus } from "@/note/task";
+import { PRIORITY_LABEL, STATE_LABEL, type Task, type TaskState } from "@/note/task";
 import { CalloutAside } from "@/render/Callout";
 import { CodePre, MathCode } from "@/render/CodeBlock";
 import { fail } from "@/telemetry/client";
@@ -53,9 +53,9 @@ import { usePractice } from "@/ui/quiz/practice";
 import { withVault } from "@/vault/current";
 
 import { parseDagUrl, isRefUrl } from "./extract";
-import { RefLink, WikiLink } from "./RefLink";
+import { RefLink, TaskNumberLink, WikiLink } from "./RefLink";
 import { follow } from "./follow";
-import { parseWikiUrl, resolveWiki, wikiLabel, wikilinksIn } from "./wikilinks";
+import { parseTaskUrl, parseWikiUrl, resolveTask, resolveWiki, wikiLabel, wikilinksIn } from "./wikilinks";
 import { hrefFor, titleOf, useIndex, useSeek } from "./useIndex";
 
 /** Whether the image being drawn is a paragraph of its own — the only place a block may go. */
@@ -74,7 +74,7 @@ function RefCard({ id, fallback }: { id: string; fallback: string }) {
   return (
     <a className="dag-embed dag-embed--card" href={hrefFor(id)} data-dag-embed={id}>
       {doc?.task ? (
-        <TaskGlyph status={doc.task.status} />
+        <TaskGlyph state={doc.task.state} />
       ) : doc?.kind === "file" ? (
         <FileIcon name={doc.name} size={14} strokeWidth={2} />
       ) : (
@@ -168,7 +168,7 @@ function TaskCard({
   href: string;
   live: boolean;
 }) {
-  const [shown, onStatus] = useLiveTask(name, task);
+  const [shown, onState] = useLiveTask(name, task);
   /* The lock is a hook rather than part of `live`, which is read once: a card on a board is
      inside a memoised item, and a hook is what reaches it when the lock is switched. */
   const live = may && !useLocked();
@@ -177,16 +177,16 @@ function TaskCard({
       className="dag-embed dag-embed--task"
       data-dag-embed={id}
       data-dag-embed-kind="task"
-      data-dag-embed-task={shown.status}
+      data-dag-embed-task={shown.state}
       data-dag-embed-ready=""
     >
-      <StatusButton status={shown.status} onStatus={live ? (next) => void onStatus(next) : undefined} size={16} />
+      <StatusButton state={shown.state} onState={live ? (next) => void onState(next) : undefined} size={16} />
       <div className="dag-embed__task">
         <a className="dag-embed__title" href={href}>
           {title}
         </a>
         <span className="dag-embed__task-meta">
-          {STATUS_LABEL[shown.status]}
+          {STATE_LABEL[shown.state]}
           {shown.priority ? <span data-dag-embed-priority={shown.priority}> · {PRIORITY_LABEL[shown.priority]}</span> : null}
           {shown.due ? (
             <>
@@ -201,23 +201,23 @@ function TaskCard({
 }
 
 /**
- * A task's status as a card shows it: the new one at once when its button is pressed, then what the
+ * A task's state as a card shows it: the new one at once when its button is pressed, then what the
  * server wrote, and whatever the index says when it says something new — another writer, or this
  * card's own write arriving. `undefined` in, `undefined` out, for a card that is not a task's.
  */
-function useLiveTask<T extends Task | undefined>(name: string, task: T): [T, (next: TaskStatus) => void] {
+function useLiveTask<T extends Task | undefined>(name: string, task: T): [T, (next: TaskState) => void] {
   const [shown, setShown] = useState<T>(task);
-  useEffect(() => setShown(task), [task?.status, task?.due]);
-  const onStatus = (next: TaskStatus) => {
+  useEffect(() => setShown(task), [task?.state, task?.due]);
+  const onState = (next: TaskState) => {
     const was = shown;
     if (!was) return;
-    setShown({ ...was, status: next });
-    void setTask(name, { status: next }).then((got) => {
+    setShown({ ...was, state: next });
+    void setTask(name, { state: next }).then((got) => {
       if (got === undefined) setShown(was);
       else if (got) setShown(got as T);
     });
   };
-  return [shown, onStatus];
+  return [shown, onState];
 }
 
 /**
@@ -260,7 +260,7 @@ function PlacedCard({
   href: string;
   live: boolean;
 }) {
-  const [shown, onStatus] = useLiveTask(name, task);
+  const [shown, onState] = useLiveTask(name, task);
   /* TaskCard's rule: the lock is heard through a hook, past the memo of the item this card is in. */
   const live = may && !useLocked();
   const what = project ? "project" : shown ? "task" : event ? "event" : kind;
@@ -272,14 +272,14 @@ function PlacedCard({
       data-dag-embed={id}
       data-dag-embed-kind={what}
       data-dag-embed-placed=""
-      data-dag-embed-task={shown?.status}
+      data-dag-embed-task={shown?.state}
       data-dag-embed-ready=""
     >
       <span className="dag-embed__mark">
         {project ? (
           <ProjectGlyph project={project} size={16} />
         ) : shown ? (
-          <StatusButton status={shown.status} onStatus={live ? onStatus : undefined} size={16} />
+          <StatusButton state={shown.state} onState={live ? onState : undefined} size={16} />
         ) : event ? (
           <CalendarClock size={16} strokeWidth={2} aria-hidden="true" />
         ) : (
@@ -295,7 +295,7 @@ function PlacedCard({
             `Project · ${PROJECT_LABEL[project.status]}`
           ) : shown ? (
             <>
-              {STATUS_LABEL[shown.status]}
+              {STATE_LABEL[shown.state]}
               {shown.priority ? <span data-dag-embed-priority={shown.priority}> · {PRIORITY_LABEL[shown.priority]}</span> : null}
               {shown.due ? (
                 <>
@@ -744,6 +744,8 @@ function makeRefComponents(depth: number, boards: boolean, placed: boolean): Com
             {children}
           </WikiLink>
         );
+      const task = !hit && href ? parseTaskUrl(href) : null;
+      if (task !== null) return <TaskNumberLink number={task}>{children}</TaskNumberLink>;
       if (!hit)
         return (
           <a href={href} {...rest}>
@@ -772,7 +774,35 @@ function makeRefComponents(depth: number, boards: boolean, placed: boolean): Com
 export function RefChip({ href, title }: { href: string; title: string }) {
   const wiki = parseWikiUrl(href);
   if (wiki) return <WikiChip target={wiki.target} part={wiki.part} raw={title} />;
+  const task = parseTaskUrl(href);
+  if (task !== null) return <TaskChip number={task} raw={title} />;
   return <DagChip href={href} title={title} />;
+}
+
+/**
+ * A `#31` in the editor (#716): the words as written, and a click that opens the task carrying the
+ * number. A number no task carries is text, as `TaskNumberLink` draws it.
+ */
+function TaskChip({ number, raw }: { number: number; raw: string }) {
+  const index = useIndex();
+  const doc = resolveTask(number, index.docs);
+  if (!doc) return <span data-dag-task-ref={number}>{raw}</span>;
+  const to = hrefFor(doc.id);
+  return (
+    <a
+      className="dag-ref dag-ref--task"
+      href={to}
+      data-dag-ref={doc.id}
+      data-dag-task-ref={number}
+      title={`${raw} ${titleOf(doc)}`}
+      onClick={(e) => {
+        e.preventDefault();
+        follow(to);
+      }}
+    >
+      {raw}
+    </a>
+  );
 }
 
 /** A `[[wikilink]]` in the editor: the words it was written with, and a click that follows it by name. */

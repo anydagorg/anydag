@@ -1,5 +1,5 @@
 import { collation } from "@/locale";
-import { PRIORITIES, today, type Priority, type Task, type TaskStatus } from "@/note/task";
+import { finished, PRIORITIES, STATE_LABEL, today, type Priority, type Task, type TaskState } from "@/note/task";
 
 /**
  * How the Tasks page's list is ordered, grouped and narrowed (#311), with no drawing in it: the
@@ -198,7 +198,7 @@ function plusDays(iso: string, days: number): string {
 /** Which due-date group a task is in. A done task is never overdue: its passed date is *Earlier*. */
 export function dueBucket(task: Task, now: string = today()): DueBucket {
   if (!task.due) return "none";
-  if (task.due < now) return task.status === "done" ? "earlier" : "overdue";
+  if (task.due < now) return finished(task.state) ? "earlier" : "overdue";
   if (task.due === now) return "today";
   return task.due <= plusDays(now, 7) ? "week" : "later";
 }
@@ -212,13 +212,12 @@ export interface RowGroup<R extends ViewRow> {
   rows: R[];
 }
 
-/** The status groups' reading order: what is being worked on first. */
-const STATUS_ORDER: readonly TaskStatus[] = ["in-progress", "todo", "done"];
-const STATUS_WORDS: Readonly<Record<TaskStatus, string>> = { todo: "To do", "in-progress": "In progress", done: "Done" };
+/** The state groups' reading order: what is being worked on first, what is finished last (#716). */
+const STATE_ORDER: readonly TaskState[] = ["in-progress", "in-review", "todo", "inbox", "backlog", "done", "cancelled"];
 const PRIORITY_WORDS: Readonly<Record<Priority, string>> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low" };
 
 /**
- * The rows under their headings, each group in the order given. A status is always given its three
+ * The rows under their headings, each group in the order given. A state is always given its seven
  * groups and a priority its five, empty or not, so a `+` can make the first task of one; the due
  * dates and the projects show only the groups something is in. `none` is one group with no heading.
  */
@@ -241,8 +240,8 @@ export function groupRows<R extends ViewRow>(
     case "none":
       return [{ key: "all", label: "Tasks", by: "none", rows: sorted }];
     case "status": {
-      const by = of((r) => r.task.status);
-      return STATUS_ORDER.map((s) => ({ key: s, label: STATUS_WORDS[s], by: "status", rows: by.get(s) ?? [] }));
+      const by = of((r) => r.task.state);
+      return STATE_ORDER.map((s) => ({ key: s, label: STATE_LABEL[s], by: "status", rows: by.get(s) ?? [] }));
     }
     case "priority": {
       const by = of((r) => r.task.priority ?? "none");
@@ -275,7 +274,7 @@ export function groupRows<R extends ViewRow>(
 
 /** What the Filter button narrows the list by: in each field, the values any of which a row must have. */
 export interface TaskFilters {
-  status: TaskStatus[];
+  status: TaskState[];
   /** `none` is a task with no priority. */
   priority: (Priority | "none")[];
   /** A project's note's name, or `""` for the tasks in no project. */
@@ -299,7 +298,7 @@ export const NO_FILTERS: TaskFilters = { status: [], priority: [], project: [], 
 function valueIn(field: FilterField, r: ViewRow, now: string = today()): string {
   switch (field) {
     case "status":
-      return r.task.status;
+      return r.task.state;
     case "priority":
       return r.task.priority ?? "none";
     case "project":

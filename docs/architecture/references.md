@@ -88,6 +88,14 @@ Fifteen things are load-bearing:
   `/__board/index` on 5,000 notes with thirty links each ran for over four minutes and held the
   server's only thread. `test/wikilinks.test.ts` holds the lookup to the three passes on vaults made
   to collide.
+- **`#31` is a reference by a task's number** (#716). `taskRefsIn` reads `#` and one to nine digits
+  standing on their own — not after a letter, a digit, `_`, `&`, `#`, `/` or `\\`, not before a letter,
+  a digit or `_` — outside code, a link's text and a wikilink (`[[Plan#31]]` is a heading). The remark
+  plugin makes it a link to `task:31` (`data-dag-task-ref`), the editor a `ref` written back as typed,
+  and the index resolves it through the same `WikiIndex` (`task(number)`, the shortest name of two
+  tasks that both carry it), so the task's *Linked from* lists the note and a backlink counts it. One
+  that names no task is drawn as the text it is, never as a broken chip. The spec's rule:
+  [`spec/references.md`](../../spec/references.md), *Task numbers*.
 - **One document's references are `GET /__board/refs?name=&kind=`**: its references out, each with
   the document it names (`target`, or `null`), and its backlinks with their type. It is the index read
   for one name, so a client asking about one document is not sent every document's (4.6 KB where
