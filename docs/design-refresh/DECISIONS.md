@@ -1502,7 +1502,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 | Depth | Subject | State |
 |---|---|---|
 | C1 | Brief and audit | **Agreed** 4 December 2026 |
-| C2 | What is on it: the event, a task's dates, notes, projects | **Open**, presented 4 December 2026 |
+| C2 | What is on it: the event, a task's dates, notes, projects | **Agreed** 4 December 2026 |
 | C3 | The ranges and layouts | |
 | C4 | The screens in grey | |
 | C5 | Interaction | |
@@ -1574,6 +1574,84 @@ skipped or thinned.
 
 ### C2: what is on the calendar
 
-**Open.** Presented 4 December 2026 as [`calendar/02-model/MODEL.md`](calendar/02-model/MODEL.md)
-and [`calendar/02-model/model.html`](calendar/02-model/model.html). Four things are asked: an event
-that repeats, reminders, what notes do on the calendar, and what keeping an outside event makes.
+**Agreed 4 December 2026.** Presented as [`calendar/02-model/MODEL.md`](calendar/02-model/MODEL.md)
+and [`calendar/02-model/model.html`](calendar/02-model/model.html). The maintainer took the
+recommendation in all four decisions.
+
+#### C2.0 Settled with no fork
+
+- **A day holds marks, events, then tasks.** Its marks first: a deadline, a project's milestone or
+  target, an event that lasts all day. Then its events in the order of their times. Then the tasks
+  picked for it. A finished task stays on the day it was finished.
+- **An event is its own kind**: `kind: event`, with `start:` and `end:` as today. A date is all
+  day; a time is a time and carries its offset. An event that spans days is one mark across them.
+- **A place is a line.** `where:` holds an address or a link, and a link opens.
+- **A task is here three ways** (T3): on its day; beside the days when it has a week and no day; as
+  a mark on its due date, which says *Overdue* once passed. It is never given an hour.
+- **A project is its marks.** Each milestone and the target date are marks on their days, saying
+  the project's name. Moving a mark changes the date in the project's file.
+- **An outside calendar is a name and an address** (C1.2). The address is a secret, kept in the
+  app's home on this machine, never in the vault and never synced. It is read when the calendar
+  opens and on asking. Offline, the last copy is drawn and says when it was read. A calendar file
+  dropped on the page is read the same way, once.
+- **An outside event is not a file.** It says which calendar it is from, is told from the vault's
+  own by its shape, cannot be moved or renamed, and is not counted in what the week has done.
+- **Left out**: guests and invitations, a colour for each event, busy and free, an hour on a task,
+  repeating tasks, and writing to an outside calendar, each for the reason in `MODEL.md`.
+
+#### C2.1 An event repeats by a line, in a few words
+
+**Decided.** `repeat:` says daily, weekdays, weekly, every 2 weeks, monthly or yearly, and `until:`
+when it stops. One file is the series. Moving one occurrence asks *this one* or *all*: this one
+becomes a file of its own, and the series skips that date (`skip:`). An outside calendar's repeats
+are read whatever their rule.
+
+**Why.** It answers finding 7 with a file a person can read and write by hand.
+
+**Rejected.** *No repeats* (as today): a weekly review is a file a week. *The calendar standard's
+rules* (`rrule:`): it says anything, and nobody reads or writes it by hand, so the page would need
+a builder.
+
+**Accepted cost.** It cannot say *the third Thursday*, and every move of a repeating event asks a
+question.
+
+#### C2.2 A reminder is on an event, while the app is open
+
+**Decided.** `remind: 30m` on an event. The desktop app shows the system's notification; in a
+browser the page asks for permission once. Nothing else in the app notifies. This closes what T2.0
+left open for the whole app.
+
+**Why.** Enough for a call in half an hour, with one line and no service running behind the app.
+
+**Rejected.** *None* (as today): an event typed only here is easy to miss. *Events, deadlines and
+the morning*: three more things that can interrupt, and a morning line is unwelcome on a day off.
+
+**Accepted cost.** It is silent when the app is closed, and Settings has to say so plainly.
+
+#### C2.3 Notes are a count on the day
+
+**Decided.** A day says how many notes were made on it, and the count opens their list. No note is
+a row among the plans.
+
+**Why.** It answers finding 3 and keeps the memory: what was written on a day is still one click
+from that day.
+
+**Rejected.** *Plans only*: the answer to *what did I write last Tuesday* moves elsewhere. *A note
+for each day* (the daily note of Obsidian and Craft): a new habit and a folder of dated files;
+nothing here prevents it later.
+
+**Accepted cost.** One more small thing on every day that has notes.
+
+#### C2.4 A kept outside event is a note tied to it
+
+**Decided.** *Keep in the vault* makes a `kind: event` file that names the calendar (`from:`) and
+carries the outside event's own id (`uid:`). One row is drawn, not two. When the outside event
+moves, the row shows the new time and offers to update the file; when it is gone, the file stays
+and says so. Where that calendar is not added, the file is a plain event at the time it holds.
+
+**Why.** Notes on a meeting survive the meeting moving, and a refresh never writes to the vault.
+
+**Rejected.** *A copy that goes its own way*: when the meeting moves outside, the copy is wrong and
+nothing says so. *Not kept*: the meeting and what was said in it are never one thing.
+
+**Accepted cost.** The file can be a step behind the outside calendar until the person says yes.

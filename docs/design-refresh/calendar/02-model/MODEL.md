@@ -93,6 +93,13 @@ written on it.
 | **B. A note tied to the outside event** (recommended) | The file says which calendar it is from (`from:`) and carries the outside event's id (`uid:`). One row is drawn, not two. When the outside event moves, the row shows the new time and offers to update the file; when it is gone, the file stays and says so | Notes on a meeting survive the meeting moving | The file is never rewritten by a refresh, so it can be a step behind until the person says yes |
 | C. Not kept | An outside event is only looked at | Nothing to keep in step | The meeting and what was said in it are never one thing |
 
+## What was agreed
+
+On 4 December 2026 the maintainer took the recommendation in each: **a repeat is a line, in a few
+words** (C2.1); **a reminder is on an event, while the app is open** (C2.2); **notes are a count
+on the day** (C2.3); **a kept outside event is a note tied to it** (C2.4). The entries are in
+[`../../DECISIONS.md`](../../DECISIONS.md).
+
 ## Left out, and why
 
 | Left out | Why |
