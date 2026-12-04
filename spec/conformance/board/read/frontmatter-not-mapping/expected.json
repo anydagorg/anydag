@@ -1,5 +1,5 @@
 {
-  "about": "Oddity: a board takes any `---` pair at the start as its frontmatter, mapping or not; a note would read this as body (#643).",
+  "about": "A `---` pair at the start that holds no mapping is not a frontmatter, by the rule every kind shares: the board starts there, and the pair is loose prose (#643).",
   "title": null,
   "pages": [
     {
@@ -16,9 +16,9 @@
       "id": "md-1",
       "type": "md",
       "prose": true,
-      "line": 5,
+      "line": 1,
       "attrs": [],
-      "body": "body",
+      "body": "---\nhello world\n---\n\nbody",
       "page": "page-1",
       "note": false,
       "hidden": false

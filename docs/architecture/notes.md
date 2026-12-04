@@ -28,7 +28,8 @@ line. A body that opens with a rule, a sentence, and another rule is all body: d
 linked as such. Every reader and writer of a note's frontmatter asks `frontBlock` — `splitNote`, the
 task, project, event, tag, title and id readers and their writers, `fillTemplate`, the index and a
 rename's relink — so a writer never puts a `status:` line into text the page draws as the body; it
-grows a frontmatter above the rule instead.
+grows a frontmatter above the rule instead. A board, a quiz and a table find theirs the same way
+(#643): the format has one frontmatter rule.
 
 Nine things are load-bearing:
 

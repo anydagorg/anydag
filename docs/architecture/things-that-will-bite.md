@@ -1114,7 +1114,9 @@
   writer (`withTask`, `withTags`, `withTitle`) would have put its line into the person's text (#397).
   `frontBlock` in `src/note/front.ts` is the one test — a YAML mapping, blank, or a broken block that
   opens with a `key:` line — and every note-side reader and writer asks it; a new one must not grow
-  its own pattern.
+  its own pattern. Boards (`locateItems`), quizzes and tables (`leadingFront`) ask it too since #643: each
+  had its own pattern that took any leading pair, and a quiz's and a table's did not look behind a
+  byte-order mark (#460).
 - **A template's `{{…}}` is not YAML, and `yaml` says so on every parse.** `due: {{date}}` is a flow map
   inside a flow map: it parses, and warns ("Keys with collection values will be stringified") through
   `process.emitWarning` — to the server's stderr each time a template's stat moved, and to the page's

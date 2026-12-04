@@ -195,13 +195,14 @@ describe("repairFrontmatter", () => {
     expect(parseBoard("b", r.text).pages.map((p) => p.name)).toEqual(["One"]);
   });
 
-  it("removes the whole block when nothing in it can be read", () => {
+  it("finds no settings block in a pair that opens with no key, which the board reads as text (#643)", () => {
+    /* A `---` pair whose YAML cannot be read is a frontmatter only when its first line is a `key:`
+       line, the note's rule every kind now shares. This one is two rules and text between, so there
+       is no `EB_FRONTMATTER` and nothing to repair. */
     const text = `---\n: : :\n  - [\n---\n\n${body}`;
+    expect(parseBoard("b", text).errors.map((e) => e.code)).not.toContain(CODES.EB_FRONTMATTER);
     const r = repairFrontmatter(text);
-    if (!r.ok) throw new Error(r.error);
-    expect(r.text).toBe(body);
-    expect(r.dropped.length).toBeGreaterThan(0);
-    expect(parseBoard("b", r.text).errors).toEqual([]);
+    expect(r.ok).toBe(false);
   });
 
   it("removes the whole block when what is left still does not read as one", () => {

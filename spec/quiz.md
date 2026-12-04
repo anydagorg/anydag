@@ -37,11 +37,11 @@ Ten questions on the transport layer.
 
 ### The file
 
-- **Frontmatter.** When the file starts with a `---` line, the frontmatter runs to the next `---` line
-  (`^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)`, the shortest match). It is taken **whatever it
-  holds**, with no mapping check (*Oddity*, #643). It is not looked for behind a byte-order mark,
-  so a quiz that starts with U+FEFF has no frontmatter, and its `---` lines are description text
-  (*Oddity*, #460). Cases: `frontmatter-not-mapping`, `bom`.
+- **Frontmatter.** The frontmatter is found by the rule every kind shares ([`note.md`](note.md),
+  *Frontmatter*): behind a byte-order mark if there is one (#460), and only when the `---` pair holds
+  a mapping, nothing, or broken YAML that opens with a `key:` line (#643). A pair that holds
+  anything else is description text. The model's `frontmatter` is the whole block without the
+  mark. Cases: `frontmatter-not-mapping`, `bom`.
 - **Shuffle.** The quiz is `shuffle` when the frontmatter has a line `shuffle: true` (or `yes`
   or `on`, optionally quoted, in any case). The line is read as text, not as YAML. Its other keys
   (`title`, `id`, …) are those of [`note.md`](note.md).

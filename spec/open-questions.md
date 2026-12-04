@@ -18,13 +18,13 @@ same commit.
 | [#648](https://github.com/mouhcineToumi/anydag/issues/648) | board | A frontmatter op changes only the lines of the keys it sets. It wrote the whole block back, losing comments, quoting and list style. | `board/write/meta-set`, `board/write/meta-replace`, `board/write/meta-crlf` |
 | [#651](https://github.com/mouhcineToumi/anydag/issues/651) | board, table | A line break in an attribute string is written `\n`. It was written raw, which broke the fence line in two and turned the item into prose. | `board/write/set-attrs-newline` |
 | [#650](https://github.com/mouhcineToumi/anydag/issues/650) | all | A YAML comment after a document's `id:` is not part of the id. It made the id foreign. | `vault/ids.json` |
+| [#643](https://github.com/mouhcineToumi/anydag/issues/643) | board, quiz, table | Every kind finds its frontmatter by the note's rule: a `---` pair that holds a mapping, nothing, or broken YAML opening with a `key:` line, closed by a `---` that ends its line. Boards, quizzes and tables took any leading pair. | `board/read/frontmatter-not-mapping`, `board/read/frontmatter-trailing-text`, `quiz/read/frontmatter-not-mapping` |
+| [#460](https://github.com/mouhcineToumi/anydag/issues/460) | quiz, table | A quiz's and a table's frontmatter is found behind a byte-order mark. The mark hid it, and the block was read as description. | `quiz/read/bom`, `table/read/bom` |
 
 ## Oddities
 
 | Issue | Kind | What the spec records | Cases |
 |---|---|---|---|
-| [#460](https://github.com/mouhcineToumi/anydag/issues/460) | quiz, table | A byte-order mark hides the frontmatter: the `---` pair behind it is read as description text. (Boards and notes look behind it.) | `quiz/read/bom`, `table/read/bom` |
-| [#643](https://github.com/mouhcineToumi/anydag/issues/643) | board, quiz, table | Any leading `---` pair is the frontmatter, whatever it holds, where a note asks whether it is YAML. On a board, the closing `---` may have text after it on its line. | `board/read/frontmatter-not-mapping`, `board/read/frontmatter-trailing-text`, `quiz/read/frontmatter-not-mapping` |
 | [#649](https://github.com/mouhcineToumi/anydag/issues/649) | quiz | A question added to a CRLF quiz is written LF, and the line before it loses its CR. | `quiz/write/crlf-add` |
 
 ## Open questions for v0.2
@@ -38,9 +38,9 @@ implementation would have to copy them by accident.
 2. **What a column counts.** Columns count UTF-16 code units, which is what JavaScript strings count.
    A Rust or Go reader counts bytes or code points natively. Should v0.2 count Unicode code points
    (or grapheme clusters) and say so?
-3. **One frontmatter rule.** Notes find their frontmatter one way (behind a mark, only when YAML
-   reads a mapping), and boards, quizzes and tables another (#643, #460). The vault reads every
-   kind's `id:` by the note rule. v0.2 should have one rule.
+3. **One frontmatter rule.** *Settled in v0.2:* every kind finds its frontmatter by the note's rule,
+   behind a mark and only when YAML reads a mapping (or a blank or broken block), so a `---` pair
+   means the same in every file (#643, #460).
 4. **One line-ending rule for new lines.** A board writes a new block in the file's *majority* line
    ending. A table writes a new line CRLF if the file has *any* CRLF. A quiz always writes LF (#649).
    A note's frontmatter writers use the block's own. Which rule should all of them follow?

@@ -37,11 +37,12 @@ also out of scope.
 - **Line breaks.** A line ends at LF (`\n`). A CR (`\r`) directly before an LF belongs to the line
   break, not to the line. A CR on its own is an ordinary character. A file may use LF, CRLF, or a
   mix.
-- **Byte-order mark.** A file may start with U+FEFF. Boards and notes ignore it when reading and keep
-  it when writing. Quizzes and tables do not yet look past it (*Oddity*, #460).
+- **Byte-order mark.** A file may start with U+FEFF. Every kind ignores it when reading (#460), and
+  boards and notes keep it when writing.
 - **Frontmatter** is YAML read with the **YAML 1.2 core schema**: `yes`, `on` and `2026-10-03` are
-  strings. Each kind's document says how its frontmatter block is found, because the kinds do not
-  yet agree (*Oddity*, #643).
+  strings. Every kind finds its frontmatter block by one rule, the note's ([`note.md`](note.md),
+  *Frontmatter*): a leading `---` pair, behind a mark if there is one, whose inner text is a
+  mapping, blank, or broken YAML that opens with a `key:` line (#643).
 - **Reader and writer.** A *reader* turns a file into the result model. A *writer* takes a file and an
   edit and returns the new file. Each document has a **Reading** part and a **Writing** part. The
   writer rules exist so that two writers, such as a person in the app and an agent writing the file,
