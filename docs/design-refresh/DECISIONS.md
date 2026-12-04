@@ -595,7 +595,7 @@ operated; and nothing in `site/` changes until the depths are agreed.
 |---|---|---|
 | L1 | Brief and audit | **Agreed** 4 December 2026 |
 | L2 | The story | **Agreed** 4 December 2026 |
-| L3 | The first screen | **Open** |
+| L3 | The first screen | **Agreed** 4 December 2026 |
 | L4 | The sections in grey | not started |
 | L5 | Colour, type, pictures and motion | not started |
 
@@ -716,13 +716,51 @@ half the size bring back the thumbnails of finding 2.
 
 ### L3: the first screen
 
-**Open.** Presented on 4 December 2026 as
+**Agreed 4 December 2026.** Presented as
 [`landing/03-first-screen/FIRST-SCREEN.md`](landing/03-first-screen/FIRST-SCREEN.md) and
-[`landing/03-first-screen/first-screen.html`](landing/03-first-screen/first-screen.html). Three
-decisions are asked, each with the recommendation first:
+[`landing/03-first-screen/first-screen.html`](landing/03-first-screen/first-screen.html).
 
-1. **The picture that leads**: the app open on a board; the app open on the Graph; or the Graph
-   alone, edge to edge.
-2. **The sentence**: *Everything you learn and make, in one folder.*; *Notes, diagrams, quizzes and
-   tasks. One app.*; or today's *Your notes. Your files. Your AI.*
-3. **The arrangement**: stacked, or split.
+#### L3.0 What is settled with no fork
+
+- **Four things, in this order**: the sentence that says what it is; one sentence under it; the
+  download, a button for each system; the picture. All four are on the first screen at 1280 × 800.
+- **No label above the headline.** One plain line of small print under the buttons carries what
+  the tracked capitals said.
+- **On a phone, nothing is detected.** The button says *Download for your computer* and opens the
+  release page.
+
+#### L3.1 The app leads, open on a board
+
+**Decided.** The first picture is the app's window on a board that holds a mind map, a note and a
+study plan, with the vault's files beside it.
+
+**Why.** The first picture has to say what the thing is, and a board is the one page that shows
+three kinds of content at once. At 1440 × 900, 432 px of the app show, against 95 today.
+
+**Rejected.** *The app open on the Graph*: the most striking picture, but it says one fifth of the
+loop, it is the picture Obsidian already owns, and *Connect* would lose its own. *The Graph alone,
+edge to edge*: memorable, and nothing on the screen says it is a workspace.
+
+**Accepted cost.** The Graph waits for the second scroll, where it is the widest picture on the page.
+
+#### L3.2 The headline says what it holds
+
+**Decided.** *Everything you learn and make, in one folder.* Under it: *AnyDag is a free desktop app
+for notes, diagrams, quizzes, tables and tasks. They are plain files on your computer, with no
+account.*
+
+**Why.** It says what the thing is for and where it lives, which carries the one line of ownership
+the first screen owes (L2.1).
+
+**Rejected.** *Notes, diagrams, quizzes and tasks. One app.*: literal, and it reads like a feature
+line. Today's *Your notes. Your files. Your AI.*: a stance that does not say what the thing is.
+
+#### L3.3 The first screen is stacked
+
+**Decided.** The words are centred above; the app runs across the full container and is cut by the
+fold.
+
+**Why.** The whole width of the window shows at the app's real size, so its text can be read.
+
+**Rejected.** *Split*, words left and the app right: the app gets the screen's height and loses half
+its width.
