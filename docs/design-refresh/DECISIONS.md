@@ -1504,7 +1504,7 @@ rules hold: grey until the last depth, real content, no app code until the depth
 | C1 | Brief and audit | **Agreed** 4 December 2026 |
 | C2 | What is on it: the event, a task's dates, notes, projects | **Agreed** 4 December 2026 |
 | C3 | The ranges and layouts | **Agreed** 4 December 2026 |
-| C4 | The screens in grey | **Open**, presented 4 December 2026 |
+| C4 | The screens in grey | **Agreed** 4 December 2026 |
 | C5 | Interaction | |
 | C6 | Colour, and the split into issues | |
 
@@ -1724,7 +1724,74 @@ count.
 
 ### C4: the screens in grey
 
-**Open.** Presented 4 December 2026 as [`calendar/04-screens/SCREENS.md`](calendar/04-screens/SCREENS.md)
-and [`calendar/04-screens/screens.html`](calendar/04-screens/screens.html). Three things are asked:
-how the days already past are drawn, which hours are drawn, and what is shown of what is coming
-past Sunday.
+**Agreed 4 December 2026.** Presented as [`calendar/04-screens/SCREENS.md`](calendar/04-screens/SCREENS.md)
+and [`calendar/04-screens/screens.html`](calendar/04-screens/screens.html). The maintainer took the
+recommendation in all three decisions.
+
+#### C4.0 The screens, as drawn
+
+**Decided.** A week as a list and in hours, a day in hours and as a list, a month, the narrow
+week, an event's page and Display are the agreed ranges and layouts inside the agreed shell, as
+drawn. In particular:
+
+- **A row in a column** leads with its time or its state mark, and the name wraps under it. A
+  hairline parts a day's events from its tasks; the notes' count is the day's last line.
+- **Told by shape**: a mark is outlined, an event from another calendar is dashed and quiet, a
+  task carries its state mark, and *Overdue* is the only heavy word.
+- **The header** is the range with two arrows and Today, how the week is going (T5.4), then Day,
+  Week and Month, Display and New event. On a phone the range is a menu and the plan's side is a
+  sheet.
+- **Today is a filled disc** on its number, in every range; the line of now is on today only.
+- **In hours**, a strip above holds each day's marks and tasks. Two events that overlap are drawn
+  one over the other, the later one set in, so both names stay readable. In a day, the side adds
+  what was picked for the day, and an event shows its place when it has the room.
+- **A day as a list** is the reading column: the time, the name, and one fact at the right.
+- **In a month**, an event that spans days is one band across them. On a phone a dot is an event
+  and a square is a mark; under the grid sits the chosen day, then its week in one line.
+- **Narrow**, the week's days run down the page and open at today, with the earlier days above.
+- **An event's page** is its title, one line of quiet words that are each a control (when, where,
+  how it repeats, its reminder), then its text. More holds *Turn into* (T3). An event from another
+  calendar is a card where it was pressed, with *Keep in the vault* (C2.4).
+- **Display** holds the layout of each range, what is shown, and each outside calendar by its
+  name and when it was last read.
+
+#### C4.1 The days already past stay, and go quiet
+
+**Decided.** An event that is over loses its weight, as a finished task does. A past day keeps
+its column and its width.
+
+**Why.** The week still shows what it held, and the eye lands on what is left.
+
+**Rejected.** *They stay as they were* (as it ships): the eye has to find today before it reads
+anything. *They fold*: names fit on one line, but a day changes place and width through the week,
+and dropping a thing back on Tuesday means unfolding it.
+
+**Accepted cost.** Late in the week, most of the columns hold little that is still to come.
+
+#### C4.2 The hours drawn are the hours the range needs
+
+**Decided.** In Hours the grid runs from the first event in the range to the last, never less
+than 09:00 to 18:00, fitted to the window. It does not scroll and has no setting.
+
+**Why.** It answers finding 1: nothing drawn is empty for the sake of the clock, and nothing is
+below the window.
+
+**Rejected.** *All twenty-four* (as it ships): most of it is empty, and an evening event is out of
+sight until it is scrolled to. *A working day, the rest folded*: an evening is never a block, and
+an event cannot be pulled past the fold.
+
+**Accepted cost.** An hour is not the same height every week, and one late dinner makes every
+hour shorter.
+
+#### C4.3 What is coming is next week, at the foot of the side
+
+**Decided.** The plan's side ends with what next week already holds: its count of tasks and its
+marks. It opens next week. This settles the *list of what is coming* that C1 named for C3.
+
+**Why.** A few lines, where the plan is read, answer what Friday afternoon asks.
+
+**Rejected.** *Nothing more*: next Wednesday's milestone is a press away, not in view. *A fourth
+range, Coming* (Things' Upcoming): a fourth entry in the switch, and on a phone it is nearly the
+week.
+
+**Accepted cost.** It says what is fixed next week, not the whole week.

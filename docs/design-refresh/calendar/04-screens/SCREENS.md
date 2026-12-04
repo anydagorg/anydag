@@ -72,5 +72,12 @@ what is coming* for C3, and C3 did not draw one; it is settled here.
 | **B. Next week, at the foot of the side** (recommended) | The side ends with what next week already holds: its count of tasks and its marks. It opens next week | A few lines, where the plan is read | It says what is fixed, not the whole week |
 | C. A fourth range, Coming | A list of the days from today on, as Things' Upcoming | A full answer | A fourth entry in the switch, and on a phone it is nearly the week |
 
+## What was agreed
+
+On 4 December 2026 the maintainer agreed the screens as drawn (C4.0) and took the recommendation
+in each decision: **the days already past stay, and go quiet** (C4.1); **the hours drawn are the
+hours the range needs** (C4.2); **what is coming is next week, at the foot of the side** (C4.3).
+The entries are in [`../../DECISIONS.md`](../../DECISIONS.md).
+
 The comparisons with Things, Linear and Notion Calendar are from memory, not re-read for this
 depth.
