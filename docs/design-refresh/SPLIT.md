@@ -71,6 +71,16 @@ that land first.
 | #683 | **Colour on the new structure.** The accent means act; where you are is grey and weight; the map from each surface to its role in `DESIGN.md`. | 7.0, 7.1 | M | #664, #666, #667, #674 |
 | #684 | **Paper's accent, the scrim's role, the tooltip's layer.** The three open decisions in `DESIGN.md`, closed. | 7.2, 7.3 | S | |
 
+### After depth 8
+
+**Proposed on 4 December 2026, not filed.**
+
+| # | Issue | Builds | Size | Needs |
+|---|---|---|---|---|
+| to file | **Neutral becomes monochrome and gains Neutral Dark.** Neutral's colours move to the agreed values with ink as its accent; `themes/neutral-dark/` is added and Settings lists it; the two are measured into `DESIGN.md`'s contrast tables; `PRODUCT.md` and the README say four themes. Neutral keeps the system's typeface. | 8.0, 8.1, 8.2 | M | #684 |
+
+The landing page has its own split, also proposed: [`landing/SPLIT.md`](landing/SPLIT.md).
+
 ## Order
 
 #663 first: everything reads its sizes. Then #664, #665, #666 and #667 can run side by side, and #673
