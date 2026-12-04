@@ -1,5 +1,5 @@
 {
-  "about": "Malformed attribute lists: `#` with no id, an unterminated string, a key with no value, a character that starts nothing. Each is reported with its column in the attribute text (#642).",
+  "about": "Malformed attribute lists: `#` with no id, an unterminated string, a key with no value, a character that starts nothing. Each is reported at its column on the opener's line (#642).",
   "title": null,
   "pages": [
     {
@@ -96,25 +96,25 @@
   "diagnostics": [
     {
       "line": 1,
-      "col": 1,
+      "col": 9,
       "code": "EB_EXPECTED_ID",
       "severity": "error"
     },
     {
       "line": 5,
-      "col": 14,
+      "col": 22,
       "code": "EB_UNTERMINATED_STRING",
       "severity": "error"
     },
     {
       "line": 9,
-      "col": 5,
+      "col": 13,
       "code": "EB_EXPECTED_VALUE",
       "severity": "error"
     },
     {
       "line": 13,
-      "col": 3,
+      "col": 11,
       "code": "EB_UNEXPECTED",
       "severity": "error"
     }

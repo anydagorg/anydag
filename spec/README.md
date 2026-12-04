@@ -1,13 +1,14 @@
-# The AnyDag file formats, v0.1
+# The AnyDag file formats, v0.2 (draft)
 
 An AnyDag vault is a folder of plain files. This spec says what those files mean, so a tool,
 an agent or a second implementation can read and write a vault without reading AnyDag's code. It
 comes with a conformance suite that any implementation can run.
 
-**v0.1 describes what AnyDag's parsers accept and write today.** It describes the code as it is.
-Where the code does something inconsistent or surprising, the spec records what it does, marks it
-**Oddity**, and links the issue that may change it. A change to any rule here is a change to the
-format, and it gets a new version of this spec.
+**The spec describes what AnyDag's parsers accept and write.** v0.1 described the code as it was,
+oddities included. v0.2, still a draft, fixes those oddities one at a time. Where the code still
+does something inconsistent or surprising, the spec records what it does, marks it **Oddity**, and
+links the issue that will change it. A change to any rule here is a change to the format, and it
+gets a new version of this spec.
 
 ## The documents
 
@@ -62,10 +63,11 @@ without a test failing.
 
 ## Versioning
 
-This is **v0.1**. A file does not say which version it was written for (see
+This is **v0.2, a draft**: v0.1 with its oddities being fixed. Every change since v0.1 is listed
+in [`open-questions.md`](open-questions.md), *Changed in v0.2*, and the draft becomes v0.2 when the
+last one lands. A file does not say which version it was written for (see
 [`open-questions.md`](open-questions.md)). Within a major version, a change that makes a file read
-differently is a new minor version, and its fixtures change in the same commit. The oddities linked
-from these pages are the first such changes on the table.
+or write differently is a new minor version, and its fixtures change in the same commit.
 
 ## Licence
 

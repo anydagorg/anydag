@@ -1,4 +1,4 @@
-# References, v0.1
+# References, v0.2 (draft)
 
 A document points at another in one of two ways:
 
@@ -35,7 +35,7 @@ removed) or the image's alt text. The words in the brackets are a fallback for a
 cannot find the target. An app draws the target's current title. Case: `dag`.
 
 A `part` names a place inside the target: an item id on a board, a heading or a `^name` block anchor
-in a note. v0.1 carries it as text and does not say how it resolves.
+in a note. The format carries it as text and does not say how it resolves.
 
 ### Wikilinks
 
@@ -77,6 +77,6 @@ lesser name by UTF-16 code unit, then the one listed first. Cases:
   mints one and writes it into the target's frontmatter in the same write ([`vault.md`](vault.md),
   *Writing*).
 - **A rename changes no `dag:` reference.** An app that renames a document may rewrite the wikilinks
-  that named it by its old name. Which wikilinks it rewrites is the app's choice and outside v0.1.
+  that named it by its old name. Which wikilinks it rewrites is the app's choice and outside the format.
 - An embed alone on its line draws the target. Anywhere else, an app may draw it as a one-line card.
   How a target is drawn is outside this spec.

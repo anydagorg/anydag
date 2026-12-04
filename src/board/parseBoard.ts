@@ -99,8 +99,8 @@ export function parseBoard(name: string, text: string): Board {
       continue;
     }
 
-    /* The column is where in the info string the attribute parser stopped; keeping it is what lets a
-       reader put the caret on the character rather than the line. */
+    /* The column is where on the opener's line the attribute parser stopped (#642); keeping it is
+       what lets a reader put the caret on the character rather than the line. */
     for (const e of loc.attrErrors) errors.push({ line, col: e.col, code: e.code, message: e.message, severity: "error" });
 
     if (loc.duplicateOf)

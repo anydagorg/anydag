@@ -1,4 +1,4 @@
-# Tables (`.table.md`), v0.1
+# Tables (`.table.md`), v0.2 (draft)
 
 A table is Markdown: an optional frontmatter, an optional description, then one **tab** per `##`
 heading, each with one GFM table under it (its **grid**). The header cells declare typed columns,
@@ -97,7 +97,7 @@ Case: `types`.
 `column op value`, with `op` one of `!= !~ >= <= = ~ > <` (longest first) and the value trimmed. A
 part of the wrong shape, or one that names no column of the tab, is `WT_BAD_SORT` / `WT_BAD_FILTER`
 on the heading and is left out. The text is kept as written (`sortText`, `filterText`). How the app
-applies a sort or a filter is outside v0.1. Case: `sort-filter-bad`.
+applies a sort or a filter is outside the format. Case: `sort-filter-bad`.
 
 ### Diagnostics
 

@@ -1,4 +1,4 @@
-# The conformance suite, v0.1
+# The conformance suite, v0.2 (draft)
 
 Input files and the answers a reader or a writer must give for them. There is no code here, so any
 implementation in any language can run the suite. AnyDag's own runner is

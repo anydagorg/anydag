@@ -1,4 +1,4 @@
-# The vault, v0.1
+# The vault, v0.2 (draft)
 
 A **vault** is a folder. Its documents are the files in it, at any depth, whose path names one of
 the kinds below. Nothing about a document lives outside its file except an attachment's record
@@ -76,7 +76,7 @@ An attachment is the file itself. It has no frontmatter, so its id and title liv
 | `.anydag/vault.json` | `{"id": "<id>"}`, the vault's own id, same shape as a document id. Its presence makes the folder a vault. |
 | `.anydag/files/<id>.json` | one attachment record each (above) |
 
-The rest is app state and outside v0.1: `trash/` (deleted documents, kept thirty days),
+The rest is app state and outside the format: `trash/` (deleted documents, kept thirty days),
 `components/` (saved components, which are boards), `settings.json`, `tags.json`. A reader may
 ignore all of it. It is hidden from the listing by the dot rule above.
 
@@ -95,7 +95,7 @@ ignore all of it. It is hidden from the listing by the dot rule above.
   fixing the same duplicate write the same bytes: take the SHA-256 of `<id>\0<lower-cased path>`,
   map its first ten bytes through `byte & 31` onto the alphabet above, and if that id is taken, hash
   again with `\0<n>` appended for n = 1, 2, … *Which* file is "known first" depends on the app's
-  index, so it is informative in v0.1.
+  index, so it is informative.
 - **Names a writer may create.** The rules of every platform apply on all of them. A name (any
   segment of it) is refused when it is empty, absolute, holds an empty segment, `.` or `..`, holds
   one of `: * ? " < > | \` or a control character, is a Windows device name (`con`, `prn`, `aux`,

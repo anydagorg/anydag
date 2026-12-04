@@ -36,6 +36,7 @@ export interface Located {
   /** The fence, with offsets rebased onto the full text. `null` for prose. */
   fence: RawFence | null;
   attrs: Attrs;
+  /** The attribute list's errors, each `col` a 1-based column of the opener's line. */
   attrErrors: AttrError[];
   /** LF whatever the file's line endings: the fence's body, or the trimmed prose. */
   body: string;
@@ -61,6 +62,17 @@ export interface Location {
 }
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n?/;
+
+/**
+ * A fence's attributes, and their errors at columns of the opener's line: the parser counts from the
+ * first character inside the braces, and the fence knows where that is (#642).
+ */
+function fenceAttrs(f: RawFence): { attrs: Attrs; attrErrors: AttrError[] } {
+  const attrErrors: AttrError[] = [];
+  const attrs = parseAttrs(f.attrText, attrErrors);
+  for (const e of attrErrors) e.col += f.attrCol;
+  return { attrs, attrErrors };
+}
 
 export function locateItems(text: string, isType: (t: string) => boolean): Location {
   /* A BOM is not `---`, so the frontmatter is matched past it — and `String.trim` takes U+FEFF for
@@ -147,8 +159,7 @@ export function locateItems(text: string, isType: (t: string) => boolean): Locat
       continue;
     }
 
-    const attrErrors: AttrError[] = [];
-    const attrs = parseAttrs(f.attrText, attrErrors);
+    const { attrs, attrErrors } = fenceAttrs(f);
     const written = str(attrs, "id");
     let id = written;
     let duplicateOf: string | undefined;

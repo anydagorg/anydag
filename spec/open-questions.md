@@ -1,16 +1,22 @@
-# Oddities and open questions, v0.1
+# Changes, oddities and open questions, v0.2 (draft)
 
-v0.1 describes the code as it is. This page lists every place where that description records
-something inconsistent or surprising (**oddities**, each with an issue), and the questions the
-format has not answered yet (**open questions**, for v0.2). Fixing an oddity changes what a file
-means, so each fix is a new version of this spec, and its fixtures change in the same commit.
+The spec describes the code as it is. This page lists what has changed since v0.1, every place
+where the description still records something inconsistent or surprising (**oddities**, each with
+an issue), and the questions the format has not answered yet (**open questions**). Fixing an oddity
+changes what a file means, so each fix is a change to this spec, and its fixtures change in the
+same commit.
+
+## Changed in v0.2
+
+| Issue | Kind | What changed | Cases |
+|---|---|---|---|
+| [#642](https://github.com/mouhcineToumi/anydag/issues/642) | board | An attribute-list error's `col` is the 1-based column on the opener's line. It was the 0-based offset into the text between the braces. | `board/read/attr-errors` |
 
 ## Oddities
 
-| Issue | Kind | What v0.1 records | Cases |
+| Issue | Kind | What the spec records | Cases |
 |---|---|---|---|
 | [#460](https://github.com/mouhcineToumi/anydag/issues/460) | quiz, table | A byte-order mark hides the frontmatter: the `---` pair behind it is read as description text. (Boards and notes look behind it.) | `quiz/read/bom`, `table/read/bom` |
-| [#642](https://github.com/mouhcineToumi/anydag/issues/642) | board | An attribute-list error's `col` is a 0-based offset into the text between the braces, not the line's 1-based column. | `board/read/attr-errors` |
 | [#643](https://github.com/mouhcineToumi/anydag/issues/643) | board, quiz, table | Any leading `---` pair is the frontmatter, whatever it holds, where a note asks whether it is YAML. On a board, the closing `---` may have text after it on its line. | `board/read/frontmatter-not-mapping`, `board/read/frontmatter-trailing-text`, `quiz/read/frontmatter-not-mapping` |
 | [#644](https://github.com/mouhcineToumi/anydag/issues/644) | board | A fence never closed runs to the end of the file with no diagnostic. | `board/read/unclosed-fence` |
 | [#645](https://github.com/mouhcineToumi/anydag/issues/645) | board | Setting the body of an unclosed fence drops the file's final line break. | `board/write/unclosed-set-body` |
@@ -54,7 +60,7 @@ implementation would have to copy them by accident.
     file, so inserting a fence above it changes its id. The stamp pins ids on write. Should the format
     require a written id on every item a link names?
 11. **What a `#part` names.** A `dag:` reference or a wikilink may name a board item, a note heading
-    or a `^name` block. v0.1 carries the part as text. v0.2 could say how it resolves, and what a
+    or a `^name` block. The format carries the part as text. It could say how it resolves, and what a
     reader reports when it names nothing.
 12. **Where the grammars' own contract lives.** The fourteen grammars in [`docs/dsl/`](../docs/dsl/common.md)
     are documented but have no conformance suite. Should they get one, so that a second

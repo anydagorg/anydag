@@ -1,4 +1,4 @@
-# Notes (`.md`, `.note.md`), v0.1
+# Notes (`.md`, `.note.md`), v0.2 (draft)
 
 A note is a Markdown file. It may start with a YAML frontmatter, and everything after that is the
 **body**: GitHub-flavoured Markdown (CommonMark plus GFM tables, task lists, strikethrough and
