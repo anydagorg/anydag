@@ -1,0 +1,511 @@
+<title>AnyDag Information Architecture</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; each direction is a window drawn at three quarters of 1440 px; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); }
+::selection { background: var(--fill-3); color: var(--fg); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 21px/1.3 var(--sans); margin: 64px 0 6px; text-wrap: balance; }
+h3 { font: 600 16px/1.4 var(--sans); margin: 36px 0 4px; }
+h4 { font: 600 13px/1.4 var(--sans); margin: 0 0 3px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.meta { color: var(--soft); font-size: 13px; }
+.soft { color: var(--soft); }
+code, .mono { font-family: var(--mono); font-size: 0.9em; }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.box p:last-child, .note p:last-child { margin-bottom: 0; }
+.note { font-size: 14px; min-width: 0; }
+.note p { margin-bottom: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+th:first-child, td:first-child { white-space: nowrap; }
+.scroll { overflow-x: auto; }
+.cap { font-size: 13px; color: var(--soft); margin: 6px 0 14px; }
+.rec { display: inline-block; font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px; }
+.ask { border: 1.5px solid var(--strong); border-radius: 10px; padding: 18px; background: var(--surface); }
+.ask ol { margin: 0; padding-left: 20px; } .ask li { margin-bottom: 6px; }
+
+/* The kinds map */
+.kinds { display: grid; grid-template-columns: minmax(0, 5fr) 28px minmax(0, 8fr); gap: 0 8px; align-items: stretch; min-width: 640px; }
+.kinds .to { display: grid; place-items: center; color: var(--soft); font-size: 13px; }
+.col { border: 1px solid var(--line); border-radius: 10px; background: var(--fill-1); padding: 8px; font-size: 13px; }
+.col .lr { display: flex; justify-content: space-between; gap: 12px; padding: 3px 8px; }
+.col .lr span { color: var(--soft); text-align: right; }
+.col hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+.kind { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.kind + .kind { margin-top: 8px; }
+.kind b { font-weight: 600; }
+.kind p { margin: 2px 0 0; color: var(--soft); max-width: none; }
+
+/* A window, at three quarters */
+.frame { display: grid; grid-template-columns: 216px minmax(0, 1fr); height: 520px; min-width: 780px; border: 1.5px solid var(--strong);
+  border-radius: 10px; overflow: hidden; background: var(--surface); font-size: 12px; line-height: 1.35; }
+.sb { background: var(--fill-1); border-right: 1px solid var(--line); padding: 10px 8px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.row { display: flex; align-items: center; gap: 7px; padding: 4px 7px; border-radius: 6px; white-space: nowrap; min-width: 0; }
+.row .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row.cur { background: var(--fill-2); font-weight: 600; }
+.row.q { color: var(--soft); }
+.row .n { color: var(--soft); font-variant-numeric: tabular-nums; }
+.row.in { padding-left: 25px; }
+.ic { flex: none; width: 11px; height: 11px; border: 1.5px solid var(--soft); border-radius: 3px; box-sizing: border-box; }
+.cv { flex: none; width: 5px; height: 5px; border-right: 1.5px solid var(--soft); border-bottom: 1.5px solid var(--soft); transform: rotate(-45deg); margin: 0 3px 0 1px; box-sizing: border-box; }
+.cv.d { transform: rotate(45deg); margin-bottom: 2px; }
+.head { font-weight: 600; }
+.sec { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 11px; color: var(--soft); padding: 12px 7px 3px; }
+.sec .g { flex: 1; }
+.field { display: flex; justify-content: space-between; align-items: center; gap: 8px; border: 1px solid var(--fill-3); background: var(--surface);
+  border-radius: 6px; padding: 5px 8px; color: var(--soft); margin: 6px 0 8px; white-space: nowrap; }
+.kbd { font: 600 10px var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--soft); white-space: nowrap; }
+.push { flex: 1; }
+.strip { display: flex; gap: 6px; padding: 6px 7px 0; border-top: 1px solid var(--line); margin-top: 4px; }
+.strip .ic { width: 16px; height: 16px; border-radius: 4px; }
+.pg { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; }
+.tabs { display: flex; align-items: flex-end; gap: 2px; padding: 6px 8px 0; background: var(--fill-1); border-bottom: 1px solid var(--line); }
+.tab { padding: 4px 11px 5px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; color: var(--soft); white-space: nowrap; }
+.tab.cur { background: var(--surface); border-color: var(--line); color: var(--fg); font-weight: 600; margin-bottom: -1px; }
+.win { margin-left: auto; align-self: center; display: flex; gap: 6px; align-items: center; padding-bottom: 5px; color: var(--soft); }
+.hd { display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.hd .g { flex: 1; }
+.body { padding: 22px 30px; overflow: hidden; min-width: 0; }
+.t { font: 600 19px/1.25 var(--sans); margin: 0 0 2px; }
+.h { font-weight: 600; font-size: 11px; color: var(--soft); margin: 16px 0 2px; }
+.li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.li .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li .w { color: var(--soft); white-space: nowrap; }
+.li .ic { align-self: center; }
+.li.over .g, .li.over .w { font-weight: 600; color: var(--fg); }
+.btn { border: 1px solid var(--fill-3); border-radius: 6px; padding: 3px 9px; white-space: nowrap; background: var(--surface); }
+.btn.p { background: var(--strong); color: var(--on-strong); border-color: var(--strong); font-weight: 600; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; }
+.cols { display: grid; grid-template-columns: minmax(0, 13fr) minmax(0, 10fr); gap: 30px; }
+.prose { max-width: 520px; }
+.prose p { margin: 0 0 8px; max-width: none; }
+
+/* A popover, and a small window */
+.pop { border: 1.5px solid var(--strong); border-radius: 10px; background: var(--surface); font-size: 12px; line-height: 1.35; overflow: hidden; }
+.pop + .pop { margin-top: 8px; }
+.pop .q { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
+.pop .q span:last-child { font-weight: 400; }
+.pop .s { padding: 8px 10px 2px; font-size: 11px; font-weight: 600; color: var(--soft); }
+.pop .r { display: flex; gap: 7px; align-items: flex-start; padding: 4px 10px; }
+.pop .r .ic { margin-top: 3px; }
+.pop .r.cur { background: var(--fill-2); font-weight: 600; }
+.pop .r small { display: block; color: var(--soft); font-size: 11px; font-weight: 400; }
+.pop .r .g { flex: 1; min-width: 0; }
+.pop .more { border-top: 1px solid var(--line); margin-top: 4px; padding: 7px 10px; display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.pop .foot { border-top: 1px solid var(--line); padding: 5px 10px; color: var(--soft); font-size: 11px; }
+.mini { display: grid; grid-template-columns: 26% minmax(0, 1fr); height: 150px; border: 1.5px solid var(--strong); border-radius: 8px; overflow: hidden;
+  background: var(--surface); font-size: 11px; line-height: 1.3; }
+.mini.with { grid-template-columns: 26% minmax(0, 1fr) 32%; }
+.mini > div { padding: 7px 8px; min-width: 0; }
+.mini .s1 { background: var(--fill-1); border-right: 1px solid var(--line); }
+.mini .s3 { background: var(--fill-1); border-left: 1px solid var(--line); }
+.mini b { display: block; font-weight: 600; }
+.mini .on { background: var(--fill-2); border-radius: 4px; padding: 1px 4px; font-weight: 600; margin: 2px -4px; }
+.mini span { color: var(--soft); display: block; }
+.own { font-size: 13px; }
+.own b { display: block; font-weight: 600; margin-top: 8px; }
+.own b:first-child { margin-top: 0; }
+.own span { color: var(--soft); }
+.own .out { border: 1px dashed var(--fill-3); border-radius: 6px; padding: 6px 8px; margin-top: 10px; }
+</style>
+
+<div class="wrap">
+  <p class="meta">AnyDag design refresh · issue #652 · depth 2 of 7 · 3 December 2026</p>
+  <h1>Information architecture</h1>
+  <p class="lede">What kinds of thing the app holds, which belong to the window and which to a file, and how a person moves between them. Greyscale, structure only. Where regions sit and how wide they are is depth 3.</p>
+  <p>Depth 1 agreed that neither audience leads, that the skeleton is restructured rather than tidied or rebuilt as panes, and that findings F1 to F9 are the problem list. This depth answers F3, F5 and F8, and half of F6. Every name, task and sentence in the drawings is from the audit's vault.</p>
+
+  <h2>Four kinds of thing</h2>
+  <p>Today the sidebar holds nine rows that look the same and do three different things. This sorting holds in every direction below, and is the part that answers F3.</p>
+  <div class="scroll">
+    <div class="kinds" role="img" aria-label="Today's sidebar rows sorted into four kinds: places, files, tools and housekeeping.">
+      <div class="col">
+        <div class="lr"><b>Today, one list</b><span>what it opens</span></div>
+        <hr>
+        <div class="lr">Search<span>a dialog</span></div>
+        <div class="lr">Tasks<span>a page</span></div>
+        <div class="lr">Calendar<span>a page</span></div>
+        <div class="lr">Graph<span>a page</span></div>
+        <div class="lr">Quizzes<span>a page</span></div>
+        <div class="lr">Assistant<span>a page, or a panel</span></div>
+        <hr>
+        <div class="lr">Files<span>the tree</span></div>
+        <hr>
+        <div class="lr">Trash<span>a page</span></div>
+        <div class="lr">Send feedback<span>a dialog</span></div>
+        <div class="lr">Settings<span>a dialog</span></div>
+        <hr>
+        <div class="lr">Home<span>the wordmark, unlabelled</span></div>
+      </div>
+      <div class="to">to</div>
+      <div>
+        <div class="kind"><b>Places</b>: Home, Tasks, Calendar, Quizzes, Graph
+          <p>A view over the whole vault. Not a file. Opens in a tab, as a file does, and has a name in the sidebar.</p></div>
+        <div class="kind"><b>Files</b>: notes, tasks, projects, events, boards, quizzes, tables, attachments, folders
+          <p>What is in the folder. The tree shows them where they live; a tab holds one open.</p></div>
+        <div class="kind"><b>Tools</b>: find and run, New, the Assistant
+          <p>They act on whatever is in front and are never somewhere you go. A tool is a control, not a row in a list of places.</p></div>
+        <div class="kind"><b>Housekeeping</b>: the vault switcher, Settings, Trash, Send feedback, the lock, sync
+          <p>The vault's and the app's own business. Behind the vault's menu and the sidebar's foot, out of the way of the two lists.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <h3>What belongs to the window, and what to a file</h3>
+  <p>One rule, which depth 3 turns into regions: the window's things sit on the shell's edges and never change when the file does; a file's things sit inside the page's frame and go with it into a tab or, later, a split.</p>
+  <div class="scroll"><table>
+    <tr><th>Belongs to</th><th>What</th><th>Today</th></tr>
+    <tr><td><b>The window</b></td><td>the vault, the places, find and run, the tabs, back and forward, the Assistant, Settings</td><td>the Assistant's button sits in the file's own cluster, beside Export</td></tr>
+    <tr><td><b>A file</b></td><td>its title and folder, its own pages (a board's pages, a table's tabs), its view options, its properties (status, due, tags, layout), its tools (dock, inspector, library), its backlinks, export, rename, lock</td><td>properties have four homes; a board's layout is in Settings</td></tr>
+    <tr><td><b>A place</b></td><td>its view options, its filters, its New</td><td>view options have four names</td></tr>
+  </table></div>
+
+  <h3>Five ways to move, one job each</h3>
+  <div class="scroll"><table>
+    <tr><th>Way</th><th>Its job</th><th>Changes at this depth</th></tr>
+    <tr><td><b>The sidebar</b></td><td>see what there is and where you are</td><td>places and files told apart; tools and housekeeping leave the list</td></tr>
+    <tr><td><b>Tabs</b></td><td>keep several things open</td><td>none: a tab holds a file or a place, as now</td></tr>
+    <tr><td><b>Find and run</b></td><td>get anywhere, or do anything, by typing</td><td>new: one chord that works everywhere, including while typing in a note</td></tr>
+    <tr><td><b>Links</b></td><td>follow a thought: wikilinks, backlinks, references, the Graph</td><td>backlinks become one of the file's properties, in one home</td></tr>
+    <tr><td><b>History</b></td><td>go back</td><td>none: one history for the window, as now</td></tr>
+  </table></div>
+
+  <h2>Decision 1: what the app is centred on</h2>
+  <p>The question depth 1 left open: does a person open AnyDag to a place in their folder, or to their day? Each direction is a whole answer: what the sidebar leads with, and what the first screen is. All three are drawn at three quarters of a 1440 px window.</p>
+
+  <h3>A. The folder</h3>
+  <p>The sidebar is the tree and nothing else. The places shrink to a strip of buttons at its foot, and the app opens on the last file.</p>
+  <div class="scroll">
+    <div class="frame" role="img" aria-label="Direction A. The sidebar is the file tree, with a strip of seven unlabelled buttons at its foot. The page shows the note Field notes.">
+      <div class="sb">
+        <div class="row head"><i class="ic"></i><span class="g">Studio</span><i class="cv d"></i></div>
+        <div class="field"><span>Find a file</span><span class="kbd">Ctrl K</span></div>
+        <div class="row"><i class="cv d"></i><span class="g">launch</span></div>
+        <div class="row in"><i class="ic"></i><span class="g">Beta closes</span></div>
+        <div class="row in"><i class="ic"></i><span class="g">Book the room</span></div>
+        <div class="row in"><i class="ic"></i><span class="g">Interview customers</span></div>
+        <div class="row in"><i class="ic"></i><span class="g">Launch</span></div>
+        <div class="row in"><i class="ic"></i><span class="g">Launch review</span></div>
+        <div class="row in"><i class="ic"></i><span class="g">Write the copy</span></div>
+        <div class="row"><i class="cv"></i><span class="g">reference</span><span class="n">15</span></div>
+        <div class="row"><i class="cv"></i><span class="g">Templates</span><span class="n">1</span></div>
+        <div class="row"><i class="ic"></i><span class="g">AnyDag — first light</span></div>
+        <div class="row cur"><i class="ic"></i><span class="g">Field notes</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Fix the export</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Launch plan</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Pipeline</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Postgres basics</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Renew the domain</span></div>
+        <div class="push"></div>
+        <div class="strip"><i class="ic"></i><i class="ic"></i><i class="ic"></i><i class="ic"></i><i class="ic"></i><i class="ic"></i><i class="ic"></i></div>
+      </div>
+      <div class="pg">
+        <div class="tabs"><div class="tab cur">Field notes</div><div class="tab">Launch plan</div></div>
+        <div class="hd"><span class="soft">Studio /</span><b>Field notes</b><span class="g"></span><span class="soft">Backlinks</span><span class="btn">More</span></div>
+        <div class="body"><div class="prose">
+          <div class="t">Field notes</div>
+          <p class="soft">launch · writing</p>
+          <p>Five customers interviewed this week. What they asked for, in order: an export that keeps the links, a dark theme, and Launch plan shared read-only.</p>
+          <p><b>What to do with it</b></p>
+          <p>Write the copy before the review.<br>Price it at p = 12 a seat, and check the sum against the plan.<br>Ask Interview customers for two more names.</p>
+          <p class="soft">The export came up in every interview.</p>
+          <p><b>Open questions</b></p>
+          <p>The export keeps wikilinks as relative links, which is what Obsidian reads.</p>
+        </div></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">The seven buttons at the foot are Tasks, Calendar, Graph, Quizzes, the Assistant, Trash and Settings, known by their marks.</p>
+  <div class="grid three">
+    <div class="note"><h4>Optimises for</h4><p>The tree gets the whole column, which a vault of thousands of files needs. Nothing stands between a person and their folder. It is the plainest statement of "the files are the product".</p></div>
+    <div class="note"><h4>Costs</h4><p>Tasks, the Calendar and Quizzes become marks a person has to learn. What is due and what to practise are never shown unless asked for. Home stays thin, so F6 is half answered.</p></div>
+    <div class="note"><h4>Who does this</h4><p>Obsidian (a ribbon of marks beside the file explorer, opening on the last workspace) and VS Code. Neither has a day to show; AnyDag does.</p></div>
+  </div>
+
+  <h3>B. The day</h3>
+  <p>The app opens on Today: what is overdue, what is due, what is on, what to practise. The sidebar leads with the day and its projects, and the files are a section below.</p>
+  <div class="scroll">
+    <div class="frame" role="img" aria-label="Direction B. The sidebar leads with Today, Upcoming, a Projects section, Practise and Graph, with Files collapsed below. The page is Today, listing overdue and due tasks and events.">
+      <div class="sb">
+        <div class="row head"><i class="ic"></i><span class="g">Studio</span><i class="cv d"></i></div>
+        <div class="field"><span>Find or run</span><span class="kbd">Ctrl K</span></div>
+        <div class="row cur"><i class="ic"></i><span class="g">Today</span><span class="n">2</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Upcoming</span><span class="n">4</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Practise</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Graph</span></div>
+        <div class="sec"><span class="g">Projects</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Launch</span><span class="n">2</span></div>
+        <div class="sec"><i class="cv"></i><span class="g">Files</span><span>28</span></div>
+        <div class="push"></div>
+        <div class="row q"><i class="ic"></i><span class="g">Assistant</span></div>
+        <div class="row q"><i class="ic"></i><span class="g">Trash</span></div>
+      </div>
+      <div class="pg">
+        <div class="tabs"><div class="tab cur">Today</div><div class="tab">Field notes</div></div>
+        <div class="hd"><b>Today</b><span class="soft">Thursday 3 December</span><span class="g"></span><span class="btn">Display</span><span class="btn p">New task</span></div>
+        <div class="body"><div class="cols">
+          <div>
+            <div class="h" style="margin-top:0">Overdue</div>
+            <div class="li over"><i class="ic"></i><span class="g">Fix the export</span><span class="w">Overdue, Tue 1 Dec · high</span></div>
+            <div class="h">Today</div>
+            <div class="li"><i class="ic"></i><span class="g">Interview customers</span><span class="w">in progress · Launch</span></div>
+            <div class="h">Next</div>
+            <div class="li"><i class="ic"></i><span class="g">Write the copy</span><span class="w">Fri 4 Dec · high · Launch</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Launch review</span><span class="w">Sat 5 Dec, 14:00 to 15:00</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Beta closes</span><span class="w">Mon 7 Dec</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Renew the domain</span><span class="w">Sat 12 Dec</span></div>
+          </div>
+          <div>
+            <div class="h" style="margin-top:0">Practise</div>
+            <div class="li"><i class="ic"></i><span class="g">Postgres basics</span><span class="w">2 questions</span></div>
+            <div class="h">Recent</div>
+            <div class="li"><i class="ic"></i><span class="g">Field notes</span><span class="w">note</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Launch plan</span><span class="w">board</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Pipeline</span><span class="w">table</span></div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">Overdue is told by its word, its weight and its place at the top, not by a colour.</p>
+  <div class="grid three">
+    <div class="note"><h4>Optimises for</h4><p>The returning learner: plan, do, revise. The app has a pulse, and the loop the product promises is on the first screen.</p></div>
+    <div class="note"><h4>Costs</h4><p>A vault with no tasks opens on an empty Today, and the dev vault is exactly that: fifteen boards and no task. The tree is pushed below the fold. Tasks become the product's face, which the positioning does not claim. It breaks depth 1's rule: the builder pays for what only the learner uses.</p></div>
+    <div class="note"><h4>Who does this</h4><p>Things (Today, Upcoming, then areas and projects), Linear (My issues) and Craft's daily note. All three are apps where the task or the day is the object. In AnyDag a task is one kind of file among eight.</p></div>
+  </div>
+
+  <h3>C. Home and files <span class="rec">Recommended</span></h3>
+  <p>Two lists that look like two lists: five named places above, the files below. The app opens where you left off. Home is a real page, and each of its sections is drawn only when the vault has something to put in it.</p>
+  <div class="scroll">
+    <div class="frame" role="img" aria-label="Direction C. The sidebar has five places, Home, Tasks, Calendar, Quizzes and Graph, then a Files heading over the tree. The page is Home, with Continue, Today and Practise sections and a row of ways to start.">
+      <div class="sb">
+        <div class="row head"><i class="ic"></i><span class="g">Studio</span><i class="cv d"></i></div>
+        <div class="field"><span>Find or run</span><span class="kbd">Ctrl K</span></div>
+        <div class="row cur"><i class="ic"></i><span class="g">Home</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Tasks</span><span class="n">4</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Calendar</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Quizzes</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Graph</span></div>
+        <div class="sec"><span class="g">Files</span><span>filter</span><span>new</span></div>
+        <div class="row"><i class="cv"></i><span class="g">launch</span><span class="n">6</span></div>
+        <div class="row"><i class="cv"></i><span class="g">reference</span><span class="n">15</span></div>
+        <div class="row"><i class="cv"></i><span class="g">Templates</span><span class="n">1</span></div>
+        <div class="row"><i class="ic"></i><span class="g">AnyDag — first light</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Field notes</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Fix the export</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Launch plan</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Pipeline</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Postgres basics</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Renew the domain</span></div>
+        <div class="push"></div>
+        <div class="row q"><i class="ic"></i><span class="g">Trash</span></div>
+      </div>
+      <div class="pg">
+        <div class="tabs"><div class="tab">Field notes</div><div class="tab">Launch plan</div><div class="tab cur">Home</div><div class="win"><span>Assistant</span><i class="ic"></i></div></div>
+        <div class="hd"><b>Home</b><span class="soft">Thursday 3 December</span><span class="g"></span></div>
+        <div class="body"><div class="cols">
+          <div>
+            <div class="h" style="margin-top:0">Continue</div>
+            <div class="li"><i class="ic"></i><span class="g">Field notes</span><span class="w">note</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Launch plan</span><span class="w">board · 2 pages</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Pipeline</span><span class="w">table</span></div>
+            <div class="li"><i class="ic"></i><span class="g">AnyDag — first light</span><span class="w">board</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Postgres basics</span><span class="w">quiz</span></div>
+            <div class="h">Start</div>
+            <div class="btns"><span class="btn">Note</span><span class="btn">Board</span><span class="btn">Task</span><span class="btn">Table</span><span class="btn">Quiz</span><span class="btn">From a template</span></div>
+          </div>
+          <div>
+            <div class="h" style="margin-top:0">Today</div>
+            <div class="li over"><i class="ic"></i><span class="g">Fix the export</span><span class="w">Overdue, Tue 1 Dec</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Interview customers</span><span class="w">due today</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Write the copy</span><span class="w">Fri 4 Dec</span></div>
+            <div class="li"><i class="ic"></i><span class="g">Launch review</span><span class="w">Sat 5 Dec, 14:00</span></div>
+            <div class="h">Practise</div>
+            <div class="li"><i class="ic"></i><span class="g">Postgres basics</span><span class="w">2 questions</span></div>
+          </div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">In a vault of boards and nothing else, Home is Continue and Start: Today and Practise are not drawn, and leave no hole. A person can also put a place away from the sidebar; find and run still reaches it.</p>
+  <div class="grid three">
+    <div class="note"><h4>Optimises for</h4><p>Both audiences, by depth 1's rule: the builder sees their files and what was open; the learner also sees the day. It answers F3 and F6 together, and keeps what works: the tree, the tabs, one toggle.</p></div>
+    <div class="note"><h4>Costs</h4><p>Home is the hardest page to design well: four sections, each good alone and good together. Because the app opens where you left off, Home is seen on a new tab more than at launch. Five place rows take about 150 px from the tree.</p></div>
+    <div class="note"><h4>Who does this</h4><p>Notion (Search, Home, Inbox, then the pages) and Linear (Inbox, My issues, then the teams): a short fixed list over a long owned one. Craft's Home is close to this page.</p></div>
+  </div>
+  <p class="cap">Considered and not drawn: sorting the sidebar by kind of object (Notes, Boards, Quizzes), as Capacities and Anytype do. It hides where a file lives, which is against "the file is the truth".</p>
+
+  <h2>Decision 2: finding and running</h2>
+  <p>Today there is no command palette, and search is <code>space O</code>, which cannot be pressed while typing in a note (F5). All three options below add a chord that works everywhere. They differ in how many doors there are. Each is shown answering the same three letters, <b>exp</b>.</p>
+  <div class="grid three">
+    <div>
+      <h4>Two doors</h4>
+      <div class="pop" role="img" aria-label="A quick-open popover listing one file, Fix the export, and two commands.">
+        <div class="q"><span>exp</span><span class="kbd">Ctrl K</span></div>
+        <div class="s">Files</div>
+        <div class="r cur"><i class="ic"></i><span class="g">Fix the export<small>task</small></span></div>
+        <div class="s">Commands</div>
+        <div class="r"><i class="ic"></i><span class="g">Export this board</span></div>
+        <div class="r"><i class="ic"></i><span class="g">Settings: Export</span></div>
+        <div class="foot">Names and commands only</div>
+      </div>
+      <div class="pop" role="img" aria-label="A separate search surface listing four passages that contain the letters exp.">
+        <div class="q"><span>exp</span><span class="kbd">Ctrl Shift F</span></div>
+        <div class="s">Field notes</div>
+        <div class="r"><span class="g">…an export that keeps the links, a dark theme…</span></div>
+        <div class="r"><span class="g">The export came up in every interview.</span></div>
+        <div class="r"><span class="g">The export keeps wikilinks as relative links…</span></div>
+        <div class="s">Launch plan · Risks</div>
+        <div class="r"><span class="g">The export is not done, and two interviews…</span></div>
+      </div>
+      <div class="note" style="margin-top:10px"><p><b>Optimises for</b> two pure lists and people who know which they want. <b>Costs</b> a choice before the first letter, and two chords to learn. Obsidian (quick switcher, command palette and search are three) and VS Code.</p></div>
+    </div>
+    <div>
+      <h4>One field</h4>
+      <div class="pop" role="img" aria-label="One popover listing a file, two commands and four text passages in one scrolling list.">
+        <div class="q"><span>exp</span><span class="kbd">Ctrl K</span></div>
+        <div class="s">Files</div>
+        <div class="r cur"><i class="ic"></i><span class="g">Fix the export<small>task</small></span></div>
+        <div class="s">Commands</div>
+        <div class="r"><i class="ic"></i><span class="g">Export this board</span></div>
+        <div class="r"><i class="ic"></i><span class="g">Settings: Export</span></div>
+        <div class="s">In the text</div>
+        <div class="r"><i class="ic"></i><span class="g">Field notes<small>…an export that keeps the links, a dark theme…</small></span></div>
+        <div class="r"><i class="ic"></i><span class="g">Field notes<small>The export came up in every interview.</small></span></div>
+        <div class="r"><i class="ic"></i><span class="g">Field notes<small>The export keeps wikilinks as relative links…</small></span></div>
+        <div class="r"><i class="ic"></i><span class="g">Launch plan · Risks<small>The export is not done, and two interviews…</small></span></div>
+        <div class="foot">Everything, in one list that scrolls</div>
+      </div>
+      <div class="note" style="margin-top:10px"><p><b>Optimises for</b> one thing to learn. <b>Costs</b> a popover is a poor place to read forty passages, and the list is gone the moment one is opened. Linear, Craft and Things' Quick Find.</p></div>
+    </div>
+    <div>
+      <h4>One field with a deep end <span class="rec">Recommended</span></h4>
+      <div class="pop" role="img" aria-label="One popover listing a file, two commands, the first two passages, and a last row that opens a full search page.">
+        <div class="q"><span>exp</span><span class="kbd">Ctrl K</span></div>
+        <div class="s">Files</div>
+        <div class="r cur"><i class="ic"></i><span class="g">Fix the export<small>task</small></span></div>
+        <div class="s">Commands</div>
+        <div class="r"><i class="ic"></i><span class="g">Export this board</span></div>
+        <div class="r"><i class="ic"></i><span class="g">Settings: Export</span></div>
+        <div class="s">In the text</div>
+        <div class="r"><i class="ic"></i><span class="g">Field notes<small>…an export that keeps the links, a dark theme…</small></span></div>
+        <div class="r"><i class="ic"></i><span class="g">Field notes<small>The export came up in every interview.</small></span></div>
+        <div class="more"><span>Search every file for "exp"</span><span class="soft">4 passages</span></div>
+      </div>
+      <div class="pop" role="img" aria-label="The search page that row opens: a tab holding every passage, grouped by file, with filters by kind.">
+        <div class="q"><span>Search: exp</span><span>a tab</span></div>
+        <div class="r"><span class="btn p">All 4</span><span class="btn">Notes 3</span><span class="btn">Boards 1</span></div>
+        <div class="s">Field notes · 3</div>
+        <div class="r"><span class="g">…an export that keeps the links, a dark theme…</span></div>
+        <div class="s">Launch plan · Risks · 1</div>
+        <div class="r"><span class="g">The export is not done, and two interviews…</span></div>
+      </div>
+      <div class="note" style="margin-top:10px"><p><b>Optimises for</b> one door, and a real page for a long search that stays open while its results are walked. <b>Costs</b> two surfaces to build, and Search becomes a sixth place (with no sidebar row: the field is its row). Notion and VS Code's search editor.</p></div>
+    </div>
+  </div>
+  <p class="cap">In every option <code>space O</code> keeps working on a board, and the field opens with the recent files before anything is typed. In a note, <kbd class="kbd">Ctrl K</kbd> with text selected stays "make a link", as in Notion; the exact chords are depth 6.</p>
+
+  <h2>Decision 3: who owns a setting</h2>
+  <p>Settings holds fifteen tabs for four owners, and one of the owners is a document (F8). The rule proposed: a <b>preference</b> is how the app behaves for this person on this computer; a <b>property</b> is a fact about a vault or a file. The question is how many doors that makes.</p>
+  <div class="grid three">
+    <div class="box own">
+      <h4>Today: one door, four owners</h4>
+      <b>You</b><span>Appearance, AI, Calendar, Quizzes</span>
+      <b>This computer</b><span>Providers</span>
+      <b>This vault</b><span>General, Files, Tags, Export, Sync, Agent access</span>
+      <b>This board</b><span>Layout</span>
+      <b>At the foot</b><span>Privacy, Keyboard shortcuts, About</span>
+    </div>
+    <div class="box own">
+      <h4>One door, documents out <span class="rec">Recommended</span></h4>
+      <b>You</b><span>Appearance, AI, Calendar, Quizzes, Keyboard shortcuts</span>
+      <b>This computer</b><span>Providers, Privacy, About</span>
+      <b>This vault</b><span>General, Files, Tags, Export, Sync, Agent access</span>
+      <div class="out"><b>Leaves Settings</b><span>A board's Layout joins the board's other properties, with the file. The board's shortcuts sheet becomes the one list, filtered to the board.</span></div>
+    </div>
+    <div class="box own">
+      <h4>A door for each owner</h4>
+      <b>Settings</b><span>You and This computer only: eight tabs</span>
+      <b>Vault settings</b><span>its own surface, opened from the vault's menu: six tabs</span>
+      <div class="out"><b>Leaves Settings</b><span>A board's Layout, as in the recommended option.</span></div>
+    </div>
+  </div>
+  <div class="grid two" style="margin-top:14px">
+    <div class="note"><p><b>One door, documents out</b> keeps the scope headings, which the audit found honest, and removes the one owner that is not the app's. "Vault settings" in the vault's menu opens the same door at <i>This vault</i>. Notion, Linear and Craft all do this: one Settings for the person and the workspace, and a page's properties on the page.</p></div>
+    <div class="note"><p><b>A door for each owner</b> never mixes scopes and makes Settings short. It costs a second surface, and a person looking for Sync has to know it is the vault's before they look. VS Code's user and workspace settings are the nearest model.</p></div>
+  </div>
+
+  <h2>Decision 4: the Assistant, a tool or a place</h2>
+  <p>Today it is both: a sidebar row opens it as a page, and a button in the file's header opens it as a panel. With AI turned off in Settings, none of it is drawn, in every option.</p>
+  <div class="grid three">
+    <div>
+      <h4>A tool beside the page <span class="rec">Recommended</span></h4>
+      <div class="mini with" role="img" aria-label="A window with the sidebar, the note Field notes, and the Assistant as a panel on the right.">
+        <div class="s1"><b>Places</b><b>Files</b><span class="on">Field notes</span></div>
+        <div><b>Field notes</b><span>the file stays in front</span></div>
+        <div class="s3"><b>Assistant</b><span>about Field notes</span><span>past chats inside</span></div>
+      </div>
+      <div class="note" style="margin-top:8px"><p>One Assistant, a panel beside whatever is open, from one fixed control on the window's edge and from find and run. It can grow to fill the page. No sidebar row. Notion AI, Craft, and an editor's chat panel.</p></div>
+    </div>
+    <div>
+      <h4>A place</h4>
+      <div class="mini" role="img" aria-label="A window with Assistant as the current sidebar row and the chat as the whole page.">
+        <div class="s1"><b>Places</b><span class="on">Assistant</span><b>Files</b></div>
+        <div><b>Assistant</b><span>the chat is the page; the file is in another tab</span></div>
+      </div>
+      <div class="note" style="margin-top:8px"><p>A sixth row among the places, a page with its list of chats, and no panel. Simple to explain. It costs leaving the file to ask about the file.</p></div>
+    </div>
+    <div>
+      <h4>Both, as now</h4>
+      <div class="mini with" role="img" aria-label="A window with an Assistant row in the sidebar and an Assistant panel on the right.">
+        <div class="s1"><b>Places</b><span class="on">Assistant</span><b>Files</b></div>
+        <div><b>Assistant</b><span>or any file</span></div>
+        <div class="s3"><b>Assistant</b><span>the panel</span></div>
+      </div>
+      <div class="note" style="margin-top:8px"><p>Nothing to relearn. F3 stands for this row, and depth 3 inherits a right-edge tenant with two forms.</p></div>
+    </div>
+  </div>
+
+  <h2>What this answers, and what it leaves</h2>
+  <div class="scroll"><table>
+    <tr><th>Finding</th><th>With the recommended options</th></tr>
+    <tr><td><b>F3</b> the sidebar lists three kinds as one</td><td>Four kinds, each with its own form: places and files are two lists, tools are controls, housekeeping is behind the vault's menu and the foot.</td></tr>
+    <tr><td><b>F5</b> commands live in seven places</td><td>One field finds a file, a place, a command or a passage. The seven places stay as shortcuts to it, not as the only way.</td></tr>
+    <tr><td><b>F6</b> Home is a dialog-shaped card</td><td>Home is a place with a row, a tab and sections. Its composition is depth 4.</td></tr>
+    <tr><td><b>F8</b> Settings mixes four owners</td><td>Preferences in Settings, properties with their file. A board's Layout leaves; shortcuts exist once.</td></tr>
+  </table></div>
+  <p class="cap">Left for depth 3: where each of these sits and how wide it is, the one right-side region and who gives way (F1), the header every page shares (F2), the two tab strips (F4), and the breakpoints (F7).</p>
+
+  <div class="ask">
+    <h3 style="margin-top:0">What needs deciding</h3>
+    <ol>
+      <li><b>The centre.</b> The folder, the day, or Home and files (recommended).</li>
+      <li><b>Finding and running.</b> Two doors, one field, or one field with a deep end (recommended).</li>
+      <li><b>Settings.</b> One door with documents out (recommended), a door for each owner, or as now.</li>
+      <li><b>The Assistant.</b> A tool beside the page (recommended), a place, or both as now.</li>
+    </ol>
+    <p style="margin:10px 0 0">The four kinds, the window-or-file rule and the five ways to move hold in every option. Say so if any of them is wrong.</p>
+  </div>
+</div>

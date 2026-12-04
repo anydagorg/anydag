@@ -1,0 +1,253 @@
+<title>AnyDag Motion and Keys</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; the stages are small windows that play on a press; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff; --scrim: rgb(0 0 0 / 0.22);
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; --scrim: rgb(0 0 0 / 0.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; --scrim: rgb(0 0 0 / 0.5); color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); }
+::selection { background: var(--fill-3); color: var(--fg); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 21px/1.3 var(--sans); margin: 72px 0 6px; text-wrap: balance; scroll-margin-top: 16px; }
+h3 { font: 600 16px/1.4 var(--sans); margin: 36px 0 4px; }
+h4 { font: 600 13px/1.4 var(--sans); margin: 0 0 6px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 3px; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.meta { color: var(--soft); font-size: 13px; }
+.soft { color: var(--soft); }
+.toc { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; max-width: none; }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 20px; align-items: start; }
+.note { font-size: 14px; min-width: 0; margin-top: 8px; }
+.note p { margin-bottom: 6px; max-width: none; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+th:first-child, td:first-child { white-space: nowrap; font-weight: 600; }
+.scroll { overflow-x: auto; max-width: 100%; }
+.cap { font-size: 13px; color: var(--soft); margin: 6px 0 14px; }
+.rec, .tag { display: inline-block; font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 3px; }
+.tag { border-color: var(--fill-3); color: var(--soft); }
+.ask { border: 1.5px solid var(--strong); border-radius: 10px; padding: 18px; background: var(--surface); margin-top: 28px; }
+.ask ol { margin: 0; padding-left: 20px; } .ask li { margin-bottom: 6px; }
+.pair { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-start; }
+.pair > div { min-width: 0; max-width: 100%; }
+.pair > div:first-child .cap { max-width: 737px; }
+.pair > div:last-child .cap { max-width: 281px; }
+.pair > div:only-child .cap, .pair.same > div .cap { max-width: 737px; }
+
+/* Components, at their real size. Sizes are the existing ui.* tokens: text 11/12/13/14/16/20/26, space 4/8/12/16/24, controls 24/30/44. */
+.spec { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px 18px; margin: 10px 0 6px; align-items: start; }
+.spec.wide { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+.s1 { min-width: 0; }
+.s1 > small { display: block; font-size: 12px; color: var(--soft); margin-top: 5px; }
+.plate { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+.plate.side { background: var(--fill-1); }
+.plate.flush { padding: 0; overflow: hidden; }
+.c { font: 400 13px/20px var(--sans); color: var(--fg); }
+.c-row { display: flex; align-items: center; gap: 8px; height: var(--rh, 32px); padding: 0 8px; border-radius: 9px; font-size: var(--rt, 13px); white-space: nowrap; min-width: 0; }
+.c-row .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.c-row .f { color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.c-row.line { border-radius: 0; border-bottom: 1px solid var(--line); padding: 0 16px; }
+.hov { background: var(--fill-1); }
+.cur { background: var(--fill-2); font-weight: 600; }
+.foc { box-shadow: inset 0 0 0 2px var(--strong); }
+.focout { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--strong); }
+.dis { opacity: 0.5; }
+.over .g, .over .f { font-weight: 600; color: var(--fg); }
+.mk { flex: none; width: 14px; height: 14px; border: 1.5px solid var(--soft); border-radius: 4px; box-sizing: border-box; }
+.mk.o { border-radius: 50%; }
+.mk.tick { background: var(--strong); border-color: var(--strong); }
+.c-label { display: flex; justify-content: space-between; font: 600 11px/16px var(--sans); color: var(--soft); padding: 12px 8px 4px; }
+.c-label.big { font: 600 14px/22px var(--sans); color: var(--fg); padding: 16px 8px 6px; }
+.c-band { display: flex; align-items: center; gap: 8px; height: var(--rh, 32px); padding: 0 16px; background: var(--fill-1); font-weight: 600; border-bottom: 1px solid var(--line); font-size: var(--rt, 13px); }
+.c-band .f { font-weight: 400; color: var(--soft); font-size: 12px; }
+.c-band.big { font-size: 16px; background: none; height: 44px; }
+.c-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--fill-3); background: var(--surface); font-size: 13px; white-space: nowrap; box-sizing: border-box; }
+.c-btn.p { background: var(--strong); color: var(--on-strong); border-color: var(--strong); font-weight: 600; }
+.c-btn.q { border-color: transparent; background: none; color: var(--soft); }
+.c-btn.q.hov { background: var(--fill-1); }
+.c-btn.sm { height: 24px; padding: 0 8px; font-size: 12px; }
+.c-seg { display: inline-flex; height: 30px; border: 1px solid var(--fill-3); border-radius: 9px; overflow: hidden; box-sizing: border-box; }
+.c-seg span { display: flex; align-items: center; padding: 0 12px; color: var(--soft); font-size: 13px; }
+.c-seg span.on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+.c-tabs { display: flex; align-items: flex-end; gap: 2px; height: 40px; padding: 0 8px; background: var(--fill-1); border-bottom: 1px solid var(--line); }
+.c-tab { display: flex; align-items: center; height: 32px; padding: 0 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 9px 9px 0 0; color: var(--soft); white-space: nowrap; box-sizing: border-box; }
+.c-tab.on { background: var(--surface); border-color: var(--line); color: var(--fg); font-weight: 600; margin-bottom: -1px; height: 33px; }
+.c-tabs .end { margin-left: auto; align-self: center; display: flex; gap: 4px; }
+.c-hd { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--line); white-space: nowrap; overflow: hidden; }
+.c-hd .g { flex: 1; }
+.c-foot { display: flex; align-items: center; gap: 16px; height: 32px; padding: 0 16px; border-top: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+.c-foot .on { color: var(--fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--strong); height: 100%; display: flex; align-items: center; }
+.c-field { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 10px; border: 1px solid var(--fill-3); border-radius: 9px; background: var(--surface); color: var(--soft); box-sizing: border-box; }
+.kbd { font: 600 11px var(--mono); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; color: var(--soft); }
+.c-title { font: 600 26px/32px var(--sans); }
+.c-props { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 3px; margin: 8px 0 12px; font-size: 12px; color: var(--soft); }
+.c-chip { border: 1px solid var(--fill-3); border-radius: 999px; padding: 1px 9px; color: var(--fg); }
+.c-word { padding: 1px 4px; border-radius: 6px; color: var(--fg); }
+.c-word.hov { background: var(--fill-1); }
+.c-pair { display: grid; grid-template-columns: 72px 1fr; gap: 2px 8px; margin: 8px 0 12px; font-size: 12px; }
+.c-pair span:nth-child(odd) { color: var(--soft); }
+.c-kv { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; border-bottom: 1px solid var(--line); }
+.c-kv span:first-child { color: var(--soft); font-size: 12px; }
+.c-pop { background: var(--surface); border: 1px solid var(--fill-3); border-radius: 12px; box-shadow: 0 10px 28px rgb(0 0 0 / 0.14); padding: 6px; }
+.c-toast { display: inline-flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--fill-3); border-radius: 12px; box-shadow: 0 10px 28px rgb(0 0 0 / 0.14); padding: 8px 8px 8px 14px; max-width: 100%; flex-wrap: wrap; }
+.c-read { max-width: 420px; }
+.c-read h5 { font: 600 16px/24px var(--sans); margin: 0 0 4px; }
+.c-read p { margin: 0 0 10px; color: var(--soft); font-size: 13px; line-height: 20px; max-width: none; }
+.c-read .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.sk { height: 10px; border-radius: 5px; background: var(--fill-2); }
+.spin { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--fill-2); border-top-color: var(--strong); }
+.dlgf { position: relative; border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden; background: var(--fill-2); font-size: 11.5px; line-height: 1.35; }
+.dlgf .d { position: absolute; background: var(--surface); border: 1px solid var(--fill-3); border-radius: 12px; overflow: hidden; display: grid; box-shadow: 0 10px 28px rgb(0 0 0 / 0.2); }
+.dlgf { font-size: 10px; line-height: 1.4; }
+.dlgf .l { background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 6px; white-space: nowrap; overflow: hidden; }
+.dlgf .l b { display: block; margin-top: 4px; }
+.dlgf .p { padding: 10px 12px; }
+.dlgf b { font-weight: 600; }
+.dlgf .on { background: var(--fill-2); border-radius: 5px; padding: 0 4px; font-weight: 600; display: inline-block; }
+.num { font-variant-numeric: tabular-nums; }
+/* Depth 6: the stages that move. Durations are DESIGN.md's two tokens (120 and 160 ms) and its one easing. */
+.stage { display: flex; height: 190px; border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden; background: var(--surface); font: 400 11.5px/1.4 var(--sans); --d: 0ms; --dp: 0ms; --ease: cubic-bezier(0.2, 0, 0, 1); }
+.stage[data-dir="a"] { --d: 160ms; --dp: 0ms; }
+.stage[data-dir="b"] { --d: 0ms; --dp: 0ms; }
+.stage[data-dir="c"] { --d: 320ms; --dp: 260ms; }
+.st-side { flex: none; width: 84px; background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 6px; display: grid; align-content: start; gap: 2px; white-space: nowrap; overflow: hidden; }
+.st-side span { padding: 1px 5px; border-radius: 5px; }
+.st-side .on { background: var(--fill-2); font-weight: 600; }
+.st-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.st-tabs { display: flex; align-items: flex-end; gap: 2px; height: 26px; padding: 0 6px; background: var(--fill-1); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.st-tabs .t { padding: 3px 8px; color: var(--soft); border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; }
+.st-tabs .t.on { background: var(--surface); border-color: var(--line); color: var(--fg); font-weight: 600; margin-bottom: -1px; }
+.st-tabs .pb { margin-left: auto; align-self: center; padding: 0 6px; border-radius: 5px; color: var(--soft); }
+.st-tabs .pb.on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+.st-body { flex: 1; position: relative; overflow: hidden; }
+.st-pg { position: absolute; inset: 0; padding: 12px; opacity: 0; transform: translateY(var(--shift, 0)); transition: opacity var(--dp) var(--ease), transform var(--dp) var(--ease); }
+.stage[data-dir="c"] .st-pg { --shift: 6px; }
+.st-pg.on { opacity: 1; transform: none; }
+.st-pg .nd { display: inline-block; border: 1.5px solid var(--soft); border-radius: 6px; padding: 3px 8px; margin: 14px 6px 0 0; white-space: nowrap; }
+.st-pg .ln { height: 7px; border-radius: 4px; background: var(--fill-2); margin-top: 8px; }
+.st-panel { flex: none; width: 0; overflow: hidden; border-left: 0 solid var(--line); background: var(--surface); transition: width var(--d) var(--ease); white-space: nowrap; }
+.st-panel.on { width: 118px; border-left-width: 1px; }
+.st-panel > div { width: 102px; padding: 8px; }
+.st-panel .kvl { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 3px 0; }
+.st-panel .kvl span:first-child { color: var(--soft); }
+.st-toast { position: absolute; left: 50%; bottom: 8px; transform: translate(-50%, 14px); opacity: 0; background: var(--surface); border: 1px solid var(--fill-3); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.16); padding: 4px 10px; white-space: nowrap; transition: transform var(--d) var(--ease), opacity var(--d) var(--ease); }
+.st-toast.on { transform: translate(-50%, 0); opacity: 1; }
+.playrow { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; flex-wrap: wrap; }
+button.c-btn { font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
+button.c-btn:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.keys { display: inline-flex; gap: 3px; align-items: center; }
+.keys .kbd { font-size: 12px; padding: 1px 6px; color: var(--fg); background: var(--surface); }
+.ladder { display: grid; gap: 0; counter-reset: l; margin: 10px 0; max-width: 520px; }
+.ladder div { counter-increment: l; display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.ladder div::before { content: counter(l); font: 600 12px var(--sans); color: var(--soft); width: 14px; }
+.regions { display: grid; grid-template-columns: 84px 1fr 96px; grid-template-rows: 28px 28px 80px; gap: 0; border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden; max-width: 520px; font: 600 12px var(--sans); margin: 10px 0; }
+.regions > div { display: flex; align-items: center; justify-content: center; border: 0 solid var(--line); background: var(--surface); }
+.regions .r1 { grid-row: 1 / 4; background: var(--fill-1); border-right-width: 1px; }
+.regions .r2 { grid-column: 2 / 4; background: var(--fill-1); border-bottom-width: 1px; }
+.regions .r3 { border-bottom-width: 1px; }
+.regions .r5 { grid-row: 2 / 4; grid-column: 3; border-left-width: 1px; }
+@media (prefers-reduced-motion: reduce) { .stage { --d: 0ms !important; --dp: 0ms !important; } }
+</style>
+<div class="wrap">
+<p class="meta">AnyDag design refresh, issue 652 · depth 6 of 7 · 3 December 2026</p>
+<h1>Motion and interaction detail</h1>
+<p class="lede">What moves, for how long, and what the keys do. Three things need a decision: how much moves, the chord that opens find and run, and how far the leader key reaches. The rest is drawn once.</p>
+<p class="toc"><a href="#motion">1 How much moves</a><a href="#chord">2 The chord for find and run</a><a href="#leader">3 The leader key</a><a href="#times">4 Timings</a><a href="#keys">5 The keys every page shares</a><a href="#escape">6 Escape, and moving between regions</a><a href="#rules">7 Small rules</a><a href="#ask">What is asked</a></p>
+<p class="cap"><code>DESIGN.md</code> already has two durations (120 ms for a hover, a fade or a small move; 160 ms for something arriving), one easing, and the rule that motion says something arrived or answered. Reduced motion turns all of it off. Nothing here adds a duration.</p>
+
+<h2 id="motion">1. How much moves</h2>
+<p>Each stage is the same small window playing the same four things: the side panel opens, a toast rises, the tab changes, and they go back. Press <b>Play</b> under one, or play all three together.</p>
+<div class="playrow"><button class="c-btn p" data-play="all">Play all three</button><span class="soft" style="font-size:13px" id="rm"></span></div>
+<div class="grid three">
+<div><h4>A. Arrivals only<span class="rec">Recommended</span></h4><div class="stage" data-dir="a" role="img" aria-label="A small window that plays: the side panel opens, a toast rises, the tab changes, and all three go back.">
+<div class="st-side"><b>Studio</b><span>Home</span><span>Tasks</span><span class="on">Launch plan</span><span>Field notes</span></div>
+<div class="st-main"><div class="st-tabs"><span class="t on" data-t="0">Launch plan</span><span class="t" data-t="1">Field notes</span><span class="pb">Details</span></div>
+<div class="st-body"><div class="st-pg on" data-p="0"><span class="nd">Draft the copy</span><span class="nd">Approved?</span><span class="nd">Ship it</span></div>
+<div class="st-pg" data-p="1"><b style="font-size:14px">Field notes</b><div class="ln" style="width:86%"></div><div class="ln" style="width:72%"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:44%"></div></div>
+<div class="st-toast">In the trash · <b>Undo</b></div></div></div>
+<div class="st-panel"><div><b>Edge</b><div class="kvl"><span>From</span><span>01</span></div><div class="kvl"><span>To</span><span>02</span></div></div></div>
+</div><div class="playrow"><button class="c-btn" data-play="a">Play</button></div><div class="note"><p>What comes from outside the page moves in: the side panel, a drawer, a sheet, the dock's tray, a menu, a toast, all at the 160 ms that exists. What the person did to their own content is instant: changing tab, page or view, selecting, typing, a list after it is sorted.</p><p class="soft">Linear, and the rule <code>DESIGN.md</code> already states. The motion says where a thing came from, and nothing stands between a press and its result. It is the plainest of the three to look at.</p></div></div><div><h4>B. Still</h4><div class="stage" data-dir="b" role="img" aria-label="A small window that plays: the side panel opens, a toast rises, the tab changes, and all three go back.">
+<div class="st-side"><b>Studio</b><span>Home</span><span>Tasks</span><span class="on">Launch plan</span><span>Field notes</span></div>
+<div class="st-main"><div class="st-tabs"><span class="t on" data-t="0">Launch plan</span><span class="t" data-t="1">Field notes</span><span class="pb">Details</span></div>
+<div class="st-body"><div class="st-pg on" data-p="0"><span class="nd">Draft the copy</span><span class="nd">Approved?</span><span class="nd">Ship it</span></div>
+<div class="st-pg" data-p="1"><b style="font-size:14px">Field notes</b><div class="ln" style="width:86%"></div><div class="ln" style="width:72%"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:44%"></div></div>
+<div class="st-toast">In the trash · <b>Undo</b></div></div></div>
+<div class="st-panel"><div><b>Edge</b><div class="kvl"><span>From</span><span>01</span></div><div class="kvl"><span>To</span><span>02</span></div></div></div>
+</div><div class="playrow"><button class="c-btn" data-play="b">Play</button></div><div class="note"><p>Nothing moves except a bar that is counting work. Panels, toasts and menus are simply there.</p><p class="soft">Obsidian and VS Code. The fastest feel and nothing to tune. A panel that appears at once on a wide window can be missed, and a toast with no rise is easy not to see: the eye has nothing to follow.</p></div></div><div><h4>C. Everything eases</h4><div class="stage" data-dir="c" role="img" aria-label="A small window that plays: the side panel opens, a toast rises, the tab changes, and all three go back.">
+<div class="st-side"><b>Studio</b><span>Home</span><span>Tasks</span><span class="on">Launch plan</span><span>Field notes</span></div>
+<div class="st-main"><div class="st-tabs"><span class="t on" data-t="0">Launch plan</span><span class="t" data-t="1">Field notes</span><span class="pb">Details</span></div>
+<div class="st-body"><div class="st-pg on" data-p="0"><span class="nd">Draft the copy</span><span class="nd">Approved?</span><span class="nd">Ship it</span></div>
+<div class="st-pg" data-p="1"><b style="font-size:14px">Field notes</b><div class="ln" style="width:86%"></div><div class="ln" style="width:72%"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:44%"></div></div>
+<div class="st-toast">In the trash · <b>Undo</b></div></div></div>
+<div class="st-panel"><div><b>Edge</b><div class="kvl"><span>From</span><span>01</span></div><div class="kvl"><span>To</span><span>02</span></div></div></div>
+</div><div class="playrow"><button class="c-btn" data-play="c">Play</button></div><div class="note"><p>Everything is eased: panels at 320 ms, a page fades and rises when the tab changes, rows glide when a list is sorted.</p><p class="soft">Things and Craft. Soft and continuous, and pleasant the first week. It puts a quarter of a second between a press and the page a hundred times a day, it needs a third duration, and every list needs its own choreography.</p></div></div></div><h2 id="chord">2. The chord that opens find and run</h2><p>Depth 2 agreed one field for files, places, commands and passages, opened by one chord everywhere. Today the way in is the leader chord <span class="keys"><span class="kbd">space</span><span class="kbd">O</span></span>, which cannot work in a note, where space types a space. In a note <span class="keys"><span class="kbd">Ctrl</span><span class="kbd">K</span></span> already makes a link.</p><div class="scroll"><table><tr><th>Where you are</th><th>A. <span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">K</span></span><span class="rec">Recommended</span></th><th>B. <span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">P</span></span></th><th>C. The leader only, as now</th></tr><tr><td>A board, Tasks, the Calendar</td><td>opens the field</td><td>opens the field</td><td><span class="keys"><span class="kbd">space</span><span class="kbd">O</span></span> opens it</td></tr><tr><td>A note, nothing selected</td><td>opens the field</td><td>opens the field</td><td>nothing: only the sidebar's field, by pointer</td></tr><tr><td>A note, text selected</td><td>makes the selection a link, as now</td><td>opens the field; <span class="keys"><span class="kbd">Ctrl</span><span class="kbd">K</span></span> still links</td><td>as now</td></tr><tr><td>In a browser (<code>anydag serve</code>)</td><td>the page takes it; Firefox gives up its search-bar chord</td><td>the page must take the browser's Print</td><td>nothing taken</td></tr><tr><td>Who does it</td><td>Notion, Linear, Slack</td><td>VS Code (files); Obsidian uses it for commands and Ctrl+O for files</td><td>AnyDag today</td></tr><tr><td>Costs</td><td>one chord with two meanings in a note, told apart by whether text is selected</td><td>Print is lost in the browser, and Obsidian's users expect commands only</td><td>no chord at all while writing, which is where a person who keeps notes spends the day</td></tr></table></div><p class="cap">In every direction <span class="keys"><span class="kbd">space</span><span class="kbd">O</span></span> keeps working on a board, as agreed at depth 2, and the sidebar's field shows the chord beside its name.</p><h2 id="leader">3. How far the leader key reaches</h2><p>On a board, <span class="keys"><span class="kbd">space</span></span> then a letter runs a command (<span class="keys"><span class="kbd">space</span><span class="kbd">N</span></span> a note, <span class="keys"><span class="kbd">space</span><span class="kbd">T</span></span> tidy, <span class="keys"><span class="kbd">space</span><span class="kbd">L</span></span> the library), and holding it lists them. The refresh adds places made of rows and buttons, where space already means <i>press this</i>: it ticks a task, presses the focused button.</p><div class="grid three"><div><h4>A. The board's, as now<span class="rec">Recommended</span></h4><div class="note"><p>The leader stays what it is: the board's vocabulary for making and arranging, on the one surface where space has no other job. Everything that is the app's (find and run, the panels, tabs, Settings) has a chord with a modifier that works on every page, and find and run lists every command with its chord.</p><p class="soft">Figma keeps its single-letter tools on the canvas the same way. Two vocabularies, with a clear line between them: the leader for the board, modifiers for the app.</p></div></div><div><h4>B. Every page not typed in</h4><div class="note"><p>The leader works on a board, Tasks, the Calendar, the Graph and Home; each page lists its own letters first.</p><p class="soft">One vocabulary to learn. Space must then stop ticking a focused task and pressing a focused button on those pages, which breaks what a keyboard and a screen reader expect of them, and it still cannot work in a note.</p></div></div><div><h4>C. Retire it</h4><div class="note"><p>Every command gets a modifier chord or lives in find and run only.</p><p class="soft">One system. It throws away a vocabulary the board's users have learnt, the which-key overlay that teaches it, and about fifteen chords would need modifiers that do not collide with the browser's.</p></div></div></div><h2 id="times">4. Timings</h2><p>Proposed as drawn, on direction A. Two durations and one easing, as now, and one new constant: the beat.</p><div class="scroll"><table>
+<tr><th>What</th><th>How long</th><th>Why</th></tr>
+<tr><td>Changing tab, page or view; selecting; typing; a list after a sort</td><td>instant</td><td>the person did it; the result is the answer</td></tr>
+<tr><td>A fill under the pointer, a tooltip or a menu appearing</td><td>120 ms</td><td>a fade, the existing fast token</td></tr>
+<tr><td>The side panel, a drawer, a sheet, the dock's tray, a toast</td><td>160 ms</td><td>it arrives from an edge, and leaves by the same one; the existing base token</td></tr>
+<tr><td>The beat before a loading line (decision 5.4)</td><td>400 ms</td><td>the delay a tooltip already waits; under it, nothing is shown at all</td></tr>
+<tr><td>A tooltip</td><td>after 400 ms</td><td>as now</td></tr>
+<tr><td>A toast that leaves by itself</td><td>as now</td><td>never while the pointer or the focus is on it</td></tr>
+<tr><td>A refusal</td><td>one shake, 320 ms</td><td>as now: the <i>Read only</i> pill</td></tr>
+<tr><td>Work in flight</td><td>loops until done</td><td>the only thing that loops; a bar with a count where the length is known</td></tr>
+</table></div>
+<p class="cap">The page under a panel does not animate its own width: the panel moves and the page is redrawn at its new size once, so a board is laid out once, not on every frame.</p>
+<h2 id="keys">5. The keys every page shares</h2><p>Proposed as drawn. The first is decision 2; the three marked <i>new</i> are the only additions; the rest ship today.</p><div class="scroll"><table><tr><th>Key</th><th>What it does</th><th></th></tr><tr><td><span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">K</span></span></td><td>find and run</td><td class="soft">decision 2</td></tr><tr><td><span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">\</span></span></td><td>show or hide the sidebar</td><td class="soft">as now</td></tr><tr><td><span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">Shift</span><span class="kbd">\</span></span></td><td>show or hide Details</td><td class="soft">new</td></tr><tr><td><span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">J</span></span></td><td>show or hide the Assistant</td><td class="soft">new; Notion's key for its AI</td></tr><tr><td><span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">,</span></span></td><td>Settings</td><td class="soft">as now</td></tr><tr><td><span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">T</span></span> <span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">W</span></span> <span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">Shift</span><span class="kbd">T</span></span></td><td>a new tab on Home, close the tab, reopen the last closed</td><td class="soft">as now</td></tr><tr><td><span class="keys"><span class="kbd">Ctrl</span><span class="kbd">Tab</span></span> <span class="keys"><span class="kbd">Ctrl/⌘</span><span class="kbd">1…9</span></span></td><td>the next tab, the tab at that place</td><td class="soft">as now</td></tr><tr><td><span class="keys"><span class="kbd">F6</span></span> <span class="keys"><span class="kbd">Shift</span><span class="kbd">F6</span></span></td><td>the next region, the one before</td><td class="soft">new</td></tr><tr><td><span class="keys"><span class="kbd">Esc</span></span></td><td>closes the innermost thing</td><td class="soft">see below</td></tr></table></div><h2 id="escape">6. Escape, and moving between regions</h2><div class="grid two" style="align-items:start"><div><h4>Escape closes one thing at a time, innermost first</h4><div class="ladder"><div>a menu, a popover, a tooltip</div><div>find and run, or a dialog</div><div>the dock's tray</div><div>the side panel, when it is a drawer over the page</div><div>what is selected on the page</div></div><p class="cap">A docked side panel is not closed by Escape: it is part of the window, and its button closes it. After the last step the focus is on the page.</p></div><div><h4>F6 walks the regions, in reading order</h4><div class="regions"><div class="r1">1 Sidebar</div><div class="r2">2 Window row</div><div class="r3">3 Page header</div><div class="r5">5 Side panel</div><div class="r4">4 Page</div></div><p class="cap">The focus lands on the region's current thing (the current row, the tab in front) and the one ring shows it. Inside a region the arrow keys move and Tab leaves it, as the tree and the tabs do now. A region that is closed is skipped.</p></div></div><h2 id="rules">7. Small rules</h2><div class="scroll"><table>
+<tr><th>Rule</th><th>What it means</th></tr>
+<tr><td>Nothing opens under the pointer</td><td>Only a tooltip appears on hover. A menu, a popover, the tray and a panel open on a press.</td></tr>
+<tr><td>Shown on hover means shown on focus</td><td>A row's actions (a tab's close, a row's More) appear under the pointer and when the row has the focus, and are always drawn where there is no pointer.</td></tr>
+<tr><td>Details follows, and never opens by itself</td><td>While it is open it shows what is selected, at once. Selecting something never opens it (decision 4.2).</td></tr>
+<tr><td>A thing leaves the way it came</td><td>The panel to the right edge, a sheet to the foot, a toast downwards. Closing is the same duration as opening.</td></tr>
+<tr><td>The focus goes back where it was</td><td>Closing a menu, a dialog, the field or a drawer returns the focus to what opened it. A toast never takes it.</td></tr>
+<tr><td>Reduced motion turns movement off</td><td>As now: both durations become zero, and what remains is the state itself.</td></tr>
+</table></div><div class="ask" id="ask"><h3 style="margin-top:0">What is asked</h3><ol>
+<li><b>How much moves.</b> Arrivals only, still, or everything eases. Recommended: <b>arrivals only</b>.</li>
+<li><b>The chord for find and run.</b> Ctrl/⌘+K, Ctrl/⌘+P, or the leader only. Recommended: <b>Ctrl/⌘+K</b>, which makes a link when text is selected in a note.</li>
+<li><b>The leader key.</b> The board's as now, every page not typed in, or retired. Recommended: <b>the board's, as now</b>.</li>
+</ol><p class="soft" style="margin:12px 0 0">Sections 4 to 7 are proposed as drawn. Say so if any of them should be a decision instead.</p></div>
+</div>
+<script>
+(function () {
+  var steps = [[0, "panel", true], [900, "toast", true], [1900, "tab", 1], [2900, "toast", false], [3500, "panel", false], [4300, "tab", 0]];
+  function set(st, what, v) {
+    if (what === "panel") { st.querySelector(".st-panel").classList.toggle("on", v); st.querySelector(".pb").classList.toggle("on", v); }
+    if (what === "toast") st.querySelector(".st-toast").classList.toggle("on", v);
+    if (what === "tab") {
+      st.querySelectorAll(".t").forEach(function (t) { t.classList.toggle("on", +t.dataset.t === v); });
+      st.querySelectorAll(".st-pg").forEach(function (p) { p.classList.toggle("on", +p.dataset.p === v); });
+    }
+  }
+  var busy = {};
+  function play(d) {
+    var st = document.querySelector('.stage[data-dir="' + d + '"]');
+    if (!st || busy[d]) return;
+    busy[d] = true;
+    steps.forEach(function (s) { setTimeout(function () { set(st, s[1], s[2]); }, s[0]); });
+    setTimeout(function () { busy[d] = false; }, 4800);
+  }
+  document.querySelectorAll("[data-play]").forEach(function (b) {
+    b.addEventListener("click", function () { (b.dataset.play === "all" ? ["a", "b", "c"] : [b.dataset.play]).forEach(play); });
+  });
+  if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.getElementById("rm").textContent = "Your system asks for reduced motion, so all three play still. That is the rule working.";
+  }
+})();
+</script>

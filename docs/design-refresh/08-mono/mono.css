@@ -1,0 +1,14 @@
+
+/* Depth 8: what this page adds to the furniture it borrows. The theme classes above are written by build.py from its values. */
+:root { --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace; }
+.vp.th-mono, .vp.th-mono-dark { background: var(--paper); border-color: var(--outline); }
+.vp .win { border-radius: 0; border: 0; box-shadow: none; }
+.note { font-size: 14px; min-width: 0; margin-top: 8px; }
+.note p { margin-bottom: 6px; max-width: 76ch; }
+.scroll { margin: 10px 0 8px; }
+.chip { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); vertical-align: -2px; margin-right: 6px; }
+.pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.pick span { font-size: 13px; border: 1px solid var(--line); border-radius: 7px; padding: 2px 9px; }
+.pick span.new { border: 1.5px solid var(--strong); font-weight: 600; }
+ol { padding-left: 20px; max-width: 68ch; }
+ol li { margin-bottom: 6px; }

@@ -1,0 +1,28 @@
+
+/* Depth L5: the themes' roles on the grey drawing. Values are copied from themes/paper and themes/paper-dark;
+   Paper's accent is the one agreed in decision 7.2. The page furniture around the frames stays grey. */
+.th-paper { --bg: #FBF8F3; --surface: #FFFFFF; --fg: #1E2430; --soft: #5C6472; --line: #DED8CE; --fill-1: #F4F0E9; --fill-2: #EBE6DD;
+  --strong: #1E2430; --on-strong: #FBF8F3; --accent: #235EDF; --on-accent: #FFFFFF; --ok: #0B6B4C;
+  --h0: #3B5BC0; --h1: #0C787C; --h2: #BC4A22; --h3: #197A57; --h4: #8F6716; --h5: #6E56D6; }
+.th-dark { --bg: #202226; --surface: #2A2D33; --fg: #E9E7E2; --soft: #A8ADB8; --line: #3D424B; --fill-1: #1A1C20; --fill-2: #15171A;
+  --strong: #E9E7E2; --on-strong: #202226; --accent: #6B9BFF; --on-accent: #15171A; --ok: #6EE7B7;
+  --h0: #7C93E8; --h1: #4BB8BC; --h2: #E8845E; --h3: #4FB98C; --h4: #C9A250; --h5: #A490EC; }
+.th-paper, .th-dark { --fill-3: color-mix(in srgb, var(--soft) 42%, var(--bg)); color: var(--fg); }
+.vp.th-paper, .vp.th-dark { background: var(--bg); border-color: var(--line); }
+[class*="th-"] .btn.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+[class*="th-"] u { color: var(--accent); }
+[class*="th-"] .bx.on { stroke: var(--ok); }
+[class*="th-"] .e path { stroke: color-mix(in srgb, var(--soft) 38%, var(--bg)); }
+[class*="th-"] .n.c0 { fill: var(--h0); } [class*="th-"] .n.c1 { fill: var(--h1); } [class*="th-"] .n.c2 { fill: var(--h2); }
+[class*="th-"] .n.c3 { fill: var(--h3); } [class*="th-"] .n.c4 { fill: var(--h4); } [class*="th-"] .n.c5 { fill: var(--h5); }
+.gband { background: var(--bg); }
+.th-dark .gband.deep { --bg: #15171A; background: #15171A; }
+/* The field is Paper's accent in both themes: white measures 5.62 on it, and the sentence at 90% white 4.83. */
+.aband { background: #235EDF; --fg: #FFFFFF; --soft: rgb(255 255 255 / 0.9); }
+.aband .n { fill: #FFFFFF !important; }
+.aband .e path { stroke: rgb(255 255 255 / 0.35) !important; }
+
+.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--line); vertical-align: -2px; margin-right: 6px; }
+.dir { margin-top: 10px; }
+.spec { font-weight: 700; font-size: 30px; line-height: 1.08; letter-spacing: -0.02em; margin: 10px 0 10px; text-wrap: balance; }
+.spec2 { font-weight: 700; font-size: 19px; line-height: 1.2; letter-spacing: -0.01em; margin: 0 0 10px; }

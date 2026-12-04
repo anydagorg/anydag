@@ -1,0 +1,354 @@
+<title>AnyDag Tasks Colour</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; every window is drawn to scale in width, at 0.72 of its pixels; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff; --scrim: rgb(0 0 0 / 0.22);
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; --scrim: rgb(0 0 0 / 0.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; --scrim: rgb(0 0 0 / 0.5); color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); }
+::selection { background: var(--fill-3); color: var(--fg); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 21px/1.3 var(--sans); margin: 72px 0 6px; text-wrap: balance; scroll-margin-top: 16px; }
+h3 { font: 600 16px/1.4 var(--sans); margin: 36px 0 4px; }
+h4 { font: 600 13px/1.4 var(--sans); margin: 0 0 6px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 3px; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.meta { color: var(--soft); font-size: 13px; }
+.soft { color: var(--soft); }
+.toc { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; max-width: none; }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 20px; align-items: start; }
+.note { font-size: 14px; min-width: 0; margin-top: 8px; }
+.note p { margin-bottom: 6px; max-width: none; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+th:first-child, td:first-child { white-space: nowrap; font-weight: 600; }
+.scroll { overflow-x: auto; max-width: 100%; }
+.cap { font-size: 13px; color: var(--soft); margin: 6px 0 14px; }
+.rec, .tag { display: inline-block; font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 3px; }
+.tag { border-color: var(--fill-3); color: var(--soft); }
+.ask { border: 1.5px solid var(--strong); border-radius: 10px; padding: 18px; background: var(--surface); margin-top: 28px; }
+.ask ol { margin: 0; padding-left: 20px; } .ask li { margin-bottom: 6px; }
+.pair { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-start; }
+.pair > div { min-width: 0; max-width: 100%; }
+.pair > div:first-child .cap { max-width: 737px; }
+.pair > div:last-child .cap { max-width: 281px; }
+.pair > div:only-child .cap, .pair.same > div .cap { max-width: 737px; }
+
+/* A window */
+.win { box-sizing: border-box; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden;
+  background: var(--surface); font-size: 11.5px; line-height: 1.35; }
+.w1440 { width: 1037px; height: 648px; }
+.w1024 { width: 737px; height: 504px; }
+.w390 { width: 281px; height: 608px; }
+.w1440.sbd { grid-template-columns: 196px minmax(0, 1fr); }
+.w1024.sbd { grid-template-columns: 184px minmax(0, 1fr); }
+.sb { background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 7px; display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 5px; white-space: nowrap; min-width: 0; }
+.row .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row.cur { background: var(--fill-2); font-weight: 600; }
+.row.head { font-weight: 600; }
+.row.q, .row .n { color: var(--soft); }
+.row.in { padding-left: 20px; }
+.ic { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--soft); border-radius: 3px; box-sizing: border-box; }
+.ic.big { width: 15px; height: 15px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+.sec { display: flex; justify-content: space-between; font-weight: 600; font-size: 10.5px; color: var(--soft); padding: 10px 6px 2px; }
+.field { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--fill-3); background: var(--surface); border-radius: 5px; padding: 4px 7px; color: var(--soft); margin: 5px 0 6px; white-space: nowrap; }
+.push { flex: 1; }
+.rt { display: grid; grid-template-rows: 29px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.wrow { display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; background: var(--fill-1); border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; }
+.wrow .nav { align-self: center; display: flex; gap: 5px; margin-right: 6px; }
+.wrow.fold { align-items: center; gap: 6px; }
+.tab { padding: 4px 10px 5px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; color: var(--soft); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tab.cur { background: var(--surface); border-color: var(--line); color: var(--fg); font-weight: 600; margin-bottom: -1px; flex: none; }
+.wrow .end { margin-left: auto; align-self: center; display: flex; gap: 4px; padding-left: 8px; }
+.tg { border: 1px solid var(--fill-3); border-radius: 5px; padding: 1px 7px; background: var(--surface); white-space: nowrap; }
+.tg.on { background: var(--strong); color: var(--on-strong); border-color: var(--strong); font-weight: 600; }
+.under { display: grid; grid-template-columns: minmax(0, 1fr) 259px; min-width: 0; min-height: 0; }
+.under.solo { grid-template-columns: minmax(0, 1fr); }
+.pf { display: grid; grid-template-rows: 29px minmax(0, 1fr) 23px; min-width: 0; min-height: 0; }
+.pf.nofoot { grid-template-rows: 29px minmax(0, 1fr); }
+.hd { display: flex; align-items: center; gap: 7px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; overflow: hidden; }
+.g { flex: 1; }
+.bd { min-width: 0; min-height: 0; overflow: hidden; display: grid; }
+.btn { border: 1px solid var(--fill-3); border-radius: 5px; padding: 1px 8px; background: var(--surface); white-space: nowrap; }
+.btn.p { background: var(--strong); color: var(--on-strong); border-color: var(--strong); font-weight: 600; }
+.btn.wide { min-width: 96px; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--fill-3); border-radius: 5px; overflow: hidden; flex: none; }
+.seg span { padding: 1px 8px; color: var(--soft); }
+.seg span.on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+.chip { border: 1px solid var(--fill-3); border-radius: 999px; padding: 0 7px; white-space: nowrap; font-weight: 400; font-size: 11px; }
+.ft { display: flex; align-items: center; gap: 14px; padding: 0 12px; border-top: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+.ft b { color: var(--fg); font-weight: 600; box-shadow: 0 2px 0 var(--strong); }
+
+/* The side panel */
+.sp { border-left: 1px solid var(--line); background: var(--surface); padding: 12px; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+.sp .t, .pop .t { font-weight: 600; font-size: 12.5px; }
+.sp .h, .pop .h { font-weight: 600; font-size: 10.5px; color: var(--soft); margin-top: 14px; }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.kv span:first-child { color: var(--soft); white-space: nowrap; }
+.kv span:last-child { text-align: right; min-width: 0; }
+.sp .say { margin-top: 60px; text-align: center; color: var(--soft); }
+.sp .f { border: 1.5px solid var(--strong); border-radius: 6px; padding: 8px; color: var(--soft); }
+
+/* Bodies */
+.cv { position: relative; background: repeating-linear-gradient(135deg, transparent 0 7px, var(--fill-1) 7px 8px); overflow: hidden; }
+.lane { position: absolute; left: 5%; top: 9%; right: 12%; height: 22%; border: 1px dashed var(--fill-3); border-radius: 8px; padding: 2px 8px; color: var(--soft); font-size: 10.5px; }
+.nd { position: absolute; border: 1.5px solid var(--soft); background: var(--surface); border-radius: 6px; padding: 5px 9px; white-space: nowrap; }
+.nd.sel { border: 2px solid var(--strong); font-weight: 600; }
+.nd.md { white-space: normal; width: 44%; max-width: 250px; }
+.fl { position: absolute; display: flex; gap: 6px; align-items: center; padding: 5px 9px; background: var(--surface); border: 1px solid var(--fill-3); border-radius: 8px; white-space: nowrap; box-shadow: 0 3px 10px rgb(0 0 0 / 0.08); }
+.fl .ic { width: 12px; height: 12px; }
+.dock { left: 50%; transform: translateX(-50%); bottom: 12px; }
+.zoom { right: 10px; bottom: 12px; }
+.selbar { left: 36%; top: 26%; }
+.tray { left: 50%; transform: translateX(-50%); bottom: 50px; gap: 10px; max-width: 92%; overflow: hidden; }
+.doc { padding: 30px 22px; overflow: hidden; min-width: 0; }
+.doc.wide { padding: 30px 40px; }
+.col { max-width: 468px; margin: 0 auto; }
+.ti { font: 600 21px/1.25 var(--sans); display: flex; align-items: center; }
+.ti.sm { font-size: 15px; gap: 8px; }
+.sum { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; color: var(--soft); margin: 6px 0 16px; }
+.doc p { margin: 0 0 9px; max-width: none; font-size: 12px; line-height: 1.5; }
+.doc .sh { font-weight: 600; font-size: 13.5px; margin-top: 16px; }
+.doc .quote { color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+.h { font-weight: 600; font-size: 10.5px; color: var(--soft); margin: 18px 0 2px; }
+.li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.li .ic { align-self: center; }
+.li .g { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li .w { color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li.over .g, .li.over .w, .tr.over .nm, .tr.over .w { font-weight: 600; color: var(--fg); }
+.cols { display: grid; grid-template-columns: minmax(0, 13fr) minmax(0, 10fr); gap: 36px; margin-top: 4px; }
+.bigfield { display: flex; justify-content: space-between; border: 1.5px solid var(--strong); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; color: var(--soft); }
+.list { overflow: hidden; align-content: start; display: grid; }
+.gh { display: flex; gap: 8px; align-items: baseline; padding: 6px 14px; background: var(--fill-1); font-weight: 600; border-bottom: 1px solid var(--line); }
+.gh .soft { font-weight: 400; }
+.tr { display: flex; gap: 8px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; }
+.tr .nm { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tr .w { color: var(--soft); }
+.tr.add { border-bottom: 0; }
+.hit { padding: 6px 14px 6px 32px; border-bottom: 1px solid var(--line); color: var(--soft); }
+.hit b { color: var(--fg); font-weight: 600; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 22px repeat(5, minmax(0, 1fr)); margin: 10px 12px 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.dow { padding: 3px 7px; font-weight: 600; font-size: 10.5px; color: var(--soft); border-bottom: 1px solid var(--line); }
+.day { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 5px; min-width: 0; overflow: hidden; }
+.day:nth-child(7n) { border-right: 0; }
+.day.out { background: var(--fill-1); color: var(--soft); }
+.dn { font-weight: 600; font-variant-numeric: tabular-nums; height: 17px; }
+.today { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--strong); color: var(--on-strong); }
+.ev { border: 1px solid var(--fill-3); border-radius: 4px; padding: 0 4px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr { position: relative; overflow: hidden; display: grid; }
+.gr svg { width: 100%; height: 100%; }
+.pop { position: absolute; top: 6px; right: 10px; width: 216px; background: var(--surface); border: 1.5px solid var(--strong); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 22px rgb(0 0 0 / 0.14); }
+.stg { display: grid; grid-template-columns: 176px minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.snav { border-right: 1px solid var(--line); padding: 10px 8px; overflow: hidden; }
+.sh2 { font-weight: 600; padding: 10px 6px 3px; }
+.sh2:first-child { padding-top: 0; }
+.sh2 span { display: block; font-weight: 400; color: var(--soft); font-size: 10.5px; }
+.pane { padding: 18px 24px; min-width: 0; max-width: 520px; }
+.set { display: flex; gap: 16px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; margin-top: 10px; }
+.set div { min-width: 0; }
+.set b { display: block; font-weight: 600; }
+.set div span { color: var(--soft); }
+.first { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.first .col { align-self: center; width: 100%; max-width: 380px; padding: 0 20px; box-sizing: border-box; }
+.first p { margin: 8px 0 0; max-width: none; font-size: 12.5px; }
+.logs { display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--fill-1); white-space: nowrap; overflow: hidden; }
+
+/* Overlays */
+.dim { position: absolute; inset: 0; background: var(--scrim); }
+.pal { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); width: 400px; max-width: 86%; background: var(--surface); border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden; box-shadow: 0 14px 34px rgb(0 0 0 / 0.2); }
+.pal .q { display: flex; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 13px; }
+.pal .s { padding: 8px 12px 2px; font-size: 10.5px; font-weight: 600; color: var(--soft); }
+.pal .r { display: flex; gap: 7px; align-items: flex-start; padding: 4px 12px; }
+.pal .r .ic { margin-top: 3px; }
+.pal .r.cur { background: var(--fill-2); font-weight: 600; }
+.pal small { display: block; color: var(--soft); font-size: 10.5px; font-weight: 400; }
+.pal .more { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); margin-top: 5px; padding: 8px 12px; font-weight: 600; }
+.dlg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 648px; height: 468px; display: grid; grid-template-columns: 176px minmax(0, 1fr); background: var(--surface); border: 1.5px solid var(--strong); border-radius: 12px; overflow: hidden; box-shadow: 0 14px 34px rgb(0 0 0 / 0.2); }
+.dlg .snav { background: var(--fill-1); }
+.dlg .snav .ti { margin-bottom: 8px; padding-left: 6px; }
+
+/* A small frame for an alternative */
+.mini { border: 1.5px solid var(--strong); border-radius: 8px; overflow: hidden; background: var(--surface); font-size: 11.5px; line-height: 1.35; min-height: 150px; }
+.mini .hd { height: 29px; }
+.mini .mb { padding: 14px 14px 10px; }
+.mini .mb.two { display: grid; grid-template-columns: minmax(0, 1fr) 46%; padding: 0; min-height: 121px; }
+.mini .mb.two > div:first-child { padding: 14px 12px; }
+.mini .mb p { margin: 8px 0 0; max-width: none; }
+.mini .sp { padding: 8px 10px; }
+.mini .sum { margin: 6px 0 2px; }
+.w390 .tr .chip { display: none; }
+.w390 .doc { padding: 20px 14px; }
+
+/* The task module, depth T5: what tasks add to depth 4's window. Sizes are 0.72 of the app's. No hue. */
+.st { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.st.in { border-style: dotted; }
+.st.bk { border-style: dashed; }
+.st.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.st.rv { background: conic-gradient(var(--soft) 0 75%, transparent 0); }
+.st.dn { background: var(--soft); }
+.st.cx { background: linear-gradient(45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%); }
+.num { flex: none; width: 24px; font: 400 10.5px var(--mono); color: var(--soft); }
+.tr .nm { flex: 0 1 auto; }
+.tr .sub, .tr .need { font-size: 10.5px; color: var(--soft); }
+.tr .need { color: var(--fg); font-weight: 600; }
+.sl { flex: none; color: var(--soft); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl.pj { width: 62px; }
+.sl.pr { width: 50px; }
+.sl.dt { width: 112px; text-align: right; }
+.sl.cnt { width: 40px; text-align: right; }
+.sl.need { color: var(--fg); font-weight: 600; }
+.tr.fin .nm { color: var(--soft); }
+.tr.sel { background: var(--fill-2); }
+.tr.sel .nm { font-weight: 600; }
+.tr.pull { color: var(--soft); }
+.tr.incol { padding-left: 0; padding-right: 0; }
+.tr.two { align-items: flex-start; }
+.tr.two .st { margin-top: 3px; }
+.tr.two > div { display: grid; gap: 1px; min-width: 0; }
+.gh.fold { background: none; font-weight: 400; color: var(--soft); }
+.bar { flex: none; display: inline-block; width: 80px; height: 4px; border-radius: 2px; background: var(--fill-2); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--strong); }
+.pl .bar { margin-left: 8px; vertical-align: 2px; }
+.w390 .sl.pj, .w390 .sl.pr { display: none; }
+.w390 .sl.dt { width: auto; }
+.w390 .doc { padding: 18px 14px; }
+
+/* The split, and a task */
+.split { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.split .list { border-right: 1px solid var(--line); }
+.split .list .tr { padding-left: 10px; padding-right: 8px; }
+.split .list .gh { padding-left: 10px; }
+.split .list .sub { display: none; }
+.tn { font: 400 13px var(--mono); color: var(--soft); margin-left: 9px; }
+.pl { color: var(--soft); margin: 5px 0 14px; }
+.pl .st { margin-right: 5px; vertical-align: -1px; }
+.chk { display: flex; align-items: center; gap: 7px; padding: 2px 0; font-size: 12px; }
+.cb { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--soft); border-radius: 3px; box-sizing: border-box; }
+.cb.on { background: var(--soft); }
+.doc .h span, .mb .h span { font-weight: 400; margin-left: 4px; }
+.lg { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 2px 0; color: var(--soft); }
+.lg.own { color: var(--fg); }
+.lg span { color: var(--soft); }
+.addl { margin-top: 8px; border: 1px solid var(--fill-3); border-radius: 6px; padding: 5px 9px; color: var(--soft); }
+.h.ms { display: flex; gap: 8px; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-top: 16px; }
+.h.ms b { color: var(--fg); font-size: 12px; }
+.h.ms span { font-weight: 400; margin: 0; }
+
+/* The board */
+.kb { display: flex; gap: 8px; padding: 10px 12px; min-width: 0; overflow: hidden; align-items: stretch; }
+.kc { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 7px; border-radius: 8px; background: var(--fill-1); }
+.kc.fold { flex: 0 0 26px; align-items: center; padding: 7px 0; }
+.kh { display: flex; align-items: center; gap: 6px; padding: 1px 2px 4px; white-space: nowrap; }
+.kc.fold .kh { flex-direction: column; gap: 4px; }
+.kv2 { writing-mode: vertical-rl; color: var(--soft); }
+.kd { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+.kd .num { display: block; width: auto; }
+.kf { display: block; color: var(--soft); font-size: 10.5px; margin-top: 2px; }
+.kf b { color: var(--fg); }
+.km { color: var(--soft); padding: 2px 4px; }
+
+/* Small frames */
+.mini .tr { padding-left: 12px; padding-right: 12px; }
+.mini .tr.incol { padding-left: 0; padding-right: 0; }
+.mini .tr .btn { font-size: 10.5px; padding: 0 6px; }
+.mini .mb .pl { margin-bottom: 8px; }
+.mini .sl.dt { width: 96px; }
+.mini.flat { min-height: 0; }
+.mini.flat .tr:last-child { border-bottom: 0; }
+.mini.flat .sl.dt { width: 112px; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.dy { display: grid; gap: 1px; padding: 5px 6px; border-right: 1px solid var(--line); min-width: 0; font-size: 10.5px; }
+.dy:last-child { border-right: 0; }
+.dy span { color: var(--soft); min-height: 14px; white-space: nowrap; overflow: hidden; }
+.dy.now { background: var(--strong); color: var(--on-strong); }
+.dy.now span { color: var(--on-strong); }
+.grid.one { grid-template-columns: minmax(0, 1fr); }
+.th-paper { --paper: #FBF8F3; --card: #FFFFFF; --paper100: #F4F0E9; --paper200: #EBE6DD; --ink: #1E2430; --slate: #5C6472; --muted: #9AA1AC; --outline: #DED8CE; --outlineSoft: #EBE6DD; --accent: #235EDF; --accentSoft: #E7EEFE; --dangerText: #B82D2D; --success: #12B981; }
+.th-dark { --paper: #202226; --card: #2A2D33; --paper100: #1A1C20; --paper200: #15171A; --ink: #E9E7E2; --slate: #A8ADB8; --muted: #71767F; --outline: #3D424B; --outlineSoft: #2E323A; --accent: #6B9BFF; --accentSoft: #1E2A45; --dangerText: #FCA5A5; --success: #34D399; }
+.th-neutral { --paper: #FFFFFF; --card: #FFFFFF; --paper100: #F4F4F5; --paper200: #EAEAEB; --ink: #161618; --slate: #5C5D61; --muted: #9A9BA0; --outline: #D9D9DC; --outlineSoft: #E8E8EA; --accent: #161618; --accentSoft: #E6E6E8; --dangerText: #9B2436; --success: #1E9E63; }
+.th-ndark { --paper: #141416; --card: #1D1D20; --paper100: #0E0E10; --paper200: #08080A; --ink: #EDEDEE; --slate: #A6A7AC; --muted: #6C6D73; --outline: #36363B; --outlineSoft: #27272B; --accent: #EDEDEE; --accentSoft: #2B2B30; --dangerText: #FCA5A5; --success: #34D399; }
+
+/* The task module, depth T7: the grey tokens read a theme's roles inside .th. The values are in the classes build.py writes. */
+.th { --bg: var(--paper); --surface: var(--paper); --fg: var(--ink); --soft: var(--slate); --line: var(--outlineSoft);
+  --fill-1: var(--paper100); --fill-2: var(--paper200); --fill-3: var(--outline); --strong: var(--accent); --on-strong: var(--card); color: var(--ink); }
+.th .win, .th .mini { border: 1px solid var(--outline); background: var(--paper); color: var(--ink); }
+.th .win.w1440 { height: 412px; }
+.th .field, .th .btn, .th .tg { background: var(--card); }
+.th .btn.p { background: var(--accent); color: var(--card); border-color: var(--accent); }
+.th .row.cur { background: var(--card); }
+.th .bar i { background: var(--slate); }
+.th .over { color: var(--dangerText); }
+.th .tr.hov { background: var(--paper100); }
+.th .tr.foc { box-shadow: inset 0 0 0 2px var(--accent); }
+.th .tr.pick, .th .gh.drop { background: var(--accentSoft); box-shadow: inset 0 0 0 1px var(--accent); }
+.th .tr.pick .st { border-radius: 3px; background: var(--accent); border-color: var(--accent); }
+.th .mini.flat .hd { height: 29px; }
+.th .mini { border-radius: 8px; }
+h4 + .th { margin-bottom: 4px; }
+
+/* Decision 1's two other answers, with Paper's own values. */
+.hueB .st.dn, .hueC .st.dn { background: var(--success); border-color: var(--success); }
+.hueB .bar i, .hueC .bar i { background: var(--success); }
+.hueC { --ochre: #8F6716; --violet: #6E56D6; }
+.hueC .st.ip { border-color: var(--ochre); background: linear-gradient(90deg, var(--ochre) 50%, transparent 50%); }
+.hueC .st.rv { border-color: var(--violet); background: conic-gradient(var(--violet) 0 75%, transparent 0); }
+.hueC .urg { color: var(--dangerText); font-weight: 600; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+.dot.indigo { background: #3B5BC0; }
+.dot.coral { background: #BC4A22; }
+.grid.half { grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); }
+</style>
+
+<div class="wrap">
+<p class="meta">AnyDag design refresh · issue #652 · the task module, depth T7 · 4 December 2026</p><h1>Tasks in colour, and the split</h1>
+<p class="lede">The last depth. The grey screens take the roles depth 7 agreed, on the four themes depth 8 leaves the app with. No hue is invented and no role is added. Then the work, cut into issues.</p>
+<h2>From grey to role</h2><p>Every grey on the task screens maps onto a role that exists, by the rules of 7.0 and 7.1.</p>
+<div class="scroll"><table><tr><th>On the task screens</th><th>Role</th></tr><tr><td>The page, a card on a board, a field</td><td><code>paper</code>; <code>card</code> for the card and the field</td></tr><tr><td>A band, a board's column, the sidebar</td><td><code>paper100</code></td></tr><tr><td>The row open beside the list</td><td><code>paper200</code> and heavy: current is grey and weight (7.1)</td></tr><tr><td>A row under the pointer</td><td><code>paper100</code></td></tr><tr><td>A selected row, a band or a column a task is dragged onto</td><td><code>accentSoft</code> with an <code>accent</code> outline, and the tick</td></tr><tr><td>The row the keys are on</td><td>the <code>accent</code> ring</td></tr><tr><td><i>New task</i></td><td><code>accent</code> with <code>card</code> text: the one strong shape</td></tr><tr><td>The seven state marks, the week's bar</td><td><code>slate</code>: shape and length only</td></tr><tr><td>A title; a fact, a number, the app's lines in a log</td><td><code>ink</code>; <code>slate</code></td></tr><tr><td><i>Overdue</i></td><td><code>dangerText</code>, heavy, first in its band</td></tr><tr><td><i>Waiting for you</i>, <i>Blocked by</i></td><td><code>ink</code>, heavy: it needs you, and nothing failed</td></tr><tr><td>A finished row</td><td><code>slate</code> words, the mark filled</td></tr></table></div>
+<h2>This week, on the four themes</h2>
+<h3>Paper</h3><div class="th th-paper"><div class="scroll"><div class="win w1440 sbd" role="img" aria-label="This week, in colour."><div class="sb"><div class="row head"><i class="ic"></i><span class="g">Studio</span></div><div class="field"><span>Find or run</span><span>Ctrl K</span></div><div class="row"><i class="ic"></i><span class="g">Home</span></div><div class="row"><i class="ic"></i><span class="g">Tasks</span></div><div class="row in"><i class="ic"></i><span class="g">Inbox</span><span class=n>2</span></div><div class="row cur in"><i class="ic"></i><span class="g">This week</span><span class=n>4</span></div><div class="row in"><i class="ic"></i><span class="g">All tasks</span></div><div class="row in"><i class="ic"></i><span class="g">Projects</span></div><div class="row in"><i class="ic"></i><span class="g">Launch</span><span class=n>3 of 8</span></div><div class="row in"><i class="ic"></i><span class="g">Overdue</span><span class=n>1</span></div><div class="row"><i class="ic"></i><span class="g">Calendar</span></div><div class="row"><i class="ic"></i><span class="g">Quizzes</span></div><div class="row"><i class="ic"></i><span class="g">Graph</span></div><div class="sec"><span>Files</span><span>filter · new</span></div><div class="row"><span class="g">Meetings</span><span class=n>4</span></div><div class="row"><span class="g">reference</span><span class=n>15</span></div><div class="row"><span class="g">Tasks</span><span class=n>37</span></div><div class="row"><span class="g">Templates</span><span class=n>1</span></div><div class="row"><i class="ic"></i><span class="g">AnyDag — first light</span></div><div class="row"><i class="ic"></i><span class="g">Field notes</span></div><div class="row"><i class="ic"></i><span class="g">Launch plan</span></div><div class="row"><i class="ic"></i><span class="g">Pipeline</span></div><div class="row"><i class="ic"></i><span class="g">Postgres basics</span></div><div class="push"></div><div class="row q"><i class="ic"></i><span class="g">Trash</span></div></div><div class="rt"><div class="wrow"><span class="nav"><i class="ic"></i><i class="ic"></i></span><div class="tab">Field notes</div><div class="tab">Launch plan</div><div class="tab cur">This week</div><div class="tab">+</div><span class="end"><span class="tg">Details</span><span class="tg">Assistant</span></span></div><div class="under solo"><div class="pf nofoot"><div class="hd"><b>This week</b><span class="soft">30 Nov to 6 Dec</span><span class="bar"><i style="width:55.5%"></i></span><span class="soft">5 of 9 done</span><span class="g"></span><span class="btn">Display</span><span class="btn p">New task</span></div><div class="bd"><div class="list"><div class="gh">Today<span class="soft">2</span></div><div class="tr "><span class="st ip"></span><span class="num">#31</span><span class="nm">Interview customers</span><span class="sub">1 of 2</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#33</span><span class="nm">Write the copy</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="gh">Left this week<span class="soft">2</span></div><div class="tr "><span class="st td"></span><span class="num">#29</span><span class="nm">Fix the export</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st td"></span><span class="num">#35</span><span class="nm">Reply to beta feedback</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt"></span></div><div class="tr pull">Pull from Todo<span class="g"></span><span class="sl dt">6 waiting</span></div><div class="gh">Done this week<span class="soft">5</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#24</span><span class="nm">Book the room</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#22</span><span class="nm">Set up the status page</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt">Wed</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#26</span><span class="nm">Pay the hosting invoice</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt">Tue</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#21</span><span class="nm">Choose the date</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Mon</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#25</span><span class="nm">Answer the beta sign-ups</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt">Mon</span></div></div></div></div></div></div></div></div></div>
+<h3>Paper Dark</h3><div class="th th-dark"><div class="scroll"><div class="win w1440 sbd" role="img" aria-label="This week, in colour."><div class="sb"><div class="row head"><i class="ic"></i><span class="g">Studio</span></div><div class="field"><span>Find or run</span><span>Ctrl K</span></div><div class="row"><i class="ic"></i><span class="g">Home</span></div><div class="row"><i class="ic"></i><span class="g">Tasks</span></div><div class="row in"><i class="ic"></i><span class="g">Inbox</span><span class=n>2</span></div><div class="row cur in"><i class="ic"></i><span class="g">This week</span><span class=n>4</span></div><div class="row in"><i class="ic"></i><span class="g">All tasks</span></div><div class="row in"><i class="ic"></i><span class="g">Projects</span></div><div class="row in"><i class="ic"></i><span class="g">Launch</span><span class=n>3 of 8</span></div><div class="row in"><i class="ic"></i><span class="g">Overdue</span><span class=n>1</span></div><div class="row"><i class="ic"></i><span class="g">Calendar</span></div><div class="row"><i class="ic"></i><span class="g">Quizzes</span></div><div class="row"><i class="ic"></i><span class="g">Graph</span></div><div class="sec"><span>Files</span><span>filter · new</span></div><div class="row"><span class="g">Meetings</span><span class=n>4</span></div><div class="row"><span class="g">reference</span><span class=n>15</span></div><div class="row"><span class="g">Tasks</span><span class=n>37</span></div><div class="row"><span class="g">Templates</span><span class=n>1</span></div><div class="row"><i class="ic"></i><span class="g">AnyDag — first light</span></div><div class="row"><i class="ic"></i><span class="g">Field notes</span></div><div class="row"><i class="ic"></i><span class="g">Launch plan</span></div><div class="row"><i class="ic"></i><span class="g">Pipeline</span></div><div class="row"><i class="ic"></i><span class="g">Postgres basics</span></div><div class="push"></div><div class="row q"><i class="ic"></i><span class="g">Trash</span></div></div><div class="rt"><div class="wrow"><span class="nav"><i class="ic"></i><i class="ic"></i></span><div class="tab">Field notes</div><div class="tab">Launch plan</div><div class="tab cur">This week</div><div class="tab">+</div><span class="end"><span class="tg">Details</span><span class="tg">Assistant</span></span></div><div class="under solo"><div class="pf nofoot"><div class="hd"><b>This week</b><span class="soft">30 Nov to 6 Dec</span><span class="bar"><i style="width:55.5%"></i></span><span class="soft">5 of 9 done</span><span class="g"></span><span class="btn">Display</span><span class="btn p">New task</span></div><div class="bd"><div class="list"><div class="gh">Today<span class="soft">2</span></div><div class="tr "><span class="st ip"></span><span class="num">#31</span><span class="nm">Interview customers</span><span class="sub">1 of 2</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#33</span><span class="nm">Write the copy</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="gh">Left this week<span class="soft">2</span></div><div class="tr "><span class="st td"></span><span class="num">#29</span><span class="nm">Fix the export</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st td"></span><span class="num">#35</span><span class="nm">Reply to beta feedback</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt"></span></div><div class="tr pull">Pull from Todo<span class="g"></span><span class="sl dt">6 waiting</span></div><div class="gh">Done this week<span class="soft">5</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#24</span><span class="nm">Book the room</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#22</span><span class="nm">Set up the status page</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt">Wed</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#26</span><span class="nm">Pay the hosting invoice</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt">Tue</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#21</span><span class="nm">Choose the date</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Mon</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#25</span><span class="nm">Answer the beta sign-ups</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt">Mon</span></div></div></div></div></div></div></div></div></div>
+<h3>Neutral, as depth 8 agreed it</h3><div class="th th-neutral"><div class="scroll"><div class="win w1440 sbd" role="img" aria-label="This week, in colour."><div class="sb"><div class="row head"><i class="ic"></i><span class="g">Studio</span></div><div class="field"><span>Find or run</span><span>Ctrl K</span></div><div class="row"><i class="ic"></i><span class="g">Home</span></div><div class="row"><i class="ic"></i><span class="g">Tasks</span></div><div class="row in"><i class="ic"></i><span class="g">Inbox</span><span class=n>2</span></div><div class="row cur in"><i class="ic"></i><span class="g">This week</span><span class=n>4</span></div><div class="row in"><i class="ic"></i><span class="g">All tasks</span></div><div class="row in"><i class="ic"></i><span class="g">Projects</span></div><div class="row in"><i class="ic"></i><span class="g">Launch</span><span class=n>3 of 8</span></div><div class="row in"><i class="ic"></i><span class="g">Overdue</span><span class=n>1</span></div><div class="row"><i class="ic"></i><span class="g">Calendar</span></div><div class="row"><i class="ic"></i><span class="g">Quizzes</span></div><div class="row"><i class="ic"></i><span class="g">Graph</span></div><div class="sec"><span>Files</span><span>filter · new</span></div><div class="row"><span class="g">Meetings</span><span class=n>4</span></div><div class="row"><span class="g">reference</span><span class=n>15</span></div><div class="row"><span class="g">Tasks</span><span class=n>37</span></div><div class="row"><span class="g">Templates</span><span class=n>1</span></div><div class="row"><i class="ic"></i><span class="g">AnyDag — first light</span></div><div class="row"><i class="ic"></i><span class="g">Field notes</span></div><div class="row"><i class="ic"></i><span class="g">Launch plan</span></div><div class="row"><i class="ic"></i><span class="g">Pipeline</span></div><div class="row"><i class="ic"></i><span class="g">Postgres basics</span></div><div class="push"></div><div class="row q"><i class="ic"></i><span class="g">Trash</span></div></div><div class="rt"><div class="wrow"><span class="nav"><i class="ic"></i><i class="ic"></i></span><div class="tab">Field notes</div><div class="tab">Launch plan</div><div class="tab cur">This week</div><div class="tab">+</div><span class="end"><span class="tg">Details</span><span class="tg">Assistant</span></span></div><div class="under solo"><div class="pf nofoot"><div class="hd"><b>This week</b><span class="soft">30 Nov to 6 Dec</span><span class="bar"><i style="width:55.5%"></i></span><span class="soft">5 of 9 done</span><span class="g"></span><span class="btn">Display</span><span class="btn p">New task</span></div><div class="bd"><div class="list"><div class="gh">Today<span class="soft">2</span></div><div class="tr "><span class="st ip"></span><span class="num">#31</span><span class="nm">Interview customers</span><span class="sub">1 of 2</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#33</span><span class="nm">Write the copy</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="gh">Left this week<span class="soft">2</span></div><div class="tr "><span class="st td"></span><span class="num">#29</span><span class="nm">Fix the export</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st td"></span><span class="num">#35</span><span class="nm">Reply to beta feedback</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt"></span></div><div class="tr pull">Pull from Todo<span class="g"></span><span class="sl dt">6 waiting</span></div><div class="gh">Done this week<span class="soft">5</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#24</span><span class="nm">Book the room</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#22</span><span class="nm">Set up the status page</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt">Wed</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#26</span><span class="nm">Pay the hosting invoice</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt">Tue</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#21</span><span class="nm">Choose the date</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Mon</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#25</span><span class="nm">Answer the beta sign-ups</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt">Mon</span></div></div></div></div></div></div></div></div></div>
+<h3>Neutral Dark</h3><div class="th th-ndark"><div class="scroll"><div class="win w1440 sbd" role="img" aria-label="This week, in colour."><div class="sb"><div class="row head"><i class="ic"></i><span class="g">Studio</span></div><div class="field"><span>Find or run</span><span>Ctrl K</span></div><div class="row"><i class="ic"></i><span class="g">Home</span></div><div class="row"><i class="ic"></i><span class="g">Tasks</span></div><div class="row in"><i class="ic"></i><span class="g">Inbox</span><span class=n>2</span></div><div class="row cur in"><i class="ic"></i><span class="g">This week</span><span class=n>4</span></div><div class="row in"><i class="ic"></i><span class="g">All tasks</span></div><div class="row in"><i class="ic"></i><span class="g">Projects</span></div><div class="row in"><i class="ic"></i><span class="g">Launch</span><span class=n>3 of 8</span></div><div class="row in"><i class="ic"></i><span class="g">Overdue</span><span class=n>1</span></div><div class="row"><i class="ic"></i><span class="g">Calendar</span></div><div class="row"><i class="ic"></i><span class="g">Quizzes</span></div><div class="row"><i class="ic"></i><span class="g">Graph</span></div><div class="sec"><span>Files</span><span>filter · new</span></div><div class="row"><span class="g">Meetings</span><span class=n>4</span></div><div class="row"><span class="g">reference</span><span class=n>15</span></div><div class="row"><span class="g">Tasks</span><span class=n>37</span></div><div class="row"><span class="g">Templates</span><span class=n>1</span></div><div class="row"><i class="ic"></i><span class="g">AnyDag — first light</span></div><div class="row"><i class="ic"></i><span class="g">Field notes</span></div><div class="row"><i class="ic"></i><span class="g">Launch plan</span></div><div class="row"><i class="ic"></i><span class="g">Pipeline</span></div><div class="row"><i class="ic"></i><span class="g">Postgres basics</span></div><div class="push"></div><div class="row q"><i class="ic"></i><span class="g">Trash</span></div></div><div class="rt"><div class="wrow"><span class="nav"><i class="ic"></i><i class="ic"></i></span><div class="tab">Field notes</div><div class="tab">Launch plan</div><div class="tab cur">This week</div><div class="tab">+</div><span class="end"><span class="tg">Details</span><span class="tg">Assistant</span></span></div><div class="under solo"><div class="pf nofoot"><div class="hd"><b>This week</b><span class="soft">30 Nov to 6 Dec</span><span class="bar"><i style="width:55.5%"></i></span><span class="soft">5 of 9 done</span><span class="g"></span><span class="btn">Display</span><span class="btn p">New task</span></div><div class="bd"><div class="list"><div class="gh">Today<span class="soft">2</span></div><div class="tr "><span class="st ip"></span><span class="num">#31</span><span class="nm">Interview customers</span><span class="sub">1 of 2</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#33</span><span class="nm">Write the copy</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="gh">Left this week<span class="soft">2</span></div><div class="tr "><span class="st td"></span><span class="num">#29</span><span class="nm">Fix the export</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st td"></span><span class="num">#35</span><span class="nm">Reply to beta feedback</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt"></span></div><div class="tr pull">Pull from Todo<span class="g"></span><span class="sl dt">6 waiting</span></div><div class="gh">Done this week<span class="soft">5</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#24</span><span class="nm">Book the room</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#22</span><span class="nm">Set up the status page</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt">Wed</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#26</span><span class="nm">Pay the hosting invoice</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt">Tue</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#21</span><span class="nm">Choose the date</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Mon</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#25</span><span class="nm">Answer the beta sign-ups</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt">Mon</span></div></div></div></div></div></div></div></div></div>
+<p class="cap">The only hue on the page that is not the accent is the overdue date. In Neutral and Neutral Dark the accent is ink, so the page has one hue in all.</p>
+<h2>A row's states, on the four themes</h2><div class="grid half">
+<div><h4>Paper</h4><div class="th th-paper"><div class="mini flat"><div class="gh drop">A band a row is being dragged onto<span class="soft">2</span></div><div class="tr "><span class="st td"></span><span class="num"></span><span class="nm">At rest</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr hov"><span class="st td"></span><span class="num"></span><span class="nm">Under the pointer</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr foc"><span class="st td"></span><span class="num"></span><span class="nm">The keys are on it</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr pick"><span class="st td"></span><span class="num"></span><span class="nm">Selected</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr sel"><span class="st ip"></span><span class="num"></span><span class="nm">Open beside the list</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num"></span><span class="nm">Overdue</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st rv"></span><span class="num"></span><span class="nm">Came back from an agent</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt need">Waiting for you</span></div><div class="tr fin"><span class="st dn"></span><span class="num"></span><span class="nm">Done</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div></div></div></div>
+<div><h4>Paper Dark</h4><div class="th th-dark"><div class="mini flat"><div class="gh drop">A band a row is being dragged onto<span class="soft">2</span></div><div class="tr "><span class="st td"></span><span class="num"></span><span class="nm">At rest</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr hov"><span class="st td"></span><span class="num"></span><span class="nm">Under the pointer</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr foc"><span class="st td"></span><span class="num"></span><span class="nm">The keys are on it</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr pick"><span class="st td"></span><span class="num"></span><span class="nm">Selected</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr sel"><span class="st ip"></span><span class="num"></span><span class="nm">Open beside the list</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num"></span><span class="nm">Overdue</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st rv"></span><span class="num"></span><span class="nm">Came back from an agent</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt need">Waiting for you</span></div><div class="tr fin"><span class="st dn"></span><span class="num"></span><span class="nm">Done</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div></div></div></div>
+<div><h4>Neutral, as depth 8 agreed it</h4><div class="th th-neutral"><div class="mini flat"><div class="gh drop">A band a row is being dragged onto<span class="soft">2</span></div><div class="tr "><span class="st td"></span><span class="num"></span><span class="nm">At rest</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr hov"><span class="st td"></span><span class="num"></span><span class="nm">Under the pointer</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr foc"><span class="st td"></span><span class="num"></span><span class="nm">The keys are on it</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr pick"><span class="st td"></span><span class="num"></span><span class="nm">Selected</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr sel"><span class="st ip"></span><span class="num"></span><span class="nm">Open beside the list</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num"></span><span class="nm">Overdue</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st rv"></span><span class="num"></span><span class="nm">Came back from an agent</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt need">Waiting for you</span></div><div class="tr fin"><span class="st dn"></span><span class="num"></span><span class="nm">Done</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div></div></div></div>
+<div><h4>Neutral Dark</h4><div class="th th-ndark"><div class="mini flat"><div class="gh drop">A band a row is being dragged onto<span class="soft">2</span></div><div class="tr "><span class="st td"></span><span class="num"></span><span class="nm">At rest</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr hov"><span class="st td"></span><span class="num"></span><span class="nm">Under the pointer</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr foc"><span class="st td"></span><span class="num"></span><span class="nm">The keys are on it</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr pick"><span class="st td"></span><span class="num"></span><span class="nm">Selected</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr sel"><span class="st ip"></span><span class="num"></span><span class="nm">Open beside the list</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num"></span><span class="nm">Overdue</span><span class="g"></span><span class="sl pj"></span><span class="sl pr"></span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st rv"></span><span class="num"></span><span class="nm">Came back from an agent</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt need">Waiting for you</span></div><div class="tr fin"><span class="st dn"></span><span class="num"></span><span class="nm">Done</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div></div></div></div>
+</div>
+<h2>Decision 1: what has a hue on a task screen</h2><p>Drawn in Paper.</p><div class="grid one">
+<div><h4>A. Only what is overdue <span class="rec">Recommended</span></h4><div class="mini flat"><div class="th hueA th-paper"><div class="hd"><b>This week</b><span class="bar"><i style="width:55.5%"></i></span><span class="soft">5 of 9 done</span></div><div class="tr "><span class="st ip"></span><span class="num">#31</span><span class="nm">Interview customers</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#29</span><span class="nm">Fix the export</span><span class="g"></span><span class="sl pj"></span><span class="sl pr">Urgent</span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st rv"></span><span class="num">#28</span><span class="nm">Draft the pricing page</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt need">Waiting for you</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#24</span><span class="nm">Book the room</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div></div></div><div class="note"><p>The accent says what can be acted on, <code>dangerText</code> says overdue, and everything else is ink, slate and shape.</p><p class='soft'>Depth 7 as agreed, and the same page in Neutral. A finished week is no brighter than an unfinished one.</p></div></div>
+<div><h4>B. And done is green</h4><div class="mini flat"><div class="th hueB th-paper"><div class="hd"><b>This week</b><span class="bar"><i style="width:55.5%"></i></span><span class="soft">5 of 9 done</span></div><div class="tr "><span class="st ip"></span><span class="num">#31</span><span class="nm">Interview customers</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#29</span><span class="nm">Fix the export</span><span class="g"></span><span class="sl pj"></span><span class="sl pr">Urgent</span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st rv"></span><span class="num">#28</span><span class="nm">Draft the pricing page</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt need">Waiting for you</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#24</span><span class="nm">Book the room</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div></div></div><div class="note"><p>The done mark and the week's bar take <code>success</code>.</p><p class='soft'>A small reward where the work is. It amends 7.0, which keeps <code>success</code> for a toast and the sync line, and in Neutral the reward is a hue the theme does not otherwise have.</p></div></div>
+<div><h4>C. States and priorities have hues</h4><div class="mini flat"><div class="th hueC th-paper"><div class="hd"><b>This week</b><span class="bar"><i style="width:55.5%"></i></span><span class="soft">5 of 9 done</span></div><div class="tr "><span class="st ip"></span><span class="num">#31</span><span class="nm">Interview customers</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#29</span><span class="nm">Fix the export</span><span class="g"></span><span class="sl pj"></span><span class="sl pr urg">Urgent</span><span class="sl dt need over">Overdue, Tue 1 Dec</span></div><div class="tr "><span class="st rv"></span><span class="num">#28</span><span class="nm">Draft the pricing page</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt need">Waiting for you</span></div><div class="tr fin"><span class="st dn"></span><span class="num">#24</span><span class="nm">Book the room</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt">Thu</span></div></div></div><div class="note"><p>In progress, In review and Done each take a hue from the theme's ten; Urgent takes <code>dangerText</code>.</p><p class='soft'>Linear's marks. A state is found by colour before it is read. It is what 7.1 rejected for kinds and states: three more hues on every list, and they turn to greys in Neutral.</p></div></div>
+</div>
+<h2>Decision 2: a project's colour</h2><p>Today a project has one of the ten hues, worn by its folder. T3.3 made the project a file with no folder to wear it.</p><div class="grid one">
+<div><h4>A. A project is its name <span class="rec">Recommended</span></h4><div class="mini flat"><div class="th th-paper"><div class="tr "><span class="st ip"></span><span class="num">#31</span><span class="nm">Interview customers</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#35</span><span class="nm">Reply to beta feedback</span><span class="g"></span><span class="sl pj">Site</span><span class="sl pr"></span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#30</span><span class="nm">Send the release note</span><span class="g"></span><span class="sl pj">Launch</span><span class="sl pr"></span><span class="sl dt"></span></div></div></div><div class="note"><p>No colour. A project is told by its word in the slot, in the sidebar and on its page.</p><p class='soft'>One thing fewer to choose. Today's project colours are dropped by the conversion.</p></div></div>
+<div><h4>B. A project keeps a dot</h4><div class="mini flat"><div class="th th-paper"><div class="tr "><span class="st ip"></span><span class="num">#31</span><span class="nm">Interview customers</span><span class="g"></span><span class="sl pj"><i class="dot indigo"></i>Launch</span><span class="sl pr">High</span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#35</span><span class="nm">Reply to beta feedback</span><span class="g"></span><span class="sl pj"><i class="dot coral"></i>Site</span><span class="sl pr"></span><span class="sl dt"></span></div><div class="tr "><span class="st td"></span><span class="num">#30</span><span class="nm">Send the release note</span><span class="g"></span><span class="sl pj"><i class="dot indigo"></i>Launch</span><span class="sl pr"></span><span class="sl dt"></span></div></div></div><div class="note"><p>The project's hue is a dot before its name, wherever the name is: the slot, the sidebar, a card, its page.</p><p class='soft'>Two projects are told apart down a column without reading. A colour to pick for each project, and a dot beside every tag's dot.</p></div></div>
+</div>
+<h2>The split into issues</h2><p>Proposed, not filed. Each lands alone, carries the decisions it builds and an acceptance list, and extends <code>DESIGN.md</code> and the area's architecture file in the same pull request, as the first split agreed.</p>
+<h3>Wave 1: the model</h3><div class="scroll"><table><tr><th>#</th><th>Issue</th><th>Builds</th><th>Size</th><th>Needs</th></tr><tr><td>T-01</td><td><b>The task's file.</b> <code>kind: task</code>, the vault's number, seven states, <code>who:</code>. The reader, the writer, the index, the routes and the MCP tools; <code>#31</code> links and opens. Today's page keeps working on the new lines.</td><td>T1.0, T2.0 to T2.2</td><td>L</td><td></td></tr><tr><td>T-02</td><td><b>The log.</b> The last section of the file. The app adds a line on a change of state, week, project or owner; a person and an agent add their own.</td><td>T2.3</td><td>M</td><td>T-01</td></tr><tr><td>T-03</td><td><b>Sub-tasks and blocked by.</b> <code>parent:</code> and <code>blocked-by:</code>, the count on the parent, the word on the row.</td><td>T2.4</td><td>M</td><td>T-01</td></tr><tr><td>T-04</td><td><b>A project is a kind.</b> <code>kind: project</code> with a state, a target date and milestones; a task joins by a line; a rename rewrites it.</td><td>T3.3</td><td>L</td><td>T-01</td></tr><tr><td>T-05</td><td><b>The week and the day.</b> <code>week:</code> and <code>day:</code>; due is a deadline; carried over is worked out, not stored. The calendar draws a task on its day.</td><td>T3.0 to T3.2</td><td>M</td><td>T-01</td></tr><tr><td>T-06</td><td><b>Kinds convert.</b> <i>Turn into</i> a note, a task, an event or a project in one step, removing only the kind. <code>kind: event</code>.</td><td>T1.0, T3.0, T3.4</td><td>M</td><td>T-01, T-04</td></tr><tr><td>T-07</td><td><b>The conversion command.</b> A command a person runs that turns today's task and project files into the new ones, with a dry run. Never on opening a vault.</td><td>T1.0, T3.3</td><td>M</td><td>T-01, T-04</td></tr></table></div>
+<h3>Wave 2: the places</h3><div class="scroll"><table><tr><th>#</th><th>Issue</th><th>Builds</th><th>Size</th><th>Needs</th></tr><tr><td>T-08</td><td><b>The row, the marks and All tasks.</b> Seven marks, three slots, what needs you first, Done and Cancelled folded.</td><td>T5.0, T5.1</td><td>L</td><td>T-01, #664</td></tr><tr><td>T-09</td><td><b>Tasks in the sidebar.</b> The Tasks row opens: Inbox, This week, All tasks, Projects, and what is pinned.</td><td>T4.1</td><td>M</td><td>T-08, #674</td></tr><tr><td>T-10</td><td><b>Inbox.</b> The place and its four answers. A task lands where it was made.</td><td>T4.0, T5.0</td><td>S</td><td>T-08</td></tr><tr><td>T-11</td><td><b>This week.</b> Today, Left this week, Carried over, Done this week; the count and the bar; planning in place.</td><td>T3.1, T3.2, T5.4, T6.3</td><td>L</td><td>T-05, T-08</td></tr><tr><td>T-12</td><td><b>A task beside the list, and its page.</b> The split; the title with its number; the property line; sub-tasks as rows; the log with its field.</td><td>T4.2, T5.2</td><td>L</td><td>T-02, T-03, T-08, #679</td></tr><tr><td>T-13</td><td><b>Projects, and a project's page.</b> The list of projects; a project as one page with its tasks under their milestones.</td><td>T4.0, T5.3</td><td>L</td><td>T-04, T-08, #679</td></tr></table></div>
+<h3>Wave 3: working it</h3><div class="scroll"><table><tr><th>#</th><th>Issue</th><th>Builds</th><th>Size</th><th>Needs</th></tr><tr><td>T-14</td><td><b>The keys and the drags.</b> <code>W</code>, <code>T</code>, <code>L</code>, Enter beside the list; every drag in the table, each with its key.</td><td>T6.0</td><td>M</td><td>T-11, T-12</td></tr><tr><td>T-15</td><td><b>A task from anywhere.</b> <code>Ctrl/⌘ K</code>, a title, <code>Ctrl/⌘ Enter</code>.</td><td>T6.1</td><td>S</td><td>T-10, #676</td></tr><tr><td>T-16</td><td><b>Kept views.</b> A place remembers its view; <i>Keep view</i> names one; kept in the vault, pinned under Tasks, listed by an agent.</td><td>T4.3</td><td>M</td><td>T-09</td></tr><tr><td>T-17</td><td><b>The board.</b> Display's second layout: a column for each state, cards dragged between them, folded columns.</td><td>T4.4, T5.0</td><td>L</td><td>T-08</td></tr><tr><td>T-18</td><td><b>Hand to the Assistant.</b> <i>Hand to</i> on a task; the Assistant works it in a chat tied to the task, writes to the log, and it comes back In review.</td><td>T1.2, T6.2</td><td>L</td><td>T-02, T-12</td></tr><tr><td>T-19</td><td><b>Colour on the task screens.</b> The map from each task surface to its role, in <code>DESIGN.md</code>.</td><td>T7.0 to T7.2</td><td>S</td><td>T-08, #683</td></tr></table></div>
+<h3>What it changes in issues already filed</h3><p>A comment on each, not a rewrite.</p><div class="scroll"><table><tr><th>#</th><th>Issue</th><th>The comment</th></tr><tr><td>#664</td><td>One list row</td><td>The row's slots and the seven marks are T-08. #664 builds the shared row and its states.</td></tr><tr><td>#668</td><td>Every place on the page header</td><td>Tasks' header has no <i>Open, Done, All</i> switch: its places are in the sidebar (T4.1).</td></tr><tr><td>#670</td><td>Details is the one home for properties</td><td>A task's fields are the new model's: state, priority, project, milestone, week, day, due, who, tags.</td></tr><tr><td>#674</td><td>The sidebar in four kinds</td><td>One place has places inside it (T4.1 amends 2.1).</td></tr><tr><td>#675</td><td>Home</td><td>Today is today's picks and events, then how many are left this week (T4.0).</td></tr><tr><td>#679</td><td>The reading column and the property line</td><td>A task's line and a project's line are the ones T5 drew.</td></tr></table></div>
+<div class="ask"><h3 style="margin-top:0">What is asked</h3><ol><li><b>What has a hue on a task screen.</b> Only what is overdue; that and done in green; or states and priorities in hues. Recommended: <b>only what is overdue</b>.</li><li><b>A project's colour.</b> A project is its name; or it keeps a dot. Recommended: <b>its name</b>.</li><li><b>The issues.</b> File the nineteen and comment on the six, or change the cut first.</li></ol></div>
+</div>
