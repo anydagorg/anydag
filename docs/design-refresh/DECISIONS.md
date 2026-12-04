@@ -13,6 +13,7 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 | 5 | Components, density and type | **Agreed** 3 December 2026 |
 | 6 | Motion and interaction detail | **Agreed** 3 December 2026 |
 | 7 | Colour, onto the three themes | **Agreed** 3 December 2026 |
+| 8 | A monochrome theme | **Open** |
 
 ## Standing rules
 
@@ -582,6 +583,17 @@ reported. *Keep borrowing the shadow*: the line stays open.
 them in [`SPLIT.md`](SPLIT.md): #681 the keys every page shares, #682 arrivals move and nothing
 else, #683 colour on the new structure, and #684 Paper's accent, the scrim's role and the tooltip's
 layer. With them every decision in this log has an issue that builds it.
+
+## Depth 8: a monochrome theme
+
+**Open.** Presented on 4 December 2026 as [`08-mono/MONO.md`](08-mono/MONO.md) and
+[`08-mono/mono.html`](08-mono/mono.html). The maintainer asked for it on seeing the grey drawings:
+a note-taking app should sometimes get out of the way with its colours. It would amend the standing
+rule that three themes ship as now. Two decisions are asked, each with the recommendation first:
+
+1. **How it joins the themes**: Neutral becomes it and gains a dark twin; a new pair beside the
+   three; or Neutral becomes it in Inter.
+2. **What the accent is**: ink; one quiet indigo; or Neutral's blue as it ships.
 
 ## The landing page
 
