@@ -1,4 +1,4 @@
-# Boards (`.board.md`), v0.1
+# Boards (`.board.md`), v0.2 (draft)
 
 A board is Markdown: an optional frontmatter, then fenced blocks with loose prose between them. Each
 fence and each run of prose is an **item** drawn on the canvas. The diagram inside a fence is
@@ -131,8 +131,8 @@ STRING := '"' ( '\' any | [^"\] )* '"'
 - **Errors.** `EB_EXPECTED_ID` (`#` with no id), `EB_UNTERMINATED_STRING` (the string runs to
   the end, and what was read is the value), `EB_EXPECTED_VALUE` (a key and `=` with no value; the
   key is dropped), `EB_UNEXPECTED` (a character that starts nothing; it is skipped). Reading goes
-  on after each error. **Oddity (#642):** their `col` is the 0-based offset into the text between
-  the braces, not the line's column. Case: `attr-errors`.
+  on after each error. Each is reported on the opener's line, at the 1-based column of the
+  character where it was found (#642). Case: `attr-errors`.
 - **Oddity (#646).** A key's letters after the first must be lower case, so `fooBar=1` reads as
   the flag `foo` followed by the key `Bar`, with no diagnostic. Case: `attr-key-case`.
 
@@ -218,7 +218,7 @@ is reported once. Cases: `edges`, `edges-errors`, `edges-nodes`, `edges-pages`.
 | `EB_FRONTMATTER` | error | 1 | — |
 | `EB_UNKNOWN_TYPE` | error | the opener | — |
 | `EB_DUPLICATE_ID` | error | the opener | — |
-| `EB_EXPECTED_ID` `EB_UNTERMINATED_STRING` `EB_EXPECTED_VALUE` `EB_UNEXPECTED` | error | the opener | offset in the attribute text (#642) |
+| `EB_EXPECTED_ID` `EB_UNTERMINATED_STRING` `EB_EXPECTED_VALUE` `EB_UNEXPECTED` | error | the opener | 1-based |
 | `EB_BAD_DIR` `EB_BAD_ASPECT` `EB_BAD_FRAME` `EB_BAD_LAYOUT` | error | the opener | — |
 | `WB_BAD_HUE` `WB_BAD_AS` | warning | the opener | — |
 | `EB_UNKNOWN_PAGE` | error | the opener | — |

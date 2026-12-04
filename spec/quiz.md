@@ -1,4 +1,4 @@
-# Quizzes (`.quiz.md`), v0.1
+# Quizzes (`.quiz.md`), v0.2 (draft)
 
 A quiz is Markdown: an optional frontmatter, an optional description, then one **question** per
 `##` heading. A question has a prompt, an optional body, and then one of:

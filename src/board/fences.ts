@@ -21,6 +21,11 @@ export interface RawFence {
   type: string;
   /** The `{…}` part of the info string, without the braces. Empty when absent. */
   attrText: string;
+  /**
+   * The 1-based column, on the opener's line, of `attrText`'s first character: what an error at
+   * offset `n` in the attribute text is reported at, `attrCol + n` (#642). A BOM is on no line.
+   */
+  attrCol: number;
   /** Everything between the fence lines, no trailing newline, every line break LF whatever the file's. */
   body: string;
   /** 1-based line of the opening fence, for diagnostics. */
@@ -56,6 +61,36 @@ const OPEN = /^([ \t]*)(`{3,})[ \t]*(?:([A-Za-z][A-Za-z0-9-]*)[ \t]*)?(?:(\{[^\n
  */
 const LONGEST_OPEN = 16 * 1024;
 
+const blank = (c: string | undefined): boolean => c === " " || c === "\t";
+
+/** Where `line` ends once its trailing blanks are left out. A loop, not a pattern: see `closes`. */
+function trimmedEnd(line: string, from = 0): number {
+  let end = line.length;
+  while (end > from && blank(line[end - 1])) end--;
+  return end;
+}
+
+/**
+ * Whether `line` closes a fence opened with `ticks` backticks: blanks, at least that many backticks,
+ * blanks. Read with a loop rather than a pattern built from the count, which a scanner flags as a
+ * pattern built from the file, and which cost a compile per fence.
+ */
+function closes(line: string, ticks: number): boolean {
+  let start = 0;
+  while (blank(line[start])) start++;
+  const end = trimmedEnd(line, start);
+  if (end - start < ticks) return false;
+  for (let k = start; k < end; k++) if (line[k] !== "`") return false;
+  return true;
+}
+
+/* The braces end the opener but for blanks, so the `{` is where they start; the text starts one past
+   it, a 1-based column one past that. With no braces, the column just past the line. */
+function attrColumn(line: string, braces: string | undefined): number {
+  if (!braces) return line.length + 1;
+  return trimmedEnd(line) - braces.length + 2;
+}
+
 export function scanFences(text: string): RawFence[] {
   const out: RawFence[] = [];
   const lines = text.split("\n");
@@ -88,12 +123,12 @@ export function scanFences(text: string): RawFence[] {
     const ticks = m[2]!;
     const type = m[3] ?? "";
     const attrText = m[4] ? m[4].slice(1, -1) : "";
+    const attrCol = attrColumn(line, m[4]);
     const openStart = from(i);
     const openEnd = openStart + line.length;
 
     let j = i + 1;
-    const close = new RegExp(`^[ \\t]*\`{${ticks.length},}[ \\t]*$`);
-    while (j < lines.length && !close.test(content(j))) j++;
+    while (j < lines.length && !closes(content(j), ticks.length)) j++;
 
     const inner: string[] = [];
     for (let k = i + 1; k < j; k++) inner.push(content(k));
@@ -103,7 +138,19 @@ export function scanFences(text: string): RawFence[] {
     const bodyEnd = j >= lines.length ? text.length : j > i + 1 ? from(j - 1) + content(j - 1).length : bodyStart;
     const blockEnd = j < lines.length ? from(j) + content(j).length : text.length;
 
-    out.push({ type, attrText, body, line: i + 1, openStart, openEnd, bodyStart, bodyEnd, blockEnd, closed: j < lines.length });
+    out.push({
+      type,
+      attrText,
+      attrCol,
+      body,
+      line: i + 1,
+      openStart,
+      openEnd,
+      bodyStart,
+      bodyEnd,
+      blockEnd,
+      closed: j < lines.length,
+    });
     i = j + 1;
   }
 
