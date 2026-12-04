@@ -8,7 +8,7 @@ import { parse as parseYaml } from "yaml";
 
 import { flag, num, str } from "./attrs";
 import { endText, parseLinks } from "./links";
-import { locateItems } from "./locate";
+import { locateItems, type Located } from "./locate";
 import { FLOW_DEFAULT } from "./settings";
 import {
   isDiagramType,
@@ -99,12 +99,7 @@ export function parseBoard(name: string, text: string): Board {
       continue;
     }
 
-    /* The column is where on the opener's line the attribute parser stopped (#642); keeping it is
-       what lets a reader put the caret on the character rather than the line. */
-    for (const e of loc.attrErrors) errors.push({ line, col: e.col, code: e.code, message: e.message, severity: "error" });
-
-    if (loc.duplicateOf)
-      errors.push({ line, code: CODES.EB_DUPLICATE_ID, message: `duplicate id \`${loc.duplicateOf}\``, severity: "error" });
+    fenceDiagnostics(loc, errors);
 
     const dirRaw = str(attrs, "dir");
     const dir = dirRaw === "LR" || dirRaw === "TB" ? dirRaw : undefined;
@@ -261,6 +256,30 @@ export function parseBoard(name: string, text: string): Board {
  * nothing to hang it from, and the link is dropped — the diagnostic is then the whole report, as it
  * is for a diagram's edge between two names nobody declared.
  */
+/**
+ * What is wrong with a fence as a fence, before any attribute is read for its meaning: its attribute
+ * list, a second use of a written id, and a closing line that never came.
+ */
+function fenceDiagnostics(loc: Located, errors: BoardDiagnostic[]): void {
+  const { line } = loc;
+  /* The column is where on the opener's line the attribute parser stopped (#642); keeping it is
+     what lets a reader put the caret on the character rather than the line. */
+  for (const e of loc.attrErrors) errors.push({ line, col: e.col, code: e.code, message: e.message, severity: "error" });
+
+  if (loc.duplicateOf)
+    errors.push({ line, code: CODES.EB_DUPLICATE_ID, message: `duplicate id \`${loc.duplicateOf}\``, severity: "error" });
+
+  /* The body runs to the end of the file and the item is still drawn, so a warning (#644): what it
+     names is the next fence a person writes, which would land inside this one. */
+  if (loc.fence && !loc.fence.closed)
+    errors.push({
+      line,
+      code: CODES.WB_OPEN_FENCE,
+      message: "this fence is never closed, so it runs to the end of the file",
+      severity: "warn",
+    });
+}
+
 function resolveLinks(items: BoardItem[], errors: BoardDiagnostic[]): BoardLink[] {
   const fences = items.filter((it) => isLinkType(it.type));
   if (fences.length === 0) return [];

@@ -178,6 +178,12 @@ export const CODES = {
    * bent it.
    */
   WB_BAD_VIA: "WB_BAD_VIA",
+  /**
+   * A fence with no closing line (#644). `WB_` for the reason the three above are: the item is
+   * still read, its body running to the end of the file, but every fence written after it lands
+   * inside it.
+   */
+  WB_OPEN_FENCE: "WB_OPEN_FENCE",
   /* attribute list */
   EB_EXPECTED_ID: "EB_EXPECTED_ID",
   EB_EXPECTED_VALUE: "EB_EXPECTED_VALUE",
