@@ -990,7 +990,7 @@ grey until the last depth, real content, no app code until the depths are agreed
 | T3 | Time, projects and kinds: the week, projects, converting | **Agreed** 4 December 2026 |
 | T4 | The places | **Agreed** 4 December 2026 |
 | T5 | The screens in grey | **Agreed** 4 December 2026 |
-| T6 | Interaction | **Open**, presented 4 December 2026 |
+| T6 | Interaction | **Agreed** 4 December 2026 |
 | T7 | Colour, and the split into issues | not started |
 
 The model was one depth when T1 was presented. It is two, because it holds seven decisions.
@@ -1361,7 +1361,70 @@ second way to pick a day. *Nothing*: how much of the promise is kept is a sum to
 
 ### T6: interaction
 
-**Open.** Presented 4 December 2026 as
+**Agreed 4 December 2026.** Presented as
 [`tasks/06-interaction/INTERACTION.md`](tasks/06-interaction/INTERACTION.md) and
-[`tasks/06-interaction/interaction.html`](tasks/06-interaction/interaction.html). Three decisions
-are asked: making a task from anywhere, handing a task to an agent, and planning the week.
+[`tasks/06-interaction/interaction.html`](tasks/06-interaction/interaction.html). The maintainer
+took the recommendation in all three decisions. Motion is depth 6's and was not reopened.
+
+#### T6.0 Settled with no fork
+
+- **The keys**, while a row or a card has the focus, bare and answered only when nothing is being
+  typed into. As now: `J` `K`, `Ctrl/⌘ Enter` to finish or reopen, `S` (with `1` to `7`), `P`, `D`,
+  `M`, `X`, `N`, `Esc`. Changed: `Enter` opens the task beside the list and, pressed again, as a
+  page in its own tab; `M` no longer moves the file. New, as proposals to check against the page's
+  own keys when built: `W` into this week or out, `T` picked for today or put back, `L` add a line
+  to the log. With a selection, every key acts on it. Inbox has no keys of its own. Every command
+  is also a row in find and run.
+- **The pointer.** The state mark is the control that finishes, with an Undo where the row was; a
+  finished mark reopens in Todo. A slot in a row and a word in the property line open that fact's
+  menu. A row's menu holds *Turn into*, *Hand to*, *Make a sub-task of*, *Blocked by*, *Copy the
+  link* and *Move to trash*.
+- **Drag.** A row or a card onto This week, a project or a calendar day; a row between Today and
+  Left this week; a card between a board's columns; a note from the files onto Inbox or This week;
+  a row onto another task to make it a sub-task. A list keeps the order its Order says. Every drag
+  has a key or a menu that does the same.
+
+#### T6.1 A task is made from anywhere in find and run
+
+**Decided.** `Ctrl/⌘ K`, the task's title, `Ctrl/⌘ Enter`: the task is made, in Inbox, and the
+field closes. *New task* is also a row in the field's list. In a place, `N` still makes a row to
+type in.
+
+**Why.** The field is already everywhere (2.2, 6.2), so there is nothing new to learn and no chord
+to find that the browser does not own.
+
+**Rejected.** *A field of its own* (Things' Quick Entry): a second chord and a second field that
+looks like the first. *A dialog* (Linear's new issue): it asks for decisions at the moment a
+thought should only be caught.
+
+**Accepted cost.** The field does two jobs, told apart by the key that ends it.
+
+#### T6.2 A task is handed over from the task, to the Assistant
+
+**Decided.** *Hand to* is a word in the property line and a row in the menu. The task's text is the
+brief. The Assistant works it in a chat tied to the task and writes what it did to the log; the
+task comes back In review and its row says *Waiting for you*. The person finishes it, or sends it
+back with a line. While it is worked the state mark turns. The `who:` line is in the file, so an
+agent outside the app takes a task through MCP the same way.
+
+**Why.** It is the surface T1.2 left open, with nothing added to the sidebar: handed work is
+already first in All tasks, under In review.
+
+**Rejected.** *A place for handed work* as well: one more row for what In review shows. *A line and
+nothing else*: nothing happens unless an outside agent is watching.
+
+**Accepted cost.** The Assistant gains a way to be started from a task and to end by writing to it.
+
+#### T6.3 The week is planned in place
+
+**Decided.** No mode. A carried-over row offers its three answers (keep, Backlog, cancel) as an
+Inbox row offers its four. *Pull from Todo* opens Todo beside the week, and `W` on a row brings it
+in.
+
+**Why.** Nothing to start or to finish, so it is done in half a minute or left.
+
+**Rejected.** *A step on Monday* (a three-step sheet): a dialog between the person and the list,
+needing a Skip that is not a failure. *Nothing of its own*: the carried band only says and never
+asks.
+
+**Accepted cost.** It does not remind the person to plan.

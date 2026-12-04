@@ -96,3 +96,9 @@ T3.2 agreed that what is unfinished is carried over and asks for an answer.
 
 The comparisons with Things and Linear are from memory, not re-read for this depth. The new bare
 keys (`W`, `T`, `L`) are proposals: they are checked against the page's own keys when built.
+
+## What was agreed
+
+On 4 December 2026, the keys, the pointer and the drags as listed, and the recommendation in all
+three decisions: a task made from anywhere in find and run, handed over from the task to the
+Assistant, and a week planned in place. Recorded as T6.0 to T6.3.
