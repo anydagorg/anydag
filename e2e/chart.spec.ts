@@ -7,7 +7,7 @@ import { expect, test, type Page } from "./fixture";
 /**
  * C2: what a chart puts on the page.
  *
- * `reference.spec.ts` already photographs `reference/chart` in all three themes, and a screenshot
+ * `reference.spec.ts` already photographs `reference/chart` in all four themes, and a screenshot
  * is the wrong instrument for the two claims that matter here. The first is that a chart is
  * *reachable*: every series and every wedge is one `data-dag-node`, and `data-dag-layout` carries a
  * box for each — the pair is what lets a board link end on a series and, next milestone, a pick
@@ -20,7 +20,7 @@ import { expect, test, type Page } from "./fixture";
  */
 
 const DIR = BOARDS;
-const THEMES = ["paper", "neutral", "paper-dark"];
+const THEMES = ["paper", "neutral", "neutral-dark", "paper-dark"];
 
 /** Every series and slice on the reference board, in declaration order — which is drawing order. */
 const MARKS: Record<string, string[]> = {

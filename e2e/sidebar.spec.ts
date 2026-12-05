@@ -530,6 +530,123 @@ test("a folder in the breadcrumb is shown in the sidebar", async ({ page }) => {
   await expect(folderRow(page, folder)).toBeFocused();
 });
 
+test("the sidebar has four kinds, in this order, divided by labels and space", async ({ page }) => {
+  await fresh(page);
+  /* Places, then the files, then the tools, and housekeeping at the foot: decision 2.0's four
+     kinds and 2.1's two lists. The labels are the divider, not a rule (5.2). */
+  const placesLabel = page.locator("#dag-sidebar-places");
+  const filesLabel = page.locator("#dag-sidebar-files");
+  const toolsLabel = page.locator("#dag-sidebar-tools");
+  await expect(placesLabel).toHaveText("Places");
+  await expect(filesLabel).toHaveText("Files");
+  await expect(toolsLabel).toHaveText("Tools");
+
+  const top = async (sel: string) => (await page.locator(sel).boundingBox())!.y;
+  expect(await top("#dag-sidebar-places")).toBeLessThan(await top("#dag-sidebar-files"));
+  expect(await top("#dag-sidebar-files")).toBeLessThan(await top("#dag-sidebar-tools"));
+  expect(await top("#dag-sidebar-tools")).toBeLessThan(await top(".dag-sidebar__foot"));
+
+  /* The five places, in the order the app opens them — Home on a desktop too. */
+  const places = await page
+    .locator("[data-dag-sidebar-place]")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-sidebar-place")));
+  expect(places).toEqual(["home", "tasks", "calendar", "quizzes", "graph"]);
+
+  /* Each label is the label voice: 11px, heavy, quiet — and no capitals. */
+  const label = await placesLabel.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { size: s.fontSize, weight: s.fontWeight, transform: s.textTransform };
+  });
+  expect(label).toEqual({ size: "11px", weight: "600", transform: "none" });
+
+  /* The foot is housekeeping, set off by space: the line that used to divide it is gone. */
+  const foot = page.locator(".dag-sidebar__foot");
+  expect(await foot.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
+  await expect(foot.locator("[data-dag-vault-switcher]")).toBeVisible();
+  await expect(foot.locator("[data-dag-sidebar-trash]")).toBeVisible();
+  await expect(foot.locator("[data-dag-settings-toggle]")).toBeVisible();
+
+  /* Tools are the two controls, not rows of places: find and run (still Search, #676) and New. */
+  const tools = page.locator(".dag-sidebar__acts");
+  await expect(tools).toHaveAttribute("aria-labelledby", "dag-sidebar-tools");
+  await expect(tools.locator("[data-dag-sidebar-search]")).toBeVisible();
+  await expect(tools.locator("[data-dag-sidebar-new]")).toBeVisible();
+});
+
+test("a place is put away from its menu, still opens from find and run, and Settings brings it back", async ({ page }) => {
+  await fresh(page);
+  const tasks = page.locator('[data-dag-sidebar-place="tasks"]');
+  const folderFiles = () => fs.readdirSync(path.join(BOARDS, folder), { recursive: true }).map(String).sort();
+  const before = folderFiles();
+  await expect(tasks).toBeVisible();
+
+  /* Its own ⋯ opens one menu, Put away. */
+  await clickOnHover(page, '[data-dag-sidebar-place="tasks"]', '[data-dag-sidebar-place-more="tasks"]');
+  const menu = page.locator('[data-dag-sidebar-place-menu="tasks"]');
+  await expect(menu).toBeVisible();
+  const away = page.locator('[data-dag-sidebar-place-away="tasks"]');
+  await expect(away).toBeFocused();
+  await away.click();
+  await expect(tasks).toHaveCount(0);
+
+  /* A preference, not a deletion: the key follows the person, and the vault is byte for byte
+     what it was — opening it wrote nothing. */
+  expect(await page.evaluate(() => localStorage.getItem("dag:sidebar-places"))).toBe("tasks");
+  expect(folderFiles()).toEqual(before);
+
+  /* It is remembered across a reload. */
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-dag-sidebar-place="tasks"]')).toHaveCount(0);
+
+  /* Find and run still reaches it: the Search control's field names the place, and Enter opens
+     its page. */
+  await page.locator("[data-dag-sidebar-search]").click();
+  const input = page.locator(".dag-panel__input");
+  await expect(input).toBeFocused();
+  await input.fill("tasks");
+  const place = page.locator('[data-dag-search-place="tasks"]');
+  await expect(place).toBeVisible();
+  await input.press("Enter");
+  await expect(page).toHaveURL(/tasks=1/);
+  await expect(page.locator("[data-dag-tasks]")).toBeVisible();
+
+  /* Settings → Appearance → Places brings it back. */
+  await page.locator("[data-dag-settings-toggle]").click();
+  await expect(page.locator("[data-dag-settings]")).toBeVisible();
+  await page.locator('[data-dag-settings-tab-button="appearance"]').click();
+  const sw = page.locator('[data-dag-setting-place="tasks"]');
+  await expect(sw).not.toBeChecked();
+  await sw.check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
+  await expect(page.locator('[data-dag-sidebar-place="tasks"]')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("dag:sidebar-places"))).toBeNull();
+});
+
+test("a place's menu is the keyboard's, and putting one away moves the focus on", async ({ page }) => {
+  await fresh(page);
+  const tasks = page.locator('[data-dag-sidebar-place="tasks"]');
+  await tasks.focus();
+  await page.keyboard.press("Shift+F10");
+  const away = page.locator('[data-dag-sidebar-place-away="tasks"]');
+  await expect(away).toBeFocused();
+
+  /* Escape puts the focus back on the ⋯, which is a Tab stop — not the tree's hidden tools. */
+  await page.keyboard.press("Escape");
+  const more = page.locator('[data-dag-sidebar-place-more="tasks"]');
+  await expect(more).toBeFocused();
+  await expect(more).toHaveCSS("box-shadow", /rgb/);
+
+  /* A press of the ⋯ opens it again, and the entry puts the place away; the next place takes the
+     focus rather than dropping it on `<body>`. */
+  await page.keyboard.press("Enter");
+  await expect(away).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(tasks).toHaveCount(0);
+  await expect(page.locator('[data-dag-sidebar-place="calendar"]')).toBeFocused();
+});
+
 test("Settings is reached from a note, which had no way to", async ({ page }) => {
   await fresh(page, `/?note=${note()}`);
   await expect(page.locator("[data-dag-note-view]")).toBeVisible();

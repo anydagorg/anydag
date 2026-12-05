@@ -11,6 +11,7 @@ import {
   QUIZ_ABOUT,
   RECENT_FILES,
   SETTINGS_TAB,
+  PLACES_AWAY,
   SIDEBAR_FOLDERS,
   SIDEBAR_HIDDEN,
   STAMP,
@@ -239,6 +240,11 @@ describe("the preference list", () => {
     /* How big this person reads their notes and the app is theirs too, in every vault (#325). */
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:text-size");
     expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:text-size");
+    /* Which places are put away is how this person's sidebar is arranged, in every vault (#674):
+       the places are the app's, not a folder's. */
+    expect(PREF_KEYS as readonly string[]).toContain(PLACES_AWAY);
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(PLACES_AWAY);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(PLACES_AWAY);
   });
 
   it("has no duplicates, because a key adopted twice is a key written twice", () => {
