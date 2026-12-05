@@ -1,0 +1,6 @@
+{
+  "about": "A place is written bare when every YAML reads it back as the same string, and as a JSON string otherwise.",
+  "event": {
+    "where": "Room: 4"
+  }
+}

@@ -30,6 +30,17 @@ CLI's exports open `?snapshot=1`, which reads no preference, so they use the app
 unless the URL names one. This is the same refusal as the accent one layer out: a document may not
 decide how its reader sees it, and one vault must look the same board to board.
 
+**Four themes ship, and the two Neutrals are monochrome** (#708, decisions 8.0 to 8.2 of the design
+refresh). Paper (`paper`, *Light*) and Paper Dark (`paper-dark`, *Dark*) keep their warm greys and
+Inter; Neutral (`neutral`) and Neutral Dark (`neutral-dark`) keep the system's typeface and are black,
+white and the greys between. In the Neutrals the accent is ink: the primary action is the darkest
+shape in light and the lightest in dark, with `card` text, and the focus ring, a selected row's
+outline and tick and a link's underline are ink. Danger, warning and success keep their colours and
+are the only hues in the window; the ten diagram hues are greys, so a kind is told by shade, size and
+label. `check-theme` holds every theme to the same roles, and a PDF printed from either dark theme
+opens in the light default, since a dark theme's ink would print as pale text on white
+(`paperTheme()` in `src/theme/useTheme.ts`).
+
 **The chrome has its own scale, apart from the diagram's** (#205). `theme.ui` holds the app's font
 sizes and line heights, two weights, corners, three elevations, five layers, two durations and an
 easing, control heights, the focus ring and spacing; `applyTheme()` writes them as
@@ -92,6 +103,19 @@ or the focus is on it; one without stays for as long as what it says is true. Ev
 stopped at its edge, and **the rest of the document `inert`** while it is up — all but the dialog
 and the toast stack, which sits above it. Settings, Feedback, Search and the logs question's *What's
 sent* use it. The read-only lock has no notice to move: #231 made it one pill in the top bar.
+
+**Empty, failed and loading are one form** (#665, decisions 5.0 and 5.4 of the design refresh). A
+state is a heading that says it, one sentence and at most two actions, at the top of the page's
+reading column where its content would begin — `StateForm` in `src/ui/StateForm.tsx`, with the
+title voice, `slate` body text and the chrome's buttons. No picture, no centred card and no spinner.
+A file that could not be read is a page that keeps its tab; the lost server takes the page; a list
+with nothing in it says so where its rows would begin. **Loading waits for a beat**: the page's
+frame draws at once, its body stays blank for `LOADING_BEAT_MS` (400 ms, beside the tooltip's delay
+in `src/ui/tooltipPlace.ts`) and then one quiet line says what is being read (`LoadingLine`, or
+`PageLoading` for the body). A fast local read shows nothing at all. Work with a length shows a
+count and a bar (`Progress`); a working control says what it is doing in its own words and holds
+its width. The state's column is the 650 px one decision 4.0 agreed; the beat is depth 6's one
+number when #682 settles every duration.
 
 **The scrim is `color.scrim`** (#684), a role of its own in every theme, translucent and dark: a
 theme can tune its shadows (`color.shadow`) without moving what its dialogs dim the page with. The

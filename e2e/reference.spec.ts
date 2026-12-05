@@ -11,9 +11,9 @@ const boards = fs
   .filter((f) => f.endsWith(".board.md"))
   .map((f) => `reference/${f.replace(".board.md", "")}`);
 
-const THEMES = ["paper", "neutral", "paper-dark"];
+const THEMES = ["paper", "neutral", "neutral-dark", "paper-dark"];
 
-/* **The smoke tier's share of the 45.** One board per way of laying a diagram out — ELK's layered
+/* **The smoke tier's share of the 60.** One board per way of laying a diagram out — ELK's layered
    graph (`architecture`, `erd`), swimlanes (`workflow`), the five layouts of our own (`sequence`,
    `timeline`, `gitgraph`, `sketch`, `chart`) and the mind map's tree — under the default theme, and
    the dark theme once. The rest run in the full suite. */

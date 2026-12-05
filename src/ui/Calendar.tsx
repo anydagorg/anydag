@@ -1,4 +1,5 @@
 import {
+  AlertCircle,
   ArrowUpRight,
   CalendarClock,
   Check,
@@ -10,6 +11,7 @@ import {
   FileText,
   ListFilter,
   Lock,
+  Repeat,
   Sun,
   Trash2,
   type LucideIcon,
@@ -26,11 +28,12 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   type RefObject,
   useSyncExternalStore,
 } from "react";
 
-import { blankEventText, createNote, setEvent, setTask, type BoardTree } from "@/board/useBoard";
+import { blankEventText, createNote, setEvent, setOccurrence, setTask, type BoardTree } from "@/board/useBoard";
 import {
   CAL_KINDS,
   CAL_LABEL,
@@ -66,6 +69,7 @@ import {
   withEnd,
   withStart,
   step,
+  repeatWords,
   whenWords,
   type Bar,
   type CalItem,
@@ -75,6 +79,7 @@ import {
 import { menuKey, menuWithin } from "@/calendar/menu";
 import { useZone } from "@/calendar/usePrefs";
 import { dayOf, momentOf, timeOf, type NoteEvent } from "@/note/event";
+import { seriesMoved } from "@/note/series";
 import { currentZone, wallOf, zoneName } from "@/note/zone";
 import { folderOf, projectFolders, projectFor, within, type Project } from "@/note/project";
 import { finished, titleStem, type Task, type TaskChange } from "@/note/task";
@@ -89,6 +94,7 @@ import { tagMatches, type TagFilter } from "./tagFilter";
 import { TagSelect } from "./tags/TagFilter";
 import { collation } from "@/locale";
 import { middle, type NewTab } from "./tabs/intent";
+import { Toast } from "./Toast";
 
 /**
  * The Calendar page: tasks, events and notes on one timeline, as a
@@ -188,6 +194,28 @@ interface OpenMenu {
 /** What a drag writes: an event's two lines, or a task's dates. */
 type Write = { event: { start: string; end: string | null } } | { task: Pick<TaskChange, "start" | "due"> };
 
+/** A point on the glass. */
+type At = { x: number; y: number };
+
+/** What a drop hands the page: the item, what it becomes, and where it was let go. */
+type OnWrite = (item: CalItem, next: Write, at?: At) => void;
+
+/** The two answers a moved occurrence of a series is asked for (#736). */
+type Scope = "this" | "all";
+
+/** An occurrence dropped somewhere else, waiting for *this one* or *all*. */
+interface Asking {
+  item: CalItem;
+  next: { start: string; end: string | null };
+  at: At;
+}
+
+/** What tells one occurrence of a series from another, where both are drawn: its date. */
+const itemKey = (item: CalItem): string => `${item.kind}:${item.name}${item.occurrence ? `@${item.occurrence}` : ""}`;
+
+/** A bar's or a block's item, and whether it is cut at either end of what is drawn. */
+const cutOf = ({ item, before, after }: { item: CalItem; before: boolean; after: boolean }) => ({ item, before, after });
+
 /** An event's lines as the list holds them: an absent end is no key. */
 const asEvent = (e: { start: string; end: string | null }): NoteEvent => ({ start: e.start, ...(e.end ? { end: e.end } : {}) });
 
@@ -217,6 +245,69 @@ interface Making {
   /** Where the card goes, on the glass. */
   x: number;
   y: number;
+}
+
+/** The question a moved occurrence asks, while it is asked, and a refusal of its answer, while it is said. */
+function ScopeAsk({ question }: { question: ReturnType<typeof useScope> }) {
+  return (
+    <>
+      {question.asking ? (
+        <ScopeMenu asking={question.asking} onPick={(answer) => void question.answer(answer)} onClose={question.cancel} />
+      ) : null}
+      {question.refused ? (
+        <Toast
+          icon={AlertCircle}
+          tone="danger"
+          role="alert"
+          data-dag-calendar-refused=""
+          title={question.refused}
+          timeout={8000}
+          onTimeout={question.unsay}
+          onDismiss={question.unsay}
+        >
+          {question.refused}
+        </Toast>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The question a moved occurrence of a series asks (#736), and its answer. *All* moves the series'
+ * one file as the occurrence was moved, and every occurrence follows — shown at once through
+ * `settle`, as any move is; *this one* makes the occurrence a file of its own and skips its date in
+ * the series: two writes the server makes, taking the first back if the second is refused. A refusal
+ * is said in words (`refused`).
+ */
+function useScope(settle: (name: string, got: Moved | null) => void) {
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const ask = useCallback((item: CalItem, next: Asking["next"], at?: At) => {
+    setAsking({ item, next, at: at ?? { x: innerWidth / 2, y: innerHeight / 2 } });
+  }, []);
+  const answer = useCallback(
+    async (scope: Scope) => {
+      const a = asking;
+      setAsking(null);
+      if (!a?.item.series || !a.item.occurrence) return;
+      const { item, next } = a;
+      if (scope === "this") {
+        const got = await setOccurrence(item.name, a.item.occurrence, next);
+        if ("error" in got) setRefused(got.error);
+        return;
+      }
+      const lines = seriesMoved(a.item.series, a.item.occurrence, next, currentZone());
+      const { end, ...rest } = { ...a.item.series, ...lines };
+      settle(item.name, { event: end ? { ...rest, end } : rest });
+      const got = await setEvent(item.name, lines);
+      settle(item.name, got ? { event: got } : null);
+      if (!got) setRefused(`${item.title} could not be moved. Try again.`);
+    },
+    [asking, settle],
+  );
+  const cancel = useCallback(() => setAsking(null), []);
+  const unsay = useCallback(() => setRefused(null), []);
+  return { asking, ask, answer, cancel, refused, unsay };
 }
 
 export function CalendarView({
@@ -326,26 +417,41 @@ export function CalendarView({
   /* `zone` is not an argument: `itemsOf` reads it through `src/note/zone.ts`. */
   const items = useMemo(() => itemsOf(listing, shown, first, last, inScope), [listing, shown, first, last, inScope, zone]);
 
-  /* An item dropped somewhere else, or with an edge pulled: what it becomes is shown at once, and
-     what the server wrote — or what the list says, when it refused — once it answers. */
-  const write = useCallback(async (item: CalItem, next: Write) => {
-    const settle = (got: Moved | null) =>
+  /* What this page has moved, until the list says so too — or, `null`, what the list says. */
+  const settle = useCallback(
+    (name: string, got: Moved | null) =>
       setPending((had) => {
         const out = { ...had };
-        if (got) out[item.name] = got;
-        else delete out[item.name];
+        if (got) out[name] = got;
+        else delete out[name];
         return out;
-      });
-    if ("event" in next && item.event) {
-      settle({ event: asEvent(next.event) });
-      const got = await setEvent(item.name, next.event);
-      settle(got ? { event: got } : null);
-    } else if ("task" in next && item.task) {
-      settle({ task: applied(item.task, next.task) });
-      const got = await setTask(item.name, next.task);
-      settle(got ? { task: got } : null);
-    }
-  }, []);
+      }),
+    [],
+  );
+  /* An occurrence of a series dropped somewhere else, waiting for its answer, and a refusal to say. */
+  const question = useScope(settle);
+  const askScope = question.ask;
+
+  /* An item dropped somewhere else, or with an edge pulled: what it becomes is shown at once, and
+     what the server wrote — or what the list says, when it refused — once it answers. An occurrence
+     of a series first asks *this one* or *all*, where it was let go. */
+  const write = useCallback(
+    async (item: CalItem, next: Write, at?: At) => {
+      if ("event" in next && item.occurrence && item.series) return askScope(item, next.event, at);
+      const settle1 = (got: Moved | null) => settle(item.name, got);
+      if ("event" in next && item.event) {
+        settle1({ event: asEvent(next.event) });
+        const got = await setEvent(item.name, next.event);
+        settle1(got ? { event: got } : null);
+      } else if ("task" in next && item.task) {
+        settle1({ task: applied(item.task, next.task) });
+        const got = await setTask(item.name, next.task);
+        settle1(got ? { task: got } : null);
+      }
+    },
+    [settle, askScope],
+  );
+
   /* The page hands the grid a handler that returns nothing: what a drop writes is the page's to
      settle, and a refused one is already told through `pending`. */
   const onWrite = useCallback(
@@ -545,6 +651,7 @@ export function CalendarView({
       )}
       {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
       {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
+      <ScopeAsk question={question} />
     </main>
   );
 }
@@ -807,6 +914,31 @@ function KindMark({ kind, item }: { kind: CalKind; item?: CalItem }) {
   return <Icon size={12} strokeWidth={2} aria-hidden="true" className="dag-calendar__mark" />;
 }
 
+/** What an item's tooltip says after its title: when it is, and — an event — where (#735). */
+function itemWords(item: CalItem): string {
+  const words = item.event
+    ? whenWords(item.event)
+    : item.task
+      ? `${item.first === item.last ? item.last : `${item.first} – ${item.last}`}`
+      : "Made that day";
+  const placed = item.event?.where ? `${words} · ${item.event.where}` : words;
+  /* An occurrence says its series repeats, and how (#736). */
+  return item.series?.repeat ? `${placed} · ${repeatWords(item.series)}` : placed;
+}
+
+/**
+ * Where an event is (#735), as written, after its title. The item is a link to its note, so a place
+ * that is a link opens from the event's own page; here it is its words.
+ */
+function ItemPlace({ item }: { item: CalItem }) {
+  const where = item.event?.where;
+  return where ? (
+    <span className="dag-calendar__place" data-dag-cal-place="">
+      {where}
+    </span>
+  ) : null;
+}
+
 /**
  * One thing on the calendar, as a link to its note: its mark, a timed event's hour, and its title.
  * The press is stopped, so it is never the start of a range somebody meant to draw. A right-click,
@@ -842,16 +974,13 @@ function ItemLink({
   const moved = useRef(false);
   const canMove = !!grab && movable(item);
   const time = item.at && !item.allDay ? clock(item.at.start) : null;
-  const words = item.event
-    ? whenWords(item.event)
-    : item.task
-      ? `${item.first === item.last ? item.last : `${item.first} – ${item.last}`}`
-      : "Made that day";
+  const said = itemWords(item);
   return (
     <a
       href={hrefOf(item.name)}
       className="dag-calendar__item"
       data-dag-cal-item={item.name}
+      data-dag-cal-occurrence={item.occurrence}
       data-kind={item.kind}
       data-done={isFinished(item.task) ? "" : undefined}
       data-before={before ? "" : undefined}
@@ -859,7 +988,7 @@ function ItemLink({
       data-short={short ? "" : undefined}
       data-movable={canMove ? "" : undefined}
       style={style}
-      title={canMove ? `${item.title} — ${words}. Drag to move it, or pull an end.` : `${item.title} — ${words}`}
+      title={canMove ? `${item.title} — ${said}. Drag to move it, or pull an end.` : `${item.title} — ${said}`}
       /* A link the browser would otherwise drag as a URL, which ends the pointer's gesture. */
       draggable={canMove ? false : undefined}
       onPointerDown={(e) => {
@@ -905,6 +1034,8 @@ function ItemLink({
       <KindMark kind={item.kind} item={item} />
       {time ? <span className="dag-calendar__time">{time}</span> : null}
       <span className="dag-calendar__name">{item.title}</span>
+      {item.occurrence ? <Repeat className="dag-calendar__repeat" size={12} strokeWidth={2} aria-hidden="true" /> : null}
+      {short ? null : <ItemPlace item={item} />}
       {/* Its ends, to pull — not an end that is off the page or cut at midnight, which is
           not where it ends. */}
       {canMove && axis && !before ? (
@@ -927,43 +1058,44 @@ const MENU_ROWS: { what: MenuAction; label: string; icon: LucideIcon; changes?: 
 
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
+/** `onClose` on a press anywhere outside `ref`'s element — a menu's or a card's way of being left. */
+function usePressOutside(ref: RefObject<HTMLElement | null>, onClose: () => void): void {
+  useEffect(() => {
+    const away = (e: PointerEvent) => void (ref.current?.contains(e.target as Node) || onClose());
+    document.addEventListener("pointerdown", away, true);
+    return () => document.removeEventListener("pointerdown", away, true);
+  }, [ref, onClose]);
+}
+
 /**
- * An item's menu — its right-click, the context-menu key or `shift+F10` — at the point that asked
- * for it, or under the item when the keyboard did. **The sidebar's menu control**: `role="menu"`,
- * rows of `dag-more__item` walked by the arrow keys, a `card` surface on the popover layer, a press
- * elsewhere or Escape shutting it. Read only, the two rows that change a file give way to the
- * lock's sentence, as a row's menu in the column does.
+ * A calendar menu at a point on the glass: **the sidebar's menu control** — `role="menu"`, rows of
+ * `dag-more__item` walked by the arrow keys, a `card` surface on the popover layer, a press
+ * elsewhere, Escape or Tab shutting it. An item's menu and the question a moved occurrence asks are
+ * both this, with their own rows.
  */
-function ItemMenu({
-  menu,
-  locked = false,
-  onPick,
+function MenuCard({
+  at,
+  label,
+  hook,
   onClose,
+  children,
 }: {
-  menu: OpenMenu;
-  /** Read only: what only reads a file is left, and the menu says why the rest is not. */
-  locked?: boolean;
-  onPick(what: MenuAction): void;
+  at: At;
+  label: string;
+  /** The data attribute the card wears: what it is, for the suite. */
+  hook: string;
   onClose(): void;
+  children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState(menu.at);
-
+  /* Kept inside the window (`menuWithin`), its first row taking the focus. */
+  const [pos, setPos] = useState(at);
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    setPos(menuWithin(menu.at, r, { width: innerWidth, height: innerHeight }));
-    el.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-  }, [menu]);
-
-  useEffect(() => {
-    const down = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("pointerdown", down, true);
-    return () => document.removeEventListener("pointerdown", down, true);
-  }, [onClose]);
+    const box = ref.current?.getBoundingClientRect();
+    if (box) setPos(menuWithin(at, box, { width: innerWidth, height: innerHeight }));
+    ref.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+  }, [at]);
+  usePressOutside(ref, onClose);
 
   const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key === "Escape") {
@@ -979,21 +1111,45 @@ function ItemMenu({
     }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const rows = Array.from(ref.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? []);
-    const at = rows.indexOf(document.activeElement as HTMLElement);
+    const now = rows.indexOf(document.activeElement as HTMLElement);
     e.preventDefault();
-    rows[(at + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length]?.focus();
+    rows[(now + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length]?.focus();
   };
 
   return (
     <div
       ref={ref}
       className="dag-cal-menu"
-      data-dag-cal-menu=""
+      {...{ [hook]: "" }}
       role="menu"
-      aria-label={`${menu.item.title}: actions`}
+      aria-label={label}
       style={{ left: pos.x, top: pos.y }}
       onKeyDown={onKey}
     >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * An item's menu — its right-click, the context-menu key or `shift+F10` — at the point that asked
+ * for it, or under the item when the keyboard did. Read only, the two rows that change a file give
+ * way to the lock's sentence, as a row's menu in the column does.
+ */
+function ItemMenu({
+  menu,
+  locked = false,
+  onPick,
+  onClose,
+}: {
+  menu: OpenMenu;
+  /** Read only: what only reads a file is left, and the menu says why the rest is not. */
+  locked?: boolean;
+  onPick(what: MenuAction): void;
+  onClose(): void;
+}) {
+  return (
+    <MenuCard at={menu.at} label={`${menu.item.title}: actions`} hook="data-dag-cal-menu" onClose={onClose}>
       {MENU_ROWS.map(({ what, label, icon: Icon, changes, danger }) =>
         locked && changes ? null : (
           <button
@@ -1010,8 +1166,59 @@ function ItemMenu({
         ),
       )}
       {locked ? <p className="dag-cal-menu__locked">Read only: unlock to change it.</p> : null}
-    </div>
+    </MenuCard>
   );
+}
+
+/** The two answers, in the order a person reads them: the narrow one first. */
+const SCOPE_ROWS: { what: Scope; label: string; icon: LucideIcon }[] = [
+  { what: "this", label: "This one", icon: CalendarClock },
+  { what: "all", label: "All", icon: Repeat },
+];
+
+/**
+ * The question a moved occurrence of a series asks where it was let go (#736): *this one*, which
+ * becomes a file of its own, or *all*, which moves the series. Escape, or a press elsewhere, puts it
+ * back and writes nothing.
+ */
+function ScopeMenu({ asking, onPick, onClose }: { asking: Asking; onPick(scope: Scope): void; onClose(): void }) {
+  return (
+    <MenuCard
+      at={asking.at}
+      label={`${asking.item.title} repeats: change this one or all?`}
+      hook="data-dag-cal-scope"
+      onClose={onClose}
+    >
+      <p className="dag-cal-menu__locked">{asking.item.title} repeats. Change:</p>
+      {SCOPE_ROWS.map(({ what, label, icon: Icon }) => (
+        <button
+          key={what}
+          type="button"
+          role="menuitem"
+          className="dag-more__item"
+          data-dag-cal-scope-item={what}
+          onClick={() => onPick(what)}
+        >
+          <Icon {...ICON} aria-hidden="true" />
+          <span>{label}</span>
+        </button>
+      ))}
+    </MenuCard>
+  );
+}
+
+/**
+ * What every grid of days is handed: today, the items, and what a click, a menu, a drawn range and a
+ * drop do there.
+ */
+interface Grid {
+  today: string;
+  items: CalItem[];
+  onOpen(name: string): void;
+  onMenu: AskMenu;
+  /** Absent while the app is locked, and with them the drags that make and move. */
+  onAsk?(start: string, end: string | null, x: number, y: number): void;
+  onWrite?: OnWrite;
 }
 
 /* -- the month ------------------------------------------------------------------------------- */
@@ -1027,17 +1234,10 @@ function Month({
   onAsk,
   onWrite,
   onDay,
-}: {
+}: Grid & {
   first: string;
   last: string;
   month: string;
-  today: string;
-  items: CalItem[];
-  onOpen(name: string): void;
-  onMenu: AskMenu;
-  /** Absent while the app is locked, and with them the drags that make and move. */
-  onAsk?(start: string, end: string | null, x: number, y: number): void;
-  onWrite?(item: CalItem, next: Write): void;
   onDay(day: string): void;
 }) {
   const days = daysFrom(first, last);
@@ -1045,7 +1245,7 @@ function Month({
   for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
   const grid = useRef<HTMLDivElement>(null);
   const drawRange = useDayRange(grid, (from, to, x, y) => onAsk?.(from, to === from ? null : to, x, y));
-  const grab = useGrab(grid, (item, next) => onWrite?.(item, next));
+  const grab = useGrab(grid, (item, next, at) => onWrite?.(item, next, at));
   return (
     <div
       className="dag-cal-month"
@@ -1145,7 +1345,7 @@ function DotMonth({
       <section className="dag-cal-dots__list" aria-label={on} data-dag-cal-dots-list={on}>
         <h2>{DAY_TITLE.format(calendarDate(on))}</h2>
         {list.length ? (
-          list.map((it) => <ItemLink key={it.name} item={it} onOpen={onOpen} onMenu={onMenu} />)
+          list.map((it) => <ItemLink key={itemKey(it)} item={it} onOpen={onOpen} onMenu={onMenu} />)
         ) : (
           <p className="dag-cal-dots__none">Nothing on this day.</p>
         )}
@@ -1202,10 +1402,8 @@ function MonthWeek({
       ))}
       {kept.map((b) => (
         <ItemLink
-          key={`${b.item.kind}:${b.item.name}`}
-          item={b.item}
-          before={b.before}
-          after={b.after}
+          key={itemKey(b.item)}
+          {...cutOf(b)}
           style={{ gridColumn: `${b.col + 1} / span ${b.span}`, gridRow: b.lane + 2 }}
           grab={grab}
           axis="x"
@@ -1333,11 +1531,7 @@ const minutesOf = (hhmm: string): number => {
  * them, or a ghost in the hour grid — and that is exactly what is written when it is let go. The item
  * it was picked up from is dimmed. Escape puts it back.
  */
-function useGrab(
-  host: RefObject<HTMLElement | null>,
-  onWrite: (item: CalItem, next: Write) => void,
-  onGhost?: (g: Ghost | null) => void,
-): Grab {
+function useGrab(host: RefObject<HTMLElement | null>, onWrite: OnWrite, onGhost?: (g: Ghost | null) => void): Grab {
   return useCallback(
     (item, e, dragged, edge, axis) => {
       const from = spotAt(host.current, e.clientX, e.clientY);
@@ -1347,6 +1541,8 @@ function useGrab(
       const inGrid = from.minute !== undefined;
       let next: Write | null = null;
       let off = false;
+      /* Where it is let go: a series' occurrence asks its question there (#736). */
+      let last: At = { x: e.clientX, y: e.clientY };
 
       const at = (s: Spot): Write | null => {
         const ev = item.event;
@@ -1427,13 +1623,14 @@ function useGrab(
             addEventListener("keydown", esc, true);
           }
           if (off) return;
+          last = { x: ev.clientX, y: ev.clientY };
           const s = spotAt(host.current, ev.clientX, ev.clientY);
           if (!s) return;
           next = at(s);
           if (next) show(next);
         },
         onDrop() {
-          if (!off && next && !idle(item, next)) onWrite(item, next);
+          if (!off && next && !idle(item, next)) onWrite(item, next, last);
         },
         onEnd() {
           stop();
@@ -1447,24 +1644,7 @@ function useGrab(
 
 /* -- a week, or a run of days --------------------------------------------------------------- */
 
-function Columns({
-  days,
-  today,
-  items,
-  onOpen,
-  onMenu,
-  onAsk,
-  onWrite,
-}: {
-  days: string[];
-  today: string;
-  items: CalItem[];
-  onOpen(name: string): void;
-  onMenu: AskMenu;
-  /** Absent while the app is locked, and with them the drags that make and move. */
-  onAsk?(start: string, end: string | null, x: number, y: number): void;
-  onWrite?(item: CalItem, next: Write): void;
-}) {
+function Columns({ days, today, items, onOpen, onMenu, onAsk, onWrite }: Grid & { days: string[] }) {
   const bars = lanes(
     items.filter((i) => i.allDay),
     days,
@@ -1488,7 +1668,7 @@ function Columns({
      gesture for the all-day row and the grid, so a thing can be taken from one to the other. */
   const [moving, setMoving] = useState<Ghost | null>(null);
   const cols = useRef<HTMLDivElement>(null);
-  const grab = useGrab(cols, (item, next) => onWrite?.(item, next), setMoving);
+  const grab = useGrab(cols, (item, next, at) => onWrite?.(item, next, at), setMoving);
 
   /* Opened on the working day rather than on midnight — once, when the grid first has a height. */
   useLayoutEffect(() => {
@@ -1549,10 +1729,8 @@ function Columns({
         )}
         {kept.map((b) => (
           <ItemLink
-            key={`${b.item.kind}:${b.item.name}`}
-            item={b.item}
-            before={b.before}
-            after={b.after}
+            key={itemKey(b.item)}
+            {...cutOf(b)}
             style={{ gridColumn: `${b.col + 2} / span ${b.span}`, gridRow: b.lane + 1 }}
             grab={onWrite ? grab : undefined}
             axis="x"
@@ -1717,10 +1895,8 @@ function DayColumn({
       <RangeGhost range={range} />
       {placed.map((b) => (
         <ItemLink
-          key={`${b.item.kind}:${b.item.name}`}
-          item={b.item}
-          before={b.before}
-          after={b.after}
+          key={itemKey(b.item)}
+          {...cutOf(b)}
           style={{ "--at": b.top, "--len": b.length, "--col": b.col, "--of": b.of } as CSSProperties}
           short={b.length < SHORT_BLOCK}
           grab={grab}
@@ -1748,27 +1924,10 @@ function DayColumn({
  * moves one and pulls its ends (the same `spotAt`, the same `minutesAt`), and `useDayRange` makes an
  * all-day event across the days at the start of the rows.
  */
-function Rows({
-  days,
-  today,
-  items,
-  onOpen,
-  onMenu,
-  onAsk,
-  onWrite,
-}: {
-  days: string[];
-  today: string;
-  items: CalItem[];
-  onOpen(name: string): void;
-  onMenu: AskMenu;
-  /** Absent while the app is locked, and with them the drags that make and move. */
-  onAsk?(start: string, end: string | null, x: number, y: number): void;
-  onWrite?(item: CalItem, next: Write): void;
-}) {
+function Rows({ days, today, items, onOpen, onMenu, onAsk, onWrite }: Grid & { days: string[] }) {
   const cols = useRef<HTMLDivElement>(null);
   const [moving, setMoving] = useState<Ghost | null>(null);
-  const grab = useGrab(cols, (item, next) => onWrite?.(item, next), setMoving);
+  const grab = useGrab(cols, (item, next, at) => onWrite?.(item, next, at), setMoving);
   return (
     <div className="dag-cal-rows" ref={cols} data-dag-cal-rows="">
       <div className="dag-cal-rows__head">
@@ -1854,7 +2013,7 @@ function DayRow({
         onPointerDown={onAsk ? drawDays : undefined}
       >
         {allDay.map((item) => (
-          <ItemLink key={`${item.kind}:${item.name}`} item={item} grab={grab} axis="y" onOpen={onOpen} onMenu={onMenu} />
+          <ItemLink key={itemKey(item)} item={item} grab={grab} axis="y" onOpen={onOpen} onMenu={onMenu} />
         ))}
       </div>
       <div
@@ -1866,10 +2025,8 @@ function DayRow({
         <RangeGhost range={range} />
         {placed.map((b) => (
           <ItemLink
-            key={`${b.item.kind}:${b.item.name}`}
-            item={b.item}
-            before={b.before}
-            after={b.after}
+            key={itemKey(b.item)}
+            {...cutOf(b)}
             style={{ "--at": b.top, "--len": b.length, "--lane": b.col } as CSSProperties}
             grab={grab}
             axis="x"
@@ -1942,14 +2099,7 @@ function NewEvent({
     });
     titleField.current?.focus();
   }, [making]);
-
-  useEffect(() => {
-    const down = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener("pointerdown", down, true);
-    return () => document.removeEventListener("pointerdown", down, true);
-  }, [onClose]);
+  usePressOutside(ref, onClose);
 
   /* The event bar's writers: an end nobody has stays no line, not an empty one (`asEvent`). */
   const setAllDay = (on: boolean) => setDraft((d) => asEvent(withAllDay(d, on)));

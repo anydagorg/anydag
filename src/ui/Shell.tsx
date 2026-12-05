@@ -75,7 +75,6 @@ import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFi
 import type { PlaceId } from "./places";
 import { TrashNotice, type Gone } from "./TrashNotice";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
-import { ServerLost } from "./ServerLost";
 import { ToastHost } from "./Toast";
 import { TelemetryPrompt } from "@/telemetry/Prompt";
 import type { NewTab } from "./tabs/intent";
@@ -679,11 +678,11 @@ export function Shell({
           return null;
         });
       },
-      async upload(list, folder) {
+      async upload(list, folder, onProgress) {
         /* Into the folder asked for, which is opened so the rows appear where they were dropped
 . Nothing is opened for them: an upload is filing something away, and the page
            somebody is working on stays theirs. */
-        const { done, errors } = await uploadFiles(list, folder);
+        const { done, errors } = await uploadFiles(list, folder, onProgress);
         if (done.length && folder) setFolders((had) => (had.has(folder) ? had : new Set([...had, ...ancestors(`${folder}/x`)])));
         return errors;
       },
@@ -1181,7 +1180,6 @@ export function Shell({
           ) : null}
           {tagging ? <TagPopover what={tagging} tags={tags[tagging.name] ?? NO_TAGS} onClose={stopTagging} /> : null}
           {cloud ? <TelemetryPrompt page={asking} /> : null}
-          <ServerLost />
         </ToastHost>
       </SidebarContext.Provider>
     </div>

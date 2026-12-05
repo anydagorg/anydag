@@ -13,6 +13,8 @@
   color: var(--dag-color-ink);
 }
 .dag-trash > * { max-width: 880px; margin-inline: auto; }
+/* A state is the 650 px reading column, not the page's 880 (#665). */
+.dag-trash .dag-state { max-width: 650px; }
 .dag-trash__bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .dag-trash__filter {
   flex: 0 1 280px;
@@ -28,7 +30,6 @@
 }
 .dag-trash__filter:focus-visible { box-shadow: var(--focus-ring); }
 .dag-trash__intro { margin: 0 auto 16px; font-size: var(--chrome-text-md); line-height: 1.5; color: var(--dag-color-slate); }
-.dag-trash__none { margin: 24px auto; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
 
 /* The buttons: a quiet one that restores, the danger one that cannot be undone. */
 .dag-trash__plain,
@@ -85,8 +86,10 @@
 .dag-trash__said--problem { color: var(--dag-color-dangerText); }
 
 /* One heading per day, saying the two dates every row of it used to repeat; the rows under it are
-   a list with no rules between them, the sidebar's, and Restore and Delete appear on the row the
-   pointer is on — always on a touch screen, which has no pointer to be on a row. */
+   list rows (`ListRow`, #664) with no rules between them — the mark, the name, what it was and where,
+   on one line — and Restore and Delete appear on the row the pointer is on, always on a touch screen,
+   which has no pointer to be on a row. While the vault is read only every row is refused: dimmed, and
+   saying *Read only*. */
 .dag-trash__day + .dag-trash__day { margin-top: 20px; }
 .dag-trash__heading {
   display: flex;
@@ -103,30 +106,32 @@
 .dag-trash__left { margin-left: auto; font-weight: var(--dag-ui-weight-regular); color: var(--dag-color-slate); }
 .dag-trash__rows { margin: 0 auto; padding: 0; list-style: none; }
 .dag-trash__row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
   min-height: var(--chrome-row-list);
-  padding: 4px 6px;
+  padding-inline: 6px;
   border-radius: var(--dag-ui-radius-control);
 }
-.dag-trash__row:hover { background: var(--dag-color-paper100); }
 @media (hover: hover) {
   .dag-trash__acts { opacity: 0; transition: opacity var(--dag-ui-motion-fast) var(--dag-ui-motion-ease); }
   .dag-trash__row:hover .dag-trash__acts,
   .dag-trash__row:focus-within .dag-trash__acts { opacity: 1; }
 }
-.dag-trash__mark { flex: none; display: inline-flex; color: var(--dag-color-muted); }
-.dag-trash__what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.dag-trash__title { overflow: hidden; font-size: var(--chrome-text-md); text-overflow: ellipsis; white-space: nowrap; color: var(--dag-color-ink); }
+.dag-trash__row .dag-listrow__mark { color: var(--dag-color-slate); }
+/* The name keeps what it can; what it was and where gives way first, to an ellipsis. */
+.dag-trash__row .dag-listrow__name { flex: 0 1 auto; }
+.dag-trash__row .dag-listrow__facts { flex: 1 1 0; min-width: 0; }
+.dag-trash__title,
 .dag-trash__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dag-trash__title { min-width: 0; }
 .dag-trash__acts { flex: none; display: flex; align-items: center; gap: 4px; }
 .dag-trash__forget:hover { color: var(--dag-color-dangerText); }
 @media (max-width: 719px) {
   .dag-trash { padding: 16px 12px 96px; }
   .dag-trash__bar { flex-wrap: wrap; }
   .dag-trash__filter { flex: 1 1 140px; min-height: 40px; font-size: var(--chrome-text-lg); }
-  .dag-trash__row { align-items: flex-start; padding: 10px 4px; }
+  /* A phone's row is two lines: the name and its actions, then what it was and where. */
+  .dag-trash__row { flex-wrap: wrap; align-content: center; row-gap: 0; padding: 6px 4px; }
+  .dag-trash__row .dag-listrow__name { flex: 1 1 0; }
+  .dag-trash__row .dag-listrow__facts { order: 1; flex-basis: 100%; padding-inline-start: 22px; }
   .dag-trash__meta { white-space: normal; }
   .dag-trash__plain { min-height: 36px; }
 }

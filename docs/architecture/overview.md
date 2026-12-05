@@ -41,7 +41,8 @@ their own — drawn by KaTeX in a note, its editor, a board's text card, a quiz 
 And **a note can be a task**: `kind: task` in its frontmatter makes it one, with the vault's
 `number:` (`#31`, which any note can link by), one of seven `state:`s, and an optional `due:` date
 and `who:`. **A folder can be a project**: a note with a `project:` in it.
-**The three are on one timeline**: a note with a `start:` that is not a task is an **event**, and the
+**The three are on one timeline**: a note that says `kind: event`, with a `start:`, an `end:` and a
+`where:`, is an **event** (one written before #735 with a `start:` and no kind still is), and the
 **Calendar** draws events, tasks and notes. See *Tasks*, *Projects* and *The calendar*.
 
 And a person can **write a quiz** (`<name>.quiz.md`, practised a question at a time, the misses kept

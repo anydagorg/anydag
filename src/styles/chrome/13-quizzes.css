@@ -134,7 +134,6 @@
 .dag-quizzes__new input::placeholder { color: var(--dag-color-slate); }
 .dag-quizzes__new input:focus { outline: none; }
 .dag-quizzes__new:focus-within { color: var(--dag-color-slate); box-shadow: var(--focus-ring-inset); }
-.dag-quizzes__empty { max-width: 1040px; margin: 16px auto; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
 
 /* A quiz's form. */
 .dag-quiz {

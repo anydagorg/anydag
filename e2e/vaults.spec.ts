@@ -501,7 +501,7 @@ test(
     await page.locator("[data-dag-welcome-create-vault]").click();
     await expect(page.locator("[data-dag-vault-create-form]")).toBeVisible();
     await expect(title).toHaveText("Create a vault");
-    await expect(card.locator(".dag-welcome__hint")).toContainText("Give it a name");
+    await expect(card.locator(".dag-state__sentence")).toContainText("Give it a name");
     const form = page.locator("[data-dag-vault-create-form]");
     const name = page.locator("[data-dag-vault-create-name]");
     const create = page.locator("[data-dag-vault-create-go]");

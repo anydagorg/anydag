@@ -171,6 +171,15 @@ test("the vault's links switch is on by default, and is the vault's preference",
   expect(kept[0]![1]).toBe("0");
 });
 
+test("Appearance offers the four themes, each by the name a person knows it by", async ({ page }) => {
+  await open(page);
+  await openSettings(page, "appearance");
+  const theme = page.locator("[data-dag-setting-theme]");
+  await expect(theme.locator("option")).toHaveText(["Neutral", "Neutral Dark", "Light", "Dark"]);
+  await expect(theme.locator("option")).toHaveCount(4);
+  await expect(theme).toHaveValue("paper");
+});
+
 test("a tab's reset puts back what that tab shows, and nothing on another tab", async ({ page }) => {
   await open(page);
   await openSettings(page, "export");
@@ -585,6 +594,8 @@ test("its elevation is a soft shadow on paper and a dark one on paper-dark", asy
 });
 
 test("the AI tab wears the prompt card's look in every theme", async ({ page }) => {
+  /* Four themes now, each a page load and a panel: the default 30 s is a coin toss here. */
+  test.setTimeout(60_000);
   /* Both lists are fixed so the picture is the tab's look and not this machine's sign-ins: Claude
      Code ready for the diagrams, and the Assistant on the same. */
   const llm = providerList();
@@ -607,7 +618,7 @@ test("the AI tab wears the prompt card's look in every theme", async ({ page }) 
       }),
     }),
   );
-  for (const theme of ["neutral", "paper", "paper-dark"]) {
+  for (const theme of ["neutral", "neutral-dark", "paper", "paper-dark"]) {
     await open(page, `&theme=${theme}`);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await openSettings(page, "ai");

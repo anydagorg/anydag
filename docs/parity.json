@@ -373,6 +373,14 @@
       "mcp": ["task_set"]
     },
     {
+      "id": "task.log",
+      "area": "Tasks",
+      "what": "Add a line to a task's log, the last section of its file; the app adds its own on a change of state, project or who",
+      "rest": ["POST /__board/task/log"],
+      "cli": {"admin": false},
+      "mcp": ["task_log"]
+    },
+    {
       "id": "task.number",
       "area": "Tasks",
       "what": "Give a task the vault's next number (#31), never one given before, also after its task was trashed",
@@ -383,7 +391,7 @@
     {
       "id": "event.list",
       "area": "Events",
-      "what": "Every event, with when it starts and ends, soonest first; one project or tag",
+      "what": "Every event, with when it starts and ends, where it is and how it repeats — a series once, with its occurrences in a range — soonest first; one project or tag",
       "rest": ["GET /__board/list"],
       "cli": {"admin": false},
       "mcp": ["event_list"]
@@ -391,7 +399,7 @@
     {
       "id": "event.create",
       "area": "Events",
-      "what": "Make an event: a note with a start and an end",
+      "what": "Make an event: a note that says kind: event, with a start, an end, a place, and how it repeats",
       "rest": ["POST /__board/create"],
       "cli": {"admin": false},
       "mcp": ["event_create"]
@@ -399,8 +407,16 @@
     {
       "id": "event.set",
       "area": "Events",
-      "what": "Move an event, or make a note an event and back",
+      "what": "Move an event, say where it is, make it repeat (`repeat`, `until`, `skip`), or make a note an event and back",
       "rest": ["POST /__board/event"],
+      "cli": {"admin": false},
+      "mcp": ["event_set"]
+    },
+    {
+      "id": "event.occurrence",
+      "area": "Events",
+      "what": "Move or change one occurrence of an event that repeats alone (this one): a file of its own, and the date in the series' skip",
+      "rest": ["POST /__board/event/occurrence"],
       "cli": {"admin": false},
       "mcp": ["event_set"]
     },

@@ -6,7 +6,9 @@ import type { FileKind, TrashEntry } from "@/board/useBoard";
 import { FileIcon as AttachmentIcon } from "@/files/FileIcon";
 import { lockedAffordance, refuseLocked, setLocked, useLocked } from "@/settings/lock";
 
+import { ListRow } from "./ListRow";
 import { daysLeft, deleteForever, emptyTrash, readTrash, restoreFromTrash, type TrashList } from "./trashApi";
+import { PageLoading, StateForm } from "./StateForm";
 import { counted, leaf, parentOf } from "./tree";
 
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -76,6 +78,91 @@ function Mark({ entry }: { entry: TrashEntry }) {
   if (entry.kind === "file") return <AttachmentIcon name={entry.name} {...SMALL} />;
   const Icon = KIND_ICON[entry.kind];
   return <Icon {...SMALL} aria-hidden="true" />;
+}
+
+/**
+ * A line's actions, at the end of its row: Restore and Delete forever, which asks in the row before
+ * it deletes. While the vault is read only both are there and refuse, saying why (the row says
+ * *Read only* beside them).
+ */
+function RowActs({
+  entry,
+  locked,
+  asking,
+  pending,
+  onRestore,
+  onAsk,
+  onForget,
+  onKeep,
+}: {
+  entry: TrashEntry;
+  locked: boolean;
+  asking: boolean;
+  pending: boolean;
+  onRestore(): void;
+  onAsk(): void;
+  onForget(): void;
+  onKeep(): void;
+}) {
+  return locked ? (
+    <span className="dag-trash__acts">
+      <button
+        type="button"
+        className="dag-trash__plain"
+        data-dag-trash-restore=""
+        {...lockedAffordance(true)}
+        onClick={() => refuseLocked()}
+      >
+        <RotateCcw {...SMALL} aria-hidden="true" />
+        Restore
+      </button>
+      <button
+        type="button"
+        className="dag-icon dag-trash__forget"
+        data-dag-trash-forget=""
+        aria-label={`Delete ${nameOf(entry)} for good`}
+        {...lockedAffordance(true)}
+        onClick={() => refuseLocked()}
+      >
+        <Trash2 {...SMALL} aria-hidden="true" />
+      </button>
+    </span>
+  ) : asking ? (
+    <span className="dag-trash__ask dag-trash__ask--row" role="alertdialog" aria-label={`Delete ${nameOf(entry)} for good`}>
+      <span>Delete for good?</span>
+      <button
+        type="button"
+        className="dag-icon dag-trash__danger"
+        data-dag-trash-forget-confirm=""
+        aria-label={`Delete ${nameOf(entry)} for good`}
+        autoFocus
+        onClick={onForget}
+      >
+        <Check {...SMALL} aria-hidden="true" />
+      </button>
+      <button type="button" className="dag-icon" aria-label="Keep it" onClick={onKeep}>
+        <X {...SMALL} aria-hidden="true" />
+      </button>
+    </span>
+  ) : (
+    <span className="dag-trash__acts">
+      <button type="button" className="dag-trash__plain" data-dag-trash-restore="" disabled={pending} onClick={onRestore}>
+        <RotateCcw {...SMALL} aria-hidden="true" />
+        Restore
+      </button>
+      <button
+        type="button"
+        className="dag-icon dag-trash__forget"
+        data-dag-trash-forget=""
+        aria-label={`Delete ${nameOf(entry)} for good`}
+        title="Delete for good"
+        disabled={pending}
+        onClick={onAsk}
+      >
+        <Trash2 {...SMALL} aria-hidden="true" />
+      </button>
+    </span>
+  );
 }
 
 /**
@@ -246,17 +333,16 @@ export function TrashView({ onOpen }: { onOpen(kind: FileKind, name: string): vo
         </p>
       ) : null}
 
-      {failed && !list ? (
-        <p className="dag-trash__none" role="alert">
-          The trash could not be read. Try again in a moment.
-        </p>
-      ) : list && !count ? (
-        <p className="dag-trash__none" data-dag-trash-none="">
-          Nothing in the trash.
-        </p>
-      ) : list && !shown.length ? (
-        <p className="dag-trash__none">Nothing in the trash matches “{filter.trim()}”.</p>
-      ) : (
+      <TrashState
+        failed={failed}
+        list={list}
+        count={count}
+        shown={shown.length}
+        filter={filter}
+        onRetry={() => void load()}
+        onClear={() => setFilter("")}
+      />
+      {shown.length ? (
         <div className="dag-trash__days">
           {byDay(shown).map(([day, entries]) => (
             <section key={day} className="dag-trash__day" data-dag-trash-day={day}>
@@ -270,102 +356,98 @@ export function TrashView({ onOpen }: { onOpen(kind: FileKind, name: string): vo
                   const what = e.kind === "folder" ? holding(e) : KIND_WORD[e.kind];
                   const pending = busy.has(e.id);
                   return (
-                    <li
+                    <ListRow
+                      as="li"
                       key={e.id}
                       className="dag-trash__row"
                       data-dag-trash-entry={e.name}
                       data-dag-trash-id={e.id}
                       data-dag-trash-kind={e.kind}
-                    >
-                      <span className="dag-trash__mark">
-                        <Mark entry={e} />
-                      </span>
-                      <span className="dag-trash__what">
+                      refused={locked ? "Read only" : undefined}
+                      mark={<Mark entry={e} />}
+                      name={
                         <span className="dag-trash__title" title={e.name}>
                           {nameOf(e)}
                         </span>
-                        <span className="dag-trash__meta dag-voice-fact">
+                      }
+                      facts={
+                        <span className="dag-trash__meta">
                           {what}
                           {where ? ` · in ${where}` : ""}
                         </span>
-                      </span>
-                      {locked ? (
-                        <span className="dag-trash__acts">
-                          <button
-                            type="button"
-                            className="dag-trash__plain"
-                            data-dag-trash-restore=""
-                            {...lockedAffordance(true)}
-                            onClick={() => refuseLocked()}
-                          >
-                            <RotateCcw {...SMALL} aria-hidden="true" />
-                            Restore
-                          </button>
-                          <button
-                            type="button"
-                            className="dag-icon dag-trash__forget"
-                            data-dag-trash-forget=""
-                            aria-label={`Delete ${nameOf(e)} for good`}
-                            {...lockedAffordance(true)}
-                            onClick={() => refuseLocked()}
-                          >
-                            <Trash2 {...SMALL} aria-hidden="true" />
-                          </button>
-                        </span>
-                      ) : asking === e.id ? (
-                        <span
-                          className="dag-trash__ask dag-trash__ask--row"
-                          role="alertdialog"
-                          aria-label={`Delete ${nameOf(e)} for good`}
-                        >
-                          <span>Delete for good?</span>
-                          <button
-                            type="button"
-                            className="dag-icon dag-trash__danger"
-                            data-dag-trash-forget-confirm=""
-                            aria-label={`Delete ${nameOf(e)} for good`}
-                            autoFocus
-                            onClick={() => void forget(e)}
-                          >
-                            <Check {...SMALL} aria-hidden="true" />
-                          </button>
-                          <button type="button" className="dag-icon" aria-label="Keep it" onClick={() => setAsking(null)}>
-                            <X {...SMALL} aria-hidden="true" />
-                          </button>
-                        </span>
-                      ) : (
-                        <span className="dag-trash__acts">
-                          <button
-                            type="button"
-                            className="dag-trash__plain"
-                            data-dag-trash-restore=""
-                            disabled={pending}
-                            onClick={() => void restore(e)}
-                          >
-                            <RotateCcw {...SMALL} aria-hidden="true" />
-                            Restore
-                          </button>
-                          <button
-                            type="button"
-                            className="dag-icon dag-trash__forget"
-                            data-dag-trash-forget=""
-                            aria-label={`Delete ${nameOf(e)} for good`}
-                            title="Delete for good"
-                            disabled={pending}
-                            onClick={() => setAsking(e.id)}
-                          >
-                            <Trash2 {...SMALL} aria-hidden="true" />
-                          </button>
-                        </span>
-                      )}
-                    </li>
+                      }
+                      end={
+                        <RowActs
+                          entry={e}
+                          locked={locked}
+                          asking={asking === e.id}
+                          pending={pending}
+                          onRestore={() => void restore(e)}
+                          onAsk={() => setAsking(e.id)}
+                          onForget={() => void forget(e)}
+                          onKeep={() => setAsking(null)}
+                        />
+                      }
+                    />
                   );
                 })}
               </ul>
             </section>
           ))}
         </div>
-      )}
+      ) : null}
     </main>
   );
+}
+
+/** The trash's states: read, failed, nothing, or nothing matching (#665). */
+function TrashState({
+  failed,
+  list,
+  count,
+  shown,
+  filter,
+  onRetry,
+  onClear,
+}: {
+  failed: boolean;
+  list: TrashList | null;
+  count: number;
+  shown: number;
+  filter: string;
+  onRetry(): void;
+  onClear(): void;
+}) {
+  if (failed && !list)
+    return (
+      <StateForm
+        title="The trash could not be read"
+        sentence="Try again in a moment."
+        actions={[{ label: "Try again", onClick: onRetry }]}
+        role="alert"
+        data={{ "data-dag-trash-failed": "" }}
+        className="dag-trash__state"
+      />
+    );
+  if (!list) return <PageLoading label="Reading the trash…" className="dag-trash__loading" />;
+  if (!count)
+    return (
+      <StateForm
+        title="Nothing in the trash"
+        sentence="Files you delete come here, then go for good."
+        data={{ "data-dag-trash-none": "" }}
+        className="dag-trash__state"
+      />
+    );
+  if (!shown)
+    return (
+      <StateForm
+        title={`Nothing in the trash matches “${filter.trim()}”`}
+        sentence="Nothing in here has that in its title or name."
+        actions={[{ label: "Clear the filter", onClick: onClear }]}
+        data={{ "data-dag-trash-none": "" }}
+        className="dag-trash__state"
+      />
+    );
+  return null;
 }

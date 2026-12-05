@@ -10,7 +10,7 @@ import { resolveTheme } from "./resolve";
  * Every theme in `themes/`, found by shape rather than by a list.
  *
  * Adding a look is adding a folder — nothing in `src/` names `paper`, which is the property the
- * whole theme layer exists to have. Eager because there are two of them and a lazy import would put
+ * whole theme layer exists to have. Eager because there are four of them and a lazy import would put
  * a flash of unstyled board between the first paint and the theme.
  *
  * Resolved once, here, so every later reader — CSS through `applyTheme`, arithmetic through
@@ -27,13 +27,16 @@ export const THEME_NAMES = Object.keys(THEMES).sort();
 export const DEFAULT_THEME = THEMES.paper ? "paper" : (THEME_NAMES[0] ?? "");
 
 /**
- * The theme a page of paper is printed in: the one on screen when it is light, and the default
- * otherwise. A PDF is paper, and a dark theme's ink is light — printed, it is pale text on
- * a white sheet, or a sheet the printer has to flood black. `paper-dark` shares the default's
- * metrics, so nothing measured for the screen is measured differently for the page.
+ * The theme a page of paper is printed in: the one on screen when it is light, and its own light
+ * twin otherwise. A PDF is paper, and a dark theme's ink is light — printed, it is pale text on
+ * a white sheet, or a sheet the printer has to flood black. The twin is the dark theme's name
+ * without `-dark` (`paper-dark` prints in `paper`, `neutral-dark` in `neutral`), so the page keeps
+ * the metrics and typeface it was measured with; then the default, then any light theme.
  */
 export function paperTheme(current: Theme): Theme {
   if (current.color.scheme !== "dark") return current;
+  const twin = THEMES[current.name.replace(/-dark$/, "")];
+  if (twin && twin.color.scheme !== "dark") return twin;
   const fallback = THEMES[DEFAULT_THEME];
   if (fallback && fallback.color.scheme !== "dark") return fallback;
   return Object.values(THEMES).find((t) => t.color.scheme !== "dark") ?? current;

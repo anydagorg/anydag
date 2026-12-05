@@ -63,10 +63,11 @@ none of them.
 |---|---|
 | `title` | the note's title, when it is a string that is not blank, trimmed. Otherwise there is none, and an app may show the file's name. |
 | `id` | the document id ([`vault.md`](vault.md), *Document ids*) |
-| `kind` | what the note is: `task` (below); `event` and `project` are reserved |
+| `kind` | what the note is: `task` or `event` (below); `project` is reserved |
 | `number` `state` `due` `start` `priority` `who` | a **task** (below), when `kind` is `task` |
 | `project` `hue` | a **project** (below) |
-| `start` `end` | an **event** (below), unless the note is a task |
+| `start` `end` `where` | an **event** (below), unless the note is a task |
+| `repeat` `until` `skip` | a **series**: an event that repeats (below) |
 | `tags` | the **tags** (below) |
 
 A `status:` line is not one of them. It is the author's, like any key the table does not name.
@@ -78,9 +79,10 @@ of `task`, `event` and `project`. Anything else, another word or a value that is
 kind, and the line is the author's. A reader reports the kind, or none.
 
 - `task` makes the note a task (below).
-- `event` and `project` are **reserved**. A reader reports them as the kind and reads nothing more
-  from them yet: an event is still a note with a `start:` moment and a project a note with a
-  `project:`, whatever their kind says. A writer must not give either word another meaning.
+- `event` makes the note an event when it has a `start:` moment (below).
+- `project` is **reserved**. A reader reports it as the kind and reads nothing more from it yet: a
+  project is still a note with a `project:`, whatever its kind says. A writer must not give the word
+  another meaning.
 
 Cases: `kind-reserved`, `kind-unknown`.
 
@@ -111,6 +113,31 @@ it on its own.
 
 Cases: `task`, `task-no-state`, `task-invalid-values`, `not-a-task`, `status-start-is-event`.
 
+#### The log
+
+A task's **log** is the last section of its file (#717): a `## Log` heading, then one line for each
+entry, oldest first.
+
+    ## Log
+    - 2026-11-30 09:12  Inbox to Todo
+    - 2026-12-02 10:05  Todo to In progress
+    - 2026-12-03 16:30  Two calls done. Both stopped at the CSV step.
+
+- **The section** is there when the last heading of level one or two in the body, outside a code
+  fence, is an ATX `## Log` (trimmed, any case, closing `#`s allowed). A `## Log` that another
+  `#` or `##` heading follows is the author's text, and so is one inside a fence. A heading of level
+  three or more does not end the section. Only a task has a log: a plain note's `## Log` is its text.
+- **An entry** is a line in the section that starts at column 0 with `-`, `*` or `+` and white space.
+  Its **stamp** is the date `YYYY-MM-DD` it starts with, then a space and `HH:MM` when there is one,
+  then white space: a local date and time with no zone, in the vault's time zone. `text` is the rest,
+  trimmed. An entry with no stamp has only `text`. A line indented under an entry goes on with it,
+  joined with one space. Any other line in the section — blank, a paragraph — is no entry.
+- What an entry says is the writer's: the app writes `Todo to In progress` for a change of state,
+  `Handed to <who>` and `Back from <who>` for a change of `who`, and `Moved to <project>` or
+  `Moved out of <project>` when the file moves between projects. A reader does not interpret them.
+
+Cases: `task-log`, `task-log-not-last`, `task-log-in-fence`, `log-not-a-task`.
+
 #### Project
 
 A note is a project when `project` is one of `active` `paused` `done` (trimmed, any case). Its `hue` is
@@ -120,7 +147,9 @@ any case), or absent. A project's folder holds its tasks, which is the app's bus
 #### Event
 
 A note is an event when it is **not a task** (its `kind` is not `task`) and `start` is a *moment*. A
-moment is one of:
+note that says `kind: event` is how every writer makes one (v0.2, #735); a note with a `start:` moment
+and no `kind`, as every event was written before, is read as one too. A note that says `kind: event`
+with no `start:` moment is no event: it has nothing to put on a day. A moment is one of:
 
 - a date, `YYYY-MM-DD`, as for a task: an all-day event;
 - a time, `YYYY-MM-DD` then `T`, `t` or a space, `HH:MM`, optional `:SS`, and an optional zone, which
@@ -129,9 +158,79 @@ moment is one of:
   as `Z` or `±HH:MM`. A time with no zone is a wall-clock time in the vault's time zone.
 
 `end` is read the same way, and it is kept only when it is the same kind (date or time) as `start`. An
-end before the start is the app's to flag and does not change the reading. Cases: `event-all-day`,
-`event-timed`, `event-mismatched-end`, `task-wins-over-event`, `status-start-is-event`,
-`kind-reserved`.
+all-day `end` is the last day, inclusive, and a timed one the moment it stops. With no `end`, an
+all-day event lasts its one day and a timed one **an hour**. An end before the start is the app's to
+flag and does not change the reading. **An event across days is one event**: one file, which an app
+draws on each day it touches, and never one a day.
+
+`where` is where the event is: a string that is not blank, trimmed, reported as written. Anything
+else is no place, and its line is left as it is. A place is an **address**, shown as written, or a
+**link**, which an app may open: one absolute URL whose scheme is `http` or `https`, with no white
+space in it. No other scheme is a link, so a file cannot make an app follow `javascript:` or `file:`.
+
+Cases: `event-all-day`, `event-timed`, `event-mismatched-end`, `event-kind`, `event-kind-no-start`,
+`event-across-days`, `event-where-link`, `event-where-blank`, `task-wins-over-event`,
+`status-start-is-event`, `kind-reserved`.
+
+#### An event that repeats
+
+An event is a **series** when its `repeat` is one of these words (v0.2, #736):
+
+| `repeat` | Falls on |
+|---|---|
+| `daily` | every day |
+| `weekdays` | every Monday to Friday |
+| `weekly` | every week, on the start's weekday |
+| `every N weeks` | every `N` weeks, `N` a whole number from 1 to 5218 (`every 1 week` is `weekly`) |
+| `monthly` | every month, on the start's day of the month |
+| `yearly` | every year, on the start's day and month |
+
+The value is trimmed and lower-cased, and each run of white space is one space, before it is
+compared; `week` means `weeks`. It is reported as the table writes it: `every 3 weeks`, and `weekly`
+for one. Any other value is no series: the event happens once, and the line is the author's. There
+is no rule for *the third Thursday*, and no `rrule:`.
+
+`until` is the last day a series can fall on, **included**: a calendar date, as for a task.
+`skip` is the days it does not happen: a YAML list of dates, or one date. Each entry that is not a
+date is dropped, and the rest are reported earliest first, each once; a list with none is no skip.
+Both are read only on a series. On an event that does not repeat they are the author's lines.
+
+**One file is the series.** Its occurrences are worked out for the days somebody asks about and
+are never written anywhere. They are, in order:
+
+- **The start is the first occurrence**, whatever the rule; nothing falls before it.
+- Each later one is a **step from the start**, never from the one before: `daily` and
+  `every N weeks` add a fixed number of days, `weekdays` takes each Monday to Friday after the start,
+  `monthly` takes the start's day of each later month and `yearly` the start's day and month of each
+  later year.
+- **A day the month lacks** falls on the month's last day: a series that starts on 31 January falls
+  on 28 (or 29) February, 31 March and 30 April. **29 February** falls on 28 February in a year that
+  has none.
+- An occurrence's **date** is the day its step lands on. A date after `until`, or in `skip`, is no
+  occurrence.
+- An occurrence of an all-day event is all day on its date, and ends as many days after it as the
+  series' `end` is after its `start`.
+- **An occurrence of a timed event keeps the series' wall-clock time in the vault's time zone**: the
+  start's clock reading there, on the occurrence's date, written with the offset that zone keeps that
+  day. A weekly call at nine is at nine the week the clocks change too. A time no clock showed —
+  inside a spring-forward gap — is read as the time the clocks show an hour on; in an overlap, the
+  first of the two. Its end is the series' `end`'s clock reading, as many days after its date as the
+  series' end's day is after its start's. A time written with no offset stays one with none.
+- An occurrence **touches** the days `first` to `last` when its date is on or before `last` and its
+  end's day (its date, with no `end`) is on or after `first`.
+
+An app answers a range without walking every occurrence since the start: the first step that can
+touch it is a matter of arithmetic. A series ten years old asked about next year costs what next
+year holds.
+
+Moving or changing **one** occurrence is the app's question, *this one* or *all*. *All* changes the
+series' file. *This one* makes the occurrence a file of its own — the series' text without its
+`repeat`, `until` and `skip`, at the occurrence's new times — and adds the date to the series'
+`skip`. Those are two writes, and an app that makes the first and cannot make the second takes the
+first back.
+
+Cases: `event-repeats`, `event-repeat-unread`, `event-repeat-unknown`, `event-repeat-word`, and
+the occurrences, `occurrences.json`.
 
 #### Tags
 
@@ -210,6 +309,61 @@ name holding `: `. That is the tags writer's rule (below). A writer never writes
 
 Cases: `task-make`, `task-unmake`, `task-remake`, `task-number`, `task-state`, `task-who`,
 `task-status-kept`.
+
+### A log entry
+
+An edit is `{"log": {"at", "text"}}`, `at` a stamp `YYYY-MM-DD HH:MM`. Only a task is written to,
+and an entry whose text is blank is refused. The entry is written `- <at>  <text>` (two spaces after
+the stamp), its line breaks folded into single spaces and trimmed.
+
+**The writer adds one line at the end of the file and changes no byte before it**:
+
+- When the file has its log section, the line goes at the end.
+- When it has none, the first entry makes it: `## Log` and the line at the end, after a blank line
+  when the last line is not blank, or right after the frontmatter when there is no body.
+- A last line with no line break is given one first. The new lines take the line break the file's last
+  one has and end with it. The canonical form (*Writing*, above) is then the store's, as for any write.
+
+Two writers adding an entry at the same moment both land: each is an append at the end, so the one
+that finds the file changed reads it again and appends. An entry is changed or taken out by editing
+the text, never by this writer.
+
+Cases: `log-append`, `log-first`, `log-first-no-body`, `log-crlf-bom`, `log-unended`, `log-fold`,
+`log-not-a-task`, `log-empty`.
+
+### An event
+
+An edit is `{"event": {"kind"?, "start"?, "end"?, "where"?}}`. A field left out stays as it is, and
+`null` takes its line out. The lines are set by *Setting keys*, in the order `kind`, `start`, `end`,
+`where`, with the kind following the start when the edit does not name it:
+
+- **Giving a note a start makes it an event**: when the note is no event yet and its `kind` is not
+  `task`, `kind: event` is written too. Its lines go at the end of the block, the kind first.
+- **Taking an event's start out makes it a note**: when its `kind` is `event`, that line goes too.
+  Its `where:` stays, unread.
+- **An event with no `kind`**, written before v0.2, that is moved gains no kind line: only the
+  lines the edit names change.
+
+`start` and `end` are written as moments are reported, and a writer writes a time with its offset.
+A `where` is written by the tags writer's rule: bare when every YAML reads it back as the same
+string, and otherwise as a JSON string.
+
+**A new event** is its title, `kind: event`, its `start`, its `end` and its `where`, in that order,
+then its body. One made with a time and no end is given an `end` an hour on, written with the
+offset of the vault's time zone at that moment. One made with a date and no end is given none: it is
+that one day.
+
+Cases: `event-make`, `event-unmake`, `event-where`, `event-move-unkinded`.
+
+### A series
+
+An edit is `{"series": {"repeat"?, "until"?, "skip"?}}`. A field left out stays as it is, and `null`
+takes its line out. The lines are set by *Setting keys*, in the order `repeat`, `until`, `skip`, at
+the end of the block when they are new. `repeat` and `until` are written as they are reported.
+`skip` is written as a flow list of its dates, earliest first and each once —
+`skip: [2026-12-25, 2027-01-01]` — whatever form the line had; an empty list takes the line out.
+Taking all three out makes the series one event again. Cases: `series-make`, `series-skip`,
+`series-unmake`.
 
 ### Tags
 

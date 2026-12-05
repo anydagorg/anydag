@@ -129,9 +129,10 @@ export function checkReview(review, surfaces) {
 /** `surfaces--settings-tags-paper-dark` → `Settings tags · dark` — what a person calls it. */
 export function label(name) {
   const [, rest = name] = name.split("--");
-  const dark = rest.endsWith("-paper-dark");
-  const bare = rest.replace(/-(paper-dark|paper|neutral)$/, "");
-  const theme = dark ? "dark" : rest.endsWith("-neutral") ? "neutral" : "light";
+  const neutralDark = rest.endsWith("-neutral-dark");
+  const dark = neutralDark || rest.endsWith("-paper-dark");
+  const bare = rest.replace(/-(neutral-dark|paper-dark|paper|neutral)$/, "");
+  const theme = neutralDark ? "neutral dark" : dark ? "dark" : rest.endsWith("-neutral") ? "neutral" : "light";
   const words = bare.replace(/-/g, " ");
   return `${words.charAt(0).toUpperCase()}${words.slice(1)} · ${theme}`;
 }

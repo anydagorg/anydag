@@ -14,6 +14,7 @@ import { z } from "zod";
 
 import { HUE_ORDER } from "../../src/dsl/ir";
 import { cleanTitle } from "../../src/note/format";
+import { logText } from "../../src/note/log";
 import { hueOf, PROJECT_STATUSES, projectStatusOf } from "../../src/note/project";
 import { dueOf, PRIORITIES, priorityOf, STATES, stateOf, whoOf } from "../../src/note/task";
 import { OPS_SHAPE } from "../handle";
@@ -192,6 +193,25 @@ export const TaskBody = body(
   ["name"],
 );
 
+export const TaskLogBody = body(
+  "TaskLogBody",
+  "One line to add at the end of a task's log (#717). The server stamps it with the date and time in the vault's time zone.",
+  {
+    name: name("The task's note name."),
+    text: field(
+      z.string(),
+      "What to say. Line breaks are folded into spaces, so it is one line; it must keep a character.",
+      (raw) => {
+        const text = typeof raw === "string" ? logText(raw) : "";
+        if (!text) throw err(400, "expected a non-empty `text`");
+        return text;
+      },
+      "read",
+    ),
+  },
+  ["name", "text"],
+);
+
 export const ProjectBody = body(
   "ProjectBody",
   "What to change of a note that is a project. A field left out stays as it is; `null` takes its line out. At least one is sent.",
@@ -215,13 +235,38 @@ export const ProjectBody = body(
 
 export const EventBody = body(
   "EventBody",
-  "When a note that is an event starts and ends. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone.",
+  "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
   {
     name: name("The note's name."),
     start: kept(z.string().nullable(), "A date (`YYYY-MM-DD`, all day) or a time."),
     end: kept(z.string().nullable(), "In `start`'s form: a date for an all-day event, a time for a timed one."),
+    where: kept(
+      z.string().nullable(),
+      "Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none.",
+    ),
+    repeat: kept(
+      z.string().nullable(),
+      "How it repeats: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`. `null` makes it one event again, its `until` and `skip` going too.",
+    ),
+    until: kept(z.string().nullable(), "The last day a series can fall on (`YYYY-MM-DD`, included)."),
+    skip: kept(z.array(z.string()).nullable(), "The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none."),
+    base: Base(),
   },
   ["name"],
+);
+
+export const OccurrenceBody = body(
+  "OccurrenceBody",
+  "One occurrence of an event that repeats, moved or changed alone — the answer *this one*. The occurrence on `date` becomes a file of its own, the series' file without its `repeat`, `until` and `skip`, at the times and place given (a field left out is the occurrence's own; an `end` left out keeps its length), and the series is given `date` in its `skip`. Two writes; when the second is refused the first is taken back, and nothing is left written. A time with no offset is read in the vault's time zone.",
+  {
+    name: name("The series' note's name."),
+    date: kept(z.string(), "Which occurrence: the day the series puts it on (`YYYY-MM-DD`)."),
+    start: kept(z.string(), "Its new start: a date (`YYYY-MM-DD`, all day) or a time."),
+    end: kept(z.string().nullable(), "Its new end, in `start`'s form; `null` for none."),
+    where: kept(z.string().nullable(), "Its own place; `null` or blank for none."),
+    base: Base(),
+  },
+  ["name", "date"],
 );
 
 export const TableBody = body(
@@ -742,6 +787,27 @@ export const DOC_ROUTES = [
   }),
   route({
     method: "post",
+    path: "/__board/task/log",
+    operationId: "taskLog",
+    summary: "Add a line to a task's log",
+    description:
+      "One line at the end of the file, `- YYYY-MM-DD HH:MM  text`, stamped in the vault's time zone, and every other byte as it was; the first line makes the `## Log` section. Recomputed over the text that beat it on a conflict, so a line somebody else adds at the same moment lands too.",
+    tag: TAG,
+    body: { schema: TaskLogBody },
+    answers: {
+      200: json(
+        "The line as written: its stamp and its text.",
+        z.object({ name: z.string(), entry: z.object({ at: z.string(), text: z.string() }) }),
+      ),
+    },
+    refuses: {
+      400: "No text, or a note that is not a task.",
+      404: "No such note.",
+      409: "The note kept changing underneath the line.",
+    },
+  }),
+  route({
+    method: "post",
     path: "/__board/task/number",
     operationId: "taskNumber",
     summary: "Mint the vault's next task number",
@@ -774,7 +840,8 @@ export const DOC_ROUTES = [
     method: "post",
     path: "/__board/event",
     operationId: "event",
-    summary: "Set when an event starts and ends",
+    summary: "Set when an event starts and ends, and where it is",
+    conflict: true,
     tag: TAG,
     body: { schema: EventBody },
     answers: {
@@ -784,9 +851,31 @@ export const DOC_ROUTES = [
       ),
     },
     refuses: {
-      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end with no start, in the other form, or before the start.",
+      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat.",
       404: "No such note.",
-      409: "The note kept changing underneath the edit.",
+      409: "The note changed since `base`, or kept changing underneath the edit.",
+    },
+  }),
+  route({
+    method: "post",
+    path: "/__board/event/occurrence",
+    operationId: "eventOccurrence",
+    summary: "Move or change one occurrence of an event that repeats",
+    description:
+      "The answer *this one*: a new note for that day, and the day added to the series' `skip`. *All* is `/__board/event` on the series' note.",
+    conflict: true,
+    tag: TAG,
+    body: { schema: OccurrenceBody },
+    answers: {
+      200: json(
+        "The series as it is now, and the note the occurrence became.",
+        z.object({ name: z.string(), event: NoteEvent, copy: z.string(), id: z.string().nullable(), occurrence: NoteEvent }),
+      ),
+    },
+    refuses: {
+      400: "A date or a time that does not read; a note that is no event or does not repeat; no occurrence on that date; an end in the other form, or before the start.",
+      404: "No such note.",
+      409: "The series changed since `base`, or while the occurrence was being made; nothing was written.",
     },
   }),
   route({
