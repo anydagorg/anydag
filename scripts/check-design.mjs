@@ -248,11 +248,14 @@ for (const r of rules)
 const COLUMN_READERS = [
   ".dag-home__column",
   ".dag-state",
-  /* The pages of #680: the Quizzes list, a quiz's form and its sheet, a practice run. */
+  /* The pages of #680: the Quizzes list, a quiz's form and its sheet, a practice run, */
   ".dag-quizzes__column",
   ".dag-quiz > *",
   ".dag-quiz-sheet",
   ".dag-run--page > *",
+  /* an attachment and the Assistant's turns. */
+  ".dag-file__head, .dag-file__body",
+  ".dag-assistant .dag-chat-turns",
 ];
 const columnProblems = [];
 for (const r of rules) {
@@ -295,6 +298,16 @@ for (const { page, file, given, bar } of HEADER_PAGES) {
   if (given && (!/header\??: PageHeader/.test(text) || !/header\(\{/.test(text)))
     headerProblems.push(`${page} (${file}) does not hand its controls to the page header through a PageHeader`);
   if (bar && text.includes(`className="${bar}"`))
+    headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
+}
+/* The two pages that own their header and had a strip under it (#680): each draws the one header. */
+for (const { page, file, bar } of [
+  { page: "a table", file: "src/ui/table/TablePage.tsx", bar: "dag-tablepage__bar" },
+  { page: "the Assistant", file: "src/assistant/Page.tsx", bar: "dag-assistant__head" },
+]) {
+  const text = fs.readFileSync(at(file), "utf8");
+  if (!/<Toolbar\b/.test(text)) headerProblems.push(`${page} (${file}) does not draw the page header`);
+  if (text.includes(`className="${bar}"`))
     headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
 }
 for (const [element] of fs.readFileSync(at("src", "App.tsx"), "utf8").matchAll(/<Runner\b[^]*?\/>/g))

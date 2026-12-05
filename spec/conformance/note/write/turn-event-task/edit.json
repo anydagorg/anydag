@@ -1,0 +1,10 @@
+{
+  "about": "An event made a task takes the day it starts, in the vault's zone, and that day's week; with no `state:` line it is in Todo, and it is given a number. Its times and place stay, unread (#721).",
+  "turn": {
+    "to": "task",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1,
+    "number": 41
+  }
+}

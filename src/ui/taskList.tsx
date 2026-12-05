@@ -22,9 +22,10 @@ import { refuseLocked } from "@/settings/lock";
 import { Button } from "./controls";
 import { NewTaskDialog, type NewTaskDraft } from "./NewTask";
 import { tagMatches, type TagFilter } from "./tagFilter";
-import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, useProjects } from "./taskMenus";
+import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, turnRows, useProjects } from "./taskMenus";
 import { TaskPicker } from "./TaskPicker";
 import { usePlanNow } from "./TaskPlan";
+import { turnFile } from "./turn";
 import { BulkBar } from "./TasksBar";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
 import type { ViewRow } from "./taskView";
@@ -550,7 +551,13 @@ function stateRows(rows: Row[], c: PropertyContext): MenuRow[] {
     else void c.writes.changeAll(targets, { state });
   });
   /* One task's menu also says how it stands to the others (#718). */
-  return one ? [...states, ...relationRows((relation) => c.relate({ relation, row: one }))] : states;
+  if (!one) return states;
+  /* *Turn into* (#721), under the relations of one task's menu. */
+  return [
+    ...states,
+    ...relationRows((relation) => c.relate({ relation, row: one })),
+    ...turnRows((to) => void turnFile(one.name, to)),
+  ];
 }
 
 export function propertyRows(m: PropertyMenu, c: PropertyContext): MenuRow[] {

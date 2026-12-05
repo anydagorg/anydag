@@ -7429,6 +7429,176 @@
         }
       }
     },
+    "/__board/turn": {
+      "post": {
+        "operationId": "turnInto",
+        "summary": "Turn a note into a note, a task, an event or a project",
+        "description": "Rewrites the note's `kind:` line, or takes it out, and keeps every other line, so turning it back restores it. A task gains the vault's next number when it has none and a state when it has no `state:` line (Inbox, Todo from an event); an event made a task takes the day the event starts; a task made an event starts on its day, else its due date, else today, at the next whole hour, for an hour; a note made a project with no state is Active; a task made a project takes its sub-tasks with it — each one's `parent:` line becomes the project's `project:` line, and no file moves.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnIntoBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the note is now, and every file the conversion wrote — the note first, then each sub-task a task made a project took with it. `files` is empty when the note was that kind already. `missed` names a sub-task that kept changing and still names its parent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "$ref": "#/components/schemas/NoteKind"
+                    },
+                    "to": {
+                      "$ref": "#/components/schemas/NoteKind"
+                    },
+                    "task": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Task"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "event": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Event"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "project": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Project"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "joins": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Joined"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TurnedFile"
+                      }
+                    },
+                    "missed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "from",
+                    "to",
+                    "task",
+                    "event",
+                    "project",
+                    "joins",
+                    "files",
+                    "missed"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `to`; a project's name another project has (`{code: \"project-name-taken\"}`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note changed since `base`, or kept changing underneath the conversion, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
     "/__board/mkdir": {
       "post": {
         "operationId": "mkdir",
@@ -17325,6 +17495,69 @@
           "name",
           "by"
         ]
+      },
+      "TurnIntoBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The note's name: its path in the vault without the suffix."
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "note",
+              "task",
+              "event",
+              "project"
+            ],
+            "description": "The kind it becomes."
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The sha1 the note was read at. Left out or `null`, the conversion is made over whatever is there; a sha1 that is not the note's now is a 409 with the text that won."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Turn a note into another kind: its `kind:` line is rewritten, or taken out, and nothing else in it changes but what the kind needs and the file lacks.",
+        "required": [
+          "name",
+          "to"
+        ]
+      },
+      "NoteKind": {
+        "type": "string",
+        "enum": [
+          "note",
+          "task",
+          "event",
+          "project"
+        ],
+        "description": "What a note is: a plain note, a task, an event or a project."
+      },
+      "TurnedFile": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "was": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string",
+            "description": "The sha1 of the text, which a write sends back as `base`."
+          }
+        },
+        "required": [
+          "name",
+          "was",
+          "base"
+        ],
+        "description": "A file a conversion wrote: its text before, and the sha1 of what it holds now. Writing `was` back with that `base` undoes it; a file changed since is a 409."
       },
       "MkdirBody": {
         "type": "object",

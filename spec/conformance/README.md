@@ -94,7 +94,7 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
   "body",                                   // everything after the block, as written
   "title": "…" | null,
   "id": "k3f9x2m1qa" | null | false,        // false: a foreign `id:`
-  "kind": "task" | "event" | "project" | null,
+  "kind": "task" | "event" | "project" | "note" | null,
   "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?, "week"?, "day"?, "parent"?, "blockedBy"?} | null,
   "log"?: [{"at"?, "text"}],                // a task's log, when it has the section
   "project": {"state", "target"?, "milestones"?: [{"name", "date"?}]} | null,
@@ -111,7 +111,9 @@ Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "
 `{"event": {"kind"?, "start"?, "end"?, "where"?}}`, `{"project": {"kind"?, "state"?, "target"?, "milestones"?: [{"name", "date"?}]}}`,
 `{"join": {"project"?, "milestone"?}}` (each a value or `null`), `{"series": {"repeat"?, "until"?,
 "skip"?}}` (`skip` a list of dates, or `null`), `{"remind": "…" | null}`, `{"kept": {"from", "uid"} | null}`, `{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title":
-"…"}` or `{"log": {"at", "text"}}` (one entry added to a task's log).
+"…"}`, `{"log": {"at", "text"}}` (one entry added to a task's log), `{"turn": {"to", "number"?, "now",
+"zone"?, "weekStart"?}}` or a list of them applied in order (*Turning into another kind*), or `{"adopt":
+{"project"}}` (a sub-task taken by the task made that project).
 
 ### Quiz ([`quiz.md`](../quiz.md))
 

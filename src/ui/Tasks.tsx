@@ -799,7 +799,7 @@ export function TasksEmpty({ loaded, total }: { loaded: boolean; total: number }
       sentence={
         <>
           A task is a note with a status: type a title above and press Enter, or press <kbd className="dag-tasks-kbd">C</kbd> for
-          one with a description; any note becomes one with Make it a task on its own page.
+          one with a description; any note becomes one with Turn into a task on its own page.
         </>
       }
       data={{ "data-dag-tasks-empty": "" }}

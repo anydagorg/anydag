@@ -1,0 +1,10 @@
+{
+  "about": "A note that was never a task gains `kind: task`, the number it is given right under it, and `state: inbox` (#721).",
+  "turn": {
+    "to": "task",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1,
+    "number": 41
+  }
+}

@@ -373,7 +373,7 @@ test("a refused create keeps the title, and the lock's pill is what says why", a
   expect(fs.existsSync(path.join(BOARDS, "Tasks", "A refused title.md"))).toBe(false);
 });
 
-test("a task's own page sets its state and its date through the note's save, gives it its number, logs the change, and Not a task makes it a note", async ({
+test("a task's own page sets its state and its date through the note's save, gives it its number, logs the change, and Turn into a note makes it a note", async ({
   page,
 }) => {
   const name = write("own", "Plan the launch", ["kind: task", "state: todo"], "The launch plan.\n\n- [ ] book the room\n");
@@ -405,8 +405,8 @@ test("a task's own page sets its state and its date through the note's save, giv
   /* A date is no line in the log. */
   expect(read("own").endsWith(log)).toBe(true);
 
-  /* The way back is the top bar's `⋯`, not a word among the values. It takes the kind line alone: the
-     rest stays, unread, for the way back (T3.4). */
+  /* The way back is the top bar's `⋯`, *Turn into a note* (#721), not a word among the values. It
+     takes the kind line alone: the rest stays, unread, for the way back (T3.4). */
   await pageMore(page, "data-dag-taskbar-untask");
   await expect
     .poll(() => read("own"))
@@ -414,16 +414,17 @@ test("a task's own page sets its state and its date through the note's save, giv
       `---\ntitle: "Plan the launch"\nnumber: ${number}\nstate: in-progress\n---\nThe launch plan.\n\n- [ ] book the room\n${log}`,
     );
   await expect(bar).toHaveCount(0);
-  /* And the top bar's `⋯` offers the way back, to the state and the number it had. */
+  /* And the top bar's `⋯` offers the way back, *Turn into a task*, to the state and the number it
+     had: the kind line goes back where it was, so the file is the same, byte for byte (#721). */
   await pageMore(page, "data-dag-note-make-task");
   await expect
     .poll(() => read("own"))
     .toBe(
-      `---\ntitle: "Plan the launch"\nnumber: ${number}\nstate: in-progress\nkind: task\n---\nThe launch plan.\n\n- [ ] book the room\n${log}`,
+      `---\ntitle: "Plan the launch"\nkind: task\nnumber: ${number}\nstate: in-progress\n---\nThe launch plan.\n\n- [ ] book the room\n${log}`,
     );
   await expect(page.locator('[data-dag-taskbar="in-progress"]')).toBeVisible();
   await page.locator(".dag-note-view__mark [data-dag-task-status]").click();
-  await expect.poll(() => read("own")).toContain("\nstate: done\nkind: task\n---\n");
+  await expect.poll(() => read("own")).toContain(`\nkind: task\nnumber: ${number}\nstate: done\n---\n`);
   await expect.poll(() => read("own")).toMatch(/\n- \d{4}-\d{2}-\d{2} \d{2}:\d{2} {2}In progress to Done\n$/);
   /* Every line above it is as it was. */
   expect(read("own")).toContain(log);
@@ -555,7 +556,7 @@ test("a priority is set from the row's mark, from its menu's keys and from the t
     .toMatch(/^---\ntitle: "Fix the leak"\nkind: task\nnumber: \d+\nstate: todo\npriority: low\n---\nWhat it is about\.\n$/);
   await expect(page.locator("[data-dag-taskbar-priority]")).toHaveAttribute("data-dag-taskbar-priority", "low");
 
-  /* Not a task takes the kind line alone: the priority stays with the state, unread, for the way back. */
+  /* Turn into a note takes the kind line alone: the priority stays with the state, unread, for the way back. */
   await pageMore(page, "data-dag-taskbar-untask");
   await expect
     .poll(() => read("pri"))
@@ -930,7 +931,7 @@ test("the sidebar counts open tasks, opens This week, and a row's menu makes a n
   const row = page.locator(`[data-dag-sidebar-file="${plain}"]`);
   await expect(row).not.toHaveAttribute("data-dag-sidebar-task", /.+/);
   await row.click({ button: "right" });
-  await page.locator('[data-dag-sidebar-menu-item="make-task"]').click();
+  await page.locator('[data-dag-sidebar-menu-item="turn-task"]').click();
   /* A note made a task lands in Inbox, with the vault's next number (#716). */
   await expect.poll(() => read("plainrow")).toMatch(/\nkind: task\nnumber: \d+\nstate: inbox\n---\n/);
   await expect(row).toHaveAttribute("data-dag-sidebar-task", "inbox");
