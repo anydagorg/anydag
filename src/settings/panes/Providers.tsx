@@ -236,7 +236,7 @@ function KeyedSetup({ p, onChange }: { p: ProviderInfo; onChange(): void }) {
               placeholder="https://api.example.com/v1"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              aria-invalid={addressBad || undefined}
+              problem={addressBad ? "The address starts with http:// or https://." : undefined}
             />
           </label>
           <label className="dag-providers__field">
@@ -288,7 +288,6 @@ function KeyedSetup({ p, onChange }: { p: ProviderInfo; onChange(): void }) {
           {test.state === "busy" ? test.what : test.state === "ok" || test.state === "fail" ? test.text : null}
         </span>
       </div>
-      {addressBad ? <p className="dag-providers__why">The address starts with http:// or https://.</p> : null}
     </div>
   );
 }

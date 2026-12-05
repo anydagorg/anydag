@@ -162,7 +162,10 @@ linked). `settings-ai-<theme>.png` holds the look in all three themes.
 
 **The words name the control.** Every `Field` row gives its name and hint ids and puts them on the
 control as `aria-labelledby`/`aria-describedby`, because a `plain` row is a `<div>` and the visible
-words named nothing (#189). The modal's head is a `<div>`, not a second `<header>`: the page already
+words named nothing (#189). A refused field says why under it, in the words its hint already used,
+through `TextField`'s `problem=`; the input carries `aria-invalid` and its `aria-describedby` gains
+the reason's id, so the sentence a sighted person reads is the sentence a screen reader hears
+(#666). The modal's head is a `<div>`, not a second `<header>`: the page already
 has a banner. The Agent access command wraps in full rather than scrolling sideways where a keyboard
 cannot reach it, and is plain selectable text; the Read only switch is the server's `--read-only`,
 never a flag invented for the page.

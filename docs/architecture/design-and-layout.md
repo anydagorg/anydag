@@ -117,6 +117,20 @@ lock's hint). Without a label it renders nothing in development and says why on 
 renders it anyway, since a missing control is worse than an unnamed one. `test/controls-button.test.ts`
 holds the classes, the pass-through of every `data-dag-*` and the refusal.
 
+**A control says its state without a hue** (#666, decision 5.0). A switch was a grey fill off and
+an accent fill on, so in greyscale only the knob's position told them apart; it is now a 1.5px
+outline off (knob left, slate) and a filled accent track on (knob right, card), in the same 32×18
+box. A check was already an outline against a filled tick and stays so; only its off state became
+transparent inside the outline. A field with focus used the accent ring; it is now a 2px ink border
+whose padding gives back the pixel, so the 30px box does not move. A refused field wears the same
+border and its reason under it (`problem=` on `TextField`), `aria-invalid` and `aria-describedby`
+pointing at the sentence, which is `role="alert"`. `Button` grew `busy` and `busyLabel`: both labels
+sit in one grid cell, so the box is as wide as the longer one before the press and does not jump;
+while busy it is `aria-busy` and disabled. Danger stays its words plus a question before it acts;
+its hue is depth 7. `e2e/controls.spec.ts` reads the computed fill, border and knob; the refused
+field is held in `e2e/board-settings.spec.ts` and `test/controls-textfield.test.ts`; the busy
+width in `e2e/feedback.spec.ts`.
+
 The shell is on them: the sidebar's square tools, its close, the top bar's sidebar toggle,
 Assistant and `⋯`, the home card's *Unlock* and the no-vault card, the dock, the zoom bar, the vault menu's forms and
 *Remove from the list*, the lock's *Unlock*, and every toast's actions and × — the `Toast` takes

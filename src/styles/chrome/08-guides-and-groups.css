@@ -748,7 +748,7 @@
   .dag-settings-modal__head { padding-right: 52px; }
   .dag-settings-modal .dag-settings__row { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; }
   .dag-settings-modal .dag-settings__control { max-width: none; justify-content: flex-start; }
-  .dag-settings-modal .dag-settings__control > .dag-select, .dag-settings-modal .dag-textfield, .dag-settings-modal .dag-modelpicker, .dag-settings-modal .dag-effort { width: 100%; }
+  .dag-settings-modal .dag-settings__control > .dag-select, .dag-settings-modal .dag-textfield, .dag-settings-modal .dag-textfield-wrap, .dag-settings-modal .dag-modelpicker, .dag-settings-modal .dag-effort { width: 100%; }
   .dag-settings-modal .dag-settings__actions { flex-wrap: wrap; }
 
   /* Every target is a finger's: 44 by 44 on the element itself, never on a hit area borrowed from a
@@ -777,8 +777,10 @@
     left: 6px;
     width: 32px;
     height: 18px;
-    background: var(--dag-color-outline);
+    background: transparent;
+    border: 1.5px solid var(--dag-color-mutedBorder);
     border-radius: var(--dag-ui-radius-pill);
+    box-sizing: border-box;
     box-shadow: none;
     transition: background-color var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
   }
@@ -789,14 +791,21 @@
     left: 8px;
     width: 14px;
     height: 14px;
-    background: var(--dag-color-card);
+    background: var(--dag-color-slate);
     border-radius: 50%;
-    box-shadow: var(--dag-ui-elevation-raised);
     transition: transform var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
   }
   .dag-settings-modal .dag-switch:checked { background: transparent; }
-  .dag-settings-modal .dag-switch:checked::before { background: var(--dag-color-accent); transform: none; }
-  .dag-settings-modal .dag-switch:checked::after { transform: translateX(14px); }
+  .dag-settings-modal .dag-switch:checked::before {
+    background: var(--dag-color-accent);
+    border-color: var(--dag-color-accent);
+    transform: none;
+  }
+  .dag-settings-modal .dag-switch:checked::after {
+    background: var(--dag-color-card);
+    box-shadow: var(--dag-ui-elevation-raised);
+    transform: translateX(14px);
+  }
 
   /* The tick box has the same shape: a 16×16 square drawn in a 44×44 checkbox. */
   .dag-settings-modal .dag-check { position: relative; width: 44px; height: 44px; background: transparent; border: none; }

@@ -199,10 +199,15 @@ test("the templates folder is set in Settings, under Files and images", async ({
       .map((k) => localStorage.getItem(k)),
   );
   expect(kept).toEqual(["Notes/Mine"]);
-  /* A folder that leaves the vault is refused, and nothing is stored. */
+  /* A folder that leaves the vault is refused under the field, and nothing is stored. */
   await field.fill("../elsewhere");
   await field.press("Enter");
-  await expect(page.locator("[data-dag-setting-templates-problem]")).toBeVisible();
+  const why = page.locator("[data-dag-textfield-problem]");
+  await expect(why).toBeVisible();
+  const ids = (await field.getAttribute("aria-describedby"))?.split(/\s+/) ?? [];
+  const id = ids.at(-1);
+  if (!id) throw new Error("the refused field is not described by its reason");
+  await expect(page.locator(`[id="${id}"]`)).toHaveText("That has to be a folder inside the vault.");
   /* Reset puts it back to the default. */
   await page.locator("[data-dag-setting-reset]").click();
   await expect(field).toHaveValue("");
