@@ -461,6 +461,8 @@ export interface Editor {
   enabled: boolean;
   /** Whether a leader chord has been open long enough to be worth naming — the which-key overlay. */
   chord: boolean;
+  /** Run a leader binding as its chord would: what find and run does with a board's command (#676). */
+  run(command: Command): void;
   selected: ReadonlySet<string>;
   /** The item open in the editor panel, if any. */
   editing: string | null;
@@ -4176,6 +4178,10 @@ export function useEditor({
 
   /* Where the pointer last was, so a paste lands under it rather than in a corner. */
   const pointer = useRef<{ x: number; y: number; over: boolean }>({ x: 0, y: 0, over: false });
+  /* The leader's commands, for find and run (#676): the same switch a chord goes through, held while
+     the keys are, so a command run from the field does exactly what its chord does. */
+  const runRef = useRef<((command: Command) => void) | null>(null);
+  const runCommand = useCallback((command: Command) => runRef.current?.(command), []);
 
   useEffect(() => {
     if (!enabled) return;
@@ -4242,6 +4248,7 @@ export function useEditor({
           return onHelpRef.current?.();
       }
     };
+    runRef.current = run;
 
     /* On Linux a middle click is also a paste — of the X11 primary selection — and a middle drag
        is how the board is panned over an item. Chromium fires `paste` for it, so a pan would drop
@@ -4599,6 +4606,7 @@ export function useEditor({
     document.addEventListener("cut", onCut);
     document.addEventListener("paste", onPaste);
     return () => {
+      runRef.current = null;
       removeEventListener("pointermove", onPointer);
       removeEventListener("pointerdown", onPress, true);
       removeEventListener("blur", shutChord);
@@ -4658,6 +4666,7 @@ export function useEditor({
   return {
     enabled,
     chord,
+    run: runCommand,
     selected,
     editing,
     writing,

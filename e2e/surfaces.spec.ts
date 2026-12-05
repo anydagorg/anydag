@@ -445,6 +445,20 @@ const DIALOGS: DialogSurface[] = [
     },
   },
   {
+    /* Find and run (#676): its three groups and its last row, the field typed into. */
+    name: "find-and-run",
+    open: async (page, theme) => {
+      await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
+      await boardReady(page);
+      await openSidebar(page);
+      await page.locator("[data-dag-sidebar-search]").click();
+      await page.locator("[data-dag-find-input]").pressSequentially("export");
+      const field = page.locator(".dag-find");
+      await expect(field.locator('[data-dag-find-hit="Field notes"]').first()).toBeVisible({ timeout: 15_000 });
+      return field;
+    },
+  },
+  {
     name: "templates",
     open: async (page, theme) => {
       await go(page, theme, `note=${encodeURIComponent("Field notes")}`);
