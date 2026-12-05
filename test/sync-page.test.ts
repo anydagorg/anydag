@@ -81,7 +81,7 @@ describe("a link on its way", () => {
     /* Idle before anything ran is not an end. */
     expect(firstRun(base)).toBeNull();
     expect(firstRun({ ...base, last: "2026-01-01T00:00:00Z" })).toEqual({ why: null });
-    expect(firstRun({ ...base, state: "offline" })).toEqual({ why: "the sync server did not answer." });
+    expect(firstRun({ ...base, state: "offline" })).toEqual({ why: "server unreachable." });
     expect(firstRun({ ...base, state: "paused", reason: "out of quota" })).toEqual({ why: "out of quota" });
     expect(firstRun({ ...base, state: "error", reason: null })).toEqual({ why: "it stopped." });
   });
@@ -98,6 +98,8 @@ describe("a link on its way", () => {
       "Upload failed: that passphrase does not open it.",
     );
     expect(endedWords({ ...end, mode: "download", problem: "out of quota." })).toBe("Download not finished: out of quota.");
+    /* One line in a toast: the code still owed is the button's to say. */
+    expect(endedWords({ ...end, problem: "it stopped.", owesCode: true })).toBe("Upload not finished: it stopped.");
   });
 });
 

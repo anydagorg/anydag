@@ -365,7 +365,7 @@ test("an upload the server stops answering part way is reported as not finished"
   held.drop();
   await expect(ended(page)).toHaveAttribute("data-dag-sync-ended", "failed", { timeout: 30_000 });
   await expect(page.getByRole("alert").filter({ has: page.locator("[data-dag-sync-ended-open]") })).toContainText(
-    "Upload not finished: the sync server did not answer.",
+    "Upload not finished: server unreachable.",
   );
   await page.locator("[data-dag-sync-ended-open]").click();
   await expect(page.locator("[data-dag-sync-recovery]")).toBeVisible();

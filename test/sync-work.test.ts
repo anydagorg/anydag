@@ -130,7 +130,7 @@ describe("a link that outlives Settings", () => {
     expect(await ended()).toMatchObject({
       phase: "failed",
       linked: true,
-      problem: "the sync server did not answer.",
+      problem: "server unreachable.",
       recovery: "AB12",
     });
   });

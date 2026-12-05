@@ -145,7 +145,7 @@ function Working({ work, status }: { work: SyncWork; status: SyncStatus }) {
   }, []);
   return (
     <div ref={at} data-dag-sync-working={work.mode}>
-      <Group title={TITLE[work.mode]}>
+      <Group title={TITLE[work.mode]} footer={<Hint data-dag-sync-carries="">{CARRIES[work.mode]}</Hint>}>
         <ol className="dag-sync__steps">
           <li>
             Server address <span className="dag-sync__done">· done</span>
@@ -169,7 +169,6 @@ function Working({ work, status }: { work: SyncWork; status: SyncStatus }) {
             ) : null}
           </li>
         </ol>
-        <Hint data-dag-sync-carries="">{CARRIES[work.mode]}</Hint>
       </Group>
     </div>
   );
@@ -449,56 +448,62 @@ function Recovery({ code, problem, onDone }: { code: string; problem: string | n
   const [copied, setCopied] = useState(false);
   const ok = saved && sameRecovery(typed, code);
   return (
-    <Group title="Your recovery code">
+    <>
       <Problem text={problem} />
-      <Hint data-dag-sync-recovery-note="">
-        This opens the vault if the passphrase is forgotten. It is shown once and kept nowhere. Save it somewhere safe.
-      </Hint>
-      <Field label="Recovery code" plain stack>
-        <span className="dag-sync__code">
-          <code data-dag-sync-recovery="">{code}</code>
+      <Group
+        title="Your recovery code"
+        footer={
+          <Hint data-dag-sync-recovery-note="">
+            This opens the vault if the passphrase is forgotten. It is shown once and kept nowhere. Save it somewhere safe.
+          </Hint>
+        }
+      >
+        <Field label="Recovery code" plain stack>
+          <span className="dag-sync__code">
+            <code data-dag-sync-recovery="">{code}</code>
+            <button
+              type="button"
+              className="dag-button"
+              data-dag-sync-recovery-copy=""
+              onClick={() => void copyText(code).then(() => setCopied(true))}
+            >
+              {copied ? <CheckIcon {...ICON} aria-hidden="true" /> : <Copy {...ICON} aria-hidden="true" />}
+              <span>{copied ? "Copied" : "Copy"}</span>
+            </button>
+          </span>
+        </Field>
+        <Field label="I have saved it">
+          <Check data-dag-sync-recovery-saved="" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
+        </Field>
+        <Field label="Type it back" hint="Spaces, dashes and case do not matter." plain>
+          <TextField
+            wide
+            data-dag-sync-recovery-typed=""
+            spellCheck={false}
+            autoComplete="off"
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+        </Field>
+        <Field label="Done" plain>
           <button
             type="button"
             className="dag-button"
-            data-dag-sync-recovery-copy=""
-            onClick={() => void copyText(code).then(() => setCopied(true))}
-          >
-            {copied ? <CheckIcon {...ICON} aria-hidden="true" /> : <Copy {...ICON} aria-hidden="true" />}
-            <span>{copied ? "Copied" : "Copy"}</span>
-          </button>
-        </span>
-      </Field>
-      <Field label="I have saved it">
-        <Check data-dag-sync-recovery-saved="" checked={saved} onChange={(e) => setSaved(e.target.checked)} />
-      </Field>
-      <Field label="Type it back" hint="Spaces, dashes and case do not matter." plain>
-        <TextField
-          wide
-          data-dag-sync-recovery-typed=""
-          spellCheck={false}
-          autoComplete="off"
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-        />
-      </Field>
-      <Field label="Done" plain>
-        <button
-          type="button"
-          className="dag-button"
-          data-dag-sync-recovery-done=""
-          disabled={!ok}
-          onClick={(e) => {
-            /* This button goes with the view it closes, and the focus would fall to <body>, where
+            data-dag-sync-recovery-done=""
+            disabled={!ok}
+            onClick={(e) => {
+              /* This button goes with the view it closes, and the focus would fall to <body>, where
                the modal's own key handler never hears Escape: hand it back to the dialog. */
-            const dialog = e.currentTarget.closest<HTMLElement>("[role='dialog']");
-            onDone();
-            requestAnimationFrame(() => dialog?.focus());
-          }}
-        >
-          Close
-        </button>
-      </Field>
-    </Group>
+              const dialog = e.currentTarget.closest<HTMLElement>("[role='dialog']");
+              onDone();
+              requestAnimationFrame(() => dialog?.focus());
+            }}
+          >
+            Close
+          </button>
+        </Field>
+      </Group>
+    </>
   );
 }
 

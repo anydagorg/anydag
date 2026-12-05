@@ -96,7 +96,7 @@ export function firstRun(s: SyncStatus): { why: string | null } | null {
     case "idle":
       return s.last === null ? null : { why: null };
     case "offline":
-      return { why: "the sync server did not answer." };
+      return { why: "server unreachable." };
     case "paused":
     case "error":
       return { why: s.reason ?? "it stopped." };
@@ -120,7 +120,8 @@ export interface Ended {
 export function endedWords(e: Ended): string {
   const noun = NOUN[e.mode];
   const code = e.owesCode ? " Save the recovery code." : "";
-  if (e.problem !== null) return `${noun} ${e.linked ? "not finished" : "failed"}: ${sentence(e.problem)}${code}`;
+  /* A toast is one line, so a failure is its own words alone: a code still owed is what its button says. */
+  if (e.problem !== null) return `${noun} ${e.linked ? "not finished" : "failed"}: ${sentence(e.problem)}`;
   if (e.conflicts > 0) return `${noun} finished, with ${plural(e.conflicts, "conflict copy", "conflict copies")}.${code}`;
   return `${noun} finished.${code}`;
 }
