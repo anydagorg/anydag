@@ -227,6 +227,15 @@ export function NewTaskRow({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const status = draft.state;
+  /* The box is disabled while a create is in flight, which takes the caret out of it: it goes back
+     once the box is enabled again, in an effect, since a frame scheduled at the answer can run before
+     React has drawn the box enabled, and an input that is disabled takes no focus. */
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (busy || !refocus.current) return;
+    refocus.current = false;
+    field.current?.focus();
+  }, [busy, field]);
 
   const make = async (open: boolean) => {
     if (!draft.title.trim() || busy) return;
@@ -238,12 +247,11 @@ export function NewTaskRow({
     setBusy(true);
     setProblem(null);
     const made = await makeTask(draft);
+    refocus.current = true;
     setBusy(false);
     if ("error" in made) return setProblem(made.error);
     onDraft({ ...draft, title: "" });
     onMade(made.name, open);
-    /* The box was disabled while the create was in flight, which took the caret out of it. */
-    requestAnimationFrame(() => field.current?.focus());
   };
 
   return (
