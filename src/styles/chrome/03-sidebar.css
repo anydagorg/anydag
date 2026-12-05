@@ -59,7 +59,7 @@
   border-left: none;
   border-radius: 0 var(--dag-ui-radius-surface) var(--dag-ui-radius-surface) 0;
   box-shadow: var(--dag-ui-elevation-overlay);
-  animation: dag-sidebar-in var(--dag-ui-motion-fast) var(--dag-ui-motion-ease);
+  animation: dag-sidebar-in var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
 @keyframes dag-sidebar-in { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -150,9 +150,11 @@
   cursor: pointer;
 }
 .dag-sidebar__act > svg { flex: none; }
-/* Projects sits under Tasks, a child of the five places (T4.0, #728): its words start where a
-   place's label does, past its icon. */
+/* Inbox and Projects sit under Tasks, children of the five places (T4.0, #725, #728): their words
+   start where a place's label does, past its icon. */
 .dag-sidebar__act--sub { padding-left: 32px; }
+/* A badge keeps its width: the row's label takes the room, not the count. */
+.dag-sidebar__act > .dag-sidebar__badge { flex: none; }
 .dag-sidebar__act span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The search chord as two keycaps, Space then O: one string in 10px mono read as "space 0". */
 .dag-sidebar__act .dag-sidebar__keys { flex: none; display: inline-flex; gap: 3px; }
@@ -871,7 +873,8 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   --sidebar-row: var(--dag-ui-control-touch);
   animation: dag-sheet-in var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
-@keyframes dag-sheet-in { from { transform: translateX(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* A sheet comes from the foot, not from the column's edge: it is the window, and it rises into it. */
+@keyframes dag-sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .dag-sidebar[data-sheet] .dag-vault__button { height: 44px; }
 .dag-sidebar[data-sheet] .dag-vault__name { font-size: var(--chrome-text-xl); }
 .dag-sidebar[data-sheet] .dag-sidebar__act,

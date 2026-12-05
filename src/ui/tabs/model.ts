@@ -94,13 +94,13 @@ export function addressOf(place: string, address: URLSearchParams | string): URL
 /**
  * The places of the Tasks module an address names: `tasks=week` is **This week** (#726), where the
  * module opens, `tasks=1` is All tasks, which a link to one project's or one tag's tasks lands
- * on, and `tasks=projects` is **Projects** (#728). Anything else is no place of it. Each place is a page of its own, so each has its own tab
- * ({@link identity}).
+ * on, `tasks=inbox` is **Inbox** (#725) and `tasks=projects` is **Projects** (#728). Anything else is
+ * no place of it. Each place is a page of its own, so each has its own tab ({@link identity}).
  */
-export type TasksPlace = "week" | "all" | "projects";
+export type TasksPlace = "week" | "all" | "inbox" | "projects";
 
 /** The value of `tasks=` that names each place. */
-export const TASKS_QUERY: Readonly<Record<TasksPlace, string>> = { week: "week", all: "1", projects: "projects" };
+export const TASKS_QUERY: Readonly<Record<TasksPlace, string>> = { week: "week", all: "1", inbox: "inbox", projects: "projects" };
 
 /** The place of the Tasks module `query` names, or `null` when it names none. */
 export function tasksPlaceOf(query: URLSearchParams | string): TasksPlace | null {
@@ -110,7 +110,12 @@ export function tasksPlaceOf(query: URLSearchParams | string): TasksPlace | null
 }
 
 /** What each place of the module is called: its page's header and its tab. */
-export const TASKS_TITLE: Readonly<Record<TasksPlace, string>> = { week: "This week", all: "Tasks", projects: "Projects" };
+export const TASKS_TITLE: Readonly<Record<TasksPlace, string>> = {
+  week: "This week",
+  all: "Tasks",
+  inbox: "Inbox",
+  projects: "Projects",
+};
 
 /** What a tab shows: a file of one of the five kinds, one of the listing pages, or Home. */
 export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "search" | "home";

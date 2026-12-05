@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { tenantOf, yieldOf, type Wants } from "@/ui/sidePanelRule";
+import { isArrival, tenantOf, yieldOf, type Wants } from "@/ui/sidePanelRule";
 
 /**
  * The side panel's one rule (#669): one tenant at a time, Details or the Assistant, and the one that
@@ -8,7 +8,12 @@ import { tenantOf, yieldOf, type Wants } from "@/ui/sidePanelRule";
  */
 const board = {};
 const note = {};
-const at = (details: boolean, assistant: boolean, page: object | null = board): Wants => ({ details, assistant, page });
+const at = (details: boolean, assistant: boolean, page: object | null = board, assistantPage = false): Wants => ({
+  details,
+  assistant,
+  assistantPage,
+  page,
+});
 
 describe("the side panel's tenant", () => {
   it("is whoever wants it, and nobody when neither does", () => {
@@ -39,5 +44,28 @@ describe("the side panel's tenant", () => {
 
   it("settles on one even when both were somehow in already", () => {
     expect(yieldOf(at(true, true), at(true, true))).toBe("details");
+  });
+});
+
+describe("the side panel's arrival", () => {
+  it("plays when a tenant opens on the page already in front", () => {
+    expect(isArrival(at(false, false), at(true, false))).toBe(true);
+    expect(isArrival(at(false, false), at(false, true))).toBe(true);
+  });
+
+  it("does not play when a page arrives with its Details open", () => {
+    expect(isArrival(at(false, false, board), at(true, false, note))).toBe(false);
+    expect(isArrival(at(false, false, null), at(true, false, note))).toBe(false);
+  });
+
+  it("does not play on a tenant swap, or when the panel was already held", () => {
+    expect(isArrival(at(true, false), at(false, true))).toBe(false);
+    expect(isArrival(at(false, true), at(true, true))).toBe(false);
+    expect(isArrival(at(true, false), at(true, false))).toBe(false);
+  });
+
+  it("does not play when the Assistant page gives the panel back to the board", () => {
+    /* The panel was held open, but on its own page; returning puts it back without a press. */
+    expect(isArrival(at(false, false, board, true), at(false, true, board, false))).toBe(false);
   });
 });

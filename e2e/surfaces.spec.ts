@@ -169,6 +169,9 @@ const WEEK_FILES: Record<string, string> = {
 /* ── The vault ──────────────────────────────────────────────────────────────────────────────── */
 
 let ws = "";
+let vaultPath = "";
+/** The one Inbox task the row surfaces put in the vault, and take out again after their picture. */
+const INBOX_ROW = "Inbox row.note.md";
 let parent = "";
 /** The vaults one test made besides the worker's own, closed after it. */
 let extra: { id: string; parent: string }[] = [];
@@ -188,7 +191,7 @@ async function makeVault(request: APIRequestContext, name: string, files: Record
   }
   /* Creating a vault makes it the server's default; the suite's own goes back at once. */
   await request.post("/api/vaults/open", { data: { path: BOARDS } });
-  return { id: v.id, parent: dir };
+  return { id: v.id, parent: dir, path: v.path };
 }
 
 /** Closes a vault this spec made and removes its temp folder, named in full. */
@@ -199,7 +202,9 @@ async function dropVault(request: APIRequestContext, v: { id: string; parent: st
 }
 
 test.beforeAll(async ({ request }) => {
-  ({ id: ws, parent } = await makeVault(request, "Surfaces", FILES));
+  const surfaces = await makeVault(request, "Surfaces", FILES);
+  ({ id: ws, parent } = surfaces);
+  vaultPath = surfaces.path;
 });
 
 test.afterAll(async ({ request }) => {
@@ -214,6 +219,7 @@ test.beforeEach(({ page }) => {
 });
 
 test.afterEach(async ({ page, request }) => {
+  if (vaultPath) fs.rmSync(path.join(vaultPath, INBOX_ROW), { force: true });
   if (extra.length) {
     /* Off the page first: closing the vault a tab is in sends it elsewhere. */
     await page.goto("about:blank");
@@ -251,10 +257,16 @@ async function boardReady(page: Page): Promise<void> {
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 }
 
-/** The sidebar docked and listing the vault, which is what every page surface is drawn beside. */
-async function withSidebar(page: Page): Promise<void> {
+/**
+ * The sidebar docked and listing the vault, which is what every page surface is drawn beside; a
+ * surface with a vault of its own names a file `listed` there.
+ */
+async function withSidebar(page: Page, listed = "Launch plan"): Promise<void> {
   await openSidebar(page);
-  await expect(page.locator('[data-dag-sidebar-file="Launch plan"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(`[data-dag-sidebar-file="${listed}"]`)).toBeVisible({ timeout: 15_000 });
+  /* The window row's Assistant arrives with the app's answer; a surface caught before it is a
+     surface missing a button. */
+  await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible({ timeout: 15_000 });
 }
 
 /** Takes focus off whatever has it, so a focus ring is not part of a page's picture. */
@@ -388,6 +400,16 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* Inbox (#725): the place of its own, and its empty state — the vault below holds no captured task. */
+    name: "inbox",
+    open: async (page, theme) => {
+      await go(page, theme, "tasks=inbox");
+      await expect(page.locator("[data-dag-inbox-empty]")).toBeVisible({ timeout: 15_000 });
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
     /* Todo pulled open beside the four bands. */
     name: "this-week",
     open: async (page, theme) => {
@@ -406,6 +428,37 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* Inbox with a row in hand (#725): the four answers, at the desktop's width. */
+    name: "inbox-row",
+    open: async (page, theme) => {
+      fs.writeFileSync(
+        path.join(vaultPath, INBOX_ROW),
+        '---\ntitle: "Ask Sara about the venue"\nkind: task\nstate: inbox\n---\n',
+      );
+      await go(page, theme, "tasks=inbox");
+      const row = page.locator('[data-dag-task-row="Inbox row"]');
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await row.locator("[data-dag-task-open]").focus();
+      await expect(row.locator("[data-dag-task-answers]")).toBeVisible();
+      await withSidebar(page);
+    },
+  },
+  {
+    /* The same row at a phone's width: the answers on a second line, without a hover. */
+    name: "inbox-row-phone",
+    open: async (page, theme) => {
+      fs.writeFileSync(
+        path.join(vaultPath, INBOX_ROW),
+        '---\ntitle: "Ask Sara about the venue"\nkind: task\nstate: inbox\n---\n',
+      );
+      await page.setViewportSize({ width: 390, height: 800 });
+      await go(page, theme, "tasks=inbox");
+      const row = page.locator('[data-dag-task-row="Inbox row"]');
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await expect(row.locator("[data-dag-task-answers]")).toBeVisible();
+    },
+  },
+  {
     name: "projects",
     open: async (page, theme) => {
       const vault = await makeVault(page.request, "Projects", PROJECT_FILES);
@@ -414,7 +467,7 @@ const PAGES: PageSurface[] = [
       await expect(page.locator('[data-dag-project-row="Launch"] [data-dag-project-progress]')).toHaveText("2 of 6 done", {
         timeout: 15_000,
       });
-      await openSidebar(page);
+      await withSidebar(page, "Launch");
       await blur(page);
     },
   },
@@ -428,7 +481,7 @@ const PAGES: PageSurface[] = [
       await expect(page.locator('[data-dag-projectpage] [data-dag-task-row="Pick a date for the call"]')).toBeVisible({
         timeout: 15_000,
       });
-      await openSidebar(page);
+      await withSidebar(page, "Launch");
       await blur(page);
     },
   },

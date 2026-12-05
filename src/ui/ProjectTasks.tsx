@@ -161,7 +161,7 @@ export function ProjectTasks({
   }, []);
 
   /* A task made here lands in the project's Backlog (T4.0). Its project is the page's, never a pill. */
-  const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft(null, "backlog"));
+  const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft(name));
   const making = { ...draft, folder: list.taskFolder, project: name };
   const field = useRef<HTMLInputElement>(null);
   const { fresh, onMade } = useMadeTask(onOpen);

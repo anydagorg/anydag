@@ -151,11 +151,33 @@ export interface PlaceFile {
 /** A row's identity — in the roving focus, in the one question asked at a time, and in a request to name it. */
 export const folderKey = (path: string): string => `folder:${path}`;
 const rowKey = (r: Row): string => (r.type === "folder" ? folderKey(r.path) : keyOf(r.entry));
+
 /**
- * Projects, under Tasks in the Places list (#728, T4.0): the Tasks module's list of projects, a row
- * of its own whose words start where a place's do. It is not one of the five places and has no menu
- * of its own; #724 turns Tasks into a folder and moves it into that open row.
+ * Inbox, under Tasks in the Places list: the Tasks module's captured tasks, a row of its own with how
+ * many wait there (T4.0, #725). It is not one of the five places and has no menu of its own; #724
+ * turns Tasks into a folder and moves it into that open row.
  */
+function InboxRow({ current, count, onOpen }: { current: boolean; count: number; onOpen(): void }) {
+  return (
+    <button
+      type="button"
+      className="dag-sidebar__act dag-sidebar__act--sub"
+      data-dag-sidebar-inbox=""
+      aria-current={current ? "page" : undefined}
+      title="Inbox"
+      onClick={onOpen}
+    >
+      <span>Inbox</span>
+      {count ? (
+        <span className="dag-sidebar__badge" data-dag-sidebar-inbox-open={count} aria-label={`${count} to decide`}>
+          {count}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/** Projects, under Inbox: the Tasks module's list of projects, a row of the same shape (#728, T4.0). */
 function ProjectsRow({ current, onOpen }: { current: boolean; onOpen(): void }) {
   return (
     <button
@@ -466,6 +488,8 @@ export function Sidebar({
   file = null,
   tasksOpen = false,
   onTasks,
+  inboxOpen = false,
+  onInbox,
   projectsOpen = false,
   onProjects,
   calendarOpen = false,
@@ -546,6 +570,9 @@ export function Sidebar({
   onProjects?(): void;
   /** Open the Tasks page. Absent where there is none to open. */
   onTasks?(): void;
+  /** Whether Inbox — the Tasks module's captured tasks — is what is open, and the way there. */
+  inboxOpen?: boolean;
+  onInbox?(): void;
   /** Whether the Calendar page is what is open, and the way there. */
   calendarOpen?: boolean;
   onCalendar?(): void;
@@ -678,8 +705,9 @@ export function Sidebar({
      longer answer on its own: a folder whose every file is hidden is not an empty folder. */
   const vacant = useMemo(() => emptyFolders(all), [all]);
   const visible = useMemo(() => filterByKind(all, hiddenKinds, kinds, currentKey), [all, hiddenKinds, kinds, currentKey]);
-  /* How many listed tasks are not finished — the count beside Tasks. */
+  /* How many listed tasks are not finished — the count beside Tasks — and how many wait in Inbox. */
   const openTasks = useMemo(() => notes.filter((n) => tasks[n] && !finished(tasks[n]!.state)).length, [notes, tasks]);
+  const inboxTasks = useMemo(() => notes.filter((n) => tasks[n]?.state === "inbox").length, [notes, tasks]);
   const lines = useMemo(() => rowsOf(visible, openFolders, 0, [], vacant), [visible, openFolders, vacant]);
   /* The rows' keys in the order they are drawn, and where each is: what the keyboard, a selection and
      the reveal ask of a row that may not be in the DOM, answered from the list and never from the page. */
@@ -1412,6 +1440,7 @@ export function Sidebar({
     !table &&
     !file &&
     !tasksOpen &&
+    !inboxOpen &&
     !projectsOpen &&
     !calendarOpen &&
     !graphOpen &&
@@ -1536,6 +1565,16 @@ export function Sidebar({
                   }}
                   onAway={awayPlace}
                 />
+                {p.id === "tasks" && onInbox ? (
+                  <InboxRow
+                    current={inboxOpen}
+                    count={inboxTasks}
+                    onOpen={() => {
+                      onInbox();
+                      if (sheet || place === "overlay") onDismiss();
+                    }}
+                  />
+                ) : null}
                 {p.id === "tasks" && onProjects ? (
                   <ProjectsRow
                     current={projectsOpen}

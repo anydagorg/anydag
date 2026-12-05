@@ -133,6 +133,7 @@ import {
   SearchPage,
   Settings,
   TablePage,
+  InboxView,
   TasksView,
   ProjectsView,
   ProjectTasks,
@@ -673,6 +674,7 @@ export function App() {
   );
   /* The Tasks module opens on This week (#726, T4.0). */
   const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.week }), [visit]);
+  const openInbox = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.inbox }), [visit]);
   const openProjects = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.projects }), [visit]);
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
   /* An event's reminder, while the app is open (#737): its notification opens the calendar on the
@@ -890,8 +892,10 @@ export function App() {
         quiz={quiz}
         table={table}
         file={file}
-        tasksOpen={tasks && tasksPlaceOf(query) !== "projects"}
+        tasksOpen={tasks && !["inbox", "projects"].includes(tasksPlaceOf(query) ?? "")}
         openTasks={openTasks}
+        inboxOpen={tasksPlaceOf(query) === "inbox"}
+        openInbox={openInbox}
         projectsOpen={tasksPlaceOf(query) === "projects"}
         openProjects={openProjects}
         calendarOpen={calendar}
@@ -1580,6 +1584,8 @@ function TasksApp({
         <ProjectsView header={header} list={list} locked={locked} onOpen={openTask} />
       ) : place === "week" ? (
         <ThisWeekView {...both} onOpen={openTask} />
+      ) : place === "inbox" ? (
+        <InboxView {...both} onOpen={openTask} />
       ) : (
         <TasksView
           {...both}
@@ -3104,7 +3110,10 @@ function BoardApp({
     },
     [showLibrary],
   );
-  const closeLibrary = useCallback(() => showLibrary(false), [showLibrary]);
+  const closeLibrary = useCallback(() => {
+    libraryAsked.current = false;
+    showLibrary(false);
+  }, [showLibrary]);
   const toggleLibrary = useCallback(() => setLibrary((v) => ((libraryAsked.current = !v), writeFlag(LIBRARY, !v), !v)), []);
 
   /* What the app does, as opposed to what a board says. Not in the query string: a preference is
