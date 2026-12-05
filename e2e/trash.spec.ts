@@ -161,6 +161,29 @@ test("Delete forever asks in its row, and Empty trash asks once", async ({ page 
   expect(none.entries).toHaveLength(0);
 });
 
+test("a line is one list row: its name and where it was on one line, and read only dims it and says so", async ({ page }) => {
+  const ws = await workspace(page);
+  const name = await make(page, ws, "plan", "Plan");
+  await trashed(page, ws, name);
+  await page.goto(`/?trash=1&vault=${ws}`);
+  const row = entry(page, name);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  /* The name and what it was sit on one line: the row is the list row's height. */
+  const box = await row.boundingBox();
+  expect(box!.height).toBeLessThanOrEqual(36 + 1);
+  await expect(row).not.toHaveAttribute("data-refused", "");
+
+  /* Read only: every row is refused — dimmed, and the reason in words, at full strength. */
+  await page.evaluate(() => localStorage.setItem("dag:locked", "1"));
+  await page.reload();
+  await expect(row).toHaveAttribute("data-refused", "");
+  await expect(row.locator("[data-dag-listrow-refused]")).toHaveText("Read only");
+  const opacity = (sel: string) => row.locator(sel).evaluate((el) => Number(getComputedStyle(el).opacity));
+  expect(await opacity(".dag-listrow__name")).toBeLessThan(1);
+  expect(await opacity("[data-dag-listrow-refused]")).toBe(1);
+  await page.evaluate(() => localStorage.removeItem("dag:locked"));
+});
+
 test("the page hears a delete made somewhere else, and a folder is one entry", async ({ page }) => {
   const ws = await workspace(page);
   expect(await make(page, ws, "work/plan", "Plan")).toBe("work/Plan");
