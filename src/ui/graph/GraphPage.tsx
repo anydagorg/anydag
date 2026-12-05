@@ -6,6 +6,7 @@ import { groupsOf, shown, type Graph, type Shown } from "@/graph/model";
 import { colours } from "@/graph/palette";
 import { GROUP_BY_LINKS, simForces, type GraphView } from "@/graph/view";
 import { useTabActive, useTabKeep } from "@/ui/tabs/keep";
+import { escapeFor } from "@/ui/escape";
 import { DisplayPopover } from "@/ui/HeaderPopover";
 import { LoadingLine, StateForm } from "@/ui/StateForm";
 import type { PageHeader } from "@/ui/Toolbar";
@@ -327,7 +328,7 @@ export function GraphPage({
       else if (e.key === "0") s.actual();
       else if (e.key === "/") find.current?.focus();
       else if (e.key === "Escape") {
-        if (!s.letGo()) return;
+        if (!letGoOn(e, s)) return;
         find.current?.clear();
       } else return;
       e.preventDefault();
@@ -399,4 +400,9 @@ export function GraphPage({
       </div>
     </>
   );
+}
+
+/** Escape lets go of what is picked only when the press is for what is selected: a tooltip or a drawer has it first (`ui/escape.ts`). */
+function letGoOn(e: KeyboardEvent, s: { letGo(): boolean }): boolean {
+  return escapeFor(e, "selection") && s.letGo();
 }
