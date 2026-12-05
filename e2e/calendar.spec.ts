@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { weekHolding } from "../src/note/week";
 import { BOARDS } from "./boards";
+import { detailsToggle, lineCard, lineWord } from "./fileline";
 import { expect, test, type Page } from "./fixture";
 import { openDisplay } from "./header";
 import { pageMore } from "./more";
@@ -124,7 +125,7 @@ test("a month draws each thing on its days, and a click opens it", { tag: "@smok
 
   await bar.click();
   await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(trip);
-  await expect(page.locator("[data-dag-eventbar]")).toBeVisible({ timeout: 15_000 });
+  await expect(lineWord(page, "when")).toBeVisible({ timeout: 15_000 });
 });
 
 test("a note is on the day it was made, and each kind switches off at once and stays off", async ({ page }) => {
@@ -252,15 +253,17 @@ test("today is marked in the month the range opens, and Today brings the page ba
 test("times are shown and written in the time zone Settings says", async ({ page }) => {
   const talk = write("talk", "Keynote", ["start: 2031-03-13T09:00Z", "end: 2031-03-13T10:00Z"]);
   await page.goto(`/?note=${encodeURIComponent(talk)}`);
-  await expect(page.locator("[data-dag-eventbar]")).toHaveAttribute("data-dag-eventbar", "timed", { timeout: 15_000 });
+  await expect(lineWord(page, "when")).toHaveAttribute("data-dag-fileline-when", "timed", { timeout: 15_000 });
   await openSettings(page, "calendar");
   await page.locator("[data-dag-setting-time-zone]").selectOption("Asia/Tokyo");
   await page.keyboard.press("Escape");
   /* 09:00 UTC is 18:00 in Tokyo, whatever zone the machine running this is in. */
-  await expect(page.locator("[data-dag-eventbar-start-time]")).toHaveValue("18:00");
-  await expect(page.locator("[data-dag-eventbar-zone]")).toHaveText("GMT+9");
-  await page.locator("[data-dag-eventbar-start-time]").fill("10:00");
-  await page.locator("[data-dag-eventbar-start-time]").blur();
+  await expect(lineWord(page, "when")).toContainText("18:00");
+  const card = await lineCard(page, "when");
+  await expect(card.locator("[data-dag-eventbar-start-time]")).toHaveValue("18:00");
+  await expect(card.locator("[data-dag-eventbar-zone]")).toHaveText("Times in GMT+9");
+  await card.locator("[data-dag-eventbar-start-time]").fill("10:00");
+  await card.locator("[data-dag-eventbar-start-time]").blur();
   await expect.poll(() => read("talk")).toContain("start: 2031-03-13T10:00+09:00");
   expect(read("talk")).toContain("end: 2031-03-13T11:00+09:00");
   /* And back to the browser's own, so the next test in this profile starts where it expects. */
@@ -269,26 +272,38 @@ test("times are shown and written in the time zone Settings says", async ({ page
   await page.keyboard.press("Escape");
 });
 
-test("an event's labels act on the control beside them, and stay plain when read-only", async ({ page }) => {
+test("an event's when opens a card whose names act on the control beside them, and a locked page refuses it", async ({
+  page,
+}) => {
   const talk = write("talk", "Keynote", ["start: 2031-03-12T09:00Z", "end: 2031-03-12T10:30Z"]);
   await page.goto(`/?note=${encodeURIComponent(talk)}`);
-  const bar = page.locator("[data-dag-eventbar]");
-  await expect(bar).toHaveAttribute("data-dag-eventbar", "timed", { timeout: 15_000 });
+  const when = lineWord(page, "when");
+  await expect(when).toHaveAttribute("data-dag-fileline-when", "timed", { timeout: 15_000 });
 
-  const label = (name: string) => page.locator(`[data-dag-eventbar-label="${name}"]`);
-  const allDay = page.locator("[data-dag-eventbar-allday]");
-  const startDay = page.locator("[data-dag-eventbar-start-day]");
-  const startTime = page.locator("[data-dag-eventbar-start-time]");
-  const endDay = page.locator("[data-dag-eventbar-end-day]");
-  const endTime = page.locator("[data-dag-eventbar-end-time]");
+  /* The word is a control: the keyboard opens its card, and the focus goes to the card's first control. */
+  await page.keyboard.press("Shift");
+  await when.focus();
+  expect(await when.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+  await page.keyboard.press("Enter");
+  const card = page.locator('[data-dag-fileline-card="when"]');
+  await expect(card).toBeVisible();
+  await expect(when).toHaveAttribute("aria-expanded", "true");
 
-  /* The visible label names each control for a screen reader too. */
+  const label = (name: string) => card.locator(`[data-dag-propline="${name}"] .dag-propline__name`);
+  const allDay = card.locator("[data-dag-eventbar-allday]");
+  const startDay = card.locator("[data-dag-eventbar-start-day]");
+  const startTime = card.locator("[data-dag-eventbar-start-time]");
+  const endDay = card.locator("[data-dag-eventbar-end-day]");
+  const endTime = card.locator("[data-dag-eventbar-end-time]");
+  await expect(allDay).toBeFocused();
+
+  /* The visible name names each control for a screen reader too. */
   await expect(startDay).toHaveAccessibleName("Starts");
   await expect(startTime).toHaveAccessibleName("Starts");
   await expect(endDay).toHaveAccessibleName("Ends");
   await expect(endTime).toHaveAccessibleName("Ends");
 
-  /* A label is a pointer to its control. */
+  /* A name is a pointer to its control. */
   await label("start").click();
   await expect(startDay).toBeFocused();
   await label("end").click();
@@ -298,22 +313,22 @@ test("an event's labels act on the control beside them, and stay plain when read
   await expect(allDay).not.toBeChecked();
   await label("all-day").click();
   await expect(allDay).toBeChecked();
-  await expect(bar).toHaveAttribute("data-dag-eventbar", "all-day");
+  await expect(when).toHaveAttribute("data-dag-fileline-when", "all-day");
   await expect(startTime).toHaveCount(0);
-  await label("start").click();
-  await expect(startDay).toBeFocused();
 
-  /* Read-only: the labels stay, the controls stay disabled, and a press changes nothing. */
+  /* Escape shuts the card and gives the focus back to the word. */
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  await expect(when).toBeFocused();
+
+  /* Locked: the word stays, refused, and a press opens nothing and changes nothing. */
   await expect.poll(() => read("talk")).not.toContain("end:");
   await page.evaluate(() => localStorage.setItem("dag:locked", "1"));
   await page.reload();
-  await expect(bar).toHaveAttribute("data-dag-eventbar", "all-day", { timeout: 15_000 });
-  await expect(label("all-day")).toBeVisible();
-  await expect(allDay).toBeDisabled();
-  await expect(startDay).toBeDisabled();
-  /* The label is disabled with its control, and a press on it changes nothing. */
-  await label("all-day").click({ force: true });
-  await expect(allDay).toBeChecked();
+  await expect(when).toHaveAttribute("data-dag-fileline-when", "all-day", { timeout: 15_000 });
+  await expect(when).toBeDisabled();
+  await when.click({ force: true });
+  await expect(card).toHaveCount(0);
 });
 
 test("a day is one day, and its arrows move a day at a time", async ({ page }) => {
@@ -486,10 +501,10 @@ test("an event made with a title shows it on its page, and editing starts from i
   expect(fs.existsSync(created)).toBe(false);
 });
 
-test("New event makes one at the next hour, and its bar moves it and makes it all day", async ({ page }) => {
+test("New event makes one at the next hour, and its property line moves it and makes it all day", async ({ page }) => {
   await page.goto(`/?calendar=1`);
   await newFile(page, "event");
-  await expect(page.locator("[data-dag-eventbar]")).toHaveAttribute("data-dag-eventbar", "timed", { timeout: 15_000 });
+  await expect(lineWord(page, "when")).toHaveAttribute("data-dag-fileline-when", "timed", { timeout: 15_000 });
   const name = new URL(page.url()).searchParams.get("note")!;
   const leaf = name.slice(name.lastIndexOf("/") + 1);
   const at = path.join(BOARDS, `${name}.md`);
@@ -498,13 +513,14 @@ test("New event makes one at the next hour, and its bar moves it and makes it al
     expect(text()).toMatch(
       /^---\nkind: event\nstart: \d{4}-\d{2}-\d{2}T\d{2}:00[+-]\d{2}:\d{2}\nend: \d{4}-\d{2}-\d{2}T\d{2}:00[+-]\d{2}:\d{2}\nid: [0-9a-z]{10}\n---\n$/,
     );
-    /* Moving the start keeps how long it is. */
-    await page.locator("[data-dag-eventbar-start-day]").fill("2031-03-12");
-    await page.locator("[data-dag-eventbar-start-time]").fill("14:30");
+    /* Moving the start keeps how long it is: from the card its *when* opens on the property line. */
+    const card = await lineCard(page, "when");
+    await card.locator("[data-dag-eventbar-start-day]").fill("2031-03-12");
+    await card.locator("[data-dag-eventbar-start-time]").fill("14:30");
     await expect.poll(text).toMatch(/start: 2031-03-12T14:30[+-]\d{2}:\d{2}\nend: 2031-03-12T15:30[+-]\d{2}:\d{2}\n/);
-    await page.locator("[data-dag-eventbar-allday]").check();
+    await card.locator("[data-dag-eventbar-allday]").check();
     await expect.poll(text).toMatch(/^---\nkind: event\nstart: 2031-03-12\nid: [0-9a-z]{10}\n---\n$/);
-    await expect(page.locator("[data-dag-eventbar]")).toHaveAttribute("data-dag-eventbar", "all-day");
+    await expect(lineWord(page, "when")).toHaveAttribute("data-dag-fileline-when", "all-day");
     /* The way back is in the top bar's `⋯`: *Turn into a note* keeps the start, unread, and says
        `kind: note`, since a start with no kind reads as an event (#721). */
     await pageMore(page, "data-dag-eventbar-unevent");
@@ -539,13 +555,15 @@ test("a plain note is made an event from its row, and the row says so", async ({
     .toMatch(/^---\ntitle: "Meeting notes"\nkind: note\nstart: [^\n]+\nend: [^\n]+\n---\nWhat it is about\.\n$/);
 });
 
-test("a project's bar opens its calendar, and an event placed on a board or viewed read-only says when", async ({ page }) => {
+test("a project's Details opens its calendar, and an event placed on a board or viewed read-only says when", async ({ page }) => {
   const home = project();
   const trip = write("trip", "Conference", ["start: 2031-03-12", "end: 2031-03-14"]);
   const pid = await idOf(page, home);
   const tid = await idOf(page, trip);
   await page.goto(`/?note=${encodeURIComponent(home)}`);
-  await page.locator("[data-dag-projectbar-calendar]").click();
+  await expect(lineWord(page, "project-state")).toBeVisible({ timeout: 15_000 });
+  await detailsToggle(page).click();
+  await page.locator("[data-dag-details] [data-dag-projectbar-calendar]").click();
   await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe(pid);
   await expect(page.locator("[data-dag-calendar]")).toBeVisible();
   await showMenu(page);
@@ -563,7 +581,7 @@ test("a project's bar opens its calendar, and an event placed on a board or view
 
   await page.goto(`/?view=1&note=${encodeURIComponent(trip)}`);
   await expect(page.locator('[data-dag-eventline="2031-03-12"]')).toContainText("Mar 12, 2031");
-  await expect(page.locator("[data-dag-eventbar]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-fileline]")).toHaveCount(0);
 });
 
 /** Press on `from`, cross the slop, and let go `dx`/`dy` away — with `mid` run while it is held. */
@@ -576,9 +594,9 @@ async function drag(page: Page, from: { x: number; y: number }, dx: number, dy: 
   await page.mouse.up();
 }
 
-test("a task is drawn on the day it is picked for, and its deadline on its due date", async ({ page }) => {
+test("a task is drawn on the day it is picked for in a week, and in a month only its deadline", async ({ page }) => {
   const ship = write("ship", "Ship it", ["kind: task", "state: todo", "week: 2031-W11", "day: 2031-03-12", "due: 2031-03-14"]);
-  await calendar(page, "calendar=month&date=2031-03-15", ship);
+  await calendar(page, "calendar=week&date=2031-03-12", ship);
   const items = page.locator(`[data-dag-cal-item="${ship}"]`);
   await expect(items).toHaveCount(2);
   const onDay = page.locator(`[data-dag-cal-item="${ship}"][data-dag-cal-as="day"]`);
@@ -586,12 +604,18 @@ test("a task is drawn on the day it is picked for, and its deadline on its due d
   await expect(onDay).toHaveAttribute("title", /Picked for 2031-03-12/);
   await expect(deadline).toHaveAttribute("title", /Due 2031-03-14/);
   /* The day sits in Wednesday's column, the deadline in Friday's: two columns apart. */
+  const cell = async (d: string) => (await page.locator(`.dag-cal-allday [data-dag-cal-day="${d}"]`).boundingBox())!;
   const a = (await onDay.boundingBox())!;
   const b = (await deadline.boundingBox())!;
-  const cell = async (d: string) => (await page.locator(`.dag-cal-month [data-dag-cal-day="${d}"]`).boundingBox())!;
   expect(Math.round(b.x - a.x)).toBe(Math.round((await cell("2031-03-14")).x - (await cell("2031-03-12")).x));
   /* A pick is set where the week is planned, not dragged; the deadline moves as a task's dates do. */
   await expect(onDay).not.toHaveAttribute("data-movable", "");
+  await expect(deadline).toHaveAttribute("data-movable", "");
+
+  /* A month holds what is fixed (#744, C3.3): the deadline, and no pick. */
+  await page.locator('[data-dag-calendar-view="month"]').click();
+  await expect(items).toHaveCount(1);
+  await expect(deadline).toHaveCount(1);
   await expect(deadline).toHaveAttribute("data-movable", "");
 });
 
@@ -657,12 +681,14 @@ test("an all-day event and one from Wednesday to Friday are one bar each, and a 
   expect(Math.abs((await block.boundingBox())!.height - hour)).toBeLessThan(3);
 });
 
-test("an event's place is a field on its page: a link opens, an address is shown as written", async ({ page }) => {
+test("an event's place is a field under its where: a link opens, an address is shown as written", async ({ page }) => {
   const call = write("call", "Call", ["kind: event", "start: 2031-03-13T09:00Z", "where: https://meet.example.com/abc"]);
   await page.goto(`/?note=${encodeURIComponent(call)}`);
-  const field = page.locator("[data-dag-eventbar-where]");
-  await expect(field).toHaveValue("https://meet.example.com/abc", { timeout: 15_000 });
-  const open = page.locator("[data-dag-eventbar-open]");
+  await expect(lineWord(page, "where")).toHaveText("https://meet.example.com/abc", { timeout: 15_000 });
+  const card = await lineCard(page, "where");
+  const field = card.locator("[data-dag-eventbar-where]");
+  await expect(field).toHaveValue("https://meet.example.com/abc");
+  const open = card.locator("[data-dag-eventbar-open]");
   await expect(open).toHaveAttribute("href", "https://meet.example.com/abc");
   await expect(open).toHaveAttribute("target", "_blank");
 
@@ -671,12 +697,16 @@ test("an event's place is a field on its page: a link opens, an address is shown
   await field.press("Enter");
   await expect.poll(() => read("call")).toContain("where: 12 Rue Tarik Ibn Ziad\n");
   await expect(open).toHaveCount(0);
-  /* Escape puts back what was there, and writes nothing. */
+  /* Escape puts back what was there, writes nothing, and shuts the card on the word it came from. */
   await field.fill("Somewhere else");
   await field.press("Escape");
-  await expect(field).toHaveValue("12 Rue Tarik Ibn Ziad");
+  await expect(card).toHaveCount(0);
+  await expect(lineWord(page, "where")).toBeFocused();
+  await expect(lineWord(page, "where")).toHaveText("12 Rue Tarik Ibn Ziad");
   await page.waitForTimeout(300);
   expect(read("call")).toContain("where: 12 Rue Tarik Ibn Ziad\n");
+  await lineCard(page, "where");
+  await expect(field).toHaveValue("12 Rue Tarik Ibn Ziad");
   /* Emptied, the line goes. */
   await field.fill("");
   await field.press("Enter");
@@ -951,7 +981,7 @@ test("an event that repeats is drawn on each of its days from one file, and a cl
 
   await page.locator(`[data-dag-cal-item="${review}"][data-dag-cal-occurrence="2031-03-14"]`).click();
   await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(review);
-  await expect(page.locator("[data-dag-eventbar-repeat]")).toHaveText("Weekly, until Fri, Mar 28, 2031");
+  await expect(lineWord(page, "repeat")).toHaveText("Weekly, until Fri, Mar 28, 2031");
 });
 
 test("moving one occurrence asks this one or all; this one is a file of its own, and the series skips it", async ({ page }) => {

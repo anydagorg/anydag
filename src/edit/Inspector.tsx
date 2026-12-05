@@ -145,10 +145,14 @@ export function Inspector({
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+    /* Done: Ctrl/⌘+Enter closes the panel. Escape leaves the source for the board and keeps the
+       panel: a docked side panel is not closed by Escape (#681), and as a drawer the window has
+       already closed it. */
     if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
       e.preventDefault();
       flush();
-      editor.close();
+      if (e.key === "Escape") editor.leave();
+      else editor.close();
       return;
     }
     /* Tab indents — a DSL is written in blocks, and the alternative is Tab leaving the box. */

@@ -56,6 +56,8 @@ otherwise the last row.
 button's `::after` covers the row, so a press anywhere on it runs it. Down from the field is the first
 row, the arrows walk every row, Home and End the ends, up from the first is the field again, and a
 letter or Backspace on a row goes back into the field. Escape clears what is typed, then shuts.
+`Ctrl/⌘+K` opens the field on every page (#681, *The keys every page shares* in `getting-around.md`),
+beside the sidebar's row and `space O`; the row shows `Ctrl/⌘+K` as its chord, where it showed `space O`.
 Tab walks the rows too, inside the dialog's trap. Under 720px a row is a finger's height and a
 passage's words take its second line.
 

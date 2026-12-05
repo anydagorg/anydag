@@ -48,17 +48,17 @@ text sits somewhere new.
 | Job | Token | Notes |
 |---|---|---|
 | The page behind everything | `--dag-color-paper` | The board's ground, and the chrome's ground too. |
-| A raised surface: a card, a menu, a dialog, a toast, an input | `--dag-color-card` | White in the light themes. |
-| A recessed strip: the sidebar, a settings nav, a hover fill | `--dag-color-paper100` | The surface container: the sidebar's rows sit on it. |
-| A pressed or selected fill one step deeper; hover on `paper100` | `--dag-color-paper200` | `dag-icon--on` and a sidebar row's hover. |
+| A raised surface: a card, a menu, a dialog, a toast, an input | `--dag-color-card` | White in the light themes. The current row on a strip comes forward to it. |
+| A recessed strip: the sidebar, a settings nav, a hover fill | `--dag-color-paper100` | The surface container: the sidebar's rows sit on it, and a row under the pointer on the page wears it. |
+| A pressed or selected fill one step deeper; hover on `paper100` | `--dag-color-paper200` | `dag-icon--on`, a row under the pointer on a strip, and the chosen view of a segmented switch (`dag-tasks__layout-choice`). |
 | Text you must read | `--dag-color-ink` | Titles, values, a selected row. |
 | Secondary text, and every icon at rest | `--dag-color-slate` | Hints, descriptions, a button's glyph, quiet buttons. |
 | Never text: a disabled control, a separator, a decorative glyph | `--dag-color-muted` | **Below 4.5:1 everywhere**, see below. `check:literals` refuses it as text in `chrome.css`; what keeps it is listed with its reason in `scripts/chrome-muted-allowlist.json` (#202). |
 | Borders of controls and surfaces | `--dag-color-outline` | A secondary button, a field, a card. |
 | Dividers inside a surface | `--dag-color-outlineSoft` | Between rows and sections. |
 | A border on hover | `--dag-color-mutedBorder` | A field or secondary button under the pointer. |
-| The one accent: primary action, focus, current item, a link | `--dag-color-accent` | Text, a fill, a focus ring, a selected border. |
-| The accent's tint: the current row, a drop target | `--dag-color-accentSoft` | **Never put `accent` text on it.** Put `ink` on it. |
+| The one accent: the primary action, the focus ring, a selection, a drop target, a link | `--dag-color-accent` | Text, a fill, a focus ring, a selected row's outline and tick. |
+| The accent's tint: a selected row, a drop target | `--dag-color-accentSoft` | **Never put `accent` text on it.** Put `ink` on it. |
 | Danger: a destructive action, a failure | `--dag-color-dangerText` (words), `--dag-color-danger` (fill), `--dag-color-dangerSoft` (ground), `--dag-color-dangerBorder` | `dag-button--danger`, a toast with `tone="danger"`. |
 | Warning | `--dag-color-warningText`, `--dag-color-warning`, `--dag-color-warningSoft` | |
 | Success | `--dag-color-successText`, `--dag-color-success`, `--dag-color-successSoft`, `--dag-color-successBorder` | |
@@ -69,11 +69,18 @@ Rules that follow from these roles:
 
 - **Words in a role colour use its `…Text` token**, not the bare one: `dangerText`, not `danger`.
   The bare token is for fills, borders and glyphs.
+- **The accent has one job: what can be acted on and what the keyboard is on** (#683, decisions 7.0
+  and 7.1). It is on the primary action, the focus ring, a selected row's outline, tick and tint, a
+  drop target and a link, and nowhere else. **Where you are is grey and weight**: the current row on
+  a strip is `card` with the heavy weight, the current tab is `paper` so it joins the page, and the
+  chosen view of a segmented switch is `paper200`. **Current is grey and weight; selected is
+  accent.** The map from
+  each surface to its role is [below](#the-map-from-each-surface-to-its-role).
 - **`accent` on `accentSoft` is forbidden.** It measured 4.0:1 in Paper before #204. It clears the
   floor since #684 (4.83 in Paper, 5.27 in Paper Dark, 14.50 in Neutral and 12.04 in Neutral Dark),
-  and the rule stands: the current sidebar row is `ink` on `accentSoft` (`.dag-sidebar__row--on`).
-  In the two Neutrals the accent is ink, so the pair is ink on a grey and passes; the rule is kept
-  rather than relied on.
+  and the rule stands: a selected row is `ink` on `accentSoft` (`.dag-listrow[data-selected]`,
+  `.dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row`). In the two Neutrals the accent is
+  ink, so the pair is ink on a grey and passes; the rule is kept rather than relied on.
 - **`muted` is never used for text in the chrome** (#202). Counts, timestamps, hints and
   placeholders are `slate`; Settings paints its placeholders and units in `slate` too (`[data-dag-settings] .dag-textfield`), and
   `e2e/settings-contrast.spec.ts` measures every text node in every Settings tab in every theme
@@ -89,6 +96,24 @@ Rules that follow from these roles:
   dark, with `card` text; the focus ring, a selected row's outline and tick, and a link's underline
   are ink. Danger, warning and success keep their colours and are the only hues in the window, and a
   diagram's kind is told by shade, size and label rather than by colour.
+
+### The map from each surface to its role
+
+The four surfaces #683 names, and what each of their states wears. A hue is added to a state's
+words, weight, outline or tick and never replaces them, so every one still reads in greyscale and
+Neutral reads as Paper.
+
+| Surface | Current | Under the pointer | Selected |
+|---|---|---|---|
+| A list row on the page (`dag-listrow`) | `paper200` and the heavy weight on its name | `paper100` | `accentSoft`, a 1px `accent` outline inside the row, and an `accent` tick in its gutter |
+| A row on a strip, the sidebar (`dag-sidebar__row`, a place's `dag-sidebar__act`) | `card` and the heavy weight | `paper200` | `accentSoft` with a 1px `accent` hairline (`.dag-sidebar__line`) |
+| A tab on the window row (`dag-doctabs__tab`) | `paper`, joined to the page, and the heavy weight | `paper200` | — |
+| The chosen view in a segmented switch (`dag-tasks__layout-choice`) | `paper200` and `ink` words | — | — |
+
+`npm run check:design` holds the map: no rule for a current row, a current tab or a segmented
+switch's choice reads `--dag-color-accent`, a row under the pointer on a strip is `paper200` and on
+the page `paper100`, and a selected list row draws its outline and its tick in the accent. A
+`dag-switch` toggle is a setting, not this segmented choice: its on track keeps #666's accent fill.
 
 ### Contrast, measured
 
@@ -135,7 +160,7 @@ The `accent` pairs are given to two decimals, since several sit close to the flo
 | `dangerBorder` | 1.8 | 1.8 | 1.8 | 2.2 |
 | `outline` (a control's border) | 1.4 | 1.4 | 1.4 | 1.4 |
 | `mutedBorder` | 1.4 | 1.3 | 1.4 | 1.6 |
-| `accentSoft` (the current row's tint) | 1.2 | 1.0 | 1.3 | 1.2 |
+| `accentSoft` (a selected row's tint) | 1.2 | 1.0 | 1.3 | 1.2 |
 | `paper100` (a recessed strip) | 1.1 | 1.2 | 1.1 | 1.2 |
 
 What the numbers say:
@@ -236,6 +261,20 @@ the sidebar* draws one switch per place (`data-dag-setting-place`) and puts it b
 away still opens from find and run**, and **opening a vault still writes no byte of it**: the
 preference is the browser's and the app's home's, never a file in the folder.
 
+**One place has places inside it.** Tasks is the only row of the five that opens like a folder
+(#724, decision T4.1): Inbox, This week, All tasks and Projects, then whatever the person pinned —
+today a project, later a kept view (#731) — in the order `src/ui/taskPlaces.ts` keeps. Each is a row
+of the sidebar's height under Tasks, with no mark and indented, so the indent is what says it is
+inside one; the row of the place that is open is the current row (`data-dag-sidebar-task-place`),
+and the Tasks row is current only while they are folded. **The fold is a preference**,
+`dag:tasks-open` in `PREF_KEYS`, the person's and open when absent; its control is the row's twisty
+(`data-dag-sidebar-tasks-twisty`), not a second menu. **A place with no page is not drawn**: the list
+is typed, and a row appears as its page lands — Inbox, This week and All tasks are here, and #728
+adds Projects. **A project is pinned from its row's menu** and stored by its note's id in
+`dag:tasks-pins`, so a rename keeps the row; the pinned row's own `⋯` unpins it. **The places are
+the pages, so there is no *Week*, *Open*, *Done*, *All* switch**: Inbox, This week and All tasks each
+draw the page header, and the module opens on This week.
+
 ## Space, corners and elevation
 
 - **Space**: `ui.space.*` is 4, 8, 12, 16 and 24 px (`--dag-ui-space-1` to `--dag-ui-space-5`), on
@@ -290,7 +329,7 @@ overdue date); none of them depends on it.
 |---|---|---|
 | Under the pointer | `:hover` | The lightest fill, `paper100` |
 | Current | `current`, which is `data-current` and `aria-current` | A darker fill, `paper200`, and the heavy weight |
-| Selected, as one of several | `selected` (`data-selected`) | A fill, a 1px outline inside the row, and a tick (`data-dag-listrow-tick`) in the row's gutter |
+| Selected, as one of several | `selected` (`data-selected`) | An `accentSoft` fill, a 1px `accent` outline inside the row, and an `accent` tick (`data-dag-listrow-tick`) in the row's gutter |
 | Focus | the row's main control, `dag-listrow__main`, has `:focus-visible` | The one ring (`--focus-ring-inset`), on the row, inside it; the row's other controls keep their own |
 | Needs you | `needs` (`data-needs`) | **Said in words** at the end, and those words heavy: *Overdue, Tue 1 Dec* (`DueLabel` with `said`), *Waiting for you*. The name stays regular |
 | Done | `done` (`data-done`) | The mark filled and the name quiet (`slate`). **No line through it** |
@@ -329,6 +368,29 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
 - `npm run check:design` holds two parts of this: each of the three slots has a fixed width of its
   own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
   (`data-needs`, `data-overdue`).
+
+### Inbox
+
+Inbox is a place of its own (#725, decisions T4.0 and T5.0), not a band on the Tasks page: the tasks
+in state Inbox, the one changed last first, with the page header's title *Inbox*, its count (*2 to
+decide*) and *New task* — and no views switch, Filter or Display.
+
+- **The row in hand offers four answers** — *This week*, *Todo*, *Backlog* and *Cancel* — where the
+  project and priority slots are, the date giving way when they show, under the pointer or the
+  keyboard (`dag-tasks__answers`, `data-dag-task-answers`, each a quiet `Button` with
+  `data-dag-task-answer`). Under 720px of page they show always, on a second line and a finger's
+  height, since a finger has no hover. No hue, no weight, and the keyboard's ring is the control's.
+- **An answer is one click, or the row's own key**: `W` is *This week*; `S` opens the state menu,
+  whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*. Inbox adds no keys of its own
+  (T6.0). A state picked there that is not one of the four (*In progress*, *In review*, *Done*) keeps
+  the week.
+- **An answer is one write**: the state and the week go through `POST /__board/task/plan` together,
+  and the log takes one line for the click. The row stays where it was until its toast goes, and the
+  toast's Undo puts the state and the week back in one write; a refused write puts the row back.
+- **Empty, it is the one form for an empty state** (#665): a heading, one sentence, one action —
+  *Inbox is empty*, *A task caught from anywhere waits here until you decide what it is.*, *New
+  task* (`data-dag-inbox-empty`, `data-dag-inbox-new`), a secondary action under the header's one
+  filled *New task*.
 
 ### This week
 
@@ -425,7 +487,7 @@ tooltip with the native one: use that when a control has to say a sentence rathe
 | State | Its means |
 |---|---|
 | A switch **off** | An outline track (`dag-switch`) with the knob at the left, in slate. |
-| A switch **on** | A filled track with the knob at the right, in the `card` colour. The input's box stays 32×18: off and on differ in fill and in the knob's place, so either survives greyscale, colour blindness and a printer. |
+| A switch **on** | A filled `accent` track with the knob at the right, in the `card` colour. The input's box stays 32×18: off and on differ in fill and in the knob's place, so either survives greyscale, colour blindness and a printer. |
 | A check **off** | An outline box. |
 | A check **on** | A filled box with a tick. |
 | A field with **focus** | A **heavier border**, 2px of `ink`, in place of the ring — the field is the thing typed in, and the padding gives back the pixel the border takes so the 30px box and its words do not move. |
@@ -609,6 +671,35 @@ The other layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2)
 than 09:00 to 18:00, the Calendar draws `CalendarHours`, and no rule of `dag-cal-hrs`'s grid
 scrolls.
 
+### The month
+
+**In a month, days hold what is fixed and a week says what it holds** (#744, decisions C3.3 and
+C4.0). Drawn by `src/ui/CalendarMonth.tsx` and placed by `src/calendar/month.ts`.
+
+- **A day holds its marks and its events, three lines (`MONTH_LINES`) and then *N more*** (`dag-cal-more`),
+  which opens that day; so does the day's number. **No task is drawn on the day it is picked for**: it
+  is in its week's count. No note is a line of a day.
+- **Each week's row begins with the week itself** (`dag-cal-weekof`): *This week* or its days, then how
+  it is going — the bar and *5 of 9 done* for this week and the past, *4 tasks* or *No tasks yet* for
+  one to come. The count is `weekPlan`'s, over the whole vault, as the header's is. The whole cell is
+  one button, which opens the week; its background is `paper100`.
+- **A thing that covers more than one day is one band**, and one that crosses a week's end goes on in
+  the next row, square where it is cut.
+- **Told by shape and weight, never by a hue**: a timed event is its time and its title; an event that
+  is all day is a `paper200` band; a **mark** — a deadline, a start, a milestone, a target — is
+  outlined (`data-mark`), a task's date saying *Due*, *Overdue* or *Starts* before its title
+  (`dag-cal-month__word`), a project's saying the project; another calendar's is dashed and quiet. *Overdue*
+  is the only heavy word. An event that is over is quiet (`data-over`).
+- **Today is a filled disc on its number** (`dag-cal-day__num`): `ink` with `paper` figures.
+- **Under 720px a day is its number and a sign for each thing it holds, three at most: a dot an event,
+  a square a mark** (`data-sign`). Under the grid is the chosen day: its heading, which opens it; its
+  list, where every name wraps and is read in full; how many notes were made on it, which opens their
+  list; and **its week in one line** (`dag-cal-dots__week`), which opens the week.
+
+`npm run check:design` holds the closed parts: a day's lines are three, a month draws no task on the
+day it is picked for, the Calendar draws the week's cell and the phone's month, and today's number and
+the two signs are styled as above.
+
 ## The side panel
 
 **One side panel, one tenant at a time** (#669, decisions 3.1 and 2.4): `dag-sidepanel`
@@ -619,7 +710,7 @@ it, and anything else that floats over a page (the library, a card) is not docke
 
 - **Each tenant is opened by its button at the end of the window row**, which never moves. Pressing
   the open one's button closes the panel; pressing the other swaps the tenant. Any other way in — a
-  double-click on an item, `space A` — swaps the same way; the rule is one function,
+  double-click on an item, `space A`, `Ctrl/⌘+Shift+\` or `Ctrl/⌘+J` — swaps the same way; the rule is one function,
   `src/ui/sidePanelRule.ts`.
 - **One width for both, 360px** by default (`--sidepanel-w`, `src/ui/sidePanelWidth.ts`, 320 to
   720 and never more than half the window): switching tenants never moves the page, and at 1440px
@@ -631,8 +722,37 @@ it, and anything else that floats over a page (the library, a card) is not docke
 - **The Assistant's conversation lives above the panel** (`src/assistant/panelState.ts`), so closing
   it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
   is the panel's *Open in Assistant*.
-- **Under 720px** the panel is a sheet over the whole window, closed from its own head, until the
-  narrow window's own issue says how it gives way.
+- **Where it is drawn is *What gives way*'s** (below): docked beside the page, a drawer over it, or
+  under 720px a sheet over the whole window, closed from its own head or by Escape. A drag of its edge
+  stops where the page keeps its floor beside the docked sidebar. **Docked, Escape never closes it**;
+  its button, `Ctrl/⌘+Shift+\` or `Ctrl/⌘+J` does (*The keys every page shares*).
+
+## What gives way
+
+**The page has a floor of 560px** (#671, decision 3.4). When the window cannot give it that beside
+what is open, the regions give way in a fixed order and come back in the reverse order when there is
+room, by themselves:
+
+| Step | When (at the working sizes) | What happens |
+|---|---|---|
+| Everything docks | the page keeps 560px beside the sidebar and the panel (1192px and up) | the sidebar, the page and the side panel side by side |
+| **The sidebar steps aside** | under 1192px with the panel open, under 792px alone | the column leaves; its toggle and a hover still show it over the page, and the window row keeps the toggle's slot |
+| **The panel becomes a drawer** | under 920px | the same column over the page's right edge (`data-dag-sidepanel-at`), lifted on `--dag-ui-elevation-overlay`; Escape from inside it, or a press on the page, closes it |
+| **Both are sheets** | under 720px | each is a sheet over the whole window, the tabs fold into the title and a count, and controls grow to 44px |
+
+- **The steps are measured, not fixed**: each is the floor plus the regions' widths as they are drawn,
+  so a sidebar or a panel somebody dragged wider moves them. The rule is one pure function,
+  `giveWay` in `src/ui/giveWay.ts`, tested at every width from 320 to 1920px; `Shell` reads its answer
+  and nothing else asks the window's width. The one breakpoint a stylesheet may ask about is the
+  phone's, `(max-width: 719px)`.
+- **Stepping aside is not closing.** The sidebar's preference and the panel's tenant are never
+  written by the rule: a column that stepped aside docks again when the window widens or the panel
+  shuts. A grip stops where the page keeps its floor, so letting go never makes the other region step
+  aside.
+- **The canvas moves once per step**: a drawer and a column shown over the page take none of its
+  width, so a board's canvas box changes when a region steps aside or comes back, not while one is
+  dragged over it. The floating bars (the dock, the zoom cluster) stand in the part a drawer leaves
+  in view: `--canvas-w` is the canvas less the drawer's overlap.
 
 ## Details
 
@@ -663,11 +783,74 @@ has no tab for one file (the board's *Layout* left it for here).
   (`/__board/put`). Each write carries the file's sha1 `base`, and a 409 is answered as that writer
   answers it — the board's ops are put on the new text, a note's change is merged with `merge3` —
   so another writer's change is kept.
-- **A note's Details takes over the bars under its title** while it is open: each control is on the
-  page once. Shut, or where the window has no room for the panel, the bars come back.
+- **Details holds every property; the property line under a note's title holds the key few**, and
+  stays while Details is open (*The property line*, below): the two open the same menus and write
+  through the same writer.
 
 `scripts/check-design.mjs` holds it: every part of Details is drawn as `PropLine`s, the line reads
 `--chrome-row-prop`, and Settings has no tab for one document's properties.
+
+## The property line
+
+**A file's key properties are one line of quiet words under its title** (#679, decisions 4.2 and
+5.3), so the page says what it is at a glance, at every width: `FileLine` in `src/ui/FileLine.tsx`,
+`dag-fileline`. A task's line is its status with the state mark in front, its priority, its project
+and its due date; a project's its state, its target date and how far along it is; an event's when,
+where and how it repeats; then the file's tags, each a word. *To do · High · Launch · Due Fri 4 Dec
+· writing*. Details holds the rest, and the line is drawn whether Details is open or not.
+
+- **Words at 12px, a dot between them** (`dag-fileline__item`; the dot is the style's `::after`, only
+  between two words, so a wrapped line ends on a dot and the next begins with a word). It is one line
+  in the reading column and **wraps like a sentence** where there is less room. No chips and no
+  label-and-value table (both rejected at 5.3): a pill means a tag elsewhere, and a table repeats
+  Details.
+- **Each word is a control** (`LineWord`, `dag-fileline__word`, a `<button>`): `ink`, the lightest
+  fill under the pointer and while its menu is open, the one focus ring, and Enter or Space opens it.
+  A property chosen from a list opens the menu Details opens for it (`TasksMenu`, from
+  `src/ui/taskMenus.tsx`); one that is typed — an event's time and place, a file's tags — opens a
+  card under its word (`LineCard`, `dag-fileline__card`) holding the very controls Details draws.
+  Escape gives the focus back to the word, and so does a pick made from the keyboard.
+- **A property not set is its name, quiet** (`data-unset`, `slate`: *Priority*, *Due date*, *Add
+  tag*), so it can be set from the line. **A property that needs the person is heavy** (`data-needs`):
+  *Overdue, Tue 1 Dec*, *Waiting for you*. Nothing else on the line is. A word nothing on the page
+  changes is a fact (`dag-fileline__fact`: how an event repeats).
+- **Under 720px every word is 44px tall** (`--dag-ui-control-touch`), and a card is the column's
+  width.
+- **No new way to write**: a word hands its change to the note's one save — the frontmatter's line for
+  that property, through the one-span writer Details uses, with the file's sha1 `base` and the merge a
+  409 gets. Nothing else in the file changes (`test/file-line.test.ts`, a CRLF file too).
+
+`npm run check:design` holds it: a note's page draws a `FileLine` whatever Details does, and none of
+the bars or the line of pills it had; a word has a fill under the pointer and the focus ring, no
+border, and the strong weight only where it needs the person; the dot is the style's; and under
+720px a word is 44px.
+
+## Settings
+
+**Settings is one door** (#678, decisions 2.3, 4.3 and 5.0): one dialog, `Settings` in
+`src/settings/Settings.tsx`, in the `Dialog` frame (*Dialog* below). The sidebar's row, `ctrl+,`,
+find and run, the vault's menu and a board's `space ?` all open it. It is 900×680, the window less
+24px a side where that is narrower, and the whole window under 720px, where the list of tabs and one
+tab take turns.
+
+- **Three groups, by where a setting is kept**, and nothing outside them: *You* — Appearance, AI,
+  Calendar, Quizzes, Keyboard shortcuts; *This computer* — Providers, Other calendars, Privacy,
+  About; *This vault* — General, Files, Tags, Export, Sync, Agent access. The order is `GROUPS` in
+  `src/settings/tabs.ts`, and each pane's badge says its group.
+- **The vault's menu opens it at *This vault*** (*Vault settings…*, on General).
+- **The keyboard shortcuts exist once.** `ShortcutList` in `src/edit/Shortcuts.tsx` is drawn by the
+  *Keyboard shortcuts* tab and nowhere else; whatever else offers them opens that tab. There is no
+  sheet of them over a board.
+- **No document's properties** (*Details* above).
+- **A moment of work holds the dialog.** Saving a key, pairing a device, *Sync now*, revoking one:
+  the pane that asked stays, and its button says what it is doing.
+- **Long work lets go of it.** Linking a vault — upload, download, merge — belongs to
+  `src/sync/work.ts`, not to the Sync pane, so closing Settings does not stop it. While the pane is
+  open it shows the steps in words with a count and a bar (`data-dag-sync-working`), and says that
+  Settings can be closed; the sidebar's sync row says the same count (`data-dag-sync-row`); and when
+  it ends or fails with no pane watching, a toast says so (`data-dag-sync-ended`), a failure in the
+  danger tone, with a way back to the pane. Work that may outlast a person's patience is built this
+  way: its state outside the dialog, a place that shows it, a notice at its end.
 
 ## A document's pages, at the foot
 
@@ -764,7 +947,19 @@ for a narrow window and no second column for a wide one.
   fills without the app writing anything — another folder, and an agent. There are no example files
   and no checklist, and nothing is written until the person makes something.
 - `npm run check:design` holds the column: no rule in the chrome types `650px` but `--chrome-column`'s
-  own, and every page named here and under *Quizzes, a quiz and a practice run* reads it.
+  own, and every page named here, under *Quizzes, a quiz and a practice run* and under *A note's
+  page* reads it.
+
+## A note's page
+
+**A note, a task, a project and an event read the reading column** (#679, decision 4.0): they are one
+page, a note's (`NoteView`), and its column is `dag-note-view__page`, `--chrome-column` wide and
+centred in what the page has, at 1440, 1024 and 390px alike. **The column is the text's measure**:
+the title, the property line and the words of the text start and end on its edges. The gutter the
+editor keeps beside its blocks for their handles (54px, 20px under 720px, `--chrome-note-gutter`) is
+outside it, as the page's padding, so the page's box is `content-box`. The read-only page (`?view=1`,
+`?snapshot=1`) is the same column: its title and its lines (`dag-note-title--read`,
+`dag-taskbar--read`) and the article under them. None of them sets a text width of its own.
 
 ## Quizzes, a quiz and a practice run
 
@@ -839,14 +1034,14 @@ toast stack. A dialog's corner is `--dag-ui-radius-dialog` and its shadow
 `Button`s with at most one `primary`. Feedback and the logs question are built this way. Settings
 still draws its own head buttons with a bare `dag-icon` (#186).
 
-Three surfaces predate the frame. The flashcards dialog has its own scrim, painted in
-`color.scrim`. The shortcuts sheet (`dag-shortcuts__scrim`) and the rewrite dialog
-(`data-dag-rewrite-dialog`) each lay a sheet that takes the press outside and dims nothing.
+Two surfaces predate the frame. The flashcards dialog has its own scrim, painted in
+`color.scrim`. The rewrite dialog (`data-dag-rewrite-dialog`) lays a sheet that takes the press
+outside and dims nothing.
 
 ### Find and run
 
 **One field finds and runs** (#676, decision 2.2): `FindRun` in `src/ui/FindRun.tsx`, a `Dialog`
-(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row and `space O` open.
+(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row, `Ctrl/⌘+K` and `space O` open.
 
 - **Three groups, in this order, each under a label in the label voice** (`dag-voice-label`): *Files
   and places*, *Commands*, *In the text*. A group with nothing in it is not drawn; a label is never a
@@ -910,8 +1105,8 @@ board's dock (#673). It is not a side panel and not a popover:
   `space L`. A press on the board does not close it.
 - **It steps aside for a drag that leaves it** (`data-dag-library-aside`), so what lies under it
   takes the drop.
-- **One Escape, one thing**: the dock's `⋯`, Settings or the shortcut sheet; then the words in the
-  search; then the tray; then what is selected on the board.
+- **One Escape, one thing**: the dock's `⋯` or Settings; then the words in the search; then the
+  tray; then what is selected on the board — the window's one order (*The keys every page shares*).
 - **Focus**: a tray a person asked for puts the caret in its search, except under a coarse pointer;
   one remembered from the last visit, or shown by a save, takes nothing. Closing it gives the focus
   back to what opened it, and a placement gives it to the board.
@@ -920,7 +1115,8 @@ board's dock (#673). It is not a side panel and not a popover:
 
 `Tooltip` in `src/ui/Tooltip.tsx` is drawn rather than native, because the native `title` does not
 appear reliably in the desktop app on macOS. It shows after 400ms on hover or focus
-(`TOOLTIP_DELAY_MS`), hides on press, blur or Escape, and only one is shown at a time. It says the
+(`TOOLTIP_DELAY_MS`), hides on press, blur or Escape — any Escape, wherever the focus is, and that
+press does nothing else — and only one is shown at a time. It says the
 control's name, then the chord in parentheses. It is a `card` bubble with `ink` text, on
 `--dag-ui-layer-tooltip`: above a dialog, a sheet, a toast and the board.
 
@@ -946,21 +1142,75 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
 - A control blocked by the read-only lock keeps its press and the same ring, over its dimmed face
   (`data-dag-readonly-blocked`).
 
+## The keys every page shares
+
+**The board keeps its leader; the app's keys are chords** (#681, decisions 6.0, 6.2 and 6.3). `space`
+then a letter is the board's vocabulary for making and arranging, unchanged, and `space O` still
+opens find and run there. Everything that is the app's has a chord with a modifier, which works on
+every page and while the caret is in a note. **One table holds them**, `APP_CHORDS` in
+`src/ui/appKeys.ts`: the window's handler (`src/ui/useAppKeys.ts`) matches it, and every place that
+prints one reads it — the sidebar's field, find and run's commands, the tooltips and the shortcuts
+sheet. A chord is never typed into a label.
+
+| Chord | What it does |
+|---|---|
+| `Ctrl/⌘+K` | Find and run. **In a note with text selected it makes the selection a link**; with nothing selected it opens the field |
+| `Ctrl/⌘+Shift+\` | Shows or hides Details |
+| `Ctrl/⌘+J` | Shows or hides the Assistant |
+| `Ctrl/⌘+\` | The sidebar, as before |
+| `Ctrl/⌘+,` | Settings, as before; the tab keys stay as they are |
+| `F6`, `Shift+F6` | The next region of the window, and the one before |
+
+- **The page takes the chord from the browser** where it has the focus (`preventDefault`, in the
+  capture phase): `Ctrl+K` is Firefox's search bar, `Ctrl+J` Chrome's downloads, `F6` the address
+  bar. While a dialog is up the chords do nothing, and `F6` is the browser's again.
+- **`F6` walks the regions in reading order**: sidebar, window row, page header, page, side panel
+  (`REGIONS` in `src/ui/regions.ts`). It lands on the region's current thing — the open file's row,
+  the tab in front, the board, the note's text, the Assistant's field — or its first control, and
+  the focus ring shows where. A closed region is skipped; a sheet over the window is the only region
+  while it is up.
+- **Escape closes one thing at a time, innermost first** (`ESCAPE_ORDER` in `src/ui/escape.ts`): a
+  menu, popover or tooltip; find and run or a dialog; the dock's tray; the side panel when it is a
+  drawer; then what is selected. **A docked side panel is not closed by Escape.** A sheet over the
+  window closes from wherever the focus is; the drawer over the page's edge (*What gives way*) only
+  from inside it, since the page beside it is in view. Each thing still closes itself; a handler for a layer further out asks `escapeLayer` which layer the press is for,
+  and lets it go by unless the answer is its own.
+
+`npm run check:design` holds this table to `APP_CHORDS`, and the two orders here to `REGIONS` and
+`ESCAPE_ORDER`; `test/app-keys.test.ts` holds the orders themselves.
+
 ## Motion
 
-- **Durations**: `--dag-ui-motion-fast` (120ms) for a hover, a fade or a small move;
-  `--dag-ui-motion-base` (160ms) for something arriving, such as a toast rising or a panel opening.
-  There is one easing, `--dag-ui-motion-ease` (`cubic-bezier(0.2, 0, 0, 1)`).
-- Motion says that something **arrived or answered**: a toast rises, the sidebar slides in, the
-  *Read only* pill shakes once when a write is refused. Nothing loops except a spinner while work is
-  in flight.
+- **Two durations and one easing.** `--dag-ui-motion-fast` (120ms) is a fill under the pointer, a
+  fade, a menu or a tooltip appearing. `--dag-ui-motion-base` (160ms) is something arriving from
+  outside the page: the side panel (`dag-sidepanel`), a drawer, a sheet, the dock's tray
+  (`dag-library`) and a toast (`dag-toast`). `--dag-ui-motion-ease` (`cubic-bezier(0.2, 0, 0, 1)`)
+  is the one easing. **An arrival leaves at once**: the frame hides and the tray and toast unmount
+  with their state in the same frame, so this refresh has no exit motion; animated exits are a
+  follow-up, not a third duration.
+- **What the person did to their own content is instant.** Changing tab, page or view, selecting,
+  typing, and a list after a sort have no transition. The motion says something arrived; nothing
+  stands between a press and its result. A fill under the pointer fades at the fast duration, but
+  the transition belongs to the hover state and never to the element, so becoming the front tab,
+  the current page or a selected row is instant both ways.
+- **The page under a panel is redrawn once at its new width, never animated.** The panel takes its
+  width in the layout at once and only its `transform` and opacity move, so a board is laid out once
+  when the side panel opens and not on every frame (`e2e/side-panel.spec.ts` counts the canvas's
+  published width). **A page arriving is not a press**: a tab brought forward with its Details open
+  un-hides the panel without the entrance, which is only for the tenant being opened on the page
+  already in front.
+- **A loading line waits one beat.** `LOADING_BEAT_MS` (400ms, `src/ui/tooltipPlace.ts`) is the only
+  delay: the frame draws at once, and only a wait that outlasts the beat says a line. It is the
+  tooltip's delay too, so a fast local read shows nothing at all.
+- **Nothing loops except work in flight.** The three spinners and the *Saved* tick's fade have a
+  period rather than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a
+  new task row's highlight (`dag-tasks__row`) are one answer each. Those five values are the
+  chrome-local `--motion-*` names in `23-motion.css`, so **every transition and animation reads a
+  name and no rule types a time**; `check:literals` fails a sixth.
 - **Reduced motion turns movement off.** One `prefers-reduced-motion` block, the last rule in
   `chrome.css`, zeroes both duration tokens and stops the three spinners (#206), so everything that
-  reads the tokens stops with it; the toast's rise, the shake and the saved tick keep their own rule.
-  `e2e/motion.spec.ts` reads the computed durations both ways.
-- **What ships.** Every `transition` reads the tokens since #206's motion step. Five rules still
-  type a time, each a period rather than a duration: the three spinners (0.9 to 1.2s), the saved
-  tick's fade (1.5s) and the *Read only* pill's shake (0.32s).
+  reads them is still. `e2e/motion.spec.ts` reads the computed durations of the new arrivals both
+  ways.
 
 ## Icons
 
@@ -970,8 +1220,9 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
   - 12px inside a chip.
 - A glyph is `aria-hidden`. Its name is on the control (`IconButton`'s `aria-label`), never on the
   `<svg>`.
-- At rest a glyph is `slate`. It takes `ink` on hover, `accent` when it marks the current or
-  promoted thing (`dag-icon--accent`), and `dangerText` in a danger control.
+- At rest a glyph is `slate`. It takes `ink` on hover, `accent` when it marks an action the person
+  can take (`dag-icon--accent`: the dock's sparkle, Generate, Rewrite), and `dangerText` in a
+  danger control.
 - **An icon-only control is an `IconButton`**, so it has a name and a tooltip. A control that has to
   be understood at first sight gets words (a `Button` with an icon before them).
 - **A task's state is one mark of seven** (`TaskGlyph`, #716, drawn by #723), the same everywhere a

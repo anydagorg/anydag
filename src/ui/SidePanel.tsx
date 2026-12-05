@@ -1,7 +1,7 @@
 import {
   useCallback,
+  useEffect,
   useRef,
-  useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -9,9 +9,11 @@ import {
 } from "react";
 
 import { setDetailsHost } from "@/ui/details";
+import { escapeFor } from "@/ui/escape";
 import { startDrag } from "@/ui/pointerDrag";
+import { dragRoom, type PanelAt } from "@/ui/giveWay";
 import type { Tenant } from "@/ui/sidePanelRule";
-import { SIDE_PANEL_MAX, SIDE_PANEL_MIN, SIDE_PANEL_W, clampWidth, rememberWidth, storedWidth } from "@/ui/sidePanelWidth";
+import { SIDE_PANEL_MAX, SIDE_PANEL_MIN, SIDE_PANEL_W, clampWidth, rememberWidth } from "@/ui/sidePanelWidth";
 
 /** How far one arrow key moves the edge; Shift takes a longer step. */
 const STEP = 16;
@@ -31,18 +33,89 @@ const BIG_STEP = 64;
  *
  * The frame is always mounted and hidden while nothing holds it, so the Details half a page draws
  * into is the same element from the first render: a page that opens Details paints into it at once.
+ *
+ * **Where it is drawn is `Shell`'s answer** (#671, `ui/giveWay.ts`), as `at`: docked beside the page;
+ * a **drawer** over the page when docking it would leave the page under its 560px floor, closed by
+ * Escape or a press on the page; a sheet over the window on a phone. The width is `Shell`'s too, since
+ * what gives way is measured with it; a drag of a docked panel stops where the page keeps its floor
+ * beside the docked sidebar (`beside`), so letting go never makes the sidebar step aside.
  */
-export function SidePanel({ tenant, assistant }: { tenant: Tenant | null; assistant: ReactNode }) {
+export function SidePanel({
+  tenant,
+  arriving,
+  assistant,
+  at,
+  width,
+  onWidth,
+  beside,
+  onClose,
+}: {
+  tenant: Tenant | null;
+  /** The tenant opened on the page already in front, so this is an arrival, not a tab change. */
+  arriving: boolean;
+  assistant: ReactNode;
+  at: PanelAt;
+  /** The settled width, and where a new one lands. */
+  width: number;
+  onWidth(w: number): void;
+  /** How wide the docked sidebar is beside a docked panel, 0 with none. */
+  beside: number;
+  /** Give the panel up: what Escape and a press on the page do to a drawer. */
+  onClose(): void;
+}) {
   const frame = useRef<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(() => storedWidth(window.innerWidth));
   /* The last width settled, so a held arrow key takes every repeat rather than re-reading a render. */
   const settled = useRef(width);
+  settled.current = width;
 
   /* One landing for the drag and the keys: the value the next reload reads is the value drawn. */
-  const settle = useCallback((w: number) => {
-    settled.current = rememberWidth(w);
-    setWidth(settled.current);
-  }, []);
+  const settle = useCallback(
+    (w: number) => {
+      settled.current = rememberWidth(w);
+      onWidth(settled.current);
+    },
+    [onWidth],
+  );
+  /* The widest the edge may go on this window: half of it, and, docked, no further than leaves the
+     page its floor beside the sidebar. A drawer is over the page and takes none of it. */
+  const clamp = (w: number) => {
+    const half = clampWidth(w, window.innerWidth);
+    return at === "docked" ? Math.min(half, dragRoom(window.innerWidth, beside, SIDE_PANEL_MIN)) : half;
+  };
+
+  /*
+   * A drawer goes on Escape and on a press on the page it covers — anything else, a menu the panel
+   * opened in a portal, the sidebar, the window row whose button toggles it anyway, leaves it. Escape
+   * counts only from inside the drawer and only when nothing in it answered the key first (a field's
+   * own Escape, the `@` list's), and hands the focus to the window row's button that opens it again.
+   */
+  useEffect(() => {
+    if (at !== "drawer" || tenant === null) return;
+    const down = (e: MouseEvent) => {
+      if ((e.target as Element | null)?.closest?.(".dag-docs__pages")) onClose();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      /* Only when the press is for the drawer: a menu or a dialog over it has it first (`ui/escape.ts`). */
+      if (!frame.current?.contains(document.activeElement) || !escapeFor(e, "drawer")) return;
+      e.preventDefault();
+      onClose();
+      document
+        .querySelector<HTMLElement>(tenant === "details" ? "[data-dag-details-toggle]" : "[data-dag-assistant-toggle]")
+        ?.focus();
+    };
+    /* The press is its `click`, not its `pointerdown`: the drawer going gives the floating bars the
+       canvas's whole width back and moves them, so shutting it on the way down moved the dock's control
+       from under the pointer and the press it began never landed. Captured, as the sidebar's float
+       listens, because the canvas keeps the press it starts a gesture with. Bubble for the key, so the
+       panel's own controls answer it first. */
+    document.addEventListener("click", down, true);
+    addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("click", down, true);
+      removeEventListener("keydown", key);
+    };
+  }, [at, tenant, onClose]);
 
   /*
    * The left edge, pulled. `startDrag` arms on the slop so a press that never moves is a click and
@@ -59,7 +132,7 @@ export function SidePanel({ tenant, assistant }: { tenant: Tenant | null; assist
     let moved = false;
     let dropped = false;
     const paint = (ev: PointerEvent) => {
-      w = clampWidth(startW - (ev.clientX - startX), window.innerWidth);
+      w = clamp(startW - (ev.clientX - startX));
       el.style.setProperty("--sidepanel-w", `${w}px`);
     };
     startDrag(e, {
@@ -94,7 +167,7 @@ export function SidePanel({ tenant, assistant }: { tenant: Tenant | null; assist
     e.preventDefault();
     e.stopPropagation();
     const step = e.shiftKey ? BIG_STEP : STEP;
-    settle(clampWidth(settled.current + (e.key === "ArrowLeft" ? step : -step), window.innerWidth));
+    settle(clamp(settled.current + (e.key === "ArrowLeft" ? step : -step)));
   };
 
   return (
@@ -104,6 +177,8 @@ export function SidePanel({ tenant, assistant }: { tenant: Tenant | null; assist
       ref={frame}
       className="dag-sidepanel"
       data-dag-sidepanel={tenant ?? undefined}
+      data-dag-sidepanel-at={tenant === null ? undefined : at}
+      data-dag-arriving={arriving ? "" : undefined}
       hidden={tenant === null}
       style={{ "--sidepanel-w": `${width}px` } as CSSProperties}
     >
@@ -121,7 +196,7 @@ export function SidePanel({ tenant, assistant }: { tenant: Tenant | null; assist
         title="Drag to resize. Double-click to reset."
         onPointerDown={onGripDown}
         onKeyDown={onGripKey}
-        onDoubleClick={() => settle(SIDE_PANEL_W)}
+        onDoubleClick={() => settle(clamp(SIDE_PANEL_W))}
       />
       <div ref={setDetailsHost} className="dag-sidepanel__details" data-dag-sidepanel-details="" hidden={tenant !== "details"} />
       {tenant === "assistant" ? assistant : null}

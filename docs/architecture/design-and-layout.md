@@ -53,10 +53,16 @@ count may only fall. Every step is the value the chrome already used most, so a 
 a token draws the same. **Motion moved first** (#206): every transition and entrance reads `fast` (120 ms) or
 `base` (160 ms) and the one easing, and a single `prefers-reduced-motion` block — the last rule in
 `chrome.css`, so it outranks a spinner's own `animation` — zeroes both durations with `!important`
-(the theme writes them on `<html>`'s own style) and stops the three spinners. Those, the *Saved*
-tick's fade and the lock pill's shake (#216) have a period, not a duration; they are the five
-transitions the count still allows.
-`e2e/motion.spec.ts` reads the computed durations both ways. **Elevation and layers moved second**
+(the theme writes them on `<html>`'s own style) and stops the three spinners. After #682 the
+arrivals are one rule too: the side panel, a drawer, a sheet, the dock's tray and a toast arrive at
+`base`; a menu, a tooltip and a fill under the pointer at `fast`; a tab, page or view change,
+selecting, typing and a sorted list stay instant. The fill's transition lives on `:hover`, so a
+state change is instant even while the pointer is on it. The panel takes its width in the layout at once
+and moves with `transform`, so the page under it is redrawn once, never per frame. The periods that
+are not arrivals — the three spinners, the *Saved* tick's fade, the lock pill's shake (#216) and a
+new task row's highlight — are chrome-local `--motion-*` names, so every transition and animation
+reads a name and `check-literals` fails a rule that types a time. `e2e/motion.spec.ts` reads the
+computed durations both ways. **Elevation and layers moved second**
 (#206): `chrome.css` has three shadows (`raised` for a lift, `overlay` for a menu, popover or floating
 panel, `modal` for a dialog) and five layers (`chrome`, `popover`, `modal`, `toast`, `tooltip`); the
 local `--elevation` is gone. A `z-index` of 1–9 orders siblings inside one component and is not a
@@ -115,7 +121,7 @@ in `src/ui/tooltipPlace.ts`) and then one quiet line says what is being read (`L
 `PageLoading` for the body). A fast local read shows nothing at all. Work with a length shows a
 count and a bar (`Progress`); a working control says what it is doing in its own words and holds
 its width. The state's column is the 650 px one decision 4.0 agreed; the beat is depth 6's one
-number when #682 settles every duration.
+number (#682), `LOADING_BEAT_MS`, read by every page's loading line.
 
 **The scrim is `color.scrim`** (#684), a role of its own in every theme, translucent and dark: a
 theme can tune its shadows (`color.shadow`) without moving what its dialogs dim the page with. The
@@ -147,8 +153,14 @@ holds the classes, the pass-through of every `data-dag-*` and the refusal.
 
 **A control says its state without a hue** (#666, decision 5.0). A switch was a grey fill off and
 an accent fill on, so in greyscale only the knob's position told them apart; it is now a 1.5px
-outline off (knob left, slate) and a filled accent track on (knob right, card), in the same 32×18
-box. A check was already an outline against a filled tick and stays so; only its off state became
+outline off (knob left, slate) and a filled `accent` track on (knob right, card), in the same
+32×18 box. **The accent means act, and a segmented switch's chosen view is where you are** (#683,
+decisions 7.0 and 7.1): the chosen view in `dag-tasks__layout-choice` is
+`paper200` with `ink` words — not the toggle above, which is a setting — the current sidebar row is
+`card` with the heavy weight, the current tab is `paper`, and the accent is kept for the primary
+action, the focus ring, a selected row's outline and tick, a drop target and a link. `check:design`
+holds the map's surfaces.
+A check was already an outline against a filled tick and stays so; only its off state became
 transparent inside the outline. A field with focus used the accent ring; it is now a 2px ink border
 whose padding gives back the pixel, so the 30px box does not move. A refused field wears the same
 border and its reason under it (`problem=` on `TextField`), `aria-invalid` and `aria-describedby`

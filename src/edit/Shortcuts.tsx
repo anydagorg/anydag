@@ -1,14 +1,11 @@
-import { Keyboard, X } from "lucide-react";
-
 import { BINDINGS, bindingOn, LEADER_LABEL } from "@/edit/bindings";
 import { useAi } from "@/settings/useAi";
-
-/** Lucide at one size and weight, stated once. */
-const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+import { APP_CHORDS, sheetKey } from "@/ui/appKeys";
 
 /**
- * Every key the board answers to, on one card. `<leader> ?` opens it; Escape (handled by the
- * editor's key handler, so the two never race), the close button or a click on the scrim closes it.
+ * Every key the app answers to, in one list with **one home**: Settings → You → Keyboard shortcuts
+ * (#678). The board's `<leader> ?`, the dock's `⋯` → Shortcuts, find and run's *Keyboard shortcuts*
+ * and About's link all open Settings there; none of them draws a list of its own.
  *
  * **The Commands section is generated from `BINDINGS`, and the rest is written here.** That split
  * is the honest one: a leader binding is a row in a table three readers share, so printing it from
@@ -31,7 +28,7 @@ const SECTIONS: { title: string; rows: [string, string[]][] }[] = [
       ["Add to or remove from the selection", ["shift", "click"]],
       ["Select what a rectangle crosses", ["drag the paper"]],
       ["Select everything", ["⌃A"]],
-      ["Clear the selection, close a panel", ["Esc"]],
+      ["Clear the selection", ["Esc"]],
     ],
   },
   {
@@ -114,23 +111,29 @@ const SECTIONS: { title: string; rows: [string, string[]][] }[] = [
     ],
   },
   {
+    /* The keys every page shares (#681): written from `ui/appKeys.ts`, the table the window's
+       handler reads, so the sheet cannot name a chord the app does not answer. */
     title: "Anywhere",
     rows: [
-      ["Settings", ["⌃,"]],
-      ["Put the sidebar away, or bring it back", ["⌃\\"]],
+      [APP_CHORDS.find.label, [sheetKey("find")]],
+      [APP_CHORDS.details.label, [sheetKey("details")]],
+      [APP_CHORDS.assistant.label, [sheetKey("assistant")]],
+      [APP_CHORDS.sidebar.label, [sheetKey("sidebar")]],
+      [APP_CHORDS.settings.label, [sheetKey("settings")]],
+      ["The next region of the window · the one before", [sheetKey("nextRegion"), sheetKey("previousRegion")]],
+      ["Close what is open, one thing at a time: a menu, a dialog, the tray, a drawer, then the selection", ["Esc"]],
       ["Lock: read only, so nothing changes by accident", ["⌃⇧L"]],
     ],
   },
 ];
 
-/**
- * The list itself, without the card around it: the board's sheet draws it, and so does the Settings
- * modal's Shortcuts tab — one list in two places, so the two cannot disagree about a key.
- */
+/** The list the Keyboard shortcuts pane draws. */
 export function ShortcutList() {
   const ai = useAi();
   /* A row is a binding's when its label is one: an AI feature that is off takes its row with it. */
   const hidden = new Set(BINDINGS.filter((b) => !bindingOn(b, (f) => ai[f])).map((b) => b.label));
+  /* `Ctrl/⌘+J` goes with the Assistant, as `space A` does. */
+  if (!ai.assistant) hidden.add(APP_CHORDS.assistant.label);
   const sections = hidden.size ? SECTIONS.map((s) => ({ ...s, rows: s.rows.filter(([what]) => !hidden.has(what)) })) : SECTIONS;
   return (
     <div className="dag-shortcuts__grid">
@@ -174,22 +177,4 @@ function gesture(k: string): boolean {
 
 function keyName(k: string): string {
   return NAMED[k] ?? k;
-}
-
-export function Shortcuts({ onClose }: { onClose(): void }) {
-  return (
-    <div className="dag-shortcuts__scrim" data-dag-shortcuts="" onPointerDown={onClose}>
-      <section className="dag-shortcuts" role="dialog" aria-label="Keyboard shortcuts" onPointerDown={(e) => e.stopPropagation()}>
-        <header className="dag-shortcuts__head">
-          <Keyboard {...ICON} aria-hidden="true" />
-          <h2>Shortcuts</h2>
-          <span className="dag-toolbar__spacer" />
-          <button type="button" className="dag-icon" aria-label="Close" onClick={onClose}>
-            <X {...ICON} aria-hidden="true" />
-          </button>
-        </header>
-        <ShortcutList />
-      </section>
-    </div>
-  );
 }

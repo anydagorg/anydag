@@ -11,7 +11,7 @@
  *
  * - a deadline is one bar from the task's `start:` to its `due:`, as it was;
  * - a task picked for a day already past and not finished, which the answer moves to its week's side,
- *   is still drawn on that day;
+ *   is still drawn on that day (in a week and a day: a month draws no pick, `month.ts`);
  * - each note made on a day is still a row on it, from the day's list behind its count.
  *
  * No browser, no React: plain arithmetic, held by `test/calendar-range.test.ts`.

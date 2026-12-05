@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { indexedTask, taskFactsOf } from "@/note/task";
 import { blankDraft, newTaskName, newTaskText } from "@/ui/NewTask";
 import { dueText } from "@/ui/TaskGlyph";
-import { changedWords, compareRecent, countLine, dueDistance, onTab, rememberOrder, stepOrder, tabOf } from "@/ui/taskModel";
+import { changedWords, compareRecent, countLine, dueDistance, rememberOrder, stepOrder } from "@/ui/taskModel";
 
 /**
  * The Tasks page's rules with no drawing in them (#311): what the listing counts off a task's body,
@@ -48,49 +48,29 @@ describe("what the listing counts off a task's text", () => {
   });
 });
 
-describe("the tabs", () => {
-  it("lists what is not done on Open, what is on Done, and everything on All", () => {
-    expect(onTab("todo", "open")).toBe(true);
-    expect(onTab("in-progress", "open")).toBe(true);
-    expect(onTab("done", "open")).toBe(false);
-    expect(onTab("done", "done")).toBe(true);
-    expect(onTab("todo", "done")).toBe(false);
-    expect(onTab("done", "all")).toBe(true);
-  });
-
-  it("reads a stored tab, and anything else as Open", () => {
-    expect(tabOf("done")).toBe("done");
-    expect(tabOf("all")).toBe("all");
-    expect(tabOf(null)).toBe("open");
-    expect(tabOf("board")).toBe("open");
-  });
-
-  it("orders the Done tab by what changed last, then by title", () => {
+describe("Inbox's order", () => {
+  it("is what changed last first, then by title", () => {
     const rows = [
-      { title: "B", task: { state: "done" as const, changed: 10 } },
-      { title: "A", task: { state: "done" as const, changed: 30 } },
-      { title: "C", task: { state: "done" as const, changed: 10 } },
-      { title: "D", task: { state: "done" as const } },
+      { title: "B", task: { state: "inbox" as const, changed: 10 } },
+      { title: "A", task: { state: "inbox" as const, changed: 30 } },
+      { title: "C", task: { state: "inbox" as const, changed: 10 } },
+      { title: "D", task: { state: "inbox" as const } },
     ];
     expect(rows.sort(compareRecent).map((r) => r.title)).toEqual(["A", "B", "C", "D"]);
   });
 });
 
 describe("the count line", () => {
-  it("says how many are open and how many of them are late", () => {
-    expect(countLine("open", { all: 13, shown: 13, late: 2 }, false)).toBe("13 open, 2 overdue");
-    expect(countLine("open", { all: 13, shown: 13, late: 0 }, false)).toBe("13 open");
+  it("says how many tasks there are, and how many are late", () => {
+    expect(countLine({ all: 16, shown: 16, late: 2 }, false)).toBe("16 tasks, 2 overdue");
+    expect(countLine({ all: 1, shown: 1, late: 0 }, false)).toBe("1 task");
+    expect(countLine({ all: 13, shown: 13, late: 0 }, false)).toBe("13 tasks");
   });
 
-  it("says how many the words leave of the tab's", () => {
-    expect(countLine("open", { all: 13, shown: 3, late: 0 }, true)).toBe("3 of 13 open");
-    expect(countLine("open", { all: 13, shown: 0, late: 0 }, true)).toBe("0 of 13 open");
-  });
-
-  it("never calls a done task overdue, and counts All as tasks", () => {
-    expect(countLine("done", { all: 3, shown: 3, late: 1 }, false)).toBe("3 done");
-    expect(countLine("all", { all: 16, shown: 16, late: 2 }, false)).toBe("16 tasks, 2 overdue");
-    expect(countLine("all", { all: 1, shown: 1, late: 0 }, false)).toBe("1 task");
+  it("says how many the words leave of the page's", () => {
+    expect(countLine({ all: 13, shown: 3, late: 0 }, true)).toBe("3 of 13 tasks");
+    expect(countLine({ all: 13, shown: 0, late: 0 }, true)).toBe("0 of 13 tasks");
+    expect(countLine({ all: 13, shown: 3, late: 1 }, true)).toBe("3 of 13 tasks, 1 overdue");
   });
 });
 
@@ -114,14 +94,18 @@ describe("a task being made", () => {
   it("is one text with every line it was given, and the description under them", () => {
     const d = { ...blankDraft(), title: "  Ship it  ", priority: "high" as const, due: "2026-11-20" };
     expect(newTaskText(d, "Why.\n\n- [ ] a\n\n")).toBe(
-      '---\ntitle: "Ship it"\nkind: task\nstate: todo\npriority: high\ndue: 2026-11-20\n---\nWhy.\n\n- [ ] a\n',
+      '---\ntitle: "Ship it"\nkind: task\nstate: inbox\npriority: high\ndue: 2026-11-20\n---\nWhy.\n\n- [ ] a\n',
     );
     expect(newTaskText({ ...blankDraft(null, "in-progress"), title: "Quick" })).toBe(
       '---\ntitle: "Quick"\nkind: task\nstate: in-progress\n---\n',
     );
-    /* Its project is the line that names it. */
+    /* Made in This week: Todo, and the week it is planned for. */
+    expect(newTaskText({ ...blankDraft(null, undefined, "2026-W49"), title: "Quick" })).toBe(
+      '---\ntitle: "Quick"\nkind: task\nstate: todo\nweek: 2026-W49\n---\n',
+    );
+    /* Its project is the line that names it, and made there it is in its Backlog (T4.0). */
     expect(newTaskText({ ...blankDraft("launch/launch"), title: "Quick" }, "", "Launch: Q3")).toBe(
-      '---\ntitle: "Quick"\nkind: task\nstate: todo\nproject: "Launch: Q3"\n---\n',
+      '---\ntitle: "Quick"\nkind: task\nstate: backlog\nproject: "Launch: Q3"\n---\n',
     );
   });
 

@@ -2,8 +2,8 @@ import { ArrowLeft, ArrowRight, Plus, PanelRight, Sparkles } from "lucide-react"
 import { useState, type ComponentProps } from "react";
 
 import { toggleAssistant, usePanel } from "@/assistant/panelState";
-import { chordFor } from "@/edit/bindings";
 import { useAi } from "@/settings/useAi";
+import { chordName } from "@/ui/appKeys";
 import { Button, IconButton } from "@/ui/controls";
 import { useDetails } from "@/ui/details";
 import { useHistoryControls, historyChords } from "@/ui/history";
@@ -165,7 +165,7 @@ function DetailsButton() {
   const details = useDetails();
   const why = details?.toggle ? undefined : (details?.why ?? "Nothing on this page has details yet");
   return (
-    <Tooltip name={why ?? "Details"}>
+    <Tooltip name={why ?? "Details"} shortcut={why ? undefined : chordName("details")}>
       <Button
         variant="quiet"
         size="sm"
@@ -194,7 +194,7 @@ function AssistantButton() {
   const on = useAi().assistant;
   if (!on) return null;
   return (
-    <Tooltip name="Assistant" shortcut={chordFor("assistant")}>
+    <Tooltip name="Assistant" shortcut={chordName("assistant")}>
       <Button
         variant="quiet"
         size="sm"

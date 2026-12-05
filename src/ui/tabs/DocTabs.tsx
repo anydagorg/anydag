@@ -3,6 +3,7 @@ import {
   FileText,
   GraduationCap,
   Home,
+  Inbox,
   ListTodo,
   Plus,
   Search,
@@ -24,6 +25,7 @@ import { tablistKeyDown } from "@/ui/tablistKeys";
 import { TasksMenu } from "@/ui/TasksMenu";
 
 import { middle } from "./intent";
+import { tasksPlaceOf } from "@/ui/taskPlaces";
 import { fileOf, kindOf, tabLabel, type Tab, type TabKind, type Tabs } from "./model";
 
 /* The chords, as the menu names them — Ctrl, or ⌘ on a Mac (`keys.ts`). */
@@ -51,6 +53,7 @@ const KIND_ICON = {
 export function TabMark({ place }: { place: string }) {
   const kind = kindOf(place);
   if (kind === "file") return <AttachmentIcon name={fileOf(place)?.name ?? ""} {...SMALL} />;
+  if (kind === "tasks" && tasksPlaceOf(place) === "inbox") return <Inbox {...SMALL} aria-hidden="true" />;
   const Icon = KIND_ICON[kind];
   return <Icon {...SMALL} aria-hidden="true" />;
 }
