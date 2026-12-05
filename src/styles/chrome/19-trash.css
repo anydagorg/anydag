@@ -106,7 +106,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 44px;
+  min-height: var(--chrome-row-list);
   padding: 4px 6px;
   border-radius: var(--dag-ui-radius-control);
 }
@@ -119,7 +119,7 @@
 .dag-trash__mark { flex: none; display: inline-flex; color: var(--dag-color-muted); }
 .dag-trash__what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .dag-trash__title { overflow: hidden; font-size: var(--chrome-text-md); text-overflow: ellipsis; white-space: nowrap; color: var(--dag-color-ink); }
-.dag-trash__meta { overflow: hidden; font-size: var(--chrome-text-sm); text-overflow: ellipsis; white-space: nowrap; color: var(--dag-color-slate); }
+.dag-trash__meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dag-trash__acts { flex: none; display: flex; align-items: center; gap: 4px; }
 .dag-trash__forget:hover { color: var(--dag-color-dangerText); }
 @media (max-width: 719px) {

@@ -159,6 +159,25 @@ words. A note's Markdown ramp is the same choice through `--chrome-note-*`.
 | `title` | 20 | 28 | A dialog's title |
 | `display` | 26 | 32 | A note's title |
 
+**Four voices** (#663, decision 5.2 of the design refresh). Type is told apart by weight and tone,
+not by more sizes: each voice has one job, from the steps above, and is a class in
+`src/styles/chrome/01-base.css`. A part's own rule may lay a voice out (a margin, an ellipsis) but
+does not restate its size, weight or tone.
+
+| Voice | Class | Size | Weight and tone | For |
+|---|---|---|---|---|
+| Title | `dag-voice-title` | `title` (20) | heavy, `ink` | Once per page: the place's name |
+| A file's title | `dag-voice-title--file` | `display` (26) | heavy, `ink` | A file's own title, over its text |
+| Label | `dag-voice-label` | `xs` (11) | heavy, `slate` | A section's label, with 12px (`--dag-ui-space-3`) above it: it divides a list with space, not a rule |
+| Row | `dag-voice-row` | `md` (13) | regular | A row of any list or menu |
+| Fact | `dag-voice-fact` | `sm` (12) | regular, `slate` | A fact beside a row: a date, a count, a kind |
+
+**Heavy weight inside a list means one thing**: the current row (`dag-sidebar__row--on`,
+`dag-board--on`, the checked vault), or something that needs the person. Nothing else in a list is
+heavy: not a count, not a match, not a name in the sidebar's foot. A section's label is heavy
+because it is not a row. That is the discipline the voices cost: a new heavy thing in a list is a
+second meaning for the one signal.
+
 **Two weights**: `ui.weight.regular` (400) and `ui.weight.strong` (600). At #218 the chrome also
 typed 500 in 33 rules (the button's label among them) and 700 in 7. Those are existing values to
 move onto the two tokens, not further steps to copy.
@@ -168,8 +187,8 @@ move onto the two tokens, not further steps to copy.
 are legacy. A new rule reads `--chrome-text-*`. **Under 720px** rows, menu items and filter fields
 go up to 15px, read at arm's length on a phone.
 
-**No capitals**: nothing is set in all-caps except a badge. This is not fully true today. These
-headings still use `text-transform: uppercase`: the model picker's group heads, the prompt card's
+**No capitals**: nothing is set in all-caps except a badge, and a label is the label voice, not
+capitals. This is not fully true today. These headings still use `text-transform: uppercase`: the model picker's group heads, the prompt card's
 head, Settings' prompt section, the calendar's day names, and the Assistant's day, tool and change
 labels.
 
@@ -177,6 +196,25 @@ labels.
 
 - **Space**: `ui.space.*` is 4, 8, 12, 16 and 24 px (`--dag-ui-space-1` to `--dag-ui-space-5`), on
   the grid the diagram snaps to (`metric.grid`).
+- **A row is a size** (#663, decision 5.1). Two rows carry most of the app, both at the row voice's
+  13px:
+  - **The list row**, `ui.row.list`, 36px: a line of a page's list — a task, a result, a file on
+    Home, a line in the Trash. Its rule, where it has one, is inside its height.
+  - **The sidebar row**, `ui.row.sidebar`, 30px: a row of the sidebar, and a menu's row, which is
+    the same row on a raised card (`dag-more__item`, the tag picker's, the calendar's *Show*).
+
+  The chrome reads them as `--chrome-row-list` and `--chrome-row-sidebar`, the tokens multiplied by
+  the person's **Text size** exactly as `--chrome-text-*` are, so a row at *Large* is as roomy
+  around its words as one at *Default*. The sidebar's own `--sidebar-row` is the second, registered
+  as a length so `Sidebar.tsx` reads it in px to place the rows it has not drawn. **Under 720px** a
+  row is `--dag-ui-control-touch` (44px), not scaled, as a finger is the same size whatever the
+  words are. There is no density setting: with three text sizes it would be nine combinations. A
+  row whose words take two lines (a search result, a line in the Trash) is the list row's height
+  at least, and its words' beyond that.
+
+  **A row's height reads one of these, never a number.** `scripts/check-literals.mjs` lists every
+  list the chrome draws today and fails when a rule for one of their rows types a `height` or
+  `min-height`. A new list adds its row to that list.
 - **Corners**: `--dag-ui-radius-control` (9) for a button or field, `--dag-ui-radius-surface` (12)
   for a card, a menu or a toast, `--dag-ui-radius-dialog` (16) for a dialog, and
   `--dag-ui-radius-pill` (999) for a pill. The chrome no longer reads the diagram's
