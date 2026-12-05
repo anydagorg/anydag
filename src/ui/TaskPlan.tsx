@@ -35,10 +35,10 @@ function shortDay(day: string): string {
   return f.format(new Date(`${day}T12:00:00Z`));
 }
 
-/** The days a week holds, in words: *30 Nov – 6 Dec*. */
-export function weekSpan(week: string, weekStart: number): string {
+/** The days a week holds, in words: *30 Nov – 6 Dec*, or with `between` *30 Nov to 6 Dec*. */
+export function weekSpan(week: string, weekStart: number, between = " – "): string {
   const { first, last } = weekDays(week, weekStart);
-  return `${shortDay(first)} – ${shortDay(last)}`;
+  return `${shortDay(first)}${between}${shortDay(last)}`;
 }
 
 /** A week as a person reads it: *This week*, *Next week*, *Last week*, or its days. */

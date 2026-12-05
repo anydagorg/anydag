@@ -104,8 +104,11 @@ import {
   setPlace,
   tabById,
   kindOf,
+  TASKS_QUERY,
+  tasksPlaceOf,
   type Tab,
   type Tabs,
+  type TasksPlace,
 } from "@/ui/tabs/model";
 import { changeTabs, tabsNow, useTabs } from "@/ui/tabs/store";
 import { useSettings } from "@/settings/useSettings";
@@ -132,6 +135,7 @@ import {
   Settings,
   TablePage,
   TasksView,
+  ThisWeekView,
   TrashView,
 } from "@/ui/chunks";
 import { preloadChunks } from "@/ui/chunk";
@@ -505,9 +509,10 @@ function pageQuery(kind: FileKind, target: string | null): Record<string, string
 
 /** Which page an address draws: a listing page first, then a file, by the order the app always read it. */
 function pagesOf(query: URLSearchParams, assistantOn: boolean) {
-  /* `?tasks=1` is the third page, and `?quizzes=1` and `?quiz=` the fourth and fifth: each
-     exclusive with the others, as the first two are with each other. */
-  const tasks = query.get("tasks") === "1";
+  /* `?tasks=` is the Tasks module — This week or All tasks (`tasksPlaceOf`) — the third page, and
+     `?quizzes=1` and `?quiz=` the fourth and fifth: each exclusive with the others, as the first two
+     are with each other. */
+  const tasks = tasksPlaceOf(query) !== null;
   /* `?calendar=` is the Calendar page — `month`, `week`, `days`, or `1` for the view this
      browser used last — exclusive with the rest as they are with each other. */
   const calendar = !tasks && !!query.get("calendar");
@@ -647,7 +652,8 @@ export function App() {
     },
     [setQuery, visit, query],
   );
-  const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: "1" }), [visit]);
+  /* The Tasks module opens on This week (#726, T4.0). */
+  const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.week }), [visit]);
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
   /* An event's reminder, while the app is open (#737): its notification opens the calendar on the
      occurrence's day, and the event there takes the focus. */
@@ -1136,7 +1142,7 @@ function TabPage({
   return (
     <PageUnlessLost>
       {tasks ? (
-        <TasksApp query={query} setQuery={setQuery} list={list} open={open} />
+        <TasksApp query={query} setQuery={setQuery} goSet={goSet} list={list} open={open} />
       ) : calendar ? (
         <CalendarApp query={query} setQuery={setQuery} list={list} open={open} />
       ) : graph ? (
@@ -1436,49 +1442,12 @@ function useHeaderPage(props: PageProps, title: string) {
 }
 
 /**
- * The Tasks page: every note that is a task, as a list or a board — `?tasks=1`.
- *
- * A third page beside the note and the board, for the note page's reason: nothing on it is a
- * canvas, so `useEditor` is not mounted and owns no key here. It carries the cards the sidebar asks
- * a page for — the search, Settings, Send feedback — as the note page does, and opening a task from
- * it is opening that note.
+ * The project and the tag a listing page — Tasks, the Calendar — is narrowed to, read from its address.
+ * `project=` is the id of the project's note, so a link to a project's tasks survives the project
+ * being renamed or moved; the page turns it into the name it is listed under now. `tag=` is the tag's
+ * name: a tag has no id, and a rename rewrites every document anyway.
  */
-function TasksApp({
-  query,
-  setQuery,
-  list,
-  open,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-}) {
-  const snapshot = query.get("snapshot") === "1";
-  const locked = useLocked() && !snapshot;
-  const [layout, setLayout] = useState<TasksLayout>(readLayout);
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, "Tasks", openBrowser);
-
-  const chooseLayout = useCallback((next: TasksLayout) => {
-    setLayout(next);
-    writeLocal(TASKS_VIEW, next);
-  }, []);
-  const [tab, setTab] = useState<TaskTab>(() => tabOf(readPref(TASKS_TAB)));
-  /* The New task dialog: the top bar's button, and `C` on the page. */
-  const [asking, setAsking] = useState(false);
-  /* A tab is the list's: pressed on the board, it goes back to the list on that tab. */
-  const chooseTab = useCallback(
-    (next: TaskTab) => {
-      setTab(next);
-      writeLocal(TASKS_TAB, next);
-      if (layout === "board") chooseLayout("list");
-    },
-    [layout, chooseLayout],
-  );
-
-  /* `project=` is the id of the project's note, so a link to a project's tasks survives
-     the project being renamed or moved; the page turns it into the name it is listed under now. */
+function useListFilters(query: URLSearchParams, setQuery: SetQuery, list: BoardTree) {
   const wanted = query.get("project");
   const scope = useMemo<ProjectFilter>(() => {
     if (!wanted) return { kind: "all" };
@@ -1491,28 +1460,82 @@ function TasksApp({
       setQuery("project", next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null)),
     [setQuery, list.ids],
   );
-  /* `tag=` is the tag's name: a tag has no id, and a rename rewrites every document anyway. */
   const tagFilter = useMemo(() => tagFilterOf(query.get("tag")), [query]);
   const chooseTag = useCallback((next: TagFilter) => setQuery("tag", tagParam(next)), [setQuery]);
+  return { scope, chooseScope, tagFilter, chooseTag };
+}
+
+/**
+ * The Tasks module: *This week* (`?tasks=week`, where it opens, #726) and every note that is a task,
+ * as a list or a board (`?tasks=1`).
+ *
+ * A third page beside the note and the board, for the note page's reason: nothing on it is a
+ * canvas, so `useEditor` is not mounted and owns no key here. It carries the cards the sidebar asks
+ * a page for — the search, Settings, Send feedback — as the note page does, and opening a task from
+ * it is opening that note.
+ */
+function TasksApp({
+  query,
+  setQuery,
+  goSet,
+  list,
+  open,
+}: {
+  query: URLSearchParams;
+  setQuery: SetQuery;
+  goSet: GoPage;
+  list: BoardTree;
+  open: OpenFile;
+}) {
+  const place: TasksPlace = tasksPlaceOf(query) ?? "all";
+  const snapshot = query.get("snapshot") === "1";
+  const locked = useLocked() && !snapshot;
+  const [layout, setLayout] = useState<TasksLayout>(readLayout);
+  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const header = usePageHeader(snapshot, place === "week" ? "This week" : "Tasks", openBrowser);
+
+  const chooseLayout = useCallback((next: TasksLayout) => {
+    setLayout(next);
+    writeLocal(TASKS_VIEW, next);
+  }, []);
+  const [tab, setTab] = useState<TaskTab>(() => tabOf(readPref(TASKS_TAB)));
+  /* The New task dialog: the top bar's button, and `C` on the page. */
+  const [asking, setAsking] = useState(false);
+  const goPlace = useCallback((to: TasksPlace) => goSet({ ...pageQuery("board", null), tasks: TASKS_QUERY[to] }), [goSet]);
+  /* A tab is the list's: pressed on the board or on This week, it goes to the list on that tab. */
+  const chooseTab = useCallback(
+    (next: TaskTab) => {
+      setTab(next);
+      writeLocal(TASKS_TAB, next);
+      if (layout === "board") chooseLayout("list");
+      if (place === "week") goPlace("all");
+    },
+    [layout, chooseLayout, place, goPlace],
+  );
+
+  const { scope, chooseScope, tagFilter, chooseTag } = useListFilters(query, setQuery, list);
+
+  const both = { header, list, locked, asking, onAsk: setAsking, onTab: chooseTab };
+  const openTask = (name: string) => open("note", name);
 
   return (
     <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
-      <TasksView
-        header={header}
-        list={list}
-        layout={layout}
-        onLayout={chooseLayout}
-        onOpen={(name) => open("note", name)}
-        scope={scope}
-        onScope={chooseScope}
-        tagFilter={tagFilter}
-        onTagFilter={chooseTag}
-        locked={locked}
-        tab={tab}
-        onTab={chooseTab}
-        asking={asking}
-        onAsk={setAsking}
-      />
+      {place === "week" ? (
+        <ThisWeekView {...both} onOpen={openTask} />
+      ) : (
+        <TasksView
+          {...both}
+          layout={layout}
+          onLayout={chooseLayout}
+          onOpen={openTask}
+          scope={scope}
+          onScope={chooseScope}
+          tagFilter={tagFilter}
+          onTagFilter={chooseTag}
+          tab={tab}
+          onWeek={() => goPlace("week")}
+        />
+      )}
       {cards}
     </div>
   );
@@ -1732,22 +1755,7 @@ function CalendarApp({
     [view, count, setQuery],
   );
 
-  /* `project=` is the project note's id, as on the Tasks page. */
-  const wanted = query.get("project");
-  const scope = useMemo<ProjectFilter>(() => {
-    if (!wanted) return { kind: "all" };
-    if (wanted === NO_PROJECT) return { kind: "none" };
-    const name = Object.keys(list.ids).find((n) => list.ids[n] === wanted);
-    return name ? { kind: "project", name } : { kind: "all" };
-  }, [wanted, list.ids]);
-  const chooseScope = useCallback(
-    (next: ProjectFilter) =>
-      setQuery("project", next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null)),
-    [setQuery, list.ids],
-  );
-  /* `tag=` is the tag's name: a tag has no id, and a rename rewrites every document anyway. */
-  const tagFilter = useMemo(() => tagFilterOf(query.get("tag")), [query]);
-  const chooseTag = useCallback((next: TagFilter) => setQuery("tag", tagParam(next)), [setQuery]);
+  const { scope, chooseScope, tagFilter, chooseTag } = useListFilters(query, setQuery, list);
 
   return (
     <div className="dag-app dag-app--calendar" data-snapshot={snapshot ? "1" : undefined}>

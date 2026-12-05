@@ -151,6 +151,23 @@ describe("GET /__board/week", () => {
     expect((await get("/__board/week?week=soon")).status).toBe(400);
   });
 
+  it("keeps a carried task finished this week in it, with the day its log says (#726)", async () => {
+    const week = thisWeek();
+    write(env.root, "t.md", `---\nkind: task\nstate: todo\nweek: ${plusWeeks(week, -1)}\n---\n`);
+    await ok(post("/__board/task", { name: "t", state: "done" }));
+    const got = await ok(get("/__board/week"));
+    expect(got.tasks.map((x: any) => x.name)).toEqual(["t"]);
+    expect(got.tasks[0].task).toMatchObject({ state: "done", doneOn: today() });
+    expect(((await ok(get("/__board/list"))) as any).tasks.t.doneOn).toBe(today());
+  });
+
+  it("logs a carried task kept in this week as moved to it (#726)", async () => {
+    const week = thisWeek();
+    write(env.root, "t.md", `---\nkind: task\nstate: todo\nweek: ${plusWeeks(week, -1)}\n---\n`);
+    await ok(post("/__board/task/plan", { name: "t", week }));
+    expect(logged("t.md")).toEqual([`Moved to ${weekSaid(week)}`]);
+  });
+
   it("says the days a week holds by the person's week start, and loses no week when it changes", async () => {
     write(env.root, "t.md", "---\nkind: task\nstate: todo\nweek: 2026-W49\n---\n");
     for (const [start, first] of [

@@ -1317,7 +1317,7 @@ const taskTools: Tool[] = [
   tool({
     name: "task_week",
     description: withNote(
-      'A week\'s tasks (#720): every task planned for `week` (an ISO week label such as `2026-W49`, `"next"`, or left out for this week) and, for this week, every task carried into it — planned for a week that ended with it unfinished — each with its `number`, title, `state`, `day` (its pick, or null), `due` and what its plan says today: `carried` (how many weeks it has been carried; null when it is not), `left` (a pick from an earlier day this week, not finished), `today` (picked for today) and `overdue` (its due date has passed, not finished). Carried over is worked out from the `week:` line and today, never written: a carried task stays as it is until the person keeps it in this week (`task_plan` with `week: "this"`), sends it to Backlog or cancels it (`task_set`). The answer says the days the week holds (`first`, `last`, by *Weeks start on*) and today, in the vault\'s time zone.',
+      'A week\'s tasks (#720): every task planned for `week` (an ISO week label such as `2026-W49`, `"next"`, or left out for this week) and, for this week, every task carried into it — planned for a week that ended with it unfinished, or finished during this week (#726) — each with its `number`, title, `state`, `day` (its pick, or null), `due`, `done_on` (the day a done task was finished, off its log; null when none says) and what its plan says today: `carried` (how many weeks it has been carried; null when it is not), `left` (a pick from an earlier day this week, not finished), `today` (picked for today) and `overdue` (its due date has passed, not finished). Carried over is worked out from the `week:` line and today, never written: a carried task stays as it is until the person keeps it in this week (`task_plan` with `week: "this"`), sends it to Backlog or cancels it (`task_set`). The answer says the days the week holds (`first`, `last`, by *Weeks start on*) and today, in the vault\'s time zone.',
     ),
     write: false,
     input: { week: z.string().optional(), vault },
@@ -1398,6 +1398,7 @@ const planTaskOut = ({ name, title, task, plan }: PlanTaskIn) => ({
   state: task.state,
   day: task.day ?? null,
   due: task.due ?? null,
+  done_on: task.doneOn ?? null,
   carried: plan.carried ?? null,
   left: plan.left === true,
   today: plan.today === true,

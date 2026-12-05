@@ -39,6 +39,10 @@ export const Task = named(
     items: about("Its check items: how many are ticked, of how many.", z.object({ done: z.int(), total: z.int() }).optional()),
     body: about("Present when the note has a body under its frontmatter.", z.literal(true).optional()),
     changed: about("The file's modified time, in ms.", z.number().optional()),
+    doneOn: about(
+      "The day a done task was finished, `YYYY-MM-DD`, off its log's last change of state (#726).",
+      z.string().optional(),
+    ),
   }),
 );
 

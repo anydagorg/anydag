@@ -32,6 +32,7 @@ const feedback = chunk(() => import("@/feedback/FeedbackCard"));
 const search = chunk(() => import("./FindRun"));
 const calendar = chunk(() => import("./Calendar"));
 const tasks = chunk(() => import("./Tasks"));
+const thisWeek = chunk(() => import("./ThisWeek"));
 const graph = chunk(() => import("./graph/GraphPage"));
 const trash = chunk(() => import("./Trash"));
 const assistant = chunk(() => import("@/assistant/Page"));
@@ -45,6 +46,7 @@ export const FeedbackCard = part(feedback, (m) => m.FeedbackCard, "FeedbackCard"
 export const Finder = part(search, (m) => m.Finder, "Finder");
 export const CalendarView = part(calendar, (m) => m.CalendarView, "CalendarView");
 export const TasksView = part(tasks, (m) => m.TasksView, "TasksView");
+export const ThisWeekView = part(thisWeek, (m) => m.ThisWeekView, "ThisWeekView");
 export const GraphPage = part(graph, (m) => m.GraphPage, "GraphPage");
 export const TrashView = part(trash, (m) => m.TrashView, "TrashView");
 export const AssistantView = part(assistant, (m) => m.AssistantView, "AssistantView");
