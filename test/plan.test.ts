@@ -67,6 +67,15 @@ describe("planChangeFor: a day inside its week", () => {
 });
 
 describe("planOf: worked out from the lines and today", () => {
+  it("a task in Backlog is never carried, and is not in the week that follows its own (#726)", () => {
+    const parked = t({ state: "backlog", week: "2026-W48", day: "2026-11-24" });
+    expect(planOf(parked, NOW)).toEqual({});
+    expect(planOf({ ...parked, due: "2026-12-01" }, NOW)).toEqual({ overdue: true });
+    expect(weekTasks({ parked }, "2026-W49", NOW)).toEqual([]);
+    /* Its own week still holds it: that is the line it says. */
+    expect(weekTasks({ parked }, "2026-W48", NOW).map((x) => x.name)).toEqual(["parked"]);
+  });
+
   it("a task planned for a past week and not finished is carried, with how many weeks", () => {
     expect(planOf(t({ week: "2026-W48" }), NOW)).toEqual({ carried: 1 });
     expect(planOf(t({ week: "2026-W46", day: "2026-11-12" }), NOW)).toEqual({ carried: 3 });
