@@ -213,6 +213,27 @@ for (const r of rules)
   if (LIST_ROWS.test(r.selector) && /line-through/.test(r.decls))
     rowNote(`a list row's name is struck through (${r.file}); done is a filled mark and a quiet name`, r.selector);
 
+/* ---- One reading column (#675, decision 4.0) ---- */
+
+/*
+ * Text pages share one column, 650px wide, the same at every width: DESIGN.md's *Home* and *States*.
+ * The width is written once, as `--chrome-column` in `01-base.css`, so a page cannot drift to its own
+ * 640 or 680 and still look like it follows the rule. Two parts are closed enough to hold: no rule in
+ * the chrome types `650px` but that one, and the pages the rule names read the column.
+ */
+const COLUMN_READERS = [".dag-home__column", ".dag-state"];
+const columnProblems = [];
+for (const r of rules) {
+  if (!/\b650px\b/.test(r.decls)) continue;
+  if (r.selector === ":root" && /--chrome-column\s*:\s*650px/.test(r.decls)) continue;
+  columnProblems.push(`${r.selector} (${r.file}) types the reading column's width; read var(--chrome-column)`);
+}
+if (!rules.some((r) => r.selector === ":root" && /--chrome-column\s*:/.test(r.decls)))
+  columnProblems.push("--chrome-column is not declared in src/styles/chrome/");
+for (const reader of COLUMN_READERS)
+  if (!rules.some((r) => r.selector === reader && /max-width\s*:\s*var\(--chrome-column\)/.test(r.decls)))
+    columnProblems.push(`${reader} does not read the reading column (max-width: var(--chrome-column))`);
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
@@ -226,6 +247,12 @@ if (rowProblems.length) {
   console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*).");
   process.exit(1);
 }
+if (columnProblems.length) {
+  console.error(`${columnProblems.length} reading column problem(s):\n`);
+  for (const p of columnProblems) console.error(`  ${p}`);
+  console.error("\nText pages share one column, written once as --chrome-column (DESIGN.md, *Home*).");
+  process.exit(1);
+}
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; ${COLUMN_READERS.length} pages read the one reading column`,
 );

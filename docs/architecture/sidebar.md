@@ -6,7 +6,7 @@
 
 `src/ui/Shell.tsx` and `src/ui/Sidebar.tsx`. A column the full height
 of the window: the lockup beside the toggle — which goes home, one press from any page back to the
-welcome card — then **four kinds, in this
+Home — then **four kinds, in this
 order**. **Places** — Home, Tasks, Calendar, Quizzes, Graph — are named rows under their own label.
 **Files** are the favourites and the tree, under theirs. **Tools** are find and run (still the
 Search control until #676), New — one row whose menu makes every kind — and the Assistant, under
@@ -35,9 +35,9 @@ This is the app's navigation, and it costs
 canvas only for somebody who chose to keep it: `ctrl+\` (Notion's chord) or the toggle puts it away
 and `dag:sidebar` remembers, with the person's preferences; while it is away a hover on the toggle floats it over
 the page; and a window under 720px never docks it — a phone, where it is a sheet over the whole
-window, and the home screen when nothing is open. The sheet carries a **Home** row at the top,
+window, which a tap on the toggle brings up. The sheet carries a **Home** row at the top,
 because the page header has no logo and the sheet's head has no mark:
-without it, a file open on a phone had no way back to the welcome card. From 720px it docks, and its
+without it, a file open on a phone had no way back to Home. From 720px it docks, and its
 default width of 272px gives way to a quarter of the window, never under 232px, which is what a
 929px laptop window had room for and could not keep. A width somebody dragged is theirs up to half
 the window and 640px: under the quarter rule the grip on that same window moved nothing at all, and
@@ -160,7 +160,7 @@ Fifteen things are load-bearing:
   template (`openTemplates({ folder })`, a store like the Assistant's, drawn by `Shell`). See *Note
   templates* in [`notes.md`](notes.md).
 - **Make, then name — and the name is the title**. The New menu, a folder's `+`, a
-  duplicate and the welcome card all make a file under `untitled` (numbered if taken) carrying
+  duplicate and Home's Start all make a file under `untitled` (numbered if taken) carrying
   `title: Untitled` (`blankBoardText`, `blankNoteText`), open it, and name it **where its title is
   drawn**: a board, a quiz or a table in a box that opens in the top bar with the title
   selected (`nameInBar`, given the title the file was made with — the board page stays up across a
@@ -223,8 +223,8 @@ Fifteen things are load-bearing:
   browser already had stays below the message, dimmed (`data-dag-sidebar-stale`), so a server that
   went quiet does not take the rows away; the first answer clears `failed` and the message goes
   without a reload.
-  **An empty vault draws no line under the tree at all**: the Home card says *This vault is empty*,
-  and a second set of instructions in the column was the thing that said it twice.
+  **An empty vault draws no line under the tree at all**: Home says *This vault is empty*, and a
+  second set of instructions in the column was the thing that said it twice.
 - **A drag carries a chip, and the tree scrolls under it**. On the first move a
   `.dag-sidebar-ghost` — the row's mark and name, or *N items* — is put on `<body>` and moved by a
   painted transform, `pointer-events: none` so `elementFromPoint` still finds the row; the rows it
@@ -283,12 +283,11 @@ Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, 
 and `data-dag-sidebar-dialog` — and for the drag ghost and the cached list `dag-sidebar-ghost`, `data-dag-sidebar-ghost`,
 `data-dag-sidebar-lifted`, `data-dag-sidebar-loading`, `dag-sidebar__failed*`, `dag-sidebar__retry`,
 `data-dag-sidebar-failed`, `data-dag-sidebar-stale`, the storage keys `dag:file-list` and
-`dag:recent-files` and the event `dag:follow`. The Home card's own names — `dag-welcome--home`,
-`dag-welcome--vault-empty`, `dag-welcome__acts--home`, `dag-welcome__section`, `dag-welcome__sectiontitle`,
-`dag-welcome__rows`, `dag-welcome__row`, `dag-welcome__rowtitle`, `dag-welcome__rowmeta`,
-`data-dag-welcome-empty`, `data-dag-welcome-start`, `data-dag-welcome-more`, `data-dag-home-recent`,
-`data-dag-home-recent-item`, `data-dag-home-recent-kind`, `data-dag-home-due` and `data-dag-home-due-item` —
-were grepped too; the diagram owns none of them. The retired `dag-sidebar__*` of the old board-list column
+`dag:recent-files` and the event `dag:follow`. Home's own names — `dag-home*`, `data-dag-home`, `data-dag-home-section`,
+`data-dag-home-date`, `data-dag-home-recent-item`, `data-dag-home-recent-kind`, `data-dag-home-new-item`,
+`data-dag-home-new-kind`, `data-dag-home-due-item`, `data-dag-home-event-item`,
+`data-dag-home-practise-item`, `data-dag-home-template`, `data-dag-home-open-folder`, `data-dag-home-agent`,
+`data-dag-welcome-empty` and `data-dag-welcome-start` — and the reading column's `--chrome-column` were grepped too; the diagram owns none of them. The retired `dag-sidebar__*` of the old board-list column
 survives only in a comment in `chrome.css`. The sidebar's rows are deliberately **not**
 `data-dag-board` or `.dag-board`: the search keeps those, and `boards.spec.ts` counts `.dag-board`.
 
@@ -480,55 +479,62 @@ scrolled out of an `overflow: auto` list, with a real viewport coordinate outsid
 
 ### Home
 
-**The app used to open a board nobody asked for.** `boardName` was `?board=` *or `boards[0]`*, so a
-cold load landed on whichever file sorted first — a reference fixture as often as not — and the
-only signal that this was an accident rather than a choice was not recognising it. It is
-`query.get("board")` now, and `src/ui/Welcome.tsx` stands where the fallback did. The layer is
-`pointer-events: none` and the card turns it back on, so the paper behind it still pans and zooms —
-an invitation, not a gate.
+**Home is a page** (#675, decisions 2.1, 4.1 and 4.4 of the design refresh): what an address that
+names no page draws, a tab and the sidebar's Home place. `TabPage` in `App` routes it to `HomeApp`,
+a page without a canvas, for the Tasks page's reason, with the page header saying *Home* the way a
+listing page does; `?snapshot=1` with no board stays the board page's empty paper, since a picture
+of nothing is no picture. **The app used to open a board nobody asked for** (`boardName` was
+`?board=` *or `boards[0]`*); no `?board=` is honestly no board, and Home is what stands there.
 
-**It is three parts, and no more.** First the ways to start, as tiles: **Board**, **Note**, **Task**,
-**More…** (which opens Event, Quiz and Table under them) and **Search**, which shows the board
-dialog's `space O`. The tiles have **no bare-letter keys** of their own: the app moved every command
-off bare letters after a typed letter landed in a board file (*The leader key*, `editing.md`), and a
-single-key shortcut that cannot be turned off is WCAG 2.1.4's failure. They are buttons, and Tab
-reaches them.
+**One reading column**, `--chrome-column` (650px), centred and the same at 1440, 1024 and 390px,
+**headed by the date** — the day in the vault's time zone (`dayOf`, *The time zone* in
+`tasks-projects-calendar.md`), in the person's locale. Then four sections, **each drawn only when it
+has a row**, so a vault of boards and nothing else is Continue and Start:
 
-Then **Recent**, the last five files this browser opened in this vault, newest first, each a row
-that opens it again. It is not the index and it is not a preference: `src/ui/recents.ts` keeps
-`kind` + `name` in `localStorage` under `dag:recent-files`, scoped to the vault by `storageKey` and
-written by the page when a file's address comes up in `App`. Opening a vault therefore writes no
-byte of it — the folder never learns what somebody looked at — and a name the list no longer holds
-is filtered out rather than drawn as a row that opens nothing. The list is five, as the issue says;
-a repeated open moves rather than duplicates.
+| Section | What is in it | Read from |
+|---|---|---|
+| **Today** | every task not finished whose `due:` is today or before, the oldest first and an overdue one said in words (*Overdue, Tue 1 Dec*), then today's events in the calendar's order — a repeating one by its occurrence | `list.tasks`, and `itemsOf` over `list.events` (the calendar's own) |
+| **Continue** | the five files this browser opened last, newest first; while there are fewer, the files made most recently, newest first, leaving out a template and a file Today already shows | `recents.ts`, then `list.created` |
+| **Practise** | the quizzes with questions in Mistakes, the most first; a row starts that quiz's run | `/api/practice`'s counts (`usePractice`), by quiz id |
+| **Start** | Note, Board, Task, Table, Quiz as buttons, and *From a template* when the vault has templates | the sidebar's `create`, and `openTemplates` |
 
-Then **Due soon**: the tasks the sidebar's own `/__board/list` says are not done and are due by the
-end of the coming week, soonest first. It reuses `list.tasks` and `list.titles`, so it is the same
-answer the Tasks page draws and there is no second request or second parser. A task past its date
-is still due and stays at the top, marked *Overdue*.
+What each section holds is worked out in `src/ui/homeLists.ts`, a module with no React in it
+(`test/home.test.ts`); `src/ui/Home.tsx` draws it with `ListRow`, whose name is a button covering
+the row (`dag-home__open`). **#720's *picked for today* joins Today in `todayOf`**: a task's `day:`
+is a third source read off the same listing.
 
-**An empty vault gets its own card.** The same *Nothing open* over a folder of two hundred files and
-a folder of none said the same thing in both, and the sidebar's *Nothing here yet* line was a second
-set of instructions a few pixels away. The title is **This vault is empty**, every kind is a tile,
-and Search is not offered because it can find nothing. The sidebar draws no line of its own for the
-same state. *Empty* means the server answered and the vault holds no files and no folders: before
-that answer the card stays *Nothing open*, so a listing on its way is never mistaken for an empty
-vault.
+**Nothing on Home is a request of its own or a write.** The lists are the sidebar's `/__board/list`
+answer, which the change feed keeps current, so **a file another program writes into the folder
+appears on Home without a reload** — Continue's second half is there for exactly that, since a file
+an agent wrote has been opened by nobody. The recent list is `kind` + `name` in `localStorage` under
+`dag:recent-files`, scoped to the vault, written by the page when a file's address comes up in
+`App`: the folder never learns what somebody looked at, and a name the list no longer holds is
+filtered out rather than drawn as a row that opens nothing. Practise reads the practice record,
+which is the app home's, never the vault's.
 
-**With nothing open the bar has no `⋯`.** It held Lock and nothing else over a card whose whole job
-is to say what can be done, so `Toolbar` draws it only for a file (`boardName`) or a listing page
-(which passes a `title`). The Assistant keeps its place there: with nothing open is exactly when
-somebody may want to ask it about the vault.
+**An empty vault is Home with Start grown** (decision 4.4): no date, the state form's heading (*This
+vault is empty*) and one sentence, then every kind of file as a row with one line on what it is
+for, then *Open another folder* and *Let an agent write here* (Settings → Agent access). **Nothing is
+written until the person makes something**: no example files and no checklist, and
+`e2e/home.spec.ts` compares the folder byte for byte before and after the page opens it. *Empty*
+means the server answered and the vault holds no files and no folders: before that answer Home draws
+only its date, so a listing on its way is never mistaken for an empty vault.
 
-One thing had to give for it. **`contentBounds` answers `1 × 1` when nothing is placed**, and
-fitting a 1px box is the maximum zoom, so the window's first resize left the empty plane reading
-**400%**. The effect that fits on new content already guarded on `w <= 1`; the ResizeObserver
-beside it did not, because that state was only reachable on a board with no items and is now the
-first screen anybody sees. A zoom figure about nothing is worse than no figure.
+**The app opens where it was left, not on Home**: a new window on a bare address is the tab that was
+in front (*Where the tabs are kept, and their files*, below). Home is one press away — the sidebar's
+Home place, the lockup, the sheet's Home row, a new tab. **On a phone Home is the page too**: the
+sheet no longer pins itself over it whenever nothing is open, which made the sheet's own Home row
+lead back to the sheet.
 
-Deleting the open board goes back to this rather than to the first survivor — which was the same
-arbitrary pick the `boards[0]` fallback made, landing somebody on a file they did not choose at the
-exact moment they deleted one.
+**Locked, Start says so and offers Unlock in place**; its controls stay, wearing the lock's disabled
+style and the hover that names the chord, and a press says why rather than doing nothing. The tiles
+have **no bare-letter keys**: a single-key shortcut is WCAG 2.1.4's failure, and the app moved every
+command off bare letters after a typed letter landed in a board file (*The leader key*, `editing.md`).
+
+**`contentBounds` answers `1 × 1` when nothing is placed**, and fitting a 1px box is the maximum
+zoom, so an empty board's first resize used to read **400%**; the ResizeObserver guards on `w <= 1`
+as the fit-on-new-content effect does. Deleting the open file goes to Home rather than to the first
+survivor — the same arbitrary pick the `boards[0]` fallback made.
 
 ### Folders
 

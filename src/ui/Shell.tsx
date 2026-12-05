@@ -425,24 +425,9 @@ export function Shell({
 
   const mode: "docked" | "overlay" | null = !narrow && docked ? "docked" : peeking || pinned ? "overlay" : null;
 
-  /* On a phone the sidebar is the home screen: with nothing open there is no page to show,
-     and the files are what somebody opens the app to reach. Brought up each time the page becomes
-     empty — a delete, a workspace switch, a cold load — and put away as anything is opened. */
-  const nothing =
-    !board &&
-    !note &&
-    !quiz &&
-    !table &&
-    !file &&
-    !tasksOpen &&
-    !calendarOpen &&
-    !graphOpen &&
-    !quizzesOpen &&
-    !trashOpen &&
-    !assistantOpen;
-  useEffect(() => {
-    if (narrow && nothing) setPinned(true);
-  }, [narrow, nothing]);
+  /* On a phone the sidebar used to be the home screen, brought up over the page whenever nothing
+     was open, because the card that stood there said little. Home is a page now (#675, decision
+     4.1: one layout at 390px as at 1440), so a phone shows it, and the sheet is the toggle away. */
 
   const setFolders = useCallback((next: (had: Set<string>) => Set<string>) => setOpenFolders(next), []);
   const rememberFolders = useCallback((kept: Set<string>) => writeLocal(SIDEBAR_FOLDERS, JSON.stringify([...kept].sort())), []);

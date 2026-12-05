@@ -14,7 +14,7 @@
 }
 .dag-trash > * { max-width: 880px; margin-inline: auto; }
 /* A state is the 650 px reading column, not the page's 880 (#665). */
-.dag-trash .dag-state { max-width: 650px; }
+.dag-trash .dag-state { max-width: var(--chrome-column); }
 .dag-trash__bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .dag-trash__filter {
   flex: 0 1 280px;
