@@ -292,7 +292,7 @@ test("Projects lists each project with its state, target and progress, from the 
   await page.goto("/");
   await expect(page.locator("[data-dag-welcome]")).toBeVisible();
   await openSidebar(page);
-  const place = page.locator("[data-dag-sidebar-projects]");
+  const place = page.locator('[data-dag-sidebar-task-place="projects"]');
   await place.click();
   await expect(page).toHaveURL(/tasks=projects/);
   await expect(place).toHaveAttribute("aria-current", "page");

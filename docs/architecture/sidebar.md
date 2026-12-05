@@ -31,6 +31,21 @@ it back; find and run still lists it. The vault switcher moved to the foot with 
 housekeeping, and its menu opens upward there. **Opening the vault is still a read**: the
 preference is the browser's and the app's home's, never a file in the folder.
 
+**Tasks has places inside it (#724, decision T4.1).** Its row opens the module, and its twisty
+(`data-dag-sidebar-tasks-twisty`) folds the places under it: Inbox, This week, All tasks and
+Projects, then the projects the person pinned — and, when #731 lands, kept views. The order and what
+each is called are `src/ui/taskPlaces.ts`'s; **the list is typed, so a place that has no page is
+not drawn** (all four have theirs), and the row of the place that is open is the current one (`data-dag-sidebar-task-place`), while the Tasks row is current only once its places are
+folded. Whether they are folded is `dag:tasks-open` in `PREF_KEYS`, the person's and open when
+absent; the write is `writePref` so a snapshot writes none of it. The counts beside Inbox and This
+week (`data-dag-sidebar-task-count`) are read off the listing the column already holds — the Inbox
+state's tasks and the week's open work (`taskPlaceCount`) — so a task caught or made updates them without a
+reload. **A project is pinned from its own row's menu** (*Pin under Tasks*,
+`data-dag-sidebar-menu-item="pin-tasks"`) and stored by the project note's id in `dag:tasks-pins`
+(`PREF_KEYS`, the person's), so a rename or a move keeps the row; the pinned row
+(`data-dag-sidebar-task-pin`) opens the note in one press and its `⋯` unpins it. A pin whose project
+is gone is left undrawn rather than drawn broken, as a favourite is.
+
 **It reverses the earlier call on its own terms.** The board list's permanent 232px column had been
 taken away because a list consulted for two seconds had no business costing canvas on every board.
 This is the app's navigation, and it costs
@@ -280,9 +295,13 @@ every width nothing in the shell, the search, a quiz's answer ticks or a table's
 
 Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, `data-dag-crumb`,
 `dag-toolbar__crumb*`, `data-dag-sidebar-sheet-home`, the storage keys
-`dag:sidebar`, `dag:sidebar-w`, `dag:sidebar-open`, `dag:sidebar-hidden`, `dag:sidebar-places` and
-`dag:favourites`, the find-and-run and Settings hooks `data-dag-search-place` and
-`data-dag-setting-place`, and the event `dag:chrome` — and for the folder-delete modal `dag-purge*`, `data-dag-purge*`
+`dag:sidebar`, `dag:sidebar-w`, `dag:sidebar-open`, `dag:sidebar-hidden`, `dag:sidebar-places`,
+`dag:tasks-open`, `dag:tasks-pins` and `dag:favourites`, the find-and-run and Settings hooks
+`data-dag-search-place` and `data-dag-setting-place`, and the event `dag:chrome` — and for Tasks'
+places `data-dag-sidebar-task-place`, `data-dag-sidebar-task-count`, `data-dag-sidebar-task-pin`,
+`data-dag-sidebar-task-pin-more`, `data-dag-sidebar-task-pin-menu`, `data-dag-sidebar-task-unpin`,
+`data-dag-sidebar-tasks-twisty`, `dag-sidebar__taskplaces`, `dag-sidebar__act--sub` and
+`dag-sidebar__twisty` — and for the folder-delete modal `dag-purge*`, `data-dag-purge*`
 and `data-dag-sidebar-dialog` — and for the drag ghost and the cached list `dag-sidebar-ghost`, `data-dag-sidebar-ghost`,
 `data-dag-sidebar-lifted`, `data-dag-sidebar-loading`, `dag-sidebar__failed*`, `dag-sidebar__retry`,
 `data-dag-sidebar-failed`, `data-dag-sidebar-stale`, the storage keys `dag:file-list` and
@@ -699,10 +718,8 @@ tab shows. Which page a tab is, its
 label and its mark are each a `switch` ending in `assertNever` (`kindOf`, `tabLabel`, `identity` in
 `model.ts`). The Tasks module has four places, so four tabs: *This week* (`?tasks=week`), which the
 sidebar's Tasks row and find and run open (#726), all of the tasks (`?tasks=1`), *Inbox*
-(`?tasks=inbox`, #725) and *Projects* (`?tasks=projects`, #728). The last two have a row each under
-Tasks, Inbox first (`InboxRow`, with its count, and `ProjectsRow`, `data-dag-sidebar-projects` — not
-among the five places, so they have no menu of their own and go when Tasks is put away); see *This
-week*, *Inbox* and *Projects and a project's page* in
+(`?tasks=inbox`, #725) and *Projects* (`?tasks=projects`, #728), each a row inside Tasks in the
+sidebar; see *This week*, *Inbox* and *Projects and a project's page* in
 [`tasks-projects-calendar.md`](tasks-projects-calendar.md).
 
 **Not the page foot.** A board's pages are `PageFoot` along the bottom and own `dag-pagefoot*` and

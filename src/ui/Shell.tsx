@@ -81,6 +81,7 @@ import { useAppKeys } from "./useAppKeys";
 import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
+import type { TaskPlaceId } from "./taskPlaces";
 import { TrashNotice, type Gone } from "./TrashNotice";
 import { TurnNotice } from "./turn";
 import { useShellCommands } from "./shellCommands";
@@ -337,11 +338,8 @@ export function Shell({
   table,
   file,
   tasksOpen,
+  taskPlace,
   openTasks,
-  inboxOpen = false,
-  openInbox,
-  projectsOpen,
-  openProjects,
   calendarOpen,
   openCalendar,
   graphOpen,
@@ -397,13 +395,9 @@ export function Shell({
   file: string | null;
   /** Whether the Tasks page is open, and the way to it — a page, not a file, so not `open`. */
   tasksOpen: boolean;
-  openTasks(): void;
-  /** Whether Inbox, the Tasks module's place, is open, and the way to it. */
-  inboxOpen?: boolean;
-  openInbox?(): void;
-  /** Whether Projects, the Tasks module's list of projects (#728), is open, and the way to it. */
-  projectsOpen: boolean;
-  openProjects(): void;
+  /** The place inside Tasks that is open, when the page is one; `null` on every other page. */
+  taskPlace: TaskPlaceId | null;
+  openTasks(place?: TaskPlaceId): void;
   /** The same for the Calendar page. */
   calendarOpen: boolean;
   openCalendar(): void;
@@ -558,8 +552,6 @@ export function Shell({
      the panel is not drawn there, and going back to the file it was opened from should keep it. */
   const place = placeKey(opened, [
     ["tasks", tasksOpen],
-    ["inbox", inboxOpen],
-    ["projects", projectsOpen],
     ["calendar", calendarOpen],
     ["graph", graphOpen],
     ["quizzes", quizzesOpen],
@@ -1194,18 +1186,13 @@ export function Shell({
               table={table}
               file={file}
               tasksOpen={tasksOpen}
+              taskPlace={taskPlace}
               onTasks={() => {
                 openTasks();
                 dismiss();
               }}
-              inboxOpen={inboxOpen}
-              onInbox={() => {
-                openInbox?.();
-                dismiss();
-              }}
-              projectsOpen={projectsOpen}
-              onProjects={() => {
-                openProjects();
+              onTaskPlace={(place) => {
+                openTasks(place);
                 dismiss();
               }}
               calendarOpen={calendarOpen}
