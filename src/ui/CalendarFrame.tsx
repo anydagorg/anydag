@@ -502,9 +502,16 @@ export function PlanSheet(props: PlanProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const waiting = props.side.noDay.filter((t) => props.inScope(t.name)).length;
-  const shut = () => {
-    setOpen(false);
+  /* The page behind a dialog is inert while it is open, so the focus goes back once it is gone. */
+  const back = useRef(false);
+  useEffect(() => {
+    if (open || !back.current) return;
+    back.current = false;
     button.current?.focus();
+  }, [open]);
+  const shut = () => {
+    back.current = true;
+    setOpen(false);
   };
   const go: PlanProps["onGo"] = (next) => {
     setOpen(false);
@@ -671,7 +678,7 @@ export function CalendarDisplay({
           <p className="dag-calendar__show-head dag-voice-label">Project</p>
           <select
             className="dag-select dag-tasks__project"
-            aria-label="The calendar of"
+            aria-label="Show the calendar of"
             value={scopeValue}
             data-dag-calendar-project=""
             onChange={(e) => {
@@ -697,7 +704,7 @@ export function CalendarDisplay({
             names={tagged}
             filter={tagFilter}
             onFilter={onTagFilter}
-            label="The calendar tagged"
+            label="Show the calendar tagged"
             hook={{ "data-dag-calendar-tag": "" }}
           />
         </>
