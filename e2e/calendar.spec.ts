@@ -492,7 +492,7 @@ test("the header's New event asks for an all-day event on the day in view, from 
   await card.locator("[data-dag-calendar-new-title]").fill("Kickoff");
   await card.locator("[data-dag-calendar-new-title]").press("Enter");
   await expect(card).toHaveCount(0);
-  await expect.poll(() => read("Kickoff")).toMatch(/^---\nkind: event\nstart: 2031-03-15\nid: [0-9a-z]{10}\n---\n$/);
+  await expect.poll(() => read("Kickoff")).toMatch(joined("kind: event\\nstart: 2031-03-15\\n"));
 });
 
 test("an event made with a title shows it on its page, and editing starts from it", async ({ page }) => {
