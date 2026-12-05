@@ -56,7 +56,8 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `table_list` · `table_read` · `table_create` · `table_write` · `table_rename` · `table_duplicate` · `table_delete` · `table_title` · `table_check` | tables, the same way, and `table_check` for the `ET_`/`WT_` codes (with `text`, a draft's) |
 | `table_get` · `table_edit` | a table as data — every tab, column and row with its id, and each cell as written and as read — and edits to its cells, rows, columns and tabs by those ids, which never lose a person's edit to another row |
 | `task_list` · `task_create` · `task_set` · `task_log` | tasks — notes with `kind: task`, a `number` (`#31`), a `state` (one of seven) and maybe a `priority:`, a `due:`, a `start:` and a `who:`; the list narrows to a `number`, a `project`, a `state` or a `tag`; `task_log` adds a line to the task's log |
-| `event_list` · `event_create` · `event_set` | events — notes that say `kind: event`, with a `start:`, maybe an `end:` and a `where:` (an address, or a link); an event across days is one event; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag` |
+| `task_parent` · `task_blocked_by` | a sub-task's `parent:` and the task a task waits on (`blocked-by:`), each the other task's number or `"none"`; a loop through any chain is refused in words, and `task_list` says each task's `subtasks` count and whether it is `blocked` |
+| `event_list` · `event_create` · `event_set` | events — notes that say `kind: event`, with a `start:`, maybe an `end:` and a `where:` (an address, or a link); an event across days is one event; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag`. An event that repeats is one file (`repeat`, `until`); **`event_set` on one needs `scope`**: `"this"` with the occurrence's `date` changes that day alone, `"all"` the series |
 | `project_list` · `project_create` · `project_set` | projects — a folder whose note has a `project:` |
 | `tag_list` · `tag_apply` · `tag_rename` · `tag_delete` · `tag_color` | tags — a frontmatter `tags:` on any document — with each one's colour and how many documents carry it (with `tag`, which ones); adding and taking them off one document (a tag the vault has never seen is created); renaming or merging one everywhere (**ask first before a merge**); deleting one everywhere, **only when asked**, with `confirm`; and a tag's colour, one of the ten hues. `note_create`, `task_create` and `event_create` take `tags` too |
 | `search` · `refs` · `resolve` | the page's search over every board, note, quiz and table — with a `tag`, only what carries it; references and backlinks; what a `dag:<id>` names |
@@ -480,7 +481,9 @@ not now), `todo` (next), `in-progress`, `in-review` (the work is back and waits 
 from one to the other. To change one without touching the text, `POST /__board/task {name, kind?,
 state?, priority?, due?, start?, who?}` (`null` takes a line out; `kind: null` makes it a plain note
 again and leaves every other line in the file, so `kind: "task"` brings it back as it was) or the
-`task_set` tool. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
+`task_set` tool. **A sub-task is a task with `parent: 31`**, and `blocked-by: 29` says a task waits on
+task 29 — both by number, set with `task_parent` and `task_blocked_by`; a parent's count and
+whether a task is blocked are worked out, never written. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
 unless you name a folder. **A task keeps a log**, the last section of its file: `## Log`, then one
 line for each entry, `- 2026-12-02 10:05  Todo to In progress` (a date and time in the vault's time
 zone, two spaces, the words). The app writes the lines for a change of state, project or `who`; to say
@@ -526,6 +529,13 @@ is an hour, and `event_create` writes that hour as its `end:`. `kind: task` make
 instead, whose `start:` is its start date. `POST /__board/event {name, start?, end?, where?}` or the
 `event_set` tool changes it without touching the text; a `start` given to a plain note writes
 `kind: event` too, and `start: null` (`"none"` to the tool) takes it out with the times.
+**An event that repeats is one file, the series**: `repeat:` is `daily`, `weekdays`, `weekly`,
+`every 2 weeks` (any number of weeks), `monthly` or `yearly`; `until:` is the last day it can fall on,
+included; `skip: [2026-12-25]` the days it does not happen. Its first occurrence is its `start:`,
+each keeps that wall-clock time in their zone, `monthly` on the 31st falls on a shorter month's last
+day, and `yearly` on 29 February on 28 February. Never write a file per occurrence. To move one
+day alone, `event_set` with `scope: "this"` and that `date`: it becomes a file of its own and the
+series skips the date; `scope: "all"` changes the series.
 The Calendar page (`?calendar=1`) draws tasks, events and notes together — a note on the day it was
 made, which is the store's record (`created` in `/__board/list`), never a line in the file.
 

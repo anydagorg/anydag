@@ -65,8 +65,10 @@ none of them.
 | `id` | the document id ([`vault.md`](vault.md), *Document ids*) |
 | `kind` | what the note is: `task` or `event` (below); `project` is reserved |
 | `number` `state` `due` `start` `priority` `who` | a **task** (below), when `kind` is `task` |
+| `parent` `blocked-by` | a task's **sub-task and blocker** lines (below), when `kind` is `task` |
 | `project` `hue` | a **project** (below) |
 | `start` `end` `where` | an **event** (below), unless the note is a task |
+| `repeat` `until` `skip` | a **series**: an event that repeats (below) |
 | `tags` | the **tags** (below) |
 
 A `status:` line is not one of them. It is the author's, like any key the table does not name.
@@ -137,6 +139,37 @@ entry, oldest first.
 
 Cases: `task-log`, `task-log-not-last`, `task-log-in-fence`, `log-not-a-task`.
 
+#### Sub-tasks and blockers
+
+A task may name two other tasks (#718). **Both name the other task by its number**, never by its
+name or id, because a number never changes and a name does on every move and rename.
+
+| Field | Key | Values | When missing or wrong |
+|---|---|---|---|
+| `parent` | `parent` | a task number, read as `number` is (`31`, `"31"`, `"#31"`) | absent |
+| `blockedBy` | `blocked-by` | the same | absent |
+
+- **`parent: 31`** makes the note a **sub-task** of task 31. A sub-task is a task in every respect,
+  with its own number, state and dates. Check items in the body stay for steps too small to track.
+- **`blocked-by: 29`** says the task waits on task 29: it must finish first.
+- A number resolves to a task as a `#31` in text does ([`references.md`](references.md)): the task
+  whose `number` it is, and of two that carry it, the shortest name, then the lesser.
+- On a note that is not a task neither line is read. A value that names no number is no relation,
+  and its line is left as it is.
+
+What the lines mean together is **worked out by a reader and never written**:
+
+- **A parent's count** (*2 of 3*) is how many of its sub-tasks are `done`, of how many count. **A
+  `cancelled` sub-task counts in neither.** A parent whose sub-tasks are all cancelled has no count.
+- **A task is blocked** while the task its `blocked-by` names is in the vault and not finished. Once
+  that task is `done` or `cancelled`, or is trashed, the task is not blocked, and nothing is written
+  to its file.
+- **A sub-task whose parent is gone** — trashed, or never in the vault — is still a task. Its
+  `parent:` line stays until a writer changes it, and an app says that the parent is gone.
+- A line naming the task's own number is read as written and means nothing to either rule.
+
+Cases: `task-relations`, `task-relations-invalid`, `relations-not-a-task`.
+
 #### Project
 
 A note is a project when `project` is one of `active` `paused` `done` (trimmed, any case). Its `hue` is
@@ -170,6 +203,66 @@ space in it. No other scheme is a link, so a file cannot make an app follow `jav
 Cases: `event-all-day`, `event-timed`, `event-mismatched-end`, `event-kind`, `event-kind-no-start`,
 `event-across-days`, `event-where-link`, `event-where-blank`, `task-wins-over-event`,
 `status-start-is-event`, `kind-reserved`.
+
+#### An event that repeats
+
+An event is a **series** when its `repeat` is one of these words (v0.2, #736):
+
+| `repeat` | Falls on |
+|---|---|
+| `daily` | every day |
+| `weekdays` | every Monday to Friday |
+| `weekly` | every week, on the start's weekday |
+| `every N weeks` | every `N` weeks, `N` a whole number from 1 to 5218 (`every 1 week` is `weekly`) |
+| `monthly` | every month, on the start's day of the month |
+| `yearly` | every year, on the start's day and month |
+
+The value is trimmed and lower-cased, and each run of white space is one space, before it is
+compared; `week` means `weeks`. It is reported as the table writes it: `every 3 weeks`, and `weekly`
+for one. Any other value is no series: the event happens once, and the line is the author's. There
+is no rule for *the third Thursday*, and no `rrule:`.
+
+`until` is the last day a series can fall on, **included**: a calendar date, as for a task.
+`skip` is the days it does not happen: a YAML list of dates, or one date. Each entry that is not a
+date is dropped, and the rest are reported earliest first, each once; a list with none is no skip.
+Both are read only on a series. On an event that does not repeat they are the author's lines.
+
+**One file is the series.** Its occurrences are worked out for the days somebody asks about and
+are never written anywhere. They are, in order:
+
+- **The start is the first occurrence**, whatever the rule; nothing falls before it.
+- Each later one is a **step from the start**, never from the one before: `daily` and
+  `every N weeks` add a fixed number of days, `weekdays` takes each Monday to Friday after the start,
+  `monthly` takes the start's day of each later month and `yearly` the start's day and month of each
+  later year.
+- **A day the month lacks** falls on the month's last day: a series that starts on 31 January falls
+  on 28 (or 29) February, 31 March and 30 April. **29 February** falls on 28 February in a year that
+  has none.
+- An occurrence's **date** is the day its step lands on. A date after `until`, or in `skip`, is no
+  occurrence.
+- An occurrence of an all-day event is all day on its date, and ends as many days after it as the
+  series' `end` is after its `start`.
+- **An occurrence of a timed event keeps the series' wall-clock time in the vault's time zone**: the
+  start's clock reading there, on the occurrence's date, written with the offset that zone keeps that
+  day. A weekly call at nine is at nine the week the clocks change too. A time no clock showed —
+  inside a spring-forward gap — is read as the time the clocks show an hour on; in an overlap, the
+  first of the two. Its end is the series' `end`'s clock reading, as many days after its date as the
+  series' end's day is after its start's. A time written with no offset stays one with none.
+- An occurrence **touches** the days `first` to `last` when its date is on or before `last` and its
+  end's day (its date, with no `end`) is on or after `first`.
+
+An app answers a range without walking every occurrence since the start: the first step that can
+touch it is a matter of arithmetic. A series ten years old asked about next year costs what next
+year holds.
+
+Moving or changing **one** occurrence is the app's question, *this one* or *all*. *All* changes the
+series' file. *This one* makes the occurrence a file of its own — the series' text without its
+`repeat`, `until` and `skip`, at the occurrence's new times — and adds the date to the series'
+`skip`. Those are two writes, and an app that makes the first and cannot make the second takes the
+first back.
+
+Cases: `event-repeats`, `event-repeat-unread`, `event-repeat-unknown`, `event-repeat-word`, and
+the occurrences, `occurrences.json`.
 
 #### Tags
 
@@ -270,6 +363,22 @@ the text, never by this writer.
 Cases: `log-append`, `log-first`, `log-first-no-body`, `log-crlf-bom`, `log-unended`, `log-fold`,
 `log-not-a-task`, `log-empty`.
 
+### A task's parent and blocker
+
+An edit is `{"relations": {"parent"?, "blockedBy"?}}`, each a task number or `null`. A field left
+out stays as it is, and `null` takes its line out. The lines are `parent:` and `blocked-by:`, set by
+*Setting keys* in that order, and a number is written bare (`parent: 31`).
+
+**A writer never closes a loop.** Before it writes `parent: N` on task M, a writer follows `parent`
+from task N, task to task; if the walk reaches M, M would be its own parent and the write is refused.
+The same holds for `blocked-by`, a chain of any length, and for N being M itself. The refusal names
+the chain in words (*#31 cannot be a sub-task of #33: #33 is a sub-task of #32, which is a sub-task
+of #31*). A loop already in the files, written by hand, is read as written and refuses only a write
+that passes through it. A writer that sets either line on a task with no `number:` gives it one in
+the same write ([`vault.md`](vault.md), *Task numbers*), since only a numbered task can be named back.
+
+Cases: `task-parent`, `task-blocked-by`, `task-relations-clear`.
+
 ### An event
 
 An edit is `{"event": {"kind"?, "start"?, "end"?, "where"?}}`. A field left out stays as it is, and
@@ -293,6 +402,16 @@ offset of the vault's time zone at that moment. One made with a date and no end 
 that one day.
 
 Cases: `event-make`, `event-unmake`, `event-where`, `event-move-unkinded`.
+
+### A series
+
+An edit is `{"series": {"repeat"?, "until"?, "skip"?}}`. A field left out stays as it is, and `null`
+takes its line out. The lines are set by *Setting keys*, in the order `repeat`, `until`, `skip`, at
+the end of the block when they are new. `repeat` and `until` are written as they are reported.
+`skip` is written as a flow list of its dates, earliest first and each once —
+`skip: [2026-12-25, 2027-01-01]` — whatever form the line had; an empty list takes the line out.
+Taking all three out makes the series one event again. Cases: `series-make`, `series-skip`,
+`series-unmake`.
 
 ### Tags
 

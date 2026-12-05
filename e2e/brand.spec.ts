@@ -30,14 +30,20 @@ test.beforeEach(({}, info) => {
 });
 test.afterEach(() => fs.rmSync(file, { force: true }));
 
+/* The lockup is the sidebar's, in its head: the rows above the page carry none (#667), and the suite
+   starts with the column away, so it is brought back first. */
+const LOCKUP = ".dag-sidebar__head .dag-lockup";
+
 async function open(page: Page) {
   await page.goto(`/?board=${name}`);
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
+  await page.keyboard.press("Control+Backslash");
+  await expect(page.locator(LOCKUP)).toBeVisible();
 }
 
 test("the name is beside the mark in the top left", async ({ page }) => {
   await open(page);
-  const lockup = page.locator(".dag-toolbar .dag-lockup");
+  const lockup = page.locator(LOCKUP);
   await expect(lockup).toBeVisible();
   await expect(lockup.locator(".dag-lockup__name")).toHaveText("AnyDag");
 
@@ -66,7 +72,7 @@ test("the lockup keeps the asset's two ratios at either size", async ({ page }) 
       };
     }, sel);
 
-  const bar = await read(".dag-toolbar .dag-lockup");
+  const bar = await read(LOCKUP);
   expect(bar.mark).toBe(20);
   expect(bar.font).toBeCloseTo((20 * 44) / 64, 2);
   expect(bar.gap).toBeCloseTo((20 * 22) / 64, 2);

@@ -786,6 +786,83 @@ test("#31 typed into find-and-run is the task carrying it, and Enter opens it", 
   await expect(page.locator("[data-dag-search-task-none]")).toContainText("No task is #999999999");
 });
 
+test("a sub-task and a blocker are picked from a row's menu, the parent counts and the row says Blocked by, and a loop is refused in words", async ({
+  page,
+}) => {
+  /* The server says no to the loop below, and Chromium prints the 400 it answered. */
+  expected = [/status of 400/];
+  /* Its title is this test's own: the picker finds by title across the whole vault. */
+  const title = `Interview customers ${folder}`;
+  const parent = write("parent", title);
+  const first = write("first", "Book the calls");
+  const second = write("second", "Draft the questions");
+  const waiter = write("waiter", "Write up what was heard");
+  const blocker = write("blocker", "Hold the interviews");
+  const [p, a] = [await numbered(page, parent), await numbered(page, first)];
+  await numbered(page, second);
+  await numbered(page, waiter);
+  const x = await numbered(page, blocker);
+  const parentText = read("parent");
+  await tasksPage(page, parent);
+
+  const relate = async (name: string, relation: "parent" | "blocked-by", typed: string) => {
+    await page.locator(`[data-dag-task-row="${name}"]`).click({ button: "right", position: { x: 200, y: 10 } });
+    await page.locator(`[data-dag-task-menu-relation="${relation}"]`).click();
+    const field = page.locator("[data-dag-taskpick-field]");
+    await expect(field).toBeFocused();
+    await field.fill(typed);
+  };
+  const count = page.locator(`[data-dag-task-row="${parent}"] [data-dag-task-subtasks]`);
+
+  /* By number: the row the number finds, clicked. */
+  await relate(first, "parent", `#${p}`);
+  await page.locator(`[data-dag-taskpick="${p}"]`).click();
+  await expect(page.locator("[data-dag-taskpick-dialog]")).toHaveCount(0);
+  await expect.poll(() => read("first")).toContain(`\nparent: ${p}\n`);
+  await expect(count).toHaveText("0 of 1");
+  /* By title: Enter takes the first task found. */
+  await relate(second, "parent", title);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => read("second")).toContain(`\nparent: ${p}\n`);
+  await expect(count).toHaveText("0 of 2");
+
+  /* The count follows the sub-tasks' states — a cancelled one counts in neither — and never writes the parent. */
+  await page.locator(`[data-dag-task-row="${first}"] [data-dag-task-status]`).click();
+  await expect(count).toHaveText("1 of 2");
+  await page.locator(`[data-dag-task-row="${second}"]`).click({ button: "right", position: { x: 200, y: 10 } });
+  await page.locator('[data-dag-task-menu-status="cancelled"]').click();
+  await expect(count).toHaveText("1 of 1");
+  expect(read("parent")).toBe(parentText);
+
+  /* Blocked by, in words, until the blocker is finished — with no write to the blocked file. */
+  await relate(waiter, "blocked-by", `${x}`);
+  await page.locator(`[data-dag-taskpick="${x}"]`).click();
+  const blocked = page.locator(`[data-dag-task-row="${waiter}"] [data-dag-task-blocked]`);
+  await expect(blocked).toHaveText(`Blocked by #${x}`);
+  const waiting = read("waiter");
+  expect(waiting).toContain(`\nblocked-by: ${x}\n`);
+  await page.locator(`[data-dag-task-row="${blocker}"] [data-dag-task-status]`).click();
+  await expect(blocked).toHaveCount(0);
+  expect(read("waiter")).toBe(waiting);
+
+  /* A task cannot be its own parent through a chain: the picker says why, and stays up. */
+  await relate(parent, "parent", `#${a}`);
+  await page.locator(`[data-dag-taskpick="${a}"]`).click();
+  await expect(page.locator("[data-dag-taskpick-problem]")).toHaveText(
+    `#${p} cannot be a sub-task of #${a}: #${a} is a sub-task of #${p}.`,
+  );
+  expect(read("parent")).toBe(parentText);
+  await page.keyboard.press("Escape");
+
+  /* The parent trashed, the sub-task is still a task, and its page says the parent is gone. */
+  expect((await page.request.post("/__board/delete", { data: { name: parent, kind: "note" } })).ok()).toBe(true);
+  await page.goto(`/?note=${second}`);
+  await ready(page);
+  await expect(page.locator('[data-dag-taskbar-parent="gone"]').first()).toHaveText(
+    `Its parent, #${p}, is gone: it was moved to the trash or is not in this vault.`,
+  );
+});
+
 test("the seven states: each one is in the menu with its key, is written to the file, and reads back", async ({ page }) => {
   const name = write("seven", "Cut the release", ["kind: task", "state: inbox"]);
   await tasksPage(page, name);

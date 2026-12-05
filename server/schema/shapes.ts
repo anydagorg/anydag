@@ -32,6 +32,8 @@ export const Task = named(
     due: about("`YYYY-MM-DD`.", z.string().optional()),
     start: about("`YYYY-MM-DD`.", z.string().optional()),
     priority: z.enum(PRIORITIES).optional(),
+    parent: about("The number of the task it is a sub-task of (`parent:`).", z.int().optional()),
+    blockedBy: about("The number of the task it waits on (`blocked-by:`).", z.int().optional()),
     items: about("Its check items: how many are ticked, of how many.", z.object({ done: z.int(), total: z.int() }).optional()),
     body: about("Present when the note has a body under its frontmatter.", z.literal(true).optional()),
     changed: about("The file's modified time, in ms.", z.number().optional()),
@@ -46,8 +48,15 @@ export const Project = named(
 
 export const NoteEvent = named(
   "Event",
-  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event.",
-  z.object({ start: z.string(), end: z.string().optional(), where: z.string().optional() }),
+  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`.",
+  z.object({
+    start: z.string(),
+    end: z.string().optional(),
+    where: z.string().optional(),
+    repeat: z.string().optional(),
+    until: z.string().optional(),
+    skip: z.array(z.string()).optional(),
+  }),
 );
 
 export const Removed = named(

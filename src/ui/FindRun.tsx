@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useDeferredValue, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   File as FileGlyph,
   FileText,
@@ -20,6 +20,7 @@ import type { Found } from "@/search/wire";
 import { BoardBrowser, type BrowserProps } from "./BoardBrowser";
 import { commandsNow, type RunCommand } from "./commands";
 import { Dialog } from "./Dialog";
+import { useFieldList } from "./fieldList";
 import { best, fileHay, folderOf, labelHay, termsOf } from "./findMatch";
 import { ListRow } from "./ListRow";
 import { TaskGlyph } from "./TaskGlyph";
@@ -129,10 +130,9 @@ function FindRun({
   /* The names are matched against this, which React lets lag behind a burst of keys: the field
      itself is never held up by the list under it. */
   const deferred = useDeferredValue(query);
-  const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
+  /* The caret in the field as it opens, and the arrows between the field and the rows: the picker's. */
+  const { field: input, rows: list, onField, onRow } = useFieldList("[data-dag-find-row]");
   const sidebar = useSidebar();
-  useEffect(() => input.current?.focus(), []);
 
   const entries = useMemo(
     () => entriesOf({ boards, notes, quizzes, tables, files }, titles),
@@ -217,35 +217,22 @@ function FindRun({
    */
   const enter = () => run(firstOf(query === deferred ? found : named(query), settled ? passages[0] : undefined, recent[0]));
 
-  const buttons = () => Array.from(list.current?.querySelectorAll<HTMLButtonElement>("[data-dag-find-row]") ?? []);
+  const onFieldKey = onField(() => {
+    enter();
+    return true;
+  });
 
-  const onFieldKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      buttons()[0]?.focus();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      enter();
-    }
-  };
-
-  /** The arrows between rows; up from the first is the field again; a letter goes back to the field. */
+  /** The picker's arrows, and two of a list's own: Home and End, and a letter that goes back to the field. */
   const onListKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const all = buttons();
-    const at = all.indexOf(e.target as HTMLButtonElement);
-    if (at < 0) return;
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const next = at + (e.key === "ArrowDown" ? 1 : -1);
-      if (next < 0) input.current?.focus();
-      else all[Math.min(next, all.length - 1)]?.focus();
-    } else if (e.key === "Home" || e.key === "End") {
+    const all = Array.from(list.current?.querySelectorAll<HTMLElement>("[data-dag-find-row]") ?? []);
+    if (!all.includes(e.target as HTMLElement)) return;
+    if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
       (e.key === "Home" ? all[0] : all[all.length - 1])?.focus();
     } else if ((e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey) || e.key === "Backspace") {
       /* The key lands in the field: the focus moves before the browser types it. */
       input.current?.focus();
-    }
+    } else onRow(e);
   };
 
   /* One Escape, the innermost thing first: what is typed, then the field. */

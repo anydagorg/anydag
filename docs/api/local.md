@@ -68,12 +68,15 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/task/number`](#op-tasknumber) | Mint the vault's next task number |
 | `POST` | [`/__board/project`](#op-project) | Set a project's status or colour |
 | `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, and where it is |
+| `POST` | [`/__board/event/occurrence`](#op-eventoccurrence) | Move or change one occurrence of an event that repeats |
 | `GET` | [`/__board/table`](#op-table) | A table, read |
 | `POST` | [`/__board/table`](#op-edittable) | Edit a table |
 | `POST` | [`/__board/quiz`](#op-editquiz) | Edit a quiz's questions |
 | `GET` | [`/__board/diagnostics`](#op-diagnostics) | What the grammar says about a document |
 | `POST` | [`/__board/diagnostics`](#op-diagnosedraft) | What the grammar says about a draft |
 | `GET` | [`/__board/fences`](#op-fences) | A board's fences |
+| `POST` | [`/__board/task/parent`](#op-taskparent) | Make a task a sub-task of another, or of none |
+| `POST` | [`/__board/task/blocked-by`](#op-taskblockedby) | Say which task a task waits on, or none |
 | `POST` | [`/__board/mkdir`](#op-mkdir) | Make a folder |
 | `POST` | [`/__board/rmdir`](#op-rmdir) | Move a folder to the trash |
 | `POST` | [`/__board/mvdir`](#op-mvdir) | Move or rename a folder |
@@ -675,11 +678,31 @@ Body (`application/json`): [`EventBody`](#schema-eventbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; event: [`Event`](#schema-event), or `null` } | The event as it is now; `null` when the note is no event. |
-| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start. |
+| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
-| 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 409 | [`ConflictOrRefusal`](#schema-conflictorrefusal) | The note changed since `base`, or kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-eventoccurrence"></a>
+
+### `POST /__board/event/occurrence`
+
+**Move or change one occurrence of an event that repeats.** The answer *this one*: a new note for that day, and the day added to the series' `skip`. *All* is `/__board/event` on the series' note.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `eventOccurrence`.
+
+Body (`application/json`): [`OccurrenceBody`](#schema-occurrencebody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; event: [`Event`](#schema-event); copy: string; id: string, or `null`; occurrence: [`Event`](#schema-event) } | The series as it is now, and the note the occurrence became. |
+| 400 | [`Refusal`](#schema-refusal) | A date or a time that does not read; a note that is no event or does not repeat; no occurrence on that date; an end in the other form, or before the start. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`ConflictOrRefusal`](#schema-conflictorrefusal) | The series changed since `base`, or while the occurrence was being made; nothing was written. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 <a id="op-table"></a>
@@ -809,6 +832,46 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
 | 404 | [`Refusal`](#schema-refusal) | No such board. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-taskparent"></a>
+
+### `POST /__board/task/parent`
+
+**Make a task a sub-task of another, or of none.** Writes the task's `parent:` line, the other task's number, and nothing else. The parent's count (*2 of 3*) is worked out from its sub-tasks' states and never written.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `taskParent`.
+
+Body (`application/json`): [`TaskParentBody`](#schema-taskparentbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; task: [`Task`](#schema-task) } | The task as it is now. |
+| 400 | [`Refusal`](#schema-refusal) | Not a number; a note that is not a task; no task carrying the number (`{code: "no-task"}`); or a parent that would make the task its own, directly or through a chain — the sentence names the chain (`{code: "cycle"}`). |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-taskblockedby"></a>
+
+### `POST /__board/task/blocked-by`
+
+**Say which task a task waits on, or none.** Writes the task's `blocked-by:` line, the other task's number, and nothing else. The task reads as blocked while that one is listed and not finished; nothing is written when it finishes.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `taskBlockedBy`.
+
+Body (`application/json`): [`TaskBlockedByBody`](#schema-taskblockedbybody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; task: [`Task`](#schema-task) } | The task as it is now. |
+| 400 | [`Refusal`](#schema-refusal) | Not a number; a note that is not a task; no task carrying the number (`{code: "no-task"}`); or a blocker that would make the task its own, directly or through a chain — the sentence names the chain (`{code: "cycle"}`). |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 <a id="op-events"></a>
@@ -2623,6 +2686,8 @@ A note that is a task — its frontmatter says `kind: task` — with what the li
 | `due` | string | no | `YYYY-MM-DD`. |
 | `start` | string | no | `YYYY-MM-DD`. |
 | `priority` | `"urgent"` or `"high"` or `"medium"` or `"low"` | no |  |
+| `parent` | integer | no | The number of the task it is a sub-task of (`parent:`). |
+| `blockedBy` | integer | no | The number of the task it waits on (`blocked-by:`). |
 | `items` | { done, total } | no | Its check items: how many are ticked, of how many. |
 | `items.done` | integer | yes |  |
 | `items.total` | integer | yes |  |
@@ -2652,13 +2717,16 @@ One of the ten hues a tag or a project is drawn in.
 
 ### `Event`
 
-A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event.
+A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `start` | string | yes |  |
 | `end` | string | no |  |
 | `where` | string | no |  |
+| `repeat` | string | no |  |
+| `until` | string | no |  |
+| `skip` | list of string | no |  |
 
 <a id="schema-textkind"></a>
 
@@ -3055,6 +3123,25 @@ When a note that is an event starts and ends, and where it is. A field left out 
 | `start` | string, or `null` | no | A date (`YYYY-MM-DD`, all day) or a time. |
 | `end` | string, or `null` | no | In `start`'s form: a date for an all-day event, a time for a timed one. |
 | `where` | string, or `null` | no | Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none. |
+| `repeat` | string, or `null` | no | How it repeats: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`. `null` makes it one event again, its `until` and `skip` going too. |
+| `until` | string, or `null` | no | The last day a series can fall on (`YYYY-MM-DD`, included). |
+| `skip` | list of string, or `null` | no | The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none. |
+| `base` | string, or `null` | no | The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `""` included — is a 409 with the text that won. |
+
+<a id="schema-occurrencebody"></a>
+
+### `OccurrenceBody`
+
+One occurrence of an event that repeats, moved or changed alone — the answer *this one*. The occurrence on `date` becomes a file of its own, the series' file without its `repeat`, `until` and `skip`, at the times and place given (a field left out is the occurrence's own; an `end` left out keeps its length), and the series is given `date` in its `skip`. Two writes; when the second is refused the first is taken back, and nothing is left written. A time with no offset is read in the vault's time zone.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The series' note's name. |
+| `date` | string | yes | Which occurrence: the day the series puts it on (`YYYY-MM-DD`). |
+| `start` | string | no | Its new start: a date (`YYYY-MM-DD`, all day) or a time. |
+| `end` | string, or `null` | no | Its new end, in `start`'s form; `null` for none. |
+| `where` | string, or `null` | no | Its own place; `null` or blank for none. |
+| `base` | string, or `null` | no | The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `""` included — is a 409 with the text that won. |
 
 <a id="schema-table"></a>
 
@@ -3197,6 +3284,28 @@ A board's fences as the format reads them (`src/board/fences.ts`): each one's in
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `fences` | list of {  } | yes |  |
+
+<a id="schema-taskparentbody"></a>
+
+### `TaskParentBody`
+
+Make a task a sub-task of another, or take it out from under one. The task is given the vault's next number in the same write when it has none.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The task's note's name. |
+| `parent` | integer or string, or `null` | yes | The task it becomes a sub-task of, by its number (`31` or `"#31"`); `null` takes the line out. |
+
+<a id="schema-taskblockedbybody"></a>
+
+### `TaskBlockedByBody`
+
+Say which task a task waits on, or that it waits on none. The task is given the vault's next number in the same write when it has none.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The task's note's name. |
+| `by` | integer or string, or `null` | yes | The task it waits on, by its number (`31` or `"#31"`); `null` takes the line out. |
 
 <a id="schema-mkdirbody"></a>
 
