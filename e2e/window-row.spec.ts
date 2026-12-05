@@ -216,6 +216,7 @@ test("under 720px the tabs fold into the title and a count, and the count lists 
  */
 const PLACES = [
   { what: "Tasks", url: "/?tasks=1", here: "[data-dag-tasks]", display: "[data-dag-tasks-display-button]" },
+  { what: "This week", url: "/?tasks=week", here: '[data-dag-tasks="week"]', display: "[data-dag-tasks-display-button]" },
   {
     what: "the calendar",
     url: "/?calendar=month&date=2031-03-15",
