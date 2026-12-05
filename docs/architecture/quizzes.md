@@ -43,12 +43,12 @@ quiz file, and a question leaves Mistakes after N right answers in a row inside 
 | Where | What it does with one |
 |---|---|
 | the sidebar | **Quizzes** (with the Mistakes count) opens the Quizzes page; **New** → *Quiz* makes `untitled` titled *Untitled* with no questions and names it in the top bar; a quiz's row wears a cap |
-| the Quizzes page, `?quizzes=1` | Mistakes first, then a card per quiz — questions, how many in Mistakes, Practice — and in the page header (#668) a filter, a folder and *Practice the folder* once one is chosen, where they had a bar of their own; and a box that makes a quiz named after what is typed |
+| the Quizzes page, `?quizzes=1` | list rows in the reading column (#680): Mistakes first, the chosen folder's run under it, then each quiz — folder, questions, how many in Mistakes, Practice; in the page header the filter, **Display** (the folder) and **New quiz**, which asks the title in a dialog and writes nothing until there is one |
 | a folder's menu in the sidebar | *Practice the quizzes*, when anything under it is a quiz |
-| a quiz's page, `?quiz=` | a quiz builder, with no Markdown on it and no Source tab. The title is the top bar's. A header: the description, named above its field, *Shuffle the answers* as a switch with one line under it, and *N questions · K unfinished · Show them*. A list of questions, each one line — a grip, its number, its kind, its words, and what it is or what it lacks — and one open at a time. The open card has its kind as a menu on its label (*One right answer*, *Several right answers*, *Answered in words*, *Flashcard* — a Front and a Back), *Edit* / *Preview*, and a ⋯ menu (*Duplicate*, *Delete*). In it, the question is one rich line, then *Add details*, the answers as rows (a grip, a round tick or a box, rich text, and while the quiz shuffles a pin in words: *Keep in place*, *Kept in place*, *Stays last: it names the others*), and the explanation or model answer. Every field is named above it, filled or not, and an empty one is a dashed slot. What a question still lacks is said in words once it is left unfinished (never on a blank one), each with a button that fixes it. *Preview* draws the question as a run asks it, answerable, recording nothing. *Add a question* is a menu of the four kinds, each saying what the learner does (an empty quiz shows them as tiles). *Generate flashcards* asks a model for cards from a topic or a note and writes the ones kept. Practice, Export (the file) |
-| a run, `&run=1` · `?quizzes=1&run=mistakes` · `?quizzes=1&run=folder:<path>` | one question at a time, `1`–`9` to pick and Enter to go on, ← → or Previous and Next to move without answering, the quiz's description beside it; an open question's box, ctrl+Enter to see the model answer and `1`/`2` to say whether it was had; a flashcard's front with no box, Space or Enter to see the back, and the same `1`/`2`; the end says the score, what was skipped and what went into Mistakes |
+| a quiz's page, `?quiz=` | a quiz builder, with no Markdown on it and no Source tab, in the reading column. The title is the page header's, and **Practice** its main action. At the top: the description, named above its field, *Shuffle the answers* as a switch with one line under it, and *N questions · K unfinished · Show them*. A list of questions, each one line — a grip, its number, its kind, its words, and what it is or what it lacks — and one open at a time. The open card has its kind as a menu on its label (*One right answer*, *Several right answers*, *Answered in words*, *Flashcard* — a Front and a Back), *Edit* / *Preview*, and a ⋯ menu (*Duplicate*, *Delete*). In it, the question is one rich line, then *Add details*, the answers as rows (a grip, a round tick or a box, rich text, and while the quiz shuffles a pin in words: *Keep in place*, *Kept in place*, *Stays last: it names the others*), and the explanation or model answer. Every field is named above it, filled or not, and an empty one is a dashed slot. What a question still lacks is said in words once it is left unfinished (never on a blank one), each with a button that fixes it. *Preview* draws the question as a run asks it, answerable, recording nothing. *Add a question* is a menu of the four kinds, each saying what the learner does (an empty quiz says *No questions yet* and shows them as tiles). *Generate flashcards* asks a model for cards from a topic or a note and writes the ones kept. Export (the file) is in the header |
+| a run, `&run=1` · `?quizzes=1&run=mistakes` · `?quizzes=1&run=folder:<path>` | one question at a time in the reading column and nothing else (#680): the header holds the count, **About** (the quiz's description) and the way out, with a quiz's exports in More; `1`–`9` to pick and Enter to go on, ← → or Previous and Next to move without answering; an open question's box, ctrl+Enter to see the model answer and `1`/`2` to say whether it was had; a flashcard's front with no box, Space or Enter to see the back, and the same `1`/`2`; the end says the score, what was skipped and what went into Mistakes |
 | a board, or a note, embedding one | a card: the title, the questions, how many in Mistakes, Practice |
-| `?view=1` | a run that records nothing |
+| `?view=1` | a run that records nothing, with its own head above the question and the quiz's description beside it, since there is no app header |
 | a snapshot | the sheet: every question with its answers marked, a flashcard's back under it |
 | Settings | how many right in a row take a question out of Mistakes, 1 to 10 |
 
@@ -120,7 +120,8 @@ Eighteen things are load-bearing:
   the box, and the verdict. It holds no state. `Runner.tsx` draws it with its round from
   `round.ts`, and the open card's *Preview* (`Preview.tsx`) draws it with a throwaway round of its
   own: shuffled as a run would (`optionOrder`), answerable, recording nothing and writing nothing.
-  The runner's head, its description, Previous and Next and its keys stay in `Runner.tsx`. The
+  The runner's count and description, Previous and Next and its keys stay in `Runner.tsx`, which
+  hands the first two to the page header (`PageHeader`) where there is one. The
   Preview is keyed by what its order is drawn from, so a write by another hand that adds an option
   or a pin starts a new one. Under 720px *Edit* / *Preview* moves into the card's ⋯ menu, whose
   rows hidden at a width are skipped by the arrows (`Menu.tsx`).
@@ -180,14 +181,15 @@ clear Mistakes without anybody knowing anything — and `anydag quiz check`, `ls
 `check:skill`'s ninth set holds the skill's code table to `QUIZ_CODES`.
 
 Names claimed, grepped first: `dag-quiz*`, `dag-quizzes*`, `dag-run*`, `dag-quiz-sheet*`,
-`dag-quiz-page`, `dag-embed--quiz`, `dag-embed__quiz*`, `dag-toolbar__practice`, `data-dag-quiz`
+`dag-quiz-page`, `dag-embed--quiz`, `dag-embed__quiz*`, `data-dag-quiz`
 (a search row), `data-dag-quiz-*`, `data-dag-quizzes*`, `data-dag-run*`, `data-dag-embed-practice`,
 `data-dag-setting-graduate`, `data-dag-sidebar-quizzes*`, `data-dag-sidebar-new-quiz`, the storage
 key `dag:quiz-about`, the events `dag:quiz` and `dag:practice`, and the query keys `quiz`, `quizzes`
 and `run` — and `dag-run__option--block`, `dag-run__option-text--block`,
 `dag-run__answer*`, `dag-run__judge*`, `dag-quiz-sheet__option--block`, `dag-quiz-sheet__open`,
 `dag-quiz__option-text`, `dag-quiz__pin`, `dag-quiz__shuffle`, `dag-quiz__adds`,
-`dag-quizzes__practice-folder`, `dag-quizzes__count`, `data-dag-run-place`, `data-dag-run-open`,
+`dag-quizzes__column`, `dag-quizzes__row`, `data-dag-quizzes-make`, `data-dag-quizzes-dialog`,
+`data-dag-run-source`, `dag-run--page`, `data-dag-run-place`, `data-dag-run-open`,
 `data-dag-run-answer`, `data-dag-run-reveal`, `data-dag-run-judge`, `data-dag-run-model`,
 `data-dag-quiz-open`, `data-dag-quiz-pin`, `data-dag-quiz-shuffle`,
 `data-dag-quiz-sheet-open`, `data-dag-quizzes-practice-folder`, and the menu pick `practise` — and,
@@ -210,7 +212,7 @@ for the builder, `dag-rich-field*` (not `dag-field`, the panel's labels), `dag-b
 flashcards, `data-dag-run-flashcard`, `data-dag-run-flashcard-tag`,
 `dag-run__flashcard-tag` and `data-dag-quiz-sheet-flashcard` — and, for generating them,
 `data-dag-quiz-generate`, `dag-flashcards*` and `data-dag-flashcards*`. "Card" was taken three times over (the
-form's `dag-quiz__card`, the Quizzes page's `dag-quizzes__card`, an embed's card), which is why every
+form's `dag-quiz__card`, the Quizzes page's `data-dag-quizzes-card` on a row, an embed's card), which is why every
 name for a flashcard says `flashcard`.
 Retired with the Source tab: `dag:quiz-mode`, `data-dag-quiz-mode`, `data-dag-quiz-source`,
 `data-dag-quiz-multi`, `dag-quiz__mode`, `dag-quiz__source*`, `dag-quiz__field` and
