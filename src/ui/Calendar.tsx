@@ -49,7 +49,6 @@ import {
   daysBetween,
   daysFrom,
   fieldsOf,
-  itemsOf,
   lanes,
   minutesAt,
   momentAt,
@@ -78,6 +77,8 @@ import {
   type CalView,
   type OutsideItem,
 } from "@/calendar/model";
+import { itemsOfDays } from "@/calendar/bridge";
+import { calendarDays } from "@/calendar/range";
 import { PROBLEM_WORDS, addCalendar, type OutsideCalendar } from "@/calendar/outside";
 import { useOutside } from "@/calendar/useOutside";
 import { menuKey, menuWithin } from "@/calendar/menu";
@@ -450,11 +451,15 @@ export function CalendarView({
   const withOutside = useMemo(() => ({ ...listing, outside: outsideItems }), [listing, outsideItems]);
 
   const shown = useMemo(() => new Set(CAL_KINDS.filter((k) => !hidden.has(k))), [hidden]);
-  /* `zone` is not an argument: `itemsOf` reads it through `src/note/zone.ts`. */
-  const items = useMemo(
-    () => itemsOf(withOutside, shown, first, last, inScope),
-    [withOutside, shown, first, last, inScope, zone],
+  /* What these days hold is the range answer `GET /__board/calendar` gives (#740), worked out here by
+     the same function over the listing this page already holds live — with what it has moved and not
+     heard back about yet — and then drawn as these views have always drawn it (`itemsOfDays`). Every
+     moment is placed in the zone the page shows, which is why `zone` is a dependency. */
+  const answer = useMemo(
+    () => calendarDays(withOutside, first, last, { today, weekStart, zone: currentZone() }),
+    [withOutside, first, last, today, weekStart, zone],
   );
+  const items = useMemo(() => itemsOfDays(answer, shown, first, last, inScope), [answer, shown, first, last, inScope]);
 
   /* What this page has moved, until the list says so too — or, `null`, what the list says. */
   const settle = useCallback(

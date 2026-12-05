@@ -21,8 +21,8 @@
  *   --save    with --release, also write this run to `docs/bench/<VERSION>.json`, the file the next
  *             release is compared with; refuses a row the run could not measure
  *   --sizes   the vault sizes, in files (default 100,1000,10000,50000)
- *   --only    a comma list of groups: vault, page, board, edit, attach, leak, desktop, graph,
- *             graph-page (default all; with --release, the four groups its rows come from)
+ *   --only    a comma list of groups: vault, page, calendar, board, edit, attach, leak, desktop,
+ *             graph, graph-page (default all; with --release, the four groups its rows come from)
  *   --json    also write every measurement, with the machine, to this file — whatever was measured,
  *             when the run stops early too
  *   --app     measure the build in another checkout (its `server/dist/` and `dist/`) rather than
@@ -65,6 +65,10 @@
  *   ended, the app home's size, idle CPU with the change feed open, and a burst
  *   of 200 external writes (CPU, events heard, time to quiet). And that opening wrote nothing: every
  *   file's size and mtime before and after, `.anydag/` included (the vault is generated with its id).
+ * - *calendar.<n>*: what a month holds (#740), `GET /__board/calendar?range=month`, on a vault of n
+ *   files whose tasks have due dates through 2026: the first after the listing, a warm one, a warm
+ *   week, and the slowest `/api/health` beside the first — answered from the listing the server keeps,
+ *   never by reading the files.
  * - *page.<n>*: the built page in Chromium on the same vault: a note in `inbox/` opened to
  *   `data-dag-ready`, the sidebar's rows drawn, the page's JS heap and DOM, idle CPU of the browser,
  *   and the search card's first and next answer.
@@ -178,7 +182,10 @@ const SIZES = opt("--sizes", QUICK ? "100,1000" : "100,1000,10000,50000")
    leaves either out gets it back, so the table always has the same ten rows to show. */
 if (RELEASE && !SIZES.includes(1000)) SIZES.push(1000);
 const ONLY = new Set(
-  (RELEASE ? "vault,page,board,desktop" : opt("--only", "vault,page,board,edit,attach,leak,desktop,graph,graph-page")).split(","),
+  (RELEASE
+    ? "vault,page,board,desktop"
+    : opt("--only", "vault,page,calendar,board,edit,attach,leak,desktop,graph,graph-page")
+  ).split(","),
 );
 const BOARD_ITEMS = QUICK ? [10, 100] : [10, 100, 500, 2000];
 if (RELEASE && !BOARD_ITEMS.includes(500)) BOARD_ITEMS.push(500);
@@ -1167,6 +1174,94 @@ async function vaultGroup(n, b) {
     record(`${p}.search.after-restart.health`, s6.health, "ms", `the slowest /api/health of ${s6.asked} asked while it ran`);
   } finally {
     await again.stop();
+  }
+}
+
+/** The ISO week label of a `YYYY-MM-DD` day: the year and week of the Thursday of its Monday week. */
+function isoWeekOfDay(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const at = Date.UTC(y, m - 1, d);
+  const thursday = new Date(at + (3 - ((new Date(at).getUTCDay() + 6) % 7)) * 86_400_000);
+  const year = thursday.getUTCFullYear();
+  const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86_400_000)) + 1;
+  return `${year}-W${pad(week, 2)}`;
+}
+
+/**
+ * The generated vault made a calendar's (#740): its notes that say `status: todo` and a `due:` — 4% of
+ * them, plain notes since #716 — become tasks (`kind: task`), a third picked for their due date and a
+ * third planned for its week; and beside them, one event for every 50 files (one in ten repeating
+ * weekly) and one project for every 1,000, with three milestones and a target. Every date is in 2026.
+ */
+function calendarize(dir, n) {
+  let tasks = 0;
+  /* The generator names a task `item-<n>.md`, as every note; a board or a table says so in its name. */
+  for (const rel of fs.readdirSync(dir, { recursive: true })) {
+    if (!/(^|\/)item-\d+\.md$/.test(rel)) continue;
+    const file = path.join(dir, rel);
+    const text = fs.readFileSync(file, "utf8");
+    const due = /\nstatus: todo\ndue: (\d{4}-\d{2}-\d{2})\n/.exec(text);
+    if (!due) continue;
+    const week = `week: ${isoWeekOfDay(due[1])}\n`;
+    const plan = [`${week}day: ${due[1]}\n`, week, ""][tasks % 3];
+    fs.writeFileSync(file, text.replace(due[0], `\nkind: task\nstate: todo\ndue: ${due[1]}\n${plan}`));
+    tasks++;
+  }
+  const day = (i) => `2026-${pad(1 + (i % 12), 2)}-${pad(1 + ((i * 7) % 28), 2)}`;
+  const events = Math.floor(n / 50);
+  for (let i = 0; i < events; i++) {
+    const at = day(i);
+    const repeat = i % 10 === 0 ? "repeat: weekly\n" : "";
+    const lines =
+      i % 4 === 0 ? `start: ${at}\n` : `start: ${at}T${pad(8 + (i % 10), 2)}:00Z\nend: ${at}T${pad(9 + (i % 10), 2)}:00Z\n`;
+    fs.mkdirSync(path.join(dir, "events"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "events", `event-${pad(i)}.md`),
+      `---\ntitle: Event ${i}\nkind: event\n${lines}${repeat}---\n`,
+    );
+  }
+  const projects = Math.max(1, Math.floor(n / 1000));
+  for (let i = 0; i < projects; i++) {
+    const marks = [0, 1, 2].map((k) => `  - Step ${k}, ${day(i * 3 + k)}`).join("\n");
+    fs.mkdirSync(path.join(dir, "projects"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "projects", `project-${pad(i)}.md`),
+      `---\ntitle: Project ${i}\nkind: project\nstate: active\ntarget: ${day(i + 5)}\nmilestones:\n${marks}\n---\nThe goal.\n`,
+    );
+  }
+  return { tasks, events, projects };
+}
+
+/**
+ * What a month holds (#740): `GET /__board/calendar` on a vault of `n` files, after its first
+ * listing — the answer is worked out from the listing the server keeps, so a month costs what the
+ * index holds, not a read of every file.
+ */
+async function calendarGroup() {
+  if (ONLY.has("calendar")) for (const n of SIZES) await calendarSize(n);
+}
+
+/** {@link calendarGroup} on a vault of `n` files. */
+async function calendarSize(n) {
+  const dir = path.join(work, `calendar-${n}`);
+  const home = path.join(work, `calendar-home-${n}`);
+  makeVault(dir, n);
+  const made = calendarize(dir, n);
+  console.log(`# calendar.${n}: ${made.tasks} tasks, ${made.events} events, ${made.projects} projects`);
+  const s = await startServer(dir, home, { page: false });
+  const p = `calendar.${n}`;
+  try {
+    const list = await timedReq(s, "/__board/list");
+    record(`${p}.list.cold`, list.ms, "ms", "the first listing, which the answers below are worked out from");
+    const month = await beside(s, "/__board/calendar?range=month&date=2026-06-15&weekStart=1");
+    record(`${p}.month`, month.ms, "ms", "the first month after the listing: six weeks of marks, events and notes");
+    record(`${p}.month.health`, month.health, "ms", `the slowest /api/health of ${month.asked} asked while it ran`);
+    const again = await timedReq(s, "/__board/calendar?range=month&date=2026-07-15&weekStart=1");
+    record(`${p}.month.warm`, again.ms, "ms", `${mb(again.bytes)?.toFixed(2)} MB answer`);
+    const week = await timedReq(s, "/__board/calendar?range=week&date=2026-06-15&weekStart=1");
+    record(`${p}.week.warm`, week.ms, "ms", "a week, with its side and next week");
+  } finally {
+    await s.stop();
   }
 }
 
@@ -2353,6 +2448,7 @@ async function main() {
       if (ONLY.has("edit")) for (const n of SIZES) await editGroup(n, b);
       if (ONLY.has("attach")) await attachGroup();
       if (ONLY.has("vault") || ONLY.has("page")) for (const n of SIZES) await vaultGroup(n, b);
+      await calendarGroup();
       if (ONLY.has("leak")) await leakGroup();
       if (ONLY.has("desktop")) await desktopGroup();
     }

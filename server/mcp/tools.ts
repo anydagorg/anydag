@@ -49,6 +49,7 @@ import { eventText } from "../../src/note/event";
 import { logText } from "../../src/note/log";
 import { repeatOf, untilOf, withSeries } from "../../src/note/repeat";
 import { occurrences } from "../../src/note/series";
+import type { DayHolds, Mark, RangeAnswer, RangeEvent } from "../../src/calendar/range";
 import type { Plan } from "../../src/note/plan";
 import { plusWeeks } from "../../src/note/week";
 import { joinOf, withJoin } from "../../src/note/project";
@@ -1321,20 +1322,7 @@ const taskTools: Tool[] = [
       let asked = week;
       if (week === "next") asked = plusWeeks((await kit.api("GET", "/__board/week", { vault: v })).thisWeek, 1);
       const got = await kit.api("GET", "/__board/week", { vault: v, query: asked && asked !== "this" ? { week: asked } : {} });
-      const tasks = (got.tasks as { name: string; title: string; task: Task; plan: Plan }[]).map(
-        ({ name, title, task, plan }) => ({
-          name,
-          number: task.number ?? null,
-          title,
-          state: task.state,
-          day: task.day ?? null,
-          due: task.due ?? null,
-          carried: plan.carried ?? null,
-          left: plan.left === true,
-          today: plan.today === true,
-          overdue: plan.overdue === true,
-        }),
-      );
+      const tasks = (got.tasks as PlanTaskIn[]).map(planTaskOut);
       return { week: got.week, first: got.first, last: got.last, this_week: got.thisWeek, today: got.today, tasks };
     },
   }),
@@ -1387,6 +1375,132 @@ const relationTools: Tool[] = [
     run: ({ name, by, vault: v }, kit) => {
       kit.needWrite("change a task");
       return kit.api("POST", "/__board/task/blocked-by", { vault: v, body: { name, by: otherArg(by, "none") } });
+    },
+  }),
+];
+
+/** A task of a week's plan as a route answers it (`/__board/week`, `/__board/calendar`). */
+interface PlanTaskIn {
+  name: string;
+  title: string;
+  task: Task;
+  plan: Plan;
+}
+
+/** A task of a week's plan as `task_week` and `calendar_range` report it. */
+const planTaskOut = ({ name, title, task, plan }: PlanTaskIn) => ({
+  name,
+  number: task.number ?? null,
+  title,
+  state: task.state,
+  day: task.day ?? null,
+  due: task.due ?? null,
+  carried: plan.carried ?? null,
+  left: plan.left === true,
+  today: plan.today === true,
+  overdue: plan.overdue === true,
+});
+
+/** An event of `/__board/calendar`'s answer as `calendar_range` reports it: where it is from, by name. */
+const rangeEventOut = (e: RangeEvent) => ({
+  name: e.outside ? null : e.name,
+  title: e.title,
+  start: e.event.start,
+  end: e.event.end ?? null,
+  all_day: e.allDay,
+  where: e.event.where ?? null,
+  from: e.outside ? e.outside.calendar : "vault",
+  occurrence: e.occurrence ?? null,
+});
+
+/** A mark of `/__board/calendar`'s answer as `calendar_range` reports it. */
+function markOut(m: Mark) {
+  const base = {
+    kind: m.kind,
+    name: m.kind === "event" && m.item.outside ? null : m.name,
+    title: m.title,
+    first: m.first,
+    last: m.last,
+  };
+  switch (m.kind) {
+    case "deadline":
+      return { ...base, number: m.task.number ?? null, state: m.task.state, due: m.due, overdue: m.overdue };
+    case "start":
+      return { ...base, number: m.task.number ?? null, state: m.task.state };
+    case "milestone":
+      return { ...base, project: m.title, milestone: m.milestone };
+    case "target":
+      return { ...base, project: m.title };
+    case "event":
+      return { ...base, ...rangeEventOut(m.item) };
+    default:
+      return assertNever(m);
+  }
+}
+
+function assertNever(x: never): never {
+  throw new ToolError(`not a mark: ${JSON.stringify(x)}`);
+}
+
+/** `/__board/calendar`'s answer as `calendar_range` reports it: snake case, and no file's inner fields. */
+function rangeOut(got: RangeAnswer) {
+  const day = (d: DayHolds) => ({
+    day: d.day,
+    marks: d.marks.map(markOut),
+    events: d.events.map(rangeEventOut),
+    tasks: d.tasks.map(planTaskOut),
+    notes: d.notes,
+  });
+  return {
+    range: got.range,
+    first: got.first,
+    last: got.last,
+    today: got.today,
+    week_start: got.weekStart,
+    time_zone: got.zone,
+    days: got.days.map(day),
+    ...(got.week
+      ? {
+          week: {
+            week: got.week.week,
+            first: got.week.first,
+            last: got.week.last,
+            no_day: got.week.noDay.map(planTaskOut),
+            planned: got.week.planned,
+            done: got.week.done,
+            waiting_in_todo: got.week.waiting,
+          },
+        }
+      : {}),
+    ...(got.next ? { next_week: { ...got.next, marks: got.next.marks.map(markOut) } } : {}),
+    ...(got.weeks ? { weeks: got.weeks.map((w) => ({ ...w, done: w.done ?? null })) } : {}),
+  };
+}
+
+/* The calendar's answer for a range (#740): its own tool, beside the events'. */
+const rangeTools: Tool[] = [
+  tool({
+    name: "calendar_range",
+    description: withNote(
+      "What a day, a week or a month holds — the calendar's own answer (#740), the same the Calendar page and the week's plan read. `range` is `day`, `week` (the default) or `month`; `date` is a day in it (`YYYY-MM-DD`, or left out for today); `week_start` is the day weeks start on (`0` Sunday to `6` Saturday; left out, the person's *Weeks start on*).\n\n" +
+        "Each day lists, in this order: its `marks` — what is fixed: a task's `deadline` (its `due`, `overdue` once passed and not finished, spanning from the task's start when it has one), a task's `start` with no due date, a project's `milestone` or `target` (with the `project`'s name), and an `event` that lasts all day; a mark across several days is listed on each with its `first` and `last` — then its `events` by the time they start, each saying where it is `from` (`vault`, or another calendar's name; one from another calendar has no `name` and cannot be changed), an occurrence of a series with its `occurrence` date; then the `tasks` picked for it (a finished one stays on its day; one not finished leaves its day once the day has passed, for the week's `no_day`); and `notes`, how many notes were made on it (`count`) and their `list`. A note is never one of the plans.\n\n" +
+        "A day and a week add `week`, the week's side: its tasks with no day yet (`no_day`: no pick, carried in from a week that ended, or a pick already past and not finished), how many of its tasks are `planned` (all but cancelled) and `done`, and how many tasks wait in Todo for a week (`waiting_in_todo`); and `next_week`: how many tasks are planned for it and its marks. A month's days hold only marks, events and notes — never a picked task — and `weeks` says each week's count (`planned`, and `done` for this week and past ones; `when` is `past`, `this` or `coming`). Every day is read in the vault's time zone (`time_zone`); nothing is written.",
+    ),
+    write: false,
+    input: {
+      range: z.enum(["day", "week", "month"]).optional(),
+      date: z.string().optional(),
+      week_start: z.number().int().min(0).max(6).optional(),
+      vault,
+    },
+    run: async ({ range, date, week_start, vault: v }, kit) => {
+      if (date !== undefined && date !== "today" && dueOf(date) === undefined)
+        throw new ToolError(`\`${date}\` is not a date: write it YYYY-MM-DD`);
+      const query: Record<string, string> = {};
+      if (range) query.range = range;
+      if (date) query.date = date;
+      if (week_start !== undefined) query.weekStart = String(week_start);
+      return rangeOut(await kit.api("GET", "/__board/calendar", { vault: v, query }));
     },
   }),
 ];
@@ -2391,6 +2505,7 @@ export const TOOLS: Tool[] = [
   ...taskTools,
   ...relationTools,
   ...eventTools,
+  ...rangeTools,
   ...projectTools,
   ...tagTools,
   ...findTools,
