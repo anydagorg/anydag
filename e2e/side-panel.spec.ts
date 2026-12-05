@@ -215,3 +215,107 @@ test("on a phone the panel is a sheet over the window, and nothing is left under
   await chat(page).locator("[data-dag-assistant-panel-close]").click();
   await expect(frame(page)).toBeHidden();
 });
+
+/*
+ * What gives way when the window narrows (#671, decision 3.4): the page keeps 560px. The rule is
+ * arithmetic, swept at every width in `test/give-way.test.ts`; these check that the shell draws its
+ * answer and that nothing a person opened closes for good.
+ */
+const sidebarDocked = (page: Page) => page.locator('[data-dag-sidebar][data-mode="docked"]');
+
+test("at 1024px the sidebar steps aside for the panel, still shows from its toggle, and comes back when the window widens", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await board(page, true);
+  const kept = await page.evaluate(() => localStorage.getItem("dag:sidebar"));
+  await details(page).click();
+  await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "docked");
+  await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(808);
+
+  /* Two panels on a 1024px window used to leave the canvas 96px. */
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(sidebarDocked(page)).toHaveCount(0);
+  await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "docked");
+  await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(664);
+  await expect.poll(() => widthOf(page, ".dag-viewport")).toBe(664);
+
+  /* Stepped aside is not put away: its toggle shows it over the page, which keeps its width. */
+  const toggle = page.locator("[data-dag-sidebar-toggle]");
+  await expect(toggle).toHaveAttribute("aria-label", "Show the sidebar");
+  await toggle.click();
+  await expect(page.locator('[data-dag-sidebar][data-mode="overlay"]')).toBeVisible();
+  expect(await widthOf(page, ".dag-docs__pages")).toBe(664);
+  await expect(toggle).toHaveAttribute("aria-label", "Hide the sidebar");
+  await toggle.click();
+  await expect(page.locator("[data-dag-sidebar]")).toHaveCount(0);
+
+  /* Closing the panel gives the sidebar its room back, and opening it again steps it aside again. */
+  await details(page).click();
+  await expect(frame(page)).toBeHidden();
+  await expect(sidebarDocked(page)).toBeVisible();
+  await details(page).click();
+  await expect(sidebarDocked(page)).toHaveCount(0);
+
+  /* Wider again, it docks by itself: the person's choice was never written. */
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(sidebarDocked(page)).toBeVisible();
+  await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(808);
+  expect(await page.evaluate(() => localStorage.getItem("dag:sidebar"))).toBe(kept);
+});
+
+test("at 800px the panel is a drawer over the page, closed by Escape or a press on the page, and docks again wider", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 800, height: 800 });
+  await board(page);
+  await details(page).click();
+  await expect(inspector(page)).toBeVisible();
+  await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "drawer");
+  /* The page keeps the whole window; the drawer lies over its right edge. */
+  await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(800);
+  await expect.poll(() => widthOf(page, ".dag-viewport")).toBe(800);
+  const box = (await frame(page).boundingBox())!;
+  expect(Math.round(box.x + box.width)).toBe(800);
+  expect(Math.round(box.width)).toBe(360);
+
+  /* Escape from inside it closes it, and the focus goes back to the button that opens it. */
+  await page.locator("[data-dag-sidepanel-grip]").focus();
+  await page.keyboard.press("Escape");
+  await expect(frame(page)).toBeHidden();
+  await expect(details(page)).toBeFocused();
+
+  /* A press on the page closes it too. */
+  await page.locator('[data-dag-item="a"]').click();
+  await details(page).click();
+  await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "drawer");
+  await page.mouse.click(60, 400);
+  await expect(frame(page)).toBeHidden();
+
+  /* Open when the window widens, it docks beside the page. */
+  await page.locator('[data-dag-item="a"]').click();
+  await details(page).click();
+  await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "drawer");
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(frame(page)).toHaveAttribute("data-dag-sidepanel-at", "docked");
+  await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(840);
+});
+
+test("the panel's edge stops where the page keeps its floor beside the docked sidebar", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await board(page, true);
+  await details(page).click();
+  await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(808);
+  const grip = page.locator("[data-dag-sidepanel-grip]");
+  const g = (await grip.boundingBox())!;
+  await page.mouse.move(g.x + g.width / 2, g.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(g.x - 600, g.y + 200, { steps: 6 });
+  await page.mouse.up();
+  /* 1440 − 272 − 560: the page keeps its floor and the sidebar stays docked. */
+  await expect.poll(() => widthOf(page, "[data-dag-sidepanel]")).toBe(608);
+  await expect(sidebarDocked(page)).toBeVisible();
+  expect(await widthOf(page, ".dag-docs__pages")).toBe(560);
+  await grip.dblclick();
+  await expect.poll(() => widthOf(page, "[data-dag-sidepanel]")).toBe(360);
+});
