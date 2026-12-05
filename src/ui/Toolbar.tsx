@@ -49,6 +49,12 @@ interface HeaderAction {
  * as a second bar inside it.
  */
 export interface PageHeaderParts {
+  /**
+   * What stands where the page's name is, when the page is a place in time rather than a file: the
+   * Calendar's range, with its arrows and Today (#741). `label` is the words it shows, which the
+   * header measures again when they change; the page's name stays the tab's.
+   */
+  where?: { label: string; node: ReactNode };
   /** The page's rows for the `⋯`, above the bar's own. */
   more?: MoreItem[];
   /** The page's views, right after where it is: the switch that says which of its things it shows (the Tasks page's tabs). */
@@ -112,6 +118,7 @@ export function Toolbar({
   kind,
   onBoards,
   onRename,
+  where,
   more = [],
   views,
   others,
@@ -212,7 +219,7 @@ export function Toolbar({
 
   /* The rows are this page's commands too: find and run lists them while this page is in front. */
   usePageCommands(rows, locked);
-  const { bar, fold } = useFold(foldKeys({ crumbs, action, others, views, shown, renaming }));
+  const { bar, fold } = useFold(foldKeys({ crumbs, action, others, views, shown: where?.label ?? shown, renaming }));
   const folders = sidebar && crumbs.length && !fold.noFolders ? crumbs : [];
 
   return (
@@ -220,7 +227,12 @@ export function Toolbar({
       <div className="dag-toolbar__where">
         {folders.length ? <Crumbs folders={folders} onReveal={(folder) => sidebar?.reveal(folder)} /> : null}
 
-        {renaming !== null && write ? (
+        {where ? (
+          /* The page's own place, measured as the title is: the part that gives up the rest. */
+          <div className="dag-toolbar__place" data-dag-part="title">
+            {where.node}
+          </div>
+        ) : renaming !== null && write ? (
           <TitleBox
             key={boardName}
             value={renaming}
@@ -231,19 +243,11 @@ export function Toolbar({
             onCancel={() => setRenaming(null)}
           />
         ) : shown !== null ? (
-          <button
-            type="button"
-            className="dag-toolbar__board"
-            data-dag-open-boards=""
-            /* The name *and* what pressing it does, because the two are not the same sentence and a
-               screen reader gets only this one. */
-            aria-label={`${shown}: search everything`}
-            title={renameable && !frozen ? "Search. Double-click to rename" : "Search"}
-            onClick={onBoards}
-            onDoubleClick={renameable && !frozen ? () => setRenaming(shown) : undefined}
-          >
-            <span className="dag-toolbar__title">{shown}</span>
-          </button>
+          <TitleButton
+            shown={shown}
+            onBoards={onBoards}
+            onRename={renameable && !frozen ? () => setRenaming(shown) : undefined}
+          />
         ) : null}
       </div>
 
@@ -267,6 +271,25 @@ export function Toolbar({
         {sidebar && locked ? <LockButton /> : null}
       </HeaderEnd>
     </header>
+  );
+}
+
+/** The page's name, which opens search, and a double-click renames when the file can be. */
+function TitleButton({ shown, onBoards, onRename }: { shown: string; onBoards(): void; onRename: (() => void) | undefined }) {
+  return (
+    <button
+      type="button"
+      className="dag-toolbar__board"
+      data-dag-open-boards=""
+      /* The name *and* what pressing it does, because the two are not the same sentence and a
+         screen reader gets only this one. */
+      aria-label={`${shown}: search everything`}
+      title={onRename ? "Search. Double-click to rename" : "Search"}
+      onClick={onBoards}
+      onDoubleClick={onRename}
+    >
+      <span className="dag-toolbar__title">{shown}</span>
+    </button>
   );
 }
 
@@ -477,7 +500,7 @@ function readParts(bar: HTMLElement, kept: Kept, now: Fold): HeaderParts {
 
 /** The title's whole width: the button as drawn, plus whatever of the title its ellipsis is hiding. */
 function titleWidth(bar: HTMLElement): number {
-  const box = bar.querySelector<HTMLElement>(".dag-toolbar__board, .dag-toolbar__name");
+  const box = bar.querySelector<HTMLElement>('[data-dag-part="title"], .dag-toolbar__board, .dag-toolbar__name');
   if (!box) return 0;
   const words = box.querySelector<HTMLElement>(".dag-toolbar__title");
   const hidden = words ? Math.max(0, words.scrollWidth - words.clientWidth) : 0;
