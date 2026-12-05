@@ -48,6 +48,8 @@ describe("theme.ui", () => {
     expect(props.get("--dag-ui-motion-fast")).toBe("120ms");
     expect(props.get("--dag-ui-motion-ease")).toBe("cubic-bezier(0.2, 0, 0, 1)");
     expect(props.get("--dag-ui-control-touch")).toBe("44px");
+    expect(props.get("--dag-ui-row-list")).toBe("36px");
+    expect(props.get("--dag-ui-row-sidebar")).toBe("30px");
     expect(props.get("--dag-ui-space-2")).toBe("8px");
     expect(props.get("--dag-ui-elevation-overlay")).toBe("0 4px 16px var(--dag-color-shadow)");
   });
@@ -55,6 +57,15 @@ describe("theme.ui", () => {
   it("draws every elevation in the theme's shadow colour, so dark themes keep their depth", () => {
     for (const theme of THEMES) {
       for (const value of Object.values(theme.ui.elevation)) expect(value).toContain("var(--dag-color-shadow)");
+    }
+  });
+
+  it("has a list row of 36px and a sidebar and menu row of 30px, each a pointer's target (#663)", () => {
+    for (const theme of THEMES) {
+      expect(theme.ui.row).toEqual({ list: 36, sidebar: 30 });
+      /* Neither is under the default control: a row is something a pointer presses. */
+      expect(theme.ui.row.sidebar).toBeGreaterThanOrEqual(theme.ui.control.md);
+      expect(theme.ui.row.list).toBeGreaterThan(theme.ui.row.sidebar);
     }
   });
 

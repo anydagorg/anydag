@@ -378,15 +378,16 @@
   box-shadow: var(--dag-ui-elevation-overlay);
   z-index: var(--dag-ui-layer-popover);
 }
+/* A menu's row is a sidebar row on a raised card (#663): its height and its row voice, 13px. */
 .dag-more__item {
   position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: var(--chrome-row-sidebar);
   padding: 0 8px;
   font: inherit;
-  font-size: var(--chrome-text-sm);
+  font-size: var(--chrome-text-md);
   text-align: left;
   color: var(--dag-color-slate);
   background: transparent;

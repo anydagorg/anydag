@@ -161,6 +161,69 @@ test("the three steps change the chrome, and nothing a board draws", async ({ pa
   expect(await sizeOf(page, ".dag-sidebar__row")).toBeCloseTo(13, 1);
 });
 
+/** How tall a selector's first drawn element is, in px. */
+async function heightOf(page: Page, selector: string): Promise<number> {
+  const locator = page.locator(selector).filter({ visible: true }).first();
+  await expect(locator, `${selector} is not drawn`).toBeVisible();
+  return (await locator.boundingBox())!.height;
+}
+
+/* Where the tree's drawn rows sit, down the list: `Sidebar.tsx` places each by `--sidebar-row`, read
+   in px, so a step the script misread would leave gaps between rows or lay them over each other. */
+const rowSteps = (page: Page): Promise<number[]> =>
+  page.locator(".dag-sidebar__tree [data-dag-sidebar-row]").evaluateAll((rows) => {
+    const tops = rows.slice(0, 4).map((r) => r.getBoundingClientRect().top);
+    return tops.slice(1).map((top, i) => top - tops[i]!);
+  });
+
+test("a row is a size: the sidebar's and a menu's 30px, a list's 36px, each at the step (#663)", async ({ page }) => {
+  await openBoard(page);
+  await openSidebar(page);
+
+  /* The default: `ui.row.sidebar` and `ui.row.list` as they are, at the row voice's 13px. */
+  expect(await heightOf(page, ".dag-sidebar__row")).toBeCloseTo(30, 0);
+  expect(await sizeOf(page, ".dag-sidebar__row")).toBeCloseTo(13, 1);
+  const steps = await rowSteps(page);
+  expect(steps.length, "the tree draws at least two rows").toBeGreaterThan(0);
+  for (const step of steps) expect(step).toBeCloseTo(30, 0);
+  await openMore(page);
+  expect(await heightOf(page, "[data-dag-more-menu] .dag-more__item")).toBeCloseTo(30, 0);
+  expect(await sizeOf(page, "[data-dag-more-menu] .dag-more__item")).toBeCloseTo(13, 1);
+  await page.keyboard.press("Escape");
+
+  /* Large and Small scale the rows with their words, and the tree places its rows at the new size. */
+  for (const [size, scale] of [
+    ["large", 1.15],
+    ["small", 0.9],
+  ] as const) {
+    await choose(page, size);
+    await expect.poll(() => heightOf(page, ".dag-sidebar__row")).toBeCloseTo(30 * scale, 0);
+    await expect
+      .poll(async () => (await rowSteps(page)).every((step) => Math.abs(step - 30 * scale) < 0.5), {
+        message: `the tree places its rows ${30 * scale}px apart at ${size}`,
+      })
+      .toBe(true);
+    await openMore(page);
+    expect(await heightOf(page, "[data-dag-more-menu] .dag-more__item")).toBeCloseTo(30 * scale, 0);
+    await page.keyboard.press("Escape");
+  }
+  await choose(page, "default");
+
+  /* A list row: a task on the Tasks page, its rule inside its height. */
+  const task = path.join(BOARDS, `${name}-task.note.md`);
+  fs.writeFileSync(task, "---\ntitle: Text size task\nstatus: todo\n---\n");
+  try {
+    await page.goto("/?tasks=1");
+    await expect(page.locator(".dag-tasks__row").first()).toBeVisible({ timeout: 20_000 });
+    expect(await heightOf(page, ".dag-tasks__row")).toBeCloseTo(36, 0);
+    await choose(page, "large");
+    await expect.poll(() => heightOf(page, ".dag-tasks__row")).toBeCloseTo(36 * 1.15, 0);
+    await choose(page, "default");
+  } finally {
+    fs.rmSync(task, { force: true });
+  }
+});
+
 test("a note reads at the step, its text and its title", async ({ page }) => {
   await openBoard(page);
   /* A step stored directly, as a person who chose Large yesterday would leave it. */

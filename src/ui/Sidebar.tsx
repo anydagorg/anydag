@@ -124,6 +124,7 @@ import {
 } from "./filter";
 import { VaultSwitcher } from "./Vaults";
 import { drawn, offsetsOf, scrollFor, windowFor, type Window } from "./virtual";
+import { useTextSize } from "./textSize";
 import { statusTone, statusWords } from "@/sync/status";
 import { useSyncStatus } from "@/sync/useSyncStatus";
 import { installUpdate, updateWaiting, useUpdates } from "./updates";
@@ -767,9 +768,11 @@ export function Sidebar({
    * the list, so a row's place does not depend on the ones before it being drawn, and everything
    * below that has to find a row — the arrows, the reveal, a drop's target — asks `lines` and
    * `offsets`, never the page. `row` and `empty` are the CSS's (`--sidebar-row`, `--sidebar-empty`), read
-   * rather than repeated here, so the phone's taller rows are the stylesheet's to say.
+   * rather than repeated here, so the phone's taller rows are the stylesheet's to say. A row grows and
+   * shrinks with the Text size (#663), so they are read again when it changes.
    */
   const [metrics, setMetrics] = useState({ row: 30, empty: 26 });
+  const textSize = useTextSize();
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el) return;
@@ -777,7 +780,7 @@ export function Sidebar({
     const row = Number.parseFloat(css.getPropertyValue("--sidebar-row")) || 30;
     const empty = Number.parseFloat(css.getPropertyValue("--sidebar-empty")) || 26;
     setMetrics((m) => (m.row === row && m.empty === empty ? m : { row, empty }));
-  }, [sheet]);
+  }, [sheet, textSize]);
   const offsets = useMemo(
     () => offsetsOf(lines.map((l) => metrics.row + (l.type === "folder" && l.open && l.empty ? metrics.empty : 0))),
     [lines, metrics],
@@ -1538,7 +1541,9 @@ export function Sidebar({
       {favs.length ? (
         <>
           <div className="dag-sidebar__section">
-            <h2 id="dag-sidebar-favourites">Favourites</h2>
+            <h2 id="dag-sidebar-favourites" className="dag-voice-label">
+              Favourites
+            </h2>
           </div>
           <div className="dag-sidebar__favs" role="list" aria-labelledby="dag-sidebar-favourites">
             {favs.map((e) => {
@@ -1591,7 +1596,7 @@ export function Sidebar({
         {/* What is hidden is said in the heading, so a filtered tree is never read as a vault that
             holds nothing. The filter itself is the button beside the `+`, and it wears the accent
             while anything is held back. */}
-        <h2 id="dag-sidebar-files">
+        <h2 id="dag-sidebar-files" className="dag-voice-label">
           Files
           {hiddenSaid ? (
             <span className="dag-sidebar__filtered" title={hiddenSaid}>
@@ -2368,7 +2373,7 @@ function FilterMenu({
       data-dag-sidebar-filter-menu=""
       style={{ left: pos.x, top: pos.y }}
     >
-      <p className="dag-sidebar__filter-head" id="dag-sidebar-filter-title">
+      <p className="dag-sidebar__filter-head dag-voice-label" id="dag-sidebar-filter-title">
         Show in Files
       </p>
       {SHOWN_KINDS.map((kind) => {
@@ -2392,7 +2397,7 @@ function FilterMenu({
             <span className="dag-sidebar__filter-word" aria-hidden="true">
               {SHOWN_LABEL[kind]}
             </span>
-            <span className="dag-sidebar__filter-count" aria-hidden="true">
+            <span className="dag-sidebar__filter-count dag-voice-fact" aria-hidden="true">
               {counts[kind]}
             </span>
           </button>
