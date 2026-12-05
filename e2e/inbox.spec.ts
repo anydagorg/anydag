@@ -65,7 +65,7 @@ async function idOf(page: Page, name: string): Promise<string> {
 const thisWeek = () => weekHolding(day(0), 1);
 
 async function inboxPage(page: Page, expectRow: string) {
-  await page.goto("/?inbox=1");
+  await page.goto("/?tasks=inbox");
   await expect(page.locator(`[data-dag-task-row="${expectRow}"]`)).toBeVisible({ timeout: 15_000 });
 }
 
@@ -106,13 +106,13 @@ test("Inbox lists the captured tasks and each answer leaves the row with an Undo
   await row.hover();
   await answer("this-week").click();
   await expect.poll(() => read("captured")).toContain(`\nstate: todo\nweek: ${thisWeek()}\n`);
-  expect(writes).toEqual(["/__board/task/plan"]);
+  await expect.poll(() => writes).toEqual(["/__board/task/plan"]);
   /* The count is what is still to decide, though the row keeps its place for its Undo. */
   await expect(page.locator("[data-dag-tasks-count]")).toHaveText("1 to decide");
   /* The row stays where it was with its Undo until the toast goes. */
   await expect(row).toBeVisible();
   await undo();
-  expect(writes).toEqual(["/__board/task/plan", "/__board/task/plan"]);
+  await expect.poll(() => writes).toEqual(["/__board/task/plan", "/__board/task/plan"]);
   expect(read("captured")).not.toContain("\nweek:");
 
   /* Todo: next, and no week — a captured task is not planned, in one write. */
@@ -121,7 +121,7 @@ test("Inbox lists the captured tasks and each answer leaves the row with an Undo
   await answer("todo").click();
   await expect.poll(() => read("captured")).toContain("\nstate: todo\n");
   expect(read("captured")).not.toContain("\nweek:");
-  expect(writes).toEqual(["/__board/task/plan"]);
+  await expect.poll(() => writes).toEqual(["/__board/task/plan"]);
   await undo();
 
   await row.hover();
@@ -197,6 +197,21 @@ test("a task made in a project is in that project's Backlog, and not in Inbox", 
   await expect(page.locator(`[data-dag-task-row="Tasks/${title}"]`)).toHaveCount(0);
 });
 
+test("a second answer on the same row still undoes to Inbox", async ({ page }) => {
+  const captured = write("twice", "Ask about the venue", ["kind: task", "state: inbox"]);
+  await inboxPage(page, captured);
+  const row = page.locator(`[data-dag-task-row="${captured}"]`);
+  await row.hover();
+  await row.locator('[data-dag-task-answer="this-week"]').click();
+  await expect.poll(() => read("twice")).toContain(`\nstate: todo\nweek: ${thisWeek()}\n`);
+  await row.hover();
+  await row.locator('[data-dag-task-answer="backlog"]').click();
+  await expect.poll(() => read("twice")).toContain("\nstate: backlog\n");
+  await page.locator(`[data-dag-task-toast="${captured}"] [data-dag-task-undo]`).click();
+  await expect.poll(() => read("twice")).toContain("\nstate: inbox\n");
+  expect(read("twice")).not.toContain("\nweek:");
+});
+
 test("a state from the S menu that is not an answer keeps the week", async ({ page }) => {
   const week = thisWeek();
   const captured = write("keep", "Call the printer", ["kind: task", "state: inbox", `week: ${week}`]);
@@ -212,7 +227,7 @@ test("a state from the S menu that is not an answer keeps the week", async ({ pa
   await page.keyboard.press("4");
   await expect.poll(() => read("keep")).toContain("\nstate: in-progress\n");
   expect(read("keep")).toContain(`\nweek: ${week}\n`);
-  expect(writes).toEqual(["/__board/task"]);
+  await expect.poll(() => writes).toEqual(["/__board/task"]);
   const toast = page.locator(`[data-dag-task-toast="${captured}"]`);
   await toast.locator("[data-dag-task-undo]").click();
   await expect.poll(() => read("keep")).toContain("\nstate: inbox\n");
@@ -235,7 +250,12 @@ test("at a phone's width the four answers show without a hover, on a second line
   await page.setViewportSize({ width: 390, height: 800 });
   const captured = write("phone", "Ask about the venue", ["kind: task", "state: inbox"]);
   await inboxPage(page, captured);
-  await expect(page.locator("[data-dag-tasks-count]")).toBeVisible();
+  const count = page.locator("[data-dag-tasks-count]");
+  await expect(count).toBeVisible();
+  /* The count and the header's New do not touch at a phone's width. */
+  const at = (await count.boundingBox())!;
+  const make = (await page.locator("[data-dag-tasks-new]").boundingBox())!;
+  expect(at.x + at.width).toBeLessThanOrEqual(make.x - 2);
   const row = page.locator(`[data-dag-task-row="${captured}"]`);
   await expect(row.locator("[data-dag-task-answers]")).toBeVisible();
   await expect(row.locator('[data-dag-task-slot="date"]')).toBeHidden();

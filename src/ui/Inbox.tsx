@@ -134,7 +134,7 @@ export function InboxView({
   const onListKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     const at = (e.target as Element).closest?.("[data-dag-task-row]")?.getAttribute("data-dag-task-row") ?? null;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (key === "w" && at && !locked && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
+    if (key === "w" && at && !locked && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !isTyping(e.target)) {
       const row = byName.get(at);
       if (row) {
         e.preventDefault();

@@ -733,7 +733,7 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   /* The header's line has a phone's width: the count is said by the tabs' numbers there — and Inbox
      has no tabs, so its one count stays. */
   .dag-toolbar .dag-tasks__count { display: none; }
-  .dag-toolbar .dag-tasks__count--inbox { display: inline; }
+  .dag-toolbar .dag-tasks__count--inbox { display: inline; margin-inline-end: var(--dag-ui-space-2); }
 }
 /* The quiet buttons — the header's Display, the Filter card's *Add a filter* — and a field in use as
    a chip (#311): the chip opens the field's values, its × clears it. */

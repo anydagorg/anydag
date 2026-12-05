@@ -41,8 +41,9 @@ const withBacklog = (before: Task, after: Task): boolean =>
   before.state !== after.state && ((after.state === "backlog" && !after.week) || (before.state === "backlog" && !before.week));
 
 /**
- * An Inbox answer sets the state and the week in one write (#725): *Inbox to Todo* is the answer,
- * and *Planned for …* would be a second line for the same click, and again for its Undo.
+ * Any write that moves a task between Inbox and another state while it sets or clears the week
+ * (#725): *Inbox to Todo* is the answer, and *Planned for …* would be a second line for the same
+ * click, and again for its Undo. This covers every such write, not only Inbox's own answers.
  */
 const inboxAnswer = (before: Task, after: Task): boolean =>
   before.state !== after.state && (before.state === "inbox" || after.state === "inbox");

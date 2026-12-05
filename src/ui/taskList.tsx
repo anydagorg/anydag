@@ -228,7 +228,14 @@ export function useTaskWrites(list: BoardTree) {
   const answer = useCallback(
     (row: Row, to: TaskState, week: string | null, said?: string) => {
       const next = changedTask(row.task, { state: to, week }, today());
-      setSettling({ name: row.name, title: row.title, was: row.task, to, planned: true, ...(said ? { said } : {}) });
+      setSettling((had) => ({
+        name: row.name,
+        title: row.title,
+        was: had?.name === row.name ? had.was : row.task,
+        to,
+        planned: true,
+        ...(said ? { said } : {}),
+      }));
       return send(row.name, next, () => planTask(row.name, { state: to, week })).then((got) => {
         if (!got) setSettling((had) => (had?.name === row.name ? null : had));
         return got;

@@ -153,6 +153,8 @@
 /* Inbox sits under Tasks, a child of the five places (T4.0, #725) — the text starts where a place's
    label does, past its icon. */
 .dag-sidebar__act--sub { padding-left: 32px; }
+/* A badge keeps its width: the row's label takes the room, not the count. */
+.dag-sidebar__act > .dag-sidebar__badge { flex: none; }
 .dag-sidebar__act span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The search chord as two keycaps, Space then O: one string in 10px mono read as "space 0". */
 .dag-sidebar__act .dag-sidebar__keys { flex: none; display: inline-flex; gap: 3px; }

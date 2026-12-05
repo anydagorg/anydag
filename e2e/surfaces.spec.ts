@@ -379,7 +379,7 @@ const PAGES: PageSurface[] = [
     /* Inbox (#725): the place of its own, and its empty state — the vault below holds no captured task. */
     name: "inbox",
     open: async (page, theme) => {
-      await go(page, theme, "inbox=1");
+      await go(page, theme, "tasks=inbox");
       await expect(page.locator("[data-dag-inbox-empty]")).toBeVisible({ timeout: 15_000 });
       await withSidebar(page);
       await blur(page);
@@ -411,7 +411,7 @@ const PAGES: PageSurface[] = [
         path.join(vaultPath, INBOX_ROW),
         '---\ntitle: "Ask Sara about the venue"\nkind: task\nstate: inbox\n---\n',
       );
-      await go(page, theme, "inbox=1");
+      await go(page, theme, "tasks=inbox");
       const row = page.locator('[data-dag-task-row="Inbox row"]');
       await expect(row).toBeVisible({ timeout: 15_000 });
       await row.locator("[data-dag-task-open]").focus();
@@ -428,7 +428,7 @@ const PAGES: PageSurface[] = [
         '---\ntitle: "Ask Sara about the venue"\nkind: task\nstate: inbox\n---\n',
       );
       await page.setViewportSize({ width: 390, height: 800 });
-      await go(page, theme, "inbox=1");
+      await go(page, theme, "tasks=inbox");
       const row = page.locator('[data-dag-task-row="Inbox row"]');
       await expect(row).toBeVisible({ timeout: 15_000 });
       await expect(row.locator("[data-dag-task-answers]")).toBeVisible();

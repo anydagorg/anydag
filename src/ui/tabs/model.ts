@@ -26,7 +26,6 @@ export const PAGE_KEYS = [
   "tab",
   "file",
   "tasks",
-  "inbox",
   "project",
   "tag",
   "quizzes",
@@ -106,9 +105,6 @@ export const TASKS_QUERY: Readonly<Record<TasksPlace, string>> = { week: "week",
 /** The place of the Tasks module `query` names, or `null` when it names none. */
 export function tasksPlaceOf(query: URLSearchParams | string): TasksPlace | null {
   const q = typeof query === "string" ? new URLSearchParams(query) : query;
-  /* `?inbox=1` is the address this place had before it joined the module's typed places; links to it
-     still open Inbox. */
-  if (q.get("inbox") === "1") return "inbox";
   const asked = q.get("tasks");
   if (asked === TASKS_QUERY.week) return "week";
   if (asked === TASKS_QUERY.inbox) return "inbox";
