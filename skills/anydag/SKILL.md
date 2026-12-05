@@ -132,6 +132,7 @@ anydag tidy plan                       # straighten it, as `space T` does, and w
 | `anydag sync` | this vault's end-to-end encrypted link to a sync server: `anydag sync status`, `anydag sync now`, `anydag sync devices`; `anydag sync pair <server> <code>` then `anydag sync link --upload`, `--download <remote>` or `--merge <remote>`, which ask for the passphrase with no echo (or `--passphrase-file`) — **the person's to run, never an agent's**, and an upload prints the recovery code once. Only in builds with the `cloud` switch on: an off build answers `anydag sync …` with one line saying so, and lists none of it in `anydag --help` |
 | `anydag snapshot` · `anydag tidy` · `anydag board export` · `anydag note export` | the laid-out page — and a note as a PDF: `anydag note export <name> --format pdf -o notes.pdf`, the page's own print of it, embedded boards and all; `--format zip` is the text with every picture and attachment it names beside it |
 | `anydag vault` | `anydag vault ls`, `open <path>`, `create <parent> <name>`, `close <id>` (`--forget` takes it off the list), and `anydag vault transfer <name> --to <id>` — every other command acts in the vault `--vault <path-or-id>` or `ANYDAG_VAULT` names, else the one opened last; nothing here ever deletes a folder |
+| `anydag tasks convert` | a vault written before `kind:` lines — tasks as `status:`, projects as a folder with a `project: active` note — made the new form: `--dry-run` prints every file and line and writes nothing; a file changed while it ran is skipped and named (exit 3, run it again). It rewrites many files with no undo: **run it only when the person asks**, and show them the dry run first |
 | `anydag settings` | the app's preferences and the vault's, as `key=value` |
 | `anydag telemetry` | whether this install sends anonymous logs and where: `anydag telemetry` says, and `on`, `off` or `ask` change it — **the person's answer, never yours to give**; MCP has no tool for it. Only in builds with the `cloud` switch on, like `anydag sync` |
 | `anydag serve` · `anydag mcp` | serve a vault and the page to a browser; run the MCP server over stdio |
@@ -460,7 +461,8 @@ a paragraph of yours they edited comes back unwrapped. That is by design. A writ
 note is open lands in the editor as it stands, and one that crosses theirs is merged line by line.
 
 **A task is a note whose frontmatter says `kind: task`**, and nothing else marks one — **a
-`status:` line means nothing**. It has a `number:`, the vault's count for it (said and typed `#31`),
+`status:` line means nothing** (a vault that still has them is the person's to bring across, with
+`anydag tasks convert`; do not rewrite them one by one unasked). It has a `number:`, the vault's count for it (said and typed `#31`),
 a `state:`, and may have a `priority:`, a `due:` and a `start:` date, and a `who:`, the agent it is
 handed to. It is listed with the notes, drawn with its state in the sidebar, and gathered on the
 Tasks page (a list, and a board of seven columns); its body is its description, written exactly as

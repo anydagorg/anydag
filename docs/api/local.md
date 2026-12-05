@@ -65,6 +65,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/retitle`](#op-retitle) | Set a document's title |
 | `POST` | [`/__board/task`](#op-task) | Set a task's state, dates, priority or who, or make a note a task |
 | `POST` | [`/__board/task/log`](#op-tasklog) | Add a line to a task's log |
+| `GET` | [`/__board/task/number`](#op-nexttasknumber) | Read the vault's task count, and the number a new task would get |
 | `POST` | [`/__board/task/number`](#op-tasknumber) | Mint the vault's next task number |
 | `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, where it is, how it repeats, and its reminder |
 | `POST` | [`/__board/event/occurrence`](#op-eventoccurrence) | Move or change one occurrence of an event that repeats |
@@ -641,6 +642,23 @@ Body (`application/json`): [`TaskLogBody`](#schema-tasklogbody).
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the line. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-nexttasknumber"></a>
+
+### `GET /__board/task/number`
+
+**Read the vault's task count, and the number a new task would get.** Writes nothing and reserves nothing: another writer may take `next` first. For showing what a conversion of old task files would do (`anydag tasks convert --dry-run`).
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `nextTaskNumber`.
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { last: integer; next: integer } | `last` is what `.anydag/tasks.json` holds, `0` with none; `next` is above it and above every task's number. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
+| 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 <a id="op-tasknumber"></a>

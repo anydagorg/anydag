@@ -113,7 +113,8 @@ Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "
 "skip"?}}` (`skip` a list of dates, or `null`), `{"remind": "…" | null}`, `{"kept": {"from", "uid"} | null}`, `{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title":
 "…"}`, `{"log": {"at", "text"}}` (one entry added to a task's log), `{"turn": {"to", "number"?, "now",
 "zone"?, "weekStart"?}}` or a list of them applied in order (*Turning into another kind*), or `{"adopt":
-{"project"}}` (a sub-task taken by the task made that project).
+{"project"}}` (a sub-task taken by the task made that project), or `{"upgrade": {"number"?, "project"?,
+"projects"?}}` (*Converting the lines written before v0.2*: refused when there is nothing to write).
 
 ### Quiz ([`quiz.md`](../quiz.md))
 

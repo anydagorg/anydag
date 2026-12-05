@@ -493,7 +493,7 @@ test("a task's page: its properties beside the text, what links here, its projec
   await page.locator(`[data-dag-task-open="${b}"]`).click();
   await ready(page);
   await expect(page.locator("[data-dag-taskstep-at]")).toHaveText("2 of 2");
-  const panel = page.locator("aside[data-dag-taskbar]");
+  const panel = page.locator("[data-dag-details]");
   await expect(panel.locator('[data-dag-taskbar-items="1/2"]')).toContainText("1 of 2");
   await expect(panel.locator("[data-dag-taskbar-distance]")).toHaveText("2 days left");
   await expect(panel.locator("[data-dag-linked-from-row]")).toContainText("Plans", { timeout: 15_000 });
@@ -968,8 +968,8 @@ test("#31 in a note opens the task carrying it, and the task's page lists the no
   await link.click();
   await expect(page).toHaveURL(/numbered/);
   await ready(page);
-  await expect(page.locator(`aside[data-dag-taskbar] [data-dag-taskbar-number="${number}"]`)).toHaveText(`#${number}`);
-  await expect(page.locator("aside[data-dag-taskbar] [data-dag-linked-from-row]")).toContainText("Ops log", {
+  await expect(page.locator(`[data-dag-details] [data-dag-taskbar-number="${number}"]`)).toHaveText(`#${number}`);
+  await expect(page.locator("[data-dag-details] [data-dag-linked-from-row]")).toContainText("Ops log", {
     timeout: 15_000,
   });
   /* Following it wrote nothing: the note still says `#31`, not an id. */

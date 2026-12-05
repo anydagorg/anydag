@@ -1,0 +1,174 @@
+/*
+ * ---- Details (#670, decisions 3.0, 2.3 and 5.0 of the design refresh) ------------------
+ *
+ * The one home for a thing's properties: the selected item's, then the file's, in the side panel's
+ * Details half (`dag-sidepanel__details`, `02-tabs.css`), which owns the width and the border.
+ * `src/ui/PropLine.tsx` draws its parts:
+ *
+ * - `dag-details`: the column, scrolled as one, on `paper`.
+ * - `dag-details__section`: a run of properties, the selected thing's or the file's, under
+ *   `dag-details__label` in the label voice, whose 12px above it is the divider. No rule.
+ * - `dag-propline`: **one property, one line**: 32px at the Default text size
+ *   (`--chrome-row-prop`, the theme's `ui.row.prop`), its name quiet on the left (the fact voice)
+ *   and its value on the right. A value that cannot fit wraps and the line grows; it never clips.
+ * - `dag-propline__press`: a value pressed to change it. Quiet words that take the lightest fill
+ *   under the pointer and the one ring on focus, as a sidebar row does. Refused, the words alone.
+ *
+ * No colour of its own: every value is a token, and state is a fill, a weight or words.
+ */
+.dag-details {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--dag-ui-space-4) var(--dag-ui-space-5);
+  background: var(--dag-color-paper);
+  color: var(--dag-color-ink);
+  font-size: var(--chrome-text-md);
+}
+/* The head a phone's sheet is closed from: the panel covers the window there, and its button is under it. */
+.dag-details__head { display: none; }
+.dag-details__section { display: flex; flex-direction: column; }
+.dag-details__label { padding: var(--dag-ui-space-2) 0 var(--dag-ui-space-1); }
+.dag-details__section + .dag-details__section .dag-details__label { margin-top: var(--dag-ui-space-5); }
+
+.dag-propline {
+  display: grid;
+  grid-template-columns: minmax(72px, 38%) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--dag-ui-space-2);
+  min-height: var(--chrome-row-prop);
+}
+.dag-propline__name {
+  align-self: start;
+  display: flex;
+  align-items: center;
+  min-height: var(--chrome-row-prop);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dag-propline__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--dag-ui-space-1) 6px;
+  min-width: 0;
+  min-height: var(--chrome-row-prop);
+  text-align: right;
+}
+.dag-propline__said {
+  grid-column: 1 / -1;
+  padding-bottom: var(--dag-ui-space-1);
+  font-size: var(--chrome-text-sm);
+  line-height: var(--dag-ui-leading-sm);
+  color: var(--dag-color-slate);
+}
+.dag-propline__none { color: var(--dag-color-slate); }
+
+.dag-propline__press {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: var(--dag-ui-control-sm);
+  margin-right: -6px;
+  padding: 0 6px;
+  font: inherit;
+  color: inherit;
+  text-align: right;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--dag-ui-radius-control);
+}
+.dag-propline__press:hover:not(:disabled) { background: var(--dag-color-paper100); }
+.dag-propline__press:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.dag-propline__press:disabled { cursor: default; }
+.dag-propline__chevron { flex: none; color: var(--dag-color-slate); }
+.dag-propline__press:disabled .dag-propline__chevron { display: none; }
+
+/*
+ * A field inside a line — a number, a place, a date — reads as text until it is pressed: no border
+ * and no fill until the pointer offers to change it, then the lightest fill, and the ring on focus.
+ */
+.dag-propline__field {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 160px;
+  min-height: var(--dag-ui-control-sm);
+  margin-right: -6px;
+  padding: 0 6px;
+  font: inherit;
+  color: inherit;
+  color-scheme: inherit;
+  text-align: right;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--dag-ui-radius-control);
+}
+.dag-propline__field:hover:not(:disabled) { background: var(--dag-color-paper100); }
+.dag-propline__field:focus-visible { outline: none; background: var(--dag-color-paper100); box-shadow: var(--focus-ring); }
+.dag-propline__field[aria-invalid="true"] { border-color: var(--dag-color-dangerBorder); }
+.dag-propline__unit { color: var(--dag-color-slate); }
+
+/* What links here, inside its line: each file a link, one under the other, the line growing with them. */
+.dag-propline__links { display: flex; flex-direction: column; align-items: flex-end; width: max-content; max-width: calc(100% + 6px); margin-right: -6px; }
+.dag-propline__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: var(--dag-ui-control-sm);
+  padding: 0 6px;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--dag-ui-radius-control);
+}
+.dag-propline__link > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dag-propline__link:hover { background: var(--dag-color-paper100); }
+.dag-propline__link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+
+/* A button at the foot of a section that is an action, not a value: *Use defaults*, *Open tasks*. */
+.dag-details__acts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--dag-ui-space-1); padding-top: var(--dag-ui-space-1); }
+
+/* The board's item, above the file: the item's own panel keeps its head and controls. */
+.dag-details--board > .dag-inspector { flex: none; }
+.dag-details--board { padding: 0; }
+.dag-details--board > .dag-details__section { padding: 0 var(--dag-ui-space-4); }
+.dag-details--board > .dag-details__section:last-child { padding-bottom: var(--dag-ui-space-5); }
+
+@media (max-width: 720px) {
+  .dag-propline,
+  .dag-propline__name,
+  .dag-propline__value { min-height: var(--dag-ui-control-touch); }
+  .dag-propline__press,
+  .dag-propline__field,
+  .dag-propline__link { min-height: var(--dag-ui-control-md); }
+  .dag-details__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--dag-ui-control-touch);
+    margin: 0 calc(-1 * var(--dag-ui-space-4));
+    padding: 0 var(--dag-ui-space-2) 0 var(--dag-ui-space-4);
+    border-bottom: 1px solid var(--dag-color-outlineSoft);
+  }
+  /* The board's column has no padding of its own (its item panel runs to the edges), so neither does its head. */
+  .dag-details--board > .dag-details__head { margin: 0; }
+}
+
+/*
+ * The item's own strip (`dag-props`, `06-editing.css`) sits on `paper100`, so a field in a line there
+ * takes the card under the pointer instead; and the item's other controls that name a value — a
+ * select, a switch, a check — sit as a property line does, the name quiet on the left.
+ */
+.dag-props .dag-propline__field:hover:not(:disabled),
+.dag-props .dag-propline__field:focus-visible { background: var(--dag-color-card); }
+.dag-inspector .dag-field--row { min-height: var(--chrome-row-prop); }
+.dag-propline__field--wide { max-width: none; }
+/* A task's project, pressed to change it: the chip at its own width, not a share of a line that is sized by it. */
+.dag-propline__press > .dag-project-chip { flex: none; max-width: 160px; }
+.dag-propline__field--time { width: auto; }
+.dag-propline__link > svg { flex: none; color: var(--dag-color-slate); }
+.dag-propline__value .dag-facts__date input { width: auto; }
+.dag-propline__value .dag-tasks__bar-track { width: 96px; }

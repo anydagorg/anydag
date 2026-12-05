@@ -16,6 +16,7 @@ import {
   CAL_KINDS,
   CAL_LABEL,
   LAYOUTS,
+  LAYOUT_LABEL,
   VIEWS,
   addMonths,
   calendarDate,
@@ -26,12 +27,16 @@ import {
   startOfMonth,
   step,
   type CalKind,
+  type CalLayout,
   type CalView,
+  type LayoutRange,
 } from "@/calendar/model";
+import { MARK_WORD, type Picked } from "@/calendar/hours";
 import type { RangeAnswer } from "@/calendar/range";
 import type { OutsideCalendar } from "@/calendar/outside";
 import type { PlanNow } from "@/note/plan";
 import type { Project } from "@/note/project";
+import { finished } from "@/note/task";
 import { withVault } from "@/vault/current";
 
 import { askPage } from "./chrome";
@@ -389,15 +394,6 @@ const shortDay = (day: string): string => `${WEEKDAY.format(calendarDate(day))} 
 const markDays = (first: string, last: string): string =>
   first === last ? shortDay(first) : `${shortDay(first)} to ${shortDay(last)}`;
 
-/** What a mark is, in a word, before its title: what tells a deadline from a milestone without a hue. */
-const MARK_WORD: Readonly<Record<Next["marks"][number]["kind"], string>> = {
-  deadline: "Due",
-  start: "Starts",
-  milestone: "Milestone",
-  target: "Target",
-  event: "",
-};
-
 interface PlanProps {
   side: Side;
   next: Next;
@@ -408,6 +404,8 @@ interface PlanProps {
   onGo(next: { view: CalView; day: string }): void;
   /** *Pull from Todo*: the Tasks module, on This week, where Todo is pulled. */
   onTasks(): void;
+  /** A day's side in Hours (#743): what was picked for the day, above the week's, so the page is only time. */
+  picked?: Picked;
 }
 
 /** A press on a link that a modifier or a middle button means for the browser: a new tab, a new window. */
@@ -419,7 +417,7 @@ const forBrowser = (e: ReactMouseEvent): boolean => e.metaKey || e.ctrlKey || e.
  * what next week already holds — its count of tasks and its marks — which opens next week. The tasks
  * listed are the ones Display's project and tag let through; the counts in the header are the week's.
  */
-function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks }: PlanProps) {
+function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks, picked }: PlanProps) {
   const rows = side.noDay.filter((t) => inScope(t.name));
   const thisWeek = weekWords(side.week, now);
   const open = (name: string) => (e: ReactMouseEvent) => {
@@ -429,6 +427,7 @@ function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks }: PlanProp
   };
   return (
     <>
+      {picked ? <PickedPart picked={picked} now={now} open={open} /> : null}
       <section className="dag-calside__part" data-dag-cal-side-noday={rows.length} aria-labelledby={`${side.week}-noday`}>
         <h2 id={`${side.week}-noday`} className="dag-calside__head dag-voice-label">
           {thisWeek}, no day yet
@@ -438,12 +437,7 @@ function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks }: PlanProp
           <ul className="dag-calside__list">
             {rows.map((t) => (
               <li key={t.name}>
-                <a
-                  className="dag-calside__task"
-                  href={withVault(`?note=${encodeURIComponent(t.name)}`)}
-                  data-dag-cal-side-task={t.name}
-                  onClick={open(t.name)}
-                >
+                <a className="dag-calside__task" href={noteHref(t.name)} data-dag-cal-side-task={t.name} onClick={open(t.name)}>
                   <TaskGlyph state={t.task.state} size={12} />
                   <span className="dag-calside__name">{t.title}</span>
                   <PlanMark task={t.task} now={now} hook="data-dag-cal-side-plan" />
@@ -482,6 +476,77 @@ function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks }: PlanProp
         ))}
       </button>
     </>
+  );
+}
+
+/** How a note's link is pressed: here, unless a modifier or the middle button means the browser's own. */
+type OpenOf = (name: string) => (e: ReactMouseEvent) => void;
+
+const noteHref = (name: string) => withVault(`?note=${encodeURIComponent(name)}`);
+
+/**
+ * A day's side in Hours (#743; C4.0): the tasks picked for the day, a finished one keeping its row and
+ * losing its weight (T5.0), and how many notes were made on it, a press that lists them (C2.3).
+ */
+function PickedPart({ picked, now, open }: { picked: Picked; now: PlanNow; open: OpenOf }) {
+  const [listed, setListed] = useState(false);
+  const id = useId();
+  const title = picked.day === now.today ? "Picked for today" : `Picked for ${dayWords(picked.day, now.today.slice(0, 4))}`;
+  const count = picked.notes.length;
+  return (
+    <section className="dag-calside__part" data-dag-cal-side-day={picked.day} aria-labelledby={id}>
+      <h2 id={id} className="dag-calside__head dag-voice-label">
+        {title}
+        <span className="dag-calside__count">{picked.tasks.length}</span>
+      </h2>
+      {picked.tasks.length ? (
+        <ul className="dag-calside__list">
+          {picked.tasks.map((t) => (
+            <li key={t.name}>
+              <a
+                className="dag-calside__task"
+                href={noteHref(t.name)}
+                data-dag-cal-side-picked={t.name}
+                data-done={finished(t.task.state) ? "" : undefined}
+                onClick={open(t.name)}
+              >
+                <TaskGlyph state={t.task.state} size={12} />
+                <span className="dag-calside__name">{t.title}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="dag-calside__none dag-voice-fact">Nothing picked for it.</p>
+      )}
+      {count ? (
+        <>
+          <button
+            type="button"
+            className="dag-calside__row dag-calside__notes"
+            data-dag-cal-side-notes={count}
+            aria-expanded={listed}
+            onClick={() => setListed((v) => !v)}
+          >
+            <ChevronRight size={14} strokeWidth={2} aria-hidden="true" />
+            <span className="dag-calside__name">
+              {count} {count === 1 ? "note" : "notes"} made
+            </span>
+          </button>
+          {listed ? (
+            <ul className="dag-calside__list">
+              {picked.notes.map((n) => (
+                <li key={n.name}>
+                  <a className="dag-calside__task" href={noteHref(n.name)} data-dag-cal-side-note={n.name} onClick={open(n.name)}>
+                    <span className="dag-calside__name">{n.title}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>
+      ) : null}
+    </section>
   );
 }
 
@@ -606,13 +671,15 @@ const readWords = (c: OutsideCalendar): string =>
   c.read ? `${c.problem ? "Could not read; copy from" : "Read"} ${momentWords(c.read)}` : "Not read yet";
 
 /**
- * What the calendar's Display holds (C4.0): **each range's layout**, said as a fact while a range has
- * one; **what is shown** — the kinds, then each other calendar by its name and when it was last read,
+ * What the calendar's Display holds (C4.0): **each range's layout**, *List* or *Hours*, the week's
+ * and the day's each its own (C3.2); **what is shown** — the kinds, then each other calendar by its name and when it was last read,
  * whose switch hides its events and nothing else; a project; a tag; and *Add a calendar*, which opens
  * Settings where the other calendars are kept. The button was called *Show*; every page's view
  * options are *Display*.
  */
 export function CalendarDisplay({
+  layouts,
+  onLayout,
   hidden,
   onHidden,
   calendars,
@@ -626,6 +693,8 @@ export function CalendarDisplay({
   onTagFilter,
   kindMark,
 }: {
+  layouts: Readonly<Record<LayoutRange, CalLayout>>;
+  onLayout(range: LayoutRange, layout: CalLayout): void;
   hidden: ReadonlySet<CalKind>;
   onHidden(kind: CalKind, hide: boolean): void;
   calendars: readonly OutsideCalendar[];
@@ -647,10 +716,24 @@ export function CalendarDisplay({
     <div className="dag-calendar__display">
       <p className="dag-calendar__show-head dag-voice-label">Layout</p>
       {(["week", "day"] as const).map((v) => (
-        <p key={v} className="dag-calendar__layout" data-dag-calendar-layout={v}>
+        <div key={v} className="dag-calendar__layout" data-dag-calendar-layout={v}>
           <span>A {v}</span>
-          <span className="dag-voice-fact">{LAYOUTS[v].join(" or ")}</span>
-        </p>
+          <div className="dag-calendar__views" role="radiogroup" aria-label={`A ${v}'s layout`}>
+            {LAYOUTS[v].map((l) => (
+              <button
+                key={l}
+                type="button"
+                role="radio"
+                aria-checked={layouts[v] === l}
+                className="dag-tasks__layout-choice"
+                data-dag-calendar-layout-choice={l}
+                onClick={() => onLayout(v, l)}
+              >
+                {LAYOUT_LABEL[l]}
+              </button>
+            ))}
+          </div>
+        </div>
       ))}
       <p className="dag-calendar__show-head dag-voice-label">Shown</p>
       {CAL_KINDS.map((k) => (
