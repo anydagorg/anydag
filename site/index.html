@@ -86,13 +86,28 @@
             tasks and a calendar. It all lives in a folder on your computer, as plain files — and it
             works with the AI subscription you already pay for.
           </p>
-          <div class="hero__actions">
-            <a class="button button--primary" id="cta-primary" href="https://github.com/mouhcineToumi/anydag/releases/latest" data-download>
-              Download the latest release
+          <div class="downloads" role="group" aria-label="Download AnyDag">
+            <a class="button button--primary downloads__phone" href="#download" hidden>
+              Download for your computer
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
             </a>
-            <a class="button button--quiet" href="#screenshots">See it in action</a>
+            <a class="button button--primary" data-system="linux" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag.AppImage">
+              <span><span class="downloads__verb">Download for </span>Linux</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
+            </a>
+            <a class="button button--primary" data-system="windows" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-Setup.exe">
+              <span><span class="downloads__verb">Download for </span>Windows</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
+            </a>
+            <a class="button button--primary" data-system="mac" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-arm64.dmg">
+              <span><span class="downloads__verb">Download for </span>macOS</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
+            </a>
           </div>
+          <p class="downloads-note">
+            <span data-chip>The macOS download is for Apple Silicon.</span>
+            <a href="https://github.com/mouhcineToumi/anydag/releases">All releases</a>
+          </p>
           <p class="hero__note">
             MIT licensed. No account. No cloud. <a href="#why">No plan to charge you later.</a>
           </p>
@@ -368,17 +383,30 @@ claude mcp add anydag -- <b>anydag</b> mcp --vault ~/Notes
             <p class="eyebrow">Take it home</p>
             <h2>Download AnyDag.</h2>
             <p>
-              Free, open source, and yours. Every button goes to the latest release on GitHub, where
-              you can pick the file for your computer.
+              Free, open source, and yours. Each button downloads the file from the latest release on
+              GitHub.
             </p>
           </header>
 
           <div class="download-primary">
-            <a class="button button--primary button--large" id="cta-download" href="https://github.com/mouhcineToumi/anydag/releases/latest" data-download>
-              Download the latest release
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
-            </a>
-            <p id="platform-note">The latest version for Linux, Windows and macOS.</p>
+            <div class="downloads" role="group" aria-label="Download AnyDag">
+              <a class="button button--primary button--large" data-system="linux" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag.AppImage">
+                <span><span class="downloads__verb">Download for </span>Linux</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
+              </a>
+              <a class="button button--primary button--large" data-system="windows" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-Setup.exe">
+                <span><span class="downloads__verb">Download for </span>Windows</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
+              </a>
+              <a class="button button--primary button--large" data-system="mac" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-arm64.dmg">
+                <span><span class="downloads__verb">Download for </span>macOS</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
+              </a>
+            </div>
+            <p class="downloads-note">
+              <span data-chip>The macOS download is for Apple Silicon.</span>
+              <a href="https://github.com/mouhcineToumi/anydag/releases">All releases</a>
+            </p>
           </div>
 
           <div class="platforms">
@@ -387,7 +415,7 @@ claude mcp add anydag -- <b>anydag</b> mcp --vault ~/Notes
               <h3>Linux</h3>
               <p class="platform__file">AppImage · x64</p>
               <p class="platform__hint">Download, then <code>chmod +x</code> and run it.</p>
-              <a href="https://github.com/mouhcineToumi/anydag/releases/latest">Download for Linux <span aria-hidden="true">→</span></a>
+              <a href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag.AppImage">Download for Linux <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="platform" data-platform="windows">
@@ -395,7 +423,7 @@ claude mcp add anydag -- <b>anydag</b> mcp --vault ~/Notes
               <h3>Windows</h3>
               <p class="platform__file">Installer · x64</p>
               <p class="platform__hint">Run the installer. SmartScreen asks once.</p>
-              <a href="https://github.com/mouhcineToumi/anydag/releases/latest">Download for Windows <span aria-hidden="true">→</span></a>
+              <a href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-Setup.exe">Download for Windows <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="platform" data-platform="mac">
@@ -403,7 +431,7 @@ claude mcp add anydag -- <b>anydag</b> mcp --vault ~/Notes
               <h3>macOS</h3>
               <p class="platform__file">Apple Silicon · arm64</p>
               <p class="platform__hint">Drag it to Applications, then right-click → Open.</p>
-              <a href="https://github.com/mouhcineToumi/anydag/releases/latest">Download for Apple Silicon <span aria-hidden="true">→</span></a>
+              <a href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-arm64.dmg">Download for Apple Silicon <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="platform" data-platform="mac">
@@ -411,7 +439,7 @@ claude mcp add anydag -- <b>anydag</b> mcp --vault ~/Notes
               <h3>macOS</h3>
               <p class="platform__file">Intel · x64</p>
               <p class="platform__hint">Drag it to Applications, then right-click → Open.</p>
-              <a href="https://github.com/mouhcineToumi/anydag/releases/latest">Download for Intel <span aria-hidden="true">→</span></a>
+              <a href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-x64.dmg">Download for Intel <span aria-hidden="true">→</span></a>
             </article>
           </div>
 
@@ -421,12 +449,12 @@ claude mcp add anydag -- <b>anydag</b> mcp --vault ~/Notes
               <div class="install__body">
                 <div>
                   <h3>Linux</h3>
-                  <pre><code>chmod +x AnyDag-*.AppImage
-./AnyDag-*.AppImage</code></pre>
+                  <pre><code>chmod +x AnyDag*.AppImage
+./AnyDag*.AppImage</code></pre>
                 </div>
                 <div>
                   <h3>Windows</h3>
-                  <p>Download <code>AnyDag-Setup-&lt;version&gt;.exe</code> and run it. If SmartScreen says <em>Windows protected your PC</em>, choose <strong>More info</strong> → <strong>Run anyway</strong>. It installs for your user only.</p>
+                  <p>Download <code>AnyDag-Setup.exe</code> and run it. If SmartScreen says <em>Windows protected your PC</em>, choose <strong>More info</strong> → <strong>Run anyway</strong>. It installs for your user only.</p>
                 </div>
                 <div>
                   <h3>macOS</h3>
@@ -450,10 +478,28 @@ claude mcp add anydag -- <b>anydag</b> mcp --vault ~/Notes
           <img class="closing__mark closing__mark--dark" src="assets/logo-dark.svg" alt="" width="56" height="56" />
           <h2>A private workspace to learn, grow and create.</h2>
           <p>No account. No cloud. Just a folder, a canvas and the AI you already chose.</p>
-          <a class="button button--primary" href="https://github.com/mouhcineToumi/anydag/releases/latest" data-download>
-            Download AnyDag
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
-          </a>
+          <div class="downloads" role="group" aria-label="Download AnyDag">
+            <a class="button button--primary downloads__phone" href="#download" hidden>
+              Download for your computer
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
+            </a>
+            <a class="button button--primary" data-system="linux" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag.AppImage">
+              <span><span class="downloads__verb">Download for </span>Linux</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
+            </a>
+            <a class="button button--primary" data-system="windows" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-Setup.exe">
+              <span><span class="downloads__verb">Download for </span>Windows</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
+            </a>
+            <a class="button button--primary" data-system="mac" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-arm64.dmg">
+              <span><span class="downloads__verb">Download for </span>macOS</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
+            </a>
+          </div>
+          <p class="downloads-note">
+            <span data-chip>The macOS download is for Apple Silicon.</span>
+            <a href="https://github.com/mouhcineToumi/anydag/releases">All releases</a>
+          </p>
         </div>
       </section>
     </main>
@@ -500,6 +546,7 @@ claude mcp add anydag -- <b>anydag</b> mcp --vault ~/Notes
       </div>
     </dialog>
 
+    <script src="detect.js"></script>
     <script src="main.js"></script>
   </body>
 </html>

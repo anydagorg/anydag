@@ -317,10 +317,11 @@ item over its siblings, a grip over its column) stays local and literal.
 drag chip are on `popover`; every dialog, scrim and sheet on `modal`; the toast stack on `toast`; a
 tooltip and the sidebar's drag ghost on `tooltip`; the dock, zoom cluster and selection bar on
 `chrome`. `check-literals.mjs` counts `z-index` and `box-shadow` literals in `chrome.css` at zero.
-Three spots are written as an offset on purpose: the model picker's popover is portalled to
+Four spots are written as an offset on purpose: the model picker's popover is portalled to
 `<body>` from inside Settings, so it is `modal + 1`; the welcome and file-problem layers cover the
-dock and sit under the floating sidebar, so they are `chrome + 1`. A new overlay reads its layer
-and never types a number.
+dock and sit under the floating sidebar, so they are `chrome + 1`; the library's tray opens from
+the dock and from the welcome, so it is `chrome + 2`. A new overlay reads its layer and never types
+a number.
 
 ### Toast
 
@@ -362,6 +363,26 @@ first; a new popover does the same. Menus are
 `role="menu"` and their rows are moved by the arrow keys. A popover is a `card` surface with an
 `outline` border, `--dag-ui-radius-surface` corners and `--dag-ui-elevation-overlay`.
 
+### The dock's tray
+
+The component library (`src/edit/Library.tsx`, `.dag-library`) is a tray that rises from the
+board's dock (#673). It is not a side panel and not a popover:
+
+- **It floats over the canvas and takes no width from it.** A `card` surface with an `outline`
+  border, `--dag-ui-radius-surface` corners and `--dag-ui-elevation-overlay`, centred on the drawing,
+  never wider than the canvas, with a body that scrolls.
+- **It stands clear of the bars.** Its foot is measured from the higher of the dock and the zoom
+  cluster (`src/ui/bottomBars.ts`), so it covers neither.
+- **It closes when its job is done**: a component placed, Escape, its ×, the dock's button or
+  `space L`. A press on the board does not close it.
+- **It steps aside for a drag that leaves it** (`data-dag-library-aside`), so what lies under it
+  takes the drop.
+- **One Escape, one thing**: the dock's `⋯`, Settings or the shortcut sheet; then the words in the
+  search; then the tray; then what is selected on the board.
+- **Focus**: a tray a person asked for puts the caret in its search, except under a coarse pointer;
+  one remembered from the last visit, or shown by a save, takes nothing. Closing it gives the focus
+  back to what opened it, and a placement gives it to the board.
+
 ### Tooltip
 
 `Tooltip` in `src/ui/Tooltip.tsx` is drawn rather than native, because the native `title` does not
@@ -381,8 +402,8 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
 - **A field's border also turns `accent`** under the ring (`dag-select`, `dag-textfield`,
   `dag-button`), so the box and the ring say the same thing.
 - **A control added to the shell gets the ring without asking**: one `:where()` rule at no
-  specificity gives every button, link and field in the toolbar, sidebar, page bar, dock and zoom
-  bar the ring, so none arrives wearing the browser's own outline. `e2e/focus-ring.spec.ts` tabs
+  specificity gives every button, link and field in the toolbar, sidebar, page bar, dock, zoom bar
+  and the dock's tray the ring, so none arrives wearing the browser's own outline. `e2e/focus-ring.spec.ts` tabs
   through the shell and fails on a stop with no ring.
 - **Shell toggles do not take the focus on a press** (`onMouseDown` is `preventDefault`), so the
   board keeps its keys. This applies to the sidebar toggle, Unlock and the dock. Tab and Enter

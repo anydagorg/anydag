@@ -40,7 +40,7 @@ import { Viewport, type Tool, type ViewKeep, type ViewportHandle } from "@/canva
 import { BoardEdges } from "@/render/BoardEdges";
 import { growable } from "@/edit/build";
 import { Inspector } from "@/edit/Inspector";
-import { Library } from "@/edit/Library";
+import { Library, type TrayEscape } from "@/edit/Library";
 import { GitLanes } from "@/edit/GitLanes";
 import { NodeHandles } from "@/edit/NodeHandles";
 import { topicHandles } from "@/edit/pick";
@@ -2712,13 +2712,25 @@ function BoardApp({
   const closeBrowser = useCallback(() => setBrowsing(false), []);
   const toggleBrowser = useCallback(() => setBrowsing((v) => !v), []);
 
-  /* The library too. Closed until asked for: a board is read more often than it is built. */
+  /* The library too. Closed until asked for: a board is read more often than it is built. A tray a
+     person asks for takes the caret into its search; one remembered from the last visit, or shown by
+     a save, leaves the focus where it was. */
   const [library, setLibrary] = useState(() => readFlag(LIBRARY, false));
+  const libraryAsked = useRef(false);
+  const trayEscape: TrayEscape = useRef(null);
   const showLibrary = useCallback((open: boolean) => {
     setLibrary(open);
     writeFlag(LIBRARY, open);
   }, []);
-  const toggleLibrary = useCallback(() => setLibrary((v) => (writeFlag(LIBRARY, !v), !v)), []);
+  const askLibrary = useCallback(
+    (open: boolean) => {
+      libraryAsked.current = open;
+      showLibrary(open);
+    },
+    [showLibrary],
+  );
+  const closeLibrary = useCallback(() => showLibrary(false), [showLibrary]);
+  const toggleLibrary = useCallback(() => setLibrary((v) => ((libraryAsked.current = !v), writeFlag(LIBRARY, !v), !v)), []);
 
   const [help, setHelp] = useState(false);
   const toggleHelp = useCallback(() => setHelp((v) => !v), []);
@@ -2776,6 +2788,7 @@ function BoardApp({
     locked,
     onLibrary: toggleLibrary,
     onLibraryOpen: () => showLibrary(true),
+    onTrayEscape: () => trayEscape.current?.() ?? false,
     onHelp: toggleHelp,
     onBoards: toggleBrowser,
     onSettings: settings.toggle,
@@ -3594,6 +3607,18 @@ function BoardApp({
             onClose={() => setAsking(false)}
           />
         ) : null}
+        {/* The library is a tray of the dock: over the canvas, above the bars, and no sibling the
+            drawing has to give width to. Just before the dock, so Tab runs from one to the other. */}
+        {library && board && !snapshot && !locked ? (
+          <Library
+            editor={editor}
+            saved={savedComponents}
+            focusSearch={libraryAsked}
+            escapeRef={trayEscape}
+            onClose={closeLibrary}
+            onPlaced={() => (focusBoard(), closeLibrary())}
+          />
+        ) : null}
         {/* The chrome that used to be the toolbar. Siblings of the viewport rather than anything
             wrapping it, which is what keeps `.dag-viewport`'s `flex: 1; min-width: 0` contract —
             and what `SelectionBar` above does too. Both are inside `.dag-body`, so the
@@ -3613,7 +3638,7 @@ function BoardApp({
                     onUndo,
                     onRedo,
                     library,
-                    onLibrary: showLibrary,
+                    onLibrary: askLibrary,
                     onPrompt,
                     onLinks: () => {
                       focusBoard();
@@ -3685,7 +3710,7 @@ function BoardApp({
           <EmptyBoard
             locked={locked}
             onNote={() => editor.add("md", viewport.current?.center())}
-            onLibrary={() => showLibrary(true)}
+            onLibrary={() => askLibrary(true)}
             onPrompt={onPrompt}
           />
         ) : null}
@@ -3726,9 +3751,6 @@ function BoardApp({
             repairOf={(p) => (repairText === null ? null : planRepair(repairText, board, p))}
             onRepair={locked || !editor.enabled ? undefined : editor.repair}
           />
-        ) : null}
-        {library && board && !snapshot && !locked ? (
-          <Library editor={editor} saved={savedComponents} onClose={() => showLibrary(false)} />
         ) : null}
       </div>
 
