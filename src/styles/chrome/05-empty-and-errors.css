@@ -316,7 +316,7 @@
 .dag-note-view--problem { display: flex; }
 
 [data-snapshot="1"] .dag-toolbar,
-[data-snapshot="1"] .dag-pagebar { display: none; }
+[data-snapshot="1"] .dag-pagefoot { display: none; }
 
 /* The canvas says it has the keys only when nothing on it does: with an item selected, its own
    outline is where an arrow or a Delete lands, and a ring round the whole board on the first nudge

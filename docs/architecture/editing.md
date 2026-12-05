@@ -97,7 +97,7 @@ is not also in the document Claude reads. `src/edit/useEditor.ts` turns gestures
 | the item view's hue, and Hidden and Id under Advanced | `hue=` on an `md`, a note or an image, `hidden`, and `#id` plus every `edges` reference to it (through `/put`) |
 | `bold` · `italic` on a node statement | the title drawn at the theme's bold weight, or slanted — and **measured** that way, so the card is laid out at the width it draws at |
 | the item view's Detach · Re-layout | `layout=fixed` and every card's `x=`/`y=` · both of those gone |
-| the page tabs: `+`, double-click, `×` | `pages:` in the frontmatter, and `page=` on whatever moved |
+| the page foot: a word's click · double-click or F2 · *Add page* · its menu's Rename and Remove · Shift+arrow | `pages:` in the frontmatter, and `page=` on whatever moved |
 | a tab dragged past another, or shift+←/→ | `pages:` in the new order — one write, one undo entry, no item touched |
 | the panel's Page select | `page=` on that item |
 | the panel's Convert, on a Mermaid paste | the fence's type and its whole body, rewritten |
@@ -628,7 +628,7 @@ Four things a person could only change by typing, each now a control (`feat(canv
   by hook and label: `data-dag-prop-hue` is the node's, `data-dag-frame-hue` the frame's.
 - **The board's frontmatter** — `flow: {width, gap}` — is *Settings → This board → Layout*,
   which the top bar's `⋯` opens (`src/settings/panes/BoardLayout.tsx`), written through
-  `Editor.setMeta`, one `MetaOp` and one undo entry, as the page tabs write `pages:`. Only what
+  `Editor.setMeta`, one `MetaOp` and one undo entry, as the page foot writes `pages:`. Only what
   differs from `FLOW_DEFAULT` is written and `flow:` leaves the file when both are the default, so a
   board nobody changed stays as short as it was; a number outside `FLOW_RANGE` is not written, stays
   in the box and its row says the range. **There is no theme row**: a theme is the reader's, never

@@ -3,7 +3,7 @@ import { useEffect, useRef, type KeyboardEvent } from "react";
 
 /**
  * The board browser's shape, for a dialog that is a field over a list of buttons — the template
- * picker and the task picker (#718) — written once: the caret in the field as it opens, the arrow
+ * picker, the task picker (#718) and find and run (#676) — written once: the caret in the field as it opens, the arrow
  * keys moving from the field into the list and along it, back up into the field from the first row,
  * and Enter in the field taking a row when the dialog knows which (`take` answers whether it did) or
  * else going to the first. `selector` names the list's buttons.

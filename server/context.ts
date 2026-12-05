@@ -18,6 +18,7 @@ import path from "node:path";
 
 import { cleanFolder } from "../src/note/template";
 import { Parsed } from "./grammar";
+import { Calendars } from "./calendars";
 import type { Home } from "./home";
 import { err } from "./http";
 import { Practice } from "./practice";
@@ -82,6 +83,7 @@ export class Session {
   private defaultId: string | null = null;
   private links: SyncLinks | null = null;
   private logs: Telemetry | null = null;
+  private cals: Calendars | null = null;
   private watches = false;
 
   constructor(
@@ -120,6 +122,17 @@ export class Session {
   /** Logs: the person's answer, what waits to be sent, and where it goes (`server/telemetry.ts`). */
   get telemetry(): Telemetry {
     return (this.logs ??= new Telemetry(this.home, this.version, this.env));
+  }
+
+  /**
+   * The person's other calendars (`server/calendars.ts`): this machine's, in the app's home, the same
+   * for every vault. A test hands its own, which reaches a server of its own.
+   */
+  get calendars(): Calendars {
+    return (this.cals ??= new Calendars(this.home));
+  }
+  set calendars(c: Calendars) {
+    this.cals = c;
   }
 
   /** The vault this request is about. */

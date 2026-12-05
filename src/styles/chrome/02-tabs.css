@@ -1,103 +1,65 @@
-/* ---- the page tabs, along the bottom ---- */
+/* ---- the foot: a document's pages, along the bottom ---- */
 
 /*
- * A sheet-tab strip: a bordered box per page, the active one lifted out of the bar, and the whole
- * row scrolling sideways rather than squeezing when there are more pages than fit. Nothing here is
- * a theme's business — no design system has an opinion about how wide a tab is before it
- * truncates — so the sizes are literals and only the colours come from tokens.
+ * A document's pages as plain words (#672, decision 3.3). The window row's tabs are boxes, and a
+ * second row of boxes read as the same thing (F4); this one is words on the page's ground, told
+ * apart by weight and one rule under the current page — which still works with the colour taken
+ * out. No box, border or fill around a word: nothing here is a theme's business, so only the
+ * colours come from tokens.
  */
-.dag-pagebar {
+.dag-pagefoot {
   flex: none;
-  height: 34px;
+  box-sizing: border-box;
+  height: 32px;
   border-top: 1px solid var(--dag-color-outline);
   background: var(--dag-color-paper);
 }
-.dag-pagebar__scroll {
+.dag-pagefoot__scroll {
   display: flex;
   align-items: stretch;
-  gap: 3px;
+  gap: var(--dag-ui-space-4);
   height: 100%;
-  padding: 4px 8px 0;
+  padding: 0 var(--dag-ui-space-4);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
 }
+.dag-pagefoot__words {
+  display: flex;
+  align-items: stretch;
+  gap: var(--dag-ui-space-4);
+  flex: none;
+}
 
-.dag-tab {
-  font: inherit;
-  font-size: var(--chrome-text-sm);
-  font-weight: var(--dag-ui-weight-strong);
-  /* A minimum so a one-word page is still a target, a maximum so a sentence does not own the bar,
-     and one line either way: the name is truncated with an ellipsis and the whole of it is the
-     tooltip. Wrapping is what made a tab three lines tall inside a box with no edges. */
-  min-width: 88px;
+.dag-pagefoot__word {
+  position: relative;
+  flex: none;
+  min-width: var(--dag-ui-control-sm);
   max-width: 190px;
-  white-space: nowrap;
+  padding: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
   text-align: left;
-  color: var(--dag-color-slate);
-  background: var(--dag-color-paper100);
-  border: 1px solid var(--dag-color-outline);
-  border-bottom: none;
-  border-radius: var(--dag-ui-radius-control) var(--dag-ui-radius-control) 0 0;
-  padding: 0 10px;
-  cursor: pointer;
-}
-/* Lifted to the surface the board is drawn on, with the accent as a cap: the active tab has to be
-   readable as *the* page at a glance, which a background change alone was not. */
-.dag-tab--on {
-  color: var(--dag-color-ink);
-  background: var(--dag-color-card);
-  box-shadow: inset 0 2px 0 var(--dag-color-accent);
-}
-.dag-tab:hover { color: var(--dag-color-ink); }
-.dag-tab:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
-.dag-tab--on:focus-visible { box-shadow: var(--focus-ring-inset), inset 0 2px 0 var(--dag-color-accent); }
-.dag-tab-wrap { position: relative; display: inline-flex; align-items: stretch; flex: none; }
-/* Only on the page you are on, so the strip does not read as a row of dismissals. 30px holds the
-   24px close button and the 4px it keeps from the tab's edge (#209). */
-.dag-tab-wrap .dag-tab--on { padding-right: 30px; }
-/* The tab being carried must not answer `elementFromPoint` — otherwise the drop target is always
-   the thing in your hand. On the *wrap*, not on the `.dag-tab` inside it: the wrap is what the
-   drag translates, so it is the wrap that ends up over the tab being aimed at, and disabling only
-   the button left the span around it answering every hit test. Painted by the gesture; nothing
-   reaches React until the drop. */
-.dag-tab-wrap--dragging { opacity: 0.55; z-index: 1; pointer-events: none; }
-/* Where it would land: a bar down the side of the tab it was let go over. */
-.dag-tab-wrap[data-dag-tab-drop]::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  bottom: 0;
-  width: 2px;
-  background: var(--dag-color-accent);
-}
-.dag-tab-wrap[data-dag-tab-drop="before"]::after { left: -2px; }
-.dag-tab-wrap[data-dag-tab-drop="after"]::after { right: -2px; }
-.dag-tab__close {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
+  font-family: inherit;
   color: var(--dag-color-slate);
   background: transparent;
   border: none;
-  border-radius: var(--dag-ui-radius-control);
   cursor: pointer;
 }
-.dag-tab__close:hover { color: var(--dag-color-danger); }
-.dag-tab__close:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+/* The current page: the heavy weight and a rule under it, the whole height of the foot. */
+.dag-pagefoot__word--on {
+  font-weight: var(--dag-ui-weight-strong);
+  color: var(--dag-color-ink);
+  box-shadow: inset 0 -2px 0 var(--dag-color-ink);
+}
+.dag-pagefoot__word:hover { color: var(--dag-color-ink); }
+.dag-pagefoot__word:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+.dag-pagefoot__word--on:focus-visible { box-shadow: var(--focus-ring-inset), inset 0 -2px 0 var(--dag-color-ink); }
 /* A page with problems: its name truncates, its count does not. */
-.dag-tab--flagged { display: inline-flex; align-items: center; gap: 6px; }
-.dag-tab__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.dag-tab__flag {
+.dag-pagefoot__word--flagged { display: inline-flex; align-items: center; gap: 6px; }
+.dag-pagefoot__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dag-pagefoot__flag {
   flex: none;
   min-width: 16px;
   height: 16px;
@@ -112,39 +74,61 @@
   background: var(--dag-color-warningSoft);
   border: 1px solid var(--dag-color-warning);
 }
-.dag-tab__add {
+/* *Add page* is a word like the pages, not a `+`: it is one of them, and a mark would read as a tab. */
+.dag-pagefoot__add {
   display: inline-flex;
   align-items: center;
   flex: none;
-  min-width: 0;
-  padding: 0 8px;
+  min-width: var(--dag-ui-control-sm);
+  padding: 0;
+  font-family: inherit;
   color: var(--dag-color-slate);
   background: transparent;
-  border-color: transparent;
+  border: none;
+  cursor: pointer;
 }
-.dag-tab__add:hover { color: var(--dag-color-ink); background: var(--dag-color-paper100); }
-.dag-tab__name {
-  font: inherit;
-  font-size: var(--chrome-text-sm);
-  font-weight: var(--dag-ui-weight-strong);
-  width: 12ch;
+.dag-pagefoot__add:hover { color: var(--dag-color-ink); }
+.dag-pagefoot__add:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+/* The name being typed, in the place of its word: a field, because it is being typed in. */
+.dag-pagefoot__name {
   flex: none;
+  align-self: center;
+  width: 12ch;
   min-width: 0;
+  height: var(--dag-ui-control-sm);
+  padding: 0 8px;
+  font-family: inherit;
   color: var(--dag-color-ink);
   background: var(--dag-color-card);
   border: 1px solid var(--dag-color-accent);
-  border-radius: var(--dag-ui-radius-control) var(--dag-ui-radius-control) 0 0;
-  padding: 4px 8px;
+  border-radius: var(--dag-ui-radius-control);
   outline: none;
 }
-/* A finger's strip: the tab and its close are 44px, so the bar is taller on a phone (#209). */
+/* A word being carried must not answer `elementFromPoint`, or the drop target is always the thing
+   in your hand. Painted by the gesture; nothing reaches React until the drop. */
+.dag-pagefoot__word--dragging { opacity: 0.55; z-index: 1; pointer-events: none; }
+/* Where it would land: a bar down the side of the word it was let go over. */
+.dag-pagefoot__word[data-dag-page-drop]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--dag-color-accent);
+}
+.dag-pagefoot__word[data-dag-page-drop="before"]::after { left: -2px; }
+.dag-pagefoot__word[data-dag-page-drop="after"]::after { right: -2px; }
+/* A finger's foot: the words and *Add page* are 44px, so the bar is 44 plus its rule. */
 @media (max-width: 719px) {
-  .dag-pagebar { height: 48px; }
-  /* 48 − the bar's top rule − 3 = the tab's 44. */
-  .dag-pagebar__scroll { padding-top: 3px; }
-  .dag-tab-wrap .dag-tab--on { padding-right: 50px; }
-  .dag-tab__close { right: 2px; width: 44px; height: 44px; }
-  .dag-tab__add { min-width: 44px; }
+  .dag-pagefoot { height: calc(var(--dag-ui-control-touch) + 1px); }
+  .dag-pagefoot__scroll { padding: 0 var(--dag-ui-space-1); }
+  .dag-pagefoot__word {
+    min-width: var(--dag-ui-control-touch);
+    justify-content: center;
+    text-align: center;
+  }
+  .dag-pagefoot__add { min-width: var(--dag-ui-control-touch); align-self: stretch; }
+  .dag-pagefoot__name { height: var(--dag-ui-control-touch); }
 }
 
 /*
@@ -183,7 +167,7 @@
 
 /*
  * The document tabs (#264): the window's open documents, in the window row, as a browser's tabs
- * are. Not the page tabs above, which are a board's pages along the bottom and own `dag-tab*`;
+ * are. Not the page foot below, which is a document's own pages and owns `dag-pagefoot*`;
  * every name here is `dag-doctabs*`, grepped first. Drawn from one tab (#667).
  */
 .dag-doctabs {
@@ -263,7 +247,7 @@
 .dag-doctabs__close:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
 .dag-doctabs__new { align-self: center; flex: none; }
 /* A tab being dragged along the strip, and where it would land: the page strip's marks
-   (`.dag-tab-wrap--dragging`), painted by the gesture and gone at the drop. */
+   (`.dag-pagefoot__word--dragging`), painted by the gesture and gone at the drop. */
 .dag-doctabs__wrap--dragging { opacity: 0.55; z-index: 1; pointer-events: none; }
 .dag-doctabs__wrap[data-dag-doctab-drop]::after {
   content: "";

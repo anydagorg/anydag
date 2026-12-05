@@ -615,13 +615,12 @@ test("a place is put away from its menu, still opens from find and run, and Sett
   await ready(page);
   await expect(page.locator('[data-dag-sidebar-place="tasks"]')).toHaveCount(0);
 
-  /* Find and run still reaches it: the Search control's field names the place, and Enter opens
-     its page. */
+  /* Find and run still reaches it: the field names the place, and Enter opens its page. */
   await page.locator("[data-dag-sidebar-search]").click();
-  const input = page.locator(".dag-panel__input");
+  const input = page.locator("[data-dag-find-input]");
   await expect(input).toBeFocused();
   await input.fill("tasks");
-  const place = page.locator('[data-dag-search-place="tasks"]');
+  const place = page.locator('[data-dag-find-place="tasks"]');
   await expect(place).toBeVisible();
   await input.press("Enter");
   await expect(page).toHaveURL(/tasks=1/);

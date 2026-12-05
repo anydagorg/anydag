@@ -1,5 +1,5 @@
 import { Link as LinkMark, Lock, Pencil, Tags } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { FileKind } from "@/board/useBoard";
 import { chordFor } from "@/edit/bindings";
@@ -7,10 +7,12 @@ import { appLink } from "@/refs/link";
 import { LOCK_KEYS, toggleLock, useLocked } from "@/settings/lock";
 
 import { copyText } from "./clipboard";
+import { useCommands, type RunCommand } from "./commands";
 import { foldHeader, type Fold, type HeaderParts } from "./headerFold";
 import { LockButton } from "./Lock";
 import { PageMore, type MoreItem } from "./PageMore";
 import { useSidebar } from "./Shell";
+import { useTabActive } from "./tabs/keep";
 import { ancestors, leaf } from "./tree";
 
 /* A file just made from the sidebar, whose title comes next — asked where it is drawn, here, once its
@@ -170,6 +172,8 @@ export function Toolbar({
       split: rows.length > 0,
     });
 
+  /* The rows are this page's commands too: find and run lists them while this page is in front. */
+  usePageCommands(rows, locked);
   const { bar, fold } = useFold(foldKeys({ crumbs, action, others, views, shown, renaming }));
   const folders = sidebar && crumbs.length && !fold.noFolders ? crumbs : [];
 
@@ -446,6 +450,27 @@ function titleWidth(bar: HTMLElement): number {
   const words = box.querySelector<HTMLElement>(".dag-toolbar__title");
   const hidden = words ? Math.max(0, words.scrollWidth - words.clientWidth) : 0;
   return box.getBoundingClientRect().width + hidden;
+}
+
+/**
+ * A page's `⋯` rows, published as find and run's commands while the page is in front (#676): the same
+ * callbacks, under the words the row says out of its menu (`phrase`). A greyed row is listed refused,
+ * in words. A row that hangs a card from the `⋯` gets no anchor from the field, and places it itself.
+ */
+function usePageCommands(rows: MoreItem[], locked: boolean): void {
+  const live = useTabActive();
+  const list = useMemo<RunCommand[]>(
+    () =>
+      rows.map((r) => ({
+        id: r.key,
+        label: r.phrase ?? r.label,
+        icon: r.icon,
+        refused: r.disabled ? (locked ? "Read only" : "Not available here") : undefined,
+        run: () => r.onSelect(null),
+      })),
+    [rows, locked],
+  );
+  useCommands(list, 0, live);
 }
 
 /**

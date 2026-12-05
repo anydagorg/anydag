@@ -302,6 +302,8 @@ const CHROME_ROWS = [
   ".dag-home__row",
   ".dag-trash__row",
   ".dag-hit",
+  /* Find and run's rows (#676): list rows, laid out by the field. */
+  ".dag-find__row",
 ];
 /** A selector with its attribute and pseudo-class parts taken off, which do not change which box it is. */
 const bare = (selector) =>
