@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { applyTheme } from "@/theme/applyTheme";
 import type { Theme } from "@/theme/contract";
+import neutralDark from "../themes/neutral-dark/theme.json";
 import dark from "../themes/paper-dark/theme.json";
 import neutral from "../themes/neutral/theme.json";
 import paper from "../themes/paper/theme.json";
@@ -12,7 +13,7 @@ import paper from "../themes/paper/theme.json";
  * `md` is both a font size and a control height.
  */
 
-const THEMES = [paper, neutral, dark] as unknown as Theme[];
+const THEMES = [paper, neutral, neutralDark, dark] as unknown as Theme[];
 
 /** Enough of an element for `applyTheme`: a style that iterates its names, and a dataset. */
 function fakeRoot() {

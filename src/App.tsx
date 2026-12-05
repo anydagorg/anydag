@@ -3140,7 +3140,7 @@ function BoardApp({
    * the way `data-zoom` and `data-pan` are: a ResizeObserver touches one element's style, where
    * React state would re-render every child of `App` — and `Item` is memoised precisely so that
    * does not happen. The names carry no `--dag-` prefix on purpose: that prefix is a *theme token*
-   * and `check-theme.mjs` reads it literally, so this would demand a key in all three themes for
+   * and `check-theme.mjs` reads it literally, so this would demand a key in every theme for
    * something no theme has an opinion about. `--inspector-w` is the same argument, already made.
    */
   useEffect(() => {
