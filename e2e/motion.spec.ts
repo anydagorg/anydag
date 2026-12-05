@@ -1,13 +1,17 @@
 import { expect, test, type Page } from "./fixture";
 
 /**
- * The chrome's motion comes from one place (#206).
+ * The chrome's motion comes from one place (#206, #682).
  *
- * Every transition reads `--dag-ui-motion-fast` or `--dag-ui-motion-base`, and one
- * `prefers-reduced-motion` block in `chrome.css` sets both to 0. Before, eight blocks each turned
- * one rule off, and a rule added later had to remember to bring its own. This reads what the
- * browser computed rather than the stylesheet, on controls the page draws for itself, so a
- * duration typed past the tokens shows up here as a number that does not go to zero.
+ * Every transition and arrival reads `--dag-ui-motion-fast` or `--dag-ui-motion-base` (the five
+ * periods that are not arrivals are chrome-local `--motion-*` names), and one
+ * `prefers-reduced-motion` block in `chrome.css` sets both durations to 0. Before, eight blocks
+ * each turned one rule off, and a rule added later had to remember to bring its own. This reads
+ * what the browser computed rather than the stylesheet, on controls the page draws for itself, so
+ * a duration typed past the tokens shows up here as a number that does not go to zero. The new
+ * shell's arrivals (#682) are read the same way: the side panel, a drawer, a sheet, the dock's
+ * tray, a toast, a menu, a tooltip and a fill under the pointer, both with and without the
+ * person's reduced-motion preference.
  */
 
 async function home(page: Page): Promise<void> {
@@ -33,7 +37,23 @@ async function durations(page: Page) {
     const chev = make("span", "dag-sidebar__chev");
     const bar = make("span", "dag-run__progress-bar");
     const spin = make("span", "dag-prompt__spin");
+    const fill = make("button", "dag-button");
+    /* The new shell's arrivals (#682): what comes from outside the page at the base duration, and
+       what opens under the pointer at the fast one. Each is a class the chrome styles, drawn here
+       rather than found, so the rule is read even when no such surface is open. */
+    const panel = make("div", "dag-sidepanel");
+    const tray = make("div", "dag-library");
+    const menu = make("div", "");
+    menu.setAttribute("role", "menu");
+    const tip = make("span", "dag-tip__bubble");
+    const toast = make("div", "dag-toast");
+    const drawer = make("div", "dag-sidebar");
+    drawer.dataset.mode = "overlay";
+    const sheet = make("div", "dag-sidebar");
+    sheet.dataset.sheet = "";
     const css = (el: HTMLElement, pseudo?: string) => getComputedStyle(el, pseudo);
+    /* A fill is one transition, but read the first of its list in case a control gains a second. */
+    const first = (el: HTMLElement) => css(el).transitionDuration.split(",")[0]!.trim();
     const out = {
       fast: getComputedStyle(document.documentElement).getPropertyValue("--dag-ui-motion-fast").trim(),
       base: getComputedStyle(document.documentElement).getPropertyValue("--dag-ui-motion-base").trim(),
@@ -42,6 +62,14 @@ async function durations(page: Page) {
       chev: css(chev).transitionDuration,
       bar: css(bar).transitionDuration,
       spin: css(spin).animationName,
+      fill: first(fill),
+      panel: css(panel).animationDuration,
+      tray: css(tray).animationDuration,
+      menu: css(menu).animationDuration,
+      tip: css(tip).animationDuration,
+      toast: css(toast).animationDuration,
+      drawer: css(drawer).animationDuration,
+      sheet: css(sheet).animationDuration,
     };
     for (const el of made) el.remove();
     return out;
@@ -58,6 +86,15 @@ test("transitions read the theme's two durations", async ({ page }) => {
   expect(d.chev).toBe("0.12s");
   expect(d.bar).toBe("0.16s");
   expect(d.spin).toBe("dag-prompt-spin");
+  /* A fill, a menu and a tooltip are the fast duration; the shell's arrivals are the base one. */
+  expect(d.fill).toBe("0.12s");
+  expect(d.menu).toBe("0.12s");
+  expect(d.tip).toBe("0.12s");
+  expect(d.panel).toBe("0.16s");
+  expect(d.drawer).toBe("0.16s");
+  expect(d.sheet).toBe("0.16s");
+  expect(d.tray).toBe("0.16s");
+  expect(d.toast).toBe("0.16s");
 });
 
 test("asking for less motion stops every one of them from one block", async ({ page }) => {
@@ -70,6 +107,15 @@ test("asking for less motion stops every one of them from one block", async ({ p
   expect(d.knob).toBe("0s");
   expect(d.chev).toBe("0s");
   expect(d.bar).toBe("0s");
+  /* Every arrival and every fill is still named, but asks for no time at all. */
+  expect(d.fill).toBe("0s");
+  expect(d.panel).toBe("0s");
+  expect(d.drawer).toBe("0s");
+  expect(d.sheet).toBe("0s");
+  expect(d.tray).toBe("0s");
+  expect(d.menu).toBe("0s");
+  expect(d.tip).toBe("0s");
+  expect(d.toast).toBe("0s");
   /* A spinner has a period rather than a duration, so it stops instead. */
   expect(d.spin).toBe("none");
 });

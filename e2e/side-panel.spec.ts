@@ -104,6 +104,41 @@ test("at 1440px with the panel open the page keeps 808px, whichever tenant holds
   expect((await rightPanels(page)).map((p) => p.what)).toEqual(["[data-dag-assistant-panel]"]);
 });
 
+test("opening the panel lays the page out once, and the panel moves over that one new width", async ({ page }) => {
+  /*
+   * Decisions 6.0 and 6.1: the page under a panel does not animate its own width. The panel's
+   * entrance is a `transform` (and a fade), so the column takes its 360px in the layout in one
+   * frame; the canvas beside it is measured once, not every frame. `--canvas-w` is the width `App`
+   * publishes from its ResizeObserver — one write is one layout of the page's column, and a width
+   * transition would write it on every frame.
+   */
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await board(page, true);
+  await page.evaluate(() => {
+    const w = window as unknown as { canvasWidths: string[] };
+    w.canvasWidths = [];
+    const body = document.querySelector<HTMLElement>(".dag-body")!;
+    const proto = CSSStyleDeclaration.prototype;
+    const set = proto.setProperty;
+    proto.setProperty = function (this: CSSStyleDeclaration, name: string, value: string, priority?: string) {
+      if (name === "--canvas-w" && this === body.style) w.canvasWidths.push(value);
+      return set.call(this, name, value, priority);
+    };
+  });
+
+  await details(page).click();
+  await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
+  /* Let the entrance finish, then a frame for the ResizeObserver's one answer. */
+  await frame(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  const widths = await page.evaluate(() => (window as unknown as { canvasWidths: string[] }).canvasWidths);
+  expect(widths.length).toBeGreaterThan(0);
+  /* One callback can carry the canvas and the body in the same frame; two is the ceiling. */
+  expect(widths.length).toBeLessThanOrEqual(2);
+  expect(new Set(widths).size).toBe(1);
+});
+
 test("one tenant at a time: the open one's button closes the panel, the other's swaps it", async ({ page }) => {
   await board(page);
 

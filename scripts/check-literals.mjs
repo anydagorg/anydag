@@ -139,8 +139,14 @@ const STRUCTURAL = {
   "border-radius": /^(?:0|inherit|initial|unset|50%)$/,
   "box-shadow": /^(?:none|inherit|initial|unset)$/, // and see `isRing` below
   "z-index": /^(?:auto|-?\d)$/,
-  transition: /^(?:none|inherit|initial|unset)$|^(?:(?!\d*\.?\d+m?s\b).)*$/,
+  transition: /^(?:none|inherit|initial|unset)$/,
 };
+/* A transition and an animation read a movement name, never a number typed beside one: the two
+   arrival durations are `--dag-ui-motion-fast`/`-base`, and the periods that are not arrivals are
+   the chrome-local `--motion-*` names in `22-motion.css` (#682). A bare `120ms` in a value that
+   also names an easing was how one rule could type a time and still pass. */
+const MOTION = /var\(--(?:dag-ui-motion|motion)-[a-z0-9-]+\)/;
+const TYPES_TIME = /\b\d*\.?\d+m?s\b/;
 /* A shadow part that is not elevation: the focus rings (`--focus-ring*` are built from `--dag-ui-focus-*`),
    an inset shadow, and a ring or a bar, which has no blur (`0 0 0 2px accentSoft`, `0 2px 0 accent`). */
 const isRing = (v) => {
@@ -170,6 +176,12 @@ for (const m of chromeText.matchAll(
 )) {
   const prop = m[1] === "animation" ? "transition" : m[1];
   const value = m[2].trim().replace(/\s*!important$/, "");
+  if (prop === "transition") {
+    if (STRUCTURAL.transition.test(value)) continue;
+    if (MOTION.test(value) && !TYPES_TIME.test(value)) continue;
+    chromeCounts.transition += 1;
+    continue;
+  }
   if (value.includes("var(--dag-ui-") || value.includes("var(--chrome-")) continue;
   if (STRUCTURAL[prop].test(value)) continue;
   if (prop === "box-shadow" && isRing(value)) continue;
