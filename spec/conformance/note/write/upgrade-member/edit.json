@@ -1,0 +1,6 @@
+{
+  "about": "A task already `kind: task` in an old project\u2019s folder gains only the `project:` line (#722).",
+  "upgrade": {
+    "project": "Launch"
+  }
+}
