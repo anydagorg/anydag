@@ -6428,7 +6428,7 @@
       "get": {
         "operationId": "week",
         "summary": "A week's tasks",
-        "description": "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
+        "description": "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, or finished during this week, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
         "tags": [
           "documents"
         ],
@@ -14855,6 +14855,10 @@
           "changed": {
             "description": "The file's modified time, in ms.",
             "type": "number"
+          },
+          "doneOn": {
+            "description": "The day a done task was finished, `YYYY-MM-DD`, off its log's last change of state (#726).",
+            "type": "string"
           }
         },
         "required": [

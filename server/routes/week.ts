@@ -2,8 +2,8 @@
  * A task's week and day (#720): `POST /__board/task/plan` sets and clears them, `GET /__board/week`
  * lists a week. The rules are `src/note/plan.ts`'s and `src/note/week.ts`'s, the page's own; this
  * reads the two things only the server knows here — the vault's time zone (`zoneOf`, *The time
- * zone*) for today, and the person's *Weeks start on* out of the app's preferences. A change of week
- * writes its line in the task's log (#717, `src/note/tasklog.ts`).
+ * zone*) for today, and the person's *Weeks start on* out of the app's preferences. A change of week,
+ * and of a state sent with it, writes its line in the task's log (#717, `src/note/tasklog.ts`).
  */
 
 import type { Hono } from "hono";

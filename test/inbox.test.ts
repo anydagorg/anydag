@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { BoardTree } from "@/board/useBoard";
-import { TasksView } from "@/ui/Tasks";
+import { InboxView } from "@/ui/Inbox";
 
 /**
  * Inbox (T4.0, T5.0): the place of its own — the tasks in state Inbox, the four answers on the row
@@ -35,13 +35,10 @@ const list = (tasks: BoardTree["tasks"], extra: Partial<BoardTree> = {}): BoardT
 
 const render = (tree: BoardTree) =>
   renderToStaticMarkup(
-    createElement(TasksView, {
+    createElement(InboxView, {
       header: (parts) => createElement("header", null, parts.children),
       list: tree,
-      layout: "list",
-      onLayout: () => {},
       onOpen: () => {},
-      inbox: true,
     }),
   );
 

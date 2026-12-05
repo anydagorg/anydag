@@ -920,7 +920,7 @@ test("a sidebar row dropped on the canvas places that task's card where it was l
   await expect(page.locator("[data-dag-inspector]")).toHaveCount(0);
 });
 
-test("the sidebar counts open tasks, opens the Tasks page, and a row's menu makes a note a task", async ({ page }) => {
+test("the sidebar counts open tasks, opens This week, and a row's menu makes a note a task", async ({ page }) => {
   write("counted", "Open one", ["kind: task", "state: todo"]);
   const plain = write("plainrow", "Just a note");
   await page.goto(`/?note=${plain}`);
@@ -936,8 +936,9 @@ test("the sidebar counts open tasks, opens the Tasks page, and a row's menu make
   await expect.poll(() => read("plainrow")).toMatch(/\nkind: task\nnumber: \d+\nstate: inbox\n---\n/);
   await expect(row).toHaveAttribute("data-dag-sidebar-task", "inbox");
 
+  /* The module opens on This week (#726). */
   await page.locator("[data-dag-sidebar-tasks]").click();
-  await expect(page).toHaveURL(/tasks=1/);
+  await expect(page).toHaveURL(/tasks=week/);
   await expect(page.locator("[data-dag-sidebar-tasks]")).toHaveAttribute("aria-current", "page");
 });
 

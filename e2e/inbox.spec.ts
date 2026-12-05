@@ -240,7 +240,7 @@ test("at a phone's width the four answers show without a hover, on a second line
   await expect(row.locator("[data-dag-task-answers]")).toBeVisible();
   await expect(row.locator('[data-dag-task-slot="date"]')).toBeHidden();
   /* The answers' box takes the row's whole second line. */
-  expect(await row.locator(".dag-listrow__end").evaluate((el) => getComputedStyle(el).flexBasis)).toBe("100%");
+  expect(await row.locator(".dag-listrow__facts").evaluate((el) => getComputedStyle(el).flexBasis)).toBe("100%");
   await row.locator('[data-dag-task-answer="todo"]').click();
   await expect.poll(() => read("phone")).toContain("\nstate: todo\n");
 });

@@ -871,7 +871,7 @@ Body (`application/json`): [`PlanBody`](#schema-planbody).
 
 ### `GET /__board/week`
 
-**A week's tasks.** The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.
+**A week's tasks.** The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, or finished during this week, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `week`.
 
@@ -3035,6 +3035,7 @@ A note that is a task — its frontmatter says `kind: task` — with what the li
 | `items.total` | integer | yes |  |
 | `body` | `true` | no | Present when the note has a body under its frontmatter. |
 | `changed` | number | no | The file's modified time, in ms. |
+| `doneOn` | string | no | The day a done task was finished, `YYYY-MM-DD`, off its log's last change of state (#726). |
 
 <a id="schema-project"></a>
 

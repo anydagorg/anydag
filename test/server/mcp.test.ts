@@ -289,7 +289,7 @@ describe("documents", () => {
   it("task_plan sets and clears a week and a day, task_week lists the week, task_list says both (#720)", async () => {
     writePrefs(session, "app", { "dag:time-zone": "UTC" });
     const c = await connect();
-    const t = (await call(c, "task_create", { title: "Plan it" })).data;
+    const t = (await call(c, "task_create", { title: "Plan it", state: "todo" })).data;
     const now = (await call(c, "task_week")).data;
     expect(now.week).toBe(now.this_week);
     const planned = (await call(c, "task_plan", { name: t.name, day: "today" })).data;
@@ -303,6 +303,14 @@ describe("documents", () => {
     expect((await call(c, "task_week", { week: "next" })).data.tasks.map((x: any) => x.name)).toEqual([t.name]);
     const off = (await call(c, "task_plan", { name: t.name, week: "none" })).data.task;
     expect(off.week).toBeUndefined();
+    /* A state sent with the week is the same write (#726). */
+    await call(c, "task_plan", { name: t.name, week: "this" });
+    const parked = (await call(c, "task_plan", { name: t.name, week: "none", state: "backlog" })).data.task;
+    expect(parked).toMatchObject({ state: "backlog" });
+    expect(parked.week).toBeUndefined();
+    expect((await call(c, "note_read", { name: t.name })).data.text).toMatch(
+      /Planned for the week of [^\n]+\n- [^\n]+ {2}Todo to Backlog\n$/,
+    );
     expect((await call(c, "task_plan", { name: t.name })).error).toBeDefined();
     expect((await call(c, "task_plan", { name: t.name, week: "soon" })).error).toBeDefined();
   });

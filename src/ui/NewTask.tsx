@@ -45,7 +45,7 @@ export interface NewTaskDraft {
   priority: Priority | null;
   project: string | null;
   due: string | null;
-  /** The week it is planned for, when it is made in This week (T4.0): `2026-W49`. */
+  /** The week it is made into: a task made on *This week* lands in it (#726), unless its state is Inbox or Backlog. */
   week?: string;
   /** The tags it is made with: the one the Tasks page is showing, so a task made there stays in view. */
   tags?: readonly string[];
@@ -53,8 +53,9 @@ export interface NewTaskDraft {
 
 /**
  * A task being made in `project` (its note's name, else none), with an explicit `state` — a group's
- * `+` — and in `week` when the place is This week. **Where it is made is where it lands** (T4.0): in
- * This week Todo and in that week, in a project its Backlog, and anywhere else Inbox (`landingOf`).
+ * `+` or This week's Todo — and in `week` when the place is This week. **Where it is made is where it
+ * lands** (T4.0): in This week Todo and in that week, in a project its Backlog, and anywhere else
+ * Inbox (`landingOf`). A week is written only for a state that is planned (not Inbox or Backlog).
  */
 export const blankDraft = (project: string | null = null, state?: TaskState, week?: string): NewTaskDraft => {
   const landing = landingOf({ ...(project ? { project } : {}), ...(week ? { week } : {}) });
@@ -80,7 +81,7 @@ export function newTaskText(d: NewTaskDraft, description = "", called?: string):
     state: d.state,
     ...(d.priority ? { priority: d.priority } : {}),
     ...(d.due ? { due: d.due } : {}),
-    ...(d.week ? { week: d.week } : {}),
+    ...(d.week && d.state !== "inbox" && d.state !== "backlog" ? { week: d.week } : {}),
   });
   if (d.project && called) text = withJoin(text, { project: called });
   return d.tags?.length ? withTags(text, { add: d.tags }) : text;

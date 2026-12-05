@@ -336,19 +336,50 @@ Inbox is a place of its own (#725, decisions T4.0 and T5.0), not a band on the T
 in state Inbox, the one changed last first, with the page header's title *Inbox*, its count (*2 to
 decide*) and *New task* — and no views switch, Filter or Display.
 
-- **The row in hand offers four answers** — *This week*, *Todo*, *Backlog* and *Cancel* — in place
-  of its date, under the pointer or the keyboard (`dag-tasks__answers`, `data-dag-task-answers`,
-  each a quiet `Button` with `data-dag-task-answer`). Under 720px of page they show always, on a
-  second line and a finger's height, since a finger has no hover. No hue, no weight, and the
-  keyboard's ring is the control's.
+- **The row in hand offers four answers** — *This week*, *Todo*, *Backlog* and *Cancel* — where the
+  project and priority slots are, the date giving way when they show, under the pointer or the
+  keyboard (`dag-tasks__answers`, `data-dag-task-answers`, each a quiet `Button` with
+  `data-dag-task-answer`). Under 720px of page they show always, on a second line and a finger's
+  height, since a finger has no hover. No hue, no weight, and the keyboard's ring is the control's.
 - **An answer is one click, or the row's own key**: `W` is *This week*; `S` opens the state menu,
   whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*. Inbox adds no keys of its own
-  (T6.0). The project and priority slots are not drawn: a captured task has not been decided.
-- **The row stays where it was until its toast goes**, and the toast's Undo puts the state and the
-  week back; a refused write puts the row back by itself.
+  (T6.0). A state picked there that is not one of the four (*In progress*, *In review*, *Done*) keeps
+  the week.
+- **An answer is one write**: the state and the week go through `POST /__board/task/plan` together,
+  and the log takes one line for the click. The row stays where it was until its toast goes, and the
+  toast's Undo puts the state and the week back in one write; a refused write puts the row back.
 - **Empty, it is the one form for an empty state** (#665): a heading, one sentence, one action —
   *Inbox is empty*, *A task caught from anywhere waits here until you decide what it is.*, *New
-  task* (`data-dag-inbox-empty`, `data-dag-inbox-new`).
+  task* (`data-dag-inbox-empty`, `data-dag-inbox-new`), a secondary action under the header's one
+  filled *New task*.
+
+### This week
+
+Where the Tasks module opens (#726, decisions T3.x, T5.0, T5.4 and T6.3 of the design refresh), in
+`ThisWeekView` (`src/ui/ThisWeek.tsx`). It is always a list: no board, no grouping to choose, and no
+strip of days.
+
+- **Four bands, in this order** (`BANDS`, `src/ui/weekModel.ts`): *Carried over*, only when there is
+  any; *Today*; *Left this week*; *Done this week*. Each is a heading with how many it holds
+  (`data-dag-week-band`), and none folds.
+- **The header says *5 of 9 done* beside a bar** (`data-dag-week-count`), after the days of the week.
+  The bar is a `progressbar` told by its length, filled in `slate`; the words carry the count, and
+  under 720px they are *5 of 9* alone. A week with nothing planned says *Nothing planned*, as the
+  calendar does (`goingWords`), with no bar. A header short of room drops the days before it cuts its title.
+- **A carried row asks, where its project and priority are**: *Keep*, *Backlog*, *Cancel*
+  (`data-dag-week-answer`), always shown, never only under the pointer, and on a narrow list on a line
+  of their own. How long it has been carried is said after its title.
+- **A finished row says the day it was finished** in its date slot: the weekday, or the date for a
+  day before this week.
+- ***Pull from Todo* is the last row of *Left this week*** (`data-dag-week-pull`), a list row saying
+  how many wait. It opens Todo beside the week (`data-dag-week-todo`), under 720px of page in the
+  week's place; Escape or its close button shuts it, and the focus goes back to the row.
+- **Planning is in place, with no mode**: no sheet and no step. A row's menu picks it for today and
+  puts it back, and brings a row of Todo into the week.
+- **A week with nothing in it says so** in the one state form (*States*), with *Pull from Todo* as
+  its action.
+- `npm run check:design` holds three parts of this: the four bands and their order, the three answers
+  and theirs, and a count whose bar is a `progressbar` that says its value.
 
 ## Controls
 
@@ -590,8 +621,36 @@ it, and anything else that floats over a page (the library, a card) is not docke
 - **The Assistant's conversation lives above the panel** (`src/assistant/panelState.ts`), so closing
   it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
   is the panel's *Open in Assistant*.
-- **Under 720px** the panel is a sheet over the whole window, closed from its own head, until the
-  narrow window's own issue says how it gives way.
+- **Where it is drawn is *What gives way*'s** (below): docked beside the page, a drawer over it, or
+  under 720px a sheet over the whole window, closed from its own head. A drag of its edge stops where
+  the page keeps its floor beside the docked sidebar.
+
+## What gives way
+
+**The page has a floor of 560px** (#671, decision 3.4). When the window cannot give it that beside
+what is open, the regions give way in a fixed order and come back in the reverse order when there is
+room, by themselves:
+
+| Step | When (at the working sizes) | What happens |
+|---|---|---|
+| Everything docks | the page keeps 560px beside the sidebar and the panel (1192px and up) | the sidebar, the page and the side panel side by side |
+| **The sidebar steps aside** | under 1192px with the panel open, under 792px alone | the column leaves; its toggle and a hover still show it over the page, and the window row keeps the toggle's slot |
+| **The panel becomes a drawer** | under 920px | the same column over the page's right edge (`data-dag-sidepanel-at`), lifted on `--dag-ui-elevation-overlay`; Escape from inside it, or a press on the page, closes it |
+| **Both are sheets** | under 720px | each is a sheet over the whole window, the tabs fold into the title and a count, and controls grow to 44px |
+
+- **The steps are measured, not fixed**: each is the floor plus the regions' widths as they are drawn,
+  so a sidebar or a panel somebody dragged wider moves them. The rule is one pure function,
+  `giveWay` in `src/ui/giveWay.ts`, tested at every width from 320 to 1920px; `Shell` reads its answer
+  and nothing else asks the window's width. The one breakpoint a stylesheet may ask about is the
+  phone's, `(max-width: 719px)`.
+- **Stepping aside is not closing.** The sidebar's preference and the panel's tenant are never
+  written by the rule: a column that stepped aside docks again when the window widens or the panel
+  shuts. A grip stops where the page keeps its floor, so letting go never makes the other region step
+  aside.
+- **The canvas moves once per step**: a drawer and a column shown over the page take none of its
+  width, so a board's canvas box changes when a region steps aside or comes back, not while one is
+  dragged over it. The floating bars (the dock, the zoom cluster) stand in the part a drawer leaves
+  in view: `--canvas-w` is the canvas less the drawer's overlap.
 
 ## Details
 

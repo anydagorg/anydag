@@ -150,7 +150,7 @@ has a day, not an hour: a thing with an hour is an event.
   a day picks its week too, a week moved away from the day takes the day off, and no week is no day.
   A `day:` written by hand with no `week:` is read as planned for the week that holds it.
 - **Carried over is worked out, never stored** (`planOf`). A task planned for a week before this
-  one and not finished reads as carried, with how many weeks (*Carried from last week*, *Carried 3
+  one, not finished and not in Backlog, reads as carried, with how many weeks (*Carried from last week*, *Carried 3
   weeks*), until the person keeps it in this week, sends it to Backlog or cancels it — and nothing is
   written to its file until they do. A pick from an earlier day of this week that is not finished
   reads as *Left this week* the next morning, with no write; a pick from a week that ended is carried
@@ -158,20 +158,23 @@ has a day, not an hour: a thing with an hour is an event.
   chosen zone's wall clock now, not the machine's getters, so overdue and the plan agree; the server
   reads `zoneOf(s)` and the person's week start out of the app's preferences (`planNow` in
   `server/routes/week.ts`).
-- **Writing it**: `POST /__board/task/plan {name, week?, day?}` (`null` takes a line out), recomputed
+- **Writing it**: `POST /__board/task/plan {name, week?, day?, state?}` (`null` takes a week or day
+  line out; a `state` sent with them is written in the same write, #726), recomputed
   over the text that beat it as `/__board/task` is; on the task's own page the panel's *Week* (*This
   week*, *Next week*, *No week*) and *Day* (*Today*, *No day*) rows write through the note's own save,
   the same `planChangeFor` first. `withTask` writes the two lines after the task's others, `week`
-  first. Over MCP, `task_plan` takes `week` (a label, `this`, `next`, `none`) and `day` (a date,
-  `today`, `none`).
+  first. Over MCP, `task_plan` takes `week` (a label, `this`, `next`, `none`), `day` (a date,
+  `today`, `none`) and `state`.
 - **Reading it**: the listing, the feed and the index carry `week` and `day` on the task, as they
   carry `due`. `GET /__board/week?week=` lists a week — this week by default, with every task carried
-  into it, carried first, then the picks by day — each with its `plan` (`carried`, `left`, `today`,
-  `overdue`); `task_week` over MCP, and `task_list` says each task's `week` and `day`.
+  into it or finished during it (*This week* below), carried first, then the picks by day — each with
+  its `plan` (`carried`, `left`, `today`, `overdue`); `task_week` over MCP, and `task_list` says each
+  task's `week` and `day`.
 - **Where it shows today**: the Tasks page's row and board card say the plan in words
   (`PlanMark`, `data-dag-task-plan`) beside the title, and a row's overdue date says *Overdue, Tue 1 Dec* (`DueLabel`'s
   `said`, #664); the task's page has
-  *Week* and *Day*. The place *This week* is #726, the keys `W` and `T` #729, Home's Today #675.
+  *Week* and *Day*; and *This week* in Tasks reads the plan in four bands (*This week* below, #726).
+  The keys `W` and `T` are #729, Home's Today #675.
 - **The calendar draws a task on its day and a deadline on its due date** — two entries
   (`as: "day" | "deadline"` on the item, `itemKey` for a list's key). The day's entry does not move by
   a drag; the deadline is the task's start-to-due span as before, and moves as before.
@@ -222,11 +225,12 @@ the query key `inbox`.
 
 | Where | What it does with one |
 |---|---|
-| the sidebar | **Tasks** (with the open count) opens the Tasks page; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: inbox` and names it in its title; a task's row wears its state; a row's menu marks it done or reopens it, and *Turn into* a note, an event or a project |
+| the sidebar | **Tasks** (with the open count) opens the Tasks module on *This week* (#726), and **Inbox** under it opens the captured tasks with how many wait; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: inbox` and names it in its title; a task's row wears its state; a row's menu marks it done or reopens it, and *Turn into* a note, an event or a project |
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
-| the Tasks page, `?tasks=1` | one page header (#668): *Tasks*, the tabs — *Open*, *Done*, *All* (All tasks), each with its count — then the count (*13 open, 2 overdue*), **Filter**, **Display**, **New task** and More, over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and on *All* Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only; **where it is made is where it lands** — Inbox from anywhere, a project's Backlog with a project filter on (T4.0) — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
-| Inbox, `?inbox=1` | the place of its own (T4.0, T5.0): the page header says *Inbox* with how many there are (*2 to decide*) and *New task*, and draws no tabs, Filter or Display; the list is the tasks in state Inbox, the one changed last first; the row in hand offers *This week*, *Todo*, *Backlog* and *Cancel* — one click each, or `W` and `S` with `2`/`3`/`7` — each writing the state (and, for This week, the week) and leaving the row where it was until the toast's *Undo*; empty, it is the one form for an empty state — *Inbox is empty*, one sentence, *New task* |
+| *This week*, `?tasks=week` | where the module opens: the week in four bands, its count on the header, a carried row's three answers and Todo pulled beside it (*This week* below) |
+| the Tasks page, `?tasks=1` | one page header (#668): *Tasks*, the views — *Week* (to This week), *Open*, *Done*, *All* (All tasks), the last three each with its count — then the count (*13 open, 2 overdue*), **Filter**, **Display**, **New task** and More, over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and on *All* Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only; **where it is made is where it lands** — Inbox from anywhere, a project's Backlog with a project filter on (T4.0) — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
+| Inbox, `?tasks=inbox` (or `?inbox=1`) | the place of its own (T4.0, T5.0): the page header says *Inbox* with how many there are (*2 to decide*) and *New task*, and draws no tabs, Filter or Display; the list is the tasks in state Inbox, the one changed last first; the row in hand offers *This week*, *Todo*, *Backlog* and *Cancel* — one click each, or `W` and `S` with `2`/`3`/`7` — each one `POST /__board/task/plan` of the state and the week, leaving the row where it was until the toast's *Undo* (one plan write too); empty, it is the one form for an empty state — *Inbox is empty*, one sentence, *New task* |
 | the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then the file's *Tags* and *Backlinks* — all of it its **Details** in the side panel, one property line each (#670, *Details* below), which the window row's *Details*, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Turn into a note*, *an event* and *a project*, and a plain note's *Turn into a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the number, state, priority and date on a line above the text |
@@ -302,7 +306,8 @@ Twelve things are load-bearing:
   `dag:task-panel`, this browser's — a task's Details is open until it is folded. The steps (*2 of 13*) are the order the Tasks page last drew,
   kept in `taskModel.ts` for this tab, or — opened from anywhere else — the open tasks in the page's
   default order.
-- **The listing carries three facts that are never a line in the file**: `items`, the check items
+- **The listing carries four facts that are never a line in the file**: `doneOn`, the day a done
+  task was finished (*This week* below); `items`, the check items
   the body ticks of all it has (`- [ ]`, `1. [x]`, as remark's GFM reads one, and none inside a code
   fence); `body`, whether there is any text under the frontmatter; and `changed`, the file's own
   modified time, which Order still sorts by. `taskFactsOf` counts the first two in `src/note/task.ts`, `indexedTask` puts them
@@ -320,7 +325,8 @@ Twelve things are load-bearing:
   itself. **A card that only embeds a document opens no panel**: `place` opens the editor for an `md`
   because its body is prose, and a card's body is one line of `dag:` syntax.
 
-Which layout the Tasks page shows is `dag:tasks-view`, and which tab `dag:tasks-tab`, this browser's
+Which place of the module is shown is the address's (`tasks=week` or `tasks=1`, `tasksPlaceOf` in
+`src/ui/tabs/model.ts`). Which layout the Tasks page shows is `dag:tasks-view`, and which tab `dag:tasks-tab`, this browser's
 and not the app's — view state, like which folders are open — written with `writeLocal`. The list
 reads what is being worked on first and the board's columns run the way work moves, so the seven
 states come in two orders. The tabs count every task the vault lists, whatever the filters narrow
@@ -419,7 +425,7 @@ tasks as* (the List/Board switch at the header's end) and the Order button are g
   (`TaskRows`, with the sidebar's `virtual.ts`). Every row is one height, measured off a drawn one,
   and placed by its offset. Two thousand tasks were 73,000 elements and 0.93 s before the first
   row showed; they are 2,100 and 0.34 s. Nothing above depends on a row being in the DOM. The keys
-  walk the rows by name, and `focusRow` scrolls to a row that is not drawn and focuses it once it
+  walk the rows by name, and `focusRow` (`useRowFocus`, `src/ui/taskList.tsx`) scrolls to a row that is not drawn and focuses it once it
   is. The focused row and the one just made stay drawn wherever the list is scrolled, so a menu has
   its row and *scrolled into view* has its target. Up to 100 rows, every row is drawn, as before.
 
@@ -460,6 +466,58 @@ columns are and what both parsers can be held to); any relation beside a parent 
 within a column (nothing stores one). Tasks are reached over MCP too: `task_list`, `task_create`,
 `task_set`, `task_log`, `task_parent`, `task_blocked_by`.
 
+### This week (#726)
+
+**Where the Tasks module opens** (decisions T3.x, T5.0, T5.4 and T6.3; the drawings are in
+[`../design-refresh/tasks/`](../design-refresh/tasks/)): `?tasks=week`, a page and a tab of its own
+beside All tasks (`?tasks=1`, which a project's or a tag's link still lands on). The sidebar's
+**Tasks** and find-and-run's row open it. `DESIGN.md`, *This week*, holds how it is drawn.
+
+| Band | What is in it |
+|---|---|
+| **Carried over**, only when there is any | planned for a week that has ended, not finished and not in Backlog; the longest carried first |
+| **Today** | picked for today, not finished |
+| **Left this week** | the rest of the week that is not finished — a pick from earlier in it among them; the overdue first. Its last row is *Pull from Todo*, with how many wait |
+| **Done this week** | done, the latest finished first, each saying the day it was finished |
+
+- **The week and its count are `weekPlan`'s** (`src/calendar/range.ts`), the one answer the calendar
+  reads (*What a range holds*): *5 of 9 done* is the done of the tasks the week holds, a cancelled one
+  counted in neither. `src/ui/weekModel.ts` cuts the bands with no drawing in it
+  (`test/this-week.test.ts`).
+- **A carried task finished during this week stays in this week** (`weekTasks`, so the page, the
+  calendar's side, `GET /__board/week` and `task_week` agree), counted as done; the week after, it is
+  gone from it. A carried task cancelled leaves at once. Nothing is written for either: the `week:`
+  line still says the week it was planned for.
+- **The day a task was finished is read off its log** (`doneDayOf`, `src/note/task.ts`): the day of
+  the last change of state, when that was to *Done*. The listing, the feed and the index carry it as
+  `doneOn` on a done task; it is never a line of the frontmatter. A task whose log does not say — a
+  `state: done` typed by hand — says no day, and is not counted into a week it was only carried into.
+- **A carried row's answers** are each **one write and one line in the log** (#717): *Keep* plans it
+  for this week (`/__board/task/plan`); *Backlog* sends the state and `week: null` together to the
+  same route; *Cancel* sets the state. *Backlog* and *Cancel* leave an Undo, one write too: the state,
+  the week and the day it had. *Backlog* picked from a carried row's status menu does what the button
+  does.
+- **A task in Backlog is never carried** (`planOf`), whoever wrote it: *Backlog* chosen on All tasks,
+  by `task_set` or in an editor leaves the `week:` line, and it is not asked about again. Moved out of
+  Backlog, a task whose week has ended is carried as any other.
+- **Planning is in place, with no mode** (T6.3). *Pull from Todo* opens Todo — in Todo and planned
+  for no week (`waitingInTodo`) — beside the week, each column scrolling alone; under 720px of page it
+  stands in the week's place. A row's menu holds *Pick for today* or *Put back*, and *Bring into this
+  week* on a row of Todo or *Out of this week* on one of the week that is not carried, above the
+  states. Escape lets go of a selection first, then shuts Todo.
+- **A task made here** — the New task row, `N`, the dialog, `C` — is written in Todo with this week's
+  `week:` line. Given another state first, it keeps the week unless that state is Inbox or Backlog,
+  which are planned for no week.
+- **The page is a list and nothing else**: no board, no filter, no grouping. Display holds the order
+  and the columns, the same preference as All tasks'. The list's keys and the selection's bar are All
+  tasks' (`src/ui/taskList.tsx`, which both places use for their writes, selection, keys and menus);
+  `W`, `T` and drags between bands are #729.
+- **Until the sidebar's places (#724)**, the header's views are *Week*, *Open*, *Done* and *All* on
+  both places.
+
+Names claimed, grepped first: `dag-week*`, `data-dag-week*`, and the value `week` of the query key
+`tasks`.
+
 ### The log (#717)
 
 A task remembers what happened to it in its own file (T2.3): the **last section is `## Log`**, one
@@ -484,14 +542,15 @@ line for each entry, a local date and time with no zone in the vault's time zone
   `Handed to claude-code` and `Back from claude-code`. Nothing for a note becoming a task or a task a
   note, and nothing for a priority or a date. **A change of week** (#720) is `Planned for the week of
   7 Dec 2026`, `Moved to the week of 14 Dec 2026` or `Taken out of the week of 7 Dec 2026`, written
-  between the state's line and the owner's. A week is said by the ISO Monday that names it, which is
+  between the state's line and the owner's. **A write that sends a task to Backlog out of its week, or
+  brings it back into one** (#726), is the state's line alone: *Backlog* and its Undo are one line each. A week is said by the ISO Monday that names it, which is
   in that week whatever day weeks start on, so the line stays true when the person changes *Weeks
   start on*. A day picked inside the week it was already in is no change of week, and carried over
   is worked out, so it writes nothing.
 - **Where each line is written.** `POST /__board/task` appends the state's, the owner's and the
   project's lines in the same write as the change, inside `recompute`, so the Tasks page, a card, a
-  row's menu and `task_set` all log; `POST /__board/task/plan` does the same for the week's, so
-  `task_plan` logs. A move is a change of the `project:` line (#719), read against the
+  row's menu and `task_set` all log; `POST /__board/task/plan` does the same for the week's and for a state
+  sent with it, so `task_plan` logs. A move is a change of the `project:` line (#719), read against the
   listing's projects by `placeOf`: `Moved to …` when the line names another project, `Moved out of …`
   when it goes. Moving the file is no move, and **a project renamed is no move either**: a project is
   its note, and `/__board/project/rename` rewriting its tasks' lines writes no log line. **The task's
@@ -875,10 +934,10 @@ calls it with, in order:
 
 **The plan's side** (`PlanSide`, `dag-calside`) is a 240px column at the left of a day or a week,
 drawn from the same `calendarRange` answer: this week's tasks with a `week:` and no `day:` (those
-Display shows), *Pull from Todo* with how many tasks wait with no week, which opens Tasks, and at
-its foot **next week**, its count of tasks and the marks fixed in it (`next.marks`), which opens
-next week. A month has no side; its weeks say what they hold (#744). In a day drawn in *Hours* the
-side begins with **what was picked for the day** (below).
+Display shows), *Pull from Todo* with how many tasks wait with no week, which opens Tasks on *This
+week* (#726), where Todo is pulled, and at its foot **next week**, its count of tasks and the marks
+fixed in it (`next.marks`), which opens next week. A month has no side; its weeks say what they hold
+(#744). In a day drawn in *Hours* the side begins with **what was picked for the day** (below).
 
 **Under 720px** the views are a `select` (`dag-calendar__range`) on the header's views row, with
 Today and **Plan** (`PlanSheet`), which opens the side as a sheet over the page (`Dialog`, Escape
@@ -1148,8 +1207,8 @@ The rules, held by `test/calendar-range.test.ts` (a fixed today, every rule belo
   the days asked, a day either side for the zone, through `occurrences()` — never a walk of the
   series. Its **tasks** are those picked for it (`day:`): **a finished one stays on its day; one not
   finished stays while its day is today or later**, and once that day has passed it goes back to its
-  week's side, as *Left this week* (T3.1) or carried (T3.2). Nothing records when a task was finished
-  (its log is in the file, which the index does not read), so the day it was finished is its pick.
+  week's side, as *Left this week* (T3.1) or carried (T3.2). A finished task is drawn on its pick, not
+  on the day its log says it was finished (`doneOn`, *This week*).
   Its **notes** are a count and their list (C2.3): every note made on it — by the index's `created`,
   in the zone — that is not a task or an event. A note is never a row among the plans.
 - **A day's and a week's answer carry the week's side**: `noDay` — its tasks with no pick, carried

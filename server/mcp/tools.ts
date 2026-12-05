@@ -1206,6 +1206,15 @@ const templateTools: Tool[] = [
   }),
 ];
 
+/** A `week` and a `day` as `task_plan` takes them, said as the route reads them. `now` is read only for a word that needs it. */
+function planAsked(week: string | undefined, day: string | undefined, now: { thisWeek: string; today: string } | null) {
+  const out: { week?: string | null; day?: string | null } = {};
+  if (week !== undefined)
+    out.week = week === "none" ? null : week === "this" ? now!.thisWeek : week === "next" ? plusWeeks(now!.thisWeek, 1) : week;
+  if (day !== undefined) out.day = day === "none" ? null : day === "today" ? now!.today : day;
+  return out;
+}
+
 const taskTools: Tool[] = [
   tool({
     name: "task_list",
@@ -1304,7 +1313,7 @@ const taskTools: Tool[] = [
     name: "task_set",
     description: withNote(
       "Change a task's state, priority, due date, start date or who — or make a plain note a task by giving it a `state` (it is given the vault's next number). A task with no number yet is given one by any change.\n\n" +
-        '`state` is one of `inbox`, `backlog`, `todo`, `in-progress`, `in-review`, `done`, `cancelled`. `task: false` makes it a plain note again, taking only the `kind:` line out: its state and the rest stay in the file, unread, so `task: true` brings it back as it was. `priority` is `urgent`, `high`, `medium` or `low`, or `"none"` to take it off. `due` and `start` are `YYYY-MM-DD`, or `"none"` to take that date off. `who` names the agent it is handed to, or `"none"` gives it back to the person. `project` puts it in a project by its name — a `project:` line; the file stays where it is — or `"none"` takes it out of any, and its milestone with it; `milestone` names one of the milestones of its project, or `"none"`. Only those lines of the note change.',
+        '`state` is one of `inbox`, `backlog`, `todo`, `in-progress`, `in-review`, `done`, `cancelled`. `task: false` makes it a plain note again, taking only the `kind:` line out: its state and the rest stay in the file, unread, so `task: true` brings it back as it was. `priority` is `urgent`, `high`, `medium` or `low`, or `"none"` to take it off. `due` and `start` are `YYYY-MM-DD`, or `"none"` to take that date off. `who` names the agent it is handed to, or `"none"` gives it back to the person. `project` puts it in a project by its name — a `project:` line; the file stays where it is — or `"none"` takes it out of any, and its milestone with it; `milestone` names one of the milestones of its project, or `"none"`. Only those lines of the note change. To send a task to Backlog and out of its week in one write, use `task_plan`.',
     ),
     write: true,
     input: {
@@ -1343,31 +1352,29 @@ const taskTools: Tool[] = [
     name: "task_plan",
     description: withNote(
       "Plan a task (#720): set or clear its `week` — the week it is planned for — and its `day`, a pick for one day inside that week. A task has a day, not an hour: a thing with an hour is an event.\n\n" +
-        '`week` is an ISO week label (`2026-W49`), `"this"` or `"next"`, or `"none"` to take it off (which takes the day off too). `day` is `YYYY-MM-DD`, `"today"`, or `"none"` to take the pick off; a day sets the week to the one that holds it, and a week that does not hold the task\'s day takes the day off. Weeks start on the day Settings says (*Weeks start on*); in a vault whose weeks start on Sunday or Saturday, `2026-W49` is the week that holds that ISO week\'s Monday. "Today" is in the vault\'s time zone. Only the `week:` and `day:` lines change. A deadline is `task_set`\'s `due`.',
+        '`week` is an ISO week label (`2026-W49`), `"this"` or `"next"`, or `"none"` to take it off (which takes the day off too). `day` is `YYYY-MM-DD`, `"today"`, or `"none"` to take the pick off; a day sets the week to the one that holds it, and a week that does not hold the task\'s day takes the day off. Weeks start on the day Settings says (*Weeks start on*); in a vault whose weeks start on Sunday or Saturday, `2026-W49` is the week that holds that ISO week\'s Monday. "Today" is in the vault\'s time zone.\n\n`state`, sent with them, is written in the same write: `state: "backlog"` with `week: "none"` sends a task to Backlog out of its week, and the log takes one line for it, the change of state — as it does for the way back, a state with the week it had. Only the `week:`, `day:` and `state:` lines change. A deadline is `task_set`\'s `due`.',
     ),
     write: true,
     input: {
       name: z.string(),
       week: z.string().optional(),
       day: z.string().optional(),
+      state: z.enum(STATES).optional(),
       vault,
     },
-    run: async ({ name, week, day, vault: v }, kit) => {
+    run: async ({ name, week, day, state, vault: v }, kit) => {
       kit.needWrite("plan a task");
       if (week === undefined && day === undefined) throw new ToolError("say what to plan: a `week`, a `day`, or both");
       const needNow = week === "this" || week === "next" || day === "today";
       const now = needNow ? await kit.api("GET", "/__board/week", { vault: v }) : null;
-      const body: Record<string, unknown> = { name };
-      if (week !== undefined)
-        body.week = week === "none" ? null : week === "this" ? now.thisWeek : week === "next" ? plusWeeks(now.thisWeek, 1) : week;
-      if (day !== undefined) body.day = day === "none" ? null : day === "today" ? now.today : day;
+      const body = { name, ...planAsked(week, day, now), ...(state === undefined ? {} : { state: stateOf(state) }) };
       return kit.api("POST", "/__board/task/plan", { vault: v, body });
     },
   }),
   tool({
     name: "task_week",
     description: withNote(
-      'A week\'s tasks (#720): every task planned for `week` (an ISO week label such as `2026-W49`, `"next"`, or left out for this week) and, for this week, every task carried into it — planned for a week that ended with it unfinished — each with its `number`, title, `state`, `day` (its pick, or null), `due` and what its plan says today: `carried` (how many weeks it has been carried; null when it is not), `left` (a pick from an earlier day this week, not finished), `today` (picked for today) and `overdue` (its due date has passed, not finished). Carried over is worked out from the `week:` line and today, never written: a carried task stays as it is until the person keeps it in this week (`task_plan` with `week: "this"`), sends it to Backlog or cancels it (`task_set`). The answer says the days the week holds (`first`, `last`, by *Weeks start on*) and today, in the vault\'s time zone.',
+      'A week\'s tasks (#720): every task planned for `week` (an ISO week label such as `2026-W49`, `"next"`, or left out for this week) and, for this week, every task carried into it — planned for a week that ended with it unfinished, or finished during this week (#726) — each with its `number`, title, `state`, `day` (its pick, or null), `due`, `done_on` (the day a done task was finished, off its log; null when none says) and what its plan says today: `carried` (how many weeks it has been carried; null when it is not), `left` (a pick from an earlier day this week, not finished), `today` (picked for today) and `overdue` (its due date has passed, not finished). Carried over is worked out from the `week:` line and today, never written: a carried task stays as it is until the person keeps it in this week (`task_plan` with `week: "this"`), sends it to Backlog (`task_plan` with `state: "backlog"` and `week: "none"`, one write) or cancels it (`task_set`). A task in Backlog is never carried. The answer says the days the week holds (`first`, `last`, by *Weeks start on*) and today, in the vault\'s time zone.',
     ),
     write: false,
     input: { week: z.string().optional(), vault },
@@ -1478,6 +1485,7 @@ const planTaskOut = ({ name, title, task, plan }: PlanTaskIn) => ({
   state: task.state,
   day: task.day ?? null,
   due: task.due ?? null,
+  done_on: task.doneOn ?? null,
   carried: plan.carried ?? null,
   left: plan.left === true,
   today: plan.today === true,

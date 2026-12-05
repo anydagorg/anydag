@@ -103,8 +103,11 @@ import {
   setPlace,
   tabById,
   kindOf,
+  TASKS_QUERY,
+  tasksPlaceOf,
   type Tab,
   type Tabs,
+  type TasksPlace,
 } from "@/ui/tabs/model";
 import { changeTabs, tabsNow, useTabs } from "@/ui/tabs/store";
 import { useSettings } from "@/settings/useSettings";
@@ -130,7 +133,9 @@ import {
   SearchPage,
   Settings,
   TablePage,
+  InboxView,
   TasksView,
+  ThisWeekView,
   TrashView,
 } from "@/ui/chunks";
 import { preloadChunks } from "@/ui/chunk";
@@ -506,26 +511,26 @@ function pageQuery(kind: FileKind, target: string | null): Record<string, string
 
 /** Which page an address draws: a listing page first, then a file, by the order the app always read it. */
 function pagesOf(query: URLSearchParams, assistantOn: boolean) {
-  /* `?tasks=1` is the third page, `?inbox=1` the Inbox place of it, and `?quizzes=1` and `?quiz=`
-     the fourth and fifth: each exclusive with the others, as the first two are with each other. */
-  const inbox = query.get("inbox") === "1";
-  const tasks = !inbox && query.get("tasks") === "1";
+  /* `?tasks=` is the Tasks module — This week or All tasks (`tasksPlaceOf`) — the third page, and
+     `?quizzes=1` and `?quiz=` the fourth and fifth: each exclusive with the others, as the first two
+     are with each other. */
+  const tasks = tasksPlaceOf(query) !== null;
   /* `?calendar=` is the Calendar page — `day`, `week`, `month`, or `1` for the range this
      browser used last — exclusive with the rest as they are with each other. */
-  const calendar = !inbox && !tasks && !!query.get("calendar");
+  const calendar = !tasks && !!query.get("calendar");
   /* `?graph=1` is the Graph page: the vault drawn as dots and lines (#459), exclusive with the rest. */
-  const graph = !inbox && !tasks && !calendar && query.get("graph") === "1";
-  const quizzes = !inbox && !tasks && !calendar && !graph && query.get("quizzes") === "1";
+  const graph = !tasks && !calendar && query.get("graph") === "1";
+  const quizzes = !tasks && !calendar && !graph && query.get("quizzes") === "1";
   /* `?trash=1` is the Trash page, exclusive with the rest. */
-  const trash = !inbox && !tasks && !calendar && !graph && !quizzes && query.get("trash") === "1";
+  const trash = !tasks && !calendar && !graph && !quizzes && query.get("trash") === "1";
   /* `?chat=` is the Assistant page: a chat's id, `new`, or `1` for the newest — a page with no
      canvas, exclusive with the rest as they are with each other. With the Assistant turned off
      (#296) the address names no page, and home is drawn. */
-  const assistant = assistantOn && !inbox && !tasks && !calendar && !graph && !quizzes && !trash && !!query.get("chat");
+  const assistant = assistantOn && !tasks && !calendar && !graph && !quizzes && !trash && !!query.get("chat");
   /* `?search=` is the Search page (#677): its value is the query, empty for a page waiting for one.
      A listing page, exclusive with the rest, and one tab whatever the words are. */
-  const search = !inbox && !tasks && !calendar && !graph && !quizzes && !trash && !assistant && query.has("search");
-  const listing = inbox || tasks || calendar || graph || quizzes || trash || assistant || search;
+  const search = !tasks && !calendar && !graph && !quizzes && !trash && !assistant && query.has("search");
+  const listing = tasks || calendar || graph || quizzes || trash || assistant || search;
   const quiz = listing ? null : query.get("quiz");
   /* `?table=` is a table's page, `&tab=` the tab it shows. */
   const table = listing || quiz ? null : query.get("table");
@@ -533,7 +538,7 @@ function pagesOf(query: URLSearchParams, assistantOn: boolean) {
   const file = listing || quiz || table ? null : query.get("file");
   const note = listing || quiz || table || file ? null : query.get("note");
   const board = listing || quiz || table || file || note ? null : query.get("board");
-  return { inbox, tasks, calendar, graph, quizzes, trash, assistant, search, quiz, table, file, note, board };
+  return { tasks, calendar, graph, quizzes, trash, assistant, search, quiz, table, file, note, board };
 }
 
 /**
@@ -556,7 +561,7 @@ export function App() {
   const snapshot = query.get("snapshot") === "1";
   const ai = useAi();
   const shown = pagesOf(query, ai.assistant);
-  const { inbox, tasks, calendar, graph, quizzes, trash, assistant, quiz, table, file, note, board } = shown;
+  const { tasks, calendar, graph, quizzes, trash, assistant, quiz, table, file, note, board } = shown;
 
   /* The document tabs. The first set is the address this page loaded on; the tab in front is the
      one the history entry names while the window still has it. */
@@ -652,8 +657,9 @@ export function App() {
     },
     [setQuery, visit, query],
   );
-  const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: "1" }), [visit]);
-  const openInbox = useCallback(() => visit({ ...pageQuery("board", null), inbox: "1" }), [visit]);
+  /* The Tasks module opens on This week (#726, T4.0). */
+  const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.week }), [visit]);
+  const openInbox = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.inbox }), [visit]);
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
   /* An event's reminder, while the app is open (#737): its notification opens the calendar on the
      occurrence's day, and the event there takes the focus. */
@@ -870,9 +876,9 @@ export function App() {
         quiz={quiz}
         table={table}
         file={file}
-        tasksOpen={tasks}
+        tasksOpen={tasks && tasksPlaceOf(query) !== "inbox"}
         openTasks={openTasks}
-        inboxOpen={inbox}
+        inboxOpen={tasksPlaceOf(query) === "inbox"}
         openInbox={openInbox}
         calendarOpen={calendar}
         openCalendar={openCalendar}
@@ -1163,8 +1169,7 @@ function PageInFront({
   openTrash,
   goHome,
 }: TabPageProps): ReactNode {
-  if (shown.inbox) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} inbox />;
-  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} goSet={goSet} list={list} open={open} />;
   if (shown.calendar) return <CalendarApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />;
   if (shown.graph) return <GraphApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.quizzes) return <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />;
@@ -1503,7 +1508,8 @@ function useHeaderPage(props: PageProps, title: string) {
 }
 
 /**
- * The Tasks page: every note that is a task, as a list or a board — `?tasks=1`.
+ * The Tasks module: *This week* (`?tasks=week`, where it opens, #726) and every note that is a task,
+ * as a list or a board (`?tasks=1`).
  *
  * A third page beside the note and the board, for the note page's reason: nothing on it is a
  * canvas, so `useEditor` is not mounted and owns no key here. It carries the cards the sidebar asks
@@ -1513,22 +1519,22 @@ function useHeaderPage(props: PageProps, title: string) {
 function TasksApp({
   query,
   setQuery,
+  goSet,
   list,
   open,
-  inbox = false,
 }: {
   query: URLSearchParams;
   setQuery: SetQuery;
+  goSet: GoPage;
   list: BoardTree;
   open: OpenFile;
-  /** The Inbox place of the module (T4.0): its own page, its own header, no tabs. */
-  inbox?: boolean;
 }) {
+  const place: TasksPlace = tasksPlaceOf(query) ?? "all";
   const snapshot = query.get("snapshot") === "1";
   const locked = useLocked() && !snapshot;
   const [layout, setLayout] = useState<TasksLayout>(readLayout);
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, inbox ? "Inbox" : "Tasks", openBrowser);
+  const header = usePageHeader(snapshot, place === "week" ? "This week" : place === "inbox" ? "Inbox" : "Tasks", openBrowser);
 
   const chooseLayout = useCallback((next: TasksLayout) => {
     setLayout(next);
@@ -1537,37 +1543,43 @@ function TasksApp({
   const [tab, setTab] = useState<TaskTab>(() => tabOf(readPref(TASKS_TAB)));
   /* The New task dialog: the top bar's button, and `C` on the page. */
   const [asking, setAsking] = useState(false);
-  /* A tab is the list's: pressed on the board, it goes back to the list on that tab. */
+  const goPlace = useCallback((to: TasksPlace) => goSet({ ...pageQuery("board", null), tasks: TASKS_QUERY[to] }), [goSet]);
+  /* A tab is the list's: pressed on the board or on This week, it goes to the list on that tab. */
   const chooseTab = useCallback(
     (next: TaskTab) => {
       setTab(next);
       writeLocal(TASKS_TAB, next);
       if (layout === "board") chooseLayout("list");
+      if (place === "week") goPlace("all");
     },
-    [layout, chooseLayout],
+    [layout, chooseLayout, place, goPlace],
   );
 
   const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list);
 
+  const both = { header, list, locked, asking, onAsk: setAsking, onTab: chooseTab };
+  const openTask = (name: string) => open("note", name);
+
   return (
     <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
-      <TasksView
-        header={header}
-        list={list}
-        layout={layout}
-        onLayout={chooseLayout}
-        onOpen={(name) => open("note", name)}
-        scope={scope}
-        onScope={chooseScope}
-        tagFilter={tagFilter}
-        onTagFilter={chooseTag}
-        locked={locked}
-        tab={tab}
-        onTab={chooseTab}
-        asking={asking}
-        onAsk={setAsking}
-        inbox={inbox}
-      />
+      {place === "week" ? (
+        <ThisWeekView {...both} onOpen={openTask} />
+      ) : place === "inbox" ? (
+        <InboxView {...both} onOpen={openTask} />
+      ) : (
+        <TasksView
+          {...both}
+          layout={layout}
+          onLayout={chooseLayout}
+          onOpen={openTask}
+          scope={scope}
+          onScope={chooseScope}
+          tagFilter={tagFilter}
+          onTagFilter={chooseTag}
+          tab={tab}
+          onWeek={() => goPlace("week")}
+        />
+      )}
       {cards}
     </div>
   );
@@ -3447,19 +3459,29 @@ function BoardApp({
    * does not happen. The names carry no `--dag-` prefix on purpose: that prefix is a *theme token*
    * and `check-theme.mjs` reads it literally, so this would demand a key in every theme for
    * something no theme has an opinion about. `--sidepanel-w` is the same argument, already made.
+   *
+   * **The width is the part in view** (#671): where the side panel is a drawer over the page, it
+   * covers the canvas's right edge without narrowing it, so the drawer's overlap is taken off and the
+   * five rules stand clear of it. The drawer is watched with the rest: it appearing, going and being
+   * dragged are each a resize of its frame. The canvas itself, and the board's layout, keep the whole
+   * width — a drawer moves the floating bars, never the drawing.
    */
   useEffect(() => {
     const el = body.current;
     const canvas = el?.querySelector<HTMLElement>(".dag-viewport");
     if (!el || !canvas) return;
+    const panel = document.querySelector<HTMLElement>(".dag-sidepanel");
     const paint = () => {
+      const drawer = panel?.getAttribute("data-dag-sidepanel-at") === "drawer" && !panel.hidden;
+      const over = drawer ? Math.max(0, canvas.getBoundingClientRect().right - panel.getBoundingClientRect().left) : 0;
       el.style.setProperty("--canvas-x", `${canvas.offsetLeft}px`);
-      el.style.setProperty("--canvas-w", `${canvas.offsetWidth}px`);
+      el.style.setProperty("--canvas-w", `${Math.max(0, canvas.offsetWidth - over)}px`);
     };
     paint();
     const ro = new ResizeObserver(paint);
     ro.observe(canvas);
     ro.observe(el);
+    if (panel) ro.observe(panel);
     return () => ro.disconnect();
   }, [snapshot]);
 

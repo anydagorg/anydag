@@ -474,7 +474,7 @@ test("on a phone with nothing open, Home is the page and the sheet is the toggle
   /* Opening anything puts it away, and the page has the window. */
   await page.locator("[data-dag-sidebar-tasks]").click();
   await expect(sidebar(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/tasks=1/);
+  await expect(page).toHaveURL(/tasks=week/);
 });
 
 test.describe("on a phone", () => {
@@ -603,7 +603,7 @@ test("Inbox is a row under Tasks, with how many wait there, and opens its place"
   const n = Number(await count.textContent());
   expect(n).toBeGreaterThan(0);
   await inbox.click();
-  await expect(page).toHaveURL(/inbox=1/);
+  await expect(page).toHaveURL(/tasks=inbox/);
   await expect(page.locator('[data-dag-tasks="inbox"]')).toBeVisible();
   await expect(inbox).toHaveAttribute("aria-current", "page");
 });
@@ -642,7 +642,7 @@ test("a place is put away from its menu, still opens from find and run, and Sett
   const place = page.locator('[data-dag-find-place="tasks"]');
   await expect(place).toBeVisible();
   await input.press("Enter");
-  await expect(page).toHaveURL(/tasks=1/);
+  await expect(page).toHaveURL(/tasks=week/);
   await expect(page.locator("[data-dag-tasks]")).toBeVisible();
 
   /* Settings → Appearance → Places brings it back. */
@@ -731,17 +731,19 @@ test("on a laptop window the grip widens it past the quarter the default keeps t
   const box = (await page.locator("[data-dag-sidebar-grip]").boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 150, box.y + 200, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2 + 100, box.y + 200, { steps: 4 });
   /* It follows the pointer while it is held, not only once it is let go. */
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(382);
-  /* And stops at half the window, however far the pointer goes. */
+  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(332);
+  /* And stops where the page keeps its floor of 560px (#671), however far the pointer goes: 926 − 560.
+     Letting go there never makes the column step aside. */
   await page.mouse.move(box.x + 700, box.y + 200, { steps: 4 });
   await page.mouse.up();
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(463);
+  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(366);
+  await expect(docked(page)).toBeVisible();
 
   await page.reload();
   await ready(page);
-  await expect.poll(async () => Math.round((await docked(page).boundingBox())!.width)).toBe(463);
+  await expect.poll(async () => Math.round((await docked(page).boundingBox())!.width)).toBe(366);
   await page.locator("[data-dag-sidebar-grip]").dblclick();
   await expect.poll(async () => Math.round((await docked(page).boundingBox())!.width)).toBe(232);
 });

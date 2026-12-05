@@ -86,7 +86,7 @@ export const WEEK_ROUTES = [
     operationId: "week",
     summary: "A week's tasks",
     description:
-      "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
+      "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, or finished during this week, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
     tag: TAG,
     query: z.object({
       week: param("The week, `2026-W49`; left out, this week.", z.string().optional()),

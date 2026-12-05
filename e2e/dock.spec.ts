@@ -231,18 +231,23 @@ test("the zoom cluster never covers the dock, and every control answers its own 
   /* Above it rather than beside it, because there is no room beside it. */
   expect(narrow.zoom.y + narrow.zoom.h).toBeLessThanOrEqual(narrow.dock.y);
 
-  /* The worst case: the editor panel docked as well, which leaves the drawing narrower than the
-     dock itself — the bar overflows the canvas on both sides and the cluster sits over its right
-     end, not past it. This is where all nine controls were unclickable. */
+  /* The worst case: the editor panel open as well. It used to dock, leaving the drawing narrower
+     than the dock itself, where all nine controls were unclickable; now the page keeps its floor
+     (#671): the sidebar steps aside and the panel is a drawer over the page's right edge. The
+     drawing keeps the window, and the two bars stand in the part the drawer leaves in view. */
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dag-library]")).toHaveCount(0);
   await page.locator('[data-dag-item="a"]').click();
   await page.locator("[data-dag-selbar-edit]").click();
   await expect(page.locator("[data-dag-inspector]")).toBeVisible();
-  await expect.poll(async () => (await boxes()).canvas.w, { timeout: 5_000 }).toBeLessThan(400);
+  await expect(page.locator("[data-dag-sidepanel]")).toHaveAttribute("data-dag-sidepanel-at", "drawer");
+  await expect.poll(async () => (await boxes()).canvas.w, { timeout: 5_000 }).toBe(800);
   await expect.poll(covered, { timeout: 5_000 }).toEqual([]);
   const narrowest = await boxes();
   expect(apart(narrowest.dock, narrowest.zoom)).toBe(true);
+  const drawerX = (await page.locator("[data-dag-sidepanel]").boundingBox())!.x;
+  expect(narrowest.dock.x + narrowest.dock.w).toBeLessThanOrEqual(drawerX);
+  expect(narrowest.zoom.x + narrowest.zoom.w).toBeLessThanOrEqual(drawerX);
 
   /* And a real press lands on it: ⋯ was the control the cluster sat on. */
   await page.locator("[data-dag-more]").click();

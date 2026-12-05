@@ -627,6 +627,7 @@ const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
   a?.parent === b?.parent &&
   a?.blockedBy === b?.blockedBy &&
   a?.body === b?.body &&
+  a?.doneOn === b?.doneOn &&
   a?.items?.done === b?.items?.done &&
   a?.items?.total === b?.items?.total &&
   Math.abs((a?.changed ?? 0) - (b?.changed ?? 0)) < 60_000;
