@@ -826,17 +826,6 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__chip-open:focus-visible,
 .dag-tasks__chip-clear:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
 
-/* A selected row is tinted with the accent, as a selection is everywhere in the app. */
-.dag-tasks__row[data-selected] { background: var(--dag-color-accentSoft); }
-.dag-tasks__row[data-selected]:hover { background: var(--dag-color-accentSoft); }
-.dag-tasks__row[data-selected]::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 2px;
-  background: var(--dag-color-accent);
-}
-
 /* The Display menu's columns, switched off: the cell goes, and the last change's cell keeps the row's menu. */
 .dag-tasks[data-hide-priority] .dag-tasks__pri,
 .dag-tasks[data-hide-items] .dag-tasks__cell--items,
@@ -907,16 +896,13 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-tasks__n { color: var(--dag-color-slate); }
 .dag-tasks__rows { display: flex; flex-direction: column; }
 
-/* A row: the mark, the title, the page mark, then its columns, each a fixed width so they line up.
-   A list row (#663), its rule inside its height. */
+/* A row is the list row (`ListRow`, #664, `04-file-lists.css`), which draws its states: the
+   priority and the status mark, the title, the page mark and the tags, then its columns, each a
+   fixed width so they line up. Its rule is inside its height (#663), and the start leaves the gutter
+   a selected row's tick is drawn in. */
 .dag-tasks__row {
-  position: relative;
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  gap: 8px;
   min-height: var(--chrome-row-list);
-  padding: 0 16px 0 10px;
+  padding: 0 16px 0 20px;
   border-bottom: 1px solid var(--dag-color-outlineSoft);
 }
 /* The priority sits tight against the status mark: the two read as one lead-in to the title. */
@@ -926,8 +912,11 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-tasks__pri[data-dag-task-priority="none"] .dag-task-priority { visibility: hidden; }
 .dag-tasks__row:hover .dag-tasks__pri[data-dag-task-priority="none"] .dag-task-priority,
 .dag-tasks__row:focus-within .dag-tasks__pri[data-dag-task-priority="none"] .dag-task-priority { visibility: visible; }
-.dag-tasks__row:hover { background: var(--dag-color-paper100); }
-.dag-tasks__row[data-done] .dag-tasks__title { color: var(--dag-color-slate); text-decoration: line-through; }
+/* Finished — done or cancelled (#716): the status mark filled, its tick or its cross cut out of it in
+   the row's ground (the name goes quiet in `ListRow`'s rule, with no line through it). The two are
+   told apart by the shape cut out, not by their hue. */
+.dag-tasks__row[data-done] .dag-task-glyph:is([data-status="done"], [data-status="cancelled"]) circle { fill: currentColor; }
+.dag-tasks__row[data-done] .dag-task-glyph:is([data-status="done"], [data-status="cancelled"]) path { stroke: var(--dag-color-card); }
 .dag-tasks__title {
   flex: 0 1 auto;
   min-width: 0;
@@ -938,19 +927,19 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--dag-color-ink);
+  color: inherit;
   background: transparent;
   border: none;
   cursor: pointer;
 }
 .dag-tasks__title:hover { text-decoration: underline; text-decoration-color: var(--dag-color-outline); }
-.dag-tasks__title:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-tasks__page { display: inline-flex; flex: none; color: var(--dag-color-slate); }
 .dag-tasks__cell { display: flex; flex: none; align-items: center; justify-content: flex-end; }
 .dag-tasks__cell--items { width: 84px; }
 .dag-tasks__cell--project { width: 116px; }
 .dag-tasks__cell--project .dag-project-chip { max-width: 100%; }
-.dag-tasks__cell--due { width: 88px; }
+/* An overdue date says so in words (*Overdue, Tue 1 Dec*, #664) and is wider: it widens its cell. */
+.dag-tasks__cell--due { min-width: 88px; }
 .dag-tasks__cell--changed { position: relative; width: 50px; }
 .dag-tasks__items {
   display: inline-flex;
@@ -987,7 +976,7 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
   .dag-tasks__cell--project { display: none; }
 }
 @media (max-width: 719px) {
-  .dag-tasks__row { min-height: var(--dag-ui-control-touch); padding-inline: 12px 8px; }
+  .dag-tasks__row { min-height: var(--dag-ui-control-touch); padding-inline: 20px 8px; }
   .dag-tasks__title { font-size: var(--chrome-text-lg); }
 }
 
