@@ -1,0 +1,22 @@
+{
+  "about": "A `repeat:` is read lenient in spelling (case and spaces); an `until:` that is no date is none, and a `skip:` keeps only its dates, earliest first.",
+  "bom": false,
+  "frontmatter": "title: Standup\nkind: event\nstart: 2026-12-07T09:00+01:00\nrepeat: Every  3 Weeks\nuntil: soon\nskip:\n  - 2026-12-28\n  - not a date\n  - 2026-12-14",
+  "body": "",
+  "title": "Standup",
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-07T09:00+01:00",
+    "repeat": "every 3 weeks",
+    "skip": [
+      "2026-12-14",
+      "2026-12-28"
+    ]
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

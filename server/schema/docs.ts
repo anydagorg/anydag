@@ -224,8 +224,29 @@ export const EventBody = body(
       z.string().nullable(),
       "Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none.",
     ),
+    repeat: kept(
+      z.string().nullable(),
+      "How it repeats: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`. `null` makes it one event again, its `until` and `skip` going too.",
+    ),
+    until: kept(z.string().nullable(), "The last day a series can fall on (`YYYY-MM-DD`, included)."),
+    skip: kept(z.array(z.string()).nullable(), "The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none."),
+    base: Base(),
   },
   ["name"],
+);
+
+export const OccurrenceBody = body(
+  "OccurrenceBody",
+  "One occurrence of an event that repeats, moved or changed alone — the answer *this one*. The occurrence on `date` becomes a file of its own, the series' file without its `repeat`, `until` and `skip`, at the times and place given (a field left out is the occurrence's own; an `end` left out keeps its length), and the series is given `date` in its `skip`. Two writes; when the second is refused the first is taken back, and nothing is left written. A time with no offset is read in the vault's time zone.",
+  {
+    name: name("The series' note's name."),
+    date: kept(z.string(), "Which occurrence: the day the series puts it on (`YYYY-MM-DD`)."),
+    start: kept(z.string(), "Its new start: a date (`YYYY-MM-DD`, all day) or a time."),
+    end: kept(z.string().nullable(), "Its new end, in `start`'s form; `null` for none."),
+    where: kept(z.string().nullable(), "Its own place; `null` or blank for none."),
+    base: Base(),
+  },
+  ["name", "date"],
 );
 
 export const TableBody = body(
@@ -779,6 +800,7 @@ export const DOC_ROUTES = [
     path: "/__board/event",
     operationId: "event",
     summary: "Set when an event starts and ends, and where it is",
+    conflict: true,
     tag: TAG,
     body: { schema: EventBody },
     answers: {
@@ -788,9 +810,31 @@ export const DOC_ROUTES = [
       ),
     },
     refuses: {
-      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start.",
+      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat.",
       404: "No such note.",
-      409: "The note kept changing underneath the edit.",
+      409: "The note changed since `base`, or kept changing underneath the edit.",
+    },
+  }),
+  route({
+    method: "post",
+    path: "/__board/event/occurrence",
+    operationId: "eventOccurrence",
+    summary: "Move or change one occurrence of an event that repeats",
+    description:
+      "The answer *this one*: a new note for that day, and the day added to the series' `skip`. *All* is `/__board/event` on the series' note.",
+    conflict: true,
+    tag: TAG,
+    body: { schema: OccurrenceBody },
+    answers: {
+      200: json(
+        "The series as it is now, and the note the occurrence became.",
+        z.object({ name: z.string(), event: NoteEvent, copy: z.string(), id: z.string().nullable(), occurrence: NoteEvent }),
+      ),
+    },
+    refuses: {
+      400: "A date or a time that does not read; a note that is no event or does not repeat; no occurrence on that date; an end in the other form, or before the start.",
+      404: "No such note.",
+      409: "The series changed since `base`, or while the occurrence was being made; nothing was written.",
     },
   }),
   route({
