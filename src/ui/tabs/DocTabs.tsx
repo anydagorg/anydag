@@ -5,6 +5,7 @@ import {
   Home,
   ListTodo,
   Plus,
+  Search,
   Sparkles,
   Table2,
   Trash2,
@@ -42,6 +43,7 @@ const KIND_ICON = {
   quizzes: GraduationCap,
   trash: Trash2,
   assistant: Sparkles,
+  search: Search,
   home: Home,
 } satisfies Record<Exclude<TabKind, "file">, LucideIcon>;
 

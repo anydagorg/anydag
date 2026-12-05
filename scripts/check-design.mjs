@@ -244,6 +244,31 @@ const findProblems = [];
   }
 }
 
+/* ---- Search is a page in a tab (#677) ---- */
+
+/*
+ * DESIGN.md's *Search, a page*: the page is not a dialog; its results are `ListRow`s grouped under
+ * a file's label in the label voice, and the tab it opens in says the query. Read off the page and
+ * the tab model, which is where the order and the name are written.
+ */
+const searchProblems = [];
+{
+  const file = at("src", "ui", "SearchPage.tsx");
+  const src = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (!src) searchProblems.push("src/ui/SearchPage.tsx is missing");
+  else {
+    if (!/<ListRow\b/.test(src)) searchProblems.push("the page's results are not ListRow");
+    if (!/className="dag-voice-label"/.test(src))
+      searchProblems.push("a file's group heading is not in the label voice (dag-voice-label)");
+    if (/data-dag-boards|BoardBrowser/.test(src)) searchProblems.push("the page still draws the search dialog");
+    if (/from "\.\/Dialog"/.test(src)) searchProblems.push("Search is drawn as a Dialog, not a page");
+  }
+  const tabs = at("src", "ui", "tabs", "model.ts");
+  const tabSrc = fs.existsSync(tabs) ? fs.readFileSync(tabs, "utf8") : "";
+  if (!/q\.has\("search"\)/.test(tabSrc)) searchProblems.push("the address has no search place");
+  if (!/`Search: \$\{query\}`/.test(tabSrc)) searchProblems.push("the tab does not say the query");
+}
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
@@ -256,6 +281,11 @@ if (findProblems.length) {
   for (const p of findProblems) console.error(`  ${p}`);
   process.exit(1);
 }
+if (searchProblems.length) {
+  console.error(`Search is not drawn as DESIGN.md says (*Search, a page*):\n`);
+  for (const p of searchProblems) console.error(`  ${p}`);
+  process.exit(1);
+}
 if (rowProblems.length) {
   console.error(`${rowProblems.length} list row state(s) told by hue, or struck through:\n`);
   for (const p of rowProblems) console.error(`  ${p}`);
@@ -263,5 +293,5 @@ if (rowProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows`,
 );

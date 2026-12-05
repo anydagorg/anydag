@@ -4,7 +4,7 @@ import { collation } from "@/locale";
 /**
  * What the board list and the sidebar know about a set of files, with no DOM in it.
  *
- * These lived inside `BoardBrowser.tsx` while it was the only surface over them, which meant the only thing that had
+ * These lived inside the search card while it was the only surface over them, which meant the only thing that had
  * ever run them was a Playwright check opening a dialog — and every defect fixed in them along the
  * way (a flat list headed by whole paths, a string sort that put `round-10` before
  * `round-2`, a folder holding only a subfolder called empty, emptiness read off the *filtered*

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, openSearch } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { pageMore } from "./more";
 import { openSidebar } from "./sidebar";
@@ -764,14 +764,14 @@ test("#31 in a note opens the task carrying it, and the task's page lists the no
   expect(read("asks")).toBe(`---\ntitle: "Ops log"\n---\nBlocked on #${number} until Friday.\n`);
 });
 
-test("#31 typed into find-and-run is the task carrying it, and Enter opens it", async ({ page }) => {
+test("#31 typed into Search is the task carrying it, and Enter opens it", async ({ page }) => {
   const target = write("found", "Rotate the keys");
   const number = await numbered(page, target);
   const plain = write("start", "Somewhere to start");
   await page.goto(`/?note=${plain}`);
   await ready(page);
-  await openBoards(page);
-  const box = page.locator("[data-dag-boards] input");
+  await openSearch(page);
+  const box = page.locator("[data-dag-search-input]");
   await box.fill(`#${number}`);
   await expect(page.locator(`[data-dag-search-numbered="${number}"] [data-dag-search-task="${target}"]`)).toContainText(
     "Rotate the keys",
@@ -781,7 +781,7 @@ test("#31 typed into find-and-run is the task carrying it, and Enter opens it", 
   await expect(page.locator(`[data-dag-taskbar-number="${number}"]`)).toBeVisible();
 
   /* A number no task carries says so, and opens nothing. */
-  await openBoards(page);
+  await openSearch(page);
   await box.fill("#999999999");
   await expect(page.locator("[data-dag-search-task-none]")).toContainText("No task is #999999999");
 });

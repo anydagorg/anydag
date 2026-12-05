@@ -13,7 +13,17 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  createContext,
+  useContext,
+  type ReactNode,
+} from "react";
 
 import { contentBounds, placeItems } from "@/board/flow";
 import { isDiagramType, isLinkType } from "@/board/types";
@@ -119,11 +129,10 @@ import { PageLoading } from "@/ui/StateForm";
 import { Button, IconButton } from "@/ui/controls";
 import { stepOrder } from "@/ui/taskModel";
 import { Shell, useSidebar } from "@/ui/Shell";
-import type { Finding } from "@/ui/FindRun";
 import { useLeaderCommands } from "@/ui/commands";
 import {
   AssistantView,
-  Finder,
+  FindRun,
   CalendarView,
   FeedbackCard,
   GraphPage,
@@ -131,6 +140,7 @@ import {
   TaskTabs,
   QuizEditor,
   QuizzesView,
+  SearchPage,
   Settings,
   TablePage,
   TasksView,
@@ -521,7 +531,10 @@ function pagesOf(query: URLSearchParams, assistantOn: boolean) {
      canvas, exclusive with the rest as they are with each other. With the Assistant turned off
      (#296) the address names no page, and home is drawn. */
   const assistant = assistantOn && !tasks && !calendar && !graph && !quizzes && !trash && !!query.get("chat");
-  const listing = tasks || calendar || graph || quizzes || trash || assistant;
+  /* `?search=` is the Search page (#677): its value is the query, empty for a page waiting for one.
+     A listing page, exclusive with the rest, and one tab whatever the words are. */
+  const search = !tasks && !calendar && !graph && !quizzes && !trash && !assistant && query.has("search");
+  const listing = tasks || calendar || graph || quizzes || trash || assistant || search;
   const quiz = listing ? null : query.get("quiz");
   /* `?table=` is a table's page, `&tab=` the tab it shows. */
   const table = listing || quiz ? null : query.get("table");
@@ -529,7 +542,7 @@ function pagesOf(query: URLSearchParams, assistantOn: boolean) {
   const file = listing || quiz || table ? null : query.get("file");
   const note = listing || quiz || table || file ? null : query.get("note");
   const board = listing || quiz || table || file || note ? null : query.get("board");
-  return { tasks, calendar, graph, quizzes, trash, assistant, quiz, table, file, note, board };
+  return { tasks, calendar, graph, quizzes, trash, assistant, search, quiz, table, file, note, board };
 }
 
 /**
@@ -652,6 +665,9 @@ export function App() {
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
   const openGraph = useCallback(() => visit({ ...pageQuery("board", null), graph: "1" }), [visit]);
   const openTrash = useCallback(() => visit({ ...pageQuery("board", null), trash: "1" }), [visit]);
+  /* The Search page (#677), with the words the field's last row carried. Empty is a page waiting for
+     a query; it is still the one Search tab. */
+  const openSearch = useCallback((query: string) => visit({ ...pageQuery("board", null), search: query }), [visit]);
   /* The Assistant page, on a chat; `1` is the newest one the vault has. */
   const openAssistantPage = useCallback(
     (chat?: string | null) => visit({ ...pageQuery("board", null), chat: chat ?? "1" }),
@@ -796,7 +812,7 @@ export function App() {
   /* While a reference is being resolved the page draws nothing — but the sidebar stays, where the
      whole window used to go blank for the round trip. Keyed by its tab, so a tab brought to the
      front draws its own page rather than taking over the last tab's. */
-  const common = { goSet, list, open, openQuizzes, openTrash, goHome };
+  const common = { goSet, list, open, openQuizzes, openTrash, openSearch, goHome };
   const page = ref ? null : <TabPage shown={shown} query={query} setQuery={setQuery} {...common} />;
   /* The notes kept mounted behind it (`ui/tabs/keep.ts`): the most recently in front, up to
      `LIVE_NOTES`. Each is drawn from its own place, and what it sets goes to its tab, not the address. */
@@ -822,87 +838,89 @@ export function App() {
         )}
       </TabFrame>
     ));
-  if (snapshot) return page;
+  if (snapshot) return <SearchDoor value={openSearch}>{page}</SearchDoor>;
   return (
-    <Shell
-      boards={list.boards}
-      notes={list.notes}
-      folders={list.folders}
-      titles={list.titles}
-      ids={list.ids}
-      tasks={list.tasks}
-      taskFolder={list.taskFolder}
-      projects={list.projects}
-      events={list.events}
-      tags={list.tags}
-      quizzes={list.quizzes}
-      questions={list.questions}
-      tables={list.tables}
-      attachments={list.files}
-      sizes={list.sizes}
-      loading={!list.loaded}
-      listFailed={listFailed}
-      onRetryList={retryList}
-      board={board}
-      note={note}
-      quiz={quiz}
-      table={table}
-      file={file}
-      tasksOpen={tasks}
-      openTasks={openTasks}
-      calendarOpen={calendar}
-      openCalendar={openCalendar}
-      graphOpen={graph}
-      openGraph={openGraph}
-      quizzesOpen={quizzes}
-      openQuizzes={openQuizzes}
-      trashOpen={trash}
-      openTrash={openTrash}
-      assistantOpen={assistant}
-      openAssistant={openAssistantPage}
-      openHome={goHome}
-      open={open}
-    >
-      <div className="dag-docs">
-        <WindowRow
-          tabs={tabs}
-          active={active}
-          titles={list.titles}
-          onSwitch={switchTab}
-          onClose={closeDocTab}
-          onCloseOthers={closeOtherTabs}
-          onReopen={reopenTab}
-          onMove={moveDocTab}
-          onNew={newDocTab}
-        />
-        {frames}
-        {closedTabs.note ? (
-          <Toast
-            icon={closedTabs.note.trashed ? Trash2 : X}
-            data-dag-doctabs-closed={closedTabs.note.trashed ? "trash" : "gone"}
-            title={closedTabs.note.text}
-            timeout={10_000}
-            onTimeout={closedTabs.dismiss}
-            onDismiss={closedTabs.dismiss}
-            actions={
-              closedTabs.note.trashed ? (
-                <Button
-                  data-dag-doctabs-closed-trash=""
-                  onClick={() => {
-                    closedTabs.dismiss();
-                    openTrash();
-                  }}
-                >
-                  View trash
-                </Button>
-              ) : undefined
-            }
-          >
-            <ToastWords>{closedTabs.note.text}</ToastWords>
-          </Toast>
-        ) : null}
-      </div>
-    </Shell>
+    <SearchDoor value={openSearch}>
+      <Shell
+        boards={list.boards}
+        notes={list.notes}
+        folders={list.folders}
+        titles={list.titles}
+        ids={list.ids}
+        tasks={list.tasks}
+        taskFolder={list.taskFolder}
+        projects={list.projects}
+        events={list.events}
+        tags={list.tags}
+        quizzes={list.quizzes}
+        questions={list.questions}
+        tables={list.tables}
+        attachments={list.files}
+        sizes={list.sizes}
+        loading={!list.loaded}
+        listFailed={listFailed}
+        onRetryList={retryList}
+        board={board}
+        note={note}
+        quiz={quiz}
+        table={table}
+        file={file}
+        tasksOpen={tasks}
+        openTasks={openTasks}
+        calendarOpen={calendar}
+        openCalendar={openCalendar}
+        graphOpen={graph}
+        openGraph={openGraph}
+        quizzesOpen={quizzes}
+        openQuizzes={openQuizzes}
+        trashOpen={trash}
+        openTrash={openTrash}
+        assistantOpen={assistant}
+        openAssistant={openAssistantPage}
+        openHome={goHome}
+        open={open}
+      >
+        <div className="dag-docs">
+          <WindowRow
+            tabs={tabs}
+            active={active}
+            titles={list.titles}
+            onSwitch={switchTab}
+            onClose={closeDocTab}
+            onCloseOthers={closeOtherTabs}
+            onReopen={reopenTab}
+            onMove={moveDocTab}
+            onNew={newDocTab}
+          />
+          {frames}
+          {closedTabs.note ? (
+            <Toast
+              icon={closedTabs.note.trashed ? Trash2 : X}
+              data-dag-doctabs-closed={closedTabs.note.trashed ? "trash" : "gone"}
+              title={closedTabs.note.text}
+              timeout={10_000}
+              onTimeout={closedTabs.dismiss}
+              onDismiss={closedTabs.dismiss}
+              actions={
+                closedTabs.note.trashed ? (
+                  <Button
+                    data-dag-doctabs-closed-trash=""
+                    onClick={() => {
+                      closedTabs.dismiss();
+                      openTrash();
+                    }}
+                  >
+                    View trash
+                  </Button>
+                ) : undefined
+              }
+            >
+              <ToastWords>{closedTabs.note.text}</ToastWords>
+            </Toast>
+          ) : null}
+        </div>
+      </Shell>
+    </SearchDoor>
   );
 }
 
@@ -1099,17 +1117,7 @@ function useBehindTabs(): { query(tab: Tab): URLSearchParams; setter(id: string)
  *
  * `?note=` and `?board=` are exclusive: opening either clears the other.
  */
-function TabPage({
-  shown,
-  query,
-  setQuery,
-  goSet,
-  list,
-  open,
-  openQuizzes,
-  openTrash,
-  goHome,
-}: {
+type TabPageProps = {
   shown: ReturnType<typeof pagesOf>;
   query: URLSearchParams;
   setQuery: SetQuery;
@@ -1119,52 +1127,71 @@ function TabPage({
   openQuizzes(run?: QuizzesRun): void;
   openTrash(): void;
   goHome(): void;
-}) {
-  const { tasks, calendar, graph, quizzes, trash, assistant, quiz, table, file, note } = shown;
+};
+
+function TabPage(props: TabPageProps) {
   return (
     <PageUnlessLost>
-      {tasks ? (
-        <TasksApp query={query} setQuery={setQuery} list={list} open={open} />
-      ) : calendar ? (
-        <CalendarApp query={query} setQuery={setQuery} list={list} open={open} />
-      ) : graph ? (
-        <GraphApp query={query} setQuery={setQuery} list={list} open={open} />
-      ) : quizzes ? (
-        <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />
-      ) : trash ? (
-        <TrashApp query={query} setQuery={setQuery} list={list} open={open} />
-      ) : assistant ? (
-        <AssistantApp query={query} setQuery={setQuery} list={list} open={open} />
-      ) : quiz ? (
-        <QuizApp
-          name={quiz}
-          query={query}
-          setQuery={setQuery}
-          list={list}
-          open={open}
-          openQuizzes={openQuizzes}
-          openTrash={openTrash}
-          goHome={goHome}
-        />
-      ) : table ? (
-        <TableApp name={table} query={query} setQuery={setQuery} list={list} open={open} openTrash={openTrash} goHome={goHome} />
-      ) : file ? (
-        <FileApp name={file} query={query} setQuery={setQuery} list={list} open={open} />
-      ) : note ? (
-        <NoteApp
-          name={note}
-          query={query}
-          setQuery={setQuery}
-          goSet={goSet}
-          list={list}
-          open={open}
-          openTrash={openTrash}
-          goHome={goHome}
-        />
-      ) : (
-        <BoardApp query={query} setQuery={setQuery} goSet={goSet} list={list} open={open} openTrash={openTrash} goHome={goHome} />
-      )}
+      <PageInFront {...props} />
     </PageUnlessLost>
+  );
+}
+
+/**
+ * Which page the address draws, as a sequence of early returns: a listing page first — Tasks, the
+ * Calendar, the Graph, Quizzes, the Trash, the Assistant, Search — then a file, by the order `App`
+ * has always read it. One `if` a page keeps the branch shallow enough to read, where the nested
+ * ternary it replaced grew one level per page.
+ */
+function PageInFront({ shown, query, setQuery, goSet, list, open, openQuizzes, openTrash, goHome }: TabPageProps): ReactNode {
+  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.calendar) return <CalendarApp query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.graph) return <GraphApp query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.quizzes) return <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />;
+  if (shown.trash) return <TrashApp query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.assistant) return <AssistantApp query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.search) return <SearchApp query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.quiz)
+    return (
+      <QuizApp
+        name={shown.quiz}
+        query={query}
+        setQuery={setQuery}
+        list={list}
+        open={open}
+        openQuizzes={openQuizzes}
+        openTrash={openTrash}
+        goHome={goHome}
+      />
+    );
+  if (shown.table)
+    return (
+      <TableApp
+        name={shown.table}
+        query={query}
+        setQuery={setQuery}
+        list={list}
+        open={open}
+        openTrash={openTrash}
+        goHome={goHome}
+      />
+    );
+  if (shown.file) return <FileApp name={shown.file} query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.note)
+    return (
+      <NoteApp
+        name={shown.note}
+        query={query}
+        setQuery={setQuery}
+        goSet={goSet}
+        list={list}
+        open={open}
+        openTrash={openTrash}
+        goHome={goHome}
+      />
+    );
+  return (
+    <BoardApp query={query} setQuery={setQuery} goSet={goSet} list={list} open={open} openTrash={openTrash} goHome={goHome} />
   );
 }
 
@@ -1206,24 +1233,24 @@ function useChromeRequests(on: { search(): void; settings(tab?: SettingsTab): vo
 }
 
 /**
- * Which door to finding is open on a page (#676): find and run — the sidebar's Search, `space O`,
- * which the same chord puts away again on a board — or Search itself, from the top bar's name or a
- * file that could not be opened. Plain state: a dialog open for the moment it takes is no preference.
+ * **Find and run** open on a page (#676): the sidebar's *Search* and `space O` — which the same
+ * chord puts away again on a board — open it. Search itself is a page now (#677), so nothing here
+ * is a second door: the field's last row is the way to it. Plain state: a dialog open for the
+ * moment it takes is no preference.
  */
 function useFinding() {
-  const [browsing, setBrowsing] = useState<Finding | null>(null);
+  const [field, setField] = useState(false);
   return {
-    browsing,
-    openBrowser: useCallback(() => setBrowsing("search"), []),
-    openField: useCallback(() => setBrowsing("field"), []),
-    closeBrowser: useCallback(() => setBrowsing(null), []),
-    toggleField: useCallback(() => setBrowsing((v) => (v ? null : "field")), []),
+    field,
+    openField: useCallback(() => setField(true), []),
+    closeField: useCallback(() => setField(false), []),
+    toggleField: useCallback(() => setField((v) => !v), []),
   };
 }
 
 /**
- * The cards a page without a canvas draws when the chrome asks — find and run, Search, Settings and
- * Send feedback — and the two keys it answers (`usePageKeys`). A board has its own keys (`useEditor`).
+ * The cards a page without a canvas draws when the chrome asks — find and run, Settings and Send
+ * feedback — and the two keys it answers (`usePageKeys`). A board has its own keys (`useEditor`).
  */
 function usePageDoors(snapshot: boolean) {
   const finding = useFinding();
@@ -1309,7 +1336,14 @@ function readLayout(): TasksLayout {
 }
 
 /**
- * What every page without a canvas carries: the cards the sidebar asks a page for — the search,
+ * The one way a page opens Search (#677): `App`'s own visit, so the page is the front tab's, a new
+ * history entry, and Back returns to it with the words in its box. A context rather than a prop on
+ * every page: it is the same door, and a page that draws a field only has to hand it on.
+ */
+const SearchDoor = createContext<(query: string) => void>(() => undefined);
+
+/**
+ * What every page without a canvas carries: the cards the chrome asks a page for — find and run,
  * Settings and Send feedback — and the two keys such a page answers. The Tasks page's first, then
  * the two quiz pages'; one copy, where a third page would otherwise have made three.
  */
@@ -1331,10 +1365,11 @@ function usePageChrome({
   table?: string | null;
   /** And the attachment. */
   file?: string | null;
-}): { themeName: string; scheme: "light" | "dark"; openBrowser(): void; cards: ReactNode } {
+}): { themeName: string; scheme: "light" | "dark"; openField(): void; cards: ReactNode } {
   const snapshot = query.get("snapshot") === "1";
   const { theme, name: themeName, setName: setTheme } = useTheme(query.get("theme") ?? undefined, snapshot);
-  const { browsing, openBrowser, closeBrowser, settings, feedback } = usePageDoors(snapshot);
+  const { field, openField, closeField, settings, feedback } = usePageDoors(snapshot);
+  const openSearch = useContext(SearchDoor);
   const chooseTheme = useCallback(
     (n: string) => {
       setTheme(n);
@@ -1344,19 +1379,14 @@ function usePageChrome({
   );
   const cards = snapshot ? null : (
     <>
-      {browsing ? (
-        <Finder
-          key={browsing}
-          opens={browsing}
+      {field ? (
+        <FindRun
           boards={list.boards}
           notes={list.notes}
           quizzes={list.quizzes}
           tables={list.tables}
           files={list.files}
-          folders={list.folders}
-          loaded={list.loaded}
           titles={list.titles}
-          tags={list.tags}
           tasks={list.tasks}
           events={list.events}
           board={null}
@@ -1369,7 +1399,8 @@ function usePageChrome({
             aimAt(part);
             open(kind, target);
           }}
-          onClose={closeBrowser}
+          onSearch={openSearch}
+          onClose={closeField}
         />
       ) : null}
       {settings.open ? (
@@ -1386,7 +1417,42 @@ function usePageChrome({
       {feedback.open ? <FeedbackCard document={null} onClose={feedback.close} /> : null}
     </>
   );
-  return { themeName, scheme: theme.color.scheme === "dark" ? "dark" : "light", openBrowser, cards };
+  return { themeName, scheme: theme.color.scheme === "dark" ? "dark" : "light", openField, cards };
+}
+
+/** The props every listing page takes: its address, the listing, and the window's own way of opening a file. */
+type ListingProps = {
+  query: URLSearchParams;
+  setQuery: SetQuery;
+  list: BoardTree;
+  open: OpenFile;
+};
+
+/**
+ * The Search page (#677, decision 2.2): the field's last row opens it in a tab of its own, with the
+ * words in its header. It stays open beside a file, a result opens its file at the passage, and
+ * Back returns to it because it is an entry in the window's history as every page is.
+ */
+function SearchApp({ query, setQuery, list, open }: ListingProps) {
+  const snapshot = query.get("snapshot") === "1";
+  const { openField, cards } = usePageChrome({ query, setQuery, list, open });
+  return (
+    <div className="dag-app dag-app--search" data-snapshot={snapshot ? "1" : undefined}>
+      <SearchPage
+        query={query.get("search") ?? ""}
+        list={list}
+        snapshot={snapshot}
+        onQuery={(next) => setQuery("search", next)}
+        onOpen={open}
+        onOpenAt={(kind, target, part) => {
+          aimAt(part);
+          open(kind, target);
+        }}
+        onField={openField}
+      />
+      {cards}
+    </div>
+  );
 }
 
 /**
@@ -1411,7 +1477,7 @@ function TasksApp({
   const snapshot = query.get("snapshot") === "1";
   const locked = useLocked() && !snapshot;
   const [layout, setLayout] = useState<TasksLayout>(readLayout);
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const { openField, cards } = usePageChrome({ query, setQuery, list, open });
 
   const chooseLayout = useCallback((next: TasksLayout) => {
     setLayout(next);
@@ -1454,7 +1520,7 @@ function TasksApp({
         <Toolbar
           boardName={null}
           title="Tasks"
-          onBoards={openBrowser}
+          onBoards={openField}
           views={<TaskTabs tab={tab} list={list} board={layout === "board"} onTab={chooseTab} />}
         >
           <Button
@@ -1512,12 +1578,12 @@ function GraphApp({
   open: OpenFile;
 }) {
   const snapshot = query.get("snapshot") === "1";
-  const { themeName, openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const { themeName, openField, cards } = usePageChrome({ query, setQuery, list, open });
   const theme = THEMES[themeName] ?? THEMES[DEFAULT_THEME]!;
   const onOpen = useCallback((id: string) => followRef(hrefFor(id)), []);
   return (
     <div className="dag-app dag-app--graph" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Graph" onBoards={openBrowser} />}
+      {!snapshot && <Toolbar boardName={null} title="Graph" onBoards={openField} />}
       <GraphPage theme={theme} onOpen={onOpen} />
       {cards}
     </div>
@@ -1529,22 +1595,12 @@ function GraphApp({
  * without a canvas, for the Tasks page's reason; restoring a file puts it back in the sidebar, and
  * "Open it" opens it.
  */
-function TrashApp({
-  query,
-  setQuery,
-  list,
-  open,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-}) {
+function TrashApp({ query, setQuery, list, open }: ListingProps) {
   const snapshot = query.get("snapshot") === "1";
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const { openField, cards } = usePageChrome({ query, setQuery, list, open });
   return (
     <div className="dag-app dag-app--trash" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Trash" onBoards={openBrowser} />}
+      {!snapshot && <Toolbar boardName={null} title="Trash" onBoards={openField} />}
       <TrashView onOpen={open} />
       {cards}
     </div>
@@ -1556,22 +1612,12 @@ function TrashApp({
  * changes it made — `?chat=<id>`. A page without a canvas, for the Tasks page's reason: `useEditor`
  * is not mounted and owns no key here, so the composer's Enter and Escape are the composer's.
  */
-function AssistantApp({
-  query,
-  setQuery,
-  list,
-  open,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-}) {
+function AssistantApp({ query, setQuery, list, open }: ListingProps) {
   const snapshot = query.get("snapshot") === "1";
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const { openField, cards } = usePageChrome({ query, setQuery, list, open });
   return (
     <div className="dag-app dag-app--assistant" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Assistant" onBoards={openBrowser} />}
+      {!snapshot && <Toolbar boardName={null} title="Assistant" onBoards={openField} />}
       {/* A snapshot is a picture of a board; there is no chat in it. */}
       {!snapshot && <AssistantView raw={query.get("chat")} onChat={(id) => setQuery("chat", id ?? "new")} onOpen={open} />}
       {cards}
@@ -1616,7 +1662,7 @@ function CalendarApp({
   const snapshot = query.get("snapshot") === "1";
   const locked = useLocked() && !snapshot;
   const sidebar = useSidebar();
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const { openField, cards } = usePageChrome({ query, setQuery, list, open });
   const [last] = useState(readCalendarView);
   const rawView = query.get("calendar");
   const view: CalView = (VIEWS as readonly string[]).includes(rawView ?? "") ? (rawView as CalView) : last.view;
@@ -1661,7 +1707,7 @@ function CalendarApp({
 
   return (
     <div className="dag-app dag-app--calendar" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Calendar" onBoards={openBrowser} />}
+      {!snapshot && <Toolbar boardName={null} title="Calendar" onBoards={openField} />}
       <CalendarView
         list={list}
         view={view}
@@ -1708,7 +1754,7 @@ function QuizzesApp({
   const snapshot = query.get("snapshot") === "1";
   const running = query.get("run") === "mistakes";
   const folder = folderOfRun(query.get("run"));
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const { openField, cards } = usePageChrome({ query, setQuery, list, open });
   const practice = usePractice(!snapshot);
   const locked = useLocked() && !snapshot;
   const create = useCallback(
@@ -1724,7 +1770,7 @@ function QuizzesApp({
         <Toolbar
           boardName={null}
           title={running ? "Mistakes" : folder !== null ? folderLabel(folder) : "Quizzes"}
-          onBoards={openBrowser}
+          onBoards={openField}
         />
       )}
       {running ? (
@@ -1978,7 +2024,7 @@ function QuizApp({
   const snapshot = query.get("snapshot") === "1";
   const running = !snapshot && query.get("run") === "1";
   const locked = useLocked() && !snapshot;
-  const { openBrowser, cards, scheme } = usePageChrome({ query, setQuery, list, open, quiz: name });
+  const { openField, cards, scheme } = usePageChrome({ query, setQuery, list, open, quiz: name });
   const file = useQuizFile(name);
   const quiz = useMemo(() => parseQuiz(file.text), [file.text]);
   /* A snapshot is ready once the sheet is drawn, boards embedded in it included. */
@@ -2032,7 +2078,7 @@ function QuizApp({
         kind="quiz"
         name={name}
         problem={problem}
-        onSearch={snapshot ? undefined : openBrowser}
+        onSearch={snapshot ? undefined : openField}
         onTrash={snapshot ? undefined : openTrash}
         onHome={snapshot ? undefined : goHome}
         onRetry={snapshot || problem.reason !== "unreachable" ? undefined : file.retry}
@@ -2089,7 +2135,7 @@ function QuizApp({
           boardName={problem ? null : name}
           title={problem ? undefined : title}
           kind={problem ? undefined : "quiz"}
-          onBoards={openBrowser}
+          onBoards={openField}
           more={!problem && id ? exportRows(QUIZ_EXPORTS, exportQuiz) : []}
         >
           <Backlinks id={id} />
@@ -2160,7 +2206,7 @@ function FileApp({
 }) {
   const snapshot = query.get("snapshot") === "1";
   const locked = useLocked() && !snapshot;
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open, file: name });
+  const { openField, cards } = usePageChrome({ query, setQuery, list, open, file: name });
   const files = useFiles();
   const sidebar = useSidebar();
   const found = files.files.find((f) => f.name === name);
@@ -2182,7 +2228,7 @@ function FileApp({
   return (
     <div className="dag-app dag-app--file" data-snapshot={snapshot ? "1" : undefined}>
       {!snapshot && (
-        <Toolbar boardName={name} title={title} kind="file" onBoards={openBrowser}>
+        <Toolbar boardName={name} title={title} kind="file" onBoards={openField}>
           <Backlinks id={id} />
         </Toolbar>
       )}
@@ -2234,7 +2280,7 @@ function TableApp({
   goHome(): void;
 }) {
   const snapshot = query.get("snapshot") === "1";
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open, table: name });
+  const { openField, cards } = usePageChrome({ query, setQuery, list, open, table: name });
   const onTab = useCallback((tab: string | null) => setQuery("tab", tab), [setQuery]);
   return (
     <TablePage
@@ -2243,7 +2289,7 @@ function TableApp({
       list={list}
       tab={query.get("tab")}
       onTab={onTab}
-      onBrowse={openBrowser}
+      onBrowse={openField}
       onTrash={openTrash}
       onHome={goHome}
       snapshot={snapshot}
@@ -2317,7 +2363,7 @@ function NoteApp({
   /* Why the note has no page, when it has none — what the top bar stops naming. */
   const [problem, setProblem] = useState<LoadProblem | null>(null);
   const { theme, name: themeName, setName: setTheme } = useTheme(query.get("theme") ?? undefined, snapshot);
-  const { boards, folders, notes } = list;
+  const { boards, notes } = list;
   const [title, setTitle] = useState<string | undefined>(undefined);
   /* Whether the note is a task, as the page holds it — `undefined` for a plain note. */
   const [task, setTaskState] = useState<Task | undefined>(undefined);
@@ -2425,9 +2471,11 @@ function NoteApp({
     },
     [sidebar, setQuery],
   );
-  /* Find and run, Search, Settings and Send feedback, which a note could not reach until the sidebar:
-     the note page has no dock, and the dock's `⋯` was the only door to either. */
-  const { browsing, openBrowser, closeBrowser, settings, feedback } = usePageDoors(snapshot);
+  /* Find and run, Settings and Send feedback, which a note could not reach until the sidebar:
+     the note page has no dock, and the dock's `⋯` was the only door to either. Search itself is a
+     page (#677), so the field's last row is the only way to it. */
+  const { field, openField, closeField, settings, feedback } = usePageDoors(snapshot);
+  const openSearch = useContext(SearchDoor);
 
   /*
    * Export. The note's text comes from the page showing it, which knows what is
@@ -2531,7 +2579,7 @@ function NoteApp({
           boardName={problem ? null : name}
           title={problem ? undefined : title}
           kind={problem ? undefined : "note"}
-          onBoards={openBrowser}
+          onBoards={openField}
           more={
             /* Once the index has it, which is when it is known to exist. A plain note becomes a task
                or an event here — the `⋯`, where two labelled buttons would take the room the
@@ -2648,7 +2696,7 @@ function NoteApp({
         parent={parentLine}
         noteId={noteId}
         onProblem={setProblem}
-        onSearch={openBrowser}
+        onSearch={openField}
         onTrash={openTrash}
         onHome={goHome}
         handle={noteHandle}
@@ -2666,16 +2714,11 @@ function NoteApp({
           onReady={printing.ready}
         />
       ) : null}
-      {browsing && !snapshot ? (
-        <Finder
-          key={browsing}
-          opens={browsing}
+      {field && !snapshot ? (
+        <FindRun
           boards={boards}
           notes={notes}
-          folders={folders}
-          loaded={list.loaded}
           titles={list.titles}
-          tags={list.tags}
           tasks={list.tasks}
           events={list.events}
           board={null}
@@ -2689,7 +2732,8 @@ function NoteApp({
             aimAt(part);
             if (kind !== "note" || target !== name) open(kind, target);
           }}
-          onClose={closeBrowser}
+          onSearch={openSearch}
+          onClose={closeField}
         />
       ) : null}
       {settings.open && !snapshot ? (
@@ -2731,7 +2775,7 @@ function BoardApp({
   openTrash(): void;
   goHome(): void;
 }) {
-  const { boards, folders, notes } = list;
+  const { boards, notes } = list;
   const sidebar = useSidebar();
   const saved = useSavedComponents();
   const savedComponents = useMemo(() => saved.map(toBlueprint), [saved]);
@@ -2811,10 +2855,11 @@ function BoardApp({
   );
   const { theme, name: themeName, setName: setTheme } = useTheme(query.get("theme") ?? undefined, snapshot);
 
-  /* Whether the board browser is up. Plain state and nothing more: a dialog somebody opened for
-     the two seconds it takes to switch boards is not a preference, which is exactly what `SIDEBAR`
-     was and why that key went with the column it remembered. */
-  const { browsing, openBrowser, openField, closeBrowser, toggleField } = useFinding();
+  /* Whether find and run is up. Plain state and nothing more: a field somebody opened for the two
+     seconds it takes to switch files is not a preference, which is exactly what `SIDEBAR` was and
+     why that key went with the column it remembered. */
+  const { field, openField, closeField, toggleField } = useFinding();
+  const openSearch = useContext(SearchDoor);
 
   /* The library too. Closed until asked for: a board is read more often than it is built. A tray a
      person asks for takes the caret into its search; one remembered from the last visit, or shown by
@@ -3465,7 +3510,7 @@ function BoardApp({
           boardName={problem ? null : boardName}
           title={board?.title}
           kind={!problem && boardName ? "board" : undefined}
-          onBoards={openBrowser}
+          onBoards={openField}
           more={
             !problem && boardName && board
               ? [
@@ -3687,7 +3732,7 @@ function BoardApp({
               kind="board"
               name={boardName ?? "board"}
               problem={problem}
-              onSearch={snapshot ? undefined : openBrowser}
+              onSearch={snapshot ? undefined : openField}
               onTrash={snapshot ? undefined : openTrash}
               onHome={snapshot ? undefined : goHome}
               onRetry={snapshot || problem.reason !== "unreachable" ? undefined : handle.reload}
@@ -3791,21 +3836,16 @@ function BoardApp({
         ) : null}
         {help && !snapshot ? <Shortcuts onClose={closeHelp} /> : null}
         {editor.chord && !snapshot ? <WhichKey /> : null}
-        {browsing && !snapshot ? (
-          <Finder
-            key={browsing}
-            opens={browsing}
+        {field && !snapshot ? (
+          <FindRun
             boards={boards}
             notes={notes}
-            folders={folders}
             titles={list.titles}
-            tags={list.tags}
             tasks={list.tasks}
             events={list.events}
             board={boardName}
             quizzes={list.quizzes}
             files={list.files}
-            loaded={list.loaded}
             onOpen={open}
             onOpenAt={(kind, target, part) => {
               /* The part goes into the hash first, so the page that opens finds it there — and the
@@ -3813,7 +3853,8 @@ function BoardApp({
               aimAt(part);
               if (kind !== "board" || target !== boardName) open(kind, target);
             }}
-            onClose={closeBrowser}
+            onSearch={openSearch}
+            onClose={closeField}
           />
         ) : null}
         {/* A page with nothing on it yet — a new board, or a page just added — and the three
@@ -3831,7 +3872,7 @@ function BoardApp({
         {/* Nothing open, so there is nothing to draw on and nothing to photograph: a snapshot of a
             board that is not there is a picture of this card, which is never what was asked for. */}
         {!snapshot && !boardName ? (
-          <Welcome locked={locked} list={list} onStart={startFromHome} onOpenFile={open} onOpen={openBrowser} />
+          <Welcome locked={locked} list={list} onStart={startFromHome} onOpenFile={open} onOpen={openField} />
         ) : null}
         {/* Never under `?snapshot=1`: a picture of a board is a fact about the board, and this is
             a dialog that would be in it. The same rule the settings card and the dock follow. */}

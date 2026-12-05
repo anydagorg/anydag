@@ -7,7 +7,7 @@ import { lead } from "./keys";
 import { newFile, openSettings } from "./sidebar";
 
 /**
- * Note templates: **New note from template** — the sidebar's New menu, the search card's miss and
+ * Note templates: **New note from template** — the sidebar's New menu, the Search page's miss and
  * the leader key — and what a template is left out of.
  *
  * A template is an ordinary note in the vault's templates folder, which is a *vault* setting, so the

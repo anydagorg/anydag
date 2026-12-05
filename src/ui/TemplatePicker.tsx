@@ -8,7 +8,7 @@ import { FieldClose, useFieldList } from "./fieldList";
 import { Button } from "./controls";
 import { addStarters, readTemplates, type TemplateList, type TemplateMakes } from "./templates";
 
-/** Lucide at one size and weight, stated once — the board browser's. */
+/** Lucide at one size and weight, stated once — the picker panel's. */
 const ICON = { size: 14, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** What each template makes, in a row's mark: a note is a page, a task a check, an event a calendar. */
@@ -32,7 +32,7 @@ const below = (name: string, folder: string | null): string => {
  * note then starts *Untitled* and is named on its own page, as New note is. Choosing a template makes
  * the note and opens it; nothing is made until one is chosen.
  *
- * The dialog is the board browser's shape (`dag-browser`, the same rows and the same keys): the
+ * The dialog is the picker panel's shape (`dag-browser`, the same rows and the same keys): the
  * field, then the list, with the arrow keys moving between them and Enter in the field making the
  * note when there is only one template to make it from. With no templates it says where they
  * live and offers the three starters — **written only when the button is pressed**, because opening

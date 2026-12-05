@@ -74,8 +74,8 @@ Since #207 every `IconButton` in the chrome wears it, saying its label (*Design 
 
 **The window keeps the browser's history, and the address is the entry.** Opening a file from a
 sidebar row, the search or a reference is a `pushState` of the address the app already has
-(`?board=`, `?note=`, `?quiz=`, `?table=`, `?file=`); Tasks, Calendar, Quizzes, Trash and the
-Assistant are their own keys, and a board's own page is `?page=`. A theme, a table's tab, a quiz's
+(`?board=`, `?note=`, `?quiz=`, `?table=`, `?file=`); Tasks, Calendar, Quizzes, Trash, the Assistant
+and Search are their own keys, and a board's own page is `?page=`. A theme, a table's tab, a quiz's
 run, a calendar's view and a rename of the file already open are `replaceState`, because they are
 the same place under another coat. So in `anydag serve` the browser's own Back, Forward, Alt+Left,
 ⌘[ and mouse buttons work with no help from the page, and a reload lands on the page the address

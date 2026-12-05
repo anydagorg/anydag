@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Where the suite's fixtures go.
@@ -44,22 +44,48 @@ function handle(): string {
 export const BOARDS = path.join(ROOT, "boards", handle());
 
 /**
- * Open the board browser.
+ * Open find and run (#676).
  *
- * The list is a dialog, so every check that reaches a board row, a folder heading or the search box
- * opens it first. The toolbar's board name is what opens it — one control, which is the whole of
- * what is left up there.
+ * The one field is the app's picker now (#677): the top bar's name opens it, the sidebar's *Search*
+ * row and `space O` too, and its last row opens the Search page. A spec that wants a file types its
+ * name and presses the row.
  *
- * Idempotent, and retried as a pair, for the two reasons `openMore` states: the button is a toggle,
- * so a second click on an open card would shut it; and the toolbar re-renders whenever the board
- * does, so a click can land between the press and the card appearing.
+ * Idempotent, and retried as a pair, for the two reasons `openMore` states: the button is a toggle
+ * on a board, so a second click on an open field would shut it; and the toolbar re-renders whenever
+ * the board does, so a click can land between the press and the field appearing.
  */
-export async function openBoards(page: Page): Promise<void> {
+export async function openFind(page: Page): Promise<void> {
   await expect(async () => {
-    if (await page.locator("[data-dag-boards]").isVisible()) return;
+    if (await page.locator("[data-dag-find]").isVisible()) return;
     await page.locator("[data-dag-open-boards]").click({ timeout: 1_000 });
-    await expect(page.locator("[data-dag-boards]")).toBeVisible({ timeout: 1_000 });
+    await expect(page.locator("[data-dag-find]")).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
+}
+
+/** The field, with `text` typed into it: its rows are `[data-dag-find-file]`, `-hit`, `-command`. */
+export async function findIn(page: Page, text: string): Promise<Locator> {
+  await openFind(page);
+  const input = page.locator("[data-dag-find-input]");
+  await input.fill(text);
+  return input;
+}
+
+/** Open `name` through find and run — a board, or a note, by its full name. */
+export async function findFile(page: Page, name: string): Promise<void> {
+  await findIn(page, name);
+  await page.locator(`[data-dag-find-file="${name}"]`).click();
+}
+
+/**
+ * Open the Search page (#677): find and run first, the words typed, then its last row. The page is
+ * a tab of its own, and its input holds what the field carried.
+ */
+export async function openSearch(page: Page, query = ""): Promise<void> {
+  if (query) await findIn(page, query);
+  else await openFind(page);
+  await page.locator("[data-dag-find-search]").click();
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-search-input]")).toHaveValue(query);
 }
 
 /**

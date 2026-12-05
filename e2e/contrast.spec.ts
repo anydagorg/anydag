@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, boardId, openBoards } from "./boards";
+import { BOARDS, boardId, openSearch } from "./boards";
 import { auditContrast, type ContrastAudit } from "./contrast";
 import { expect, test, type Page } from "./fixture";
 
@@ -134,11 +134,10 @@ test("chrome text meets contrast on the six pages in Paper and Paper dark", asyn
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await check(page, ".dag-shell", `${theme} / note`);
 
-    /* Search: the filter's placeholder, the count, the kind labels and the folder headings. */
-    await openBoards(page);
-    await page.locator("[data-dag-boards] input").fill(word);
+    /* Search: the page's query, the kind switch, the group headings and the passages. */
+    await openSearch(page, word);
     await expect(page.locator("[data-dag-hit]").first()).toBeVisible({ timeout: 15_000 });
-    await check(page, "[data-dag-boards]", `${theme} / search`, { placeholders: true });
+    await check(page, "[data-dag-search-page]", `${theme} / search`, { placeholders: true });
 
     /* Tasks: the groups, their counts, every row and the quick-add row. */
     await page.goto(`/?tasks=1&theme=${theme}`);

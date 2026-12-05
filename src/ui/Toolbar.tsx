@@ -49,8 +49,8 @@ function takeNaming(name: string): string | null {
  * header carries how far it folded as `data-dag-fold`. Under 720px every step is taken, the views
  * take a row of their own, and the rest folds into the `⋯` (Export, as before).
  *
- * **The title is also where a board, a quiz or a table is named**. A press on it opens the
- * search — a reader looking for "what else is there" looks at the name — and
+ * **The title is also where a board, a quiz or a table is named**. A press on it opens find and
+ * run — a reader looking for "what else is there" looks at the name — and
  * a double-click, *Rename* in the `⋯`, or a file just made puts the title into a box right where it is
  * drawn. It used to be asked in the file's sidebar row, which meant bringing the column over the page
  * on a narrow window to ask it, and a new note asked it twice.
