@@ -8,7 +8,7 @@ import "./sqlite-shim";
 import fs from "node:fs";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createApp } from "../../server/app";
 import { Session } from "../../server/context";
@@ -30,6 +30,7 @@ beforeEach(() => {
   writePrefs(session, "app", { "dag:time-zone": "UTC" });
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await env.cleanup();
   sweepTemps();
 });
@@ -152,6 +153,9 @@ describe("GET /__board/week", () => {
   });
 
   it("keeps a carried task finished this week in it, with the day its log says (#726)", async () => {
+    /* A Wednesday noon, held: the day written to the log and the day asked about are one. */
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
     const week = thisWeek();
     write(env.root, "t.md", `---\nkind: task\nstate: todo\nweek: ${plusWeeks(week, -1)}\n---\n`);
     await ok(post("/__board/task", { name: "t", state: "done" }));
@@ -166,6 +170,35 @@ describe("GET /__board/week", () => {
     write(env.root, "t.md", `---\nkind: task\nstate: todo\nweek: ${plusWeeks(week, -1)}\n---\n`);
     await ok(post("/__board/task/plan", { name: "t", week }));
     expect(logged("t.md")).toEqual([`Moved to ${weekSaid(week)}`]);
+  });
+
+  it("sends a carried task to Backlog and brings it back, each one write and one line (#726)", async () => {
+    const week = thisWeek();
+    const last = plusWeeks(week, -1);
+    write(env.root, "t.md", `---\nkind: task\nstate: todo\nweek: ${last}\n---\n`);
+    const sent = await ok(post("/__board/task/plan", { name: "t", state: "backlog", week: null }));
+    expect(sent.task).toMatchObject({ state: "backlog" });
+    expect(sent.task.week).toBeUndefined();
+    expect(logged("t.md")).toEqual(["Todo to Backlog"]);
+    const back = await ok(post("/__board/task/plan", { name: "t", state: "todo", week: last }));
+    expect(back.task).toMatchObject({ state: "todo", week: last });
+    expect(logged("t.md")).toEqual(["Todo to Backlog", "Backlog to Todo"]);
+  });
+
+  it("writes nothing for a state that does not read, or one sent with no week and no day", async () => {
+    write(env.root, "t.md", "---\nkind: task\nstate: todo\nweek: 2026-W49\n---\n");
+    const before = snapshot(env.root);
+    for (const body of [{ week: null, state: "later" }, { week: null, state: null }, { state: "backlog" }])
+      expect((await post("/__board/task/plan", { name: "t", ...body })).status, JSON.stringify(body)).toBe(400);
+    expect(snapshot(env.root)).toEqual(before);
+  });
+
+  it("carries no task in Backlog, whoever put it there (#726)", async () => {
+    const week = thisWeek();
+    write(env.root, "t.md", `---\nkind: task\nstate: todo\nweek: ${plusWeeks(week, -1)}\n---\n`);
+    await ok(post("/__board/task", { name: "t", state: "backlog" }));
+    expect((await ok(get("/__board/week"))).tasks).toEqual([]);
+    expect(readText(env.root, "t.md")).toContain(`\nweek: ${plusWeeks(week, -1)}\n`);
   });
 
   it("says the days a week holds by the person's week start, and loses no week when it changes", async () => {

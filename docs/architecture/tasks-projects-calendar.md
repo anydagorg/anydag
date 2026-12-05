@@ -91,7 +91,7 @@ has a day, not an hour: a thing with an hour is an event.
   a day picks its week too, a week moved away from the day takes the day off, and no week is no day.
   A `day:` written by hand with no `week:` is read as planned for the week that holds it.
 - **Carried over is worked out, never stored** (`planOf`). A task planned for a week before this
-  one and not finished reads as carried, with how many weeks (*Carried from last week*, *Carried 3
+  one, not finished and not in Backlog, reads as carried, with how many weeks (*Carried from last week*, *Carried 3
   weeks*), until the person keeps it in this week, sends it to Backlog or cancels it — and nothing is
   written to its file until they do. A pick from an earlier day of this week that is not finished
   reads as *Left this week* the next morning, with no write; a pick from a week that ended is carried
@@ -99,12 +99,13 @@ has a day, not an hour: a thing with an hour is an event.
   chosen zone's wall clock now, not the machine's getters, so overdue and the plan agree; the server
   reads `zoneOf(s)` and the person's week start out of the app's preferences (`planNow` in
   `server/routes/week.ts`).
-- **Writing it**: `POST /__board/task/plan {name, week?, day?}` (`null` takes a line out), recomputed
+- **Writing it**: `POST /__board/task/plan {name, week?, day?, state?}` (`null` takes a week or day
+  line out; a `state` sent with them is written in the same write, #726), recomputed
   over the text that beat it as `/__board/task` is; on the task's own page the panel's *Week* (*This
   week*, *Next week*, *No week*) and *Day* (*Today*, *No day*) rows write through the note's own save,
   the same `planChangeFor` first. `withTask` writes the two lines after the task's others, `week`
-  first. Over MCP, `task_plan` takes `week` (a label, `this`, `next`, `none`) and `day` (a date,
-  `today`, `none`).
+  first. Over MCP, `task_plan` takes `week` (a label, `this`, `next`, `none`), `day` (a date,
+  `today`, `none`) and `state`.
 - **Reading it**: the listing, the feed and the index carry `week` and `day` on the task, as they
   carry `due`. `GET /__board/week?week=` lists a week — this week by default, with every task carried
   into it or finished during it (*This week* below), carried first, then the picks by day — each with
@@ -371,7 +372,7 @@ beside All tasks (`?tasks=1`, which a project's or a tag's link still lands on).
 
 | Band | What is in it |
 |---|---|
-| **Carried over**, only when there is any | planned for a week that has ended and not finished; the longest carried first |
+| **Carried over**, only when there is any | planned for a week that has ended, not finished and not in Backlog; the longest carried first |
 | **Today** | picked for today, not finished |
 | **Left this week** | the rest of the week that is not finished — a pick from earlier in it among them; the overdue first. Its last row is *Pull from Todo*, with how many wait |
 | **Done this week** | done, the latest finished first, each saying the day it was finished |
@@ -388,18 +389,22 @@ beside All tasks (`?tasks=1`, which a project's or a tag's link still lands on).
   the last change of state, when that was to *Done*. The listing, the feed and the index carry it as
   `doneOn` on a done task; it is never a line of the frontmatter. A task whose log does not say — a
   `state: done` typed by hand — says no day, and is not counted into a week it was only carried into.
-- **A carried row's answers** are each a write that leaves a line in the log (#717): *Keep* plans it
-  for this week (`/__board/task/plan`); *Backlog* sets the state and then takes the week off — in
-  that order, so a refusal of the second leaves it carried and asked again; *Cancel* sets the state.
-  *Backlog* and *Cancel* leave an Undo. *Backlog* picked from a carried row's status menu does what
-  the button does.
+- **A carried row's answers** are each **one write and one line in the log** (#717): *Keep* plans it
+  for this week (`/__board/task/plan`); *Backlog* sends the state and `week: null` together to the
+  same route; *Cancel* sets the state. *Backlog* and *Cancel* leave an Undo, one write too: the state,
+  the week and the day it had. *Backlog* picked from a carried row's status menu does what the button
+  does.
+- **A task in Backlog is never carried** (`planOf`), whoever wrote it: *Backlog* chosen on All tasks,
+  by `task_set` or in an editor leaves the `week:` line, and it is not asked about again. Moved out of
+  Backlog, a task whose week has ended is carried as any other.
 - **Planning is in place, with no mode** (T6.3). *Pull from Todo* opens Todo — in Todo and planned
   for no week (`waitingInTodo`) — beside the week, each column scrolling alone; under 720px of page it
   stands in the week's place. A row's menu holds *Pick for today* or *Put back*, and *Bring into this
   week* on a row of Todo or *Out of this week* on one of the week that is not carried, above the
   states. Escape lets go of a selection first, then shuts Todo.
 - **A task made here** — the New task row, `N`, the dialog, `C` — is written in Todo with this week's
-  `week:` line.
+  `week:` line. Given another state first, it keeps the week unless that state is Inbox or Backlog,
+  which are planned for no week.
 - **The page is a list and nothing else**: no board, no filter, no grouping. Display holds the order
   and the columns, the same preference as All tasks'. The list's keys and the selection's bar are All
   tasks' (`src/ui/taskList.tsx`, which both places use for their writes, selection, keys and menus);
@@ -434,14 +439,15 @@ line for each entry, a local date and time with no zone in the vault's time zone
   `Handed to claude-code` and `Back from claude-code`. Nothing for a note becoming a task or a task a
   note, and nothing for a priority or a date. **A change of week** (#720) is `Planned for the week of
   7 Dec 2026`, `Moved to the week of 14 Dec 2026` or `Taken out of the week of 7 Dec 2026`, written
-  between the state's line and the owner's. A week is said by the ISO Monday that names it, which is
+  between the state's line and the owner's. **A write that sends a task to Backlog out of its week, or
+  brings it back into one** (#726), is the state's line alone: *Backlog* and its Undo are one line each. A week is said by the ISO Monday that names it, which is
   in that week whatever day weeks start on, so the line stays true when the person changes *Weeks
   start on*. A day picked inside the week it was already in is no change of week, and carried over
   is worked out, so it writes nothing.
 - **Where each line is written.** `POST /__board/task` appends the state's, the owner's and the
   project's lines in the same write as the change, inside `recompute`, so the Tasks page, a card, a
-  row's menu and `task_set` all log; `POST /__board/task/plan` does the same for the week's, so
-  `task_plan` logs. A move is a change of the `project:` line (#719), read against the
+  row's menu and `task_set` all log; `POST /__board/task/plan` does the same for the week's and for a state
+  sent with it, so `task_plan` logs. A move is a change of the `project:` line (#719), read against the
   listing's projects by `placeOf`: `Moved to …` when the line names another project, `Moved out of …`
   when it goes. Moving the file is no move, and **a project renamed is no move either**: a project is
   its note, and `/__board/project/rename` rewriting its tasks' lines writes no log line. **The task's

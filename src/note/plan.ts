@@ -1,8 +1,8 @@
 /**
  * What a task's week, day and due date say today (#720, T3.1, T3.2) — **worked out, never stored.**
  *
- * - **Carried over**: a task planned for a week that has ended and not finished reads as carried,
- *   with how many weeks, until the person keeps it in this week, sends it to Backlog or cancels it.
+ * - **Carried over**: a task planned for a week that has ended, not finished and not in Backlog,
+ *   reads as carried, with how many weeks, until the person keeps it in this week, sends it to Backlog or cancels it.
  *   Nothing is written to its file until they answer: the count comes from the `week:` line and
  *   today, every time it is read.
  * - **Left this week**: a pick, `day:`, from an earlier day of this week that is not finished reads
@@ -55,6 +55,9 @@ function plannedWeek(task: Pick<Task, "week" | "day">, weekStart: number): strin
   return task.week ?? (task.day ? weekHolding(task.day, weekStart) : undefined);
 }
 
+/** Whether an ended week's task still asks for an answer: Backlog is one, whoever wrote it (#726). */
+const waits = (task: Pick<Task, "state">): boolean => !finished(task.state) && task.state !== "backlog";
+
 /** What `task`'s week, day and due date say on `now.today`. */
 export function planOf(task: Task, now: PlanNow): Plan {
   if (finished(task.state)) return {};
@@ -62,8 +65,9 @@ export function planOf(task: Task, now: PlanNow): Plan {
   const week = plannedWeek(task, now.weekStart);
   const thisWeek = weekHolding(now.today, now.weekStart);
   const behind = week ? weeksBetween(week, thisWeek) : 0;
-  if (behind > 0) out.carried = behind;
-  else if (task.day && task.day < now.today) out.left = true;
+  if (behind > 0) {
+    if (waits(task)) out.carried = behind;
+  } else if (task.day && task.day < now.today) out.left = true;
   else if (task.day === now.today) out.today = true;
   if (task.due && task.due < now.today) out.overdue = true;
   return out;
@@ -142,13 +146,13 @@ export interface WeekTask {
 
 /**
  * Whether a task planned for a week before `week` belongs to it: only to this week, and only while it
- * is carried into it — not finished — or once it has been finished during it (#726): a carried task
+ * is carried into it — not finished, not in Backlog — or once it has been finished during it (#726): a carried task
  * marked done stays in the week that finished it, counted as done, and never drops out of the week's
  * numbers. The day it was finished is the log's ({@link Task.doneOn}); nothing is written.
  */
 function carriedInto(task: Task, planned: string, week: string, now: PlanNow): boolean {
   if (planned >= week || week !== weekHolding(now.today, now.weekStart)) return false;
-  if (!finished(task.state)) return true;
+  if (!finished(task.state)) return waits(task);
   return task.state === "done" && !!task.doneOn && inWeek(task.doneOn, week, now.weekStart);
 }
 

@@ -138,7 +138,8 @@ test("a carried row sent to Backlog or cancelled leaves the week, each answer a 
   await rowIn(page, "carried", "printer").locator('[data-dag-week-answer="backlog"]').click();
   await expect.poll(() => read("printer")).toContain("\nstate: backlog\n");
   await expect.poll(() => read("printer")).not.toMatch(/\nweek:/);
-  await expect.poll(() => logged("printer")).toMatch(/Todo to Backlog\n.+Taken out of the week of /);
+  /* One answer, one line: the state, and no second one for the week. */
+  await expect.poll(() => logged("printer")).toMatch(/^- [\d-]+ [\d:]+ {2}Todo to Backlog\n$/);
   await expect(page.locator('[data-dag-task-row="printer"]')).toHaveCount(0);
   const notice = page.locator("[data-dag-tasks-notice]");
   await expect(notice).toContainText("Sent to Backlog: Order the printer");
@@ -146,6 +147,7 @@ test("a carried row sent to Backlog or cancelled leaves the week, each answer a 
   await expect(rowIn(page, "carried", "printer")).toBeVisible();
   await expect.poll(() => read("printer")).toContain(`\nweek: ${LAST}\n`);
   await expect.poll(() => read("printer")).toContain("\nstate: todo\n");
+  await expect.poll(() => logged("printer")).toMatch(/^- [^\n]+ {2}Todo to Backlog\n- [^\n]+ {2}Backlog to Todo\n$/);
 
   await rowIn(page, "carried", "invoice").locator('[data-dag-week-answer="cancel"]').click();
   await expect.poll(() => read("invoice")).toContain("\nstate: cancelled\n");
@@ -215,6 +217,18 @@ test("finishing a task moves it to Done this week with the day, and the header's
   await expect(bar).toHaveAttribute("aria-valuenow", "2");
 });
 
+test("a page left open over Sunday night reads Monday's week without being touched", async ({ page }) => {
+  const ws = await vault(page, { bank: task("Call the bank", ["state: todo", `week: ${LAST}`]) });
+  /* A running clock, a day before the real week begins: its timers can be moved on. */
+  await page.clock.install({ time: new Date(`${plusDays(MONDAY, -1)}T12:00:00`) });
+  await page.goto(`/?tasks=week&vault=${ws}`);
+  await expect(rowIn(page, "left", "bank")).toBeVisible({ timeout: 15_000 });
+  await expect(band(page, "carried")).toHaveCount(0);
+
+  await page.clock.fastForward("24:00:00");
+  await expect(rowIn(page, "carried", "bank")).toBeVisible();
+});
+
 test("a week with nothing planned says so; Pull from Todo opens Todo beside it, and a task made here lands in both", async ({
   page,
 }) => {
@@ -224,7 +238,7 @@ test("a week with nothing planned says so; Pull from Todo opens Todo beside it, 
   });
   const empty = page.locator("[data-dag-week-empty]");
   await expect(empty).toContainText("Nothing planned this week");
-  await expect(count(page)).toHaveText("0 of 0 done");
+  await expect(count(page)).toHaveText("Nothing planned");
 
   await empty.locator("[data-dag-week-pull]").click();
   const todo = page.locator("[data-dag-week-todo]");

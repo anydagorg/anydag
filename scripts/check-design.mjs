@@ -279,7 +279,7 @@ for (const reader of COLUMN_READERS)
  */
 const HEADER_PAGES = [
   { page: "Tasks", file: "src/ui/Tasks.tsx", given: true, bar: "dag-tasks__bar" },
-  { page: "This week", file: "src/ui/ThisWeek.tsx", given: true, bar: "dag-week__header" },
+  { page: "This week", file: "src/ui/ThisWeek.tsx", given: true, bar: null },
   { page: "the Calendar", file: "src/ui/Calendar.tsx", given: true, bar: "dag-calendar__bar" },
   { page: "the Graph", file: "src/ui/graph/GraphPage.tsx", given: true, bar: "dag-graph__hint" },
   { page: "Quizzes", file: "src/ui/quiz/Gallery.tsx", given: true, bar: "dag-quizzes__bar" },

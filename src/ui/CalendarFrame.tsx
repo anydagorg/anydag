@@ -42,6 +42,7 @@ import type { TagFilter } from "./tagFilter";
 import { TagSelect } from "./tags/TagFilter";
 import { TaskGlyph } from "./TaskGlyph";
 import { PlanMark, weekWords } from "./TaskPlan";
+import { goingWords } from "./weekModel";
 
 /**
  * The Calendar's frame (#741; decisions C3.0, C4.0 and C4.3): what stands around a range, whatever is
@@ -362,6 +363,7 @@ type Next = NonNullable<RangeAnswer["next"]>;
 export function WeekGoing({ side, now }: { side: Side; now: PlanNow }) {
   const share = side.planned ? Math.round((side.done / side.planned) * 100) : 0;
   const week = weekWords(side.week, now);
+  const words = goingWords(side);
   return (
     <span
       className="dag-cal-going"
@@ -373,9 +375,7 @@ export function WeekGoing({ side, now }: { side: Side; now: PlanNow }) {
           <span className="dag-cal-going__fill" style={{ width: `${share}%` }} />
         </span>
       ) : null}
-      <span className="dag-cal-going__words dag-voice-fact">
-        {side.planned ? `${side.done} of ${side.planned} done` : "Nothing planned"}
-      </span>
+      <span className="dag-cal-going__words dag-voice-fact">{words.count + words.done}</span>
     </span>
   );
 }

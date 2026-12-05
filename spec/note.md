@@ -143,7 +143,7 @@ against the other.
 
 **What they say today is worked out, never written.** "Today" is a day in the vault's time zone.
 
-- A task that is not finished and planned for a week before this one is **carried over**, by the
+- A task that is not finished, not in `backlog`, and planned for a week before this one is **carried over**, by the
   number of weeks between the two. Nothing is written to its file until the person keeps it in this
   week, sends it to Backlog or cancels it.
 - A task that is not finished whose `day` is an earlier day of this week is **left this week**.
@@ -178,7 +178,8 @@ entry, oldest first.
 - What an entry says is the writer's: the app writes `Todo to In progress` for a change of state,
   `Handed to <who>` and `Back from <who>` for a change of `who`, `Planned for the week of 7 Dec 2026`,
   `Moved to the week of 7 Dec 2026` or `Taken out of the week of 7 Dec 2026` for a change of `week`
-  (said by the ISO Monday that names it), and `Moved to <project>` or `Moved out of <project>` when
+  (said by the ISO Monday that names it; a write that moves a task into `backlog` and takes its week off,
+  or out of `backlog` and gives it one, writes the change of state alone), and `Moved to <project>` or `Moved out of <project>` when
   its `project:` line comes to name another project, or goes (#719). A reader does not interpret them,
   with one exception a reader may make: the day a `done` task was **finished** is the date of the last
   entry that is a change of state in the app's own words, when that change is to `Done`. A log that

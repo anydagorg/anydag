@@ -1148,10 +1148,11 @@ export const setTask = async (name: string, change: TaskChange & JoinChange): Pr
 
 /**
  * Set or clear a task's week and day, through `POST /__board/task/plan` (#720): a day picks its week,
- * a week moved away from the day takes it off, and the log takes a line for a change of week. Resolves
- * to the task as it is now, or `undefined` when the write was refused.
+ * a week moved away from the day takes it off, and the log takes a line for a change of week. A
+ * `state` sent with them is written in the same write (#726). Resolves to the task as it is now, or
+ * `undefined` when the write was refused.
  */
-export const planTask = async (name: string, change: PlanChange): Promise<Task | undefined> => {
+export const planTask = async (name: string, change: PlanChange & { state?: TaskState }): Promise<Task | undefined> => {
   const done = await boardCall<{ task?: Task | null }>("task/plan", { name, ...change });
   return done.ok ? (done.data.task ?? undefined) : undefined;
 };

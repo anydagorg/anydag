@@ -51,7 +51,7 @@ describe("a Monday with two unfinished tasks from last week", () => {
   });
 
   it("has no Carried over once each is answered", () => {
-    const answered = [row("a-printer", { week: "2026-W49" }), row("b-invoice", { state: "backlog" })];
+    const answered = [row("a-printer", { week: "2026-W49" }), row("b-invoice", { state: "backlog", week: "2026-W48" })];
     expect(bands(answered)).toEqual({ carried: [], today: [], left: ["a-printer"], done: [] });
   });
 });

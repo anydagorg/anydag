@@ -170,24 +170,22 @@ export function useTaskWrites(list: BoardTree) {
       send(row.name, changedTask(row.task, planChangeFor(row.task, next, weekStart), today()), () => planTask(row.name, next)),
     [send, weekStart],
   );
-  /* Out of its week and into Backlog, shown as one change (#726). The state is written first: a week
-     that could not be taken off leaves the task carried, and asked about again. */
+  /* Out of its week and into Backlog, in one write (#726). */
   const toBacklog = useCallback(
     (row: Row) => {
       const next: TaskChange = { state: "backlog", week: null, day: null };
-      return send(row.name, changedTask(row.task, next, today()), async () =>
-        (await setTask(row.name, { state: "backlog" })) ? planTask(row.name, { week: null }) : undefined,
-      );
+      return send(row.name, changedTask(row.task, next, today()), () => planTask(row.name, { state: "backlog", week: null }));
     },
     [send],
   );
-  /* The Undo of that: the state, the week and the day it had. */
+  /* The Undo of that: the state, the week and the day it had, in one write. */
   const replan = useCallback(
     (name: string, was: Task) =>
-      send(name, was, async () => {
-        if (!(await setTask(name, { state: was.state }))) return undefined;
-        const day = was.day && was.week && weekHolding(was.day, weekStart) === was.week ? { day: was.day } : {};
-        return planTask(name, { week: was.week ?? null, ...day });
+      send(name, was, () => {
+        const day = was.day && (!was.week || weekHolding(was.day, weekStart) === was.week) ? was.day : undefined;
+        /* A day written by hand with no week is its own week: sent alone, it brings both back. */
+        const week = was.week ?? (day ? undefined : null);
+        return planTask(name, { state: was.state, ...(week === undefined ? {} : { week }), ...(day ? { day } : {}) });
       }),
     [send, weekStart],
   );

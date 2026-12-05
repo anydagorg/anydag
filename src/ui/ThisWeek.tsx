@@ -38,7 +38,7 @@ import { columnRows, orderRow, orderRows } from "./TasksBar";
 import { under, type MenuRow } from "./TasksMenu";
 import { compareRows, displayOf, displayText, type TaskColumn, type TaskDisplay } from "./taskView";
 import type { PageHeader } from "./Toolbar";
-import { BAND_LABEL, BANDS, finishedWords, todoWaiting, weekBands, weekDone, type Band } from "./weekModel";
+import { BAND_LABEL, BANDS, finishedWords, goingWords, todoWaiting, weekBands, weekDone, type Band } from "./weekModel";
 
 /**
  * *This week* (#726, decisions T3.x, T5.0, T5.4 and T6.3 of the design refresh): the first place of
@@ -204,25 +204,27 @@ function BandSection({ band, count, children }: { band: Band; count: number; chi
   );
 }
 
-/** *5 of 9 done* beside a bar, told by its length. */
+/** *5 of 9 done* beside a bar, told by its length; a week with nothing planned says so, with no bar. */
 function WeekCount({ done, planned }: { done: number; planned: number }) {
-  const words = `${done} of ${planned}`;
+  const words = goingWords({ done, planned });
   return (
     <span className="dag-week__count" data-dag-week-count={`${done}/${planned}`}>
-      <span
-        className="dag-tasks__bar-track dag-week__bar"
-        role="progressbar"
-        aria-label="Done this week"
-        aria-valuemin={0}
-        aria-valuemax={planned}
-        aria-valuenow={done}
-        aria-valuetext={`${words} done`}
-      >
-        <span className="dag-tasks__bar-fill" style={{ width: planned ? `${(done / planned) * 100}%` : 0 }} />
-      </span>
+      {planned ? (
+        <span
+          className="dag-tasks__bar-track dag-week__bar"
+          role="progressbar"
+          aria-label="Done this week"
+          aria-valuemin={0}
+          aria-valuemax={planned}
+          aria-valuenow={done}
+          aria-valuetext={words.count + words.done}
+        >
+          <span className="dag-tasks__bar-fill" style={{ width: `${(done / planned) * 100}%` }} />
+        </span>
+      ) : null}
       <span aria-live="polite">
-        {words}
-        <span className="dag-week__done-word"> done</span>
+        {words.count}
+        <span className="dag-week__done-word">{words.done}</span>
       </span>
     </span>
   );

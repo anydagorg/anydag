@@ -339,7 +339,8 @@ strip of days.
   (`data-dag-week-band`), and none folds.
 - **The header says *5 of 9 done* beside a bar** (`data-dag-week-count`), after the days of the week.
   The bar is a `progressbar` told by its length, filled in `slate`; the words carry the count, and
-  under 720px they are *5 of 9* alone. A header short of room drops the days before it cuts its title.
+  under 720px they are *5 of 9* alone. A week with nothing planned says *Nothing planned*, as the
+  calendar does (`goingWords`), with no bar. A header short of room drops the days before it cuts its title.
 - **A carried row asks, where its project and priority are**: *Keep*, *Backlog*, *Cancel*
   (`data-dag-week-answer`), always shown, never only under the pointer, and on a narrow list on a line
   of their own. How long it has been carried is said after its title.
