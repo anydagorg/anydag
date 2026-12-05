@@ -8,9 +8,10 @@ import type { Project } from "@/note/project";
 /**
  * What a person pinned under Tasks (#724, decision T4.1): today a project, later a kept view (#731).
  *
- * **A project is pinned by its note's id, not its name**, so a rename or a move keeps the row: the
- * listing still resolves the id to whatever the project is called now. A kind is stored beside the
- * id so a kept view can join the same list without a second preference. It is the person's, in
+ * **A project is pinned by its note's id as the listing reports it, not its name**, so a rename or
+ * a move keeps the row: the listing still resolves the id to whatever the project is called now. A
+ * kind is stored beside the id so a kept view can join the same list without a second preference. It
+ * is the person's, in
  * every vault, in `PREF_KEYS`; a snapshot reads none of it.
  */
 export interface TaskPin {

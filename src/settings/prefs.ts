@@ -87,9 +87,9 @@ export const PLACES_AWAY = "dag:sidebar-places";
 export const TASKS_OPEN = "dag:tasks-open";
 /**
  * The projects pinned under Tasks (#724, decision T4.1): a JSON list of `{kind, id}`, stored by the
- * project note's permanent id so a rename or a move keeps the row. **The person's, in every vault,
- * and in `PREF_KEYS`**, `PLACES_AWAY`'s reason — which shortcuts somebody keeps is theirs. A kept
- * view (#731) joins the same list with its own kind.
+ * project note's id as the listing reports it, so a rename or a move keeps the row. **The person's,
+ * in every vault, and in `PREF_KEYS`**, `PLACES_AWAY`'s reason — which shortcuts somebody keeps is
+ * theirs. A kept view (#731) joins the same list with its own kind.
  */
 export const TASKS_PINS = "dag:tasks-pins";
 /**

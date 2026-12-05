@@ -91,7 +91,7 @@ never written into the vault: opening a vault still writes no byte of it.
 **Tasks' places and pins are the person's too (#724).** `dag:tasks-open` says whether the Tasks row
 is unfolded to its places — `"0"` is closed, and absent is open, so the week and its count are in
 view for a person who has never touched it. `dag:tasks-pins` is a JSON list of `{kind, id}`: a
-pinned project, by its note's permanent id so a rename or a move keeps the row, and a place for a
+pinned project, by its note's id as the listing reports it so a rename or a move keeps the row, and a place for a
 kept view (#731) when one lands. Both are in the person's half of `PREF_KEYS`, the same in every
 vault, and neither is ever written to the vault. `src/ui/taskPins.ts` owns the list and its reading;
 the column's twisty and a project row's *Pin under Tasks* write them.
