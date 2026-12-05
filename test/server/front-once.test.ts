@@ -15,7 +15,15 @@ import { parse as parseYaml } from "yaml";
 
 import { eventOf, isDay, type NoteEvent, whenOf } from "../../src/note/event";
 import { frontBlock, readFront } from "../../src/note/front";
-import { hueOf, type Project, projectOf, projectStatusOf } from "../../src/note/project";
+import {
+  DEFAULT_PROJECT_STATE,
+  type Joined,
+  joinOf,
+  milestonesOf,
+  type Project,
+  projectOf,
+  projectStateOf,
+} from "../../src/note/project";
 import { QUIET } from "../../src/note/quiet";
 import { tagsOf } from "../../src/note/tags";
 import { kindOf } from "../../src/note/kind";
@@ -118,11 +126,25 @@ function oldProjectOf(text: string): Project | undefined {
   const data = oldData(text);
   if (data === "none" || data === "threw") return undefined;
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
-  const fields = data as { project?: unknown; hue?: unknown };
-  const status = projectStatusOf(fields.project);
-  if (!status) return undefined;
-  const hue = hueOf(fields.hue);
-  return hue ? { status, hue } : { status };
+  const fields = data as Record<string, unknown>;
+  if (kindOf(fields.kind) !== "project") return undefined;
+  const state = projectStateOf(fields.state) ?? DEFAULT_PROJECT_STATE;
+  const target = dueOf(fields.target);
+  const milestones = milestonesOf(fields.milestones);
+  return { state, ...(target ? { target } : {}), ...(milestones.length ? { milestones } : {}) };
+}
+
+function oldJoinOf(text: string): Joined | undefined {
+  const data = oldData(text);
+  if (data === "none" || data === "threw") return undefined;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
+  const fields = data as Record<string, unknown>;
+  if (kindOf(fields.kind) === "project") return undefined;
+  const name = (raw: unknown) => (typeof raw === "string" && raw.trim() ? raw.trim() : undefined);
+  const project = name(fields.project);
+  if (!project) return undefined;
+  const milestone = name(fields.milestone);
+  return milestone ? { project, milestone } : { project };
 }
 
 function oldEventOf(text: string): NoteEvent | undefined {
@@ -130,7 +152,7 @@ function oldEventOf(text: string): NoteEvent | undefined {
   if (data === "none" || data === "threw") return undefined;
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
   const fields = data as { kind?: unknown; start?: unknown; end?: unknown };
-  if (kindOf(fields.kind) === "task") return undefined;
+  if (kindOf(fields.kind) === "task" || kindOf(fields.kind) === "project") return undefined;
   const start = whenOf(fields.start);
   if (!start) return undefined;
   const end = whenOf(fields.end);
@@ -153,6 +175,7 @@ function oldFrontOf(kind: TextKind, text: string, stamp: string, changed: number
     title: oldTitleOf(text),
     task: kind === "note" ? oldIndexedTask(text, changed) : undefined,
     project: kind === "note" ? oldProjectOf(text) : undefined,
+    joins: kind === "note" ? oldJoinOf(text) : undefined,
     event: kind === "note" ? oldEventOf(text) : undefined,
     tags: tags.length ? tags : undefined,
     asks,
@@ -165,6 +188,7 @@ function oldIndexed(key: string, text: string) {
   const markdown = note || quiz || key.endsWith(".table.md");
   const task = note ? oldTaskOf(text) : undefined;
   const project = note ? oldProjectOf(text) : undefined;
+  const joins = note ? oldJoinOf(text) : undefined;
   const event = note ? oldEventOf(text) : undefined;
   const tags = tagsOf(text);
   const refs = markdown ? refsInMarkdown(text.slice(oldFrontBlock(text)?.[0].length ?? 0)) : refsInBoard(text);
@@ -172,6 +196,7 @@ function oldIndexed(key: string, text: string) {
     title: oldTitleOf(text),
     ...(task ? { task } : {}),
     ...(project ? { project } : {}),
+    ...(joins ? { joins } : {}),
     ...(event ? { event } : {}),
     ...(tags.length ? { tags } : {}),
     ...(quiz ? { questions: parseQuiz(text).questions.length } : {}),
@@ -204,9 +229,14 @@ const TEXTS: Record<string, string> = {
   "task-done-items": "---\nkind: task\nstate: done\n---\n- [X] a\n1. [x] b\n2) [ ] c\n",
   "task-not": "---\nkind: chore\nstate: todo\ndue: 2026-01-02\n---\n",
   "task-blocked": "---\nkind: task\nstate: blocked\ndue: 2026-01-02\n---\n",
-  "project-hue": "---\ntitle: Pricing\nproject: Active\nhue: coral\n---\n",
-  "project-no-hue": "---\nproject: paused\nhue: '#ff0000'\n---\n",
-  "project-not": "---\nproject: yes\n---\n",
+  "project-kind": "---\ntitle: Pricing\nkind: Project\nstate: Active\ntarget: 2026-12-01\nproject: Other\n---\nThe goal.\n",
+  "project-milestones":
+    "---\nkind: project\nstate: canceled\nmilestones:\n  - Beta, 2026-10-01\n  - 'Launch, day one'\n  - beta\n  - Last, 2026-02-30\n---\n",
+  "project-no-state": "---\nkind: project\nstate: someday\ntarget: soon\nmilestones: Beta\n---\n",
+  "project-old-line": "---\nproject: paused\nhue: '#ff0000'\n---\n",
+  "project-with-start": "---\nkind: project\nstart: 2026-10-12\n---\n",
+  "join-milestone": "---\nkind: task\nproject: '  Pricing '\nmilestone: Beta\n---\n",
+  "join-not": "---\nproject: 42\nmilestone: Beta\n---\n",
   "event-day": "---\nstart: 2026-10-12\nend: 2026-10-14\n---\n# Launch\n",
   "event-timed": "---\nstart: 2026-10-12 09:00+0200\nend: 2026-10-12T10:30:00Z\n---\n",
   "event-mixed": "---\nstart: 2026-10-12T09:00\nend: 2026-10-14\n---\n",
@@ -292,6 +322,7 @@ describe("a frontmatter read once", () => {
       expect(taskOf(text)).toEqual(oldTaskOf(text));
       expect(indexedTask(text, 7)).toEqual(oldIndexedTask(text, 7));
       expect(projectOf(text)).toEqual(oldProjectOf(text));
+      expect(joinOf(text)).toEqual(oldJoinOf(text));
       expect(eventOf(text)).toEqual(oldEventOf(text));
     }
   });
@@ -353,6 +384,7 @@ function checkList(docs: readonly Doc[], list: Listed): void {
     expect(list.titles![d.name], at).toBe(was.title || leafOf(d.name));
     expect(JSON.stringify(list.tasks![d.name]), at).toBe(JSON.stringify(was.task));
     expect(JSON.stringify(list.projects![d.name]), at).toBe(JSON.stringify(was.project));
+    expect(JSON.stringify(list.joins![d.name]), at).toBe(JSON.stringify(was.joins));
     expect(JSON.stringify(list.events![d.name]), at).toBe(JSON.stringify(was.event));
     expect(JSON.stringify(list.tags![d.name]), at).toBe(JSON.stringify(was.tags));
     if (d.kind === "quiz") expect(list.questions![d.name]).toBe(was.asks!.length);
@@ -372,7 +404,7 @@ function checkIndex(docs: readonly Doc[], index: Record<string, unknown>[], titl
     const w = was[keyOf(d)]! as Record<string, unknown>;
     const at = `${d.name} (${d.kind})`;
     expect(x.title, at).toBe(w.title ?? titles[d.name] ?? leafOf(d.name));
-    for (const field of ["task", "project", "event", "tags", "questions"])
+    for (const field of ["task", "project", "joins", "event", "tags", "questions"])
       expect(JSON.stringify(x[field]), `${at}: ${field}`).toBe(JSON.stringify(w[field] ?? null));
   }
   return seen;

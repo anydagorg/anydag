@@ -178,9 +178,8 @@ import { Backlinks } from "@/refs/Backlinks";
 import { fileStem, saveFile } from "@/export/save";
 import { printAs } from "@/export/print";
 import { splitNote } from "@/note/format";
-import { folderOf, projectFolders, projectOf, within, type Project } from "@/note/project";
-import { collation } from "@/locale";
-import { compareTasks, finished, STATES, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
+import { memberOf, progressOf, projectNames, projectOf, projectProblems, type Joined, type Project } from "@/note/project";
+import { compareTasks, finished, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
 import { tasksByNumber } from "@/note/relations";
 import { tagsOf } from "@/note/tags";
 import { folderLabel, folderOfRun, folderQuizzes } from "@/quiz/folder";
@@ -210,6 +209,7 @@ import { aiOn } from "@/settings/aiSwitch";
 import { useAi } from "@/settings/useAi";
 import { isLocked, refuseLocked, useLocked } from "@/settings/lock";
 import { openTemplates } from "@/ui/templates";
+import { projectChoices as choicesOf } from "@/ui/taskMenus";
 import { track } from "@/telemetry/client";
 
 /* The library's open state lives in `settings/prefs.ts`, which is the one place that knows what
@@ -2353,14 +2353,8 @@ function NoteApp({
     [isTask, panel, panelRoom, togglePanel],
   );
   useDetailsPanel(details);
-  /* The projects a task can be moved into, and what the listing knows of this one. */
-  const projectChoices = useMemo(
-    () =>
-      [...projectFolders(list.projects).values()]
-        .map((n) => ({ name: n, project: list.projects[n]!, title: list.titles[n] ?? leaf(n) }))
-        .sort((a, b) => collation({ numeric: true }).compare(a.title, b.title)),
-    [list.projects, list.titles],
-  );
+  /* The projects a task can be in — every one, a finished one last — and what the listing knows of this one. */
+  const projectChoices = useMemo(() => choicesOf(list.projects, list.titles), [list.projects, list.titles]);
   /* The task before and after this one, in the order the Tasks page last drew — or, opened from
      anywhere else, the open tasks in the page's default order. */
   const steps = useMemo(() => {
@@ -2380,25 +2374,34 @@ function NoteApp({
     return { number: parentNumber, title: at === undefined ? null : (list.titles[at] ?? leaf(at)) };
   }, [parentNumber, list.tasks, list.titles]);
   /*
-   * What the project holds, off the listing: every task under its folder, nested projects' too.
-   * The listing is one round trip behind the page, so a note made a project a moment ago may not
-   * be in `projects` yet — it is taken to own its folder unless another note already does.
+   * What the project holds, off the listing: every task whose `project:` line names it, wherever its
+   * file is (#719) — counted by state, its progress with a cancelled task left out, and what is wrong
+   * with it in words. The listing is one round trip behind the page, so a note made a project a moment
+   * ago may not be in `projects` yet; it is counted as itself until it is.
    */
   const members = useMemo<ProjectMembers | undefined>(() => {
     if (!project) return undefined;
-    const counts = Object.fromEntries(STATES.map((s) => [s, 0])) as Record<TaskState, number>;
-    const folder = folderOf(name);
-    if (!folder) return { counts, why: "A project is the folder its note is in. Move this note into a folder to make it one." };
-    const owner = projectFolders(list.projects).get(folder);
-    if (owner && owner !== name) return { counts, why: `${list.titles[owner] ?? leaf(owner)} is this folder's project already.` };
-    for (const [n, t] of Object.entries(list.tasks)) if (within(n, folder)) counts[t.state]++;
+    const projects = list.projects[name] ? list.projects : { ...list.projects, [name]: project };
+    const names = projectNames(projects, list.titles);
+    const states: TaskState[] = [];
+    const joins: Record<string, Joined> = {};
+    for (const [n, t] of Object.entries(list.tasks)) {
+      const join = list.joins[n];
+      if (!join || memberOf(join, names) !== name) continue;
+      joins[n] = join;
+      states.push(t.state);
+    }
+    const { counts, done, total } = progressOf(states);
     const id = list.ids[name];
     return {
       counts,
+      done,
+      total,
+      problems: projectProblems(name, names, projects, list.titles, joins),
       onTasks: id ? () => goSet({ ...pageQuery("board", null), tasks: "1", project: id }) : undefined,
       onCalendar: id ? () => goSet({ ...pageQuery("board", null), calendar: "1", project: id }) : undefined,
     };
-  }, [project, name, list.projects, list.titles, list.tasks, list.ids, goSet]);
+  }, [project, name, list.projects, list.titles, list.tasks, list.joins, list.ids, goSet]);
   const sidebar = useSidebar();
 
   /*
@@ -2590,7 +2593,7 @@ function NoteApp({
                           icon: CircleSlash,
                           hook: "data-dag-projectbar-unproject",
                           split: true,
-                          onSelect: () => noteHandle.current?.project({ project: null, hue: null }),
+                          onSelect: () => noteHandle.current?.project({ kind: null }),
                         }),
                       ]
                     : []),

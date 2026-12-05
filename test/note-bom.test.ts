@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { eventOf, withEvent } from "@/note/event";
 import { joinNote, splitNote } from "@/note/format";
 import { load, type NoteBlock, saved, settle } from "@/note/markdown";
-import { projectOf, withProject } from "@/note/project";
+import { joinOf, projectOf, withJoin, withProject } from "@/note/project";
 import { noteSchema } from "@/note/schema";
 import { tagsOf, withTags } from "@/note/tags";
 import { taskFactsOf, taskOf, withTask } from "@/note/task";
@@ -168,7 +168,10 @@ describe("a note that starts with a byte-order mark and frontmatter", () => {
 
   it("is read for what it says: a task, a project, an event, tags, a title, an id", () => {
     expect(taskOf(task)?.state).toBe("todo");
-    expect(projectOf(task)?.status).toBe("active");
+    /* `project:` on a task is the project it is in (#719); a project is a note that says so. */
+    expect(joinOf(task)).toEqual({ project: "active" });
+    expect(projectOf(task)).toBeUndefined();
+    expect(projectOf(task.replace("kind: task", "kind: project"))?.state).toBe("planned");
     /* A task is never an event: the event is read off the same note made a note again. */
     expect(eventOf(task)).toBeUndefined();
     expect(eventOf(task.replace("kind: task\n", ""))?.start).toBe("2026-11-20");
@@ -180,7 +183,8 @@ describe("a note that starts with a byte-order mark and frontmatter", () => {
 
   it("is written one line at a time, the mark kept first and once", () => {
     expect(withTask(task, { state: "done" })).toBe(task.replace("state: todo", "state: done"));
-    expect(withProject(task, { project: "paused" })).toBe(task.replace("project: active", "project: paused"));
+    expect(withJoin(task, { project: "paused" })).toBe(task.replace("project: active", "project: paused"));
+    expect(withProject(task, { kind: "project" })).toBe(task.replace("kind: task", "kind: project"));
     expect(withEvent(task, { start: "2026-11-21" })).toBe(task.replace("start: 2026-11-20", "start: 2026-11-21"));
     expect(withTags(task, { add: ["home"] })).toBe(task.replace("tags: [work]", "tags: [work, home]"));
     expect(withTitle(task, "Shipped", "note")).toBe(task.replace("title: Ship it", "title: Shipped"));

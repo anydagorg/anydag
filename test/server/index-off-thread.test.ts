@@ -91,6 +91,7 @@ async function before(): Promise<{ index: Record<string, unknown>[]; corpus: Rec
           title: f.title ?? tree.titles[d.name] ?? leafOf(d.name),
           task: f.task ?? null,
           project: f.project ?? null,
+          joins: f.joins ?? null,
           event: f.event ?? null,
           tags: f.tags ?? null,
           questions: f.questions ?? null,
