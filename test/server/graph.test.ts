@@ -49,7 +49,11 @@ async function fill(): Promise<void> {
     "note",
     "---\ntitle: Launch\nproject: active\nhue: coral\ntags: [Release]\n---\n# Launch\n\n[[Ship]]\n",
   );
-  await env.vault.create("Launch/Ship", "note", "---\nstatus: in-progress\ntags: [release, idea]\n---\n# Ship\n\n[[Launch]]\n");
+  await env.vault.create(
+    "Launch/Ship",
+    "note",
+    "---\nkind: task\nstate: in-progress\ntags: [release, idea]\n---\n# Ship\n\n[[Launch]]\n",
+  );
   const ship = await env.vault.peekId("Launch/Ship", "note");
   await env.vault.create(
     "Inbox",

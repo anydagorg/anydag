@@ -211,7 +211,7 @@ test("a row is a size: the sidebar's and a menu's 30px, a list's 36px, each at t
 
   /* A list row: a task on the Tasks page, its rule inside its height. */
   const task = path.join(BOARDS, `${name}-task.note.md`);
-  fs.writeFileSync(task, "---\ntitle: Text size task\nstatus: todo\n---\n");
+  fs.writeFileSync(task, "---\ntitle: Text size task\nkind: task\nstate: todo\n---\n");
   try {
     await page.goto("/?tasks=1");
     await expect(page.locator(".dag-tasks__row").first()).toBeVisible({ timeout: 20_000 });

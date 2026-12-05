@@ -63,10 +63,12 @@ function vaultOptions(root: string, base: VaultOptions = {}): VaultOptions {
     const raw = JSON.parse(fs.readFileSync(path.join(root, ".anydag", "settings.json"), "utf8")) as Record<string, unknown>;
     const at = raw["dag:attachments"];
     const tpl = raw["dag:templates"];
+    const tasks = raw["dag:tasks-folder"];
     return {
       ...base,
       ...(typeof at === "string" ? { attachments: at.replace(/^\/+|\/+$/g, "") } : {}),
       ...(typeof tpl === "string" ? { templates: tpl } : {}),
+      ...(typeof tasks === "string" ? { tasks } : {}),
     };
   } catch {
     /* no settings yet */
@@ -339,6 +341,7 @@ export class Session {
     vault.attachments = opts.attachments ?? "attachments";
     const was = vault.templatesFolder();
     vault.templates = cleanFolder(opts.templates ?? "");
+    vault.tasks = cleanFolder(opts.tasks ?? "");
     /* Every page reads which notes are tasks off the list, and a folder named templates changes that. */
     if (vault.templatesFolder() !== was) vault.emit({ type: "tree" });
   }

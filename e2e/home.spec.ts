@@ -257,10 +257,10 @@ test("opening three files and going home lists them newest first", async ({ page
 
 test("a task due this week is on Home, and a done one is not", async ({ page }) => {
   const due = tomorrow();
-  const task = (name: string, title: string, status: string) =>
+  const task = (name: string, title: string, state: string) =>
     fs.writeFileSync(
       path.join(BOARDS, `${folder}/${name}.note.md`),
-      `---\ntitle: ${title}\nstatus: ${status}\ndue: ${due}\n---\n`,
+      `---\ntitle: ${title}\nkind: task\nstate: ${state}\ndue: ${due}\n---\n`,
     );
   task("rent", "Pay rent", "todo");
   task("settled", "Already settled", "done");

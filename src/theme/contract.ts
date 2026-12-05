@@ -53,6 +53,14 @@ interface ThemeColor {
    * instead of the pale halo a light `outlineSoft` made.
    */
   shadow: string;
+  /**
+   * What a dialog dims the page behind it with.
+   *
+   * A role of its own so a theme can tune its shadows without moving its scrim; the two started as
+   * the same value in every theme. Translucent and darker than the paper, for the shadow's reasons:
+   * a mix of `ink` would lighten the page in a dark theme.
+   */
+  scrim: string;
   /** Dashed border of a node we do not own. */
   externalBorder: string;
 

@@ -395,7 +395,7 @@ switch. That trade is what ended the column. Six things are load-bearing:
   key removed from that array simply stops being saved with the preferences; nothing has to migrate.
 - **`dag-panel__*` is not `dag-browser__*`.** The search row, the scrolling list, the group
   heading, the empty line and the footer count are shared with the component library, which is a
-  column down the *right*. They were `dag-sidebar__*` while the board list was the sidebar; one of
+  tray over the dock. They were `dag-sidebar__*` while the board list was the sidebar; one of
   the two surfaces is now a modal and the other never was a sidebar, so the name says what they
   are — the parts of a filterable list panel. `dag-browser` is the dialog alone.
 

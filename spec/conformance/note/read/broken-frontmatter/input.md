@@ -1,6 +1,6 @@
 ---
 title: [unclosed
-status: todo
+kind: task
 ---
 
 body

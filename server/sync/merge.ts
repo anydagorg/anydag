@@ -21,11 +21,18 @@ import { parseQuiz } from "../../src/quiz/parse";
 import { mergeKeys, SETTINGS_SETS } from "../../src/settings/merge";
 import { parseTable } from "../../src/table/parse";
 import { frontId, mint, withId } from "../ids";
+import { lastOf } from "../tasknumber";
 import { classify } from "../names";
 
 const SETTINGS = ".anydag/settings.json";
 /** The vault's tag list: one key per tag, so two devices recolouring two tags both keep theirs. */
 const TAGS = ".anydag/tags.json";
+/**
+ * The vault's task count (`server/tasknumber.ts`): the highest number handed out. Two devices that
+ * each minted merge to the higher, so neither hands out a number the other has already given; the
+ * two tasks minted apart may share one, which no merge of a count can prevent (#716).
+ */
+const TASKS = ".anydag/tasks.json";
 const DOC_SUFFIXES = [".board.md", ".quiz.md", ".table.md", ".note.md", ".md"] as const;
 
 const isDocument = (rel: string): boolean => {
@@ -41,7 +48,7 @@ export function isText(rel: string): boolean {
 
 /** Whether `rel` is JSON merged by key: the vault's settings or tag list, or an attachment's id file. */
 export function isJson(rel: string): boolean {
-  if (rel === SETTINGS || rel === TAGS) return true;
+  if (rel === SETTINGS || rel === TAGS || rel === TASKS) return true;
   const parts = rel.split("/");
   // An Assistant chat's `chat.json`: a rename here and a grant there both land.
   if (parts.length === 4 && parts[0] === ".anydag" && parts[1] === "chats" && parts[3] === "chat.json") return true;
@@ -104,6 +111,7 @@ export function mergeContent(rel: string, base: Uint8Array | null, ours: Uint8Ar
     const bo = base ? parseObject(b) : null;
     if (!oo || !to || (base && !bo)) return { conflict: true };
     const merged = mergeKeys(bo, oo, to, rel === SETTINGS ? { sets: SETTINGS_SETS } : {});
+    if (rel === TASKS) merged.last = Math.max(lastOf(o), lastOf(t));
     return { merged: encode(JSON.stringify(merged, null, 1) + "\n") };
   }
 

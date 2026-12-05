@@ -71,3 +71,36 @@ describe("GET /__board/refs", () => {
     expect((await get("name=nope&kind=note")).status).toBe(404);
   });
 });
+
+describe("a task's number in text (#716)", () => {
+  const get = async (q: string) => {
+    const app = createApp({ session: new Session(env.home, env.vault, "test"), token: "t", page: null });
+    return app.request(`http://127.0.0.1/__board/${q}`, { headers: { "x-anydag-token": "t", host: "127.0.0.1" } });
+  };
+
+  it("names the task with that number, so it is a reference out and a backlink in", async () => {
+    await env.vault.create("Tasks/Fix the leak", "note", "---\nkind: task\nnumber: 31\nstate: todo\n---\nPipes.\n");
+    await env.vault.create("Standup", "note", "Blocked on #31; #32 is nobody's, and `#31` is code.\n");
+    const me = (await (await get("refs?name=Standup&kind=note")).json()) as {
+      refs: { task?: number; text: string; target: { name: string } | null }[];
+    };
+    expect(me.refs.map((r) => [r.task, r.text, r.target?.name ?? null])).toEqual([
+      [31, "#31", "Tasks/Fix the leak"],
+      [32, "#32", null],
+    ]);
+    const task = (await (await get("refs?name=Tasks/Fix%20the%20leak&kind=note")).json()) as {
+      backlinks: { name: string; type: string }[];
+    };
+    expect(task.backlinks.map((b) => [b.name, b.type])).toEqual([["Standup", "link"]]);
+    /* Followed by number, never rewritten. */
+    expect((await env.vault.read("Standup", "note"))!.text).toContain("Blocked on #31;");
+  });
+
+  it("says each task's number in the index, so the page can find `#31` in run and search", async () => {
+    await env.vault.create("T", "note", "---\nkind: task\nnumber: 7\n---\n");
+    await env.vault.create("Old", "note", "---\nstatus: todo\nnumber: 8\n---\n");
+    const { docs } = (await (await get("index")).json()) as { docs: { name: string; task: { number?: number } | null }[] };
+    expect(docs.find((d) => d.name === "T")!.task).toMatchObject({ number: 7 });
+    expect(docs.find((d) => d.name === "Old")!.task ?? null).toBeNull();
+  });
+});

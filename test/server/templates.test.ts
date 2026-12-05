@@ -38,7 +38,7 @@ const post = (at: string, body: unknown) => app.request(url(at), { method: "POST
 const setting = (settings: Record<string, unknown>, at = "/api/vault/settings") =>
   app.request(url(at), { method: "PUT", headers, body: JSON.stringify({ settings }) });
 
-const TASK = "---\nstatus: todo\ndue: {{date}}\n---\n# {{title}}\n";
+const TASK = "---\nkind: task\nstate: todo\ndue: {{date}}\n---\n# {{title}}\n";
 const EVENT = "---\nstart: {{date}}\n---\nOn {{date}}.\n";
 
 describe("the templates folder", () => {
@@ -90,7 +90,7 @@ describe("a template is no task, project or event", () => {
     write(env.root, "Templates/Chore.md", TASK.replace("{{date}}", "2026-12-01"));
     write(env.root, "Templates/Trip.md", EVENT.replace("{{date}}", "2026-12-02"));
     write(env.root, "Templates/Proj.md", "---\nproject: active\n---\n");
-    write(env.root, "Real.md", "---\nstatus: todo\n---\n# real\n");
+    write(env.root, "Real.md", "---\nkind: task\nstate: todo\n---\n# real\n");
     const list = await get("/__board/list");
     expect(Object.keys(list.tasks)).toEqual(["Real"]);
     expect(list.events).toEqual({});
@@ -103,7 +103,7 @@ describe("a template is no task, project or event", () => {
       const d = index.find((x) => x.name === name);
       expect([d.task, d.event, d.project]).toEqual([null, null, null]);
     }
-    expect(index.find((x) => x.name === "Real").task).toEqual({ status: "todo" });
+    expect(index.find((x) => x.name === "Real").task).toEqual({ state: "todo" });
   });
 
   it("is a task again the moment it is moved out of the folder, and not before the folder is named", async () => {
@@ -185,7 +185,13 @@ describe("POST /__board/from-template", () => {
     const task = (await (await post("/__board/from-template", { template: "Templates/Chore", title: "Do it" })).json()) as any;
     const event = (await (await post("/__board/from-template", { template: "Templates/Trip", title: "Go" })).json()) as any;
     const list = await get("/__board/list");
-    expect(list.tasks[task.name]).toEqual({ status: "todo", due: "2026-11-14", body: true, changed: expect.any(Number) });
+    expect(list.tasks[task.name]).toEqual({
+      state: "todo",
+      number: 1,
+      due: "2026-11-14",
+      body: true,
+      changed: expect.any(Number),
+    });
     expect(list.events[event.name]).toEqual({ start: "2026-11-14" });
     expect(Object.keys(list.tasks)).toEqual([task.name]);
     expect(Object.keys(list.events)).toEqual([event.name]);

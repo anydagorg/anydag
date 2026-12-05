@@ -39,7 +39,7 @@ import { Viewport, type Tool, type ViewKeep, type ViewportHandle } from "@/canva
 import { BoardEdges } from "@/render/BoardEdges";
 import { growable } from "@/edit/build";
 import { Inspector } from "@/edit/Inspector";
-import { Library } from "@/edit/Library";
+import { Library, type TrayEscape } from "@/edit/Library";
 import { GitLanes } from "@/edit/GitLanes";
 import { NodeHandles } from "@/edit/NodeHandles";
 import { topicHandles } from "@/edit/pick";
@@ -176,7 +176,7 @@ import { printAs } from "@/export/print";
 import { splitNote } from "@/note/format";
 import { folderOf, projectFolders, projectOf, within, type Project } from "@/note/project";
 import { collation } from "@/locale";
-import { compareTasks, STATUSES, taskOf, titleStem, type Task, type TaskStatus } from "@/note/task";
+import { compareTasks, finished, STATES, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
 import { tagsOf } from "@/note/tags";
 import { folderLabel, folderOfRun, folderQuizzes } from "@/quiz/folder";
 import { askable, parseQuiz, type Question } from "@/quiz/parse";
@@ -826,6 +826,7 @@ export function App() {
       titles={list.titles}
       ids={list.ids}
       tasks={list.tasks}
+      taskFolder={list.taskFolder}
       projects={list.projects}
       events={list.events}
       tags={list.tags}
@@ -2309,7 +2310,7 @@ function NoteApp({
     if (!task) return [];
     return stepOrder(name, () => {
       const rows = Object.entries(list.tasks).map(([n, t]) => ({ name: n, task: t, title: list.titles[n] ?? leaf(n) }));
-      const open = rows.filter((r) => r.task.status !== "done");
+      const open = rows.filter((r) => !finished(r.task.state));
       return (open.some((r) => r.name === name) ? open : rows).sort(compareTasks).map((r) => r.name);
     });
   }, [task, name, list.tasks, list.titles]);
@@ -2321,12 +2322,12 @@ function NoteApp({
    */
   const members = useMemo<ProjectMembers | undefined>(() => {
     if (!project) return undefined;
-    const counts = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<TaskStatus, number>;
+    const counts = Object.fromEntries(STATES.map((s) => [s, 0])) as Record<TaskState, number>;
     const folder = folderOf(name);
     if (!folder) return { counts, why: "A project is the folder its note is in. Move this note into a folder to make it one." };
     const owner = projectFolders(list.projects).get(folder);
     if (owner && owner !== name) return { counts, why: `${list.titles[owner] ?? leaf(owner)} is this folder's project already.` };
-    for (const [n, t] of Object.entries(list.tasks)) if (within(n, folder)) counts[t.status]++;
+    for (const [n, t] of Object.entries(list.tasks)) if (within(n, folder)) counts[t.state]++;
     const id = list.ids[name];
     return {
       counts,
@@ -2483,8 +2484,8 @@ function NoteApp({
                           label: "Make it a task",
                           icon: SquareCheckBig,
                           hook: "data-dag-note-make-task",
-                          title: "Give this note a status, and it is listed on the Tasks page",
-                          onSelect: () => noteHandle.current?.task({ status: "todo" }),
+                          title: "Make this note a task, with the vault's next number, and it is listed on the Tasks page",
+                          onSelect: () => noteHandle.current?.task({ kind: "task" }),
                         }),
                         writes({
                           key: "make-event",
@@ -2506,7 +2507,8 @@ function NoteApp({
                           icon: CircleSlash,
                           hook: "data-dag-taskbar-untask",
                           split: true,
-                          onSelect: () => noteHandle.current?.task({ status: null, due: null, start: null, priority: null }),
+                          /* The kind line alone (T3.4): its state and the rest stay, unread, for the way back. */
+                          onSelect: () => noteHandle.current?.task({ kind: null }),
                         }),
                       ]
                     : []),
@@ -2747,13 +2749,25 @@ function BoardApp({
   const closeBrowser = useCallback(() => setBrowsing(false), []);
   const toggleBrowser = useCallback(() => setBrowsing((v) => !v), []);
 
-  /* The library too. Closed until asked for: a board is read more often than it is built. */
+  /* The library too. Closed until asked for: a board is read more often than it is built. A tray a
+     person asks for takes the caret into its search; one remembered from the last visit, or shown by
+     a save, leaves the focus where it was. */
   const [library, setLibrary] = useState(() => readFlag(LIBRARY, false));
+  const libraryAsked = useRef(false);
+  const trayEscape: TrayEscape = useRef(null);
   const showLibrary = useCallback((open: boolean) => {
     setLibrary(open);
     writeFlag(LIBRARY, open);
   }, []);
-  const toggleLibrary = useCallback(() => setLibrary((v) => (writeFlag(LIBRARY, !v), !v)), []);
+  const askLibrary = useCallback(
+    (open: boolean) => {
+      libraryAsked.current = open;
+      showLibrary(open);
+    },
+    [showLibrary],
+  );
+  const closeLibrary = useCallback(() => showLibrary(false), [showLibrary]);
+  const toggleLibrary = useCallback(() => setLibrary((v) => ((libraryAsked.current = !v), writeFlag(LIBRARY, !v), !v)), []);
 
   const [help, setHelp] = useState(false);
   const toggleHelp = useCallback(() => setHelp((v) => !v), []);
@@ -2811,6 +2825,7 @@ function BoardApp({
     locked,
     onLibrary: toggleLibrary,
     onLibraryOpen: () => showLibrary(true),
+    onTrayEscape: () => trayEscape.current?.() ?? false,
     onHelp: toggleHelp,
     onBoards: toggleBrowser,
     onSettings: settings.toggle,
@@ -3631,6 +3646,18 @@ function BoardApp({
             onClose={() => setAsking(false)}
           />
         ) : null}
+        {/* The library is a tray of the dock: over the canvas, above the bars, and no sibling the
+            drawing has to give width to. Just before the dock, so Tab runs from one to the other. */}
+        {library && board && !snapshot && !locked ? (
+          <Library
+            editor={editor}
+            saved={savedComponents}
+            focusSearch={libraryAsked}
+            escapeRef={trayEscape}
+            onClose={closeLibrary}
+            onPlaced={() => (focusBoard(), closeLibrary())}
+          />
+        ) : null}
         {/* The chrome that used to be the toolbar. Siblings of the viewport rather than anything
             wrapping it, which is what keeps `.dag-viewport`'s `flex: 1; min-width: 0` contract —
             and what `SelectionBar` above does too. Both are inside `.dag-body`, so the
@@ -3650,7 +3677,7 @@ function BoardApp({
                     onUndo,
                     onRedo,
                     library,
-                    onLibrary: showLibrary,
+                    onLibrary: askLibrary,
                     onPrompt,
                     onLinks: () => {
                       focusBoard();
@@ -3722,7 +3749,7 @@ function BoardApp({
           <EmptyBoard
             locked={locked}
             onNote={() => editor.add("md", viewport.current?.center())}
-            onLibrary={() => showLibrary(true)}
+            onLibrary={() => askLibrary(true)}
             onPrompt={onPrompt}
           />
         ) : null}
@@ -3763,9 +3790,6 @@ function BoardApp({
             repairOf={(p) => (repairText === null ? null : planRepair(repairText, board, p))}
             onRepair={locked || !editor.enabled ? undefined : editor.repair}
           />
-        ) : null}
-        {library && board && !snapshot && !locked ? (
-          <Library editor={editor} saved={savedComponents} onClose={() => showLibrary(false)} />
         ) : null}
       </div>
 
