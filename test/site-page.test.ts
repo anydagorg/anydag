@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import fs from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -86,19 +87,17 @@ describe("the page's colours", () => {
   });
 });
 
-/** The text of an element's inside with its tags gone and its spaces folded. */
-const text = (s: string) =>
-  s
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&gt;/g, ">")
-    .replace(/&lt;/g, "<")
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
+/**
+ * The page as a browser reads it: parsed, not matched with expressions, so a comment, an attribute
+ * holding a `>` or a tag split over lines counts the way it renders.
+ */
+const doc = new DOMParser().parseFromString(html, "text/html");
+const main = doc.querySelector("main")!;
+
+/** An element's text with its spaces folded. */
+const text = (node: Node) => (node.textContent ?? "").replace(/\s+/g, " ").trim();
 
 describe("the page's words", () => {
-  const main = html.slice(html.indexOf("<main"), html.indexOf("</main>"));
-
   /* The words table of SECTIONS.md: section, heading, the sentence under it. */
   const sections = read("docs/design-refresh/landing/04-sections/SECTIONS.md");
   const table = sections.slice(sections.indexOf("## The words"), sections.indexOf("## The pictures"));
@@ -118,8 +117,8 @@ describe("the page's words", () => {
       "Your agent",
       "Download",
     ]);
-    const headings = [...main.matchAll(/<h[12][^>]*>([\s\S]*?)<\/h[12]>/g)].map((m) => text(m[1]!));
-    const paragraphs = [...main.matchAll(/<p(?:\s[^>]*)?>([\s\S]*?)<\/p>/g)].map((m) => text(m[1]!));
+    const headings = [...main.querySelectorAll("h1, h2")].map(text);
+    const paragraphs = [...main.querySelectorAll("p")].map(text);
     expect(headings).toEqual(rows.map(([, heading]) => heading));
     for (const [, , under] of rows) {
       /* Yours names the table of promises, which is a list beside it, and one more line. */
@@ -128,12 +127,9 @@ describe("the page's words", () => {
   });
 
   it("number no more than 300, buttons, links and the text inside pictures aside", () => {
-    const prose = main
-      .replace(/<pre[\s\S]*?<\/pre>/g, "")
-      .replace(/<dl[\s\S]*?<\/dl>/g, "")
-      .replace(/<div class="downloads"[\s\S]*?<\/div>/g, "")
-      .replace(/<p class="links">[\s\S]*?<\/p>/g, "")
-      .replace(/<!--[\s\S]*?-->/g, "");
+    const prose = main.cloneNode(true) as HTMLElement;
+    for (const aside of prose.querySelectorAll("pre, dl, .downloads, .links")) aside.remove();
+    /* `textContent` leaves out comments, and nothing else on the page is hidden text. */
     const words = text(prose).split(" ").filter(Boolean);
     /* The 281 of SECTIONS.md, and the line under Yours. */
     expect(words.length).toBe(294);
@@ -141,15 +137,17 @@ describe("the page's words", () => {
   });
 
   it("put no label above a heading", () => {
-    expect(html).not.toMatch(/eyebrow|kicker/);
+    expect(doc.querySelector(".eyebrow, .kicker")).toBeNull();
   });
 });
 
 describe("the page's pictures", () => {
-  const sources = [...html.matchAll(/(?:src|srcset)="([^"\s]+)/g)].map((m) => m[1]!);
+  const sources = [...doc.querySelectorAll("img, source")].flatMap((el) =>
+    [el.getAttribute("src"), el.getAttribute("srcset")?.split(/\s+/)[0]].filter((url): url is string => Boolean(url)),
+  );
 
   it("all come from the picture script, and every one exists", () => {
-    const pictures = sources.filter((src) => !src.startsWith("assets/wordmark-") && !src.endsWith(".js"));
+    const pictures = [...new Set(sources)].filter((src) => !src.startsWith("assets/wordmark-"));
     expect(pictures.length).toBeGreaterThan(0);
     for (const src of pictures) {
       expect(src).toMatch(/^assets\/pictures\/[a-z-]+\.webp$/);
@@ -162,22 +160,29 @@ describe("the page's pictures", () => {
     for (const desktop of sources.filter((src) => src.endsWith("-desktop.webp"))) {
       expect(sources).toContain(desktop.replace("-desktop.webp", "-phone.webp"));
     }
+    expect(doc.querySelector("video")).toBeNull();
     expect(read("site/main.js")).not.toMatch(/\bloop\b\s*=\s*true|autoplay/);
   });
 
   it("are readable where they stand: no lightbox, and no picture is a link", () => {
-    expect(html).not.toMatch(/lightbox|<dialog/);
-    expect(html).not.toMatch(/<a [^>]*>\s*<picture/);
+    expect(doc.querySelector("dialog, .lightbox")).toBeNull();
+    expect(doc.querySelector("a picture")).toBeNull();
   });
 
   it("load nothing from another host", () => {
     const fetched = [
-      ...html.matchAll(
-        /<(?:img|source|script|video)[^>]*\s(?:src|srcset)="([^"]+)"|<link[^>]*rel="(?:stylesheet|preload|icon|apple-touch-icon)"[^>]*href="([^"]+)"/g,
+      ...[...doc.querySelectorAll("img, source, script, video")].flatMap((el) =>
+        [
+          el.getAttribute("src"),
+          ...(el.getAttribute("srcset") ?? "").split(",").map((part) => part.trim().split(/\s+/)[0]),
+        ].filter((url): url is string => Boolean(url)),
       ),
-    ]
-      .map((m) => m[1] ?? m[2]!)
-      .filter(Boolean);
+      ...[
+        ...doc.querySelectorAll(
+          'link[rel~="stylesheet"], link[rel~="preload"], link[rel~="icon"], link[rel~="apple-touch-icon"]',
+        ),
+      ].map((el) => el.getAttribute("href") ?? ""),
+    ];
     expect(fetched.length).toBeGreaterThan(0);
     for (const url of fetched) expect(url).not.toMatch(/^(?:https?:)?\/\//);
     expect(css).not.toMatch(/url\(\s*["']?(?:https?:)?\/\//);
