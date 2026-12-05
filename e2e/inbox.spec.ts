@@ -101,7 +101,8 @@ test("Inbox lists the captured tasks and each answer leaves the row with an Undo
   /* The row stays where it was with its Undo until the toast goes. */
   await expect(row).toBeVisible();
   await undo();
-  expect(read("captured")).not.toContain("\nweek:");
+  /* The state comes back first; the week is its own write, so it is waited for too. */
+  await expect.poll(() => read("captured")).not.toContain("\nweek:");
 
   /* Todo: next, and no week — a captured task is not planned. */
   await row.hover();
