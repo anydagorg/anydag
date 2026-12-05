@@ -710,6 +710,7 @@ and Today take a line of their own under the views. #741 replaces *Rows* and *Da
     start: 2026-10-03T09:00+02:00
     end: 2026-10-03T17:00+02:00
     where: 12 Rue Tarik Ibn Ziad
+    remind: 30m
     ---
     Agenda, who is bringing what.
 
@@ -912,6 +913,68 @@ menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-mo
 `data-dag-setting-week-start`, the storage keys `dag:calendar-hide`, `dag:week-start` and
 `dag:calendar-view`, and the query keys `calendar`, `date` and `days`.
 
+### What a range holds (#740)
+
+**One answer for what a day, a week or a month holds** (decisions C1.1, C2.0, C2.3, C3.3 and C4.3):
+`GET /__board/calendar?range=day|week|month&date=&weekStart=`, the MCP tool `calendar_range`, and the
+Calendar page all call `src/calendar/range.ts` over the same listing, so the calendar, an agent and
+*This week* in Tasks never count a week two ways.
+
+| Where | What it does |
+|---|---|
+| `src/calendar/range.ts` | the arithmetic, no drawing: `calendarDays` (each day from a first to a last, and the plan of each week that holds one), `calendarRange` (shaped into a day, a week or a month), `weekPlan` (one week's plan), `rangeDays` (the days a range holds). (index, range, zone, week start) → the answer; no clock is read, today is passed in |
+| `server/routes/calendar.ts` · `server/schema/range.ts` | the route, over `Vault.tree()` — the index — with the vault's zone (`zoneOf`), the week start sent or else the person's (`planNow`), and the other calendars' copies over the days and next week |
+| `src/calendar/bridge.ts` | today's calendar drawn from the answer: `itemsOfDays` turns it back into the `CalItem`s the views have always drawn |
+| MCP | `calendar_range {range?, date?, week_start?}`, read only, in the agent's words (`from`, `no_day`, `waiting_in_todo`, `next_week`) |
+
+The rules, held by `test/calendar-range.test.ts` (a fixed today, every rule below) and
+`test/server/calendar-range.test.ts` (the route and the tool):
+
+- **A day holds marks, then events, then tasks, then a count of notes.** Its **marks** are what is
+  fixed: a task's **deadline**, its `due:` — from its `start:` when it has one, the span the calendar
+  has always drawn — which says `overdue` once today is after it and the task is not finished; a
+  task's **start** with no due date; a project's **milestone** and **target**, each saying the
+  project's name; an **event** that is a date or lasts a day or more. A mark across days is one mark,
+  listed on each of its days with its `first` and `last`. Its **events** are the timed ones, by
+  start, each saying where it is from (absent `outside`, the vault; else the calendar's name and when
+  its copy was read); an event across midnight is on both days. **A series is its occurrences** over
+  the days asked, a day either side for the zone, through `occurrences()` — never a walk of the
+  series. Its **tasks** are those picked for it (`day:`): **a finished one stays on its day; one not
+  finished stays while its day is today or later**, and once that day has passed it goes back to its
+  week's side, as *Left this week* (T3.1) or carried (T3.2). Nothing records when a task was finished
+  (its log is in the file, which the index does not read), so the day it was finished is its pick.
+  Its **notes** are a count and their list (C2.3): every note made on it — by the index's `created`,
+  in the zone — that is not a task or an event. A note is never a row among the plans.
+- **A day's and a week's answer carry the week's side**: `noDay` — its tasks with no pick, carried
+  in from a week that ended, or picked for a day already past and not finished — `planned` (its
+  tasks but the cancelled), `done`, and `waiting`, the tasks in Todo planned for no week (*Pull from
+  Todo*); and **`next`**, what next week already holds: how many tasks are planned for it and its
+  marks (C4.3).
+- **A month holds no picked task on any day** (C3.3): its days are its whole weeks (`rangeDays`, the
+  month view's grid) with marks, events and notes, and `weeks` says each week's `planned` — and for
+  this week and the past ones, `done` (`when`: `past`, `this`, `coming`).
+- **One plan in two layouts.** The week's side and a month's week are `weekPlan(index, week, now)`,
+  which is `weekTasks` (`src/note/plan.ts`) with the title, the no-day list and the counts. **#726's
+  *This week* calls `weekPlan`**, so its *5 of 9 done* is the calendar's.
+- **Weeks start on is a parameter.** The route takes `weekStart` (`0` Sunday to `6` Saturday) and,
+  without it, reads the person's (`dag:week-start`); the page passes its `useWeekStart`. A snapshot
+  reads no preference, so it is Monday.
+- **A day is read in the vault's zone** on the server (`zoneOf`) and the viewer's on the page —
+  which is the vault's unless the person chose another (*The time zone* below): today, a time's day,
+  a note's created day and overdue all are. Every step is on the calendar (`src/note/week.ts`).
+- **It is answered from the index, not by reading every file**: the route reads `Vault.tree()`, the
+  listing kept between answers, and the other calendars' kept copies; it reads no file and writes
+  no byte. A month on the bench's largest vault: `vault.50000.calendar.month` in
+  `scripts/bench.mjs` (*Resource use and limits*).
+- **Today's calendar reads the answer**, so nothing is lost before wave 2 redraws it: the page runs
+  `calendarDays` over the listing it already holds live — with what it moved and has not heard back
+  about (`pending`) — and `itemsOfDays` draws it exactly as `itemsOf` drew the listing
+  (`test/calendar-range.test.ts` holds the two equal over a week, a run of days and a month): a
+  deadline is its bar from start to due, a pick gone back to the side is still on its day, and each
+  note made on a day is still a row. A project's marks, the side and next week are wave 2's (#741).
+  The page computes rather than asks, because a drag's change is drawn before the server has it and a
+  fetched answer would put it back for the length of a round trip.
+
 ### Other calendars
 
 A calendar the person already has is added by the address it publishes, or from a file, and its
@@ -992,6 +1055,52 @@ Names claimed, grepped first: `data-dag-cal-stale`, `data-dag-cal-stale-calendar
 calendar item, `dag-calendar__stale`, `data-dag-setting-calendars`, `data-dag-calendars-*`, the
 Settings tab id `calendars`, the event `dag:calendars`, and the routes under `/api/calendars`.
 
+### A reminder
+
+**`remind: 30m` on an event**, how long before its start (`m`, `h`, `d`; #737, decision C2.2): the system's
+notification, **only while the app is open**. Nothing else in the app notifies — not a deadline, not
+a task, not the morning.
+
+- **The line is `src/note/remind.ts`'s**, beside `event.ts`, which reads it in one line
+  (`eventOfFront` spreads `remindOfFront`). `remindOf` reads it lenient in spelling and reports it
+  `30m`; a value that does not read is no reminder, and `remindProblem` says why in words — the
+  route and the MCP tools refuse one with it, and a file written by hand with one is read as an event
+  with none. `withRemind` writes the one line after the event's last (a series' `skip`, `until` or `repeat`,
+  its `where`, `end` or `start`), so
+  every other writer of the event leaves it alone and a moved event keeps it. Through
+  `POST /__board/event`'s `remind`, `event_create` and `event_set` (`none` takes it out); `event_list`
+  reports it. Spec: *Reminder* in `spec/note.md`.
+- **When it is due is `src/calendar/remind.ts`, pure**: `dueReminders(events, now, zone, fired)` gives
+  the reminders to show now and when to look again, and `test/remind.test.ts` holds it to a fake clock.
+  **An all-day event's start is the start of its day** in the zone the calendar draws in. **Written
+  against a series' occurrences**: `occurrencesOf` asks `occurrences` (`src/note/series.ts`, #736)
+  for the days around now, so a repeating event reminds once per occurrence, counted from that
+  occurrence's start; a skipped date or one after `until:` is no occurrence and never reminds.
+- **An outside calendar's events (#738) never remind.** They are not files, carry no `remind:`, and
+  are not in the list's `events` the scheduler reads; the issue names only an event's own line.
+- **Once, and never late.** A reminder's id is the event's name, the occurrence's date and its moment, kept for the session
+  and per vault in this browser (`dag:reminders-shown`, a `writeLocal` key, a day's worth), so a reload
+  in the same minute or a second tab does not show it again — and a move or a new value is another
+  moment, so another reminder. One is shown from its moment until its event starts (a minute's grace
+  for `0m`): a page opened a few minutes late still shows it, one opened after the start shows nothing,
+  and **nothing is kept to show one missed while the app was closed**.
+- **`useReminders` (`src/ui/useReminders.ts`) runs it on the page**, from `App`, on every change to
+  the list's events — so moving an event moves its reminder and trashing one takes it away, with
+  nothing to cancel — and again at the next reminder's moment, at most a minute on, since a timer set
+  for hours drifts across a sleeping laptop. Never in a snapshot.
+- **The desktop app shows it from the main process** (`notify:show` in `desktop/main.ts`, through the
+  preload's `notify`), with no permission to ask. **A browser asks once** (`src/ui/notify.ts`), at the
+  first reminder still ahead — never on a load with none — and `dag:notify-asked` remembers that it
+  asked, so a refusal or a dismissed prompt is not asked again on each load.
+- **Pressing it opens the calendar on that event**: the window comes forward, the page goes to
+  `?calendar=1&date=<its day>`, and the event's item there takes the focus (`useReminderFocus`).
+- **Settings → Calendar → Reminders says it plainly**: silent while the app is closed, then or later,
+  and whether this browser may show them — allowed, blocked (and where to change that), not yet
+  answered (with the one button that asks), or no notifications at all; on the desktop, the system's.
+
+Names claimed, grepped first: `dag:reminders-shown`, `dag:notify-asked`, `dag:reminder-focus`,
+`dag:notify`, `data-dag-setting-reminders` and the IPC channels `notify:show` and `notify:open`.
+
 ### The time zone
 
 A time carries its offset, and **an offset is a fact about the day, not a constant**: Casablanca's
@@ -1023,8 +1132,8 @@ gets that date's offset.
 Names claimed, grepped first: `data-dag-setting-time-zone` and the storage keys `dag:time-zone` and
 `dag:time-zone-seen`.
 
-**Out, and why:** writing to Google Calendar or any other (other calendars are read, above), reminders
-and notifications; the calendar standard's repeat rules in a vault's file (`rrule:`, rejected at C2.1 —
+**Out, and why:** writing to Google Calendar or any other (other calendars are read, above); notifications other than
+an event's reminder (C2.2), and any while the app is closed; the calendar standard's repeat rules in a vault's file (`rrule:`, rejected at C2.1 —
 they say *the third Thursday* and nobody writes them by hand; an outside calendar's own rules are read,
 above, and drawn as its occurrences, never written or turned into a `repeat:`), and repeating tasks
 (T2.0); attendees (the description holds them; C2.0 left guests out);

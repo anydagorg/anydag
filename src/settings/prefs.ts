@@ -170,6 +170,20 @@ export const TIME_ZONE_SEEN = "dag:time-zone-seen";
  */
 export const CALENDAR_VIEW = "dag:calendar-view";
 /**
+ * The reminders this browser has shown in this vault (#737), as `{id: moment}`: what keeps a reload in
+ * the same minute, or a second tab, from showing one again. **Not a preference** and kept per vault,
+ * since an id names one of its notes; written with {@link writeLocal}, so it never travels.
+ */
+export const REMINDERS_SHOWN = "dag:reminders-shown";
+
+/**
+ * Whether this browser has asked for permission to notify (#737): `"1"` once it has. **Not a
+ * preference**, and this browser's alone: the page asks once, at the first event with a reminder, and
+ * never again on a load, whatever the answer — a refusal is the browser's to remember and Settings
+ * says it.
+ */
+export const NOTIFY_ASKED = "dag:notify-asked";
+/**
  * The folder a vault puts new attachments in, relative to its root (`attachments` when unset). The
  * vault's: it travels in the vault's bundle, `<vault>/.anydag/settings.json`, which the server reads
  * when the vault opens and again whenever that bundle is written.
@@ -268,6 +282,7 @@ const PER_VAULT = new Set<string>([
   VAULT_STAMP,
   FILE_LIST,
   RECENT_FILES,
+  REMINDERS_SHOWN,
 ]);
 
 /** Where `key` is kept in `localStorage` for this tab: scoped to the vault when it is a vault's. */

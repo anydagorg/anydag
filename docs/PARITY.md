@@ -2,7 +2,7 @@
 
 Generated from `docs/parity.json` by `npm run parity` — edit that file, never this one.
 
-**160 features, 0 gaps, 99 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
+**161 features, 0 gaps, 100 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
 through each of the three ways in: a route the page calls, an `anydag` command, an MCP tool. A name is
 done; ↳ is covered by something more general in that interface; ✗ is refused on purpose; · is outside the
 admin CLI — `anydag` administers vaults, files as whole documents, the trash, sync, logs, pictures and
@@ -98,10 +98,11 @@ above must say so. The one switch today is `cloud`, and no release build says it
 
 | Feature | REST | CLI | MCP |
 |---|---|---|---|
-| Every event, with when it starts and ends, where it is and how it repeats — a series once, with its occurrences in a range — soonest first; one project or tag | `GET /__board/list` | · | `event_list` |
-| Make an event: a note that says kind: event, with a start, an end, a place, and how it repeats | `POST /__board/create` | · | `event_create` |
-| Move an event, say where it is, make it repeat (`repeat`, `until`, `skip`), or make a note an event and back | `POST /__board/event` | · | `event_set` |
+| Every event, with when it starts and ends, where it is, how it repeats and its reminder — a series once, with its occurrences in a range — soonest first; one project or tag | `GET /__board/list` | · | `event_list` |
+| Make an event: a note that says kind: event, with a start, an end, a place, how it repeats and a reminder | `POST /__board/create` | · | `event_create` |
+| Move an event, say where it is, make it repeat (`repeat`, `until`, `skip`), say when it reminds, or make a note an event and back | `POST /__board/event` | · | `event_set` |
 | Move or change one occurrence of an event that repeats alone (this one): a file of its own, and the date in the series' skip | `POST /__board/event/occurrence` | · | `event_set` |
+| What a day, a week or a month holds: each day's marks, events, picked tasks and count of notes; the week's tasks with no day yet and what next week holds; a month's count for each week — worked out from the index, never written | `GET /__board/calendar` | · | `calendar_range` |
 | The person's other calendars, by name and when each was last read — never an address | `GET /api/calendars` | · | `calendar_list` |
 | The other calendars' events between two days, repeats worked out, from the last copy of each | `GET /api/calendars/events` | · | ↳ `event_list` [14] |
 | Add another calendar by the address it publishes, or from a calendar file | `POST /api/calendars/add` | · | ✗ [15] |

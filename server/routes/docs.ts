@@ -16,6 +16,7 @@ import type { Context, Hono } from "hono";
 
 import { isDay, eventOf, whereOf, withEvent, type EventChange, type NoteEvent } from "../../src/note/event";
 import { logStamp, withLogEntry } from "../../src/note/log";
+import { remindOf, remindProblem, withRemind } from "../../src/note/remind";
 import { repeatOf, untilOf, withSeries, withSkipped, type SeriesChange } from "../../src/note/repeat";
 import { detachedText, endKept, occurrences } from "../../src/note/series";
 import { joinOf, projectNames, projectOf, withJoin, type JoinChange } from "../../src/note/project";
@@ -594,6 +595,19 @@ function listOf(t: Tree, templates: string | null, taskFolder: string): Promise<
   return json;
 }
 
+/**
+ * The `remind` a body asks for: `undefined` when it names none, `null` to take the line out, else the
+ * value as it is written (`remindOf`). One that does not read is a 400 that says why (#737).
+ */
+function remindAsked(body: { remind?: unknown }): string | null | undefined {
+  if (!("remind" in body) || body.remind === undefined) return undefined;
+  const raw = body.remind;
+  if (raw === null || (typeof raw === "string" && raw.trim() === "")) return null;
+  const problem = remindProblem(raw);
+  if (problem) throw err(400, problem);
+  return remindOf(raw)!;
+}
+
 export function docRoutes(app: Hono, s: Session): void {
   app.get("/__board/list", async (c) =>
     c.body(await listOf(await s.vault.tree(), s.vault.templatesFolder(), s.vault.tasksFolder()), 200, {
@@ -879,8 +893,10 @@ export function docRoutes(app: Hono, s: Session): void {
     /* A place is a line, as written: an address, or a link the page opens (#735). A blank one is none. */
     if ("where" in body) change.where = whereOf(body.where) ?? null;
     const series = seriesChangeOf(body);
-    if (!Object.keys(change).length && !Object.keys(series).length)
-      throw err(400, "expected `start`, `end`, `where`, `repeat`, `until` or `skip`");
+    /* A reminder is its own line, written after the event's (`withRemind`, #737). */
+    const remind = remindAsked(body);
+    if (!Object.keys(change).length && !Object.keys(series).length && remind === undefined)
+      throw err(400, "expected `start`, `end`, `where`, `repeat`, `until`, `skip` or `remind`");
     /* A writer that read the file says so — an agent answering *all* for a series — and a stale read is a 409. */
     if (body.base != null) {
       const current = await mustRead(s.vault, name, "note");
@@ -891,15 +907,17 @@ export function docRoutes(app: Hono, s: Session): void {
       name,
       "note",
       (t) => {
-        const other = Object.values(change).some((v) => v !== null) ? otherKind(name, t) : undefined;
+        const other = Object.values(change).some((v) => v !== null) || remind ? otherKind(name, t) : undefined;
         if (other) throw err(400, other);
         const asked = { ...change };
         const was = eventOf(t);
         if (asked.start && !("end" in asked) && was?.end !== undefined && isDay(was.end) !== isDay(asked.start)) asked.end = null;
         /* A plain note made an event is written `kind: event` with its start (`eventChangeFor`), and an
            event made a plain note again loses that line with its times — its place stays, unread. */
-        const next = withSeries(withEvent(t, asked), series);
+        const lines = withSeries(withEvent(t, asked), series);
+        const next = remind === undefined ? lines : withRemind(lines, remind);
         eventCheck(name, eventOf(next), asked, series);
+        if (remind && !eventOf(next)) throw err(400, `\`${name}\` is not an event: give it a start as well`);
         return next;
       },
       "the event",
