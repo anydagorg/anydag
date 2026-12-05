@@ -203,7 +203,7 @@ and asks GitHub's API nothing. `test/site-downloads.test.ts` holds the page's li
 
 **`npm run checks` is the fast tier** (`scripts/checks.sh`): `biome lint` → `biome format` (check only) → knip → typecheck →
 `check:version` → `check:case` → `check:theme` → `check:literals` → `check:icons` → `check:skill` →
-`check:design` → `check:openapi` → `check:duplication` → `check:complexity` → vitest (parity included). It has three readers — the pre-commit hook, CI's `checks.yml`, and
+`check:design` → `check:site-colours` → `check:openapi` → `check:duplication` → `check:complexity` → vitest (parity included). It has three readers — the pre-commit hook, CI's `checks.yml`, and
 `scripts/gate.sh` — one list, so a check added is added everywhere. It needs no browser and no
 network and takes about half a minute, which is what lets it sit in a commit hook: `tsc` is
 incremental (its build info under `node_modules/.cache/tsc/`, which CI caches too) and the unit suite
@@ -405,6 +405,11 @@ vocabulary is `chart`'s statement and form words; *Writing a note* names every b
 the CLI* is a command `anydag help --json` lists, and every command group is named; and the quiz and
 table code tables match `QUIZ_CODES` and `TABLE_CODES`. A missing skill is a failure, not a skip. The
 cheat sheets under `skills/anydag/references/dsl` are a symlink to `docs/dsl/`, so they cannot drift.
+
+`check:site-colours` holds the landing page's colours to the two Paper themes: the block
+`scripts/site-colours.mjs` writes into `site/styles.css` must be what `themes/paper` and
+`themes/paper-dark` say, the two `theme-color` tags too, and no colour is typed anywhere else in that
+stylesheet. `npm run site:colours` rewrites them; *Colours* in `site/README.md` has the rest.
 
 `check:openapi` regenerates the OpenAPI documents in memory (`scripts/openapi.mjs`, the `SPECS` list)
 and fails when a committed copy in `docs/api/` is not those bytes: an API change is a diff in review,

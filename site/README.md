@@ -15,52 +15,99 @@ blocks font files loaded from a `file://` page.
 
 | Path | What it is |
 |---|---|
-| `index.html` | The page: hero, features, screenshots, the licence and data-ownership section, AI, downloads, footer. |
-| `styles.css` | The paper and paper-dark palettes from `themes/`, Inter at four weights, and the layout. |
-| `main.js` | The theme toggle, the download buttons for the visitor's system, and the screenshot dialog. |
+| `index.html` | The page: the first screen, then *Write*, *Connect*, *Map*, *Remember*, *Plan*, *Yours*, *Your agent* and *Download*, and the footer. |
+| `styles.css` | The layout, Inter and Fira Code, and the colours, which only the block `npm run site:colours` writes may hold (see *Colours*). |
+| `main.js` | The theme switch, the download buttons for the visitor's system, and the Graph's one play. |
 | `detect.js` | Which system the visitor is on, from what the browser says. `test/site-downloads.test.ts` runs it. |
 | `assets/fonts/` | Inter and Fira Code, latin subset, with their OFL licences. |
-| `assets/screenshots/` | 1800 px and 900 px WebP captures of the app, taken by hand (today's page). |
-| `assets/pictures/` | The pictures drawn by `npm run site:pictures` for the redesigned page (#259); see *The pictures*. |
+| `assets/pictures/` | Every picture of the app on the page, drawn by `npm run site:pictures`; see *The pictures*. |
 | `assets/og.png` | The 1200 × 630 social card. |
 
-The theme is chosen before the first paint: a stored choice, otherwise `prefers-color-scheme`.
+## The page
+
+It is the design agreed under *The landing page* in `docs/design-refresh/DECISIONS.md` (L1.1 to
+L5.3), drawn in `docs/design-refresh/landing/` (`03-first-screen/first-screen.html`,
+`04-sections/sections.html`, `05-colour/colour.html`).
+
+- **The words are fixed**: the 281 of `docs/design-refresh/landing/04-sections/SECTIONS.md`, and the
+  one line under *Yours*. `test/site-page.test.ts` holds each heading and its sentence to that table
+  and the count to 300 or fewer, buttons, links and the text inside pictures aside. Change the words
+  there and here together. No label sits above a heading.
+- **The first screen** is the headline, the sentence, the buttons and the small print, with the app's
+  window beginning above the fold at 1280 × 800.
+- **Each picture is the width it needs and never smaller than drawn.** A picture is shown at the
+  size the script drew it (its files are at a device scale of 2), and a column narrower than that
+  crops it from the right instead of shrinking it, so the app's text stays the app's size. Below
+  760 px every picture is its phone crop (`<picture>` with a `<source media>`). A narrow picture
+  sits beside its claim from 1200 px up and under it below that.
+- **The Graph runs edge to edge**, 620 px tall (420 on a phone), on the field `#235EDF` in both
+  themes. With scripting on and no reduced motion, `main.js` plays `graph-settling.webm` once when
+  the Graph is 40 % in view, then removes it and the still is back for good; the still is hidden
+  until then, so the Graph does not settle twice. Never on the phone crop, and never in a loop. With
+  scripting off or reduced motion the page shows the still and asks for no video.
+- **Two themes, Paper and Paper Dark.** An inline script in `<head>`, before the stylesheet, sets
+  `data-theme` from the visitor's stored choice, else the system's, so the first paint is right. With
+  scripting off the stylesheet's `prefers-color-scheme` rule does the same. The header's switch is
+  hidden until the script shows it. Every picture is in the page's theme, except the window under the
+  download, which is the other one. A pair of pictures is two `<picture>`s, one shown per theme
+  (`.on-light`, `.on-dark`); the hidden one is lazy and never loads.
+- **Nothing moves on scroll**, no picture is a link, and the page asks no other host for anything.
+
+## Colours
+
+The page's colours are the themes' own (L5.0). `scripts/site-colours.mjs` reads the roles the page
+uses (`paper`, `paper100`, `card`, `ink`, `slate`, `outline`, `accent`, `shadow`) from
+`themes/paper/theme.json` and `themes/paper-dark/theme.json` and writes them into the block between
+`BEGIN site-colours` and `END site-colours` in `styles.css`, and the two `theme-color` tags of
+`index.html`:
+
+```bash
+npm run site:colours          # write them
+npm run check:site-colours    # what `npm run checks` runs
+```
+
+The check fails when the block or a tag differs from a theme, and on a colour typed anywhere else in
+`styles.css` (a hex, an `rgb()`, `hsl()` and the like, or a colour's name): outside the block a colour
+is a `var()` or a `color-mix()` of them. The one colour in the block that is no theme's is the
+Graph's field (L5.1), `--field` and `--on-field`, read from `FIELD` in `scripts/site-pictures.mjs`,
+which draws the Graph on it. Change a colour in the theme and run `npm run site:colours`; never edit
+a theme to make the check pass.
+
+The accent means act: the download buttons, links and the focus ring. A button's fill is `accent`
+with `card` text, as the app's primary button.
+
+## Checking it in a browser
+
+```bash
+npm run site:check
+```
+
+serves `site/` itself and opens it in Playwright's Chromium: the first screen at 1280 × 800, nothing
+sideways and every picture its phone crop at 390 px, both themes with scripting on and off, the switch
+overriding the system, the Graph's still with scripting off and with reduced motion, its recording
+playing once and never again, and no request to another host. It is run by hand, since the fast tier
+has no browser. Run it, and look at the page at 1440, 1280 × 800, 1024 and 390 px in both themes,
+after changing anything here.
 
 ## Downloads
 
 Every download button is a plain link to a file of the latest stable release:
 `releases/latest/download/<name>`, where the name has no version in it (`AnyDag.AppImage`,
 `AnyDag-Setup.exe`, `AnyDag-arm64.dmg`, `AnyDag-x64.dmg`; the release workflow uploads them, see
-`docs/RELEASING.md`). The page asks GitHub nothing before a click.
+`docs/RELEASING.md`). The page asks GitHub nothing before a click. There are two groups of buttons,
+under the headline and in *Download*.
 
 - With JavaScript off, each group is three equal links: Linux, Windows, macOS.
-- The script puts the visitor's system first (*Download for Linux*) and makes the other two smaller,
-  and highlights the matching card.
-- macOS is Apple Silicon unless the browser says the Mac is Intel, which only Chromium does.
+- The script puts the visitor's system first (*Download for Linux*) and makes the other two quiet:
+  the system's name alone, on a card face.
+- macOS is Apple Silicon unless the browser says the Mac is Intel, which only Chromium does. The
+  links under *Download* also name *macOS on Intel*, so every file can be had with scripting off.
 - A phone or a tablet, and any window of 480 px or less, gets *Download for your computer*, which
-  goes to the downloads section. In that section the three stay as they are.
-
-## Screenshots
-
-The screenshots were taken from the app with a temporary study vault (`My notebook`) at 1600 × 1000
-and a 1.5 device scale factor, then converted to WebP:
-
-```bash
-magick shot.png -resize 1800x -quality 84 assets/screenshots/name-1800.webp
-magick shot.png -resize 900x -quality 82 assets/screenshots/name-900.webp
-```
-
-They show the note *How memory works*, the *Map of learning* board, the *Memory basics* quiz in
-practice, the *Reading list* table, the Tasks board, and the week of 9 November 2026. Recapture them
-when the app's chrome or theme changes; keep the alt text describing what the page shows.
-
-Clicking a gallery screenshot opens it in a native `<dialog>` over the page. Escape, the X button or
-a click outside closes it and puts focus back on the screenshot; the page does not navigate. The
-link is still a link, so with JavaScript off it opens the image on its own.
+  goes to the download section. In that section the three stay as they are.
 
 ## The pictures
 
-The redesigned page (#259) shows pictures drawn by a script, not taken by hand (decision L1.2 under
+The page shows pictures drawn by a script, not taken by hand (decision L1.2 under
 *The landing page* in `docs/design-refresh/DECISIONS.md`), so they can be drawn again whenever the
 app's chrome changes. Redraw them with one command, from the repository's root:
 

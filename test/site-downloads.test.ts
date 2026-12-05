@@ -69,7 +69,7 @@ describe("what the page links", () => {
 
   it("holds three plain links in every group, so scripting off still downloads", () => {
     const groups = page.split('<div class="downloads"').slice(1);
-    expect(groups).toHaveLength(3);
+    expect(groups).toHaveLength(2);
     for (const group of groups) {
       const links = [...group.slice(0, group.indexOf("</div>")).matchAll(/data-system="(\w+)" href="([^"]+)"/g)];
       expect(links.map((m) => [m[1], m[2]!.slice(LATEST.length)])).toEqual([
