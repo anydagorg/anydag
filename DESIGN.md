@@ -246,8 +246,10 @@ preference is the browser's and the app's home's, never a file in the folder.
     Home, a line in the Trash. Its rule, where it has one, is inside its height.
   - **The sidebar row**, `ui.row.sidebar`, 30px: a row of the sidebar, and a menu's row, which is
     the same row on a raised card (`dag-more__item`, the tag picker's, the calendar's *Show*).
+  - **The property line**, `ui.row.prop`, 32px: one property in Details (below), its name and its
+    value on one line.
 
-  The chrome reads them as `--chrome-row-list` and `--chrome-row-sidebar`, the tokens multiplied by
+  The chrome reads them as `--chrome-row-list`, `--chrome-row-sidebar` and `--chrome-row-prop`, the tokens multiplied by
   the person's **Text size** exactly as `--chrome-text-*` are, so a row at *Large* is as roomy
   around its words as one at *Default*. The sidebar's own `--sidebar-row` is the second, registered
   as a length so `Sidebar.tsx` reads it in px to place the rows it has not drawn. **Under 720px** a
@@ -493,13 +495,48 @@ it, and anything else that floats over a page (the library, a card) is not docke
   with the sidebar at 272 the page keeps 808. The frame owns the width, the left edge that drags it
   (`data-dag-sidepanel-grip`, a focusable separator) and the `outline` border; a tenant only fills
   it, on `paper`.
-- **Details is the page's, drawn by the window**: a page draws its Details into the panel through
+- **Details is the page's, drawn by the window** (what it holds is *Details*, below): a page draws its Details into the panel through
   `DetailsSlot` (`src/ui/details.ts`), a portal, and says whether it is open with `useDetailsPanel`.
 - **The Assistant's conversation lives above the panel** (`src/assistant/panelState.ts`), so closing
   it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
   is the panel's *Open in Assistant*.
 - **Under 720px** the panel is a sheet over the whole window, closed from its own head, until the
   narrow window's own issue says how it gives way.
+
+## Details
+
+**Details is the one home for properties** (#670, decisions 3.0, 2.3 and 5.0). Whatever a thing
+says about itself that a person can change — a task's status, a project's state, an event's times,
+a note's tags, a board's layout, a selected item's label — is changed in Details, and only there or
+on the thing itself. **Settings holds no document's properties**: it says how the app behaves, and
+has no tab for one file (the board's *Layout* left it for here).
+
+- **The selected thing first, then the file.** On a board, the item picked is on top (the item's
+  panel, `dag-inspector`), and the board's own properties under it, under the board's title. On a
+  note, its kind's section — *Task*, *Project* or *Event* — is on top, and the file's (tags, what
+  links here) under it. Details follows the selection while it is open; with nothing selected it
+  shows the file alone.
+- **A property is one line**, `PropLine` (`src/ui/PropLine.tsx`, `dag-propline`), **32px**
+  (`--chrome-row-prop`), its words' height beyond that: the name quiet on the left
+  (`dag-propline__name`, in `dag-voice-fact`), the value on the right (`dag-propline__value`). A
+  value is changed where it is: a menu's value is pressed (`PropPress`, `dag-propline__press`, with
+  its chevron), a typed one is a field that is quiet until hovered or focused
+  (`dag-propline__field`), and a value that is not set says so (`dag-propline__none`). Why a value
+  was refused, or what it needs, is said under the line (`dag-propline__said`), pointed at by the
+  field's `aria-describedby`.
+- **The same parts everywhere**: the column is `DetailsColumn` (`dag-details`), each part a
+  `PropSection` (`dag-details__section`) under its label (`dag-details__label`, in
+  `dag-voice-label`). A part of Details does not draw a grid of labels of its own.
+- **No new way to write.** Every value writes through the writer it had before: a board through
+  `Editor.setMeta` and the panel's ops (`/__board/patch`), a note through its one save
+  (`/__board/put`). Each write carries the file's sha1 `base`, and a 409 is answered as that writer
+  answers it — the board's ops are put on the new text, a note's change is merged with `merge3` —
+  so another writer's change is kept.
+- **A note's Details takes over the bars under its title** while it is open: each control is on the
+  page once. Shut, or where the window has no room for the panel, the bars come back.
+
+`scripts/check-design.mjs` holds it: every part of Details is drawn as `PropLine`s, the line reads
+`--chrome-row-prop`, and Settings has no tab for one document's properties.
 
 ## A document's pages, at the foot
 

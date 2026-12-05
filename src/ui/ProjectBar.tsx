@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   CalendarClock,
@@ -15,7 +15,12 @@ import {
 import { PROJECT_STATE_LABEL, PROJECT_STATES, type Project, type ProjectChange, type ProjectState } from "@/note/project";
 import { STATE_LABEL, STATES, type TaskState } from "@/note/task";
 
+import type { Spot } from "@/calendar/menu";
+
+import { Button } from "./controls";
+import { PropLine, PropNone, PropPress, PropSection } from "./PropLine";
 import { TaskGlyph } from "./TaskGlyph";
+import { TasksMenu, under } from "./TasksMenu";
 
 /**
  * A project's marks: the bar on its own page, the line on a read-only one, and the chip a task row
@@ -73,7 +78,6 @@ export function ProjectBar({
   /** Rows after the project's own: the Tags row. */
   children?: ReactNode;
 }) {
-  const counted = members ? STATES.reduce((n, s) => n + members.counts[s], 0) : 0;
   return (
     <div className="dag-taskbar dag-projectbar dag-facts" data-dag-projectbar={project.state}>
       <span className="dag-facts__label">
@@ -120,27 +124,7 @@ export function ProjectBar({
             Tasks
           </span>
           <span className="dag-facts__value">
-            <span
-              className="dag-projectbar__counts"
-              data-dag-projectbar-counts={counted}
-              data-dag-projectbar-progress={`${members.done}/${members.total}`}
-            >
-              {counted === 0 ? (
-                "No tasks in it yet"
-              ) : (
-                <>
-                  <span className="dag-projectbar__count">
-                    {members.done} of {members.total} done
-                  </span>
-                  {STATES.filter((s) => members.counts[s] > 0).map((s) => (
-                    <span key={s} className="dag-projectbar__count" data-dag-projectbar-count={s}>
-                      <TaskGlyph state={s} />
-                      {members.counts[s]} {STATE_LABEL[s].toLowerCase()}
-                    </span>
-                  ))}
-                </>
-              )}
-            </span>
+            <ProjectCounts members={members} />
             {members.onTasks ? (
               <button type="button" className="dag-projectbar__tasks" data-dag-projectbar-tasks="" onClick={members.onTasks}>
                 Open tasks
@@ -166,6 +150,117 @@ export function ProjectBar({
       ) : null}
       {children}
     </div>
+  );
+}
+
+/** What a project holds and how far along it is: *3 of 5 done*, then a count per state. */
+function ProjectCounts({ members }: { members: ProjectMembers }) {
+  const counted = STATES.reduce((n, s) => n + members.counts[s], 0);
+  return (
+    <span
+      className="dag-projectbar__counts"
+      data-dag-projectbar-counts={counted}
+      data-dag-projectbar-progress={`${members.done}/${members.total}`}
+    >
+      {counted === 0 ? (
+        "No tasks in it yet"
+      ) : (
+        <>
+          <span className="dag-projectbar__count">
+            {members.done} of {members.total} done
+          </span>
+          {STATES.filter((s) => members.counts[s] > 0).map((s) => (
+            <span key={s} className="dag-projectbar__count" data-dag-projectbar-count={s}>
+              <TaskGlyph state={s} />
+              {members.counts[s]} {STATE_LABEL[s].toLowerCase()}
+            </span>
+          ))}
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
+ * A project's properties in Details (#670): its state, pressed to choose one of the five; its target
+ * date; what it holds and how far along it is, with the ways to its tasks and its calendar; and what
+ * is wrong with it, in words. Writes through the same `onChange` as the bar: the note's one save.
+ */
+export function ProjectDetails({
+  project,
+  members,
+  onChange,
+  editable,
+}: {
+  project: Project;
+  members?: ProjectMembers;
+  onChange(change: ProjectChange): void;
+  editable: boolean;
+}) {
+  const [menu, setMenu] = useState<Spot | null>(null);
+  const Icon = STATE_ICON[project.state];
+  return (
+    <PropSection label="Project" hook="project" data={{ "data-dag-projectbar": project.state }}>
+      <PropLine name="State" hook="state">
+        <PropPress
+          data-dag-projectbar-state-pick={project.state}
+          aria-label={`State: ${PROJECT_STATE_LABEL[project.state]}`}
+          disabled={!editable}
+          onClick={(e) => setMenu(under(e.currentTarget))}
+        >
+          <Icon size={14} strokeWidth={2} aria-hidden="true" />
+          {PROJECT_STATE_LABEL[project.state]}
+        </PropPress>
+      </PropLine>
+      <PropLine name="Target" hook="target">
+        {project.target ? <span data-dag-projectbar-target={project.target}>{project.target}</span> : <PropNone />}
+      </PropLine>
+      {members ? (
+        <>
+          <PropLine name="Tasks" hook="tasks">
+            <ProjectCounts members={members} />
+          </PropLine>
+          {members.problems.map((p) => (
+            <p key={p} className="dag-propline__said" data-dag-projectbar-problem="" role="note">
+              {p}
+            </p>
+          ))}
+          {members.onTasks || members.onCalendar ? (
+            <div className="dag-details__acts">
+              {members.onTasks ? (
+                <Button size="sm" data-dag-projectbar-tasks="" onClick={members.onTasks}>
+                  Open tasks
+                </Button>
+              ) : null}
+              {members.onCalendar ? (
+                <Button size="sm" data-dag-projectbar-calendar="" onClick={members.onCalendar}>
+                  Open calendar
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      {menu ? (
+        <TasksMenu
+          at={menu}
+          label="Project state"
+          data={{ "data-dag-projectbar-menu": "state" }}
+          onClose={() => setMenu(null)}
+          rows={PROJECT_STATES.map((state) => {
+            const RowIcon = STATE_ICON[state];
+            return {
+              key: state,
+              label: PROJECT_STATE_LABEL[state],
+              icon: <RowIcon size={14} strokeWidth={2} aria-hidden="true" />,
+              checked: project.state === state,
+              data: { "data-dag-projectbar-state": state },
+              onPick: () => state !== project.state && onChange({ state }),
+            };
+          })}
+        />
+      ) : null}
+    </PropSection>
   );
 }
 

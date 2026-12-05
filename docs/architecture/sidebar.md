@@ -558,9 +558,10 @@ or three rows above it depending on the page, and one more from the second tab.
   window's top-left corner and keeps the toggle's slot (`data-dag-windowrow-edge`); on macOS it is
   the title bar, dragged by its empty room (`desktop.md`).
 - **Details opens the panel the page in front has today** (`src/ui/details.ts`): on a board, the
-  panel on the one item selected (refused, with the reason as its tooltip, when nothing or several
-  are); on a task, its properties beside the text (it wears `data-dag-taskpanel-toggle`, the bar
-  button it replaced); elsewhere it is drawn refused. A page says what its panel is with
+  item selected and then the board's own properties, or the board's alone when nothing or several
+  are selected (#670); on a note, task, project or event, its properties and then the file's (a
+  task's wears `data-dag-taskpanel-toggle`, the bar button it replaced); elsewhere it is drawn
+  refused. What it holds is *Details* in `DESIGN.md`. A page says what its panel is with
   `useDetailsPanel` while it is the tab in front; a note kept mounted behind it says nothing. It draws
   into the side panel (below). *Assistant* is the sparkle that was in the top bar, not drawn while the
   Assistant is off.
@@ -598,9 +599,9 @@ each a column of their own, added side by side: with all of them open a 1440px w
 `.dag-docs__under`, which is the pages (`.dag-docs__pages`, every tab's frame) beside the side panel
 (`src/ui/SidePanel.tsx`). The window row spans both, so the two buttons sit over the panel they open.
 
-- **Where each right-hand panel went.** The board's editor panel (`Inspector`) is the board's
-  Details, drawn in the side panel; a task's properties (`TaskPanel`) are a task's Details, drawn there
-  too (folded into the line above the text when there is no room, as before); the Assistant's panel is
+- **Where each right-hand panel went.** The board's editor panel (`Inspector`) is the top of the
+  board's Details, drawn in the side panel, with the board's own properties under it since #670; a
+  task's properties (`TaskPanel`) are a task's Details, drawn there too (folded into the line above the text when there is no room, as before); the Assistant's panel is
   the other tenant. The library was already a tray over the canvas (`dag-library`), and the Graph's
   panel a card over its stage: neither is docked, so neither is a tenant.
 - **Details is the page's state, drawn by the window.** A page says what Details is with

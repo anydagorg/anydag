@@ -31,6 +31,7 @@ import type { Hue } from "@/dsl/ir";
 import { NoteMarkdown, resolverFor } from "@/view/NoteRead";
 import { refComponents } from "@/refs/Ref";
 import { useIndex } from "@/refs/useIndex";
+import { BacklinksLine } from "@/refs/Backlinks";
 import { drawnSettled } from "@/render/settled";
 import { Said } from "@/files/Said";
 import { uploadFiles } from "@/files/upload";
@@ -38,12 +39,13 @@ import { refuseLocked } from "@/settings/lock";
 import { typing } from "@/edit/useEditor";
 import { Button } from "@/ui/controls";
 
-import { EventBar, EventLine } from "./EventBar";
+import { EventBar, EventDetails, EventLine } from "./EventBar";
 import { PageLoading } from "./StateForm";
 import { FileProblem } from "./FileProblem";
 import { NoteTitle, NoteTitleRead, takeNaming } from "./NoteTitle";
 import { registerPendingWrites } from "./pendingWrites";
-import { ProjectBar, ProjectLine, type ProjectMembers } from "./ProjectBar";
+import { ProjectBar, ProjectDetails, ProjectLine, type ProjectMembers } from "./ProjectBar";
+import { DetailsColumn, PropLine, PropSection } from "./PropLine";
 import { StatusButton, TaskLine } from "./TaskGlyph";
 import type { ProjectChoice } from "./taskMenus";
 import { DetailsSlot } from "./details";
@@ -940,9 +942,9 @@ export function NoteView({
   const problem = status.kind === "problem" ? status.problem : null;
   const settled = done || problem !== null;
 
-  /* A task's properties: the panel beside the text when there is room and it is not folded, the
-     line of pills above it otherwise. Never both, so each control is on the page once. */
-  const sidePanel = !!task && !snapshot && opened !== null && panel === "open" && room;
+  /* The note's properties: in Details (#670) when there is room and it is open, the bars and the
+     line of pills under the title otherwise. Never both, so each control is on the page once. */
+  const sidePanel = !snapshot && opened !== null && panel === "open" && room;
   const taskProps: TaskProps | null = task
     ? {
         task,
@@ -1041,9 +1043,7 @@ export function NoteView({
       </span>
     </>
   ) : null;
-  /* A task's tags are its panel's last row; folded, the tag bar under the line of pills. An event
-     that is a task has them in its own bar. */
-  const taskTags = task && !event ? tagEditor : null;
+  const ableToWrite = !locked && ready && status.kind !== "conflict";
 
   return (
     <main ref={view} className="dag-note-view" data-dag-note-view={name} data-dag-ready={settled ? "" : undefined}>
@@ -1129,34 +1129,19 @@ export function NoteView({
             onCommit={retitle}
             onNext={(newLine) => editor.current?.focusStart(newLine)}
           />
-          {project ? (
-            <ProjectBar
+          {sidePanel ? null : (
+            <UnderTitle
               project={project}
+              task={task}
+              event={event}
               members={members}
-              onChange={changeProject}
-              editable={!locked && ready && status.kind !== "conflict"}
-            >
-              {task || event ? null : tagRow}
-            </ProjectBar>
-          ) : null}
-          {taskProps && !sidePanel ? <TaskPropsLine {...taskProps} /> : null}
-          {taskTags && !sidePanel ? (
-            <div className="dag-taskbar dag-facts dag-tagbar" data-dag-tagbar="">
-              {tagRow}
-            </div>
-          ) : null}
-          {event ? (
-            <EventBar event={event} onChange={changeEvent} editable={!locked && ready && status.kind !== "conflict"}>
-              {tagRow}
-            </EventBar>
-          ) : null}
-          {/* A plain note's properties are its tags alone: the row, with *Add tag* — and nothing,
-              read only, when it has none. */}
-          {!task && !event && !project && tagRow ? (
-            <div className="dag-taskbar dag-facts dag-tagbar" data-dag-tagbar="">
-              {tagRow}
-            </div>
-          ) : null}
+              taskProps={taskProps}
+              tagRow={tagRow}
+              editable={ableToWrite}
+              onProject={changeProject}
+              onEvent={changeEvent}
+            />
+          )}
           {/* The text first, read-only, while the editor's chunk loads and BlockNote builds itself:
               on a first open, about 120 ms on a fast machine and 450 at a quarter of its CPU (#120). The editor
               mounts hidden under it and the two change places in the one render `onReady` causes,
@@ -1200,11 +1185,23 @@ export function NoteView({
           </div>
         </div>
       ) : null}
-      {/* The properties are the task's Details: drawn in the side panel, the window's one column at
-          the right, which they share with the Assistant (#669). */}
-      {sidePanel && taskProps ? (
+      {/* The note's Details (#670): drawn in the side panel, the window's one column at the right,
+          which it shares with the Assistant (#669). What the note is first — a task, a project, an
+          event — then the file's own: its tags and what links here. */}
+      {sidePanel ? (
         <DetailsSlot>
-          <TaskPanel {...taskProps} tags={taskTags} />
+          <NoteDetails
+            heading={title || leafOf(name)}
+            task={taskProps}
+            project={project}
+            event={event}
+            members={members}
+            editable={ableToWrite}
+            onProject={changeProject}
+            onEvent={changeEvent}
+            tags={tagEditor}
+            id={noteId}
+          />
         </DetailsSlot>
       ) : null}
     </main>
@@ -1217,3 +1214,103 @@ function NoteLoading({ status, opened, name }: { status: Status; opened: Opened 
 }
 
 const NO_TAGS: string[] = [];
+
+/**
+ * A note's properties under its title, while Details is shut (#670): a project's bar, a task's line
+ * of pills, an event's bar, and the tags — the Tags row inside the bar there is one, or a bar of its
+ * own. Read only with no tags, a plain note draws nothing here.
+ */
+function UnderTitle({
+  project,
+  task,
+  event,
+  members,
+  taskProps,
+  tagRow,
+  editable,
+  onProject,
+  onEvent,
+}: {
+  project?: Project;
+  task?: Task;
+  event?: NoteEvent;
+  members?: ProjectMembers;
+  taskProps: TaskProps | null;
+  tagRow: ReactNode;
+  editable: boolean;
+  onProject(change: ProjectChange): void;
+  onEvent(change: EventChange): void;
+}) {
+  const tagBar = tagRow ? (
+    <div className="dag-taskbar dag-facts dag-tagbar" data-dag-tagbar="">
+      {tagRow}
+    </div>
+  ) : null;
+  return (
+    <>
+      {project ? (
+        <ProjectBar project={project} members={members} onChange={onProject} editable={editable}>
+          {task || event ? null : tagRow}
+        </ProjectBar>
+      ) : null}
+      {taskProps ? <TaskPropsLine {...taskProps} /> : null}
+      {/* A task's tags are the tag bar under its line of pills; an event that is a task has them in its own bar. */}
+      {task && !event ? tagBar : null}
+      {event ? (
+        <EventBar event={event} onChange={onEvent} editable={editable}>
+          {tagRow}
+        </EventBar>
+      ) : null}
+      {/* A plain note's properties are its tags alone: the row, with *Add tag*. */}
+      {task || event || project ? null : tagBar}
+    </>
+  );
+}
+
+/**
+ * A note's Details (#670), in the side panel: what the note is first — a task, a project, an event —
+ * each a section of property lines, then the file's own under its title: its tags and what links here.
+ * Every value writes through the page's one save, with the file's `base`, as the bars under the title do.
+ */
+function NoteDetails({
+  heading,
+  task,
+  project,
+  event,
+  members,
+  editable,
+  onProject,
+  onEvent,
+  tags,
+  id,
+}: {
+  heading: string;
+  task: TaskProps | null;
+  project?: Project;
+  event?: NoteEvent;
+  members?: ProjectMembers;
+  editable: boolean;
+  onProject(change: ProjectChange): void;
+  onEvent(change: EventChange): void;
+  tags: ReactNode;
+  id?: string | null;
+}) {
+  return (
+    <DetailsColumn label="Details" hook="note">
+      {task ? <TaskPanel {...task} /> : null}
+      {project ? <ProjectDetails project={project} members={members} onChange={onProject} editable={editable} /> : null}
+      {event ? <EventDetails event={event} onChange={onEvent} editable={editable} /> : null}
+      <PropSection label={heading} hook="file">
+        {tags ? (
+          <PropLine name="Tags" hook="tags">
+            <span data-dag-note-tags="">{tags}</span>
+          </PropLine>
+        ) : null}
+        <BacklinksLine id={id} />
+      </PropSection>
+    </DetailsColumn>
+  );
+}
+
+/** A file's name without its folders, for the label over its properties while it has no title. */
+const leafOf = (name: string): string => name.slice(name.lastIndexOf("/") + 1);

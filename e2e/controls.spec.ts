@@ -129,18 +129,18 @@ function fieldStyle(page: Page, selector: string): Promise<FieldStyle> {
 
 test("a field with focus has a heavier ink border, in place of the ring", async ({ page }) => {
   await open(page);
-  await openSettings(page, "board-layout");
-  const input = page.locator("[data-dag-board-flow-width]");
+  await openSettings(page, "vault-files");
+  const input = page.locator("[data-dag-setting-paste-max]");
   await expect(input).toBeVisible();
 
-  const rest = await fieldStyle(page, "[data-dag-board-flow-width]");
+  const rest = await fieldStyle(page, "[data-dag-setting-paste-max]");
   expect(rest.height).toBe("30px");
   expect(rest.border).toBe("1px");
   expect(rest.padding).toBe("10px");
 
   await input.focus();
   await expect(input).toBeFocused();
-  const focus = await fieldStyle(page, "[data-dag-board-flow-width]");
+  const focus = await fieldStyle(page, "[data-dag-setting-paste-max]");
   /* The box keeps its 30px: the border grows inward and the padding gives the pixel back. */
   expect(focus.height).toBe("30px");
   expect(focus.border).toBe("2px");

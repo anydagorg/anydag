@@ -102,7 +102,6 @@ const READY: Record<SettingsTab, string> = {
   privacy: "[data-dag-setting-telemetry]",
   shortcuts: ".dag-shortcuts__grid",
   about: "[data-dag-setting-version]",
-  "board-layout": "input[data-dag-board-flow-width]",
 };
 
 let name = "";
