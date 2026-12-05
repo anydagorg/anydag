@@ -115,7 +115,7 @@ import { DEFAULT_THEME, THEMES, THEME_NAMES, paperTheme, useTheme } from "@/them
 import { ExportButton, NOTE_EXPORTS, QUIZ_EXPORTS, boardExports, exportRows } from "@/ui/Export";
 import { FileProblem } from "@/ui/FileProblem";
 import { ServerLostPage, useServerLost } from "@/ui/ServerLost";
-import { PageLoading } from "@/ui/StateForm";
+import { PageLoading, StateForm } from "@/ui/StateForm";
 import { Button, IconButton } from "@/ui/controls";
 import { stepOrder } from "@/ui/taskModel";
 import { Shell, useSidebar } from "@/ui/Shell";
@@ -1640,7 +1640,7 @@ function TrashApp(props: PageProps) {
 }
 
 /**
- * The Assistant page: the chat with the person's own AI, its history and the
+ * The Assistant page: the chat with the person's own AI, its past chats and the
  * changes it made — `?chat=<id>`. A page without a canvas, for the Tasks page's reason: `useEditor`
  * is not mounted and owns no key here, so the composer's Enter and Escape are the composer's.
  */
@@ -1659,9 +1659,15 @@ function AssistantApp({
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
   return (
     <div className="dag-app dag-app--assistant" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Assistant" onBoards={openBrowser} />}
-      {/* A snapshot is a picture of a board; there is no chat in it. */}
-      {!snapshot && <AssistantView raw={query.get("chat")} onChat={(id) => setQuery("chat", id ?? "new")} onOpen={open} />}
+      {/* A snapshot is a picture of a board; there is no chat in it, and no header of one. */}
+      {!snapshot && (
+        <AssistantView
+          raw={query.get("chat")}
+          onChat={(id) => setQuery("chat", id ?? "new")}
+          onOpen={open}
+          onBoards={openBrowser}
+        />
+      )}
       {cards}
     </div>
   );
@@ -2290,7 +2296,10 @@ function FileApp({
         />
       ) : (
         <main className="dag-file" data-dag-file-missing="" data-dag-ready="">
-          <p className="dag-file__none">This file is not here any more.</p>
+          <StateForm
+            title="This file is not here any more"
+            sentence="It may have been deleted, moved or renamed outside this page."
+          />
         </main>
       )}
       {cards}

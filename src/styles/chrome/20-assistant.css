@@ -1,6 +1,6 @@
 /*
  * The Assistant: a chat with the person's own AI, as a panel down the right of
- * any page and as a page of its own with the history and the Changes beside it.
+ * any page and as a page of its own.
  *
  * Names claimed, grepped first: `dag-assistant*`, `dag-chat*`, `dag-app--assistant`,
  * `dag-toolbar__assistant`, `data-dag-assistant*`, `data-dag-chat*`, `data-dag-sidebar-assistant`,
@@ -10,65 +10,36 @@
  */
 .dag-app--assistant { background: var(--dag-color-paper); color: var(--dag-color-ink); }
 
-.dag-assistant { flex: 1; min-height: 0; display: grid; grid-template-columns: 240px minmax(0, 1fr); }
-.dag-assistant__history {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 12px;
-  border-right: 1px solid var(--dag-color-outline);
-  background: var(--dag-color-paper);
-}
-.dag-assistant__new { align-self: stretch; justify-content: flex-start; margin-bottom: 8px; }
-.dag-assistant__day h2 { margin: 12px 8px 4px; font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-strong); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dag-color-slate); }
-.dag-assistant__row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 30px;
-  padding: 4px 8px;
-  font: inherit;
-  font-size: var(--chrome-text-md);
-  text-align: left;
-  color: var(--dag-color-ink);
-  background: transparent;
-  border: none;
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-assistant__row:hover { background: var(--dag-color-paper100); }
-.dag-assistant__row[aria-current="page"] { background: var(--dag-color-paper200); font-weight: var(--dag-ui-weight-strong); }
-.dag-assistant__row:focus-visible { box-shadow: var(--focus-ring-inset); }
-.dag-assistant__rowtitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dag-assistant__rowvault { flex: none; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--chrome-text-xs); color: var(--dag-color-slate); }
-.dag-assistant__live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dag-color-accent); }
-.dag-assistant__none { margin: 8px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
+/*
+ * The page (#680): the chat in the reading column under the page header, the field at its foot. The
+ * past chats hang from the header's *Chats*; what a chat changed is its Details, in the side panel.
+ */
+.dag-assistant { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; }
+.dag-assistant .dag-chat__scroll { padding-inline: 0; }
+.dag-assistant .dag-chat-turns { box-sizing: border-box; width: 100%; max-width: var(--chrome-column); padding-inline: var(--dag-ui-space-4); }
+.dag-assistant .dag-chat-composer,
+.dag-assistant .dag-chat-error--inline { box-sizing: border-box; width: calc(100% - var(--dag-ui-space-4) * 2); max-width: calc(var(--chrome-column) - var(--dag-ui-space-4) * 2); margin-inline: auto; }
 
-.dag-assistant__main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.dag-assistant__head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border-bottom: 1px solid var(--dag-color-outline); }
-.dag-assistant__title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--chrome-text-xl); font-weight: var(--dag-ui-weight-strong); letter-spacing: -0.006em; }
-.dag-assistant__title-field {
-  flex: 0 1 420px;
-  min-width: 0;
-  height: 30px;
-  padding: 0 8px;
-  font: inherit;
-  font-size: var(--chrome-text-xl);
-  font-weight: var(--dag-ui-weight-strong);
-  color: var(--dag-color-ink);
-  background: var(--dag-color-card);
-  border: 1px solid var(--dag-color-accent);
-  border-radius: var(--dag-ui-radius-control);
-}
-.dag-assistant__space { flex: 1; }
+/* The past chats, a day at a time, in the header's popover. */
+.dag-assistant__history { display: flex; flex-direction: column; gap: var(--dag-ui-space-2); width: 288px; max-width: 100%; }
+.dag-assistant__day { margin: 0 0 var(--dag-ui-space-1); padding: 0 var(--dag-ui-space-2); }
+.dag-assistant__rows { margin: 0; padding: 0; list-style: none; }
+.dag-assistant__row { border-radius: var(--dag-ui-radius-control); }
+/* The name is the row's button, and its `::after` covers the row, so a press anywhere opens the chat. */
+.dag-assistant__open { min-width: 0; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; text-align: left; color: inherit; background: none; border: none; cursor: pointer; }
+.dag-assistant__open::after { content: ""; position: absolute; inset: 0; }
+.dag-assistant__rowvault { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+.dag-assistant__live { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--dag-color-accent); }
+.dag-assistant__none { margin: var(--dag-ui-space-2); font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 .dag-assistant__problem { font-size: var(--chrome-text-sm); color: var(--dag-color-dangerText); }
-.dag-assistant__sure { display: inline-flex; align-items: center; gap: 8px; font-size: var(--chrome-text-md); }
+
+/* The question before a chat is deleted. */
+.dag-chat-sure { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--dag-ui-space-2); width: 400px; max-width: calc(100% - 32px); padding: var(--dag-ui-space-4); color: var(--dag-color-ink); background: var(--dag-color-card); border: 1px solid var(--dag-color-outline); border-radius: var(--dag-ui-radius-dialog); box-shadow: var(--dag-ui-elevation-modal); }
+.dag-chat-sure h2,
+.dag-chat-sure p { margin: 0; }
+.dag-chat-sure__acts { display: flex; justify-content: flex-end; gap: var(--dag-ui-space-2); margin-top: var(--dag-ui-space-1); }
 
 /* The chat: the thread scrolls, the composer holds the foot. */
-.dag-chat-with-changes { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
 .dag-chat { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .dag-chat--welcome { justify-content: center; align-items: center; padding: 40px 24px 96px; }
 .dag-chat-welcome { display: flex; flex-direction: column; gap: 10px; width: min(680px, 100%); }
@@ -128,9 +99,11 @@
 .dag-chat-conflicts li { display: flex; align-items: flex-start; gap: 6px; }
 .dag-chat-conflicts svg { flex: none; margin-top: 2px; }
 
-/* Changes, down the right of the page. */
-.dag-chat-changes { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding: 16px; border-left: 1px solid var(--dag-color-outline); background: var(--dag-color-paper); }
-.dag-chat-changes h2 { margin: 0 0 4px; font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-strong); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dag-color-slate); }
+/* Changes, the page's Details: a tenant of the side panel, whose frame is the panel's. */
+.dag-chat-changes { flex: 1; display: flex; flex-direction: column; min-height: 0; color: var(--dag-color-ink); background: var(--dag-color-paper); }
+.dag-chat-changes__head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: var(--dag-ui-space-2); min-height: 48px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--dag-color-outline); }
+.dag-chat-changes__head h2 { margin: 0; }
+.dag-chat-changes__list { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; padding: 16px; }
 .dag-chat-changes .dag-chat-card { flex-direction: column; align-items: stretch; }
 .dag-chat-changes .dag-chat-card__buttons { justify-content: flex-end; }
 .dag-chat-changes__none { margin: 0; font-size: var(--chrome-text-sm); line-height: 1.5; color: var(--dag-color-slate); }
@@ -223,13 +196,7 @@
 .dag-assistant-panel .dag-modelpicker__button > :first-child { flex: none; }
 .dag-assistant-panel .dag-chat-picker--effort { min-width: 72px; flex: 0 1 auto; }
 
-@media (max-width: 1100px) {
-  .dag-chat-with-changes { grid-template-columns: minmax(0, 1fr); }
-  .dag-chat-changes { display: none; }
-}
 @media (max-width: 719px) {
-  .dag-assistant { grid-template-columns: minmax(0, 1fr); }
-  .dag-assistant__history { display: none; }
   .dag-chat-composer { margin-inline: 12px; }
 }
 

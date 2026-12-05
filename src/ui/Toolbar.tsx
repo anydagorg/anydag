@@ -68,6 +68,21 @@ export interface PageHeaderParts {
 export type PageHeader = (parts: PageHeaderParts) => ReactNode;
 
 /**
+ * What a title typed in the header is handed to: the page's own `onRename`, or the file's retitle.
+ * `null` where the title is not one to type.
+ */
+function titleWriter(
+  sidebar: ReturnType<typeof useSidebar>,
+  kind: FileKind | undefined,
+  boardName: string | null,
+  onRename: ((next: string) => void) | undefined,
+): ((next: string) => void) | null {
+  if (onRename) return onRename;
+  if (!sidebar || !kind || !boardName) return null;
+  return (next) => sidebar.retitle(kind, boardName, next);
+}
+
+/**
  * The page header: the second of the two rows above every page, under the window row (#667,
  * decisions 3.2 and 5.0). It holds only the page's things, always in one order: where you are (the
  * file's folders and its title), the page's views, then the page's own controls, Display, the main
@@ -97,6 +112,7 @@ export function Toolbar({
   title,
   kind,
   onBoards,
+  onRename,
   more = [],
   views,
   others,
@@ -110,6 +126,8 @@ export function Toolbar({
   /** What kind of file is open, when one is: what makes its title renameable here. */
   kind?: FileKind;
   onBoards(): void;
+  /** Name what the page is about, where that is no file of the vault: a chat. A file's title is `kind`'s. */
+  onRename?(next: string): void;
 } & PageHeaderParts) {
   const chord = chordFor("boards");
   const sidebar = useSidebar();
@@ -118,9 +136,11 @@ export function Toolbar({
      reading "Open a board" was a button pretending to be a name. */
   const shown = title ?? (boardName ? (sidebar ? leaf(boardName) : boardName) : null);
   const locked = useLocked();
-  /* Renaming is a change to the file, so the lock takes it; the row stays, greyed, so the
-     menu says what unlocking would give back. */
-  const renameable = Boolean(sidebar && kind && boardName);
+  /* Renaming a file is a change to it, so the lock takes it; the row stays, greyed, so the menu
+     says what unlocking would give back. A chat is no file of the vault, and the lock leaves it. */
+  const write = titleWriter(sidebar, kind, boardName, onRename);
+  const renameable = write !== null;
+  const frozen = locked && !onRename;
   /* What the box starts from while it is open: the title the file was made with, when it was just
      made, or what the bar shows. `null` is shut. */
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -166,7 +186,7 @@ export function Toolbar({
       hook: "data-dag-toolbar-rename",
       onSelect: () => setRenaming(shown ?? ""),
       split: more.length > 0 && !id,
-      disabled: locked,
+      disabled: frozen,
     });
   /* *Tags…* on a board, a quiz or a table — a note has its Tags row under its title (#327). The card
      hangs from the `⋯` the row was in. */
@@ -202,13 +222,13 @@ export function Toolbar({
       <div className="dag-toolbar__where">
         {folders.length ? <Crumbs folders={folders} onReveal={(folder) => sidebar?.reveal(folder)} /> : null}
 
-        {renaming !== null && boardName && kind && sidebar ? (
+        {renaming !== null && write ? (
           <TitleBox
             key={boardName}
             value={renaming}
             onDone={(v) => {
               setRenaming(null);
-              if (v && v !== renaming) sidebar.retitle(kind, boardName, v);
+              if (v && v !== renaming) write(v);
             }}
             onCancel={() => setRenaming(null)}
           />
@@ -221,14 +241,14 @@ export function Toolbar({
                screen reader gets only this one. */
             aria-label={`${shown}: search everything`}
             title={
-              renameable && !locked
+              renameable && !frozen
                 ? `Search (${chord ?? "Space O"}). Double-click to rename`
                 : chord
                   ? `Search (${chord})`
                   : "Search"
             }
             onClick={onBoards}
-            onDoubleClick={renameable && !locked ? () => setRenaming(shown) : undefined}
+            onDoubleClick={renameable && !frozen ? () => setRenaming(shown) : undefined}
           >
             <span className="dag-toolbar__title">{shown}</span>
           </button>

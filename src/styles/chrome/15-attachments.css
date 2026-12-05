@@ -12,15 +12,20 @@
   background: var(--dag-color-paper);
   color: var(--dag-color-ink);
 }
-.dag-file__head { max-width: 960px; margin: 0 auto; padding: 40px 0 0; }
-/* The title field is a note's (`NoteTitle`), and its gutter is a note's too. */
-.dag-file__head .dag-note-title { margin-bottom: 8px; }
-.dag-file__head > .dag-note-title--read { max-width: none; width: auto; margin: 0 54px 8px; padding: 0; }
+/* The reading column the text pages share (#680, decision 4.0), with the gutter a state page has, so
+   a file that is gone says so where the file was drawn. */
+.dag-file__head,
+.dag-file__body { box-sizing: border-box; width: 100%; max-width: var(--chrome-column); margin-inline: auto; padding-inline: var(--dag-ui-space-4); }
+.dag-file__head { padding-top: 40px; }
+/* The title field is a note's (`NoteTitle`); the column's gutter is its gutter here. */
+.dag-file__head .dag-note-title { width: 100%; margin: 0 0 8px; }
+.dag-file__head > .dag-note-title--read { max-width: none; width: auto; margin: 0 0 8px; padding: 0; }
 .dag-file__meta {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
-  margin: 0 54px 20px;
+  margin: 0 0 20px;
   font-size: var(--chrome-text-md);
   color: var(--dag-color-slate);
 }
@@ -39,7 +44,7 @@
 }
 .dag-file__save:hover,
 .dag-file__download:hover { background: var(--dag-color-paper100); }
-.dag-file__body { max-width: 960px; margin: 0 auto; padding: 0 54px 96px; }
+.dag-file__body { padding-bottom: 96px; }
 .dag-file__figure { margin: 0; text-align: center; }
 .dag-file__image {
   max-width: 100%;
@@ -79,7 +84,7 @@
 .dag-file__block-name { font-size: var(--chrome-text-xl); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); overflow-wrap: anywhere; }
 .dag-file__block-what { font-size: var(--chrome-text-md); }
 .dag-file__block .dag-file__download { margin-top: 8px; }
-.dag-file__none { max-width: 820px; margin: 48px auto; padding: 0 54px; color: var(--dag-color-slate); }
+.dag-file__none { margin: 48px 0; color: var(--dag-color-slate); }
 
 /* The PDF: a bar with the page count and the zoom, and the pages down a grey well. */
 .dag-pdf { display: flex; flex-direction: column; gap: 8px; }
