@@ -72,71 +72,91 @@
 .dag-welcome__act--tile.dag-welcome__act--go kbd { color: var(--dag-color-slate); }
 
 /*
- * Home proper: the ways to start, then the files this browser opened last, then what is due.
+ * ---- Home (#675, decisions 2.1, 4.1 and 4.4 of the design refresh) ----
  *
- * The card is wider than the other two because the two lists need a line for a title and a line
- * for what it is; the title and hint stay centred, while a row reads from the left like a list.
- * The tiles are a grid rather than the row `EmptyBoard` draws, so *More…* can open its kinds under
- * them without moving the ones already there.
+ * One reading column, the same at every width (`--chrome-column`, the 650px of decision 4.0): the
+ * date in the title voice, then Today, Continue, Practise and Start, each a label in the label voice
+ * over `ListRow`s, and each drawn only when it has rows. An empty vault is the state form's heading
+ * and Start grown into rows that say what each kind is for. The page scrolls; nothing floats over a
+ * canvas. Names grepped first: `dag-home*`, `data-dag-home-section`, `-date`, `-new-item`,
+ * `-event-item`, `-practise-item`, `-template`, `-open-folder` and `-agent` were nobody's.
  */
-.dag-welcome--home {
-  width: 520px;
-  gap: 0;
-  padding: 24px;
-  align-items: stretch;
-  text-align: left;
-}
-.dag-welcome--home > svg { align-self: center; }
-.dag-welcome--home > .dag-welcome__title,
-.dag-welcome--home > .dag-welcome__hint { text-align: center; }
-.dag-welcome--vault-empty { width: 460px; }
-.dag-welcome__unlock { align-self: center; margin-top: 14px; }
-.dag-welcome__acts--home {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 18px;
-}
-.dag-welcome--vault-empty .dag-welcome__acts--home { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.dag-welcome__acts--home .dag-welcome__act--tile { width: auto; min-height: 66px; padding: 10px 8px; }
-.dag-welcome__section { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; }
-/* The label voice (`dag-voice-label`, #663): no capitals, and the section's own margin is the space above. */
-.dag-welcome__sectiontitle {
-  margin: 0 0 2px;
-  padding: 0 8px;
-}
-/* Five rows and half of a sixth, so a longer list shows that it scrolls; counted in rows, so at every Text size. */
-.dag-welcome__rows { display: flex; flex-direction: column; gap: 2px; max-height: calc(var(--chrome-row-list) * 5.5); overflow: auto; }
-.dag-welcome__row {
+.dag-app--home { background: var(--dag-color-paper); color: var(--dag-color-ink); }
+.dag-home { flex: 1; min-height: 0; overflow: auto; background: var(--dag-color-paper); }
+.dag-home__column {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  box-sizing: border-box;
   width: 100%;
-  min-height: var(--chrome-row-list);
-  padding: 5px 8px;
+  max-width: var(--chrome-column);
+  margin-inline: auto;
+  padding: var(--dag-ui-space-5) var(--dag-ui-space-4) 96px;
+}
+.dag-home__date { padding-inline: var(--dag-ui-space-2); overflow-wrap: anywhere; }
+/* The state form is this column already: its own width and padding would indent it twice. */
+.dag-home .dag-home__empty { max-width: none; padding: 0 var(--dag-ui-space-2); }
+.dag-home__section { margin-top: var(--dag-ui-space-4); }
+/* The label voice (`dag-voice-label`, #663): its own margin is the 12px above; the section's adds the rest. */
+.dag-home__label { padding-inline: var(--dag-ui-space-2); margin-bottom: var(--dag-ui-space-1); }
+.dag-home__rows { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.dag-home__row { padding-inline: var(--dag-ui-space-2); border-radius: var(--dag-ui-radius-control); }
+/* One mark column, so a task's 14px glyph and a file's 16px icon line their names up. */
+.dag-home__row .dag-listrow__mark { justify-content: center; width: 16px; color: var(--dag-color-slate); }
+/* The name is the row's one control, and it covers the row: a press anywhere on it opens what it
+   names, and its focus draws the row's ring (`ListRow`). */
+.dag-home__open {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
   font: inherit;
-  font-size: var(--chrome-text-md);
-  color: var(--dag-color-ink);
+  color: inherit;
   text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: none;
-  border: none;
-  border-radius: var(--dag-ui-radius-control);
+  border: 0;
   cursor: pointer;
 }
-.dag-welcome__row:hover { background: var(--dag-color-paper100); }
-.dag-welcome__row:focus-visible { box-shadow: var(--focus-ring-inset); }
-.dag-welcome__row > svg { flex: none; color: var(--dag-color-slate); }
-.dag-welcome__rowtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dag-welcome__rowmeta { flex: none; margin-left: auto; padding-left: 8px; }
-@media (max-width: 719px) {
-  .dag-welcome--home,
-  .dag-welcome--vault-empty { width: 100%; max-width: calc(100% - 32px); padding: 18px; }
-  .dag-welcome--home .dag-welcome__acts--home { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dag-home__open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+/* Start grown: the kind's name, then the line that says what it is for, which wraps on a phone. */
+.dag-home__row--start .dag-listrow__name { flex: 0 0 auto; min-width: 72px; }
+.dag-home__row--start .dag-listrow__facts {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-block: var(--dag-ui-space-1);
+  white-space: normal;
 }
+.dag-home__row--wrap .dag-listrow__name { flex: none; }
+.dag-home__row--wrap .dag-listrow__end {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-inline-start: auto;
+  padding-block: var(--dag-ui-space-1);
+  text-align: end;
+  white-space: normal;
+}
+.dag-home__starts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dag-ui-space-2);
+  padding-inline: var(--dag-ui-space-2);
+  margin-top: var(--dag-ui-space-1);
+}
+.dag-home__locked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dag-ui-space-2);
+  padding-inline: var(--dag-ui-space-2);
+  margin-bottom: var(--dag-ui-space-2);
+}
+.dag-home__lockedline { margin: 0; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
+
+.dag-home .dag-vault__problem { margin: var(--dag-ui-space-2) var(--dag-ui-space-2) 0; }
 @media (max-width: 719px) {
   .dag-welcome__act--tile { width: 100%; min-height: 52px; flex-direction: row; gap: 10px; justify-content: flex-start; }
   .dag-welcome__act--tile kbd { display: none; }
-  .dag-welcome__row { min-height: var(--dag-ui-control-touch); }
   .dag-welcome__acts { flex-direction: column; align-self: stretch; }
 }
 
@@ -151,7 +171,7 @@
  * come with them. Names grepped first: `dag-state*`, `data-dag-loading*` and `dag-progress*` were
  * unclaimed.
  *
- * The column is the 650 px one decision 4.0 agreed for text pages. A page that has a column of its
+ * The column is `--chrome-column`, the 650 px one decision 4.0 agreed for text pages. A page that has a column of its
  * own (a note, a table) lays this one inside it; a state page is this column and nothing else.
  */
 .dag-state {
@@ -161,7 +181,7 @@
   gap: var(--dag-ui-space-2);
   box-sizing: border-box;
   width: 100%;
-  max-width: 650px;
+  max-width: var(--chrome-column);
   margin-inline: auto;
   padding: var(--dag-ui-space-5) var(--dag-ui-space-4) var(--dag-ui-space-4);
   color: var(--dag-color-ink);
@@ -296,7 +316,7 @@
 .dag-note-view--problem { display: flex; }
 
 [data-snapshot="1"] .dag-toolbar,
-[data-snapshot="1"] .dag-pagebar { display: none; }
+[data-snapshot="1"] .dag-pagefoot { display: none; }
 
 /* The canvas says it has the keys only when nothing on it does: with an item selected, its own
    outline is where an arrow or a Delete lands, and a ring round the whole board on the first nudge

@@ -90,6 +90,7 @@ const READY: Record<SettingsTab, string> = {
   calendar: "[data-dag-setting-time-zone]",
   quizzes: "[data-dag-setting-graduate]",
   providers: "[data-dag-providers]",
+  calendars: "[data-dag-calendars-address]",
   appearance: "[data-dag-setting-theme]",
   "vault-general": "[data-dag-setting-problems]",
   ai: '[data-dag-setting-ai-feature="diagrams"]',

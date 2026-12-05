@@ -170,7 +170,7 @@ the home card's and the empty board's tiles (a key under each name), Home's *Rec
 soon* rows, the selection bar's labelled *Move*, *To vault* and *Trash* (#215: words in the bar's own
 tool box), and the dock's *Locked* chip (a word and a glyph in
 the dock's own rhythm). Out of scope: the
-buttons inside the diagram, Settings (#186), the page tabs and the problems dock; the other local
+buttons inside the diagram, Settings (#186), the page foot and the problems dock; the other local
 families (`dag-prompt__btn`, `dag-run__button`, `dag-chat-send`…) fold in one screen at a time.
 
 ## Layout, per diagram type

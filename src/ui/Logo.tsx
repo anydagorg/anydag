@@ -32,7 +32,7 @@ import { MARK_DOT, MARK_FRAME, MARK_LINE } from "./markPaths";
  * disappear and the coil fills in, which is what `public/favicon.svg` is for — a heavier cut of the
  * same drawing, from the same script. Do not reach for this component at favicon sizes.
  */
-export function Logo({
+function Logo({
   size = 20,
 }: {
   /** Width and height in px. The mark is square. */

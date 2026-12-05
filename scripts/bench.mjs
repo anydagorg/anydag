@@ -21,8 +21,8 @@
  *   --save    with --release, also write this run to `docs/bench/<VERSION>.json`, the file the next
  *             release is compared with; refuses a row the run could not measure
  *   --sizes   the vault sizes, in files (default 100,1000,10000,50000)
- *   --only    a comma list of groups: vault, page, board, edit, attach, leak, desktop, graph,
- *             graph-page (default all; with --release, the four groups its rows come from)
+ *   --only    a comma list of groups: vault, page, calendar, board, edit, attach, leak, desktop,
+ *             graph, graph-page (default all; with --release, the four groups its rows come from)
  *   --json    also write every measurement, with the machine, to this file — whatever was measured,
  *             when the run stops early too
  *   --app     measure the build in another checkout (its `server/dist/` and `dist/`) rather than
@@ -65,6 +65,10 @@
  *   ended, the app home's size, idle CPU with the change feed open, and a burst
  *   of 200 external writes (CPU, events heard, time to quiet). And that opening wrote nothing: every
  *   file's size and mtime before and after, `.anydag/` included (the vault is generated with its id).
+ * - *calendar.<n>*: what a month holds (#740), `GET /__board/calendar?range=month`, on a vault of n
+ *   files whose tasks have due dates through 2026: the first after the listing, a warm one, a warm
+ *   week, and the slowest `/api/health` beside the first — answered from the listing the server keeps,
+ *   never by reading the files.
  * - *page.<n>*: the built page in Chromium on the same vault: a note in `inbox/` opened to
  *   `data-dag-ready`, the sidebar's rows drawn, the page's JS heap and DOM, idle CPU of the browser,
  *   and the search card's first and next answer.
@@ -178,7 +182,10 @@ const SIZES = opt("--sizes", QUICK ? "100,1000" : "100,1000,10000,50000")
    leaves either out gets it back, so the table always has the same ten rows to show. */
 if (RELEASE && !SIZES.includes(1000)) SIZES.push(1000);
 const ONLY = new Set(
-  (RELEASE ? "vault,page,board,desktop" : opt("--only", "vault,page,board,edit,attach,leak,desktop,graph,graph-page")).split(","),
+  (RELEASE
+    ? "vault,page,board,desktop"
+    : opt("--only", "vault,page,calendar,board,edit,attach,leak,desktop,graph,graph-page")
+  ).split(","),
 );
 const BOARD_ITEMS = QUICK ? [10, 100] : [10, 100, 500, 2000];
 if (RELEASE && !BOARD_ITEMS.includes(500)) BOARD_ITEMS.push(500);
@@ -888,7 +895,10 @@ async function graphPageOne(b, label, v) {
       window.__dagGraph.finish = true;
     });
     const f0 = (await g()).frames;
+    /* Reset is in the header's Display (#668): open it, press, and shut it so the card is not drawn over the frames. */
+    await page.locator("[data-dag-graph-display]").click();
     await page.locator("[data-dag-graph-reset]").click();
+    await page.locator("[data-dag-graph-display]").click();
     await page
       .waitForFunction(() => document.querySelector('[data-dag-graph="settling"]'), null, { timeout: 10_000 })
       .catch(() => {});
@@ -1167,6 +1177,94 @@ async function vaultGroup(n, b) {
   }
 }
 
+/** The ISO week label of a `YYYY-MM-DD` day: the year and week of the Thursday of its Monday week. */
+function isoWeekOfDay(day) {
+  const [y, m, d] = day.split("-").map(Number);
+  const at = Date.UTC(y, m - 1, d);
+  const thursday = new Date(at + (3 - ((new Date(at).getUTCDay() + 6) % 7)) * 86_400_000);
+  const year = thursday.getUTCFullYear();
+  const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86_400_000)) + 1;
+  return `${year}-W${pad(week, 2)}`;
+}
+
+/**
+ * The generated vault made a calendar's (#740): its notes that say `status: todo` and a `due:` — 4% of
+ * them, plain notes since #716 — become tasks (`kind: task`), a third picked for their due date and a
+ * third planned for its week; and beside them, one event for every 50 files (one in ten repeating
+ * weekly) and one project for every 1,000, with three milestones and a target. Every date is in 2026.
+ */
+function calendarize(dir, n) {
+  let tasks = 0;
+  /* The generator names a task `item-<n>.md`, as every note; a board or a table says so in its name. */
+  for (const rel of fs.readdirSync(dir, { recursive: true })) {
+    if (!/(^|\/)item-\d+\.md$/.test(rel)) continue;
+    const file = path.join(dir, rel);
+    const text = fs.readFileSync(file, "utf8");
+    const due = /\nstatus: todo\ndue: (\d{4}-\d{2}-\d{2})\n/.exec(text);
+    if (!due) continue;
+    const week = `week: ${isoWeekOfDay(due[1])}\n`;
+    const plan = [`${week}day: ${due[1]}\n`, week, ""][tasks % 3];
+    fs.writeFileSync(file, text.replace(due[0], `\nkind: task\nstate: todo\ndue: ${due[1]}\n${plan}`));
+    tasks++;
+  }
+  const day = (i) => `2026-${pad(1 + (i % 12), 2)}-${pad(1 + ((i * 7) % 28), 2)}`;
+  const events = Math.floor(n / 50);
+  for (let i = 0; i < events; i++) {
+    const at = day(i);
+    const repeat = i % 10 === 0 ? "repeat: weekly\n" : "";
+    const lines =
+      i % 4 === 0 ? `start: ${at}\n` : `start: ${at}T${pad(8 + (i % 10), 2)}:00Z\nend: ${at}T${pad(9 + (i % 10), 2)}:00Z\n`;
+    fs.mkdirSync(path.join(dir, "events"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "events", `event-${pad(i)}.md`),
+      `---\ntitle: Event ${i}\nkind: event\n${lines}${repeat}---\n`,
+    );
+  }
+  const projects = Math.max(1, Math.floor(n / 1000));
+  for (let i = 0; i < projects; i++) {
+    const marks = [0, 1, 2].map((k) => `  - Step ${k}, ${day(i * 3 + k)}`).join("\n");
+    fs.mkdirSync(path.join(dir, "projects"), { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "projects", `project-${pad(i)}.md`),
+      `---\ntitle: Project ${i}\nkind: project\nstate: active\ntarget: ${day(i + 5)}\nmilestones:\n${marks}\n---\nThe goal.\n`,
+    );
+  }
+  return { tasks, events, projects };
+}
+
+/**
+ * What a month holds (#740): `GET /__board/calendar` on a vault of `n` files, after its first
+ * listing — the answer is worked out from the listing the server keeps, so a month costs what the
+ * index holds, not a read of every file.
+ */
+async function calendarGroup() {
+  if (ONLY.has("calendar")) for (const n of SIZES) await calendarSize(n);
+}
+
+/** {@link calendarGroup} on a vault of `n` files. */
+async function calendarSize(n) {
+  const dir = path.join(work, `calendar-${n}`);
+  const home = path.join(work, `calendar-home-${n}`);
+  makeVault(dir, n);
+  const made = calendarize(dir, n);
+  console.log(`# calendar.${n}: ${made.tasks} tasks, ${made.events} events, ${made.projects} projects`);
+  const s = await startServer(dir, home, { page: false });
+  const p = `calendar.${n}`;
+  try {
+    const list = await timedReq(s, "/__board/list");
+    record(`${p}.list.cold`, list.ms, "ms", "the first listing, which the answers below are worked out from");
+    const month = await beside(s, "/__board/calendar?range=month&date=2026-06-15&weekStart=1");
+    record(`${p}.month`, month.ms, "ms", "the first month after the listing: six weeks of marks, events and notes");
+    record(`${p}.month.health`, month.health, "ms", `the slowest /api/health of ${month.asked} asked while it ran`);
+    const again = await timedReq(s, "/__board/calendar?range=month&date=2026-07-15&weekStart=1");
+    record(`${p}.month.warm`, again.ms, "ms", `${mb(again.bytes)?.toFixed(2)} MB answer`);
+    const week = await timedReq(s, "/__board/calendar?range=week&date=2026-06-15&weekStart=1");
+    record(`${p}.week.warm`, week.ms, "ms", "a week, with its side and next week");
+  } finally {
+    await s.stop();
+  }
+}
+
 async function pageGroup(n, s, v, b) {
   const p = `page.${n}`;
   const { context, page, metrics, problems } = await pageOn(b, s);
@@ -1276,6 +1374,67 @@ async function pageGroup(n, s, v, b) {
       "elements in the card",
     );
     await page.keyboard.press("Escape");
+
+    /* Find and run (#676): the sidebar's Search, typed into a key at a time. The names are matched in
+       the page's memory on every key and the passages are the server's, so what is measured is that
+       typing is never held up — the longest task on the page's main thread while the keys land —
+       and how soon each group answers. */
+    t = now();
+    let fieldOpen = "timeout";
+    try {
+      await page.locator("[data-dag-sidebar-search]").first().click({ timeout: 10_000 });
+      await page.locator("[data-dag-find-input]").waitFor({ timeout: STEP_MS });
+      fieldOpen = now() - t;
+    } catch {
+      /* fieldOpen stays timeout */
+    }
+    record(`${p}.find.open`, fieldOpen, "ms", "the sidebar's Search pressed to find and run's field");
+    if (fieldOpen !== "timeout") {
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        w.__longest = 0;
+        w.__blocked = 0;
+        w.__watch = new PerformanceObserver((list) => {
+          for (const e of list.getEntries()) {
+            w.__longest = Math.max(w.__longest, e.duration);
+            w.__blocked += Math.max(0, e.duration - 50);
+          }
+        });
+        w.__watch.observe({ type: "longtask", buffered: false });
+      });
+      t = now();
+      let named = "timeout";
+      let passage = "timeout";
+      try {
+        /* A name — the vault's are `Note <i>` — then words only its text holds. */
+        await page.keyboard.type("note 12", { delay: 40 });
+        await page.locator("[data-dag-find-file]").first().waitFor({ timeout: STEP_MS });
+        named = now() - t;
+        await page.locator("[data-dag-find-input]").fill("");
+        t = now();
+        await page.keyboard.type("ledger", { delay: 40 });
+        await page.locator("[data-dag-find-hit]").first().waitFor({ timeout: STEP_MS });
+        passage = now() - t;
+      } catch {
+        /* stays timeout */
+      }
+      const typing = await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        w.__watch.disconnect();
+        return { longest: w.__longest, blocked: w.__blocked };
+      });
+      record(`${p}.find.names`, named, "ms", "`note 12` typed at 40 ms a key to the first file named");
+      record(`${p}.find.passage`, passage, "ms", "`ledger` typed the same way to the first passage, the server's");
+      record(
+        `${p}.find.longest-task`,
+        typing.longest,
+        "ms",
+        "the longest main-thread task while both were typed (0: none over 50 ms)",
+      );
+      record(`${p}.find.blocking`, typing.blocked, "ms", "the main thread's blocking time over 50 ms while both were typed");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+    }
 
     /* The Tasks page: every note with a status (4% of the vault here), as a list. */
     t = now();
@@ -2289,6 +2448,7 @@ async function main() {
       if (ONLY.has("edit")) for (const n of SIZES) await editGroup(n, b);
       if (ONLY.has("attach")) await attachGroup();
       if (ONLY.has("vault") || ONLY.has("page")) for (const n of SIZES) await vaultGroup(n, b);
+      await calendarGroup();
       if (ONLY.has("leak")) await leakGroup();
       if (ONLY.has("desktop")) await desktopGroup();
     }

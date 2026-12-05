@@ -27,7 +27,7 @@
  */
 
 import type { NoteEvent } from "../note/event";
-import type { Project } from "../note/project";
+import type { Joined, Project } from "../note/project";
 import type { Task } from "../note/task";
 import { serverLost } from "../auth/lost";
 import { GONE, scopeUrl } from "../vault/current";
@@ -54,6 +54,8 @@ export interface BoardChange {
    * for `task`'s reason. Only a note's change carries it; absent from an older server, which is "ask".
    */
   project?: Project | null;
+  /** The project the note says it is in after the change, `null` for none (#719) — `task`'s reason. */
+  joins?: Joined | null;
   /**
    * What makes a note an event after the change, `null` for one that is not — carried for
    * `task`'s reason: a start moved anywhere is a day redrawn on every open calendar.

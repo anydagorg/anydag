@@ -289,7 +289,8 @@
   font-size: var(--chrome-text-sm);
   line-height: 1.45;
 }
-.dag-hit__text mark {
+.dag-hit__text mark,
+.dag-find__snippet mark {
   color: var(--dag-color-ink);
   background: var(--dag-color-accentSoft);
   border-radius: 2px; /* a highlight a line tall */
@@ -324,6 +325,16 @@
 .dag-templates__none .dag-panel__empty { padding-left: 0; }
 .dag-templates__problem { color: var(--dag-color-dangerText); }
 
+/*
+ * The task picker (#718): *Make a sub-task of…* and *Blocked by…*, the board browser's shape as the
+ * template picker is. Names claimed, grepped first: `dag-taskpick*`, `data-dag-taskpick*`,
+ * `data-dag-task-menu-relation`, `data-dag-task-subtasks`, `data-dag-task-blocked`,
+ * `data-dag-taskbar-parent`.
+ */
+.dag-taskpick__number { flex: none; margin-right: 6px; color: var(--dag-color-slate); font-variant-numeric: tabular-nums; }
+.dag-taskpick .dag-board[aria-current="true"] { font-weight: var(--dag-ui-weight-strong); }
+.dag-taskpick__problem { color: var(--dag-color-dangerText); }
+
 /* The search on a phone: the field, its clear button and every row are a finger's height. */
 @media (max-width: 719px) {
   .dag-browser { max-width: calc(100% - 24px); height: min(640px, calc(100% - 32px)); }
@@ -334,6 +345,70 @@
   .dag-hit { min-height: var(--dag-ui-control-touch); padding: 10px 8px; }
 }
 
+
+/*
+ * ---- Find and run (#676, decision 2.2) --------------------------------------------------------
+ * `FindRun` in `src/ui/FindRun.tsx`: the search card's field over three groups — files and places,
+ * commands, the first passages — each under a label in the label voice, and a last row that opens
+ * Search. Every row is a `ListRow` whose name is the button (`dag-listrow__main`), so the hover, the
+ * current file and the one ring are the list row's; the button's `::after` covers the row, so a press
+ * anywhere on it runs it.
+ *
+ * **Pinned near the top, not centred**: the card grows and shrinks with every key, and a centred one
+ * would move the field the person is typing in. Names grepped first: `dag-find*`, `data-dag-find*`.
+ */
+.dag-find {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  width: 560px;
+  max-width: calc(100% - 48px);
+  max-height: min(560px, calc(100% - 128px));
+  margin-top: min(12vh, 96px);
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-dialog);
+  box-shadow: var(--dag-ui-elevation-modal);
+  overflow: hidden;
+}
+.dag-find__list { padding-top: 0; }
+.dag-find__label { padding: 0 var(--dag-ui-space-2); margin-bottom: var(--dag-ui-space-1); }
+.dag-find__rows { margin: 0; padding: 0; list-style: none; }
+.dag-find__row { border-radius: var(--dag-ui-radius-control); }
+.dag-find__row .dag-listrow__mark { color: var(--dag-color-slate); }
+.dag-find__go {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.dag-find__go::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.dag-find__row[data-refused] .dag-find__go { cursor: default; }
+.dag-find__where { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dag-find__row .dag-listrow__facts { flex: 0 1 auto; min-width: 0; color: var(--dag-color-slate); }
+.dag-find__keys { display: inline-flex; gap: 3px; }
+.dag-find__typed { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
+/* A passage: its document, then its words around the match, on the one line. */
+.dag-find__row--hit .dag-listrow__name { flex: 0 1 auto; max-width: 45%; }
+.dag-find__row--hit .dag-listrow__facts { flex: 1 1 0; }
+.dag-find__snippet { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The last row stands apart from the groups: it is where every other answer is. */
+.dag-find__last { margin-top: var(--dag-ui-space-2); padding-top: var(--dag-ui-space-1); border-top: 1px solid var(--dag-color-outlineSoft); }
+.dag-find__loading { padding-block: var(--dag-ui-space-2); }
+@media (max-width: 719px) {
+  .dag-find { max-width: calc(100% - 24px); max-height: calc(100% - 32px); margin-top: 16px; }
+  /* A passage's words take the second line on a phone: half a line of snippet says nothing. */
+  .dag-find__row--hit { flex-wrap: wrap; align-content: center; row-gap: 0; padding-block: 6px; }
+  .dag-find__row--hit .dag-listrow__name { max-width: none; flex: 1 1 0; }
+  .dag-find__row--hit .dag-listrow__facts { order: 1; flex-basis: 100%; padding-inline-start: 22px; }
+}
 
 /*
  * ---- One list row (#664, decisions 4.0 and 5.0) ----------------------------------------------
@@ -350,7 +425,8 @@
  * - selected, as one of several: a fill, a 1px outline inside the row, and a tick in its gutter;
  * - focus: the one ring, inside the row, drawn when its main control (`dag-listrow__main`, the name
  *   that opens it) has the keyboard's focus; the row's other controls keep their own ring;
- * - needs you: the name heavy, and the words the caller puts at the end (*Overdue, Tue 1 Dec*);
+ * - needs you: the words the caller puts at the end heavy (*Overdue, Tue 1 Dec*, *Waiting for you*),
+ *   and the name left regular — heavy means needs you, and it is those words that say it (#723);
  * - done: the name quiet, no line through it; the list fills its own mark;
  * - refused: the mark, name and facts at half strength, and the reason in words, at full strength.
  *
@@ -395,7 +471,7 @@
 /* The ring is the row's: its main control draws none of its own, and the ring covers the outline. */
 .dag-listrow:has(.dag-listrow__main:focus-visible) { box-shadow: var(--focus-ring-inset); }
 .dag-listrow .dag-listrow__main:focus-visible { outline: none; box-shadow: none; }
-.dag-listrow[data-needs] .dag-listrow__name { font-weight: var(--dag-ui-weight-strong); }
+.dag-listrow[data-needs] .dag-listrow__end { font-weight: var(--dag-ui-weight-strong); }
 .dag-listrow[data-done] .dag-listrow__name { color: var(--dag-color-slate); text-decoration: none; }
 .dag-listrow[data-refused] :is(.dag-listrow__mark, .dag-listrow__name, .dag-listrow__facts) { opacity: 0.5; }
 @media (max-width: 719px) {

@@ -1,0 +1,17 @@
+{
+  "about": "A reminder that is not a number and a unit, here a number alone, is no reminder; the event is read without one and the line is left as it is (#737).",
+  "bom": false,
+  "frontmatter": "kind: event\nstart: 2026-12-04T09:00Z\nremind: 30",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-04T09:00Z"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

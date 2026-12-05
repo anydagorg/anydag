@@ -1,15 +1,15 @@
 # The sidebar and choosing a board
 
-> The shell, the file tree and its operations, selection, the search dialog, folders and the page tabs.
+> The shell, the file tree and its operations, selection, the search dialog, folders and the page foot.
 
 ## The sidebar
 
 `src/ui/Shell.tsx` and `src/ui/Sidebar.tsx`. A column the full height
 of the window: the lockup beside the toggle — which goes home, one press from any page back to the
-welcome card, as it does in the toolbar while the column is away — then **four kinds, in this
+Home — then **four kinds, in this
 order**. **Places** — Home, Tasks, Calendar, Quizzes, Graph — are named rows under their own label.
-**Files** are the favourites and the tree, under theirs. **Tools** are find and run (still the
-Search control until #676), New — one row whose menu makes every kind — and the Assistant, under
+**Files** are the favourites and the tree, under theirs. **Tools** are find and run (the
+*Search* row, which opens its field: *Find and run* in [`search.md`](search.md), #676), New — one row whose menu makes every kind — and the Assistant, under
 theirs. **Housekeeping** is at the foot: the vault switcher's menu, Trash, Sync, Send feedback and
 Settings. Each label is the `dag-voice-label` (#663), and the space above it divides one kind from
 the next: there is no rule between them (decision 5.2). A place can be put away from its own menu
@@ -35,9 +35,9 @@ This is the app's navigation, and it costs
 canvas only for somebody who chose to keep it: `ctrl+\` (Notion's chord) or the toggle puts it away
 and `dag:sidebar` remembers, with the person's preferences; while it is away a hover on the toggle floats it over
 the page; and a window under 720px never docks it — a phone, where it is a sheet over the whole
-window, and the home screen when nothing is open. The sheet carries a **Home** row at the top,
-because the toolbar hides its logo there with the breadcrumbs and the sheet's head has no mark:
-without it, a file open on a phone had no way back to the welcome card. From 720px it docks, and its
+window, which a tap on the toggle brings up. The sheet carries a **Home** row at the top,
+because the page header has no logo and the sheet's head has no mark:
+without it, a file open on a phone had no way back to Home. From 720px it docks, and its
 default width of 272px gives way to a quarter of the window, never under 232px, which is what a
 929px laptop window had room for and could not keep. A width somebody dragged is theirs up to half
 the window and 640px: under the quarter rule the grip on that same window moved nothing at all, and
@@ -47,7 +47,8 @@ of a drag) are what switch `--sidebar-cap`. The grip is a 7px strip that stays i
 pointer reaches it, and then draws the edge it moves as an accent hairline. It is open by default,
 because a new person has not learned the key yet. **The toggle is one button in the window's
 top-left corner that never moves** (Claude.ai's arrangement): `Shell` draws it above the
-column and the page, and the docked header or the toolbar keeps a slot for it.
+column and the page, and the docked header or the window row keeps a slot for it. The docked header
+is the window row's height (`ui.row.bar`, 40px), so the two read as one row across the window.
 
 Fifteen things are load-bearing:
 
@@ -159,7 +160,7 @@ Fifteen things are load-bearing:
   template (`openTemplates({ folder })`, a store like the Assistant's, drawn by `Shell`). See *Note
   templates* in [`notes.md`](notes.md).
 - **Make, then name — and the name is the title**. The New menu, a folder's `+`, a
-  duplicate and the welcome card all make a file under `untitled` (numbered if taken) carrying
+  duplicate and Home's Start all make a file under `untitled` (numbered if taken) carrying
   `title: Untitled` (`blankBoardText`, `blankNoteText`), open it, and name it **where its title is
   drawn**: a board, a quiz or a table in a box that opens in the top bar with the title
   selected (`nameInBar`, given the title the file was made with — the board page stays up across a
@@ -222,8 +223,8 @@ Fifteen things are load-bearing:
   browser already had stays below the message, dimmed (`data-dag-sidebar-stale`), so a server that
   went quiet does not take the rows away; the first answer clears `failed` and the message goes
   without a reload.
-  **An empty vault draws no line under the tree at all**: the Home card says *This vault is empty*,
-  and a second set of instructions in the column was the thing that said it twice.
+  **An empty vault draws no line under the tree at all**: Home says *This vault is empty*, and a
+  second set of instructions in the column was the thing that said it twice.
 - **A drag carries a chip, and the tree scrolls under it**. On the first move a
   `.dag-sidebar-ghost` — the row's mark and name, or *N items* — is put on `<body>` and moved by a
   painted transform, `pointer-events: none` so `elementFromPoint` still finds the row; the rows it
@@ -269,25 +270,24 @@ default.
 
 **A phone's shell is finger-sized.** Under 720px the sheet's acts, its rows, the Settings row and each
 row's `⋯` are 44×44; the `⋯` keeps its 14px glyph inside a 44px box, because a phone has no
-right-click and that button is the only way to rename, move or delete. The page tabs' close and the
-search card's field and rows follow the same floor. At every width nothing in the shell, the search,
-a quiz's answer ticks or a table's strip is under 24×24 — `e2e/touch-targets.spec.ts` holds both
-floors, at 390×844 and 1440×900.
+right-click and that button is the only way to rename, move or delete. The page foot's words and
+*Add page* follow the same floor. At every width nothing in the shell, the search, a quiz's answer
+ticks or a table's strip is under 24×24 — `e2e/touch-targets.spec.ts` holds both floors, at
+390×844 and 1440×900.
 
 Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, `data-dag-crumb`,
-`dag-toolbar__crumb*`, `data-dag-toolbar-home`, `data-dag-sidebar-sheet-home`, the storage keys
+`dag-toolbar__crumb*`, `data-dag-sidebar-sheet-home`, the storage keys
 `dag:sidebar`, `dag:sidebar-w`, `dag:sidebar-open`, `dag:sidebar-hidden`, `dag:sidebar-places` and
 `dag:favourites`, the find-and-run and Settings hooks `data-dag-search-place` and
 `data-dag-setting-place`, and the event `dag:chrome` — and for the folder-delete modal `dag-purge*`, `data-dag-purge*`
 and `data-dag-sidebar-dialog` — and for the drag ghost and the cached list `dag-sidebar-ghost`, `data-dag-sidebar-ghost`,
 `data-dag-sidebar-lifted`, `data-dag-sidebar-loading`, `dag-sidebar__failed*`, `dag-sidebar__retry`,
 `data-dag-sidebar-failed`, `data-dag-sidebar-stale`, the storage keys `dag:file-list` and
-`dag:recent-files` and the event `dag:follow`. The Home card's own names — `dag-welcome--home`,
-`dag-welcome--vault-empty`, `dag-welcome__acts--home`, `dag-welcome__section`, `dag-welcome__sectiontitle`,
-`dag-welcome__rows`, `dag-welcome__row`, `dag-welcome__rowtitle`, `dag-welcome__rowmeta`,
-`data-dag-welcome-empty`, `data-dag-welcome-start`, `data-dag-welcome-more`, `data-dag-home-recent`,
-`data-dag-home-recent-item`, `data-dag-home-recent-kind`, `data-dag-home-due` and `data-dag-home-due-item` —
-were grepped too; the diagram owns none of them. The retired `dag-sidebar__*` of the old board-list column
+`dag:recent-files` and the event `dag:follow`. Home's own names — `dag-home*`, `data-dag-home`, `data-dag-home-section`,
+`data-dag-home-date`, `data-dag-home-recent-item`, `data-dag-home-recent-kind`, `data-dag-home-new-item`,
+`data-dag-home-new-kind`, `data-dag-home-due-item`, `data-dag-home-event-item`,
+`data-dag-home-practise-item`, `data-dag-home-template`, `data-dag-home-open-folder`, `data-dag-home-agent`,
+`data-dag-welcome-empty` and `data-dag-welcome-start` — and the reading column's `--chrome-column` were grepped too; the diagram owns none of them. The retired `dag-sidebar__*` of the old board-list column
 survives only in a comment in `chrome.css`. The sidebar's rows are deliberately **not**
 `data-dag-board` or `.dag-board`: the search keeps those, and `boards.spec.ts` counts `.dag-board`.
 
@@ -375,9 +375,11 @@ dropdown could not:
   Enter in the search box opens the first match.
 
 **Since #674 it also names the places**, above the files: the same `PLACES` the sidebar draws,
-matched by the same words, with a *Places* label. That is how a place put away from the column is
-still opened from find and run — and the only part of #676's field that lands here: the field, the
-commands and the passages are that issue's.
+matched by the same words, with a *Places* label. **Since #676 it is the deep end of find and
+run**: the sidebar's *Search* row and `space O` open the field (`src/ui/FindRun.tsx`, *Find and
+run* in [`search.md`](search.md)), whose last row opens this card with what was typed in its box;
+the top bar's name and a file that could not be opened still open this card directly. Search as a
+page is #677.
 
 **The list used to own the file**, and the sidebar's rows do now. `+` made a board, and
 every row carried rename, move, duplicate and delete behind a hover — `/create` had existed since the import work with no way to reach it that
@@ -479,55 +481,62 @@ scrolled out of an `overflow: auto` list, with a real viewport coordinate outsid
 
 ### Home
 
-**The app used to open a board nobody asked for.** `boardName` was `?board=` *or `boards[0]`*, so a
-cold load landed on whichever file sorted first — a reference fixture as often as not — and the
-only signal that this was an accident rather than a choice was not recognising it. It is
-`query.get("board")` now, and `src/ui/Welcome.tsx` stands where the fallback did. The layer is
-`pointer-events: none` and the card turns it back on, so the paper behind it still pans and zooms —
-an invitation, not a gate.
+**Home is a page** (#675, decisions 2.1, 4.1 and 4.4 of the design refresh): what an address that
+names no page draws, a tab and the sidebar's Home place. `TabPage` in `App` routes it to `HomeApp`,
+a page without a canvas, for the Tasks page's reason, with the page header saying *Home* the way a
+listing page does; `?snapshot=1` with no board stays the board page's empty paper, since a picture
+of nothing is no picture. **The app used to open a board nobody asked for** (`boardName` was
+`?board=` *or `boards[0]`*); no `?board=` is honestly no board, and Home is what stands there.
 
-**It is three parts, and no more.** First the ways to start, as tiles: **Board**, **Note**, **Task**,
-**More…** (which opens Event, Quiz and Table under them) and **Search**, which shows the board
-dialog's `space O`. The tiles have **no bare-letter keys** of their own: the app moved every command
-off bare letters after a typed letter landed in a board file (*The leader key*, `editing.md`), and a
-single-key shortcut that cannot be turned off is WCAG 2.1.4's failure. They are buttons, and Tab
-reaches them.
+**One reading column**, `--chrome-column` (650px), centred and the same at 1440, 1024 and 390px,
+**headed by the date** — the day in the vault's time zone (`dayOf`, *The time zone* in
+`tasks-projects-calendar.md`), in the person's locale. Then four sections, **each drawn only when it
+has a row**, so a vault of boards and nothing else is Continue and Start:
 
-Then **Recent**, the last five files this browser opened in this vault, newest first, each a row
-that opens it again. It is not the index and it is not a preference: `src/ui/recents.ts` keeps
-`kind` + `name` in `localStorage` under `dag:recent-files`, scoped to the vault by `storageKey` and
-written by the page when a file's address comes up in `App`. Opening a vault therefore writes no
-byte of it — the folder never learns what somebody looked at — and a name the list no longer holds
-is filtered out rather than drawn as a row that opens nothing. The list is five, as the issue says;
-a repeated open moves rather than duplicates.
+| Section | What is in it | Read from |
+|---|---|---|
+| **Today** | every task not finished whose `due:` is today or before, the oldest first and an overdue one said in words (*Overdue, Tue 1 Dec*), then today's events in the calendar's order — a repeating one by its occurrence | `list.tasks`, and `itemsOf` over `list.events` (the calendar's own) |
+| **Continue** | the five files this browser opened last, newest first; while there are fewer, the files made most recently, newest first, leaving out a template and a file Today already shows | `recents.ts`, then `list.created` |
+| **Practise** | the quizzes with questions in Mistakes, the most first; a row starts that quiz's run | `/api/practice`'s counts (`usePractice`), by quiz id |
+| **Start** | Note, Board, Task, Table, Quiz as buttons, and *From a template* when the vault has templates | the sidebar's `create`, and `openTemplates` |
 
-Then **Due soon**: the tasks the sidebar's own `/__board/list` says are not done and are due by the
-end of the coming week, soonest first. It reuses `list.tasks` and `list.titles`, so it is the same
-answer the Tasks page draws and there is no second request or second parser. A task past its date
-is still due and stays at the top, marked *Overdue*.
+What each section holds is worked out in `src/ui/homeLists.ts`, a module with no React in it
+(`test/home.test.ts`); `src/ui/Home.tsx` draws it with `ListRow`, whose name is a button covering
+the row (`dag-home__open`). **#720's *picked for today* joins Today in `todayOf`**: a task's `day:`
+is a third source read off the same listing.
 
-**An empty vault gets its own card.** The same *Nothing open* over a folder of two hundred files and
-a folder of none said the same thing in both, and the sidebar's *Nothing here yet* line was a second
-set of instructions a few pixels away. The title is **This vault is empty**, every kind is a tile,
-and Search is not offered because it can find nothing. The sidebar draws no line of its own for the
-same state. *Empty* means the server answered and the vault holds no files and no folders: before
-that answer the card stays *Nothing open*, so a listing on its way is never mistaken for an empty
-vault.
+**Nothing on Home is a request of its own or a write.** The lists are the sidebar's `/__board/list`
+answer, which the change feed keeps current, so **a file another program writes into the folder
+appears on Home without a reload** — Continue's second half is there for exactly that, since a file
+an agent wrote has been opened by nobody. The recent list is `kind` + `name` in `localStorage` under
+`dag:recent-files`, scoped to the vault, written by the page when a file's address comes up in
+`App`: the folder never learns what somebody looked at, and a name the list no longer holds is
+filtered out rather than drawn as a row that opens nothing. Practise reads the practice record,
+which is the app home's, never the vault's.
 
-**With nothing open the bar has no `⋯`.** It held Lock and nothing else over a card whose whole job
-is to say what can be done, so `Toolbar` draws it only for a file (`boardName`) or a listing page
-(which passes a `title`). The Assistant keeps its place there: with nothing open is exactly when
-somebody may want to ask it about the vault.
+**An empty vault is Home with Start grown** (decision 4.4): no date, the state form's heading (*This
+vault is empty*) and one sentence, then every kind of file as a row with one line on what it is
+for, then *Open another folder* and *Let an agent write here* (Settings → Agent access). **Nothing is
+written until the person makes something**: no example files and no checklist, and
+`e2e/home.spec.ts` compares the folder byte for byte before and after the page opens it. *Empty*
+means the server answered and the vault holds no files and no folders: before that answer Home draws
+only its date, so a listing on its way is never mistaken for an empty vault.
 
-One thing had to give for it. **`contentBounds` answers `1 × 1` when nothing is placed**, and
-fitting a 1px box is the maximum zoom, so the window's first resize left the empty plane reading
-**400%**. The effect that fits on new content already guarded on `w <= 1`; the ResizeObserver
-beside it did not, because that state was only reachable on a board with no items and is now the
-first screen anybody sees. A zoom figure about nothing is worse than no figure.
+**The app opens where it was left, not on Home**: a new window on a bare address is the tab that was
+in front (*Where the tabs are kept, and their files*, below). Home is one press away — the sidebar's
+Home place, the lockup, the sheet's Home row, a new tab. **On a phone Home is the page too**: the
+sheet no longer pins itself over it whenever nothing is open, which made the sheet's own Home row
+lead back to the sheet.
 
-Deleting the open board goes back to this rather than to the first survivor — which was the same
-arbitrary pick the `boards[0]` fallback made, landing somebody on a file they did not choose at the
-exact moment they deleted one.
+**Locked, Start says so and offers Unlock in place**; its controls stay, wearing the lock's disabled
+style and the hover that names the chord, and a press says why rather than doing nothing. The tiles
+have **no bare-letter keys**: a single-key shortcut is WCAG 2.1.4's failure, and the app moved every
+command off bare letters after a typed letter landed in a board file (*The leader key*, `editing.md`).
+
+**`contentBounds` answers `1 × 1` when nothing is placed**, and fitting a 1px box is the maximum
+zoom, so an empty board's first resize used to read **400%**; the ResizeObserver guards on `w <= 1`
+as the fit-on-new-content effect does. Deleting the open file goes to Home rather than to the first
+survivor — the same arbitrary pick the `boards[0]` fallback made.
 
 ### Folders
 
@@ -585,29 +594,44 @@ as it follows a rename. The gesture is a drag, and the keyboard's way in — and
 like every other question. Both live in the sidebar, where a drop target is a row's
 `data-dag-sidebar-drop` rather than a section, and a folder moves too — see *The sidebar*.
 
-## The page tabs
+## The page foot
 
-`src/ui/PageBar.tsx`, along the bottom of the page, rendered by `App` as the **last child of
-`.dag-app`** — a sibling of `.dag-body`, so the strip spans the page under the inspector. It
-stops at the sidebar, which runs the full height of the window beside `.dag-app`: the
-tabs are the board's, and the column is the app's. That is where a spreadsheet puts its sheets and where Excalidraw puts its scenes,
-and it is not only convention: in the toolbar the tabs shared a row with the tools, so a page called
-"What the office actually produces" came out **wrapped onto three lines inside a box with no
-border**, and a reader could not tell one tab from the next. Wrapping the viewport instead was
-rejected — that puts an element between `.dag-body` and `.dag-viewport`, whose `flex: 1; min-width: 0`
-contract every selector in `canvas.css` is written against, for a cosmetic gain.
+`src/ui/PageFoot.tsx`, along the bottom of the page, rendered by `App` as the **last child of
+`.dag-app`** — a sibling of `.dag-body`, so the foot spans the page under the inspector. It stops
+at the sidebar, which runs the full height of the window beside `.dag-app`: the pages are the
+document's, and the column is the app's. That is where a spreadsheet puts its sheets and where
+Excalidraw puts its scenes, and it is not only convention: in the toolbar the pages shared a row
+with the tools, so a page called "What the office actually produces" came out **wrapped onto three
+lines inside a box no one could read**. Wrapping the viewport instead was rejected — that puts an
+element between `.dag-body` and `.dag-viewport`, whose `flex: 1; min-width: 0` contract every
+selector in `canvas.css` is written against, for a cosmetic gain.
 
-**It is drawn only once a board has two pages**: a strip of one tab says
-nothing and costs a row of canvas on every board, so a one-page board makes its second page from the
-top bar's `⋯` — *Add a page*, wearing the strip's own `data-dag-page-add` — and the strip's `+` does
-it after that. Removing the second page takes the strip away again.
+**It is a 32px foot of plain words** (#672, decision 3.3 of the design refresh). The current page
+is the heavy one with a 2px rule under it, the others are regular and quiet, and *Add page* is a
+word at the end. Nothing around a word — no box, border or fill — because the window row's tabs are
+boxes and a second strip of boxes read as the same thing (the audit's F4). Weight and the rule
+carry the mark in greyscale. `DESIGN.md`, *A document's pages, at the foot*, is the rule; the
+classes are `dag-pagefoot`, `dag-pagefoot__word`, `--on` for the current one, `__flag` for a page's
+problem count and `__add` for *Add page*.
 
-Four things about it:
+**It is drawn only once a document has two pages**: one word says nothing and costs 32px of canvas
+or grid on every document, so a one-page board makes its second page from the page header's `⋯` —
+*Add a page*, wearing the foot's own `data-dag-page-add` — a one-tab table makes its second tab
+from *Add a tab* there, and once there are two the foot's own *Add page* does it. Removing the
+second takes the foot away and the canvas or grid gains the height.
 
-- **A tab has a minimum width, a maximum, and one line.** Truncated with an ellipsis, the whole
-  name in the `title`; the strip scrolls sideways rather than letting the tabs shrink, because a
-  squeezed tab is what the complaint was. The active one is lifted onto the surface the board is
-  drawn on and capped with the accent — a background change alone did not read as *the* page.
+**A page is renamed and removed from its own menu** — `data-dag-page-menu`, opened by a
+right-click, Shift+F10 or the context-menu key on its word — so no `×` sits in the foot. The menu's
+rows are `data-dag-page-menu-item="rename"` (F2 also starts it in place, and a double-click) and
+`data-dag-page-remove`; a table's menu says its rows go with the tab. A document's pages are its
+parts; ways of looking at it are the header's switch, never the foot.
+
+Four things about the gestures:
+
+- **A word has a minimum width, a maximum, and one line.** Truncated with an ellipsis, the whole
+  name in the `title`; the foot scrolls sideways rather than letting the words shrink, because a
+  squeezed page is what the complaint was. The current one is heavy with the rule under it — never
+  a fill, which is what made the old strip read as the window's tabs.
 - **A reorder is one `MetaOp` and one undo entry.** `reorderPages` in `src/board/pages.ts` is the
   meaning with no pointer in it, and it returns **the same array** when the drop asks for the
   order the board already has, so `pages.reorder` skips the write rather than landing an undo
@@ -618,7 +642,58 @@ Four things about it:
   mark the document, listen on the window, tear down however it ended. Pointer events, never HTML
   drag-and-drop, for the reason the library's drag already gives.
 - **Shift and an arrow reorder from the keyboard**, and a plain arrow roves the tablist. That is
-  the WAI pattern, and the only way this is reachable without a pointer.
+  the WAI pattern, and the only way this is reachable without a pointer. F2 renames;
+  Shift+F10 opens the menu. Under 720px each word and *Add page* is 44px.
+
+## The window row and the page header
+
+Two rows above every page, **40px each** (`ui.row.bar`), at any number of tabs (#667, decisions 3.0,
+3.2 and 5.0 of the design refresh, `docs/design-refresh/DECISIONS.md`). Before, a page had one, two
+or three rows above it depending on the page, and one more from the second tab.
+
+- **The window row** (`src/ui/tabs/WindowRow.tsx`, drawn once by `App` above the tab frames) holds
+  only the window's things: Back and Forward (*Back and forward*, `getting-around.md`), the tabs,
+  then at its end *Details* and *Assistant*, which never move. While the sidebar is away it is the
+  window's top-left corner and keeps the toggle's slot (`data-dag-windowrow-edge`); on macOS it is
+  the title bar, dragged by its empty room (`desktop.md`).
+- **Details opens the panel the page in front has today** (`src/ui/details.ts`): on a board, the
+  panel on the one item selected (refused, with the reason as its tooltip, when nothing or several
+  are); on a task, its properties beside the text (it wears `data-dag-taskpanel-toggle`, the bar
+  button it replaced); elsewhere it is drawn refused. A page says what its panel is with
+  `useDetailsPanel` while it is the tab in front; a note kept mounted behind it says nothing. One side
+  panel holding Details or the Assistant is #669. *Assistant* is the sparkle that was in the top bar,
+  not drawn while the Assistant is off.
+- **The page header** is `Toolbar` (`src/ui/Toolbar.tsx`; the class stays `dag-toolbar`, which
+  `pages.spec.ts` measures): where you are, the page's views (`views`), the page's own controls
+  (`children`), Display, the main action (`action`, with its verb) and More. Every page draws it, and
+  **no page has anything else above it** (#668). Tasks, the Calendar, the Graph, Quizzes and the
+  Trash, whose controls live in their own state, are handed a `PageHeader` (`usePageHeader` in
+  `App.tsx`) and call it with their parts; while a page's chunk is still coming, `part` in
+  `src/ui/chunks.tsx` draws the bare header in its place, so the row is there from the first frame. A
+  project's properties stay a line under its title (decision 4.2): they are a file's, not a page's
+  controls.
+- **Display is the one name for view options** (decisions 3.0 and 4.0). `DisplayPopover` and Tasks'
+  `FilterPopover` are `HeaderPopover` (`src/ui/HeaderPopover.tsx`): a quiet button with its word and
+  a number for the options held back, over a non-modal dialog that holds any control. It shuts on
+  Escape (once a control inside has not taken the key) and on a press outside, but not on a press in
+  a menu opened from inside it. `folded` is where the header's other view controls land at its second
+  fold step. Tasks' Display is its `TasksMenu`. Under 720px a popover keeps its mark and number and
+  drops its word.
+- **A header never wraps; it folds.** `foldHeader` (`src/ui/headerFold.ts`, tested in
+  `test/header-fold.test.ts`) takes the widths of the header's parts and returns how many of three
+  steps it needs, in order: the main action shortens to its verb, the other view controls move into
+  Display, the folders drop. The header measures each part where it is drawn, once per change of
+  size (a `ResizeObserver`), remembers a folded part's width from when it was last drawn whole, and
+  asks again; it never redraws itself to see whether a step worked. A new path or action clears what
+  it remembers and draws whole once before paint. It says how far it folded as `data-dag-fold`.
+  Under 720px every step is taken, the views take a row of their own, and Export folds into the `⋯`.
+
+Names claimed, grepped first: `dag-windowrow*`, `data-dag-windowrow*`, `data-dag-details-toggle`,
+`data-dag-doctabs-fold*`, `data-dag-doctabs-alone`, `data-dag-pageheader`, `data-dag-fold`,
+`data-dag-part`, `data-dag-action-verb`, `dag-toolbar__views`, `dag-toolbar__others`, `dag-toolbar__own`,
+`dag-toolbar__display`, `dag-toolbar__action` and `dag-toolbar__more`, and for #668 `dag-headerpop*`,
+`data-dag-display`, `data-dag-tasks-filters*`, `data-dag-graph-display` and `data-dag-calendar-make`;
+the diagram owns none of them.
 
 ## The document tabs
 
@@ -629,7 +704,7 @@ not a tab**: it stays the dialog it was, over whichever tab is in front. Which p
 label and its mark are each a `switch` ending in `assertNever` (`kindOf`, `tabLabel`, `identity` in
 `model.ts`).
 
-**Not the page tabs.** A board's pages are `PageBar` along the bottom and own `dag-tab*` and
+**Not the page foot.** A board's pages are `PageFoot` along the bottom and own `dag-pagefoot*` and
 `data-dag-page*`. These are `dag-doctabs*`, `data-dag-doctab*` and `dag-docs` (the column the strip
 and the page share), grepped first; the diagram owns none of them.
 
@@ -665,11 +740,13 @@ the same event is dispatched; a middle click is an `auxclick`, which each opener
 selection**, so a row there opens a tab by a middle click — or, in the sidebar, its menu's *Open in
 a new tab*; the calendar's item menu says the same and does the same. The strip's `+` opens Home in front.
 
-**It is drawn from two tabs**, for the page strip's reason: one tab says nothing a sidebar row does
-not, and would cost a row on every page (the e2e suite, which starts with the sidebar away, would
-also find every page a row lower). Closing the last tab is not possible; closing the second takes
-the strip away. While the sidebar is away the strip is the window's top-left corner and keeps the
-toggle's slot, as the toolbar does when the strip is not there.
+**It is drawn from one tab**, in the window row (*The window row and the page header* above). It
+used to wait for a second tab, so the whole page moved down a row the moment one opened; the window
+row is there on every page anyway, so nothing moves now. Closing the last tab is not possible, so
+the one tab has no `×` (`data-dag-doctabs-alone`). **Under 720px the strip folds** into the title of
+the tab in front and a count, *Launch plan 3 open* (`data-dag-doctabs-fold`): a press lists the tabs
+in a menu, the one in front ticked, with *New tab* under them (`data-dag-doctabs-fold-item`). The
+strip keeps the tab in front in view as the window row narrows, not only when it changes.
 
 ### The tabs' keys, their order and their menu
 

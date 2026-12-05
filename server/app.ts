@@ -31,6 +31,7 @@ import { cloudOn } from "./features";
 import { failure } from "./http";
 import { scoped } from "./scope";
 import { chatGuard, chatRoutes } from "./routes/chat";
+import { calendarRoutes } from "./routes/calendars";
 import { docRoutes } from "./routes/docs";
 import { eventRoutes } from "./routes/events";
 import { feedbackRoutes } from "./routes/feedback";
@@ -39,10 +40,14 @@ import { folderRoutes } from "./routes/folders";
 import { metaRoutes } from "./routes/meta";
 import { syncRoutes } from "./routes/sync";
 import { telemetryRoutes } from "./routes/telemetry";
+import { projectRoutes } from "./routes/projects";
 import { tagRoutes } from "./routes/tags";
+import { relationRoutes } from "./routes/relations";
 import { templateRoutes } from "./routes/templates";
 import { vaultRoutes } from "./routes/vaults";
 import { trashRoutes } from "./routes/trash";
+import { weekRoutes } from "./routes/week";
+import { calendarRangeRoutes } from "./routes/calendar";
 
 export interface ServerOptions {
   session: Session;
@@ -332,10 +337,15 @@ export function routes(opts: ServerOptions, passed: WeakSet<Request>): Hono {
   fileRoutes(app, s);
   metaRoutes(app, s);
   eventRoutes(app, s);
+  weekRoutes(app, s);
+  calendarRangeRoutes(app, s);
   vaultRoutes(app, s);
   trashRoutes(app, s);
   templateRoutes(app, s);
+  projectRoutes(app, s);
+  relationRoutes(app, s);
   tagRoutes(app, s);
+  calendarRoutes(app, s);
   if (cloud) {
     syncRoutes(app, s);
     telemetryRoutes(app, s);

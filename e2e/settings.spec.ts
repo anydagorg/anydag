@@ -292,6 +292,10 @@ test("the arrow keys walk the tabs across every group, and the last tab is where
   await page.keyboard.press("ArrowDown");
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "providers");
   await page.keyboard.press("ArrowDown");
+  /* The other calendars, this machine's too (#738). */
+  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "calendars");
+  await expect(page.locator('[data-dag-settings-pane="calendars"] [data-dag-calendars-address]')).toBeVisible();
+  await page.keyboard.press("ArrowDown");
   /* Out of This computer and into This vault, as though the heading were not there. */
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "vault-general");
   await expect(selected).toBeFocused();

@@ -213,6 +213,124 @@ for (const r of rules)
   if (LIST_ROWS.test(r.selector) && /line-through/.test(r.decls))
     rowNote(`a list row's name is struck through (${r.file}); done is a filled mark and a quiet name`, r.selector);
 
+/* ---- A task's row: three slots that keep their place, and heavy means needs you (#723) ---- */
+
+/*
+ * DESIGN.md's *A task's row*: project, priority and date each sit in a slot of a fixed width, so the
+ * dates line up down a list and an empty slot keeps its room; and in a task's row only what needs the
+ * person — *Overdue*, *Waiting for you* — is heavy. Both are closed enough to hold: each slot's own
+ * rule sets a fixed `width` (a length, not `auto`), and no rule for a part of a task's row sets the strong weight unless its
+ * selector is a needs-you one (`data-needs`, `data-overdue`).
+ */
+const TASK_SLOTS = ["project", "priority", "date"];
+for (const slot of TASK_SLOTS) {
+  const own = rules.filter((r) => r.selector === `.dag-tasks__slot--${slot}`);
+  if (!own.some((r) => /(^|[;\s])width\s*:\s*\d/.test(r.decls)))
+    rowNote("a task row's slot has no width of its own, so the slots do not keep their place", slot);
+}
+const TASK_ROW_PARTS = /\.dag-tasks__(?:row|title|num|sub|slot|pri|waiting|items|page)\b|\.dag-task-due\b/;
+for (const r of rules)
+  if (
+    TASK_ROW_PARTS.test(r.selector) &&
+    /font-weight\s*:\s*var\(--dag-ui-weight-strong\)/.test(r.decls) &&
+    !/\[data-(?:needs|overdue)\]/.test(r.selector)
+  )
+    rowNote(`a part of a task's row is heavy and does not need the person (${r.file})`, r.selector);
+
+/* ---- One reading column (#675, decision 4.0) ---- */
+
+/*
+ * Text pages share one column, 650px wide, the same at every width: DESIGN.md's *Home* and *States*.
+ * The width is written once, as `--chrome-column` in `01-base.css`, so a page cannot drift to its own
+ * 640 or 680 and still look like it follows the rule. Two parts are closed enough to hold: no rule in
+ * the chrome types `650px` but that one, and the pages the rule names read the column.
+ */
+const COLUMN_READERS = [".dag-home__column", ".dag-state"];
+const columnProblems = [];
+for (const r of rules) {
+  if (!/\b650px\b/.test(r.decls)) continue;
+  if (r.selector === ":root" && /--chrome-column\s*:\s*650px/.test(r.decls)) continue;
+  columnProblems.push(`${r.selector} (${r.file}) types the reading column's width; read var(--chrome-column)`);
+}
+if (!rules.some((r) => r.selector === ":root" && /--chrome-column\s*:/.test(r.decls)))
+  columnProblems.push("--chrome-column is not declared in src/styles/chrome/");
+for (const reader of COLUMN_READERS)
+  if (!rules.some((r) => r.selector === reader && /max-width\s*:\s*var\(--chrome-column\)/.test(r.decls)))
+    columnProblems.push(`${reader} does not read the reading column (max-width: var(--chrome-column))`);
+
+/* ---- Every place on the page header, and Display the one name for view options (#668) ---- */
+
+/*
+ * DESIGN.md's *Every place on the page header*: the five pages that had a bar of their own hand their
+ * controls to the one header, and view options are called Display everywhere. Two parts of that are
+ * closed enough to hold: each page is given a `PageHeader` and calls it, and draws no bar of its own;
+ * and no control in `src/` is worded with the names the view options had before.
+ */
+const HEADER_PAGES = [
+  { page: "Tasks", file: "src/ui/Tasks.tsx", bar: "dag-tasks__bar" },
+  { page: "the Calendar", file: "src/ui/Calendar.tsx", bar: "dag-calendar__bar" },
+  { page: "the Graph", file: "src/ui/graph/GraphPage.tsx", bar: "dag-graph__hint" },
+  { page: "Quizzes", file: "src/ui/quiz/Gallery.tsx", bar: "dag-quizzes__bar" },
+  { page: "the Trash", file: "src/ui/Trash.tsx", bar: "dag-trash__bar" },
+];
+/** The words a view option was called before Display, as a control's whole label. */
+const OLD_NAMES = /(?:>\s*|aria-label="|label: ")(Show|Colour|Colour by|Colour and filter)\s*(?:<|")/;
+const headerProblems = [];
+for (const { page, file, bar } of HEADER_PAGES) {
+  const text = fs.readFileSync(at(file), "utf8");
+  if (!/header: PageHeader/.test(text) || !/\{header\(\{/.test(text))
+    headerProblems.push(`${page} (${file}) does not hand its controls to the page header through a PageHeader`);
+  if (text.includes(`className="${bar}"`))
+    headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
+}
+(function walk(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walk(p);
+    else if (e.name.endsWith(".tsx")) {
+      const lines = fs.readFileSync(p, "utf8").split("\n");
+      lines.forEach((line, i) => {
+        const m = OLD_NAMES.exec(line);
+        if (m)
+          headerProblems.push(
+            `${path.relative(root, p)}:${i + 1} names a view option "${m[1]}"; view options are Display on every page`,
+          );
+      });
+    }
+  }
+})(at("src"));
+
+/* ---- Find and run is one field, in three groups (#676) ---- */
+
+/*
+ * DESIGN.md's *Find and run*: three groups under label-voice labels, in a fixed order, then the last
+ * row that opens Search; and every row a `ListRow`, so the field draws no row of its own. Read off the
+ * component's source, which is where the order is written.
+ */
+const findProblems = [];
+{
+  const file = at("src", "ui", "FindRun.tsx");
+  const src = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (!src) findProblems.push("src/ui/FindRun.tsx is missing");
+  else {
+    const labels = ['"Files and places"', '"Commands"', '"In the text"'];
+    const where = labels.map((l) => src.search(new RegExp(`section\\("[a-z]+", ${l}`)));
+    if (where.some((i) => i < 0))
+      findProblems.push(`a group's label is not drawn by section(): ${labels.filter((_, i) => where[i] < 0).join(", ")}`);
+    else if (!where.every((i, k) => k === 0 || where[k - 1] < i))
+      findProblems.push("the groups are not in the order Files and places, Commands, In the text");
+    const last = src.indexOf('"data-dag-find-search"');
+    if (last < 0 || last < Math.max(...where))
+      findProblems.push("the last row (data-dag-find-search) is not drawn after the three groups");
+    if (!/className="dag-find__label dag-voice-label"/.test(src))
+      findProblems.push("a group's label is not in the label voice (dag-voice-label)");
+    if (!/<ListRow\b/.test(src)) findProblems.push("the field's rows are not ListRow");
+    for (const other of ["dag-board", "dag-hit", "dag-board-row"])
+      if (new RegExp(`className=["{][^>]*\\b${other}\\b(?![-_])`).test(src))
+        findProblems.push(`the field draws a row of its own: ${other}`);
+  }
+}
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
@@ -220,12 +338,32 @@ if (problems.length) {
   console.error("scripts/check-design.mjs if DESIGN.md is proposing it.");
   process.exit(1);
 }
+if (findProblems.length) {
+  console.error(`find and run is not drawn as DESIGN.md says (*Find and run*):\n`);
+  for (const p of findProblems) console.error(`  ${p}`);
+  process.exit(1);
+}
 if (rowProblems.length) {
-  console.error(`${rowProblems.length} list row state(s) told by hue, or struck through:\n`);
+  console.error(`${rowProblems.length} list row problem(s): a state told by hue, a name struck through, a slot or a weight:\n`);
   for (const p of rowProblems) console.error(`  ${p}`);
-  console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*).");
+  console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*), and a");
+  console.error("task's row keeps three fixed slots with only what needs the person heavy (*A task's row*).");
+  process.exit(1);
+}
+if (columnProblems.length) {
+  console.error(`${columnProblems.length} reading column problem(s):\n`);
+  for (const p of columnProblems) console.error(`  ${p}`);
+  console.error("\nText pages share one column, written once as --chrome-column (DESIGN.md, *Home*).");
+  process.exit(1);
+}
+if (headerProblems.length) {
+  console.error(`${headerProblems.length} page(s) not on the one page header, or a view option not called Display:\n`);
+  for (const p of headerProblems) console.error(`  ${p}`);
+  console.error(
+    "\nEvery page hands its controls to the page header, and its view options are Display (DESIGN.md, *Every place on the page header*).",
+  );
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you`,
 );

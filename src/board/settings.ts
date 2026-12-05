@@ -6,7 +6,7 @@ import type { MetaOp } from "./patch";
  *
  * **Browser-free**, like everything beside it: the panel's controls and a test read the same rules.
  * Two groups live here because both are things the file said only in text until a control was made
- * for them — the board's frontmatter (`flow:`, beside the `pages:` the page tabs
+ * for them — the board's frontmatter (`flow:`, beside the `pages:` the page foot
  * write) and the one fence attribute whose only way in was typing it (`aspect=`).
  */
 

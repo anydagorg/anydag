@@ -1,19 +1,18 @@
-import { ArrowLeft, ArrowRight, Link as LinkMark, Lock, Pencil, Tags } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Link as LinkMark, Lock, Pencil, Tags } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { FileKind } from "@/board/useBoard";
-import { AssistantToggle } from "@/assistant/Toggle";
 import { chordFor } from "@/edit/bindings";
 import { appLink } from "@/refs/link";
 import { LOCK_KEYS, toggleLock, useLocked } from "@/settings/lock";
-import { useHistoryControls, historyChords } from "@/ui/history";
 
 import { copyText } from "./clipboard";
-import { IconButton } from "./controls";
+import { useCommands, type RunCommand } from "./commands";
+import { foldHeader, type Fold, type HeaderParts } from "./headerFold";
 import { LockButton } from "./Lock";
-import { Lockup } from "./Logo";
 import { PageMore, type MoreItem } from "./PageMore";
 import { useSidebar } from "./Shell";
+import { useTabActive } from "./tabs/keep";
 import { ancestors, leaf } from "./tree";
 
 /* A file just made from the sidebar, whose title comes next — asked where it is drawn, here, once its
@@ -37,18 +36,49 @@ function takeNaming(name: string): string | null {
   return title;
 }
 
+/** The action a header draws as its one filled button: its whole label, or `verb` alone once it is short of room. */
+interface HeaderAction {
+  label: string;
+  verb: string;
+  render(words: string): ReactNode;
+}
+
 /**
- * The bar across the top of every page: where the file is, what it is called, and what can be done to
- * it.
+ * What a page hands its header: everything but where it is, which the app says (#668). A page whose
+ * controls live in its own state (Tasks, the Calendar, the Graph, Quizzes, the Trash) is given a
+ * `PageHeader` and calls it with its parts, so the header is drawn once, above the page, and never
+ * as a second bar inside it.
+ */
+export interface PageHeaderParts {
+  /** The page's rows for the `⋯`, above the bar's own. */
+  more?: MoreItem[];
+  /** The page's views, right after where it is: the switch that says which of its things it shows (the Tasks page's tabs). */
+  views?: ReactNode;
+  /** The page's other view controls, which move into Display when the header runs out of room. A page with them passes `display`. */
+  others?: ReactNode;
+  /** Display, given what has moved into it (`null` while there is room for it beside it). */
+  display?: (folded: ReactNode | null) => ReactNode;
+  /** The page's main action, the one filled button: drawn with its whole label, or with `verb` alone once the header is short of room. */
+  action?: HeaderAction;
+  /** The page's own controls at the end, before Display and the main action: the backlinks, Export, a field. */
+  children?: ReactNode;
+}
+
+/** A page's header, as the app draws it for that page: `null` in a snapshot, which has none. */
+export type PageHeader = (parts: PageHeaderParts) => ReactNode;
+
+/**
+ * The page header: the second of the two rows above every page, under the window row (#667,
+ * decisions 3.2 and 5.0). It holds only the page's things, always in one order: where you are (the
+ * file's folders and its title), the page's views, then the page's own controls, Display, the main
+ * action and More. History, the tabs and the side-panel buttons are the window's, in `WindowRow`.
  *
- * Everything that makes something moved to `Dock` and `ZoomBar`, and the toggle to `Shell`;
- * what is left is the place the toggle sits, the lockup while the sidebar is away, the
- * folders above the file, its title, and on the right the page's own controls. **That right end was
- * where the phone audit started.** A note had *1 backlink*, *Make it a task*, *Make it an event*,
- * *Export* and *Copy link* as five labelled buttons, and at 929px the title they shared the bar with came out as three
- * letters. Now the right end is the controls that say something at a glance — how many things link
- * here, the page's main action, and Export, which deserves to be seen — and a `⋯` holding
- * the rest. Under 720px the bar folds: no folders, no lockup, Export into the `⋯`.
+ * **It never wraps.** It is 40px (`ui.row.bar`) and one line; when the line does not fit it gives
+ * things up in a fixed order — the main action shortens to its verb, the other view controls move
+ * into Display, the folders drop from the path — and then the title runs out in an ellipsis. The
+ * order is `foldHeader` (`headerFold.ts`), arithmetic over widths measured once per part; the
+ * header carries how far it folded as `data-dag-fold`. Under 720px every step is taken, the views
+ * take a row of their own, and the rest folds into the `⋯` (Export, as before).
  *
  * **The title is also where a board, a quiz or a table is named**. A press on it opens the
  * search — a reader looking for "what else is there" looks at the name — and
@@ -57,7 +87,10 @@ function takeNaming(name: string): string | null {
  * on a narrow window to ask it, and a new note asked it twice.
  *
  * The class name stays `dag-toolbar` deliberately: `pages.spec.ts` measures this element to know
- * where the board starts.
+ * where the board starts, and every page's own controls are styled inside it. The component keeps
+ * its name too; every page draws it. The pages that had a bar of their own under it (Tasks, the
+ * calendar, the Graph, Quizzes, the Trash) gave theirs up in #668: they hand their controls to this
+ * one through `PageHeader`.
  */
 export function Toolbar({
   boardName,
@@ -65,7 +98,10 @@ export function Toolbar({
   kind,
   onBoards,
   more = [],
-  lead,
+  views,
+  others,
+  display,
+  action,
   children,
 }: {
   /** What is open. `null` before anything has been, which is where `Welcome` takes over. */
@@ -74,18 +110,9 @@ export function Toolbar({
   /** What kind of file is open, when one is: what makes its title renameable here. */
   kind?: FileKind;
   onBoards(): void;
-  /** The page's rows for the `⋯`, above the bar's own. */
-  more?: MoreItem[];
-  /** What sits right after the title — the Tasks page's tabs, which say which of its tasks it shows. */
-  lead?: ReactNode;
-  /** What sits at the far end of the bar — the backlinks, the page's main action, Export. */
-  children?: ReactNode;
-}) {
+} & PageHeaderParts) {
   const chord = chordFor("boards");
   const sidebar = useSidebar();
-  const history = useHistoryControls();
-  const chords = historyChords();
-  const away = !sidebar?.docked;
   const crumbs = boardName ? ancestors(boardName) : [];
   /* With nothing open there is no title to show: the welcome card says what to do, and a title
      reading "Open a board" was a button pretending to be a name. */
@@ -165,77 +192,15 @@ export function Toolbar({
       split: rows.length > 0,
     });
 
+  /* The rows are this page's commands too: find and run lists them while this page is in front. */
+  usePageCommands(rows, locked);
+  const { bar, fold } = useFold(foldKeys({ crumbs, action, others, views, shown, renaming }));
+  const folders = sidebar && crumbs.length && !fold.noFolders ? crumbs : [];
+
   return (
-    /* `data-dag-toolbar-edge`: the bar is at the window's left edge, which is where the macOS desktop
-       app's traffic lights are (`--window-inset` in `chrome.css`). */
-    <header className="dag-toolbar" data-dag-toolbar="" data-dag-toolbar-edge={away ? "" : undefined}>
-      {/* Where `Shell`'s toggle is drawn while the column is away. */}
-      {sidebar && away ? <span className="dag-sidebar-toggle-slot" aria-hidden="true" /> : null}
-      {/* The mark *and the name*, while the sidebar that otherwise carries them is away — and it
-          is the way home here too, as it is in the column's head: one press to the welcome card.
-          `?snapshot=1` drops this whole header, which is what keeps the reference baselines
-          independent of it. */}
-      {/* The logo, the folders and the title below are words that take you somewhere — the wordmark,
-          a path, a name — drawn as text in the bar, not as `Button`s with a box round them. */}
-      {away ? (
-        <button
-          type="button"
-          className="dag-toolbar__logo"
-          data-dag-toolbar-home=""
-          aria-label="AnyDag home"
-          title="Home"
-          onClick={() => sidebar?.home()}
-        >
-          <Lockup size={20} />
-        </button>
-      ) : null}
-
-      {/* The documents this window visited. Disabled at either end, so the two arrows say
-          where in the history the page is without a menu or a count. */}
-      <div className="dag-toolbar__history" role="group" aria-label="History">
-        <IconButton
-          data-dag-history-back=""
-          aria-label="Back"
-          tip="Back: the document you were on before"
-          shortcut={chords.back}
-          disabled={!history.canBack}
-          onClick={history.back}
-        >
-          <ArrowLeft size={16} strokeWidth={2} aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          data-dag-history-forward=""
-          aria-label="Forward"
-          tip="Forward: the document you went back from"
-          shortcut={chords.forward}
-          disabled={!history.canForward}
-          onClick={history.forward}
-        >
-          <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
-        </IconButton>
-      </div>
-
+    <header className="dag-toolbar" data-dag-toolbar="" data-dag-pageheader="" data-dag-fold={fold.level} ref={bar}>
       <div className="dag-toolbar__where">
-        {sidebar && crumbs.length ? (
-          <nav className="dag-toolbar__crumbs" aria-label="Folders">
-            {crumbs.map((folder) => (
-              <span key={folder} className="dag-toolbar__crumb-wrap">
-                <button
-                  type="button"
-                  className="dag-toolbar__crumb"
-                  data-dag-crumb={folder}
-                  title={`Show ${folder} in the sidebar`}
-                  onClick={() => sidebar.reveal(folder)}
-                >
-                  {leaf(folder)}
-                </button>
-                <span className="dag-toolbar__sep" aria-hidden="true">
-                  /
-                </span>
-              </span>
-            ))}
-          </nav>
-        ) : null}
+        {folders.length ? <Crumbs folders={folders} onReveal={(folder) => sidebar?.reveal(folder)} /> : null}
 
         {renaming !== null && boardName && kind && sidebar ? (
           <TitleBox
@@ -254,7 +219,7 @@ export function Toolbar({
             data-dag-open-boards=""
             /* The name *and* what pressing it does, because the two are not the same sentence and a
                screen reader gets only this one. */
-            aria-label={boardName ? `${shown}: search everything` : "Search everything"}
+            aria-label={`${shown}: search everything`}
             title={
               renameable && !locked
                 ? `Search (${chord ?? "Space O"}). Double-click to rename`
@@ -268,10 +233,17 @@ export function Toolbar({
             <span className="dag-toolbar__title">{shown}</span>
           </button>
         ) : null}
-        {lead}
       </div>
 
-      <div className="dag-toolbar__end">
+      <HeaderViews views={views} others={fold.intoDisplay ? null : others} />
+
+      <HeaderEnd
+        fold={fold}
+        others={others}
+        display={display}
+        action={action}
+        more={sidebar && (boardName || title) ? rows : null}
+      >
         {copied ? (
           <span className="dag-toolbar__copied" role="status" data-dag-toolbar-copied={copied}>
             {copied === "yes" ? "Link copied" : "Could not copy"}
@@ -281,14 +253,244 @@ export function Toolbar({
         {/* The lock, on every page that has a bar: a reader that is not the canvas — the
             Tasks page, the calendar, a quiz — still writes files, and the lock is about all of them. */}
         {sidebar && locked ? <LockButton /> : null}
-        {sidebar ? <AssistantToggle /> : null}
-        {/* With nothing open there is no page to have a menu: the `⋯` held Lock and nothing else,
-            over a card whose whole job is to say what can be done. Listing pages pass a title and
-            keep theirs; a file passes its name. */}
-        {sidebar && (boardName || title) ? <PageMore items={rows} /> : null}
-      </div>
+      </HeaderEnd>
     </header>
   );
+}
+
+/** The page's views, after where it is, and its other view controls while there is room for them beside them. */
+function HeaderViews({ views, others }: { views?: ReactNode; others?: ReactNode }) {
+  return (
+    <>
+      {views ? (
+        <div className="dag-toolbar__views" data-dag-part="views">
+          {views}
+        </div>
+      ) : null}
+      {others ? (
+        <div className="dag-toolbar__others" data-dag-part="others">
+          {others}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * What `useFold` watches: `content` makes the widths it remembers of folded parts stale (another
+ * path, another action), `drawn` only changes a part that is always drawn (the title).
+ */
+function foldKeys(p: {
+  crumbs: string[];
+  action?: { label: string; verb: string };
+  others?: ReactNode;
+  views?: ReactNode;
+  shown: string | null;
+  renaming: string | null;
+}): { content: string; drawn: string } {
+  return {
+    content: [p.crumbs.join("/"), p.action?.label, p.action?.verb, p.others ? "others" : ""].join("\n"),
+    drawn: [p.shown, p.renaming, p.views ? "views" : ""].join("\n"),
+  };
+}
+
+/** The folders above the open file, each a press that shows it in the sidebar. */
+function Crumbs({ folders, onReveal }: { folders: string[]; onReveal(folder: string): void }) {
+  return (
+    <nav className="dag-toolbar__crumbs" aria-label="Folders" data-dag-part="folders">
+      {folders.map((folder) => (
+        <span key={folder} className="dag-toolbar__crumb-wrap">
+          <button
+            type="button"
+            className="dag-toolbar__crumb"
+            data-dag-crumb={folder}
+            title={`Show ${folder} in the sidebar`}
+            onClick={() => onReveal(folder)}
+          >
+            {leaf(folder)}
+          </button>
+          <span className="dag-toolbar__sep" aria-hidden="true">
+            /
+          </span>
+        </span>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * The header's end, in its order: the page's own controls (`children`), Display, the main action,
+ * More. Each is a box of its own, because the fold measures each whole.
+ */
+function HeaderEnd({
+  fold,
+  others,
+  display,
+  action,
+  more,
+  children,
+}: {
+  fold: Fold;
+  others?: ReactNode;
+  display?: (folded: ReactNode | null) => ReactNode;
+  action?: HeaderAction;
+  /** The `⋯`'s rows; `null` with nothing open, where there is no page to have a menu. */
+  more: MoreItem[] | null;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="dag-toolbar__end">
+      <div className="dag-toolbar__own" data-dag-part="end">
+        {children}
+      </div>
+      {display ? (
+        <div className="dag-toolbar__display" data-dag-part="display">
+          {display(fold.intoDisplay ? others : null)}
+        </div>
+      ) : null}
+      {action ? (
+        <div className="dag-toolbar__action" data-dag-part="action" data-dag-action-verb={fold.verb ? "" : undefined}>
+          {action.render(fold.verb ? action.verb : action.label)}
+        </div>
+      ) : null}
+      {/* With nothing open there is no page to have a menu: the `⋯` held Lock and nothing else,
+          over a card whose whole job is to say what can be done. Listing pages pass a title and
+          keep theirs; a file passes its name. */}
+      {more ? (
+        <div className="dag-toolbar__more" data-dag-part="more">
+          <PageMore items={more} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Under this a header takes every step: the window's phone width, the one breakpoint the chrome has. */
+const NARROW = "(max-width: 719px)";
+
+const NONE: Fold = { level: 0, verb: false, intoDisplay: false, noFolders: false };
+
+/**
+ * How far the header has folded, and the ref that measures it.
+ *
+ * Each part is measured where it is drawn, once per change of size (a `ResizeObserver` on the header
+ * and on the parts that are always drawn), and a part that is folded keeps the width it had when it
+ * was last drawn whole: the header asks `foldHeader` with numbers, and never draws itself again to
+ * see whether a step worked. `content` is what makes those remembered widths stale — another path,
+ * another action — and drawing it again unfolded measures them afresh before anything is painted.
+ */
+function useFold({ content, drawn }: { content: string; drawn: string }): { bar: (el: HTMLElement | null) => void; fold: Fold } {
+  const [fold, setFold] = useState<Fold>(NONE);
+  const el = useRef<HTMLElement | null>(null);
+  /* The width of each part as last drawn whole, and the action's verb as last drawn short. */
+  const kept = useRef<Kept>({});
+  const foldRef = useRef(fold);
+  foldRef.current = fold;
+
+  const measure = useCallback(() => {
+    const bar = el.current;
+    if (!bar) return;
+    const next = foldHeader(readParts(bar, kept.current, foldRef.current), matchMedia(NARROW).matches);
+    const was = foldRef.current;
+    if (
+      next.level !== was.level ||
+      next.verb !== was.verb ||
+      next.intoDisplay !== was.intoDisplay ||
+      next.noFolders !== was.noFolders
+    )
+      setFold(next);
+  }, []);
+
+  /* Another path or action: unfold, so the next measure sees each part whole. */
+  const last = useRef(content);
+  if (last.current !== content) {
+    last.current = content;
+    kept.current = {};
+    if (fold !== NONE) setFold(NONE);
+  }
+  /* `drawn` is what changes a part's width without making a remembered one stale: the title. */
+  useLayoutEffect(measure, [measure, content, drawn, fold]);
+
+  const watch = useRef<ResizeObserver | null>(null);
+  const bar = useCallback(
+    (node: HTMLElement | null) => {
+      watch.current?.disconnect();
+      watch.current = null;
+      el.current = node;
+      if (!node || typeof ResizeObserver === "undefined") return;
+      const ro = new ResizeObserver(() => measure());
+      ro.observe(node);
+      /* The end's controls change width on their own: a count of backlinks arrives, *Link copied* shows. */
+      for (const part of node.querySelectorAll(".dag-toolbar__end")) ro.observe(part);
+      watch.current = ro;
+    },
+    [measure],
+  );
+  return { bar, fold };
+}
+
+/** What `useFold` remembers of the parts it has folded: each one's width as last drawn whole, and the action's as last drawn short. */
+type Kept = Partial<Record<"folders" | "others" | "action" | "actionVerb", number>>;
+
+/** The header's parts, as drawn now and as remembered, for `foldHeader`. One read of each part. */
+function readParts(bar: HTMLElement, kept: Kept, now: Fold): HeaderParts {
+  const width = (part: string) => {
+    const node = bar.querySelector<HTMLElement>(`[data-dag-part="${part}"]`);
+    return node ? node.getBoundingClientRect().width : null;
+  };
+  if (!now.noFolders) kept.folders = width("folders") ?? 0;
+  if (!now.intoDisplay) kept.others = width("others") ?? 0;
+  const drawn = width("action");
+  if (drawn !== null) kept[now.verb ? "actionVerb" : "action"] = drawn;
+  const action = drawn === null ? 0 : (kept.action ?? 0);
+  const style = getComputedStyle(bar);
+  const gap = parseFloat(style.columnGap) || 0;
+  const display = width("display") ?? 0;
+  return {
+    width: bar.clientWidth,
+    padding: parseFloat(style.paddingLeft) + parseFloat(style.paddingRight),
+    gap,
+    folders: kept.folders ?? 0,
+    title: titleWidth(bar),
+    views: width("views") ?? 0,
+    others: kept.others ?? 0,
+    display,
+    displayFolded: display,
+    action,
+    /* Not yet drawn short: as much shorter as its words are, which the first fold then measures. */
+    actionVerb: action ? (kept.actionVerb ?? action * 0.6) : 0,
+    end: [width("end"), width("more")].reduce<number>((a, w) => (w ? a + w + (a ? gap : 0) : a), 0),
+  };
+}
+
+/** The title's whole width: the button as drawn, plus whatever of the title its ellipsis is hiding. */
+function titleWidth(bar: HTMLElement): number {
+  const box = bar.querySelector<HTMLElement>(".dag-toolbar__board, .dag-toolbar__name");
+  if (!box) return 0;
+  const words = box.querySelector<HTMLElement>(".dag-toolbar__title");
+  const hidden = words ? Math.max(0, words.scrollWidth - words.clientWidth) : 0;
+  return box.getBoundingClientRect().width + hidden;
+}
+
+/**
+ * A page's `⋯` rows, published as find and run's commands while the page is in front (#676): the same
+ * callbacks, under the words the row says out of its menu (`phrase`). A greyed row is listed refused,
+ * in words. A row that hangs a card from the `⋯` gets no anchor from the field, and places it itself.
+ */
+function usePageCommands(rows: MoreItem[], locked: boolean): void {
+  const live = useTabActive();
+  const list = useMemo<RunCommand[]>(
+    () =>
+      rows.map((r) => ({
+        id: r.key,
+        label: r.phrase ?? r.label,
+        icon: r.icon,
+        refused: r.disabled ? (locked ? "Read only" : "Not available here") : undefined,
+        run: () => r.onSelect(null),
+      })),
+    [rows, locked],
+  );
+  useCommands(list, 0, live);
 }
 
 /**

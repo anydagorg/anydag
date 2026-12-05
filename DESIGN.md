@@ -78,6 +78,10 @@ Rules that follow from these roles:
   placeholders are `slate`; Settings paints its placeholders and units in `slate` too (`[data-dag-settings] .dag-textfield`), and
   `e2e/settings-contrast.spec.ts` measures every text node in every Settings tab in every theme
   against 4.5:1.
+- **Where a thing comes from is a shape, not a hue** (#738, decision C6.1). An event from another
+  calendar is `paper` with a dashed `outline` border and `slate` words, in every layout of the
+  calendar (`.dag-calendar__item[data-outside]`): it is told from the vault's own events by its edge,
+  and no calendar is given a colour of its own.
 - **A fill in the accent or danger colour carries `card` text.** `dag-button--primary` moved from
   `paper` to `card` with #204, like `dag-purge__go` and the other filled controls.
 - **In the two Neutrals the accent is ink, the ten hues are greys, and status is the only hue**
@@ -268,8 +272,8 @@ preference is the browser's and the app's home's, never a file in the folder.
 
 **One row draws every list of a page's things** (#664, decisions 4.0 and 5.0 of the design refresh):
 `ListRow` in `src/ui/ListRow.tsx`, drawn by `dag-listrow` in `src/styles/chrome/04-file-lists.css`.
-A task (`dag-tasks__row`) and a line in the Trash (`dag-trash__row`) are one today; a file on Home
-and a search result move onto it in their own issues. It has four slots, left to right: a **mark**
+A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`) and a row on Home (`dag-home__row`)
+are one today; a search result moves onto it in its own issue. It has four slots, left to right: a **mark**
 (`dag-listrow__mark`: a status, a kind), the **name** (`dag-listrow__name`, which grows and
 ellipsises), quiet **facts** (`dag-listrow__facts`, the fact voice), and at the **end** a date or a
 state (`dag-listrow__end`). A list's own stylesheet lays its slots out (its padding, its columns) and
@@ -286,16 +290,43 @@ overdue date); none of them depends on it.
 | Current | `current`, which is `data-current` and `aria-current` | A darker fill, `paper200`, and the heavy weight |
 | Selected, as one of several | `selected` (`data-selected`) | A fill, a 1px outline inside the row, and a tick (`data-dag-listrow-tick`) in the row's gutter |
 | Focus | the row's main control, `dag-listrow__main`, has `:focus-visible` | The one ring (`--focus-ring-inset`), on the row, inside it; the row's other controls keep their own |
-| Needs you | `needs` (`data-needs`) | The name heavy, and **said in words** at the end: *Overdue, Tue 1 Dec* (`DueLabel` with `said`) |
+| Needs you | `needs` (`data-needs`) | **Said in words** at the end, and those words heavy: *Overdue, Tue 1 Dec* (`DueLabel` with `said`), *Waiting for you*. The name stays regular |
 | Done | `done` (`data-done`) | The mark filled and the name quiet (`slate`). **No line through it** |
 | Refused | `refused="…"` (`data-refused`) | The mark, name and facts at half strength, and the reason in words (`data-dag-listrow-refused`, *Read only*) at full strength |
 
 - **Heavy in a row means current or needs you**, as *Type* says. Done and refused are quiet, never
-  heavy.
+  heavy. In a list of tasks it is narrower still (#723, T5.0): **only *Overdue* and *Waiting for
+  you* are heavy** — not a title, not a date that has not passed, not a count, not a folded heading.
 - **A list whose rows can be selected leaves a gutter at the start** for the tick, 20px.
 - `npm run check:design` holds two parts of this: every state is drawn in `src/styles/chrome/` by a
   rule that sets more than a `color`, and no rule for a list row (`dag-listrow`, `dag-tasks__row`,
   `dag-trash__row`) sets a `line-through`. A list row's height is the row size (*Space*).
+
+### A task's row
+
+A task is the list row with its slots set out once (#723, decisions T5.0 and T5.1 of the design
+refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
+
+- **The mark, the number, the title**: the state mark (`TaskGlyph`, the control that finishes the
+  task), its number in mono and `slate` at a width of its own (`dag-tasks__num`), then the title, and
+  after it what the other tasks say of it — a parent's count of its sub-tasks (*1 of 2*,
+  `dag-tasks__subtasks`) and *Blocked by #29* (`dag-tasks__blocked`), from #718 — then its check
+  items (`dag-tasks__sub`).
+- **Three slots at the right that keep their place, filled or empty**: project, priority, date
+  (`dag-tasks__slot--project`, `dag-tasks__slot--priority`, `dag-tasks__slot--date`, each a fixed
+  width, `data-dag-task-slot`). Every date starts at the same x down a list, and an empty slot keeps
+  its room. The row's `⋯` has a place of its own after them. Never a run of words, never two lines.
+- **Under 720px of page** (a container query on `.dag-tasks`) a row keeps its mark, number, title and
+  date; the project and priority slots go, and the check items and page mark after the title (the
+  tags stay, folded to their *+n*).
+- Display switching a slot off takes it from **every** row, so the dates still line up.
+- A list of tasks grouped by state reads **what needs the person first**: In review, In progress,
+  Todo (the overdue task first), Inbox, Backlog, then Done and Cancelled **folded to a quiet heading**
+  that says how many it holds (`data-dag-tasks-folded`, regular and `slate`, no band), opened and
+  folded by its twisty from the pointer or the keyboard.
+- `npm run check:design` holds two parts of this: each of the three slots has a fixed width of its
+  own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
+  (`data-needs`, `data-overdue`).
 
 ## Controls
 
@@ -381,13 +412,90 @@ These keep a plain `<button>`, and the code says why at each one:
 - a row of a list or the sidebar (full width, an ellipsis, the column's hover);
 - a menu item (`dag-more__item`, moved by the arrow keys, with its chord at the end);
 - the vault switcher (a picker's trigger);
-- the wordmark, and the folders and title in the top bar (words that go somewhere);
-- the empty board's and the Home card's tiles, which have a key or a kind under each name;
+- the wordmark, and the folders and title in the page header (words that go somewhere), and the
+  window row's folded tabs on a phone (a picker's trigger);
+- the empty board's tiles, which have a key under each name;
 - the selection bar's *Move*, *To vault* and *Trash*, which carry their word (#215);
 - the dock's *Locked* chip.
 
 The buttons inside the diagram belong to the diagram. Local families such as `dag-prompt__btn` and
 `dag-run__button` fold into `Button` one screen at a time.
+
+## The two rows above every page
+
+Every page has exactly two rows above it, **40px each** (`ui.row.bar`, `--dag-ui-row-bar`), at any
+number of tabs (#667, decisions 3.2 and 5.0). The height is not scaled with the Text size: the macOS
+window's traffic lights are centred on it.
+
+- **The window row** (`dag-windowrow`, `src/ui/tabs/WindowRow.tsx`) holds only the window's things,
+  in this order: Back and Forward, the tabs (`dag-doctabs`, drawn from one tab), then at its end the
+  two side-panel buttons, *Details* (`data-dag-details-toggle`) and *Assistant*
+  (`data-dag-assistant-toggle`), which never move. Each is a quiet `sm` `Button` with its words;
+  pressed is a fill and `ink` (`aria-pressed`), never a hue. On macOS it is the title bar: the window
+  drags by it and every control in it is cut out of the drag region.
+- **The page header** (`dag-toolbar`, `data-dag-pageheader`, `src/ui/Toolbar.tsx`) holds only the
+  page's things, always in one order: where you are (the folders and the title), the page's views,
+  then the page's own controls, Display, the main action (the one filled button) and More.
+- **A header never wraps.** It gives things up in a fixed order: the main action shortens to its
+  verb, the page's other view controls move into Display, a file's folders drop from its path, and
+  only then does the title run out in an ellipsis. The order is `foldHeader` in
+  `src/ui/headerFold.ts`, pure arithmetic tested on its own; the header measures each part once and
+  says how far it folded as `data-dag-fold` (0 to 3). **A new header part says which step gives it
+  up**, or it is one of the controls that never fold above 720px.
+- **Under 720px** both rows are 52px and their controls 44px. The tabs fold into the title of the
+  tab in front and a count (`data-dag-doctabs-fold`, a menu of the tabs), the panel buttons keep
+  their marks and drop their words, the page's views take a row of their own, and the rest of the
+  header folds into More.
+
+### Every place on the page header
+
+No page draws a bar of its own under the header (#668, decisions 3.0 and 4.0). Tasks, the Calendar,
+the Graph, Quizzes and the Trash hand their controls to the one header through `PageHeader`
+(`src/ui/Toolbar.tsx`): the page is given a function and calls it with its parts, so its controls
+keep living in its own state and are still drawn in the one row.
+
+- **Display is the one name for view options, on every page.** No page names them *Show*, *Colour*
+  or a bare mark. Display is a quiet `sm` `Button` with its mark and its word (`data-dag-display`,
+  `DisplayPopover` in `src/ui/HeaderPopover.tsx`), and a card under it holds the options of any kind:
+  a switch, a select, a slider. Tasks' Display is its menu (`TasksMenu`), whose rows are all choices;
+  Escape there gives the focus back to Display too.
+- **Options held back are said on the button, as a number** (`dag-headerpop__held`): what the card
+  holds is out of sight, so the button says it is doing something. A number and the `ink` word, never
+  a hue or a dot.
+- **A popover is a non-modal dialog** (`dag-headerpop__card`, `role="dialog"`): opening it puts the
+  focus on its first control, Escape shuts it and gives the focus back to its button once nothing
+  inside has taken the key, and a press outside shuts it. A menu opened from inside the card does not.
+  It hangs from its button, right-aligned; under 720px it hangs from the whole header inside the
+  16px gutters, since a button in the middle of a phone's line would put half of it off the screen.
+- **A field the page filters by is the header's own control** (the Graph's *Find a file*, the
+  Trash's and Quizzes' filters), except on Tasks, where the field, the tag and the fields in use are
+  behind **Filter** (`FilterPopover`, `data-dag-tasks-filters`): decision 3.2's accepted cost.
+- **A page's other actions keep their place in the order**, before Display: the Calendar's range,
+  its two steps and Today; the Trash's *Empty trash*; Quizzes' folder and *Practice the folder*.
+
+`npm run check:design` holds the names: no control in `src/` is worded *Show*, *Colour by* or
+*Colour and filter*, and every page above passes its header a `PageHeader`.
+
+## A document's pages, at the foot
+
+A document's own pages — a board's pages, a table's tabs — are a **32px foot** at the bottom of the
+page (#672, decision 3.3 of the design refresh): `dag-pagefoot`, `src/ui/PageFoot.tsx`. They are
+**plain words, never tabs**: the current page is the heavy one with a 2px rule under it, the others
+are regular and quiet (`slate`), and *Add page* is a word at the end. Nothing around a word — no
+box, no border, no fill — because the window row's tabs are boxes, and a second strip of boxes read
+as the same thing (F4). Weight and the rule carry the mark with the colour taken out; that is the
+test, not the hue.
+
+**A document with one page draws no foot**, and its canvas or grid gains the 32px. Its second page
+is made from the page header's More — *Add a page*, or a table's *Add a tab* — and once there are
+two the foot's own *Add page* does it. **Parts of a document are at the foot; ways of looking at
+one are a switch in the header** (Open, Done, All; Month, Week), never the foot.
+
+**A page is renamed and removed from its own menu** — a right-click, Shift+F10 or the context-menu
+key on its word — so no `×` sits in the foot. Double-click or F2 starts its name in place, and a
+drag or Shift and an arrow reorders the pages, one write and one undo entry. Under 720px the foot is
+45px: 44 for a finger's target plus its rule. The page's problem count stays a badge beside its
+name, the one filled mark in the foot.
 
 ## States
 
@@ -406,6 +514,33 @@ line says what is being read (`LoadingLine` in a page, `PageLoading` for the who
 page and no skeleton row. Work with a length shows a count and a bar (`Progress`, `dag-progress`,
 `dag-progress__bar`, `dag-progress__fill`); a working control says what it is doing in its own words
 and holds its width. `prefers-reduced-motion` stops anything that moves, as it does everywhere.
+
+## Home
+
+**Home is one reading column** (#675, decisions 2.1, 4.1 and 4.4 of the design refresh): `Home` in
+`src/ui/Home.tsx`, what it shows worked out in `src/ui/homeLists.ts`, drawn by `dag-home` in
+`src/styles/chrome/05-empty-and-errors.css`. The column is the one every text page shares,
+`--chrome-column` (650px), centred and the same at 1440, 1024 and 390px; there is no second layout
+for a narrow window and no second column for a wide one.
+
+- **Headed by the date** (`dag-home__date`, the title voice), the day in the vault's time zone, said
+  in the person's locale. The page header says *Home* and nothing more.
+- **Four sections, in this order, each drawn only when it has a row**: Today (what is overdue and
+  due, and today's events), Continue (what this browser opened last, then what was made since),
+  Practise (the quizzes with questions in Mistakes) and Start. A section is a label in the label
+  voice (`dag-home__label`) over `ListRow`s (`dag-home__row`). **An empty section is never drawn**,
+  not even as a heading with a line under it: a vault of boards and nothing else is Continue and
+  Start.
+- **A row's name is its one control and covers the row** (`dag-home__open`, which is also the row's
+  `dag-listrow__main`), so a press anywhere opens it and the keyboard's focus draws the row's ring.
+  An overdue task is the *needs you* state, said in words (*Overdue, Tue 1 Dec*).
+- **Start is buttons**, the chrome's `Button` (`dag-home__starts`), and *From a template* when the
+  vault has templates. **In an empty vault Start grows**: under the state form's heading (*This vault
+  is empty*), every kind of file is a row with one line on what it is for, then the two ways a vault
+  fills without the app writing anything — another folder, and an agent. There are no example files
+  and no checklist, and nothing is written until the person makes something.
+- `npm run check:design` holds the column: no rule in the chrome types `650px` but `--chrome-column`'s
+  own, and `dag-home__column` and `dag-state` read it.
 
 ## Overlays and layers
 
@@ -448,8 +583,8 @@ board's dock. It draws at most three toasts; a fourth waits under them.
 
 ### Dialog
 
-`Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, Search and the logs
-question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
+`Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, find and run, Search
+and the logs question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
 scrim, painted in `--dag-color-scrim`. **A surface that dims the page reads that role**, never
 `color.shadow` or a mix of `ink`. Tab and Shift+Tab stay inside it. Escape and a press on the scrim
 close it, unless the caller is busy. Every key aimed at it stops at its edge. **Everything behind it is `inert`**, except the
@@ -461,6 +596,30 @@ still draws its own head buttons with a bare `dag-icon` (#186).
 Three surfaces predate the frame. The flashcards dialog has its own scrim, painted in
 `color.scrim`. The shortcuts sheet (`dag-shortcuts__scrim`) and the rewrite dialog
 (`data-dag-rewrite-dialog`) each lay a sheet that takes the press outside and dims nothing.
+
+### Find and run
+
+**One field finds and runs** (#676, decision 2.2): `FindRun` in `src/ui/FindRun.tsx`, a `Dialog`
+(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row and `space O` open.
+
+- **Three groups, in this order, each under a label in the label voice** (`dag-voice-label`): *Files
+  and places*, *Commands*, *In the text*. A group with nothing in it is not drawn; a label is never a
+  heading with nothing under it.
+- **Its last row opens Search** (`data-dag-find-search`), with what was typed, below a hairline in
+  `outlineSoft`: the one door to everything the field does not show.
+- **Nothing typed shows the recent files** (*Recent*), never the vault as a tree: the tree is the
+  sidebar's.
+- **Every row is a list row** (`ListRow`, *A list row* above), its name the button
+  (`dag-listrow__main`), so a row's states and **its one ring** are the list row's and nothing in the
+  field draws its own. A command's chord is a keycap at the row's end; a command that cannot run is
+  `refused`, in words.
+- **It sits near the top of the window, not in its middle**: the card grows and shrinks with every
+  key, and the field being typed into must not move.
+- **Every command is one the app already has**, published by where it lives (`src/ui/commands.ts`):
+  a page's `⋯`, a board's leader, the shell. A new command is added there, never to the field.
+
+`npm run check:design` holds the order of the three labels, the last row after them, and that the
+field draws its rows with `ListRow` and no other row class.
 
 ### Popover and menu
 
@@ -509,7 +668,7 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
 - **A field's border also turns `accent`** under the ring (`dag-select`, `dag-textfield`,
   `dag-button`), so the box and the ring say the same thing.
 - **A control added to the shell gets the ring without asking**: one `:where()` rule at no
-  specificity gives every button, link and field in the toolbar, sidebar, page bar, dock, zoom bar
+  specificity gives every button, link and field in the toolbar, sidebar, page foot, dock, zoom bar
   and the dock's tray the ring, so none arrives wearing the browser's own outline. `e2e/focus-ring.spec.ts` tabs
   through the shell and fails on a stop with no ring.
 - **Shell toggles do not take the focus on a press** (`onMouseDown` is `preventDefault`), so the
@@ -548,14 +707,16 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
   promoted thing (`dag-icon--accent`), and `dangerText` in a danger control.
 - **An icon-only control is an `IconButton`**, so it has a name and a tooltip. A control that has to
   be understood at first sight gets words (a `Button` with an icon before them).
-- **A task's state is one mark of seven** (`TaskGlyph`, #716), the same everywhere a task is drawn —
-  a row, a card, an embed, the sidebar, the calendar, a menu: a dashed circle with a dot for Inbox, a
-  dashed one for Backlog, an empty one for Todo, a half-filled one for In progress, one with a dot
-  for In review, a ticked one for Done and a crossed one for Cancelled. The shape says the state and the
-  colour only sorts them: `slate` for the waiting three and Cancelled, `warningText` for the two
-  under way, `successText` for Done. Never a colour alone, and never a word in its place where a row
-  has room only for the mark: the state's name is its tooltip and its label. The mark is the task's
-  checkbox; a finished task's row is struck through.
+- **A task's state is one mark of seven** (`TaskGlyph`, #716, drawn by #723), the same everywhere a
+  task is drawn — a row, a card, an embed, the sidebar, the calendar, a menu — and **told apart by
+  shape alone**: a ring **dotted** for Inbox, **dashed** for Backlog, **open** for Todo, filled
+  **half** for In progress, **three quarters** for In review, **full** for Done, and **struck**
+  through for Cancelled. It is one inline SVG in `currentColor`, not a Lucide glyph, and nothing in
+  it has a hue of its own (`test/task-marks.test.ts`; `e2e/tasks.spec.ts` tells the seven apart in
+  greyscale, in one ink). The colour only sorts them: `slate` for the waiting three and Cancelled,
+  `warningText` for the two under way, `successText` for Done. Never a colour alone, and never a word
+  in its place where a row has room only for the mark: the state's name is its tooltip and its
+  label. The mark is the task's checkbox; a finished task's row is quiet, never struck through.
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 

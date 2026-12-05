@@ -16,12 +16,13 @@ import type { Context, Hono } from "hono";
 
 import { isDay, eventOf, whereOf, withEvent, type EventChange, type NoteEvent } from "../../src/note/event";
 import { logStamp, withLogEntry } from "../../src/note/log";
+import { remindOf, remindProblem, withRemind } from "../../src/note/remind";
 import { repeatOf, untilOf, withSeries, withSkipped, type SeriesChange } from "../../src/note/repeat";
 import { detachedText, endKept, occurrences } from "../../src/note/series";
-import { projectFolders, projectFor, projectOf, withProject } from "../../src/note/project";
+import { joinOf, projectNames, projectOf, withJoin, type JoinChange } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
-import { dueOf, indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
-import { projectLogWords, taskLogWords } from "../../src/note/tasklog";
+import { dueOf, indexedTask, taskChangeFor, taskOf, withTask, type Task, type TaskChange } from "../../src/note/task";
+import { placeOf, projectLogWords, taskLogWords } from "../../src/note/tasklog";
 import { inTemplates } from "../../src/note/template";
 import { resolveWikiRefs, titleOf, type Ref } from "../../src/refs/extract";
 import { type WikiCandidate, type WikiIndex, wikiIndexer } from "../../src/refs/wikilinks";
@@ -38,6 +39,7 @@ import { Conflict, NotFound, Refused, TAGS_FILE, byKind, type Tree } from "../va
 import { trashAnswer, trashDays } from "../trash";
 import { readPrefs } from "./prefs";
 import { relinking } from "../relink";
+import { keepingMembers, projectName, refuseClash } from "../projects";
 import { graphJson, graphOf } from "../graph";
 import { registryOf } from "../tags";
 import { CountRefused, highestIn, keepCounted, mintNumber } from "../tasknumber";
@@ -48,7 +50,6 @@ import {
   EventBody,
   OccurrenceBody,
   PatchBody,
-  ProjectBody,
   PutBody,
   QuizBody,
   RenameBody,
@@ -243,6 +244,7 @@ async function indexAnswer(
       title,
       task: (own && f?.task) || null,
       project: (own && f?.project) || null,
+      joins: (own && f?.joins) || null,
       event: (own && f?.event) || null,
       tags: (own && (f?.tags as string[] | undefined)) || null,
       questions: f?.questions ?? null,
@@ -426,7 +428,7 @@ export async function mint(s: Session): Promise<number> {
 }
 
 /** {@link mint} with the highest number in the vault already read: one synchronous compare-and-set. */
-function mintSync(s: Session, highest: number): number {
+export function mintSync(s: Session, highest: number): number {
   try {
     return mintNumber(s.vault, highest);
   } catch (e) {
@@ -451,23 +453,38 @@ function logged(text: string, words: readonly string[], at: string): string {
 }
 
 /**
- * A task just moved from `from` to `to`: when that put it in another project — a project is the folder
- * its note is in — its log says so (#717). `before` is the listing from before the move, which is
- * where both projects are read: moving a task moves no project. A line that cannot be written
- * (the file kept changing, or went) is not the move's failure, which has happened.
+ * A change to the task note `name`, recomputed over the text that beat it, with the log's lines for
+ * what it changed — the state, the week, the owner (#717, `src/note/tasklog.ts`) — in the same write,
+ * so a line somebody added meanwhile stays above them. `edit` is given the text and the task it holds
+ * (none for a plain note) and gives the text changed. Answers the task as the routes do.
  */
-async function movedLog(s: Session, before: Tree, from: string, to: string): Promise<void> {
-  if (from === to || !before.tasks[from]) return;
-  const folders = projectFolders(before.projects);
-  const named = (note: string | undefined) => (note ? { name: note, title: before.titles[note] ?? leafOf(note) } : undefined);
-  const words = projectLogWords(named(projectFor(from, folders)), named(projectFor(to, folders)));
-  if (!words) return;
-  const at = logStamp(Date.now(), zoneOf(s));
-  try {
-    await recompute(s.vault, to, "note", (t) => (taskOf(t) ? logged(t, [words], at) : t), "the log");
-  } catch {
-    /* The move stands without its line. */
-  }
+export async function taskWrite(
+  s: Session,
+  name: string,
+  edit: (text: string, was: Task | undefined) => string,
+): Promise<{ name: string; task: ReturnType<typeof indexedTask> | null }> {
+  const stamp = logStamp(Date.now(), zoneOf(s));
+  const text = await recompute(
+    s.vault,
+    name,
+    "note",
+    (t) => {
+      const was = taskOf(t);
+      const next = edit(t, was);
+      return logged(next, taskLogWords(was, taskOf(next)), stamp);
+    },
+    "the task",
+  );
+  return { name, task: indexedTask(text, Date.now()) ?? null };
+}
+
+/**
+ * The line a change of project gives a task's log (#717), from the text before to the text after,
+ * with the projects read in `tree`: `Moved to Launch`, `Moved out of Launch` (`placeOf`, #719).
+ */
+function projectMove(tree: Tree): (from: string, to: string) => string | undefined {
+  const names = projectNames(tree.projects, tree.titles);
+  return (from, to) => projectLogWords(placeOf(joinOf(from), names, tree.titles), placeOf(joinOf(to), names, tree.titles));
 }
 
 /** A note just copied: a task in it is given a number of its own, in place of the one it was copied with. */
@@ -562,6 +579,7 @@ function listOf(t: Tree, templates: string | null, taskFolder: string): Promise<
     titles: t.titles,
     tasks: t.tasks,
     projects: t.projects,
+    joins: t.joins,
     events: t.events,
     tags: t.tags,
     templates,
@@ -575,6 +593,19 @@ function listOf(t: Tree, templates: string | null, taskFolder: string): Promise<
   });
   listJson.set(t, { templates, taskFolder, json });
   return json;
+}
+
+/**
+ * The `remind` a body asks for: `undefined` when it names none, `null` to take the line out, else the
+ * value as it is written (`remindOf`). One that does not read is a 400 that says why (#737).
+ */
+function remindAsked(body: { remind?: unknown }): string | null | undefined {
+  if (!("remind" in body) || body.remind === undefined) return undefined;
+  const raw = body.remind;
+  if (raw === null || (typeof raw === "string" && raw.trim() === "")) return null;
+  const problem = remindProblem(raw);
+  if (problem) throw err(400, problem);
+  return remindOf(raw)!;
 }
 
 export function docRoutes(app: Hono, s: Session): void {
@@ -699,6 +730,8 @@ export function docRoutes(app: Hono, s: Session): void {
     )
       text = withTask(text, { number: await mint(s) });
     const asked = titled(str(body.name) || kind, text);
+    /* Two projects cannot have one name (#719): a project is called its title, else its file's name. */
+    if (kind === "note" && projectOf(asked.text)) refuseClash(await s.vault.tree(), titleOf(asked.text) ?? leafOf(asked.name));
     let settled: string;
     try {
       settled = await s.vault.create(asked.name, kind, asked.text, typeof body.id === "string" ? { id: body.id } : {});
@@ -724,11 +757,17 @@ export function docRoutes(app: Hono, s: Session): void {
         if (kind === "note") await renumbered(s, settled);
         return c.json({ name: settled, id: await s.vault.peekId(settled, kind) });
       }
-      const before = kind === "note" ? await s.vault.tree() : null;
-      // A rename keeps the vault's `[[wikilinks]]` to it naming it (`server/relink.ts`).
-      const { result: settled, relinked } = await relinking(s, () => s.vault.rename(name, kind, to));
-      if (before) await movedLog(s, before, name, settled);
-      return c.json({ name: settled, id: await s.vault.peekId(settled, kind), relinked });
+      /* A project called by its file's name is renamed by renaming the file (#719). */
+      const tree = await s.vault.tree();
+      if (kind === "note" && tree.projects[name] && titleOf((await mustRead(s.vault, name, kind)).text) === undefined)
+        refuseClash(tree, leafOf(to), name);
+      // A rename keeps the vault's `[[wikilinks]]` to it naming it (`server/relink.ts`), and a project's
+      // members naming it (`server/projects.ts`).
+      const { result, rejoined } = await keepingMembers(s, name, async () => {
+        const got = await relinking(s, () => s.vault.rename(name, kind, to));
+        return { name: got.result, relinked: got.relinked };
+      });
+      return c.json({ name: result.name, id: await s.vault.peekId(result.name, kind), relinked: result.relinked, rejoined });
     } catch (e) {
       if (e instanceof Refused) throw err(400, e.message);
       throw e;
@@ -759,10 +798,16 @@ export function docRoutes(app: Hono, s: Session): void {
     const follow = body.follow === true;
     // A new title is a new name to every `[[wikilink]]` that names it by title, and with `follow` a
     // new file name too: either way the links that named it are kept naming it (`server/relink.ts`).
-    const { result, relinked } = await relinking(s, () =>
-      kind === "file" ? retitleFile(s, name, title, follow) : retitleText(s, name, kind, title, follow),
-    );
-    return c.json({ ...result, relinked });
+    /* A project's title is its name, which no other project may have (#719); its members follow it. */
+    const tree = await s.vault.tree();
+    if (kind === "note" && tree.projects[name] && projectName(tree, name) !== title) refuseClash(tree, title, name);
+    const { result, rejoined } = await keepingMembers(s, name, async () => {
+      const got = await relinking(s, () =>
+        kind === "file" ? retitleFile(s, name, title, follow) : retitleText(s, name, kind, title, follow),
+      );
+      return { ...got.result, relinked: got.relinked };
+    });
+    return c.json({ ...result, rejoined });
   });
 
   /* -- a task, a project, an event -------------------------------------------------------------- */
@@ -774,14 +819,24 @@ export function docRoutes(app: Hono, s: Session): void {
     // Each one read already (`TaskBody`): a field left out is not in `body`.
     for (const key of ["kind", "state", "due", "start", "priority", "who"] as const)
       if (key in body) (change as Record<string, unknown>)[key] = body[key] ?? null;
-    if (!Object.keys(change).length) throw err(400, "expected `kind`, `state`, `due`, `start`, `priority` or `who`");
+    /* The project it is in and the milestone it names (#719): two lines of their own, `withJoin`'s. */
+    const join: JoinChange = {};
+    for (const key of ["project", "milestone"] as const) if (key in body) join[key] = body[key] ?? null;
+    if (!Object.keys(change).length && !Object.keys(join).length)
+      throw err(400, "expected `kind`, `state`, `due`, `start`, `priority`, `who`, `project` or `milestone`");
     /* A state given to a plain note makes it a task, as a status used to. */
     if (change.state && !("kind" in change)) change.kind = "task";
-    if (change.kind === null) for (const k of ["state", "due", "start", "priority", "who"] as const) delete change[k];
+    if (change.kind === null) {
+      for (const k of ["state", "due", "start", "priority", "who"] as const) delete change[k];
+      delete join.project;
+      delete join.milestone;
+    }
     /* Minted once, outside the retries, and only when the task it is for has none: a recomputed edit
        reuses it rather than spending another. */
     let number: number | undefined;
-    const highest = highestIn((await s.vault.tree()).tasks);
+    const tree = await s.vault.tree();
+    const highest = highestIn(tree.tasks);
+    const moved = projectMove(tree);
     const stamp = logStamp(Date.now(), zoneOf(s));
     const text = await recompute(
       s.vault,
@@ -789,18 +844,22 @@ export function docRoutes(app: Hono, s: Session): void {
       "note",
       (t) => {
         const was = taskOf(t);
-        if (!was && !change.kind && Object.entries(change).some(([k, v]) => k !== "kind" && v !== null))
+        const asks =
+          Object.entries(change).some(([k, v]) => k !== "kind" && v !== null) || Object.values(join).some((v) => v !== null);
+        if (!was && !change.kind && asks)
           throw err(400, `\`${name}\` is not a task: send \`kind: "task"\` or a \`state\` as well`);
         let next = withTask(t, taskChangeFor(t, change));
+        if (Object.keys(join).length) next = withJoin(next, join);
         const now = taskOf(next);
         if (now && now.number === undefined) next = withTask(next, { number: (number ??= mintSync(s, highest)) });
-        /* The log's line for a change of state or owner, in the same write (#717): recomputed with
-           the rest, so a line somebody added meanwhile stays above it. */
-        return logged(next, taskLogWords(was, now), stamp);
+        /* The log's lines for a change of state, owner or project, in the same write (#717): recomputed
+           with the rest, so a line somebody added meanwhile stays above them. */
+        const move = was && now ? moved(t, next) : undefined;
+        return logged(next, [...taskLogWords(was, now), ...(move ? [move] : [])], stamp);
       },
       "the task",
     );
-    return c.json({ name, task: indexedTask(text, Date.now()) ?? null });
+    return c.json({ name, task: indexedTask(text, Date.now()) ?? null, joins: joinOf(text) ?? null });
   });
 
   app.post("/__board/task/log", async (c) => {
@@ -827,28 +886,6 @@ export function docRoutes(app: Hono, s: Session): void {
     return c.json({ number: await mint(s) });
   });
 
-  app.post("/__board/project", async (c) => {
-    const body = await bodyAs(c, ProjectBody);
-    const name = str(body.name);
-    const change: Record<string, string | null> = {};
-    // Each one read already (`ProjectBody`): a field left out is not in `body`.
-    if ("status" in body) change.project = body.status ?? null;
-    if ("hue" in body) change.hue = body.hue ?? null;
-    if (!Object.keys(change).length) throw err(400, "expected `status` or `hue`");
-    const text = await recompute(
-      s.vault,
-      name,
-      "note",
-      (t) => {
-        const next = withProject(t, change);
-        if (change.hue && !projectOf(next)) throw err(400, `\`${name}\` is not a project: give it a status as well as a colour`);
-        return next;
-      },
-      "the project",
-    );
-    return c.json({ name, project: projectOf(text) ?? null });
-  });
-
   app.post("/__board/event", async (c) => {
     const body = await bodyAs(c, EventBody);
     const name = str(body.name);
@@ -856,8 +893,10 @@ export function docRoutes(app: Hono, s: Session): void {
     /* A place is a line, as written: an address, or a link the page opens (#735). A blank one is none. */
     if ("where" in body) change.where = whereOf(body.where) ?? null;
     const series = seriesChangeOf(body);
-    if (!Object.keys(change).length && !Object.keys(series).length)
-      throw err(400, "expected `start`, `end`, `where`, `repeat`, `until` or `skip`");
+    /* A reminder is its own line, written after the event's (`withRemind`, #737). */
+    const remind = remindAsked(body);
+    if (!Object.keys(change).length && !Object.keys(series).length && remind === undefined)
+      throw err(400, "expected `start`, `end`, `where`, `repeat`, `until`, `skip` or `remind`");
     /* A writer that read the file says so — an agent answering *all* for a series — and a stale read is a 409. */
     if (body.base != null) {
       const current = await mustRead(s.vault, name, "note");
@@ -868,16 +907,17 @@ export function docRoutes(app: Hono, s: Session): void {
       name,
       "note",
       (t) => {
-        if (taskOf(t) && Object.values(change).some((v) => v !== null)) {
-          throw err(400, `\`${name}\` is a task: its dates are its \`start\` and \`due\`, set through /__board/task`);
-        }
+        const other = Object.values(change).some((v) => v !== null) || remind ? otherKind(name, t) : undefined;
+        if (other) throw err(400, other);
         const asked = { ...change };
         const was = eventOf(t);
         if (asked.start && !("end" in asked) && was?.end !== undefined && isDay(was.end) !== isDay(asked.start)) asked.end = null;
         /* A plain note made an event is written `kind: event` with its start (`eventChangeFor`), and an
            event made a plain note again loses that line with its times — its place stays, unread. */
-        const next = withSeries(withEvent(t, asked), series);
+        const lines = withSeries(withEvent(t, asked), series);
+        const next = remind === undefined ? lines : withRemind(lines, remind);
         eventCheck(name, eventOf(next), asked, series);
+        if (remind && !eventOf(next)) throw err(400, `\`${name}\` is not an event: give it a start as well`);
         return next;
       },
       "the event",
@@ -1032,8 +1072,16 @@ export function docRoutes(app: Hono, s: Session): void {
   });
 }
 
+/** Why a note of another kind takes no event's lines (#719): a task's dates and a project's are its own. */
+function otherKind(name: string, text: string): string | undefined {
+  if (taskOf(text)) return `\`${name}\` is a task: its dates are its \`start\` and \`due\`, set through /__board/task`;
+  if (projectOf(text)) return `\`${name}\` is a project: its date is its \`target\`, set through /__board/project`;
+  return undefined;
+}
+
 /** `/retitle` for a text: the `title:` line, and with `follow` the file renamed to the title. */
-async function retitleText(s: Session, name: string, kind: TextKind, title: string, follow: boolean) {
+
+export async function retitleText(s: Session, name: string, kind: TextKind, title: string, follow: boolean) {
   await mustRead(s.vault, name, kind);
   let settled = name;
   if (follow) {

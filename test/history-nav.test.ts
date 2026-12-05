@@ -18,6 +18,7 @@ const tree = (over: Partial<BoardTree> = {}): BoardTree => ({
   titles: {},
   tasks: {},
   projects: {},
+  joins: {},
   events: {},
   tags: {},
   created: {},

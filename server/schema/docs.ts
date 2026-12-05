@@ -12,18 +12,17 @@
 
 import { z } from "zod";
 
-import { HUE_ORDER } from "../../src/dsl/ir";
 import { cleanTitle } from "../../src/note/format";
 import { logText } from "../../src/note/log";
-import { hueOf, PROJECT_STATUSES, projectStatusOf } from "../../src/note/project";
 import { dueOf, PRIORITIES, priorityOf, STATES, stateOf, whoOf } from "../../src/note/task";
 import { OPS_SHAPE } from "../handle";
 import { anyKind, baseFrom, err, textKind } from "../http";
 import { about, body, field, json, kept, named, param } from "./fields";
 import { route } from "./row";
-import { AnyKind, Diagnostic, NoteEvent, Project, Relinked, Sha1, Task, TextKind, TrashEntry, Version } from "./shapes";
+import { AnyKind, Diagnostic, Joined, NoteEvent, Project, Relinked, Sha1, Task, TextKind, TrashEntry, Version } from "./shapes";
+import { Rejoined } from "./projects";
 
-const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
+export const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
 
 /** The largest draft `POST /__board/diagnostics` will read. */
 const DRAFT_MAX = 4 * 1024 * 1024;
@@ -138,12 +137,15 @@ export const RetitleBody = body(
 );
 
 /** A dated or listed value of a task or a project: `null` takes its line out, anything else is refused or read. */
-function either<T>(raw: unknown, read: (raw: unknown) => T | undefined, refusal: string): T | null {
+export function either<T>(raw: unknown, read: (raw: unknown) => T | undefined, refusal: string): T | null {
   if (raw === null) return null;
   const v = read(raw);
   if (v === undefined) throw err(400, refusal);
   return v;
 }
+
+/** A project's or a milestone's name: a string that is not blank, trimmed. */
+const nameOf = (raw: unknown): string | undefined => (typeof raw === "string" && raw.trim() ? raw.trim() : undefined);
 
 const day = (key: string) =>
   field(
@@ -189,6 +191,18 @@ export const TaskBody = body(
       (raw) => either(raw, priorityOf, `\`${str(raw)}\` is not a priority: ${PRIORITIES.join(", ")}`),
       "skip",
     ),
+    project: field(
+      z.string().nullable(),
+      "The project the task is in, by its name (#719): its `project:` line. `null` takes it out of any, and its milestone with it.",
+      (raw) => either(raw, nameOf, "`project` names a project: send its name, or `null` for none"),
+      "skip",
+    ),
+    milestone: field(
+      z.string().nullable(),
+      "The milestone of its project the task names, or `null` for none.",
+      (raw) => either(raw, nameOf, "`milestone` names one of the project's milestones: send its name, or `null` for none"),
+      "skip",
+    ),
   },
   ["name"],
 );
@@ -212,30 +226,9 @@ export const TaskLogBody = body(
   ["name", "text"],
 );
 
-export const ProjectBody = body(
-  "ProjectBody",
-  "What to change of a note that is a project. A field left out stays as it is; `null` takes its line out. At least one is sent.",
-  {
-    name: name("The note's name."),
-    status: field(
-      z.enum(PROJECT_STATUSES).nullable(),
-      "The project's status; `null` makes the note no project.",
-      (raw) => either(raw, projectStatusOf, `\`${str(raw)}\` is not a project status: ${PROJECT_STATUSES.join(", ")}`),
-      "skip",
-    ),
-    hue: field(
-      z.enum(HUE_ORDER).nullable(),
-      "Its colour, or `null` for none.",
-      (raw) => either(raw, hueOf, `\`${str(raw)}\` is not a hue: ${HUE_ORDER.join(", ")}`),
-      "skip",
-    ),
-  },
-  ["name"],
-);
-
 export const EventBody = body(
   "EventBody",
-  "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
+  "When a note that is an event starts and ends, where it is, and how long before it reminds. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
   {
     name: name("The note's name."),
     start: kept(z.string().nullable(), "A date (`YYYY-MM-DD`, all day) or a time."),
@@ -250,6 +243,10 @@ export const EventBody = body(
     ),
     until: kept(z.string().nullable(), "The last day a series can fall on (`YYYY-MM-DD`, included)."),
     skip: kept(z.array(z.string()).nullable(), "The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none."),
+    remind: kept(
+      z.string().nullable(),
+      "How long before its start the app reminds, while it is open: a number and `m`, `h` or `d` (`30m`, `1h`, `1d`). An all-day event's start is the start of its day.",
+    ),
     base: Base(),
   },
   ["name"],
@@ -350,6 +347,7 @@ const Listing = named(
     titles: z.record(z.string(), z.string()),
     tasks: z.record(z.string(), Task),
     projects: z.record(z.string(), Project),
+    joins: about("The project each note says it is in, by name (#719).", z.record(z.string(), Joined)),
     events: z.record(z.string(), NoteEvent),
     tags: z.record(z.string(), z.array(z.string())),
     templates: about("The templates folder, `null` when there is none.", z.string().nullable()),
@@ -389,6 +387,7 @@ const IndexText = z.object({
   title: z.string(),
   task: Task.nullable(),
   project: Project.nullable(),
+  joins: Joined.nullable(),
   event: NoteEvent.nullable(),
   tags: z.array(z.string()).nullable(),
   questions: about("How many questions a quiz asks; `null` for any other kind.", z.int().nullable()),
@@ -514,8 +513,13 @@ const Created = named(
 
 const Renamed = named(
   "Renamed",
-  "The name the document settled on and its id; a rename also says which links it kept (`relinked`), a copy does not.",
-  z.object({ name: z.string(), id: z.string().nullable(), relinked: Relinked.optional() }),
+  "The name the document settled on and its id; a rename also says which links it kept (`relinked`) and, for a project, which of its tasks it renamed it in (`rejoined`); a copy says neither.",
+  z.object({
+    name: z.string(),
+    id: z.string().nullable(),
+    relinked: Relinked.optional(),
+    rejoined: Rejoined.nullable().optional(),
+  }),
 );
 
 const Edited = (what: string, extra: z.ZodRawShape) =>
@@ -761,7 +765,13 @@ export const DOC_ROUTES = [
     answers: {
       200: json(
         "Where it settled, its id and title, and the links kept.",
-        z.object({ name: z.string(), id: z.string().nullable(), title: z.string(), relinked: Relinked }),
+        z.object({
+          name: z.string(),
+          id: z.string().nullable(),
+          title: z.string(),
+          relinked: Relinked,
+          rejoined: Rejoined.nullable(),
+        }),
       ),
     },
     refuses: { 400: `${NOT_A_KIND} No title, or a name the vault refuses.`, 404: "No such document." },
@@ -777,7 +787,10 @@ export const DOC_ROUTES = [
     tag: TAG,
     body: { schema: TaskBody },
     answers: {
-      200: json("The task as it is now; `null` when the note is no task.", z.object({ name: z.string(), task: Task.nullable() })),
+      200: json(
+        "The task as it is now, `null` when the note is no task, and the project it says it is in.",
+        z.object({ name: z.string(), task: Task.nullable(), joins: Joined.nullable() }),
+      ),
     },
     refuses: {
       400: "A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task.",
@@ -819,28 +832,9 @@ export const DOC_ROUTES = [
   }),
   route({
     method: "post",
-    path: "/__board/project",
-    operationId: "project",
-    summary: "Set a project's status or colour",
-    tag: TAG,
-    body: { schema: ProjectBody },
-    answers: {
-      200: json(
-        "The project as it is now; `null` when the note is no project.",
-        z.object({ name: z.string(), project: Project.nullable() }),
-      ),
-    },
-    refuses: {
-      400: "A value that is not a project status or a hue; none sent; or a colour for a note with no status.",
-      404: "No such note.",
-      409: "The note kept changing underneath the edit.",
-    },
-  }),
-  route({
-    method: "post",
     path: "/__board/event",
     operationId: "event",
-    summary: "Set when an event starts and ends, and where it is",
+    summary: "Set when an event starts and ends, where it is, how it repeats, and its reminder",
     conflict: true,
     tag: TAG,
     body: { schema: EventBody },
@@ -851,7 +845,7 @@ export const DOC_ROUTES = [
       ),
     },
     refuses: {
-      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat.",
+      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat; a reminder with no start, or one that does not read.",
       404: "No such note.",
       409: "The note changed since `base`, or kept changing underneath the edit.",
     },

@@ -119,31 +119,31 @@ test("escape lets go of the filter first and the card second", async ({ page }) 
   await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
 });
 
-test("the chord opens it, and a click outside puts it away", async ({ page }) => {
+test("the chord opens find and run, and a click outside puts it away", async ({ page }) => {
   await open(page);
 
+  /* `space O` opens the field (#676), whose last row is this card. */
   await page.locator(".dag-viewport").click({ position: { x: 20, y: 20 } });
   await page.keyboard.press("Space");
   await page.keyboard.press("o");
-  await expect(page.locator("[data-dag-boards]")).toBeVisible();
+  await expect(page.locator("[data-dag-find]")).toBeVisible();
 
-  /* The scrim, not the card: a press inside stops there, which is what lets somebody drag a row
-     from one folder to another without the card closing under their hand. */
-  await page.locator("[data-dag-boards]").click({ position: { x: 8, y: 8 } });
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
+  /* The scrim, not the card: a press inside stops there. */
+  await page.locator("[data-dag-find]").click({ position: { x: 8, y: 8 } });
+  await expect(page.locator("[data-dag-find]")).toHaveCount(0);
 });
 
-test("with no board in the URL there is no board, and the card says what to do about it", async ({ page }) => {
+test("with no board in the URL there is no board, and Home says what to do about it", async ({ page }) => {
   await page.goto("/");
 
   /* The fallback used to be `boards[0]` — whichever file sorted first, which on this checkout is
-     somebody's reference fixture. Nothing is open now, and nothing is drawn. */
+     somebody's reference fixture. Nothing is open now, and nothing is drawn: Home is a page (#675). */
   await expect(page.locator("[data-dag-welcome]")).toBeVisible();
   await expect(page.locator(".dag-item")).toHaveCount(0);
-  /* No title pretending to be one: the card is what says what to do. */
-  await expect(page.locator("[data-dag-open-boards]")).toHaveCount(0);
-
-  await page.locator("[data-dag-welcome-open]").click();
+  /* The page header says where you are, as a listing page's does, and opens the search. */
+  const title = page.locator("[data-dag-pageheader] [data-dag-open-boards]");
+  await expect(title).toHaveText("Home");
+  await title.click();
   await expect(page.locator("[data-dag-boards]")).toBeVisible();
 });
 

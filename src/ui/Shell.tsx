@@ -32,7 +32,7 @@ import {
   moveFolder,
   retitleFile,
   setEvent,
-  setProject,
+  projectCall,
   setTask,
   type FileKind,
   type TextKind,
@@ -42,8 +42,8 @@ import {
 import { filedIn, guess } from "@/board/guess";
 import { uploadFiles } from "@/files/upload";
 import { nextHourEvent, type NoteEvent } from "@/note/event";
-import { folderTitle, projectText, type Project } from "@/note/project";
-import { TASKS_FOLDER_DEFAULT, titleStem, type Task } from "@/note/task";
+import type { Project } from "@/note/project";
+import { TASKS_FOLDER_DEFAULT, type Task } from "@/note/task";
 import {
   FAVOURITES,
   SIDEBAR,
@@ -74,6 +74,7 @@ import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
 import { TrashNotice, type Gone } from "./TrashNotice";
+import { useShellCommands } from "./shellCommands";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
 import { ToastHost } from "./Toast";
 import { TelemetryPrompt } from "@/telemetry/Prompt";
@@ -425,24 +426,9 @@ export function Shell({
 
   const mode: "docked" | "overlay" | null = !narrow && docked ? "docked" : peeking || pinned ? "overlay" : null;
 
-  /* On a phone the sidebar is the home screen: with nothing open there is no page to show,
-     and the files are what somebody opens the app to reach. Brought up each time the page becomes
-     empty — a delete, a workspace switch, a cold load — and put away as anything is opened. */
-  const nothing =
-    !board &&
-    !note &&
-    !quiz &&
-    !table &&
-    !file &&
-    !tasksOpen &&
-    !calendarOpen &&
-    !graphOpen &&
-    !quizzesOpen &&
-    !trashOpen &&
-    !assistantOpen;
-  useEffect(() => {
-    if (narrow && nothing) setPinned(true);
-  }, [narrow, nothing]);
+  /* On a phone the sidebar used to be the home screen, brought up over the page whenever nothing
+     was open, because the card that stood there said little. Home is a page now (#675, decision
+     4.1: one layout at 390px as at 1440), so a phone shows it, and the sheet is the toggle away. */
 
   const setFolders = useCallback((next: (had: Set<string>) => Set<string>) => setOpenFolders(next), []);
   const rememberFolders = useCallback((kept: Set<string>) => writeLocal(SIDEBAR_FOLDERS, JSON.stringify([...kept].sort())), []);
@@ -693,20 +679,9 @@ export function Shell({
       event(name, change) {
         void setEvent(name, change);
       },
-      makeProject(folder) {
-        /* The folder's project note, named after the folder and titled after it in words, then
-           opened with its title ready to type — a new note's way. `/create` numbers a
-           name that is taken, so a folder already holding a note of that name is no obstacle. */
-        const title = folderTitle(folder);
-        return createNote(`${folder}/${titleStem(title) || "project"}`, projectText(title)).then((made) => {
-          if ("error" in made) return made.error;
-          nameWhenOpened(made.name);
-          onOpen("note", made.name);
-          return null;
-        });
-      },
       project(name, change) {
-        void setProject(name, change);
+        /* A refusal is said under the tree: a note made a project whose name another project has (#719). */
+        return projectCall(name, change);
       },
       newFolder(parent) {
         /* `/mkdir` is idempotent — `Untitled` asked for twice is one folder — so the number is found
@@ -910,8 +885,7 @@ export function Shell({
       upload: held(raw.upload, () => Promise.resolve([])),
       task: held(raw.task, () => undefined),
       event: held(raw.event, () => undefined),
-      makeProject: held(raw.makeProject, refusedCreate),
-      project: held(raw.project, () => undefined),
+      project: held(raw.project, refusedCreate),
       newFolder: held(raw.newFolder, refusedCreate),
       retitle: held(raw.retitle, () => undefined),
       duplicate: held(raw.duplicate, () => undefined),
@@ -1011,6 +985,18 @@ export function Shell({
     }),
     [mode, reveal, create, renamed, retitle, idOf, files, openHome, openTasks, openCalendar, openQuizzes, openGraph, editTags],
   );
+
+  /* Find and run lists what works on every page (#676): the controls' own callbacks. */
+  useShellCommands({
+    current,
+    shown: mode !== null,
+    feedback: cloud,
+    assistant: assistantOn,
+    create,
+    toggleSidebar: toggle,
+    openTrash,
+    openAssistant,
+  });
 
   /* What Undo did with what came back: a favourite is a favourite again, under the name it has now,
      and the file that was open when it went is open again. */

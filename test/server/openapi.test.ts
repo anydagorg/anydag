@@ -169,8 +169,21 @@ describe("the routes no other test asks", () => {
 
     expect(await status("GET", "/api/settings")).toBe(200);
     expect(await status("POST", `/__board/mkdir?${v}`, { name: "Projects" })).toBe(200);
-    expect(await status("POST", `/__board/project?${v}`, { name: "n", status: "active", hue: "teal" })).toBe(200);
-    expect(await status("POST", `/__board/event?${v}`, { name: "n", start: "2026-11-18" })).toBe(200);
+    expect(
+      await status("POST", `/__board/project?${v}`, {
+        name: "n",
+        state: "active",
+        target: "2026-12-01",
+        milestones: ["Beta, 2026-10-01", { name: "Launch" }],
+      }),
+    ).toBe(200);
+    expect(await status("GET", `/__board/project?${v}&name=n`)).toBe(200);
+    expect(await status("POST", `/__board/project/create?${v}`, { title: "Launch plan", goal: "Ship it." })).toBe(200);
+    expect(await status("POST", `/__board/project/create?${v}`, { title: "launch PLAN" })).toBe(400);
+    expect(await status("POST", `/__board/project/rename?${v}`, { name: "Launch plan", to: "Launch day" })).toBe(200);
+    /* `n` is a project now, and a project is no event (#719): another note is made one. */
+    fs.writeFileSync(path.join(env.vault.root, "e.md"), NOTE);
+    expect(await status("POST", `/__board/event?${v}`, { name: "e", start: "2026-11-18" })).toBe(200);
     expect(await status("GET", `/__board/diagnostics?${v}&name=b`)).toBe(200);
     expect(await status("POST", `/__board/diagnostics?${v}`, { text: BOARD, kind: "board" })).toBe(200);
     expect(await status("GET", `/__board/fences?${v}&name=b`)).toBe(200);

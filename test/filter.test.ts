@@ -17,7 +17,7 @@ const entries: Entry[] = [
 
 const kinds: Kinds = {
   tasks: { errand: { state: "todo" } },
-  projects: { client: { status: "active" } },
+  projects: { client: { state: "active" } },
   events: { standup: { start: "2026-11-15" } },
 };
 

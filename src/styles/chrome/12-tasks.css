@@ -10,9 +10,11 @@
  * `data-dag-sidebar-task*`, `data-dag-sidebar-new-task`, `data-dag-note-make-task`, the storage key
  * `dag:tasks-view`, and the query key `tasks`.
  * ------------------------------------------------------------------------------------------------- */
+/* The seven state marks (#723): one inline SVG in `currentColor`, told apart by shape — dotted,
+   dashed, open, half, three quarters, full, struck — so the hues below only sort them. To do is slate
+   and in progress the darker amber (#311): the mark is a checkbox, a control a person has to find,
+   and muted (2.5:1) and warning (1.9:1) were both under 3:1 on paper. */
 .dag-task-glyph { flex: none; }
-/* To do is slate and in progress the darker amber (#311): the mark is a checkbox, a control a person
-   has to find, and muted (2.5:1) and warning (1.9:1) were both under 3:1 on paper. */
 .dag-task-glyph[data-status="inbox"],
 .dag-task-glyph[data-status="backlog"],
 .dag-task-glyph[data-status="todo"],
@@ -59,7 +61,8 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 
 .dag-task-due { flex: none; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
 .dag-task-due[data-overdue] { color: var(--dag-color-dangerText); font-weight: var(--dag-ui-weight-strong); }
-.dag-task-due[data-today] { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
+/* Today is ink and regular: heavy means needs you, and a date that has not passed does not (#723). */
+.dag-task-due[data-today] { color: var(--dag-color-ink); }
 
 /* The open count beside Tasks in the sidebar, and how many links the folded Shared row holds. */
 .dag-sidebar__act .dag-sidebar__badge,
@@ -215,59 +218,19 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-taskbar__untask:focus-visible { box-shadow: var(--focus-ring); }
 
 /*
- * Projects: a folder holding a note with a `project:`. The glyph wears
- * the project's hue through `hueVars()`, which binds `--dag-h` only when there is one — so an
- * unhued project falls back to the chrome's own colour rather than to a default hue. The bar is the
- * task bar's shape, and shares its classes for the parts that look the same.
+ * Projects: a note that says `kind: project`, and the notes whose `project:` names it (#719). A
+ * project has no colour (T7.2): its glyph is the chrome's slate. The bar is the task bar's shape, and
+ * shares its classes for the parts that look the same.
  *
  * Names claimed, grepped first: `dag-project*`, `dag-projectbar*`, `dag-sidebar__project`,
- * `dag-tasks__project`, `data-dag-project*`, `data-dag-projectbar*`, `data-dag-projectline`,
- * `data-dag-sidebar-project`, `data-dag-tasks-project`, and the query key `project`.
+ * `dag-tasks__project`, `dag-taskpanel__said`, `data-dag-project*`, `data-dag-projectbar*`,
+ * `data-dag-projectline`, `data-dag-taskbar-project-problem`, `data-dag-tasks-project`, and the query
+ * key `project`.
  */
 .dag-project-glyph,
-.dag-sidebar__project { flex: none; color: var(--dag-h, var(--dag-color-slate)); }
-.dag-sidebar__row[data-dag-sidebar-project="done"] .dag-sidebar__name { color: var(--dag-color-slate); }
-.dag-sidebar__row[data-dag-sidebar-project="done"] .dag-sidebar__project,
-.dag-sidebar__row[data-dag-sidebar-project="paused"] .dag-sidebar__project { opacity: 0.6; }
+.dag-sidebar__project { flex: none; color: var(--dag-color-slate); }
 
 .dag-projectbar__what { display: inline-flex; align-items: center; gap: 6px; color: var(--dag-color-ink); }
-.dag-projectbar__picker { position: relative; display: inline-flex; }
-.dag-projectbar__swatch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding: 0 8px;
-  font: inherit;
-  font-size: var(--chrome-text-md);
-  color: var(--dag-color-ink);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-projectbar__swatch > svg { color: var(--dag-color-muted); }
-.dag-projectbar__swatch:hover:not(:disabled),
-.dag-projectbar__swatch[aria-expanded="true"] { background: var(--dag-color-paper100); }
-.dag-projectbar__swatch:focus-visible { box-shadow: var(--focus-ring); }
-.dag-projectbar__swatch:disabled { cursor: default; }
-.dag-projectbar__dot { width: 12px; height: 12px; border-radius: 50%; background: var(--dag-h); }
-.dag-projectbar__dot[data-none] { background: transparent; box-shadow: inset 0 0 0 1px var(--dag-color-outline); }
-/* The ten, floated under the swatch: a card the way every menu here is one. */
-.dag-projectbar__picker > .dag-projectbar__hues {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: var(--dag-ui-layer-popover);
-  padding: 8px 10px;
-  gap: 8px;
-  background: var(--dag-color-card);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-control);
-  box-shadow: var(--dag-ui-elevation-overlay);
-}
-.dag-projectbar__hues { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.dag-projectbar__clear { align-self: flex-start; }
 
 /*
  * The ten hues as swatches — `Palette` (`src/ui/Palette.tsx`), every colour choice in the chrome:
@@ -631,7 +594,8 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 }
 .dag-projectbar__counts { display: inline-flex; align-items: center; gap: 12px; color: var(--dag-color-slate); }
 .dag-projectbar__count { display: inline-flex; align-items: center; gap: 4px; }
-.dag-projectbar__why { color: var(--dag-color-slate); }
+/* What is wrong with a project, in words, under its tasks: in the value column, a line of its own (#719). */
+.dag-projectbar__problem { grid-column: -2 / -1; color: var(--dag-color-slate); }
 .dag-projectbar__tasks {
   padding: 4px 10px;
   font: inherit;
@@ -662,15 +626,14 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--dag-color-ink);
-  background: var(--dag-t, var(--dag-color-paper100));
+  background: var(--dag-color-paper100);
   border-radius: var(--dag-ui-radius-control);
 }
 .dag-project-chip > span { overflow: hidden; text-overflow: ellipsis; }
 .dag-tasks__card-meta .dag-project-chip { max-width: 60%; }
 .dag-select.dag-tasks__project { flex: 0 1 220px; min-width: 0; }
 
-/* The Tasks page. */
-.dag-tasks__layout { display: inline-flex; margin-left: auto; padding: 2px; border: 1px solid var(--dag-color-outline); border-radius: var(--dag-ui-radius-control); }
+/* The Tasks page. A switch's choice (the calendar's views draw theirs with it). */
 .dag-tasks__layout-choice {
   display: inline-flex;
   align-items: center;
@@ -723,24 +686,13 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__tab:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-tasks__tab-n { font-size: var(--chrome-text-xs); color: var(--dag-color-slate); font-variant-numeric: tabular-nums; }
 
-/* The filter line under the top bar: the field, the filters, the count, how the list is ordered and drawn. */
-.dag-tasks__bar {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  min-height: 44px;
-  padding: 6px 16px 6px 24px;
-  background: var(--dag-color-paper);
-  border-top: 1px solid var(--dag-color-outlineSoft);
-  border-bottom: 1px solid var(--dag-color-outlineSoft);
-}
+/*
+ * The Filter card in the header (#668): the field, the fields in use as chips with *Add a filter*, and
+ * the tag. It was a line of its own under the top bar, the third row of chrome over the list.
+ */
 .dag-tasks__find {
-  display: inline-flex;
-  flex: 0 1 220px;
+  display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   min-width: 120px;
@@ -767,18 +719,22 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   border: none;
 }
 .dag-tasks__filter:focus { outline: none; }
+/* The field's box wears the ring (`:focus-within` above); the card's ring on the input inside would be a second. */
+.dag-headerpop__card .dag-tasks__filter:focus-visible { box-shadow: none; }
 .dag-tasks__filter::placeholder { color: var(--dag-color-slate); }
+.dag-tasks__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dag-tasks__filter-acts { display: flex; align-items: center; gap: 6px; }
+.dag-headerpop__card .dag-select.dag-tasks__project { flex: none; width: 100%; }
+/* The count, quiet words in the header before Filter. */
 .dag-tasks__count { flex: none; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
-/* On a phone the count goes under the filters, whole, rather than three words stacked beside them. */
 @media (max-width: 719px) {
-  .dag-tasks__bar { flex-wrap: wrap; row-gap: 6px; padding-inline: 16px; }
-  .dag-tasks__find { flex: 1 1 140px; min-height: 40px; }
+  .dag-tasks__find { min-height: 40px; }
   .dag-tasks__filter { font-size: var(--chrome-text-lg); }
-  .dag-tasks__bar > .dag-tasks__spacer { display: none; }
-  .dag-tasks__count { flex-basis: 100%; }
+  /* The header's line has a phone's width: the count is said by the tabs' numbers there. */
+  .dag-toolbar .dag-tasks__count { display: none; }
 }
-/* The filter line's three quiet buttons — Filter, Order, Display — and a field in use as a chip
-   (#311): the chip opens the field's values, its × clears it. */
+/* The quiet buttons — the header's Display, the Filter card's *Add a filter* — and a field in use as
+   a chip (#311): the chip opens the field's values, its × clears it. */
 .dag-tasks__line-button { flex: none; color: var(--dag-color-slate); }
 .dag-tasks__line-button:hover { color: var(--dag-color-ink); }
 .dag-tasks__chip {
@@ -826,12 +782,10 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__chip-open:focus-visible,
 .dag-tasks__chip-clear:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
 
-/* The Display menu's columns, switched off: the cell goes, and the last change's cell keeps the row's menu. */
-.dag-tasks[data-hide-priority] .dag-tasks__pri,
-.dag-tasks[data-hide-items] .dag-tasks__cell--items,
-.dag-tasks[data-hide-project] .dag-tasks__cell--project,
-.dag-tasks[data-hide-changed] .dag-tasks__changed { display: none; }
-.dag-tasks[data-hide-changed] .dag-tasks__cell--changed { width: 28px; }
+/* The Display menu's columns, switched off: the slot goes from every row, so the dates still line up. */
+.dag-tasks[data-hide-priority] .dag-tasks__slot--priority,
+.dag-tasks[data-hide-items] .dag-tasks__row .dag-tasks__items,
+.dag-tasks[data-hide-project] .dag-tasks__slot--project { display: none; }
 
 /* The bar over the foot of the list while tasks are selected: sticky in the page, so it stays in its
    column beside a docked sidebar, and the toasts stand above it. */
@@ -890,31 +844,38 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-tasks__twisty > svg:first-child { color: var(--dag-color-slate); transition: rotate var(--dag-ui-motion-fast) var(--dag-ui-motion-ease); }
 .dag-tasks__twisty[aria-expanded="false"] > svg:first-child { rotate: -90deg; }
 .dag-tasks__twisty:focus-visible { box-shadow: var(--focus-ring-inset); }
+/* A folded group — Done and Cancelled until they are opened (#723) — is a quiet heading with no band:
+   its name and how many it holds, regular and slate, so it reads as put away rather than as a label. */
+.dag-tasks__groups .dag-tasks__group[data-dag-tasks-folded] > .dag-tasks__head {
+  font-weight: var(--dag-ui-weight-regular);
+  color: var(--dag-color-slate);
+  background: transparent;
+}
 /* A count is a fact, and regular: in a list only the current row and what needs you are heavy (#663). */
 .dag-tasks__n { color: var(--dag-color-slate); }
 .dag-tasks__rows { display: flex; flex-direction: column; }
 
-/* A row is the list row (`ListRow`, #664, `04-file-lists.css`), which draws its states: the
-   priority and the status mark, the title, the page mark and the tags, then its columns, each a
-   fixed width so they line up. Its rule is inside its height (#663), and the start leaves the gutter
-   a selected row's tick is drawn in. */
+/* A row is the list row (`ListRow`, #664, `04-file-lists.css`), which draws its states. Its slots
+   (#723, decisions T5.0 and T5.1): the state mark and the number, the title and what it holds, then
+   three slots at the right — project, priority, date — each a fixed width, filled or empty, so every
+   date starts at the same x down the list; the row's `⋯` keeps a place of its own after them. Its rule
+   is inside its height (#663), and the start leaves the gutter a selected row's tick is drawn in. */
 .dag-tasks__row {
   min-height: var(--chrome-row-list);
   padding: 0 16px 0 20px;
   border-bottom: 1px solid var(--dag-color-outlineSoft);
 }
-/* The priority sits tight against the status mark: the two read as one lead-in to the title. */
-.dag-tasks__pri { margin-right: -6px; }
-/* No priority is a blank cell, as most tasks have none; the four empty bars show where to press when
-   the row is under the pointer or holds the focus. */
-.dag-tasks__pri[data-dag-task-priority="none"] .dag-task-priority { visibility: hidden; }
-.dag-tasks__row:hover .dag-tasks__pri[data-dag-task-priority="none"] .dag-task-priority,
-.dag-tasks__row:focus-within .dag-tasks__pri[data-dag-task-priority="none"] .dag-task-priority { visibility: visible; }
-/* Finished — done or cancelled (#716): the status mark filled, its tick or its cross cut out of it in
-   the row's ground (the name goes quiet in `ListRow`'s rule, with no line through it). The two are
-   told apart by the shape cut out, not by their hue. */
-.dag-tasks__row[data-done] .dag-task-glyph:is([data-status="done"], [data-status="cancelled"]) circle { fill: currentColor; }
-.dag-tasks__row[data-done] .dag-task-glyph:is([data-status="done"], [data-status="cancelled"]) path { stroke: var(--dag-color-card); }
+/* The task's number (T2.1): mono, slate, at a width of its own so the titles start together. */
+.dag-tasks__num {
+  flex: none;
+  min-width: 5ch;
+  margin-left: 2px;
+  font-family: var(--dag-font-mono);
+  font-size: var(--chrome-text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--dag-color-slate);
+  white-space: nowrap;
+}
 .dag-tasks__title {
   flex: 0 1 auto;
   min-width: 0;
@@ -932,46 +893,71 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 }
 .dag-tasks__title:hover { text-decoration: underline; text-decoration-color: var(--dag-color-outline); }
 .dag-tasks__page { display: inline-flex; flex: none; color: var(--dag-color-slate); }
-.dag-tasks__cell { display: flex; flex: none; align-items: center; justify-content: flex-end; }
-.dag-tasks__cell--items { width: 84px; }
-.dag-tasks__cell--project { width: 116px; }
-.dag-tasks__cell--project .dag-project-chip { max-width: 100%; }
-/* An overdue date says so in words (*Overdue, Tue 1 Dec*, #664) and is wider: it widens its cell. */
-.dag-tasks__cell--due { min-width: 88px; }
-.dag-tasks__cell--changed { position: relative; width: 50px; }
-.dag-tasks__items {
+/* What the task holds, after its title: its check items, and #718's sub-task count. */
+.dag-tasks__sub { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dag-tasks__slot { display: flex; flex: none; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+.dag-tasks__slot--project { width: 128px; }
+/* In the slot the project is a fact like the others: its word regular (heavy means needs you). */
+.dag-tasks__slot--project .dag-project-chip { max-width: 100%; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-regular); }
+.dag-tasks__slot--priority { width: 84px; }
+/* The date slot is wide enough for *Overdue, Wed 30 Dec*, and its words start at its left edge. */
+.dag-tasks__slot--date { width: 136px; }
+/* The priority slot is the priority's menu: its four bars and its word, or, with none, the four empty
+   bars only while the row is under the pointer or holds the focus — most tasks have none. */
+.dag-tasks__pri {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0 4px;
+  margin-left: -4px;
+  font: inherit;
+  color: var(--dag-color-slate);
+  background: transparent;
+  border: none;
+  border-radius: var(--dag-ui-radius-control);
+}
+button.dag-tasks__pri { cursor: pointer; }
+button.dag-tasks__pri:hover { color: var(--dag-color-ink); background: var(--dag-color-paper200); }
+button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
+.dag-tasks__pri[data-dag-task-priority="none"] .dag-task-priority { visibility: hidden; }
+.dag-tasks__row:hover .dag-tasks__pri[data-dag-task-priority="none"] .dag-task-priority,
+.dag-tasks__row:focus-within .dag-tasks__pri[data-dag-task-priority="none"] .dag-task-priority { visibility: visible; }
+/* *Waiting for you* (T6.2): the work came back; ink, and heavy with the row's `needs`. */
+.dag-tasks__waiting { font-size: var(--chrome-text-sm); color: var(--dag-color-ink); }
+.dag-tasks__items { display: inline-flex; align-items: center; gap: 6px; }
+/* The check items' bar, which the task's panel draws (`TaskPanel`). */
+.dag-tasks__bar-track { display: inline-block; width: 36px; height: 4px; overflow: hidden; background: var(--dag-color-paper200); border-radius: var(--dag-ui-radius-pill); }
+.dag-tasks__bar-fill { display: block; height: 100%; background: var(--dag-color-success); border-radius: var(--dag-ui-radius-pill); }
+/* What the other tasks say of a row (#718): a parent's count of its sub-tasks, and *Blocked by #29*
+   — words right after the title, in the fact voice, kept on one line. No hue: the words say it (#757). */
+.dag-tasks__subtasks,
+.dag-tasks__blocked {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.dag-tasks__bar-track { display: inline-block; width: 36px; height: 4px; overflow: hidden; background: var(--dag-color-paper200); border-radius: var(--dag-ui-radius-pill); }
-.dag-tasks__bar-fill { display: block; height: 100%; background: var(--dag-color-success); border-radius: var(--dag-ui-radius-pill); }
-.dag-tasks__changed {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-.dag-tasks__changed > svg { flex: none; }
-/* The last column gives way to the row's menu under the pointer, or when the keyboard is in the row. */
-.dag-tasks__more { position: absolute; inset: 0; display: none; align-items: center; justify-content: flex-end; }
-.dag-tasks__row:hover .dag-tasks__more,
-.dag-tasks__row:focus-within .dag-tasks__more { display: flex; }
-.dag-tasks__row:hover .dag-tasks__changed,
-.dag-tasks__row:focus-within .dag-tasks__changed { visibility: hidden; }
-/* A narrow page drops the columns in this order — last changed, check items, project — and keeps the
-   due date. The menu is still there under the pointer, where the last column was. */
-@container dag-tasks (max-width: 760px) {
-  .dag-tasks__cell--changed { width: 28px; }
-  .dag-tasks__changed { display: none; }
-}
-@container dag-tasks (max-width: 660px) {
-  .dag-tasks__cell--items { display: none; }
-}
-@container dag-tasks (max-width: 540px) {
-  .dag-tasks__cell--project { display: none; }
+.dag-tasks__subtasks > svg { flex: none; }
+/* The row's `⋯` has its own place after the date, shown under the pointer or the keyboard. */
+.dag-tasks__more { display: flex; flex: none; align-items: center; justify-content: flex-end; width: 28px; }
+.dag-tasks__more > * { visibility: hidden; }
+.dag-tasks__row:hover .dag-tasks__more > *,
+.dag-tasks__row:focus-within .dag-tasks__more > * { visibility: visible; }
+/* Under 720px of page a row keeps its mark, number, title and date (T5.1): the project and priority
+   slots go, and with them the check items and the page mark, so the title has the room; the tags
+   stay, folded to their *+n*, and so do a parent's count and *Blocked by*, as the drawing keeps
+   them. The date slot then takes the width its words need. */
+@container dag-tasks (max-width: 719px) {
+  .dag-tasks__slot--project,
+  .dag-tasks__slot--priority,
+  .dag-tasks__page,
+  .dag-tasks__sub { display: none; }
+  .dag-tasks__slot--date { width: auto; }
 }
 @media (max-width: 719px) {
   .dag-tasks__row { min-height: var(--dag-ui-control-touch); padding-inline: 20px 8px; }
@@ -1091,6 +1077,8 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-taskpanel__distance[data-late] { color: var(--dag-color-dangerText); font-weight: var(--dag-ui-weight-strong); }
 .dag-taskpanel__rule { margin: 14px 0; border: 0; border-top: 1px solid var(--dag-color-outlineSoft); }
 .dag-taskpanel__pick > .dag-project-chip { flex: none; max-width: 150px; }
+/* A task's project line that names no project, or a milestone its project lacks, said in words (#719). */
+.dag-taskpanel__said { display: block; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 /* No rule under the last section when nothing links here. */
 .dag-taskpanel__rule:last-child { display: none; }
 .dag-taskpanel .dag-taskbar__clear { margin-left: 0; }
@@ -1335,3 +1323,10 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 /* A sidebar row held over the canvas, which is where it would land. */
 .dag-viewport[data-dag-drop-file] { outline: 2px dashed var(--dag-color-accent); outline-offset: -6px; }
 
+
+/* -- a task's plan (#720): carried over, left this week, today — worked out, never written ------- */
+
+.dag-task-plan { flex: none; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
+.dag-task-plan[data-dag-task-plan="carried"],
+.dag-task-plan[data-dag-taskbar-plan="carried"] { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
+.dag-taskpanel__value .dag-task-plan { margin-left: 8px; }

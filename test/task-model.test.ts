@@ -3,17 +3,7 @@ import { describe, expect, it } from "vitest";
 import { indexedTask, taskFactsOf } from "@/note/task";
 import { blankDraft, newTaskName, newTaskText } from "@/ui/NewTask";
 import { dueText } from "@/ui/TaskGlyph";
-import {
-  changedWords,
-  compareRecent,
-  countLine,
-  dueDistance,
-  onTab,
-  rememberOrder,
-  sinceText,
-  stepOrder,
-  tabOf,
-} from "@/ui/taskModel";
+import { changedWords, compareRecent, countLine, dueDistance, onTab, rememberOrder, stepOrder, tabOf } from "@/ui/taskModel";
 
 /**
  * The Tasks page's rules with no drawing in them (#311): what the listing counts off a task's body,
@@ -104,23 +94,6 @@ describe("the count line", () => {
   });
 });
 
-describe("when a task last changed", () => {
-  const now = Date.UTC(2026, 10, 15, 12);
-  it("is as few characters as a column holds", () => {
-    expect(sinceText(now - 10_000, now)).toBe("now");
-    expect(sinceText(now - 5 * 60_000, now)).toBe("5m");
-    expect(sinceText(now - 2 * 3_600_000, now)).toBe("2h");
-    expect(sinceText(now - 3 * 86_400_000, now)).toBe("3d");
-    expect(sinceText(now - 15 * 86_400_000, now)).toBe("2w");
-    expect(sinceText(now - 100 * 86_400_000, now)).toBe("3mo");
-    expect(sinceText(now - 800 * 86_400_000, now)).toBe("2y");
-  });
-
-  it("calls a time in the future now, rather than a negative", () => {
-    expect(sinceText(now + 60_000, now)).toBe("now");
-  });
-});
-
 describe("a due date in words", () => {
   it("names the days either side of today", () => {
     expect(dueText("2026-11-15", "2026-11-15")).toBe("Today");
@@ -146,13 +119,18 @@ describe("a task being made", () => {
     expect(newTaskText({ ...blankDraft(null, "in-progress"), title: "Quick" })).toBe(
       '---\ntitle: "Quick"\nkind: task\nstate: in-progress\n---\n',
     );
+    /* Its project is the line that names it. */
+    expect(newTaskText({ ...blankDraft("launch/launch"), title: "Quick" }, "", "Launch: Q3")).toBe(
+      '---\ntitle: "Quick"\nkind: task\nstate: todo\nproject: "Launch: Q3"\n---\n',
+    );
   });
 
-  it("goes in its project's folder, or the vault's tasks folder, named after its title", () => {
+  it("goes in the vault's tasks folder, its project's wherever that is, named after its title", () => {
     expect(newTaskName({ ...blankDraft(), title: "Book the room" })).toBe("Tasks/book-the-room");
     expect(newTaskName({ ...blankDraft(), folder: "Work/Todo", title: "Book the room" })).toBe("Work/Todo/book-the-room");
     expect(newTaskName({ ...blankDraft(), folder: "", title: "Book the room" })).toBe("book-the-room");
-    expect(newTaskName({ ...blankDraft("launch/launch"), title: "Book the room" })).toBe("launch/book-the-room");
+    /* A project is a line, not a folder (#719): the task goes where every task goes. */
+    expect(newTaskName({ ...blankDraft("launch/launch"), title: "Book the room" })).toBe("Tasks/book-the-room");
     expect(newTaskName({ ...blankDraft(), title: "!!!" })).toBe("Tasks/untitled");
   });
 });

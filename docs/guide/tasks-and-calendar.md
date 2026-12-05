@@ -20,8 +20,10 @@ A task can sit on a board or inside a note as a card whose status you can change
 
 ## Projects
 
-A project is a **folder** with a project note in it: a status (active, paused or done) and a colour.
-Everything in the folder belongs to the project, and its tasks are tagged with it on the Tasks page.
+A project is a **note** that says it is one: its goal in words, a state (planned, active, paused, done
+or cancelled), a target date and milestones. A task joins it by naming it on its *Project* row, and
+can stay in any folder. The project's page says how far along it is, counting its tasks done (a
+cancelled one does not count).
 
 ## Events and the calendar
 
