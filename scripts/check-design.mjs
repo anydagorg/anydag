@@ -221,7 +221,7 @@ for (const r of rules)
  * grey and weight. The map's surfaces are closed here: a current row and the current tab do not
  * read the accent (a focus ring may), a row under the pointer is `paper200` on a strip and
  * `paper100` on the page, and a selected list row draws its outline and tick in the accent. The
- * header's segmented switch already reads `paper200` for its choice; the toggle keeps #666's fill.
+ * segmented switch already reads `paper200` for its choice; the toggle keeps #666's fill.
  */
 const colourProblems = [];
 const hasDeclaration = (match, declaration) => rules.some((r) => match(r.selector) && r.decls.includes(declaration));
@@ -264,10 +264,9 @@ for (const hover of [
 ])
   if (!hasDeclaration(hover.match, `background: var(${hover.fill})`))
     colourProblems.push(`${hover.name} is not drawn on ${hover.fill}`);
-/* The header's segmented switch is the map's fourth surface; the `dag-switch` toggle is a setting. */
-for (const choice of ['.dag-tasks__layout-choice[aria-checked="true"]', '.dag-tasks__tab[aria-selected="true"]'])
-  if (!hasDeclaration((s) => s.includes(choice), "background: var(--dag-color-paper200)"))
-    colourProblems.push(`a segmented switch's chosen view (${choice}) is not drawn on --dag-color-paper200`);
+/* The segmented switch is the map's fourth surface; the `dag-switch` toggle is a setting. */
+if (!hasDeclaration((s) => s.includes('.dag-tasks__layout-choice[aria-checked="true"]'), "background: var(--dag-color-paper200)"))
+  colourProblems.push("a segmented switch's chosen view (.dag-tasks__layout-choice) is not drawn on --dag-color-paper200");
 if (!hasDeclaration((s) => s.includes(".dag-listrow[data-current]"), "background: var(--dag-color-paper200)"))
   colourProblems.push("a current list row is not drawn on --dag-color-paper200");
 if (!hasDeclaration((s) => s.includes(".dag-listrow[data-selected]"), "1px var(--dag-color-accent)"))

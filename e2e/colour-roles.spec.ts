@@ -128,9 +128,10 @@ for (const theme of ["paper", "paper-dark", "neutral"]) {
       .toBe(await token(page, "--dag-color-paper100"));
 
     /* A place is a row on the same strip: the current one comes forward and is heavy too, and it
-       keeps its card under the pointer rather than reading as a row being hovered. */
+       keeps its card under the pointer rather than reading as a row being hovered. All tasks is a
+       row inside the Tasks folder (#724). */
     await page.goto(`/?theme=${theme}&tasks=1`);
-    const place = page.locator('[data-dag-sidebar-place="tasks"]');
+    const place = page.locator('[data-dag-sidebar-task-place="all"]');
     await expect(place).toHaveAttribute("aria-current", "page", { timeout: 15_000 });
     expect(await place.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await token(page, "--dag-color-card"));
     expect(await place.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("600");

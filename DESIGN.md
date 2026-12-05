@@ -50,7 +50,7 @@ text sits somewhere new.
 | The page behind everything | `--dag-color-paper` | The board's ground, and the chrome's ground too. |
 | A raised surface: a card, a menu, a dialog, a toast, an input | `--dag-color-card` | White in the light themes. The current row on a strip comes forward to it. |
 | A recessed strip: the sidebar, a settings nav, a hover fill | `--dag-color-paper100` | The surface container: the sidebar's rows sit on it, and a row under the pointer on the page wears it. |
-| A pressed or selected fill one step deeper; hover on `paper100` | `--dag-color-paper200` | `dag-icon--on`, a row under the pointer on a strip, and the chosen view of a segmented switch (`dag-tasks__layout-choice`, `dag-tasks__tab`). |
+| A pressed or selected fill one step deeper; hover on `paper100` | `--dag-color-paper200` | `dag-icon--on`, a row under the pointer on a strip, and the chosen view of a segmented switch (`dag-tasks__layout-choice`). |
 | Text you must read | `--dag-color-ink` | Titles, values, a selected row. |
 | Secondary text, and every icon at rest | `--dag-color-slate` | Hints, descriptions, a button's glyph, quiet buttons. |
 | Never text: a disabled control, a separator, a decorative glyph | `--dag-color-muted` | **Below 4.5:1 everywhere**, see below. `check:literals` refuses it as text in `chrome.css`; what keeps it is listed with its reason in `scripts/chrome-muted-allowlist.json` (#202). |
@@ -108,7 +108,7 @@ Neutral reads as Paper.
 | A list row on the page (`dag-listrow`) | `paper200` and the heavy weight on its name | `paper100` | `accentSoft`, a 1px `accent` outline inside the row, and an `accent` tick in its gutter |
 | A row on a strip, the sidebar (`dag-sidebar__row`, a place's `dag-sidebar__act`) | `card` and the heavy weight | `paper200` | `accentSoft` with a 1px `accent` hairline (`.dag-sidebar__line`) |
 | A tab on the window row (`dag-doctabs__tab`) | `paper`, joined to the page, and the heavy weight | `paper200` | — |
-| The chosen view in a segmented switch (`dag-tasks__layout-choice`, `dag-tasks__tab`) | `paper200` and `ink` words | — | — |
+| The chosen view in a segmented switch (`dag-tasks__layout-choice`) | `paper200` and `ink` words | — | — |
 
 `npm run check:design` holds the map: no rule for a current row, a current tab or a segmented
 switch's choice reads `--dag-color-accent`, a row under the pointer on a strip is `paper200` and on
@@ -260,6 +260,20 @@ list of what is away so a place added later is drawn by default. Settings → Ap
 the sidebar* draws one switch per place (`data-dag-setting-place`) and puts it back. **A place put
 away still opens from find and run**, and **opening a vault still writes no byte of it**: the
 preference is the browser's and the app's home's, never a file in the folder.
+
+**One place has places inside it.** Tasks is the only row of the five that opens like a folder
+(#724, decision T4.1): Inbox, This week, All tasks and Projects, then whatever the person pinned —
+today a project, later a kept view (#731) — in the order `src/ui/taskPlaces.ts` keeps. Each is a row
+of the sidebar's height under Tasks, with no mark and indented, so the indent is what says it is
+inside one; the row of the place that is open is the current row (`data-dag-sidebar-task-place`),
+and the Tasks row is current only while they are folded. **The fold is a preference**,
+`dag:tasks-open` in `PREF_KEYS`, the person's and open when absent; its control is the row's twisty
+(`data-dag-sidebar-tasks-twisty`), not a second menu. **A place with no page is not drawn**: the list
+is typed, and a row appears as its page lands — Inbox, This week and All tasks are here, and #728
+adds Projects. **A project is pinned from its row's menu** and stored by its note's id in
+`dag:tasks-pins`, so a rename keeps the row; the pinned row's own `⋯` unpins it. **The places are
+the pages, so there is no *Week*, *Open*, *Done*, *All* switch**: Inbox, This week and All tasks each
+draw the page header, and the module opens on This week.
 
 ## Space, corners and elevation
 
