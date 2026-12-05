@@ -1,0 +1,17 @@
+{
+  "about": "Both lines are needed: a `from:` with a blank `uid:` ties the event to nothing, and both lines are the author's (#739).",
+  "bom": false,
+  "frontmatter": "kind: event\nstart: 2026-12-08\nfrom: Work\nuid: \"   \"",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-08"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

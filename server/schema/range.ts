@@ -18,7 +18,7 @@ const PlanTask = named(
 
 const RangeEvent = named(
   "RangeEvent",
-  "An event on the days asked: the event, or one occurrence of a series (`occurrence`, the day the series puts it on, with the `series` itself). `first` and `last` are the days it touches in the vault's time zone; `allDay` when it is a date or lasts a day or more, `at` a time's start and end in ms. `outside` when it is from another calendar (#738), which is not a file: `name` is then a key.",
+  "An event on the days asked: the event, or one occurrence of a series (`occurrence`, the day the series puts it on, with the `series` itself). `first` and `last` are the days it touches in the vault's time zone; `allDay` when it is a date or lasts a day or more, `at` a time's start and end in ms. `outside` when it is from another calendar (#738), which is not a file: `name` is then a key. `kept` when it is a file kept from another calendar's event and that calendar is here (#739): the two are one row, the outside one left out; `moved` places it at the outside event's time now (`now`), while the file keeps its own until the person says yes.",
   z.object({
     name: z.string(),
     title: z.string(),
@@ -29,7 +29,14 @@ const RangeEvent = named(
     at: z.object({ start: z.number(), end: z.number() }).optional(),
     occurrence: z.string().optional(),
     series: NoteEvent.optional(),
-    outside: z.object({ calendar: z.string(), read: z.string().nullable() }).optional(),
+    outside: z.object({ calendar: z.string(), read: z.string().nullable(), id: z.string(), uid: z.string() }).optional(),
+    kept: z
+      .object({
+        state: z.enum(["same", "moved", "gone"]),
+        calendar: z.string(),
+        now: z.object({ start: z.string(), end: z.string().optional() }).optional(),
+      })
+      .optional(),
   }),
 );
 
