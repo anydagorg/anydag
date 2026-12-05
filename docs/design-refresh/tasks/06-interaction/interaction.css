@@ -1,0 +1,19 @@
+
+/* The task module, depth T6: a key, the find-and-run sketch and a box. No hue. */
+kbd { font: 600 11px var(--mono); border: 1px solid var(--fill-3); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--surface); white-space: nowrap; }
+table.life td:first-child { font-weight: 400; white-space: normal; width: 38%; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.box p { font-size: 14px; margin: 0; }
+.pk { border: 1.5px solid var(--strong); border-radius: 9px; overflow: hidden; background: var(--surface); }
+.pk .q { display: flex; justify-content: space-between; gap: 8px; padding: 8px 11px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 12.5px; }
+.pk .q .soft { font-weight: 400; }
+.pk .s { padding: 7px 11px 2px; font-size: 10.5px; font-weight: 600; color: var(--soft); }
+.pk .r { display: flex; align-items: center; gap: 6px; padding: 4px 11px; min-width: 0; }
+.pk .r.wrap { flex-wrap: wrap; }
+.pk .r.cur { background: var(--fill-2); font-weight: 600; }
+.pk .r .g { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk .r:last-child { padding-bottom: 8px; }
+.pk kbd, .mini kbd { font-size: 9.5px; }
+.pk .btn, .mini .tr .btn { font-size: 10.5px; padding: 0 6px; }
+.mini .pl b { color: var(--fg); }
+.mini .mb .btns { margin-top: 10px; }

@@ -1,0 +1,342 @@
+<title>AnyDag Shell Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; wireframes are grey boxes drawn to scale; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 20px/1.3 var(--sans); margin: 56px 0 6px; text-wrap: balance; }
+h3 { font: 600 15px/1.4 var(--sans); margin: 0 0 4px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.meta { color: var(--soft); font-size: 13px; }
+code, .mono { font-family: var(--mono); font-size: 0.9em; }
+.soft { color: var(--soft); }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.box p:last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+.scroll { overflow-x: auto; }
+
+/* The skeleton map */
+.shell { display: grid; grid-template-columns: 19fr 62fr 26fr; border: 1.5px solid var(--strong); border-radius: 8px; overflow: hidden;
+  font-size: 12px; line-height: 1.3; min-width: 640px; background: var(--surface); }
+.shell > div { min-width: 0; }
+.r { padding: 8px 10px; border-color: var(--line); border-style: solid; border-width: 0; }
+.r b { display: block; font-weight: 600; }
+.r span { color: var(--soft); }
+.side { background: var(--fill-1); border-right-width: 1px !important; display: grid; grid-template-rows: auto auto 1fr auto; }
+.side .r + .r { border-top-width: 1px; }
+.main { display: grid; grid-template-rows: auto auto 1fr auto; }
+.main > .r { border-bottom-width: 1px; }
+.body { display: grid; grid-template-columns: 26fr 16fr 11fr; min-height: 200px; }
+.body .page { grid-column: 1 / 2; }
+.body > div { border-right: 1px solid var(--line); }
+.canvas { position: relative; grid-column: 1; background: repeating-linear-gradient(135deg, transparent 0 7px, var(--fill-1) 7px 8px); }
+.float { position: absolute; bottom: 8px; padding: 3px 8px; background: var(--surface); border: 1px solid var(--fill-3); border-radius: 6px; white-space: nowrap; }
+.asst { background: var(--surface); border-left: 1px solid var(--line); }
+.pane { background: var(--fill-1); }
+.dashed { border-style: dashed !important; }
+
+/* Bars drawn to scale */
+.bar { display: flex; height: 44px; border: 1.5px solid var(--strong); border-radius: 6px; overflow: hidden; font-size: 12px; margin: 6px 0 4px; }
+.bar > div { display: flex; align-items: center; justify-content: center; min-width: 0; border-right: 1px solid var(--surface); overflow: hidden; white-space: nowrap; }
+.bar .s { background: var(--fill-2); } .bar .p { background: var(--fill-3); } .bar .a { background: var(--fill-1); }
+.bar .c { background: var(--strong); color: var(--on-strong); font-weight: 600; }
+.cap { font-size: 13px; color: var(--soft); margin-bottom: 14px; }
+
+/* Rows before content */
+.stacks { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; align-items: start; }
+.stack { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); font-size: 12px; }
+.stack div { padding: 6px 8px; border-bottom: 1px solid var(--line); background: var(--fill-1); }
+.stack div.t { background: var(--fill-2); }
+.stack div.content { background: transparent; color: var(--soft); border-bottom: 0; min-height: 44px; }
+.stack + p, .stack-name { font-weight: 600; font-size: 13px; margin: 6px 0 0; }
+
+/* The sidebar's nine rows */
+.rows { font-size: 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--fill-1); padding: 6px; max-width: 420px; }
+.rows div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 8px; }
+.rows div span { color: var(--soft); text-align: right; }
+.rows hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+
+.finding { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 4px 12px; padding: 20px 0; border-top: 1px solid var(--line); }
+.finding .n { font: 600 13px/1.6 var(--mono); color: var(--soft); }
+.finding .viz { grid-column: 2; margin-top: 8px; min-width: 0; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.shot { margin: 0; min-width: 0; }
+.shot button { all: unset; display: block; cursor: zoom-in; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--surface); width: 100%; box-sizing: border-box; }
+.shot button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.shot img { display: block; width: 100%; height: auto; }
+.shot figcaption { font-size: 12px; color: var(--soft); padding-top: 4px; }
+.grey img { filter: grayscale(1); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 14px; }
+.tools button { font: 600 13px var(--sans); padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.tools button[aria-pressed="true"] { background: var(--strong); color: var(--on-strong); border-color: var(--strong); }
+.tools button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+dialog { border: 0; padding: 0; background: transparent; max-width: min(96vw, 1440px); }
+dialog::backdrop { background: rgb(0 0 0 / 0.72); }
+dialog img { display: block; max-width: 100%; max-height: 88vh; border-radius: 6px; }
+dialog p { color: #fff; font-size: 13px; margin: 8px 0 0; }
+.ask { border: 1.5px solid var(--strong); border-radius: 10px; padding: 18px; background: var(--surface); }
+.ask h3 { margin-bottom: 6px; }
+.ask ol { margin: 0; padding-left: 20px; } .ask li { margin-bottom: 6px; }
+.rec { display: inline-block; font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 1px; }
+</style>
+
+<div class="wrap">
+  <p class="meta">AnyDag design refresh · issue #652 · depth 1 of 7 · 3 December 2026</p>
+  <h1>Brief and audit</h1>
+  <p class="lede">Who AnyDag is for, every surface of the app as it ships today, and what its skeleton gets wrong. Structure only: no colour is proposed here, and the diagram surface is out of scope.</p>
+
+  <h2>The brief</h2>
+  <p>Drawn from the repository's own words (<code>README.md</code>, the landing page, <code>CLAUDE.md</code>). The full draft is <code>PRODUCT.md</code>.</p>
+  <div class="grid two">
+    <div class="box">
+      <h3>Who</h3>
+      <p>Students, self-learners, researchers and writers, working alone on their own computer in long sittings. Their own AI agent is a second writer in the same folder, and people who work that way are often developers.</p>
+      <h3>What it is</h3>
+      <p>One private workspace for the whole loop of learning and making. Every piece is a plain file in a folder the person chose. No account, no cloud.</p>
+      <h3>What it is not</h3>
+      <p>A hosted service, a team tool, a drawing program where boxes are dragged into place, or an app whose data only it can read.</p>
+    </div>
+    <div class="box scroll">
+      <table>
+        <tr><th>Job</th><th>Where it happens today</th></tr>
+        <tr><td>Write</td><td>a note</td></tr>
+        <tr><td>Connect</td><td>links, backlinks, the Graph</td></tr>
+        <tr><td>Think visually</td><td>a board</td></tr>
+        <tr><td>Remember</td><td>a quiz, Quizzes, Mistakes</td></tr>
+        <tr><td>Organise</td><td>a table, Tasks, projects, the Calendar</td></tr>
+        <tr><td>Find</td><td>Search</td></tr>
+        <tr><td>Ask</td><td>the Assistant, prompt cards</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <h2>The skeleton as it ships</h2>
+  <p>One drawing of every region the shell can show at once, at a 1440 px window. Hatching is the page itself. Dashed regions appear only in some states.</p>
+  <div class="scroll">
+    <div class="shell" role="img" aria-label="Wireframe of the current shell: a sidebar on the left, a main column with document tabs, a top bar, the page with an inspector and a library, page tabs along the foot, and an Assistant panel on the right.">
+      <div class="side">
+        <div class="r"><b>Toggle · wordmark</b><span>the wordmark goes Home</span></div>
+        <div class="r"><b>Vault switcher</b><b style="margin-top:8px">Six places</b><span>Search, Tasks, Calendar, Graph, Quizzes, Assistant</span></div>
+        <div class="r"><b>Files</b><span>filter, New, the tree</span></div>
+        <div class="r"><b>Three foot rows</b><span>Trash, Send feedback, Settings</span></div>
+      </div>
+      <div class="main">
+        <div class="r dashed"><b>Document tabs</b><span>drawn only from two tabs</span></div>
+        <div class="r"><b>Top bar</b><span>back, forward, folder / title · then each page's own controls</span></div>
+        <div class="body">
+          <div class="canvas"><span class="float" style="left:8px">dock</span></div>
+          <div class="r pane dashed"><b>Inspector</b><span>400 px · a board's selection</span></div>
+          <div class="r pane dashed" style="border-right:0"><b>Library</b><span>272 px · a board</span></div>
+        </div>
+        <div class="r dashed" style="border-bottom:0;border-top:1px solid var(--line)"><b>Page tabs</b><span>a board's pages, a table's tabs</span></div>
+      </div>
+      <div class="r asst dashed"><b>Assistant panel</b><span>380 px · full height · any page</span></div>
+    </div>
+  </div>
+  <p class="cap">Sidebar 272 px by default (232 to 640). Under 720 px it becomes a sheet over the whole window. That is the shell's only breakpoint.</p>
+
+  <h2>What the skeleton gets wrong</h2>
+  <p>Nine findings, ordered by how much of the app each touches. The full text with every picture is <code>AUDIT.md</code>.</p>
+
+  <div class="finding">
+    <div class="n">F1</div>
+    <div><h3>The right edge has five tenants and no landlord</h3>
+      <p>The inspector, the library, the Assistant, a task's properties and the Graph's panel each claim the right side, each with its own width, header and close button. Nothing says which gives way, so they are added side by side.</p></div>
+    <div class="viz">
+      <div class="bar" role="img" aria-label="At 1440 pixels with every panel open: sidebar 272, canvas 116, inspector 400, library 272, Assistant 380.">
+        <div class="s" style="flex:272">sidebar 272</div><div class="c" style="flex:116">116</div><div class="p" style="flex:400">inspector 400</div><div class="p" style="flex:272">library 272</div><div class="a" style="flex:380">Assistant 380</div></div>
+      <p class="cap">1440 px, every board panel open. The dark block is all that is left of the canvas: 116 px.</p>
+      <div class="bar" style="width:71.1%" role="img" aria-label="At 1024 pixels: sidebar 256, canvas 96, inspector 400, library 272.">
+        <div class="s" style="flex:256">sidebar 256</div><div class="c" style="flex:96">96</div><div class="p" style="flex:400">inspector 400</div><div class="p" style="flex:272">library 272</div></div>
+      <p class="cap">1024 px, inspector and library only: 96 px of canvas, and the dock is drawn over the inspector.</p>
+      <div class="shots grey" data-shots="board-all-panels,laptop-board-all-panels,task-note,project-note"></div>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="n">F2</div>
+    <div><h3>Every page builds its own header</h3>
+      <p>The top bar is back, forward and a title; then each page adds what it likes, often in more rows. View options have four names (Display, Show, Colour and filter, a glyph). A title is said up to four times. The document tabs appear at the second tab and push the page down a row.</p></div>
+    <div class="viz">
+      <div class="stacks">
+        <div><div class="stack"><div class="t">top bar · title, Export</div><div class="content">content</div></div><p class="stack-name">Board, note: 1 row</p></div>
+        <div><div class="stack"><div class="t">top bar · “Calendar”</div><div>“December 2026” · Today · views · Show</div><div class="content">content</div></div><p class="stack-name">Calendar: 2 rows</p></div>
+        <div><div class="stack"><div class="t">top bar · Open, Done, All · New task · List, Board</div><div>filter · tags · Order · Display</div><div>New task · Priority · Project · Due</div><div class="content">content</div></div><p class="stack-name">Tasks: 3 rows</p></div>
+        <div><div class="stack"><div class="t">document tabs</div><div class="t">top bar</div><div>page rows…</div><div class="content">content</div></div><p class="stack-name">Any page, two tabs open: +1</p></div>
+      </div>
+      <div class="shots grey" style="margin-top:14px" data-shots="tasks,calendar-month,doc-tabs-overflow,graph"></div>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="n">F3</div>
+    <div><h3>The sidebar lists three kinds of thing as one kind</h3>
+      <p>Nine identical rows lead to a dialog, a page, or either. Home has no row on a desktop. Favourites exists only once something is starred; Recent is five rows on Home's card.</p></div>
+    <div class="viz">
+      <div class="rows">
+        <div><b>Search</b><span>opens a dialog</span></div>
+        <div><b>Tasks</b><span>a page</span></div>
+        <div><b>Calendar</b><span>a page</span></div>
+        <div><b>Graph</b><span>a page</span></div>
+        <div><b>Quizzes</b><span>a page</span></div>
+        <div><b>Assistant</b><span>a page here, a panel from the top bar</span></div>
+        <hr>
+        <div><b>Trash</b><span>a page</span></div>
+        <div><b>Send feedback</b><span>opens a dialog</span></div>
+        <div><b>Settings</b><span>opens a dialog</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="finding">
+    <div class="n">F4</div>
+    <div><h3>Two tab strips look alike and mean different things</h3>
+      <p>Document tabs along the top are the window's. Page tabs along the foot are the document's. Same shape, same close button, same <code>+</code>: one makes a page, the other opens Home.</p></div>
+    <div class="viz"><div class="shots grey" data-shots="doc-tabs,board-inspector,table"></div></div>
+  </div>
+
+  <div class="finding">
+    <div class="n">F5</div>
+    <div><h3>Commands live in seven places, with no one way to reach them</h3>
+      <p>The dock, its <code>⋯</code>, the top bar's <code>⋯</code>, the New menu, a row's menu, the leader chords and Settings. There is no command palette. Search opens with <code>space O</code>, which cannot work while typing in a note, and with nothing typed it shows the vault as a second file tree.</p></div>
+    <div class="viz"><div class="shots grey" data-shots="search-empty-query,search,row-menu,new-menu"></div></div>
+  </div>
+
+  <div class="finding">
+    <div class="n">F6</div>
+    <div><h3>Home is a dialog-shaped card, not a place</h3>
+      <p>A 520 px card in an empty canvas, four fifths of the window blank. It is the first screen a new person sees and what every new tab shows.</p></div>
+    <div class="viz"><div class="shots grey" data-shots="home,home-empty-vault,phone-home"></div></div>
+  </div>
+
+  <div class="finding">
+    <div class="n">F7</div>
+    <div><h3>The shell has one breakpoint</h3>
+      <p>Under 720 px the sidebar becomes a sheet. Between 720 and about 1200 px, where a laptop or half a monitor lives, nothing gives way. On a phone the board keeps undo, redo and zoom, and every move between places is “open the sheet, then choose”.</p></div>
+    <div class="viz"><div class="shots grey" data-shots="laptop-tasks,laptop-calendar,phone-board,phone-sidebar,phone-tasks,phone-calendar"></div></div>
+  </div>
+
+  <div class="finding">
+    <div class="n">F8</div>
+    <div><h3>Settings mixes four owners behind one door</h3>
+      <p>The scope headings are honest and the modal is the app's most consistent screen. But it holds fifteen tabs, a document's layout sits among app preferences, the vault's settings have two doors, and the shortcuts exist twice.</p></div>
+    <div class="viz"><div class="shots grey" data-shots="settings-appearance,settings-vault-general,settings-board-layout,phone-settings"></div></div>
+  </div>
+
+  <div class="finding">
+    <div class="n">F9</div>
+    <div><h3>What is quiet is not always what matters least</h3>
+      <p>Read in greyscale the chrome mostly holds: current rows and tabs are a fill and a heavier weight. Three things lean on hue alone: an overdue date, the one accent button on Tasks, and status marks in a calendar cell. Type hierarchy in the sidebar is flat, so it reads as one list of twenty rows.</p></div>
+  </div>
+
+  <h2>What works and should survive</h2>
+  <div class="grid three">
+    <div class="box"><h3>The file tree</h3><p class="soft">Virtual, keyboard-complete, drag and multi-select.</p></div>
+    <div class="box"><h3>One toggle that never moves</h3><p class="soft">Top left, in every state.</p></div>
+    <div class="box"><h3>Make, then name</h3><p class="soft">A new file opens at once and is named where its title is drawn.</p></div>
+    <div class="box"><h3>Scoped settings</h3><p class="soft">You, this computer, this vault; saved as they change.</p></div>
+    <div class="box"><h3>The floating dock</h3><p class="soft">It keeps the canvas whole.</p></div>
+    <div class="box"><h3>One history for the window</h3><p class="soft">Back walks across tabs.</p></div>
+  </div>
+
+  <h2>Every surface</h2>
+  <p>Fifty-eight pictures from the running app, at 1440, 1024 and 390 px wide. Select one to enlarge it.</p>
+  <div class="tools">
+    <button type="button" id="tone" aria-pressed="true">Greyscale</button>
+    <span class="meta">On: structure without hue. Off: as shipped, in the Paper theme.</span>
+  </div>
+  <div id="gallery"></div>
+
+  <h2>What needs deciding</h2>
+  <div class="ask">
+    <ol>
+      <li><b>Who leads when the two audiences pull apart.</b> The learner <span class="rec">recommended</span>, the builder with an agent, or both weighted equally.</li>
+      <li><b>How far the skeleton may move.</b> Tidy the regions in place; restructure them <span class="rec">recommended</span>; or rethink the window as panes.</li>
+      <li><b>Which findings carry into depths 2 and 3.</b> All nine, or strike any that are not problems.</li>
+      <li><b>Which windows the mockups are drawn for.</b> Desktop and laptop with phone as a check <span class="rec">recommended</span>, or all three in full.</li>
+    </ol>
+  </div>
+</div>
+
+<dialog id="zoom" aria-label="Enlarged picture"><img alt=""><p></p></dialog>
+
+<script>
+const GROUPS = [
+  ["Home and first run", ["home", "home-empty-vault"]],
+  ["Board", ["board", "board-no-sidebar", "board-selected", "board-inspector", "board-library", "board-assistant-panel", "board-all-panels", "board-dock-more", "board-page-more", "board-shortcuts"]],
+  ["Note, task, project", ["note", "note-page-more", "task-note", "project-note"]],
+  ["Table and quiz", ["table", "quiz", "quizzes"]],
+  ["Tasks", ["tasks", "tasks-panel", "tasks-new"]],
+  ["Calendar, Graph, Assistant, Trash", ["calendar-month", "calendar-week", "graph", "assistant", "trash"]],
+  ["Search, menus, tabs", ["search", "search-empty-query", "new-menu", "row-menu", "tree-filter", "vault-switcher", "templates", "doc-tabs", "doc-tabs-overflow"]],
+  ["Settings", ["settings-appearance", "settings-ai", "settings-providers", "settings-vault-general", "settings-vault-files", "settings-agent-access", "settings-board-layout", "settings-shortcuts", "settings-about"]],
+  ["Laptop, 1024 px", ["laptop-board-all-panels", "laptop-note", "laptop-tasks", "laptop-calendar"]],
+  ["Phone, 390 px", ["phone-home", "phone-sidebar", "phone-board", "phone-note", "phone-tasks", "phone-calendar", "phone-graph", "phone-settings", "phone-search"]],
+];
+const label = (n) => n.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+const zoom = document.getElementById("zoom");
+function figure(name) {
+  const f = document.createElement("figure");
+  f.className = "shot";
+  const b = document.createElement("button");
+  b.type = "button";
+  b.setAttribute("aria-label", "Enlarge: " + label(name));
+  const img = document.createElement("img");
+  img.src = "screens/" + name + ".webp";
+  img.alt = label(name) + ", as the app ships";
+  img.loading = "lazy";
+  b.append(img);
+  b.addEventListener("click", () => {
+    zoom.querySelector("img").src = img.src;
+    zoom.querySelector("p").textContent = label(name);
+    zoom.className = document.getElementById("gallery").className;
+    zoom.showModal();
+  });
+  const c = document.createElement("figcaption");
+  c.textContent = label(name);
+  f.append(b, c);
+  return f;
+}
+zoom.addEventListener("click", () => zoom.close());
+for (const el of document.querySelectorAll("[data-shots]")) for (const n of el.dataset.shots.split(",")) el.append(figure(n));
+const gallery = document.getElementById("gallery");
+gallery.className = "grey";
+for (const [title, names] of GROUPS) {
+  const h = document.createElement("h3");
+  h.textContent = title;
+  h.style.margin = "22px 0 8px";
+  const g = document.createElement("div");
+  g.className = "shots";
+  for (const n of names) g.append(figure(n));
+  gallery.append(h, g);
+}
+const tone = document.getElementById("tone");
+tone.addEventListener("click", () => {
+  const on = tone.getAttribute("aria-pressed") !== "true";
+  tone.setAttribute("aria-pressed", String(on));
+  gallery.className = on ? "grey" : "";
+  for (const el of document.querySelectorAll("[data-shots]")) el.classList.toggle("grey", on);
+});
+</script>

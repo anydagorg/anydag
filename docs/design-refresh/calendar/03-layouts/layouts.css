@@ -1,0 +1,61 @@
+
+/* The calendar, depth C3: the days down a page, a day in hours, and three months. No hue anywhere. */
+.cw.tall { height: 430px; }
+.cw .m.dl.flat { border: 0; padding: 0; margin: 0; background: none; font-size: 11px; }
+.cw .dl.flat .rw { min-height: 21px; }
+.cw .dl.flat .rw:first-child { border-top: 0; }
+.cw .dl .rw.fin, .cw .dl .rw.fin .id { color: var(--soft); }
+.cw .dl .rw .s { margin-top: 0; }
+.cw .dl .rw.out { margin-left: 0; padding-left: 4px; }
+
+/* B: the days down the page. */
+.pw.down, .pw.hrs { grid-template-columns: 158px minmax(0, 1fr); }
+.dn { min-width: 0; overflow: hidden; }
+.bn { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 0 8px; padding: 3px 12px 3px 10px; border-bottom: 1px solid var(--line); }
+.bn .bh { padding-top: 3px; color: var(--soft); }
+.bn .bh b { color: var(--fg); font-weight: 600; }
+.bn .bh span { display: block; font-size: 10px; }
+.bn.now { background: var(--fill-1); }
+.bn.now .bh, .bn.now .bh b { color: var(--fg); font-weight: 700; }
+.cw.phone { min-width: 0; width: 100%; max-width: 330px; height: auto; grid-template-rows: 34px auto; }
+.cw.phone .bn { grid-template-columns: 56px minmax(0, 1fr); padding: 3px 8px; }
+
+/* The week in hours keeps the plan's side. */
+.pw.hrs .hg { border-left: 0; }
+.chip.tsk { background: none; border: 1px solid var(--line); }
+
+/* A day: its list at the left, its hours at the right. */
+.dw { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; }
+.dw .dlst { border-right: 1px solid var(--line); padding: 6px 10px; }
+.dw .ft2 { border-top: 1px solid var(--line); margin-top: 2px; padding: 5px 0; color: var(--soft); font-size: 10.5px; }
+.dw .lh { padding-left: 0; }
+.dw .hr1 { display: grid; grid-template-columns: 38px minmax(0, 1fr); margin-top: 8px; background: repeating-linear-gradient(to bottom, transparent 0 21px, var(--line) 21px 22px); }
+.dw .hr1 .gut { position: relative; font-size: 9px; color: var(--soft); }
+.dw .hr1 .gut span { position: absolute; right: 5px; }
+.dw .hr1 .c { position: relative; border-left: 1px solid var(--line); }
+
+/* A month. */
+.cw.mon { height: auto; grid-template-rows: 34px auto; }
+.mo { display: grid; grid-template-columns: 112px repeat(7, minmax(0, 1fr)); }
+.mo .mh { display: contents; }
+.mo .mh span { padding: 3px 6px; color: var(--soft); font-size: 10px; border-bottom: 1px solid var(--line); }
+.mo .wk { padding: 5px 8px; border-bottom: 1px solid var(--line); background: var(--fill-1); display: grid; align-content: start; gap: 1px; }
+.mo .wk span { color: var(--soft); font-size: 10px; }
+.mo .dy { min-height: 58px; padding: 3px 4px 4px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; display: grid; align-content: start; gap: 1px; }
+.mo .dy i { font-style: normal; font-size: 10px; color: var(--soft); padding: 0 2px; }
+.mo .dy.now i { color: var(--fg); font-weight: 700; }
+.mo .dy.off i { opacity: 0.55; }
+.mo .l { font-size: 10px; line-height: 1.35; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 3px; }
+.mo .l.k { border: 1px solid var(--fill-3); font-weight: 600; }
+.mo .l.x { color: var(--soft); border-left: 2px dashed var(--fill-3); border-radius: 0; }
+.mo .l.t { position: relative; padding-left: 14px; }
+.mo .l.t::before { content: ""; position: absolute; left: 3px; top: 3px; width: 7px; height: 7px; border-radius: 50%; border: 1.2px solid var(--soft); box-sizing: border-box; }
+.mo .l.t.fin { color: var(--soft); }
+.mo .l.t.fin::before { background: var(--soft); }
+.mo .l.q { color: var(--soft); }
+
+/* A month as a list of weeks. */
+.wl { display: grid; }
+.wl .wr { display: grid; grid-template-columns: 112px 86px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.wl .wr.now { background: var(--fill-1); }
+.wl .g2 { min-width: 0; }
