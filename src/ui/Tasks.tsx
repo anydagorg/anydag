@@ -59,6 +59,7 @@ import { TASKS_DISPLAY, writePref } from "@/settings/prefs";
 import { usePref } from "@/settings/usePref";
 
 import { Button, IconButton } from "./controls";
+import { ListRow } from "./ListRow";
 import { startDrag } from "./pointerDrag";
 import type { ProjectFilter } from "./projectFilter";
 import { ProjectChip } from "./ProjectBar";
@@ -112,7 +113,7 @@ import { drawn, offsetsOf, windowFor, type Window } from "./virtual";
  * refused; the file is the truth and this page is one round trip behind it, like the sidebar.
  *
  * **The status mark is the row's checkbox** (#311): one click marks a task done, or a done one to do
- * again, and the row stays where it was — struck through — until the toast that says so goes, so a
+ * again, and the row stays where it was — done, its name quiet — until the toast that says so goes, so a
  * mis-click is undone where it happened. The three statuses are in the row's menu.
  */
 
@@ -1234,22 +1235,23 @@ function TaskRow({
   /** Just made here: tinted for a moment, and brought into view. */
   fresh?: boolean;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     if (fresh) ref.current?.scrollIntoView({ block: "nearest" });
   }, [fresh]);
   const items = r.task.items;
   const changed = r.task.changed;
   return (
-    <div
-      ref={ref}
+    <ListRow
+      rowRef={ref}
       style={style}
       className="dag-tasks__row"
       role="listitem"
       data-dag-task-row={r.name}
       data-fresh={fresh ? "" : undefined}
-      data-selected={selected ? "" : undefined}
-      data-done={finished(r.task.state) ? "" : undefined}
+      selected={selected}
+      needs={overdue(r.task)}
+      done={finished(r.task.state)}
       onClickCapture={(e: ReactMouseEvent) => {
         if (!onPick || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
         e.preventDefault();
@@ -1261,93 +1263,107 @@ function TaskRow({
         e.preventDefault();
         onMenu(r, { x: e.clientX, y: e.clientY });
       }}
-    >
-      {onCheck ? (
-        <button
-          type="button"
-          className="dag-task-pri dag-tasks__pri"
-          data-dag-task-priority={r.task.priority ?? "none"}
-          aria-label={`${r.title}: priority, ${r.task.priority ? PRIORITY_LABEL[r.task.priority].toLowerCase() : "none"}`}
-          aria-haspopup="menu"
-          title={r.task.priority ? `Priority: ${PRIORITY_LABEL[r.task.priority]}` : "Set a priority"}
-          onClick={(e) => onMenu(r, under(e.currentTarget), "priority")}
-        >
-          <PriorityMark priority={r.task.priority} />
-        </button>
-      ) : (
-        <span
-          className="dag-task-pri dag-tasks__pri"
-          data-dag-task-priority={r.task.priority ?? "none"}
-          title={r.task.priority ? `Priority: ${PRIORITY_LABEL[r.task.priority]}` : undefined}
-        >
-          <PriorityMark priority={r.task.priority} />
-        </span>
-      )}
-      <StatusButton state={r.task.state} label={r.title} onState={onCheck ? (next) => onCheck(r, next) : undefined} />
-      <button
-        type="button"
-        className="dag-tasks__title"
-        data-dag-task-open={r.name}
-        title={r.name}
-        onClick={() => onOpen(r.name)}
-        onAuxClick={middle(() => onOpen(r.name))}
-      >
-        {r.title}
-      </button>
-      {r.task.body ? (
-        <span className="dag-tasks__page" data-dag-task-page="" title="Has a description">
-          <FileText size={14} strokeWidth={2} aria-hidden="true" />
-        </span>
-      ) : null}
-      <TagChips tags={r.tags} />
-      <RelationWords related={r.related} />
-      <span className="dag-tasks__spacer" />
-      <span className="dag-tasks__cell dag-tasks__cell--items">
-        {items ? (
-          <span
-            className="dag-tasks__items dag-voice-fact"
-            data-dag-task-items={`${items.done}/${items.total}`}
-            title={`${items.done} of ${items.total} check items ticked`}
-          >
-            <span className="dag-tasks__bar-track" aria-hidden="true">
-              <span className="dag-tasks__bar-fill" style={{ width: `${(items.done / items.total) * 100}%` }} />
-            </span>
-            {items.done}/{items.total}
-          </span>
-        ) : null}
-      </span>
-      <span className="dag-tasks__cell dag-tasks__cell--project">
-        {chip ? <ProjectChip project={chip.project} title={chip.title} /> : null}
-      </span>
-      <span className="dag-tasks__cell dag-tasks__cell--due">
-        <DueLabel task={r.task} />
-      </span>
-      <span className="dag-tasks__cell dag-tasks__cell--changed">
-        {changed ? (
-          <span
-            className="dag-tasks__changed dag-voice-fact"
-            data-dag-task-changed=""
-            title={`Changed ${new Date(changed).toLocaleString()}`}
-          >
-            <History size={12} strokeWidth={2} aria-hidden="true" />
-            {sinceText(changed)}
-          </span>
-        ) : null}
-        {onCheck ? (
-          <span className="dag-tasks__more">
-            <IconButton
-              size="sm"
-              aria-label={`${r.title}: more`}
-              tip="Status"
-              data-dag-task-more={r.name}
-              onClick={(e) => onMenu(r, under(e.currentTarget))}
+      mark={
+        <>
+          {onCheck ? (
+            <button
+              type="button"
+              className="dag-task-pri dag-tasks__pri"
+              data-dag-task-priority={r.task.priority ?? "none"}
+              aria-label={`${r.title}: priority, ${r.task.priority ? PRIORITY_LABEL[r.task.priority].toLowerCase() : "none"}`}
+              aria-haspopup="menu"
+              title={r.task.priority ? `Priority: ${PRIORITY_LABEL[r.task.priority]}` : "Set a priority"}
+              onClick={(e) => onMenu(r, under(e.currentTarget), "priority")}
             >
-              <MoreHorizontal size={14} strokeWidth={2} aria-hidden="true" />
-            </IconButton>
+              <PriorityMark priority={r.task.priority} />
+            </button>
+          ) : (
+            <span
+              className="dag-task-pri dag-tasks__pri"
+              data-dag-task-priority={r.task.priority ?? "none"}
+              title={r.task.priority ? `Priority: ${PRIORITY_LABEL[r.task.priority]}` : undefined}
+            >
+              <PriorityMark priority={r.task.priority} />
+            </span>
+          )}
+          <StatusButton state={r.task.state} label={r.title} onState={onCheck ? (next) => onCheck(r, next) : undefined} />
+        </>
+      }
+      name={
+        <>
+          <button
+            type="button"
+            className="dag-tasks__title dag-listrow__main"
+            data-dag-task-open={r.name}
+            title={r.name}
+            onClick={() => onOpen(r.name)}
+            onAuxClick={middle(() => onOpen(r.name))}
+          >
+            {r.title}
+          </button>
+          {r.task.body ? (
+            <span className="dag-tasks__page" data-dag-task-page="" title="Has a description">
+              <FileText size={14} strokeWidth={2} aria-hidden="true" />
+            </span>
+          ) : null}
+          <TagChips tags={r.tags} />
+          <RelationWords related={r.related} />
+        </>
+      }
+      facts={
+        <>
+          <span className="dag-tasks__cell dag-tasks__cell--items">
+            {items ? (
+              <span
+                className="dag-tasks__items"
+                data-dag-task-items={`${items.done}/${items.total}`}
+                title={`${items.done} of ${items.total} check items ticked`}
+              >
+                <span className="dag-tasks__bar-track" aria-hidden="true">
+                  <span className="dag-tasks__bar-fill" style={{ width: `${(items.done / items.total) * 100}%` }} />
+                </span>
+                {items.done}/{items.total}
+              </span>
+            ) : null}
           </span>
-        ) : null}
-      </span>
-    </div>
+          <span className="dag-tasks__cell dag-tasks__cell--project">
+            {chip ? <ProjectChip project={chip.project} title={chip.title} /> : null}
+          </span>
+        </>
+      }
+      end={
+        <>
+          <span className="dag-tasks__cell dag-tasks__cell--due">
+            <DueLabel task={r.task} said />
+          </span>
+          <span className="dag-tasks__cell dag-tasks__cell--changed">
+            {changed ? (
+              <span
+                className="dag-tasks__changed dag-voice-fact"
+                data-dag-task-changed=""
+                title={`Changed ${new Date(changed).toLocaleString()}`}
+              >
+                <History size={12} strokeWidth={2} aria-hidden="true" />
+                {sinceText(changed)}
+              </span>
+            ) : null}
+            {onCheck ? (
+              <span className="dag-tasks__more">
+                <IconButton
+                  size="sm"
+                  aria-label={`${r.title}: more`}
+                  tip="Status"
+                  data-dag-task-more={r.name}
+                  onClick={(e) => onMenu(r, under(e.currentTarget))}
+                >
+                  <MoreHorizontal size={14} strokeWidth={2} aria-hidden="true" />
+                </IconButton>
+              </span>
+            ) : null}
+          </span>
+        </>
+      }
+    />
   );
 }
 
