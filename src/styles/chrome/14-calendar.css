@@ -184,6 +184,11 @@
 .dag-calendar__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dag-calendar__time { flex: none; color: var(--dag-color-slate); font-variant-numeric: tabular-nums; }
 .dag-calendar__mark { flex: none; color: var(--dag-color-slate); }
+/* Where an event is (#735), after its title in its quieter ink: on a line of its own in the hour grid. */
+.dag-calendar__place { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dag-color-slate); }
+.dag-calendar__place::before { content: "· "; }
+.dag-cal-column > .dag-calendar__item .dag-calendar__place { flex-basis: 100%; white-space: nowrap; }
+.dag-cal-column > .dag-calendar__item .dag-calendar__place::before { content: none; }
 .dag-calendar__item[data-kind="event"] .dag-calendar__mark { color: var(--dag-color-accent); }
 
 /* An item's menu: the sidebar's menu control, placed at the pointer (or under the item, from the
@@ -624,5 +629,24 @@ html[data-dag-cal-pulling="y"] * { cursor: ns-resize !important; }
 .dag-eventbar__allday { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .dag-eventbar__zone { font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 .dag-projectbar + .dag-eventbar { margin-top: -12px; }
+/* Where it is (#735): a field as wide as the value column, with a button beside a link that opens it. */
+.dag-eventbar__where { flex-wrap: nowrap; }
+.dag-eventbar__where-input { flex: 1 1 auto; min-width: 0; max-width: 480px; }
+.dag-eventbar__where-input::placeholder { color: var(--dag-color-slate); }
+.dag-eventbar__open {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--dag-ui-radius-control);
+  color: var(--dag-color-slate);
+}
+.dag-eventbar__open:hover { color: var(--dag-color-ink); background: var(--dag-color-paper100); }
+.dag-eventbar__open:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* The place on the read-only line: an address as written, or a link that opens. */
+.dag-eventbar__place { min-width: 0; overflow-wrap: anywhere; }
+a.dag-eventbar__place { color: var(--dag-color-accent); text-decoration: underline; text-underline-offset: 2px; }
 .dag-sidebar__event { flex: none; }
 

@@ -215,11 +215,15 @@ export const ProjectBody = body(
 
 export const EventBody = body(
   "EventBody",
-  "When a note that is an event starts and ends. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone.",
+  "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
   {
     name: name("The note's name."),
     start: kept(z.string().nullable(), "A date (`YYYY-MM-DD`, all day) or a time."),
     end: kept(z.string().nullable(), "In `start`'s form: a date for an all-day event, a time for a timed one."),
+    where: kept(
+      z.string().nullable(),
+      "Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none.",
+    ),
   },
   ["name"],
 );
@@ -774,7 +778,7 @@ export const DOC_ROUTES = [
     method: "post",
     path: "/__board/event",
     operationId: "event",
-    summary: "Set when an event starts and ends",
+    summary: "Set when an event starts and ends, and where it is",
     tag: TAG,
     body: { schema: EventBody },
     answers: {
@@ -784,7 +788,7 @@ export const DOC_ROUTES = [
       ),
     },
     refuses: {
-      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end with no start, in the other form, or before the start.",
+      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start.",
       404: "No such note.",
       409: "The note kept changing underneath the edit.",
     },
