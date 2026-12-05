@@ -66,7 +66,8 @@ the task's file, and a sidebar row dropped on the canvas places it.
   `task_create`). The folder is made by the first task in it, never by opening the vault. A task's
   folder means nothing: moving the file changes nothing about the task.
 - **A task written before #716** — a `status:` and no kind — is a plain note, or an event when its
-  `start:` is a moment, until #722 brings it back. Nothing rewrites it.
+  `start:` is a moment, until a person converts the vault (*Converting the old lines*, #722). The app
+  never rewrites it.
 
 Names claimed, grepped first: `.anydag/tasks.json`, `dag:tasks-folder`, `data-dag-setting-tasks-folder`,
 `data-dag-search-task`, `data-dag-search-task-none`, `data-dag-search-numbered`, `data-dag-task-ref`,
@@ -551,7 +552,7 @@ What is load-bearing:
   `src/note/project.ts`, which the server, the page and the MCP tools import, held to
   `test/fixtures/projects.json` and the spec's cases. A missing or unknown state reads as planned;
   the old line, `project: active` with a `hue:`, is no project now but a note in a project called
-  *active*, and nothing rewrites it (#722 converts).
+  *active*, and the app never rewrites it (*Converting the old lines*).
 - **A project is called by its name**: its title, or its file's name when it has none — the
   listing's `titles`. Names compare trimmed and without case (`nameKey`). **Two projects cannot
   share one**: `POST /__board/project/create`, `/project/rename`, making a note a project, and a
@@ -595,8 +596,53 @@ Names claimed, grepped first: `dag-project*`, `dag-projectbar*`, `dag-sidebar__p
 **Out, and why:** tagging as membership (a reference links and does not enrol, and a tag — *Tags*
 below — groups documents without making any of them a project's); a folder as membership (#719
 dropped it: a file's place is the person's); a project's colour (T7.2) and the Projects place and
-page (#728); a converter for the old line (#722). Projects are reached over MCP too:
+page (#728); any reading of the old line by the app (a person converts it, *Converting the old
+lines*). Projects are reached over MCP too:
 `project_list`, `project_read`, `project_create`, `project_set`, `project_rename`.
+
+## Converting the old lines
+
+A vault written before #716 and #719 marks a task by a `status:`, and a project by a folder holding a
+note with `project: active`, `paused` or `done` and a `hue:`. Nothing in the app reads either.
+**`anydag tasks convert` brings such a vault across, and only when a person runs it** (#722,
+decisions T1.0, T3.3 and T7.2): opening a vault converts nothing, there is no offer to, and no route
+or MCP tool converts. `--dry-run` prints every file and every line that would go and come, with the
+vault's task count, and sends nothing but reads.
+
+| Old | New |
+|---|---|
+| `status: todo`, `in-progress`, `done` | `kind: task`, the vault's next `number:` and the `state:` of the same word, where the status was |
+| a project note: `project: active`, `paused`, `done`, `hue:` | `kind: project` and the `state:` of the same word; the colour goes |
+| a task under that note's folder | a `project:` line with the project's name; the file stays where it is |
+| an event: a `start:` moment and no kind | `kind: event` above the `start:` |
+
+The rules for one note are `src/note/convert.ts` (**the only reader of the old lines, imported by the
+command alone**, `test/convert.test.ts`) and the spec's *Converting the lines written before v0.2*
+with its `note/write/upgrade-*` cases. The rules that take a vault are `cli/convert.ts`:
+
+- **No line of the author's is overwritten.** A `kind:`, `state:` or `number:` in the way, a
+  frontmatter a line writer cannot change without changing something else, or a `status:` that is none
+  of the three leaves the file as it is, named with the reason. `project: active` where a
+  `kind: project` is called *Active* is a membership, and left.
+- **Membership was a path, so the innermost old project folder gives its name** to each task under
+  it — one already `kind: task` too, once, while the folder's note is still old. Only tasks: the other
+  notes and events in the folder are counted in the report, not joined. A project note at the top
+  level, or a second one in a folder, becomes a project with no tasks, and a nested project is in no
+  other.
+- **Two projects cannot share a name** (#719). The first by file name is converted and the others
+  left; their tasks gain the line on a run after one is renamed.
+- **Numbers go to the oldest task first** (the listing's `created`), minted one at a time through
+  `POST /__board/task/number`; the dry run reads what they will be from `GET /__board/task/number`.
+- **Every write is `POST /__board/put` under the sha1 the note was read at.** A 409 (or a note gone)
+  is reported and the file left to the other writer, and nothing is sent again; the command exits 3.
+  **Project notes are written last, and one whose folder had a task skipped waits**, so the next run
+  still finds an old project folder and finishes both. A number minted for a skipped write is spent.
+- **A second run changes nothing**, and a file converted whole is one write, so none is half converted.
+- **Templates are converted** — the notes made from them are then what they were — with no number, in
+  no project. A file in the trash is not listed, so one restored later is converted by another run.
+- The store writes what it always writes, LF with no byte-order mark (#649): a CRLF file's every line
+  ending changes, which the dry run says under the file.
+- There is no undo and no snapshot: the dry run is the check, and a copy of the folder the way back.
 
 ## Tags
 
@@ -814,7 +860,8 @@ Eighteen things are load-bearing:
   event's lines, unread, and gives the task the day the event starts (#721). `kind: event` with no `start:` is no event: nothing puts it on a day. **A note with a
   `start:` and no kind is still an event** — every event written before #735 is one, and a
   `status:` decides nothing since #716, so a task written before it with a `start:` is one too —
-  until #722 converts them; whether one is read after that is the maintainer's to say.
+  until `anydag tasks convert` (#722) writes their kinds; whether a `start:` with no kind is read after
+  that is the maintainer's to say.
 - **The kind follows the start** (`eventChangeFor`, `taskChangeFor`'s twin, inside `withEvent`): a
   plain note given a start is written `kind: event` with it — `event_set`, the route; *Turn into an
   event* writes its own (#721) — and an event whose start is taken out loses that line with

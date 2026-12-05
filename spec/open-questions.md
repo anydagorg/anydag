@@ -31,6 +31,7 @@ same commit.
 | [#737](https://github.com/mouhcineToumi/anydag/issues/737) | note | An event may carry `remind:`, how long before its start an app reminds: a number and `m`, `h` or `d`, reported normalised (`30m`). A value that is not one is no reminder. The note model's event gains `remind`, and the note edits gain `{"remind": …}`. | `note/read/event-remind`, `event-remind-spelling`, `event-remind-invalid`, `note/write/event-remind`, `event-remind-remove`, `event-remind-series` |
 | [#739](https://github.com/mouhcineToumi/anydag/issues/739) | note | An event may be kept from another calendar: `from:`, the calendar's name (never its address), and `uid:`, the outside event's id, both strings, both needed. The file's own `start:` and `end:` stay its time; an app with that calendar may show where the outside event is now, and writes a new time only when the person asks. The two lines were the author's. The note model's event gains `from` and `uid`, and the note edits gain `{"kept": …}`. | `note/read/event-kept`, `event-kept-half`, `event-kept-not-string`, `note/write/event-kept`, `event-kept-remove`, `event-kept-quoted` |
 | [#721](https://github.com/mouhcineToumi/anydag/issues/721) | note | *Turning into another kind*: a note, a task, an event and a project turn into each other, and only the kind line changes — rewritten where it is, taken out for a note, put back right before `number:` — so a task turned into a note and back is the same file. What the new kind lacks is filled in: a task's number and state (`inbox`, or `todo` from an event), an event's day as a task's `day:` and `week:`, a task's start as an event at the next whole hour on its day, else its due date, else today, and `state: active` for a project. A task made a project takes its sub-tasks: their `parent:` becomes its `project:`. `kind: note` is new: a plain note, never an event, written where taking the kind out would leave a `start:` that reads as one. The note model's `kind` gains `note`, and the note edits gain `{"turn": …}` and `{"adopt": …}`. | `note/read/kind-note`, every `note/write/turn-*`, `note/write/adopt-subtask` |
+| [#722](https://github.com/mouhcineToumi/anydag/issues/722) | note | *Converting the lines written before v0.2*: a person's one-off conversion of a `status:` task into `kind: task` with a number and the `state:` of the same word, a `project:` note into `kind: project` (its `hue:` taken out) with its folder's tasks given a `project:` line, and a `start:` event into `kind: event`. No reader changes: nothing converts a file on its own, and no old line gains a meaning. The note edits gain `{"upgrade": …}`. | every `note/write/upgrade-*` |
 
 ## Oddities
 
@@ -87,9 +88,10 @@ implementation would have to copy them by accident.
 14. **What a kind is for.** `kind:` is a key of its own (#716). `task`, `event` (#735) and
     `project` (#719) read as their kinds, and none is reserved now. A `start:` still makes any note
     but a task or a project an event, so the events written before v0.2 stay on the calendar: should
-    a later version read only `kind: event`, once a vault can be converted (#722)? *Turning into a
-    note* (#721) writes `kind: note` only because of this reading: were only `kind: event` an event,
-    it could always take the line out, and `kind: note` would never be written.
+    a later version read only `kind: event`, now that a vault can be converted (#722 writes the kind
+    into them)? *Turning into a note* (#721) writes `kind: note` only because of this reading: were
+    only `kind: event` an event, it could always take the line out, and `kind: note` would never be
+    written.
 15. **Two projects, one name.** A project is called by its title, and the app refuses to give one a
     name another has (#719). A vault written by hand, or two devices apart, can still hold two. The
     format says a note that names them is in the first by file name, and both are told. Should a
