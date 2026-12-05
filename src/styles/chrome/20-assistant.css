@@ -198,6 +198,8 @@
 
 @media (max-width: 719px) {
   .dag-chat-composer { margin-inline: 12px; }
+  /* There the popover spans the header's gutters, and its list with it. */
+  .dag-assistant__history { width: auto; }
 }
 
 /* -- Generate flashcards (#140) -------------------------------------------------------------- */
