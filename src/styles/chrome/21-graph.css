@@ -217,22 +217,22 @@
   pointer-events: none;
   z-index: var(--dag-ui-layer-chrome);
 }
+/* A state says itself at the top of the reading column, not in the middle of the page (#665). The
+   form is pointer-events: none through its wrapper so the paper behind still takes a wheel, and its
+   actions are the one thing a press can reach. */
 .dag-graph__empty {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--dag-ui-space-3);
-  padding: var(--dag-ui-space-5);
-  font-size: var(--chrome-text-md);
+  align-items: stretch;
+  justify-content: flex-start;
+  overflow: auto;
   color: var(--dag-color-slate);
-  text-align: center;
+  text-align: left;
   pointer-events: none;
 }
-.dag-graph__empty > p { max-width: 360px; margin: 0; }
-.dag-graph__empty > button { pointer-events: auto; }
+.dag-graph__empty .dag-state__acts { pointer-events: auto; }
 
 @media (max-width: 719px) {
   .dag-graph__find { right: var(--dag-ui-space-4); width: auto; }

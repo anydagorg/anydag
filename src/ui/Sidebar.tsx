@@ -107,6 +107,7 @@ import {
   type Picked,
   type Row,
 } from "./tree";
+import { Progress } from "./StateForm";
 import { Button, IconButton } from "./controls";
 import {
   filterByKind,
@@ -339,7 +340,12 @@ export interface SidebarFiles {
    * like any other file. Resolves to the sentences for any the server — or its upload limits —
    * refused, which the column says under the tree.
    */
-  upload(files: readonly File[], folder: string): Promise<string[]>;
+  upload(
+    files: readonly File[],
+    folder: string,
+    /** How many have been sent, after each one: the column's count and bar (#665). */
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<string[]>;
   /** Change a note's status or due date, make it a task, or make it a plain note again. */
   task(name: string, change: TaskChange): void;
   /** Move an event, make a note one, or make it a plain note again. */
@@ -708,7 +714,7 @@ export function Sidebar({
   /* What a move to another vault was refused with, said under the tree until the next one. */
   const [moveProblem, setMoveProblem] = useState<string | null>(null);
   /* Uploads: how many are on their way, and what the last lot was refused with. */
-  const [uploading, setUploading] = useState(0);
+  const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [uploadProblems, setUploadProblems] = useState<string[]>([]);
   /* The last create the server refused, in its own words, shown under the tree. A locked app
      says it through the lock's notice and Unlock instead, so this stays empty there. */
@@ -722,11 +728,11 @@ export function Sidebar({
       if (!list.length) return;
       if (lockedRef.current) return void refuseLocked();
       setUploadProblems([]);
-      setUploading((n) => n + list.length);
-      void files.upload(list, folder).then((errors) => {
-        setUploading((n) => Math.max(0, n - list.length));
-        setUploadProblems(errors);
-      });
+      setUploading({ done: 0, total: list.length });
+      void files
+        .upload(list, folder, (done, total) => setUploading({ done, total }))
+        .then((errors) => setUploadProblems(errors))
+        .finally(() => setUploading(null));
     },
     [files],
   );
@@ -2012,9 +2018,13 @@ export function Sidebar({
         </p>
       ) : null}
       {uploading ? (
-        <p className="dag-sidebar__none" role="status" data-dag-sidebar-uploading={uploading}>
-          Uploading {uploading === 1 ? "a file" : `${uploading} files`}…
-        </p>
+        <Progress
+          label="Uploading…"
+          done={uploading.done}
+          total={uploading.total}
+          className="dag-sidebar__uploading"
+          data={{ "data-dag-sidebar-uploading": uploading.done }}
+        />
       ) : null}
       {uploadProblems.map((problem) => (
         <p key={problem} className="dag-sidebar__none" role="alert" data-dag-sidebar-upload-problem="">
