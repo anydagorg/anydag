@@ -740,7 +740,7 @@ test("a row's three slots keep their place: every date starts at one x, an empty
   page,
 }) => {
   const a = write("slot-a", "Plan the offsite", ["kind: task", "state: todo", "priority: high", `due: ${day(4)}`]);
-  const b = write("slot-b", "Pay the venue", ["kind: task", "state: todo", `due: ${day(-3)}`]);
+  const b = write("slot-b", "Pay the venue", ["kind: task", "number: 97231", "state: todo", `due: ${day(-3)}`]);
   const c = write("slot-c", "Read the contract", ["kind: task", "state: in-review"]);
   const d = write("slot-d", "Book the train", ["kind: task", "state: in-progress", "priority: low"]);
   await tasksPage(page, a);
@@ -771,6 +771,7 @@ test("a row's three slots keep their place: every date starts at one x, an empty
   await page.setViewportSize({ width: 390, height: 800 });
   const row = page.locator(`[data-dag-task-row="${b}"]`);
   await expect(row.locator("[data-dag-task-status]")).toBeVisible();
+  await expect(row.locator("[data-dag-task-number]")).toHaveText("#97231");
   await expect(row.locator("[data-dag-task-number]")).toBeVisible();
   await expect(row.locator("[data-dag-task-open]")).toBeVisible();
   await expect(row.locator("[data-dag-task-due]")).toBeVisible();

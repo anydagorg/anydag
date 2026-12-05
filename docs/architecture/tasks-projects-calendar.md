@@ -174,7 +174,7 @@ reads what is being worked on first and the board's columns run the way work mov
 states come in two orders. The tabs count every task the vault lists, whatever the filter line
 narrows the list to; the board shows every state, so there no tab is pressed and a press goes back
 to the list. *Done* is ordered by what changed last. Under 720px of page a row keeps its mark,
-number, title and date, and the project and priority slots go (a container query on `.dag-tasks`, so
+number, title and date (and its tags, folded to their *+n*), and the project and priority slots go (a container query on `.dag-tasks`, so
 a docked sidebar narrows it too). A filter that matches nothing says what it
 searched and offers *Clear the filter* and, on *Open*, *Look in Done too*. `src/ui/taskModel.ts`
 holds the rules with no drawing in them (`test/task-model.test.ts`), and `TasksMenu` is the page's

@@ -311,7 +311,8 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
   width, `data-dag-task-slot`). Every date starts at the same x down a list, and an empty slot keeps
   its room. The row's `⋯` has a place of its own after them. Never a run of words, never two lines.
 - **Under 720px of page** (a container query on `.dag-tasks`) a row keeps its mark, number, title and
-  date; the project and priority slots go, and what sits after the title.
+  date; the project and priority slots go, and the check items and page mark after the title (the
+  tags stay, folded to their *+n*).
 - Display switching a slot off takes it from **every** row, so the dates still line up.
 - A list of tasks grouped by state reads **what needs the person first**: In review, In progress,
   Todo (the overdue task first), Inbox, Backlog, then Done and Cancelled **folded to a quiet heading**
