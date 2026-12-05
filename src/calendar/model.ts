@@ -397,8 +397,14 @@ export function calOrder(a: CalItem, b: CalItem): number {
 
 /* -- lanes: bars across a run of days --------------------------------------------------------- */
 
-export interface Bar {
-  item: CalItem;
+/** What a lane packs: anything with a first and a last day. */
+interface Span {
+  first: string;
+  last: string;
+}
+
+export interface Bar<T extends Span = CalItem> {
+  item: T;
   /** The column it starts in and how many it covers, within the run. */
   col: number;
   span: number;
@@ -412,12 +418,12 @@ export interface Bar {
  * The items that touch `days`, packed into lanes so no two overlap — the lowest lane that is free,
  * in `itemsOf`'s order, which puts the long bars at the top where the eye finds them.
  */
-export function lanes(items: readonly CalItem[], days: readonly string[]): Bar[] {
+export function lanes<T extends Span = CalItem>(items: readonly T[], days: readonly string[]): Bar<T>[] {
   if (!days.length) return [];
   const first = days[0]!;
   const last = days[days.length - 1]!;
   const taken: boolean[][] = [];
-  const out: Bar[] = [];
+  const out: Bar<T>[] = [];
   for (const item of items) {
     if (item.last < first || item.first > last) continue;
     const col = Math.max(0, daysBetween(first, item.first));

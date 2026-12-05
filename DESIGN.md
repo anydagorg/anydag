@@ -510,6 +510,35 @@ month draws inside it is each range's own.
 Calendar hands the header `where` and draws the side and its sheet, and no small month is left in
 `src/`.
 
+### The month
+
+**In a month, days hold what is fixed and a week says what it holds** (#744, decisions C3.3 and
+C4.0). Drawn by `src/ui/CalendarMonth.tsx` and placed by `src/calendar/month.ts`.
+
+- **A day holds its marks and its events, three lines (`MONTH_LINES`) and then *N more*** (`dag-cal-more`),
+  which opens that day; so does the day's number. **No task is drawn on the day it is picked for**: it
+  is in its week's count. No note is a line of a day.
+- **Each week's row begins with the week itself** (`dag-cal-weekof`): *This week* or its days, then how
+  it is going — the bar and *5 of 9 done* for this week and the past, *4 tasks* or *No tasks yet* for
+  one to come. The count is `weekPlan`'s, over the whole vault, as the header's is. The whole cell is
+  one button, which opens the week; its background is `paper100`.
+- **A thing that covers more than one day is one band**, and one that crosses a week's end goes on in
+  the next row, square where it is cut.
+- **Told by shape and weight, never by a hue**: a timed event is its time and its title; an event that
+  is all day is a `paper200` band; a **mark** — a deadline, a start, a milestone, a target — is
+  outlined (`data-mark`), a task's date saying *Due*, *Overdue* or *Starts* before its title
+  (`dag-cal-month__word`), a project's saying the project; another calendar's is dashed and quiet. *Overdue*
+  is the only heavy word. An event that is over is quiet (`data-over`).
+- **Today is a filled disc on its number** (`dag-cal-day__num`): `ink` with `paper` figures.
+- **Under 720px a day is its number and a sign for each thing it holds, three at most: a dot an event,
+  a square a mark** (`data-sign`). Under the grid is the chosen day: its heading, which opens it; its
+  list, where every name wraps and is read in full; how many notes were made on it, which opens their
+  list; and **its week in one line** (`dag-cal-dots__week`), which opens the week.
+
+`npm run check:design` holds the closed parts: a day's lines are three, a month draws no task on the
+day it is picked for, the Calendar draws the week's cell and the phone's month, and today's number and
+the two signs are styled as above.
+
 ## The side panel
 
 **One side panel, one tenant at a time** (#669, decisions 3.1 and 2.4): `dag-sidepanel`

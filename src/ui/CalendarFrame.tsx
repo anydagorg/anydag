@@ -360,7 +360,6 @@ type Next = NonNullable<RangeAnswer["next"]>;
  * say it to a screen reader. A week with nothing planned says so.
  */
 export function WeekGoing({ side, now }: { side: Side; now: PlanNow }) {
-  const share = side.planned ? Math.round((side.done / side.planned) * 100) : 0;
   const week = weekWords(side.week, now);
   return (
     <span
@@ -368,14 +367,19 @@ export function WeekGoing({ side, now }: { side: Side; now: PlanNow }) {
       data-dag-cal-going={`${side.done}/${side.planned}`}
       title={`${week}: ${side.done} of ${side.planned} planned tasks done`}
     >
-      {side.planned ? (
-        <span className="dag-cal-going__bar" aria-hidden="true">
-          <span className="dag-cal-going__fill" style={{ width: `${share}%` }} />
-        </span>
-      ) : null}
+      {side.planned ? <GoingBar done={side.done} planned={side.planned} /> : null}
       <span className="dag-cal-going__words dag-voice-fact">
         {side.planned ? `${side.done} of ${side.planned} done` : "Nothing planned"}
       </span>
+    </span>
+  );
+}
+
+/** The bar that repeats a week's *done of planned* for the eye: the header's, and a month's week's (#744). */
+export function GoingBar({ done, planned }: { done: number; planned: number }) {
+  return (
+    <span className="dag-cal-going__bar" aria-hidden="true">
+      <span className="dag-cal-going__fill" style={{ width: `${Math.round((done / planned) * 100)}%` }} />
     </span>
   );
 }
@@ -411,7 +415,7 @@ interface PlanProps {
 }
 
 /** A press on a link that a modifier or a middle button means for the browser: a new tab, a new window. */
-const forBrowser = (e: ReactMouseEvent): boolean => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
+export const forBrowser = (e: ReactMouseEvent): boolean => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
 
 /**
  * The plan, beside a day or a week (C3.0, C4.3): the week's tasks with no day yet, each opening its

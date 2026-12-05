@@ -195,7 +195,7 @@ interface NextWeek {
 }
 
 /** A month's week (C3.3): how many tasks are planned for it — and for this week and the past, how many are done. */
-interface MonthWeek {
+export interface MonthWeek {
   week: string;
   first: string;
   last: string;
@@ -539,6 +539,24 @@ function nextWeek(index: RangeIndex, week: string, now: RangeNow): NextWeek {
 }
 
 /**
+ * A month's week from its plan (C3.3): how many tasks are planned for it, whether it is past, this
+ * week or to come, and — except for one to come — how many are done. The route's month and the
+ * page's are both this.
+ */
+export function monthWeek(w: WeekPlan, now: PlanNow): MonthWeek {
+  const behind = weeksBetween(w.week, weekHolding(now.today, now.weekStart));
+  const when = behind > 0 ? "past" : behind === 0 ? "this" : "coming";
+  return {
+    week: w.week,
+    first: w.first,
+    last: w.last,
+    when,
+    planned: w.planned,
+    ...(when === "coming" ? {} : { done: w.done }),
+  };
+}
+
+/**
  * What a day, a week or a month around `date` holds (#740). A day and a week carry their week's side
  * and what next week holds; a month carries each week's count instead, and none of its days holds a
  * picked task (C3.3).
@@ -553,25 +571,8 @@ export function calendarRange(index: RangeIndex, ask: { range: RangeKind; date: 
       const { tasks: _all, ...plan } = weeks[0]!;
       return { ...base, days, week: { ...plan, waiting: waitingInTodo(index) }, next: nextWeek(index, plan.week, now) };
     }
-    case "month": {
-      const thisWeek = weekHolding(now.today, now.weekStart);
-      return {
-        ...base,
-        days: days.map((d) => ({ ...d, tasks: [] })),
-        weeks: weeks.map((w) => {
-          const behind = weeksBetween(w.week, thisWeek);
-          const when = behind > 0 ? "past" : behind === 0 ? "this" : "coming";
-          return {
-            week: w.week,
-            first: w.first,
-            last: w.last,
-            when,
-            planned: w.planned,
-            ...(when === "coming" ? {} : { done: w.done }),
-          };
-        }),
-      };
-    }
+    case "month":
+      return { ...base, days: days.map((d) => ({ ...d, tasks: [] })), weeks: weeks.map((w) => monthWeek(w, now)) };
     default:
       return assertNever(ask.range);
   }

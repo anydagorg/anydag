@@ -184,16 +184,20 @@
 }
 .dag-calendar__kind[aria-pressed="true"] .dag-calendar__tick { background: var(--dag-color-accent); border-color: var(--dag-color-accent); }
 
-/* A month on a phone: numbers and dots, and the chosen day's list under the grid. */
-.dag-cal-dots { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-.dag-cal-dots__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; }
+/*
+ * A month on a phone (#744, C4.0): each day its number and a sign for what it holds — **a dot an
+ * event, a square a mark**, told by shape — then the chosen day's list, whose names wrap so every one
+ * is read, and its week in one line. Today is a filled disc; the chosen day a tint with an outline.
+ */
+.dag-cal-dots { flex: 1; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+.dag-cal-dots__grid { flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 2px; }
 .dag-cal-dots__name { padding: 4px 0; text-align: center; font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
 .dag-cal-dots__day {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  height: 48px;
+  min-height: 48px;
   padding: 4px 0 0;
   font: inherit;
   color: var(--dag-color-ink);
@@ -203,18 +207,44 @@
   cursor: pointer;
 }
 .dag-cal-dots__day[data-out] { color: var(--dag-color-slate); }
-.dag-cal-dots__num { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; font-size: var(--chrome-text-lg); }
-.dag-cal-dots__day[data-today] .dag-cal-dots__num { color: var(--dag-color-accent); font-weight: var(--dag-ui-weight-strong); }
-.dag-cal-dots__day[aria-selected="true"] .dag-cal-dots__num { color: var(--dag-color-card); background: var(--dag-color-accent); font-weight: var(--dag-ui-weight-strong); }
+.dag-cal-dots__day[aria-selected="true"] { background: var(--dag-color-paper200); box-shadow: inset 0 0 0 1px var(--dag-color-outline); }
 .dag-cal-dots__day:focus-visible { box-shadow: var(--focus-ring-inset); }
-.dag-cal-dots__marks { display: flex; gap: 3px; height: 5px; }
-.dag-cal-dots__marks i { width: 5px; height: 5px; border-radius: 50%; background: var(--dag-color-muted); }
-.dag-cal-dots__marks i[data-kind="event"] { background: var(--dag-color-accent); }
-.dag-cal-dots__marks i[data-kind="task"] { background: var(--dag-color-hues-ochre); }
-.dag-cal-dots__list { display: flex; flex-direction: column; gap: 4px; padding: 12px 4px 16px; border-top: 1px solid var(--dag-color-outline); }
-.dag-cal-dots__list h2 { margin: 0 0 6px; font-size: var(--chrome-text-xl); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
-.dag-cal-dots__list .dag-calendar__item { min-height: 44px; padding: 0 10px; font-size: var(--chrome-text-lg); line-height: var(--dag-ui-leading-lg); border-radius: var(--dag-ui-radius-control); }
-.dag-cal-dots__none { margin: 0; font-size: var(--chrome-text-lg); color: var(--dag-color-slate); }
+.dag-cal-dots__num { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; border-radius: var(--dag-ui-radius-pill); font-size: var(--chrome-text-lg); }
+.dag-cal-dots__day[data-today] .dag-cal-dots__num { color: var(--dag-color-paper); background: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
+.dag-cal-dots__marks { display: flex; align-items: center; gap: 3px; height: 6px; }
+.dag-cal-dots__marks i[data-sign="event"] { width: 5px; height: 5px; border-radius: 50%; background: var(--dag-color-slate); }
+.dag-cal-dots__marks i[data-sign="mark"] { width: 6px; height: 6px; background: var(--dag-color-ink); }
+.dag-cal-dots__list { flex: none; display: flex; flex-direction: column; gap: 4px; padding: 8px 0 16px; border-top: 1px solid var(--dag-color-outline); }
+.dag-cal-dots__head { display: flex; align-items: center; gap: 8px; margin: 0; }
+.dag-cal-dots__open,
+.dag-cal-dots__week,
+.dag-cal-dots__notes > summary {
+  min-height: 44px;
+  padding: 0 4px;
+  font: inherit;
+  color: var(--dag-color-ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--dag-ui-radius-control);
+  cursor: pointer;
+}
+.dag-cal-dots__open { font-size: var(--chrome-text-xl); font-weight: var(--dag-ui-weight-strong); text-align: left; }
+.dag-cal-dots__open:focus-visible,
+.dag-cal-dots__week:focus-visible,
+.dag-cal-dots__notes > summary:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-cal-dots__notes { display: flex; flex-direction: column; }
+.dag-cal-dots__notes > summary { align-content: center; font-size: var(--chrome-text-lg); color: var(--dag-color-slate); }
+.dag-cal-dots__week { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; margin-top: 4px; padding: 4px; font-size: var(--chrome-text-lg); text-align: left; border-top: 1px solid var(--dag-color-outline); border-radius: 0; }
+.dag-cal-dots__week[data-when="this"] > span:first-child { font-weight: var(--dag-ui-weight-strong); }
+/* A row of the list: the page's item, as tall as a finger, its name on as many lines as it takes.
+   `[data-kind]` outweighs the tint a kind has elsewhere: a month tells nothing by hue. */
+.dag-cal-dots__list .dag-calendar__item[data-kind] {flex-wrap: wrap; min-height: 44px; padding: 6px 10px; font-size: var(--chrome-text-lg); line-height: var(--dag-ui-leading-lg); white-space: normal; background: transparent; }
+.dag-cal-dots__list .dag-calendar__name { flex: 1 1 10ch; overflow: visible; overflow-wrap: anywhere; }
+.dag-cal-dots__list .dag-calendar__place { flex: 1 1 100%; white-space: normal; overflow-wrap: anywhere; }
+.dag-cal-dots__list .dag-calendar__place::before { content: none; }
+.dag-cal-dots__list .dag-calendar__item[data-mark] { border: 1px solid var(--dag-color-outline); }
+.dag-cal-dots__list .dag-calendar__item[data-all-day]:not([data-outside]) { background: var(--dag-color-paper200); }
+.dag-cal-dots__none { margin: 0; padding: 0 4px; font-size: var(--chrome-text-lg); color: var(--dag-color-slate); }
 .dag-calendar__step { flex: none; display: inline-flex; gap: 2px; }
 .dag-calendar__title { margin: 0; }
 .dag-calendar__views { display: inline-flex; padding: 2px; border: 1px solid var(--dag-color-outline); border-radius: var(--dag-ui-radius-control); }
@@ -303,60 +333,112 @@
 .dag-cal-menu__danger:hover { color: var(--dag-color-dangerText); }
 .dag-cal-menu__locked { margin: 4px 8px 2px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 
-/* The month. */
+/*
+ * The month (#744, C3.3): a column for each week itself, then its seven days. A day holds its marks
+ * and its events, three lines and then how many more; an event across days is one band; today is a
+ * filled disc on its number. Told by shape and weight: a timed event is its time and its words, an
+ * event of a day or more a band, a mark an outline, another calendar's a dashed outline (below).
+ *
+ * Names claimed, grepped first: `dag-cal-weekof*`, `dag-cal-week__cell`, `dag-cal-day__num`,
+ * `dag-cal-day__month`, `dag-cal-month__word`, `dag-cal-dots__head`/`__open`/`__notes`/`__week`,
+ * and `data-dag-cal-week`, `data-dag-cal-word`, `data-dag-cal-project-mark`, `data-dag-cal-dots-notes`.
+ */
 .dag-cal-month {
+  --week-col: 148px;
   flex: 1;
   min-height: 0;
   display: grid;
   /* Never shorter than a week's own rows: a day is drawn across all of them, and a track shorter
-     than its lanes let the shading of one week run down over the next. */
+     than its lines let the shading of one week run down over the next. */
   grid-template-rows: auto repeat(var(--weeks), minmax(max-content, 1fr));
   overflow: auto;
   border: 1px solid var(--dag-color-outlineSoft);
   border-radius: var(--dag-ui-radius-surface);
   user-select: none;
 }
-.dag-cal-names { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--dag-color-outlineSoft); }
-.dag-cal-names__day { padding: 6px 8px; font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-strong); letter-spacing: 0.04em; text-transform: uppercase; color: var(--dag-color-slate); }
+.dag-cal-names,
+.dag-cal-week { display: grid; grid-template-columns: var(--week-col) repeat(7, minmax(0, 1fr)); }
+.dag-cal-names { border-bottom: 1px solid var(--dag-color-outlineSoft); }
+.dag-cal-names__day { padding: 6px 8px; font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
 .dag-cal-week {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-template-rows: 30px repeat(var(--lanes), 24px) 24px 1fr;
+  grid-template-rows: 30px repeat(var(--lines), 24px) 24px 1fr;
   row-gap: 2px;
   border-bottom: 1px solid var(--dag-color-outlineSoft);
 }
 .dag-cal-week:last-child { border-bottom: none; }
-.dag-cal-day { grid-row: 1 / -1; min-width: 0; border-right: 1px solid var(--dag-color-outlineSoft); cursor: cell; }
-.dag-cal-day:nth-child(7) { border-right: none; }
-.dag-cal-day[data-other] { background: var(--dag-color-paper100); }
+/* The week itself, first in its row: its name, the bar and what it holds. One button, the whole cell. */
+.dag-cal-week__cell { grid-column: 1; grid-row: 1 / -1; display: flex; min-width: 0; background: var(--dag-color-paper100); }
+.dag-cal-weekof {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  font: inherit;
+  text-align: left;
+  color: var(--dag-color-ink);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.dag-cal-weekof:hover { background: var(--dag-color-paper200); }
+.dag-cal-weekof:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-cal-weekof__name { font-size: var(--chrome-text-md); }
+.dag-cal-weekof[data-when="this"] .dag-cal-weekof__name { font-weight: var(--dag-ui-weight-strong); }
+.dag-cal-weekof .dag-cal-going__bar { flex: none; background: var(--dag-color-outline); }
+.dag-cal-day { grid-row: 1 / -1; display: flex; align-items: flex-start; min-width: 0; border-left: 1px solid var(--dag-color-outlineSoft); cursor: cell; }
 .dag-cal-day[data-dag-cal-picked] { background: var(--dag-color-accentSoft); }
 .dag-cal-day__n {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   min-width: 24px;
   height: 24px;
   /* 24 + two 3px margins is the week's 30px header row. */
-  margin: 3px 6px;
-  padding: 0 6px;
+  margin: 3px 4px;
+  padding: 0 2px;
   font: inherit;
   font-size: var(--chrome-text-sm);
-  font-weight: var(--dag-ui-weight-strong);
-  color: var(--dag-color-slate);
+  color: var(--dag-color-ink);
   background: transparent;
   border: none;
-  border-radius: var(--dag-ui-radius-control);
+  border-radius: var(--dag-ui-radius-pill);
   cursor: pointer;
 }
-.dag-cal-day__n:hover { color: var(--dag-color-ink); background: var(--dag-color-paper200); }
+.dag-cal-day__n:hover { background: var(--dag-color-paper200); }
 .dag-cal-day__n:focus-visible { box-shadow: var(--focus-ring-inset); }
-.dag-cal-day[data-today] .dag-cal-day__n { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-accent); box-shadow: inset 0 0 0 1.5px var(--dag-color-accent); }
-.dag-cal-week > .dag-calendar__item { margin: 0 4px; }
+.dag-cal-day[data-other] .dag-cal-day__n { color: var(--dag-color-slate); }
+.dag-cal-day__num { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; border-radius: var(--dag-ui-radius-pill); }
+/* Today: a filled disc, `ink` with `paper` figures, grey and weight (C6.0). */
+.dag-cal-day[data-today] .dag-cal-day__num { color: var(--dag-color-paper); background: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
+.dag-cal-day__month { color: var(--dag-color-slate); }
+/* `paper`, not clear: a band lies over the lines between the days it runs across. */
+.dag-cal-week > .dag-calendar__item { margin: 0 3px; background: var(--dag-color-paper); }
+/* An event of a day or more: a band. */
+.dag-cal-week > .dag-calendar__item[data-all-day]:not([data-outside]) { background: var(--dag-color-paper200); }
+/* A mark: outlined, `ink` words. */
+.dag-cal-week > .dag-calendar__item[data-mark] { border: 1px solid var(--dag-color-outline); }
+.dag-cal-week > .dag-calendar__item[data-before] { margin-left: 0; border-left-width: 0; }
+.dag-cal-week > .dag-calendar__item[data-after] { margin-right: 0; border-right-width: 0; }
+.dag-cal-week .dag-calendar__name { flex: 1 1 auto; }
+.dag-cal-month__word { flex: none; color: var(--dag-color-slate); }
+/* *Overdue* is the only heavy word (C4.0). */
+.dag-cal-month__word[data-dag-cal-word="overdue"] { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+/* An event that is over loses its weight, as a finished task does (C4.1). */
+.dag-calendar__item[data-over] { color: var(--dag-color-slate); }
+.dag-cal-week > .dag-calendar__item[data-over][data-all-day]:not([data-outside]),
+.dag-cal-dots__list .dag-calendar__item[data-over][data-all-day]:not([data-outside]) { background: var(--dag-color-paper100); }
 .dag-cal-more {
   justify-self: start;
+  position: relative;
+  z-index: 1;
   min-height: 24px;
-  margin: 0 6px;
-  padding: 0 4px;
+  margin: 0 3px;
+  padding: 0 6px;
   font: inherit;
   font-size: var(--chrome-text-xs);
-  font-weight: var(--dag-ui-weight-strong);
   color: var(--dag-color-slate);
   background: transparent;
   border: none;
@@ -364,6 +446,12 @@
   cursor: pointer;
 }
 .dag-cal-more:hover { color: var(--dag-color-ink); background: var(--dag-color-paper200); }
+.dag-cal-more:focus-visible { box-shadow: var(--focus-ring-inset); }
+@media (max-width: 1199px) {
+  .dag-cal-month { --week-col: 108px; }
+  .dag-cal-weekof { padding: 6px; }
+  .dag-cal-names__day { padding-inline: 6px; }
+}
 
 /* A week, or a run of days. */
 .dag-cal-cols {

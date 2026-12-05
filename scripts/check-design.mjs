@@ -367,6 +367,36 @@ const calendarProblems = [];
   );
 }
 
+/* ---- The month (#744) ---- */
+
+/*
+ * DESIGN.md's *The month*: three lines to a day, no task on the day it is picked for, the week's cell
+ * and the phone's month drawn, today a filled disc on its number, and a phone's event a dot, a mark a
+ * square. Read off the sources that write them.
+ */
+const monthProblems = [];
+{
+  const read = (...p) => fs.readFileSync(at(...p), "utf8");
+  const month = read("src", "calendar", "month.ts");
+  if (!/export const MONTH_LINES = 3;/.test(month)) monthProblems.push("a month's day is not three lines");
+  if (!/item\.as !== "day"/.test(month)) monthProblems.push("a month draws a task on the day it is picked for");
+  const drawing = read("src", "ui", "CalendarMonth.tsx");
+  for (const part of ["dag-cal-weekof", "dag-cal-dots__week", "data-dag-cal-more", "dag-cal-day__num"])
+    if (!drawing.includes(part)) monthProblems.push(`the month does not draw ${part}`);
+  if (!read("src", "ui", "Calendar.tsx").includes("<DotMonth")) monthProblems.push("the Calendar has no month for a phone");
+  const css = read("src", "styles", "chrome", "14-calendar.css");
+  for (const [what, rule] of [
+    [
+      "today's number is not a disc filled with the ink",
+      /\.dag-cal-day\[data-today\] \.dag-cal-day__num \{[^}]*background: var\(--dag-color-ink\)/,
+    ],
+    ["a phone's event is not a dot", /i\[data-sign="event"\] \{[^}]*border-radius: 50%/],
+    ["a mark in a month is not outlined", /\.dag-cal-week > \.dag-calendar__item\[data-mark\] \{ border: 1px solid/],
+  ])
+    if (!rule.test(css)) monthProblems.push(what);
+  if (/i\[data-sign="mark"\] \{[^}]*border-radius/.test(css)) monthProblems.push("a phone's mark is not a square");
+}
+
 /* ---- Find and run is one field, in three groups (#676) ---- */
 
 /*
@@ -469,6 +499,12 @@ if (calendarProblems.length) {
   );
   process.exit(1);
 }
+if (monthProblems.length) {
+  console.error(`${monthProblems.length} calendar month problem(s):\n`);
+  for (const p of monthProblems) console.error(`  ${p}`);
+  console.error("\nIn a month, days hold what is fixed and a week says what it holds (DESIGN.md, *The month*).");
+  process.exit(1);
+}
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, and a month holds what is fixed`,
 );
