@@ -607,6 +607,14 @@ test("the Tasks row opens its places, and the row of the place that is open is c
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-dag-sidebar-task-place"))),
   ).toEqual(["week", "all"]);
 
+  /* The twisty is absolutely placed inside the row: it must not add a line under it, so the Tasks
+     line is exactly the Calendar line's height, unfolded and folded. */
+  const lineHeight = (place: string) =>
+    page
+      .locator(`[data-dag-sidebar-place="${place}"]`)
+      .evaluate((el) => Math.round((el.closest(".dag-sidebar__line") as HTMLElement).getBoundingClientRect().height));
+  expect(await lineHeight("tasks")).toBe(await lineHeight("calendar"));
+
   /* A row is a place: one press opens its page, and it is the current one. */
   await all.click();
   await expect(page).toHaveURL(/tasks=1/);
@@ -625,6 +633,8 @@ test("the Tasks row opens its places, and the row of the place that is open is c
   await expect(all).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("dag:tasks-open"))).toBe("0");
   await expect(tasks).toHaveAttribute("aria-current", "page");
+  /* Folded, the row is still the Calendar row's height: the twisty left no line box behind. */
+  expect(await lineHeight("tasks")).toBe(await lineHeight("calendar"));
   await page.reload();
   await expect(page.locator("[data-dag-tasks]")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-dag-sidebar-task-place="week"]')).toHaveCount(0);

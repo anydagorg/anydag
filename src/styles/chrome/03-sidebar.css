@@ -232,15 +232,17 @@
    the tool rather than under it — the file row's rule, for the same reason. */
 .dag-sidebar__line--place > .dag-sidebar__act { padding-right: 32px; }
 /* Tasks' fold control sits beside the ⋯, at the row's end (#724): the row opens the module, the
-   twisty unfolds its places. It leaves room for both, and turns as it opens. */
+   twisty unfolds its places. It leaves room for both, and turns as it opens. **The tooltip's own
+   `span.dag-tip` is the box placed**, not the button: left in the line it adds a line box, and the
+   row grows by a line when the twisty is there. */
 .dag-sidebar__line--twisty > .dag-sidebar__act { padding-right: 56px; }
-.dag-sidebar__twisty {
+.dag-sidebar__line--twisty > .dag-tip {
   position: absolute;
   top: 50%;
   right: 30px;
   transform: translateY(-50%);
-  color: var(--dag-color-slate);
 }
+.dag-sidebar__twisty { color: var(--dag-color-slate); }
 .dag-sidebar__twisty:hover { color: var(--dag-color-ink); background: var(--dag-color-outlineSoft); }
 .dag-sidebar__twisty:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-sidebar__twisty svg { transition: transform var(--dag-ui-motion-fast) var(--dag-ui-motion-ease); }
@@ -900,7 +902,8 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 /* 44×44 each, even though the ⋯ and the + keep their 14px glyph (#209). */
 .dag-sidebar[data-sheet] .dag-sidebar__tool { width: 44px; height: 44px; }
 /* The fold control is a finger's too, and sits beside the always-drawn ⋯ (#724). */
-.dag-sidebar[data-sheet] .dag-sidebar__twisty { right: 52px; width: 44px; height: 44px; }
+.dag-sidebar[data-sheet] .dag-sidebar__line--twisty > .dag-tip { right: 52px; }
+.dag-sidebar[data-sheet] .dag-sidebar__twisty { width: 44px; height: 44px; }
 .dag-sidebar[data-sheet] .dag-sidebar__line--twisty > .dag-sidebar__act { padding-right: 100px; }
 .dag-sidebar[data-sheet] .dag-sidebar__act--sub { padding-left: 32px; }
 .dag-sidebar[data-sheet] .dag-sidebar__filter-row,

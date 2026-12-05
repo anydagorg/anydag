@@ -1,5 +1,5 @@
 import { ChevronRight, EyeOff, MoreHorizontal, PinOff } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react";
 
 import { IconButton } from "./controls";
 import { useMenuCard } from "./menuCard";
@@ -18,6 +18,26 @@ const PLACE_HOOK = {
   quizzes: "data-dag-sidebar-quizzes",
   graph: "data-dag-sidebar-graph",
 } satisfies Record<PlaceId, string | null>;
+
+/**
+ * A row's menu, from the pointer's second button and from `shift+F10`: the two routes every place
+ * and file row already has, shared so a pinned row's menu is the same row's menu.
+ */
+function menuTriggers(setOpen: (open: boolean) => void) {
+  return {
+    onContextMenu: (e: ReactMouseEvent) => {
+      e.preventDefault();
+      setOpen(true);
+    },
+    onKeyDown: (e: ReactKeyboardEvent) => {
+      if (e.key === "F10" && e.shiftKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        setOpen(true);
+      }
+    },
+  };
+}
 
 /**
  * One place of the sidebar: its row, and the menu that puts it away.
@@ -80,17 +100,7 @@ export function PlaceRow({
         aria-current={current ? "page" : undefined}
         title={place.label}
         onClick={onOpen}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          setOpen(true);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "F10" && e.shiftKey) {
-            e.preventDefault();
-            e.stopPropagation();
-            setOpen(true);
-          }
-        }}
+        {...menuTriggers(setOpen)}
       >
         <Icon {...ICON} aria-hidden="true" />
         <span>{place.label}</span>
@@ -102,6 +112,7 @@ export function PlaceRow({
           className="dag-sidebar__twisty"
           data-dag-sidebar-tasks-twisty=""
           aria-expanded={twisty.expanded}
+          aria-controls="dag-sidebar-task-places"
           aria-label={twisty.expanded ? "Fold the places under Tasks" : "Open the places under Tasks"}
           tip={twisty.expanded ? "Fold the places under Tasks" : "Open the places under Tasks"}
           onClick={twisty.onToggle}
@@ -238,6 +249,7 @@ export function PinnedTaskRow({
         aria-current={current ? "page" : undefined}
         title={title}
         onClick={onOpen}
+        {...menuTriggers(setOpen)}
       >
         <span>{title}</span>
       </button>
