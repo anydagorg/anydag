@@ -594,14 +594,14 @@ test("the list's Order, Display and Filter, the keys, and the bar that changes e
   /* Display: grouped by priority, and a column switched off. */
   await page.locator("[data-dag-tasks-display-button]").click();
   await page.locator('[data-dag-tasks-group-by="priority"]').click();
-  await page.locator('[data-dag-tasks-column-toggle="changed"]').click();
+  await page.locator('[data-dag-tasks-column-toggle="items"]').click();
   await page.keyboard.press("Escape");
   await expect(page.locator(`[data-dag-tasks-group="urgent"] [data-dag-task-row="${b}"]`)).toBeVisible();
   await expect(page.locator(`[data-dag-tasks-group="none"] [data-dag-task-row="${c}"]`)).toBeVisible();
-  await expect(page.locator("[data-dag-tasks]")).toHaveAttribute("data-hide-changed", "");
+  await expect(page.locator("[data-dag-tasks]")).toHaveAttribute("data-hide-items", "");
   await page.locator("[data-dag-tasks-display-button]").click();
   await page.locator('[data-dag-tasks-group-by="status"]').click();
-  await page.locator('[data-dag-tasks-column-toggle="changed"]').click();
+  await page.locator('[data-dag-tasks-column-toggle="items"]').click();
   await page.keyboard.press("Escape");
 
   /* Filter: a field, a value with its count, a chip that clears it — all inside the header's Filter card. */
@@ -668,13 +668,23 @@ test("a row's states are each told by their own means, not by hue: a tick, an ou
     row(name).evaluate((el) => {
       const s = getComputedStyle(el);
       const title = getComputedStyle(el.querySelector("[data-dag-task-open]")!);
-      return { shadow: s.boxShadow, fill: s.backgroundColor, weight: title.fontWeight, line: title.textDecorationLine };
+      const date = el.querySelector("[data-dag-task-slot=date] > *");
+      return {
+        shadow: s.boxShadow,
+        fill: s.backgroundColor,
+        weight: title.fontWeight,
+        dateWeight: date ? getComputedStyle(date).fontWeight : "",
+        line: title.textDecorationLine,
+      };
     });
   const rest = await look(a);
 
-  /* Needs you: the words, and the heavy weight; nothing else in the list is heavy. */
+  /* Needs you: the words *Overdue*, heavy, and nothing else in the row (#723) — the title stays
+     regular, as every other title and date in the list does. */
   await expect(row(b).locator("[data-dag-task-due]")).toHaveText(/^Overdue, /);
-  expect(Number((await look(b)).weight)).toBeGreaterThan(Number(rest.weight));
+  const late = await look(b);
+  expect(Number(late.dateWeight)).toBeGreaterThan(Number(rest.dateWeight));
+  expect(late.weight).toBe(rest.weight);
 
   /* Selected as one of several: a tick, a fill and an outline, with nothing else changed. */
   await page.locator(`[data-dag-task-open="${a}"]`).click({ modifiers: ["Control"] });
@@ -700,11 +710,157 @@ test("a row's states are each told by their own means, not by hue: a tick, an ou
   await expect(row(c)).toHaveAttribute("data-done", "");
   expect((await look(c)).line).toBe("none");
 
-  /* Cancelled (#716) is finished as done is: quiet, no line through it, and its own mark (a cross). */
+  /* Cancelled (#716) is finished as done is: quiet, no line through it, and its own mark (struck).
+     All tasks folds it to its heading until it is opened (#723). */
   await page.locator('[data-dag-tasks-tab="all"]').click();
+  await page.locator('[data-dag-tasks-twisty="cancelled"]').click();
   await expect(row(d)).toHaveAttribute("data-done", "");
   await expect(row(d).locator("[data-dag-task-status]")).toHaveAttribute("data-dag-task-status", "cancelled");
   expect((await look(d)).line).toBe("none");
+});
+
+test("All tasks puts what needs you first, and folds Done and Cancelled to a heading that says how many it holds", async ({
+  page,
+}) => {
+  const back = write("all-back", "Read the draft", ["kind: task", "state: in-review"]);
+  const doing = write("all-doing", "Ship the pricing page", ["kind: task", "state: in-progress"]);
+  const next = write("all-next", "Write the copy", ["kind: task", "state: todo", `due: ${day(2)}`]);
+  const late = write("all-late", "Send the invoice", ["kind: task", "state: todo", `due: ${day(-2)}`]);
+  const done1 = write("all-done1", "Book the room", ["kind: task", "state: done"]);
+  write("all-done2", "Pay the hosting", ["kind: task", "state: done"]);
+  const gone = write("all-gone", "Hire a band", ["kind: task", "state: cancelled"]);
+  await tasksPage(page, back);
+  await page.locator('[data-dag-tasks-tab="all"]').click();
+
+  /* The states in the order that needs the person first (#723, T5.0). */
+  await expect
+    .poll(() =>
+      page.locator("[data-dag-tasks-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-dag-tasks-group"))),
+    )
+    .toEqual(["in-review", "in-progress", "todo", "inbox", "backlog", "done", "cancelled"]);
+  await expect(page.locator(`[data-dag-tasks-group="in-progress"] [data-dag-task-row="${doing}"]`)).toBeVisible();
+  /* The overdue task is first in Todo. */
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-dag-tasks-group="todo"] [data-dag-task-row]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute("data-dag-task-row"))),
+    )
+    .toEqual([late, next]);
+
+  /* What came back says *Waiting for you*, heavy: it needs the person. */
+  const waiting = page.locator(`[data-dag-task-row="${back}"] [data-dag-task-waiting]`);
+  await expect(waiting).toHaveText("Waiting for you");
+  await expect(page.locator(`[data-dag-task-row="${back}"]`)).toHaveAttribute("data-needs", "");
+  expect(Number(await waiting.evaluate((el) => getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(600);
+  /* And nothing else is heavy: no title, and no date that has not passed. */
+  const titles = await page
+    .locator("[data-dag-task-open]")
+    .evaluateAll((els) => els.map((e) => Number(getComputedStyle(e).fontWeight)));
+  expect(Math.max(...titles)).toBeLessThan(600);
+  expect(
+    Number(
+      await page.locator(`[data-dag-task-row="${next}"] [data-dag-task-due]`).evaluate((el) => getComputedStyle(el).fontWeight),
+    ),
+  ).toBeLessThan(600);
+
+  /* Done and Cancelled are folded, each heading saying how many it holds. */
+  const doneHead = page.locator('[data-dag-tasks-twisty="done"]');
+  const goneHead = page.locator('[data-dag-tasks-twisty="cancelled"]');
+  await expect(doneHead).toHaveAttribute("aria-expanded", "false");
+  await expect(doneHead).toContainText("Done");
+  await expect(doneHead.locator(".dag-tasks__n")).toHaveText("2");
+  await expect(goneHead).toHaveAttribute("aria-expanded", "false");
+  await expect(goneHead.locator(".dag-tasks__n")).toHaveText("1");
+  await expect(page.locator(`[data-dag-task-row="${done1}"]`)).toHaveCount(0);
+
+  /* The pointer opens and folds one. */
+  await doneHead.click();
+  await expect(doneHead).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(`[data-dag-tasks-group="done"] [data-dag-task-row="${done1}"]`)).toBeVisible();
+  await doneHead.click();
+  await expect(page.locator(`[data-dag-task-row="${done1}"]`)).toHaveCount(0);
+
+  /* So does the keyboard, with the ring on the heading. */
+  await goneHead.focus();
+  await page.keyboard.press("Enter");
+  await expect(goneHead).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(`[data-dag-tasks-group="cancelled"] [data-dag-task-row="${gone}"]`)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(goneHead).toHaveAttribute("aria-expanded", "false");
+});
+
+test("a row's three slots keep their place: every date starts at one x, an empty slot keeps its room, and 390px keeps the date", async ({
+  page,
+}) => {
+  const a = write("slot-a", "Plan the offsite", ["kind: task", "state: todo", "priority: high", `due: ${day(4)}`]);
+  const b = write("slot-b", "Pay the venue", ["kind: task", "number: 97231", "state: todo", `due: ${day(-3)}`]);
+  const c = write("slot-c", "Read the contract", ["kind: task", "state: in-review"]);
+  const d = write("slot-d", "Book the train", ["kind: task", "state: in-progress", "priority: low"]);
+  await tasksPage(page, a);
+  const names = [a, b, c, d];
+  const left = (slot: string) =>
+    Promise.all(
+      names.map((n) =>
+        page
+          .locator(`[data-dag-task-row="${n}"] [data-dag-task-slot="${slot}"]`)
+          .evaluate((el) => el.getBoundingClientRect().left),
+      ),
+    );
+  /* The date slot starts at one x down the list, filled or empty, and so does the priority's. */
+  for (const slot of ["project", "priority", "date"]) {
+    const xs = await left(slot);
+    expect(new Set(xs.map((x) => Math.round(x))).size, slot).toBe(1);
+  }
+  /* The words in it start at its left edge, so every date starts together. */
+  const words = await Promise.all(
+    [a, b].map((n) =>
+      page.locator(`[data-dag-task-row="${n}"] [data-dag-task-due]`).evaluate((el) => el.getBoundingClientRect().left),
+    ),
+  );
+  expect(Math.round(words[0]!)).toBe(Math.round(words[1]!));
+  await expect(page.locator(`[data-dag-task-row="${a}"] [data-dag-task-slot="priority"]`)).toContainText("High");
+
+  /* At 390px a row keeps its mark, its number, its title and its date; the project and priority go. */
+  await page.setViewportSize({ width: 390, height: 800 });
+  const row = page.locator(`[data-dag-task-row="${b}"]`);
+  await expect(row.locator("[data-dag-task-status]")).toBeVisible();
+  await expect(row.locator("[data-dag-task-number]")).toHaveText("#97231");
+  await expect(row.locator("[data-dag-task-number]")).toBeVisible();
+  await expect(row.locator("[data-dag-task-open]")).toBeVisible();
+  await expect(row.locator("[data-dag-task-due]")).toBeVisible();
+  await expect(row.locator("[data-dag-task-due]")).toBeInViewport({ ratio: 1 });
+  await expect(row.locator('[data-dag-task-slot="priority"]')).toBeHidden();
+  await expect(row.locator('[data-dag-task-slot="project"]')).toBeHidden();
+});
+
+test("the seven state marks, at a row's size and in one colour with the colour taken out, are each told from the other six", async ({
+  page,
+}) => {
+  const name = write("marks", "Cut the release", ["kind: task", "state: todo"]);
+  await tasksPage(page, name);
+  /* The status menu draws all seven; copy them into one strip, every one in the same ink and greyscale,
+     so nothing but the shape is left to tell them apart. */
+  await page.locator(`[data-dag-task-row="${name}"]`).click({ button: "right", position: { x: 200, y: 10 } });
+  const states = ["inbox", "backlog", "todo", "in-progress", "in-review", "done", "cancelled"];
+  for (const s of states) await expect(page.locator(`[data-dag-task-menu-status="${s}"] .dag-task-glyph`)).toBeVisible();
+  await page.evaluate((all) => {
+    const strip = document.createElement("div");
+    strip.id = "e2e-marks";
+    strip.style.cssText =
+      "position:fixed;top:8px;left:8px;z-index:99999;display:flex;gap:8px;padding:8px;background:var(--dag-color-paper);filter:grayscale(1)";
+    for (const s of all) {
+      const svg = document.querySelector(`[data-dag-task-menu-status="${s}"] .dag-task-glyph`)!.cloneNode(true) as SVGElement;
+      svg.setAttribute("data-e2e-mark", s);
+      svg.style.color = "var(--dag-color-ink)";
+      strip.append(svg);
+    }
+    document.body.append(strip);
+  }, states);
+  await page.keyboard.press("Escape");
+  const shots = await Promise.all(states.map((s) => page.locator(`[data-e2e-mark="${s}"]`).screenshot()));
+  for (const s of shots) expect(s.length).toBeGreaterThan(0);
+  expect(new Set(shots.map((b) => b.toString("base64"))).size).toBe(states.length);
 });
 
 test("the read-only view draws a task's state, date and who, and nothing to change them with", async ({ page }) => {
