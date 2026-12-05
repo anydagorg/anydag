@@ -24,7 +24,7 @@ below.
 
 | Group | Tab | Holds |
 |---|---|---|
-| You | Appearance | the theme, and the **text size** — the person's, in every vault (#191, #325) |
+| You | Appearance | the theme, the **text size** — the person's, in every vault (#191, #325) — and which of the sidebar's five places are shown (#674) |
 | | AI | the AI features switches — a master switch and one per feature (#296, *Turning AI off* below) — then one searchable model picker and one effort scale, shared by the prompt cards, Rewrite, Generate flashcards, and what a new Assistant chat starts on — the person's, in every vault (#191) |
 | | Calendar | the time zone times are shown and written in, where a week starts, and which kinds the calendar shows — the Calendar page's own switches, through one hook |
 | | Quizzes | the quiz practice threshold, kept with the practice records in the app's home and written through `/api/practice` |
@@ -78,6 +78,14 @@ the scale back to 1 with `data-dag-printing`, so what someone keeps is not a pic
 `e2e/text-size.spec.ts` measures the three steps, the board that does not move, the reload, the
 snapshot, the two fixed-width surfaces above, and that the sidebar, a menu and every Settings tab it
 opens hold at *Large*.
+
+**Which places the sidebar shows is the person's, in every vault (#674).** `dag:sidebar-places` is a
+comma list of the five places that are away — Home, Tasks, Calendar, Quizzes, Graph — stored as what
+is away so a place added later is drawn by default. The column's own `⋯` writes it, and Appearance's
+*Places in the sidebar* draws one switch per place (`data-dag-setting-place`) to bring one back; both
+read it through `usePref`, so the two cannot disagree. A place put away still opens from find and
+run. It is in the person's half of `PREF_KEYS`, so it follows them to another browser, and it is
+never written into the vault: opening a vault still writes no byte of it.
 
 The headings and the words on the tabs are the scopes: *You*, *This computer*, *This vault* and
 *This board*. Each heading is ink, with one short line under it in slate saying what it means — under
@@ -283,6 +291,8 @@ The text size added the control's hook `data-dag-setting-text-size`, the root at
 and the two families it multiplies: `--chrome-text-*` for the chrome and `--chrome-note-*` for a
 note. Those are not theme tokens, like `--board-flow-*` and `--inspector-w`: no theme has an opinion
 about how big one person reads.
+The places added one switch per place, `data-dag-setting-place`, over the storage key
+`dag:sidebar-places` (#674).
 `dag-settings__*` is also the vocabulary of other cards (the rewrite
 dialog, the delete questions), so a change to one of its rules is a change to all of them.
 The CSS is chrome and lives in `chrome.css`; it asks the theme for one thing only — `--dag-color-shadow`,

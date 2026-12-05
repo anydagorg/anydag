@@ -25,6 +25,7 @@ import type { Found } from "@/search/wire";
 
 import { IconButton } from "./controls";
 import { Dialog } from "./Dialog";
+import { PLACES, type Place, type PlaceId } from "./places";
 import { useSidebar } from "./Shell";
 import { tagMatches } from "./tagFilter";
 import { hueOfTag, useTagList } from "./tags/tagStore";
@@ -117,7 +118,8 @@ const NO_TAGS: Readonly<Record<string, readonly string[]>> = {};
 const GAP = 2;
 
 /** The rows the arrows walk outside the tree: the tags `#` offers, the matches in the text and a miss's offers. */
-const OUTSIDE = "[data-dag-search-tag-option],[data-dag-hit],[data-dag-hits-new-board],[data-dag-hits-new-note]";
+const OUTSIDE =
+  "[data-dag-search-tag-option],[data-dag-search-place],[data-dag-hit],[data-dag-hits-new-board],[data-dag-hits-new-note]";
 
 /** What is typed when a tag is being picked: `#` and the start of its name. */
 const TAG_TYPED = /^#([^\s#]*)$/;
@@ -133,6 +135,36 @@ function KindMark({ kind, name, className }: { kind: FileKind; name?: string; cl
   if (kind === "file" && name) return <FileIcon name={name} {...ICON} className={className} />;
   const Mark = KIND_ICON[kind];
   return <Mark {...ICON} className={className} aria-hidden="true" />;
+}
+
+/**
+ * The places the words name, above the files: find and run reaches a place that has been put away
+ * (#674), which is the whole point of its being a preference rather than a deletion. Drawn only
+ * once something is typed, so the empty field stays the file list it has always been — the full
+ * field, with places beside commands and passages, is #676's.
+ */
+function PlaceHits({ places, onOpen }: { places: readonly Place[]; onOpen(id: PlaceId): void }) {
+  if (places.length === 0) return null;
+  return (
+    <section className="dag-hits" aria-label="Places" data-dag-search-places="">
+      <h2 className="dag-hits__head dag-voice-label">Places</h2>
+      {places.map(({ id, label, icon: Mark }) => (
+        <div key={id} className="dag-board-row">
+          <button
+            type="button"
+            className="dag-board"
+            data-dag-search-place={id}
+            title={`${label} (place)`}
+            onClick={() => onOpen(id)}
+          >
+            <Mark {...ICON} className="dag-board__kind" aria-hidden="true" />
+            {label}
+            <span className="dag-board__what dag-voice-fact">place</span>
+          </button>
+        </div>
+      ))}
+    </section>
+  );
 }
 
 export function BoardBrowser({
@@ -212,6 +244,19 @@ export function BoardBrowser({
   /* In the order the rows are drawn, so the count is what is on screen and Enter opens the row a
      reader would call the first one — which stopped being `boards[0]` when folders went first. */
   const shown = useMemo(() => flatten(root), [root]);
+
+  /*
+   * The places, by the same words: find and run reaches one that has been put away, which is the
+   * whole point of its being a preference rather than a deletion (#674). Only once something is
+   * typed, so an empty field stays the files it has always been; the full field is #676's.
+   */
+  const placeHits = useMemo(
+    () =>
+      tag || picking || terms.length === 0
+        ? []
+        : PLACES.filter((p) => terms.every((word) => p.label.toLowerCase().includes(word))),
+    [tag, picking, terms],
+  );
 
   /*
    * And what the words are *in*. The names above answer "which file is called that"; this
@@ -395,6 +440,15 @@ export function BoardBrowser({
     [onOpen, onClose],
   );
 
+  /** A place picked from the Places list: its page, then the card goes. */
+  const openPlace = useCallback(
+    (id: PlaceId) => {
+      sidebar?.openPlace(id);
+      onClose();
+    },
+    [sidebar, onClose],
+  );
+
   /** A match opens its document where the words are: the item, the block — or the top, for a title. */
   const openHit = useCallback(
     (h: Found) => {
@@ -428,23 +482,44 @@ export function BoardBrowser({
     (from: EventTarget | null, dir: 1 | -1) => {
       const outside = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>(OUTSIDE) ?? []);
       const before = outside.filter((el) => el.hasAttribute("data-dag-search-tag-option"));
-      const after = outside.filter((el) => !el.hasAttribute("data-dag-search-tag-option"));
-      const total = before.length + stops.length + after.length;
-      if (total === 0) return;
+      const places = outside.filter((el) => el.hasAttribute("data-dag-search-place"));
+      const after = outside.filter((el) => !before.includes(el) && !places.includes(el));
+      /* One path, in the order the eye meets them: the tags `#` offers, the places, the tree's
+         files, the matches in the text, and a miss's offers. Each step focuses its own kind of
+         thing — a button here, a virtual row through `focusLine` — so the walk is one list. */
+      const path = [
+        ...before.map((el) => ({ el, focus: () => el.focus() })),
+        ...places.map((el) => ({ el, focus: () => el.focus() })),
+        ...stops.map((i) => ({ el: null, focus: () => focusLine(i) })),
+        ...after.map((el) => ({ el, focus: () => el.focus() })),
+      ];
+      if (path.length === 0) return;
       const el = from instanceof HTMLElement ? from : null;
       const line = el?.closest("[data-dag-browser-line]");
-      let at = -1;
-      if (line) at = before.length + stops.indexOf(Number(line.getAttribute("data-dag-browser-line")));
-      else if (el && before.includes(el as HTMLButtonElement)) at = before.indexOf(el as HTMLButtonElement);
-      else if (el && after.includes(el as HTMLButtonElement))
-        at = before.length + stops.length + after.indexOf(el as HTMLButtonElement);
-      const next = at < 0 ? (dir === 1 ? 0 : total - 1) : Math.min(Math.max(at + dir, 0), total - 1);
-      if (next < before.length) before[next]?.focus();
-      else if (next < before.length + stops.length) focusLine(stops[next - before.length]!);
-      else after[next - before.length - stops.length]?.focus();
+      /* A virtual row is not the element in hand: its index in `stops` is where the walk is. */
+      const at = line
+        ? before.length + places.length + stops.indexOf(Number(line.getAttribute("data-dag-browser-line")))
+        : el
+          ? path.findIndex((target) => target.el === el)
+          : -1;
+      const next = at < 0 ? (dir === 1 ? 0 : path.length - 1) : Math.min(Math.max(at + dir, 0), path.length - 1);
+      path[next]?.focus();
     },
     [stops, focusLine],
   );
+
+  /**
+   * What Enter opens. The first place the words name is a place, since a put-away one has no row
+   * and this is the way back to it; then the first file left standing, then the best match in the
+   * text, then the first row, and a miss makes a board named for the words.
+   */
+  const openFirst = useCallback(() => {
+    if (placeHits.length === 1) return openPlace(placeHits[0]!.id);
+    if (query.trim() && shown[0]) return open(shown[0]);
+    if (settled && hits[0]) return openHit(hits[0]);
+    if (shown[0]) return open(shown[0]);
+    if (miss) create("board");
+  }, [placeHits, openPlace, query, shown, open, settled, hits, openHit, miss, create]);
 
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
@@ -458,14 +533,8 @@ export function BoardBrowser({
       e.preventDefault();
       if (offered[0]) pickTag(offered[0].name);
     } else if (e.key === "Enter") {
-      /* Type enough to leave one board standing and press Enter — the search is the picker. With
-         no name left standing, the best match in the text is the first row, so it is what opens;
-         with nothing at all, the first of the two offers — New board — is what Enter makes. */
       e.preventDefault();
-      if (query.trim() && shown[0]) open(shown[0]);
-      else if (settled && hits[0]) openHit(hits[0]);
-      else if (shown[0]) open(shown[0]);
-      else if (miss) create("board");
+      openFirst();
     }
   };
 
@@ -661,6 +730,8 @@ export function BoardBrowser({
             ) : null}
           </section>
         ) : null}
+
+        <PlaceHits places={placeHits} onOpen={openPlace} />
 
         {!picking && entries.length === 0 && terms.length === 0 ? (
           <p className="dag-panel__empty">

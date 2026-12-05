@@ -192,6 +192,32 @@ capitals. This is not fully true today. These headings still use `text-transform
 head, Settings' prompt section, the calendar's day names, and the Assistant's day, tool and change
 labels.
 
+## The sidebar's four kinds
+
+The sidebar (#674, decisions 2.0, 2.1 and 5.2) holds four kinds, in this order, and each is told by
+its form rather than by a rule between them:
+
+| Kind | What is in it | How it is drawn |
+|---|---|---|
+| Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in `dag-sidebar__places`, under the label voice; each opens in a tab |
+| Files | the tree | the label, then the favourites (which are files) and the tree |
+| Tools | find and run, New, the Assistant | a control in `dag-sidebar__acts`, never a row of places |
+| Housekeeping | the vault switcher's menu, Settings, Trash, Send feedback, sync | at the foot, set off by space |
+
+**The label and the space are the divider.** Each section opens with `dag-voice-label` — 11px,
+heavy, `slate`, sentence case — and the 12px above it is the whole of the separation; there is no
+border between sections and no rule under the tools. The label is heavy because it is not a row;
+inside a list, heavy still means current or needs you. **Housekeeping carries no visible label**:
+it is the foot, and its own words name what it holds.
+
+**A place can be put away from its own menu**, the `⋯` on its row (`data-dag-sidebar-place-more`,
+also `shift+F10` and a right-click), whose one entry is *Put away*. It is remembered as the
+preference `dag:sidebar-places` in `PREF_KEYS`, the person's and the same in every vault, as a comma
+list of what is away so a place added later is drawn by default. Settings → Appearance → *Places in
+the sidebar* draws one switch per place (`data-dag-setting-place`) and puts it back. **A place put
+away still opens from find and run**, and **opening a vault still writes no byte of it**: the
+preference is the browser's and the app's home's, never a file in the folder.
+
 ## Space, corners and elevation
 
 - **Space**: `ui.space.*` is 4, 8, 12, 16 and 24 px (`--dag-ui-space-1` to `--dag-ui-space-5`), on

@@ -14,6 +14,7 @@ import {
 
 import {
   FILE_KINDS,
+  assertNever,
   blankBoardText,
   blankEventText,
   blankNoteText,
@@ -71,6 +72,7 @@ import { closeAssistant, setPanelDocument, usePanel } from "@/assistant/panelSta
 import { AssistantPanel } from "./chunks";
 import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
+import type { PlaceId } from "./places";
 import { TrashNotice, type Gone } from "./TrashNotice";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
 import { ServerLost } from "./ServerLost";
@@ -126,6 +128,11 @@ export interface SidebarControl {
    * the AnyDag logo does — the column's own while it is docked, the toolbar's while it is away.
    */
   home(): void;
+  /**
+   * Open one of the five places by id — what find and run does when a place is picked, the same
+   * page its sidebar row opens. A place put away has no row, and this is still the way to it.
+   */
+  openPlace(id: PlaceId): void;
   /**
    * *Tags…*: a document's tags in a card under `anchor` — the top bar's `⋯` on a board, a quiz or a
    * table, and a sidebar row's menu on any text (#327). One card for the window, drawn here.
@@ -971,9 +978,25 @@ export function Shell({
       duplicate: (kind, name) => void duplicateBoard(name, undefined, kind),
       trash: (kind, name) => void files.trash([{ kind, name }]),
       home: openHome,
+      openPlace: (id) => {
+        switch (id) {
+          case "home":
+            return openHome();
+          case "tasks":
+            return openTasks();
+          case "calendar":
+            return openCalendar();
+          case "quizzes":
+            return openQuizzes();
+          case "graph":
+            return openGraph();
+          default:
+            return assertNever(id);
+        }
+      },
       editTags,
     }),
-    [mode, reveal, create, renamed, retitle, idOf, files, openHome, editTags],
+    [mode, reveal, create, renamed, retitle, idOf, files, openHome, openTasks, openCalendar, openQuizzes, openGraph, editTags],
   );
 
   /* What Undo did with what came back: a favourite is a favourite again, under the name it has now,
