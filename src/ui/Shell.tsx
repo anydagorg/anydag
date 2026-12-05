@@ -71,11 +71,13 @@ import { closeTemplates, createFromTemplate, useTemplatePicker } from "./templat
 import { IconButton } from "@/ui/controls";
 import { closeAssistant, setPanelDocument, usePanel } from "@/assistant/panelState";
 import { AssistantPanel } from "./chunks";
-import { detailsOwner, useDetails } from "./details";
 import { chordName } from "./appKeys";
+import { detailsOwner, useDetails, type DetailsPanel } from "./details";
+import { giveWay, type Asked, type Room } from "./giveWay";
 import { SidePanel } from "./SidePanel";
+import { tenantOf, yieldOf, type Tenant, type Wants } from "./sidePanelRule";
+import { storedWidth } from "./sidePanelWidth";
 import { useAppKeys } from "./useAppKeys";
-import { tenantOf, yieldOf, type Wants } from "./sidePanelRule";
 import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
@@ -93,7 +95,7 @@ import { ancestors, follow, keyOf, leaf, parentOf, rebase, type Change } from ".
  * the toggle's place and carries the lockup while the sidebar is not there to carry them.
  */
 export interface SidebarControl {
-  /** Docked beside the page, taking its width. False while it is put away, peeking or narrow. */
+  /** Docked beside the page, taking its width. False while it is put away, peeking, stepped aside or narrow. */
   docked: boolean;
   /** Show this folder: open it and everything above it, and bring the column up if it is away. */
   reveal(folder: string): void;
@@ -156,29 +158,52 @@ export function useSidebar(): SidebarControl | null {
   return useContext(SidebarContext);
 }
 
-/**
- * Below this the column never docks, and is a sheet over the whole window instead — a phone.
- *
- * It was 960px, on the argument that 248px of a 960px window is a quarter of the canvas. The
- * cost of that rule turned out to be worse: a 929px laptop window could not keep its
- * navigation open at all, and at that width the column now narrows to 232px rather than leaving
- * (`.dag-sidebar`'s width). Under 720px there is no room for a page beside it, whatever the
- * preference says — and the preference is not overwritten.
- */
-const NARROW = "(max-width: 719px)";
-
 /** How long the pointer may be off the peeking column before it goes, so a diagonal exit does not flicker. */
 const PEEK_GRACE = 300;
 
-function useNarrow(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      const mq = matchMedia(NARROW);
-      mq.addEventListener("change", cb);
-      return () => mq.removeEventListener("change", cb);
-    },
-    () => matchMedia(NARROW).matches,
-  );
+const onResize = (cb: () => void) => {
+  addEventListener("resize", cb);
+  return () => removeEventListener("resize", cb);
+};
+
+/**
+ * What gives way on this window (#671, `ui/giveWay.ts`): the rule's answer for the window's width now,
+ * with everything else the shell knows.
+ *
+ * The store's value is the answer's *steps* — what docks, what is aside, what is a drawer — and not
+ * the page's width, so a window being dragged wider re-renders the shell once per step rather than on
+ * every frame: the page itself follows the window through the flex row, as it always did, and a
+ * board's canvas box moves once when a region steps aside or comes back.
+ *
+ * Under 720px is a phone, whatever is open: the stylesheet's `(max-width: 719px)` and `innerWidth`
+ * agree, as both are the viewport's width.
+ */
+function useRoom(asked: Omit<Asked, "windowW">): Room {
+  const answer = () => giveWay({ ...asked, windowW: innerWidth });
+  /* Subscribed for the steps alone; the widths in the answer are read with them, at this render. */
+  useSyncExternalStore(onResize, () => {
+    const r = answer();
+    return `${r.phone ? "phone" : "wide"} ${r.sidebar} ${r.panel}`;
+  });
+  return answer();
+}
+
+/** How wide each region is docked, 0 when it is not: what the other's grip leaves the page's floor beside. */
+const dockedWidths = (room: Room) => ({
+  sidebar: room.sidebar === "docked" ? room.sidebarW : 0,
+  panel: room.panel === "docked" ? room.panelW : 0,
+});
+
+/**
+ * Give the side panel up, as its tenant's own button would: what a drawer's Escape and a press on the
+ * page do (#671). A task's properties have no `close`, and their button's toggle shuts them.
+ */
+function useClosePanel(tenant: Tenant | null, details: DetailsPanel | null): () => void {
+  const closeDetails = details?.close ?? details?.toggle;
+  return useCallback(() => {
+    if (tenant === "assistant") closeAssistant();
+    else if (tenant === "details") closeDetails?.();
+  }, [tenant, closeDetails]);
 }
 
 const clampWidth = (w: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(w)));
@@ -417,7 +442,6 @@ export function Shell({
     }
   });
   const [docked, setDocked] = useState(() => readFlag(SIDEBAR, true));
-  const narrow = useNarrow();
   /* Over the page, for a hover or for a narrow window's click. Two flags rather than one, because
      they end differently: a peek goes when the pointer leaves, a click stays until it is answered. */
   const [peeking, setPeeking] = useState(false);
@@ -426,6 +450,26 @@ export function Shell({
     const n = Number(readPref(SIDEBAR_WIDTH));
     return Number.isFinite(n) && n > 0 ? clampWidth(n) : SIDEBAR_W;
   });
+  /* The side panel's one width (`ui/sidePanelWidth.ts`), kept here rather than in the frame because
+     what gives way is measured with it. */
+  const [panelW, setPanelW] = useState(() => storedWidth(innerWidth));
+  /* What gives way on this window (#671, decision 3.4): the page keeps 560px, the sidebar steps aside
+     first, then the panel becomes a drawer, and under 720px both are sheets. The person's own choices
+     — `docked`, the panel's tenant — are read, never written: whatever steps aside for the page comes
+     back by itself when the window has room for it again. */
+  const room = useRoom({
+    sidebar: docked,
+    sidebarW: width,
+    sidebarSized: width !== SIDEBAR_W,
+    panel: tenant !== null,
+    panelW,
+  });
+  /* A phone: the sidebar never docks and is a sheet over the window, whatever the preference says. */
+  const narrow = room.phone;
+  const docks = dockedWidths(room);
+  /* Wanted docked, and stepped aside for the page: shown over it from the toggle or a hover, as a
+     column put away is, and docked again by itself — the preference was never touched. */
+  const aside = room.sidebar === "aside" && !narrow;
   const [openFolders, setOpenFolders] = useState<Set<string>>(readFolders);
   /* A folder somebody asked to see from outside the column — the toolbar's breadcrumb — which the
      sidebar focuses and scrolls to once. A counter beside it, so asking twice for one folder is two
@@ -459,7 +503,13 @@ export function Shell({
   const features = useFeatures();
   const cloud = features?.cloud === true;
 
-  const mode: "docked" | "overlay" | null = !narrow && docked ? "docked" : peeking || pinned ? "overlay" : null;
+  const mode: "docked" | "overlay" | null = room.sidebar === "docked" ? "docked" : peeking || pinned ? "overlay" : null;
+  /* Docked again, by a press or by the room coming back: a float kept from before has nothing to float over. */
+  useEffect(() => {
+    if (room.sidebar !== "docked") return;
+    setPinned(false);
+    setPeeking(false);
+  }, [room.sidebar]);
 
   /* On a phone the sidebar used to be the home screen, brought up over the page whenever nothing
      was open, because the card that stood there said little. Home is a page now (#675, decision
@@ -532,13 +582,15 @@ export function Shell({
   const toggle = useCallback(() => {
     cancelLeave();
     setPeeking(false);
-    if (narrow) {
+    /* A phone's sheet, or a column stepped aside for the page: a press shows it over the page or puts
+       it back. Docking it there would take the page under its floor, so the preference is left be. */
+    if (narrow || aside) {
       setPinned((v) => !v);
       return;
     }
     setPinned(false);
     setDocked((v) => !v);
-  }, [narrow]);
+  }, [narrow, aside]);
 
   const peek = useCallback(() => {
     cancelLeave();
@@ -557,9 +609,9 @@ export function Shell({
         return want.every((f) => had.has(f)) ? had : new Set([...had, ...want]);
       });
       setShown((was) => ({ folder, n: (was?.n ?? 0) + 1 }));
-      if (narrow || !docked) setPinned(true);
+      if (narrow || aside || !docked) setPinned(true);
     },
-    [narrow, docked, setFolders],
+    [narrow, aside, docked, setFolders],
   );
 
   const dismiss = useCallback(() => {
@@ -1054,7 +1106,9 @@ export function Shell({
   /* What a press does from here, which is what the button says. A narrow window's overlay is the
      column showing, and pressing puts it away; a peek on a wide one is not yet kept, and pressing
      keeps it — docks it, which is what reaching for the column while it floats means. */
-  const shut = mode === "docked" || (narrow && pinned);
+  const shut = mode === "docked" || ((narrow || aside) && pinned);
+
+  const closePanel = useClosePanel(tenant, details);
 
   const onWidth = useCallback((w: number) => {
     const settled = clampWidth(w);
@@ -1166,6 +1220,7 @@ export function Shell({
               files={files}
               onOpen={onOpen}
               onWidth={onWidth}
+              beside={docks.panel}
               onPointerEnter={mode === "overlay" && peeking ? cancelLeave : undefined}
               onPointerLeave={mode === "overlay" && peeking && !pinned ? unpeek : undefined}
               onDismiss={dismiss}
@@ -1183,6 +1238,11 @@ export function Shell({
               <SidePanel
                 tenant={tenant}
                 assistant={<AssistantPanel onOpen={open} onPage={openAssistant} beside={panelDocument} />}
+                at={room.panel}
+                width={panelW}
+                onWidth={setPanelW}
+                beside={docks.sidebar}
+                onClose={closePanel}
               />
             </div>
           </div>

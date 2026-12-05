@@ -4,7 +4,7 @@ import { closeAssistant, toggleAssistant } from "@/assistant/panelState";
 import { appChordOf, type AppChord } from "@/ui/appKeys";
 import { askPage } from "@/ui/chrome";
 import { detailsNow } from "@/ui/details";
-import { escapeFor } from "@/ui/escape";
+import { escapeFor, sheetOpen } from "@/ui/escape";
 import { walkRegions } from "@/ui/regions";
 
 /**
@@ -29,7 +29,8 @@ export function useAppKeys(on: Shared): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        if (escapeFor(e, "drawer")) closeDrawer(e);
+        /* The drawer over the page's edge closes itself, after its own controls (`SidePanel`). */
+        if (escapeFor(e, "drawer") && sheetOpen()) closeDrawer(e);
         return;
       }
       const chord = appChordOf(e);
@@ -153,7 +154,7 @@ function selectedInNote(): boolean {
 }
 
 /**
- * Escape on the side panel while it is a drawer — a sheet over the window, under 720px — closes it:
+ * Escape on the side panel while it is a sheet over the window, under 720px, closes it:
  * the Assistant, or the page's Details as its own close would. A docked panel never comes here
  * (`ui/escape.ts`). The focus goes back to where the chord that opened it was pressed, or else to
  * the button that opens it, when it was inside.

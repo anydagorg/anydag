@@ -1,4 +1,4 @@
-import { drawerOpen } from "@/ui/escape";
+import { sheetOpen } from "@/ui/escape";
 
 /**
  * `F6` and `Shift+F6` walk the window's regions (#681, decision 6.0), in reading order.
@@ -70,7 +70,7 @@ function regionEl(region: Region, doc: Document): HTMLElement | null {
 
 /** Which regions are open now. A sheet over the window is the only one while it is up. */
 function openRegions(doc: Document = document): Region[] {
-  if (drawerOpen(doc)) return ["panel"];
+  if (sheetOpen(doc)) return ["panel"];
   if (doc.querySelector("[data-dag-sidebar][data-sheet]")) return ["sidebar"];
   return REGIONS.filter((r) => regionEl(r, doc) !== null);
 }

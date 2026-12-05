@@ -51,10 +51,27 @@ function drawn(el: Element): boolean {
   return el.getClientRects().length > 0;
 }
 
-/** Whether the side panel is open as a drawer: a sheet over the window, under 720px. */
-export function drawerOpen(doc: Document = document): boolean {
+/** Where the open side panel is drawn (`ui/giveWay.ts`): docked, a drawer, a sheet; `null` when it is shut. */
+function panelAt(doc: Document): string | null {
   const panel = doc.querySelector(".dag-sidepanel:not([hidden])");
-  return panel !== null && narrow();
+  if (!panel) return null;
+  return panel.getAttribute("data-dag-sidepanel-at") ?? (narrow() ? "sheet" : "docked");
+}
+
+/** Whether the side panel is a sheet over the whole window: under 720px, where nothing under it can be seen. */
+export function sheetOpen(doc: Document = document): boolean {
+  return panelAt(doc) === "sheet";
+}
+
+/**
+ * Whether this press is for the side panel as a drawer: a sheet over the whole window, from wherever
+ * the focus is, or the drawer over the page's edge (#671), from inside it only — the page beside it
+ * is in view, and a press there is the page's.
+ */
+function drawerOpen(doc: Document): boolean {
+  const at = panelAt(doc);
+  if (at === "sheet") return true;
+  return at === "drawer" && doc.querySelector(".dag-sidepanel:not([hidden])")?.contains(doc.activeElement) === true;
 }
 
 /** The innermost layer open in the document now. */
