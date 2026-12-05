@@ -63,6 +63,12 @@ test.afterEach(async ({ page }) => {
   expect(problems.filter((p) => !/the server responded with a status of (400|502)/.test(p))).toEqual([]);
 });
 
+/**
+ * This test's own outside events: the other calendars are the whole suite's, and the two tests here
+ * draw the same repeat in the same month, so a test counts only what its calendar says it is from.
+ */
+const mine = (page: Page, text: string) => page.locator(`[data-outside][title*="From ${name}, read"]`, { hasText: text });
+
 /** The March 2033 month, every kind shown, no project. */
 async function march(page: Page): Promise<void> {
   await page.goto("/?calendar=month&date=2033-03-15");
@@ -98,7 +104,7 @@ test("a calendar added in Settings draws its events on the calendar, and removin
   await page.keyboard.press("Escape");
 
   await march(page);
-  const sync = page.locator("[data-outside]", { hasText: "Weekly sync" });
+  const sync = mine(page, "Weekly sync");
   /* A repeat on each of its four Tuesdays. */
   await expect(sync).toHaveCount(4);
   const first = sync.first();
@@ -109,7 +115,7 @@ test("a calendar added in Settings draws its events on the calendar, and removin
   await expect(first).toHaveCSS("border-top-style", "dashed");
 
   /* A stranger's title is drawn as text: nothing in it is run or loaded. */
-  const offsite = page.locator("[data-outside]", { hasText: "Offsite" });
+  const offsite = mine(page, "Offsite");
   await expect(offsite).toContainText('<img src=x onerror="window.__ran=1">Offsite');
   await expect(page.locator("[data-dag-calendar] img")).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __ran?: number }).__ran)).toBeUndefined();
@@ -127,7 +133,7 @@ test("a calendar added in Settings draws its events on the calendar, and removin
   await page.locator("[data-dag-calendars-remove-confirm]").click();
   await expect(page.locator('[data-dag-settings-pane="calendars"] [data-dag-calendars-row]', { hasText: name })).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-outside]", { hasText: "Weekly sync" })).toHaveCount(0);
+  await expect(mine(page, "Weekly sync")).toHaveCount(0);
 });
 
 test("a calendar file dropped on the calendar is added, read once", async ({ page }) => {
@@ -140,5 +146,5 @@ test("a calendar file dropped on the calendar is added, read once", async ({ pag
   await page.dispatchEvent("[data-dag-calendar]", "dragover", { dataTransfer: dropped });
   await page.dispatchEvent("[data-dag-calendar]", "drop", { dataTransfer: dropped });
   await expect(page.locator("[data-dag-cal-dropped]")).toContainText(`Added ${name}, read once from the file.`);
-  await expect(page.locator("[data-outside]", { hasText: "Weekly sync" })).toHaveCount(4);
+  await expect(mine(page, "Weekly sync")).toHaveCount(4);
 });
