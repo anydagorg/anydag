@@ -35,6 +35,7 @@ import { type JoinChange, joinOf, type ProjectChange, projectOf, withJoin, withP
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
+import { logOf, withLogEntry } from "../src/note/log";
 import { applyQuizOps } from "../src/quiz/ops";
 import { parseQuiz, pinned } from "../src/quiz/parse";
 import { refsInBoard, refsInMarkdown, type Ref } from "../src/refs/extract";
@@ -206,6 +207,8 @@ function readNote(text: string): Obj {
     id: frontId(text),
     kind: kindOfFront(readFront(text)) ?? null,
     task: taskOf(text) ?? null,
+    /* A task's log (#717): left out when the note is no task or has no section. */
+    log: taskOf(text) ? logOf(text) : undefined,
     project: projectOf(text) ?? null,
     /* The project a note is in (#719): only when it names one, so the cases before it stand. */
     joins: joinOf(text),
@@ -224,6 +227,7 @@ interface NoteEdit {
   title?: string;
   project?: ProjectChange;
   join?: JoinChange;
+  log?: { at: string; text: string };
 }
 
 function writeNote(text: string, edit: NoteEdit): string | null {
@@ -236,6 +240,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.project) return withProject(text, edit.project);
   if (edit.join) return withJoin(text, edit.join);
   if (edit.title !== undefined) return withTitle(text, edit.title, "note");
+  /* One line at the end of a task's log (#717): only a task keeps one, and an empty line is none. */
+  if (edit.log) return taskOf(text) ? (withLogEntry(text, edit.log) ?? null) : null;
   return null;
 }
 

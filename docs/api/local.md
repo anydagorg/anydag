@@ -64,6 +64,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/delete`](#op-delete) | Move a document to the trash |
 | `POST` | [`/__board/retitle`](#op-retitle) | Set a document's title |
 | `POST` | [`/__board/task`](#op-task) | Set a task's state, dates, priority or who, or make a note a task |
+| `POST` | [`/__board/task/log`](#op-tasklog) | Add a line to a task's log |
 | `POST` | [`/__board/task/number`](#op-tasknumber) | Mint the vault's next task number |
 | `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, and where it is |
 | `GET` | [`/__board/table`](#op-table) | A table, read |
@@ -605,6 +606,26 @@ Body (`application/json`): [`TaskBody`](#schema-taskbody).
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-tasklog"></a>
+
+### `POST /__board/task/log`
+
+**Add a line to a task's log.** One line at the end of the file, `- YYYY-MM-DD HH:MM  text`, stamped in the vault's time zone, and every other byte as it was; the first line makes the `## Log` section. Recomputed over the text that beat it on a conflict, so a line somebody else adds at the same moment lands too.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `taskLog`.
+
+Body (`application/json`): [`TaskLogBody`](#schema-tasklogbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; entry: { at: string; text: string } } | The line as written: its stamp and its text. |
+| 400 | [`Refusal`](#schema-refusal) | No text, or a note that is not a task. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the line. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 <a id="op-tasknumber"></a>
@@ -3098,6 +3119,17 @@ What to change of a note that is a task. A field left out stays as it is; `null`
 | `priority` | `"urgent"` or `"high"` or `"medium"` or `"low"`, or `null` | no | The priority, or `null` for none. |
 | `project` | string, or `null` | no | The project the task is in, by its name (#719): its `project:` line. `null` takes it out of any, and its milestone with it. |
 | `milestone` | string, or `null` | no | The milestone of its project the task names, or `null` for none. |
+
+<a id="schema-tasklogbody"></a>
+
+### `TaskLogBody`
+
+One line to add at the end of a task's log (#717). The server stamps it with the date and time in the vault's time zone.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The task's note name. |
+| `text` | string | yes | What to say. Line breaks are folded into spaces, so it is one line; it must keep a character. |
 
 <a id="schema-eventbody"></a>
 

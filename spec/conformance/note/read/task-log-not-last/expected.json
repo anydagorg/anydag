@@ -1,0 +1,18 @@
+{
+  "about": "A `## Log` that another heading of level one or two follows is not the log: the log is the last section.",
+  "bom": false,
+  "frontmatter": "title: Interview customers\nkind: task\nnumber: 31\nstate: in-progress",
+  "body": "## Log\n- 2026-12-02 10:05  Todo to In progress\n\n## Notes\nMore.\n",
+  "title": "Interview customers",
+  "id": null,
+  "kind": "task",
+  "task": {
+    "state": "in-progress",
+    "number": 31
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

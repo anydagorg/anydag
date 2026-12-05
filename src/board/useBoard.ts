@@ -1131,6 +1131,13 @@ export const setTask = async (name: string, change: TaskChange & JoinChange): Pr
 };
 
 /**
+ * Add one line at the end of a task's log, through `POST /__board/task/log` (#717): the server stamps
+ * it in the vault's time zone and appends it, re-reading on a conflict, so nothing else in the file
+ * changes. Resolves to whether it landed.
+ */
+export const logTask = async (name: string, text: string): Promise<boolean> => (await boardCall("task/log", { name, text })).ok;
+
+/**
  * The vault's next task number, for a page that makes a task in the text it holds (the task's own
  * page): the server counts it, so it is never one another writer has. `undefined` when refused.
  */

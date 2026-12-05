@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { useBlockEditor, type NoteEditor } from "@/blocks";
 import { concerns, onNote } from "@/board/events";
 import { openDoc } from "@/board/prefetch";
-import { mintTaskNumber, retitleFile, type LoadProblem } from "@/board/useBoard";
+import { logTask, mintTaskNumber, retitleFile, type LoadProblem } from "@/board/useBoard";
 import { joinNote, pageTitle, splitNote } from "@/note/format";
 import { blockAt, load, plan, saved, settle, type Loaded, type NoteBlock } from "@/note/markdown";
 import { anchorsOf } from "@/note/anchors";
@@ -25,6 +25,7 @@ import {
   type ProjectChange,
 } from "@/note/project";
 import { taskChangeFor, taskOf, withTask, type Task, type TaskChange, type TaskFacts } from "@/note/task";
+import { placeOf, projectLogWords, taskLogWords } from "@/note/tasklog";
 import { tagsOf, withTags, type TagChange } from "@/note/tags";
 import type { Hue } from "@/dsl/ir";
 import { NoteMarkdown, resolverFor } from "@/view/NoteRead";
@@ -369,6 +370,9 @@ export function NoteView({
   const writing = useRef<Promise<void> | null>(null);
   /** The wait before the next retry of a failed save; back to the first on any save that lands. */
   const backoff = useRef(RETRY_FIRST_MS);
+  /* Whether the last save that had something to write landed: a task's log line follows only a
+     change the file took (#717). */
+  const saveLanded = useRef(true);
   /** `flush` as of the last render, for the retry timer — a callback cannot name itself. */
   const again = useRef<(leaving?: boolean) => Promise<void>>(async () => {});
   const applying = useRef(false);
@@ -526,6 +530,7 @@ export function NoteView({
           timer.current = setTimeout(() => void again.current(false), wait);
         };
         const put = await putNote(name, text, h.base, leaving);
+        saveLanded.current = put.ok;
         if (put.ok) {
           backoff.current = RETRY_FIRST_MS;
           /* The frontmatter the page holds *now*, not the one this save started from: a bar pressed
@@ -553,6 +558,7 @@ export function NoteView({
           return;
         }
         const second = await putNote(name, merged, theirs.base);
+        saveLanded.current = second.ok;
         /* Retried from the top: `held` still names the base before theirs, so the next attempt meets
          the same 409 and merges again, against whatever the file holds by then. */
         if (!second.ok) return failed(second);
@@ -628,7 +634,8 @@ export function NoteView({
    */
   const projectIndex = useMemo(() => {
     const kinds = Object.fromEntries(projects.map((p) => [p.name, p.project]));
-    return { kinds, names: projectNames(kinds, Object.fromEntries(projects.map((p) => [p.name, p.title]))) };
+    const titles = Object.fromEntries(projects.map((p) => [p.name, p.title]));
+    return { kinds, titles, names: projectNames(kinds, titles) };
   }, [projects]);
   const current = task ? memberOf(join, projectIndex.names) : undefined;
   const projectProblem = task ? joinProblem(join, projectIndex.names, projectIndex.kinds) : undefined;
@@ -642,11 +649,18 @@ export function NoteView({
       /* Another project's milestones are not this one's: a milestone goes with the project it was of. */
       const front = withJoin(h.front, title ? { project: title, milestone: null } : { project: null });
       if (front === h.front) return;
+      /* The log's line for the move (#717), as `changeTask` adds its own once the change is in the file. */
+      const { names, titles } = projectIndex;
+      const words = taskOf(front)
+        ? projectLogWords(placeOf(joinOf(h.front), names, titles), placeOf(joinOf(front), names, titles))
+        : undefined;
       held.current = { ...h, front };
       tellTags(front);
-      void flush(false);
+      void flush(false).then(async () => {
+        if (words && saveLanded.current) await logTask(nameRef.current, words);
+      });
     },
-    [flush, projects, tellTags],
+    [flush, projects, projectIndex, tellTags],
   );
 
   /* Whether there is room for the panel beside the text: a narrow window folds it by itself. */
@@ -680,11 +694,18 @@ export function NoteView({
         if (!h) return;
         const front = withTask(h.front, taskChangeFor(h.front, asked));
         if (front === h.front) return;
+        const words = taskLogWords(taskOf(h.front), taskOf(front));
         held.current = { ...h, front };
         tell(taskOf(front));
         /* A note made a task is no event, so an event's bar gives way to the task's. */
         tellEvent(eventOf(front));
-        void flush(false);
+        /* The log's line for a change of state or owner (#717) once the change is in the file: the
+           server appends it, an outside write this page adopts like any other, and the line is never
+           in the editor's way — the frontmatter this page writes is not where it goes. */
+        void flush(false).then(async () => {
+          if (!saveLanded.current) return;
+          for (const w of words) await logTask(nameRef.current, w);
+        });
       };
       const h = held.current;
       if (!h) return;

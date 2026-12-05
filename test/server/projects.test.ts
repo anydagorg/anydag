@@ -261,8 +261,9 @@ describe("POST /__board/task, a task's project", () => {
     const joined = await post("/__board/task", { name: "t", project: "Launch", milestone: "Beta" });
     expect(joined.status).toBe(200);
     expect(joined.body.joins).toEqual({ project: "Launch", milestone: "Beta" });
-    expect(readText(env.root, "t.md")).toBe(
-      "---\nkind: task\nnumber: 1\nstate: todo\nproject: Launch\nmilestone: Beta\n---\nbody\n",
+    /* The lines change and nothing else does, but for the log's line for the move (#717). */
+    expect(readText(env.root, "t.md")).toMatch(
+      /^---\nkind: task\nnumber: 1\nstate: todo\nproject: Launch\nmilestone: Beta\n---\nbody\n\n## Log\n- [\d-]{10} [\d:]{5} {2}Moved to Launch\n$/,
     );
     await post("/__board/task", { name: "t", milestone: "Gamma" });
     expect((await get("/__board/project?name=Launch")).body.problems).toEqual([
@@ -270,7 +271,9 @@ describe("POST /__board/task, a task's project", () => {
     ]);
     const left = await post("/__board/task", { name: "t", project: null });
     expect(left.body.joins).toBeNull();
-    expect(readText(env.root, "t.md")).toBe("---\nkind: task\nnumber: 1\nstate: todo\n---\nbody\n");
+    expect(readText(env.root, "t.md")).toMatch(
+      /^---\nkind: task\nnumber: 1\nstate: todo\n---\nbody\n\n## Log\n.*\n.*Moved out of Launch\n$/,
+    );
   });
 });
 

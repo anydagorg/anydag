@@ -105,6 +105,9 @@ test("a note of kind task is on the Tasks page, in its group, and one click on i
   await expect(row).toContainText("Send the invoice");
   /* Past its date and not done, so its date says so; today's is marked too. */
   await expect(row.locator("[data-dag-task-due]")).toHaveAttribute("data-overdue", "");
+  /* And says it in words, not only in its hue (#664): the row needs the person. */
+  await expect(row.locator("[data-dag-task-due]")).toHaveText(/^Overdue, /);
+  await expect(row).toHaveAttribute("data-needs", "");
   await expect(page.locator(`[data-dag-task-row="${soon}"] [data-dag-task-due]`)).toHaveAttribute("data-today", "");
   /* The count line says how many the filter leaves of the open ones, and how many of those are late
      (the vault holds the other tests' tasks too, so the total is whatever it is). */
@@ -117,16 +120,16 @@ test("a note of kind task is on the Tasks page, in its group, and one click on i
   /* A plain note is not a task. */
   await expect(page.locator(`[data-dag-task-row="${plain}"]`)).toHaveCount(0);
 
-  /* One click on the mark is done, and writes that one line. */
+  /* One click on the mark is done, and writes that one line — and the log's line for it, at the end (#717). */
   await row.locator("[data-dag-task-status]").click();
   await expect
     .poll(() => read("late"))
     .toMatch(
       new RegExp(
-        `^---\\ntitle: "Send the invoice"\\nkind: task\\nnumber: \\d+\\nstate: done\\ndue: ${day(-2)}\\n---\\nWhat it is about\\.\\n$`,
+        `^---\\ntitle: "Send the invoice"\\nkind: task\\nnumber: \\d+\\nstate: done\\ndue: ${day(-2)}\\n---\\nWhat it is about\\.\\n\\n## Log\\n- \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} {2}Todo to Done\\n$`,
       ),
     );
-  /* The row stays where it was, struck through, until the toast goes — so Undo is where it happened. */
+  /* The row stays where it was, done, until the toast goes — so Undo is where it happened. */
   await expect(row).toHaveAttribute("data-done", "");
   const toast = page.locator(`[data-dag-task-toast="${late}"]`);
   await expect(toast).toContainText("Send the invoice");
@@ -365,7 +368,7 @@ test("a refused create keeps the title, and the lock's pill is what says why", a
   expect(fs.existsSync(path.join(BOARDS, "Tasks", "A refused title.md"))).toBe(false);
 });
 
-test("a task's own page sets its state and its date through the note's save, gives it its number, and Not a task makes it a note", async ({
+test("a task's own page sets its state and its date through the note's save, gives it its number, logs the change, and Not a task makes it a note", async ({
   page,
 }) => {
   const name = write("own", "Plan the launch", ["kind: task", "state: todo"], "The launch plan.\n\n- [ ] book the room\n");
@@ -379,35 +382,46 @@ test("a task's own page sets its state and its date through the note's save, giv
   await expect(bar.locator("[data-dag-taskbar-number]")).toHaveCount(0);
   await bar.locator("[data-dag-taskbar-status]").click();
   await page.locator('[data-dag-task-menu-status="in-progress"]').click();
+  /* Once the save has landed, the log's line is added at the end, and nothing else moves (#717). */
   await expect
     .poll(() => read("own"))
     .toMatch(
-      /^---\ntitle: "Plan the launch"\nkind: task\nnumber: \d+\nstate: in-progress\n---\nThe launch plan\.\n\n- \[ \] book the room\n$/,
+      /^---\ntitle: "Plan the launch"\nkind: task\nnumber: \d+\nstate: in-progress\n---\nThe launch plan\.\n\n- \[ \] book the room\n\n## Log\n- \d{4}-\d{2}-\d{2} \d{2}:\d{2} {2}Todo to In progress\n$/,
     );
   const number = /\nnumber: (\d+)\n/.exec(read("own"))![1]!;
+  const log = read("own").slice(read("own").indexOf("\n## Log\n"));
+  /* The page adopts the line like any outside write: it is in the editor, under the text. */
+  await expect(page.locator(".bn-editor")).toContainText("Todo to In progress");
   await expect(bar.locator("[data-dag-taskbar-number]")).toHaveText(`#${number}`);
   await bar.locator("[data-dag-taskbar-due]").fill(day(3));
   await expect.poll(() => read("own")).toContain(`\nstate: in-progress\ndue: ${day(3)}\n---\n`);
   await page.locator("[data-dag-taskbar-clear-due]").click();
   await expect.poll(() => read("own")).not.toContain("due:");
+  /* A date is no line in the log. */
+  expect(read("own").endsWith(log)).toBe(true);
 
   /* The way back is the top bar's `⋯`, not a word among the values. It takes the kind line alone: the
      rest stays, unread, for the way back (T3.4). */
   await pageMore(page, "data-dag-taskbar-untask");
   await expect
     .poll(() => read("own"))
-    .toBe(`---\ntitle: "Plan the launch"\nnumber: ${number}\nstate: in-progress\n---\nThe launch plan.\n\n- [ ] book the room\n`);
+    .toBe(
+      `---\ntitle: "Plan the launch"\nnumber: ${number}\nstate: in-progress\n---\nThe launch plan.\n\n- [ ] book the room\n${log}`,
+    );
   await expect(bar).toHaveCount(0);
   /* And the top bar's `⋯` offers the way back, to the state and the number it had. */
   await pageMore(page, "data-dag-note-make-task");
   await expect
     .poll(() => read("own"))
     .toBe(
-      `---\ntitle: "Plan the launch"\nnumber: ${number}\nstate: in-progress\nkind: task\n---\nThe launch plan.\n\n- [ ] book the room\n`,
+      `---\ntitle: "Plan the launch"\nnumber: ${number}\nstate: in-progress\nkind: task\n---\nThe launch plan.\n\n- [ ] book the room\n${log}`,
     );
   await expect(page.locator('[data-dag-taskbar="in-progress"]')).toBeVisible();
   await page.locator(".dag-note-view__mark [data-dag-task-status]").click();
   await expect.poll(() => read("own")).toContain("\nstate: done\nkind: task\n---\n");
+  await expect.poll(() => read("own")).toMatch(/\n- \d{4}-\d{2}-\d{2} \d{2}:\d{2} {2}In progress to Done\n$/);
+  /* Every line above it is as it was. */
+  expect(read("own")).toContain(log);
 });
 
 test("a task's page: its properties beside the text, what links here, its project line, the panel folded, and the steps through the list", async ({
@@ -452,6 +466,10 @@ test("a task's page: its properties beside the text, what links here, its projec
   expect(fs.existsSync(path.join(dir, "proj", "step-a.note.md"))).toBe(false);
   await expect(page).toHaveURL(/step-a/);
   await expect(page.locator("[data-dag-taskbar-project]")).toHaveAttribute("data-dag-taskbar-project", project);
+  /* The line put the task in a project, and its log says so (#717). */
+  await expect
+    .poll(() => read("step-a"))
+    .toMatch(new RegExp(`\\n## Log\\n- \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} {2}Moved to ${called}\\n$`));
 });
 
 test("a priority is set from the row's mark, from its menu's keys and from the task's page, and a plain note keeps it unread", async ({
@@ -581,6 +599,58 @@ test("the list's Order, Display and Filter, the keys, and the bar that changes e
   await expect.poll(() => fs.existsSync(noteFile("a"))).toBe(false);
   await page.locator("[data-dag-tasks-notice-undo]").click();
   await expect.poll(() => fs.existsSync(noteFile("a"))).toBe(true);
+});
+
+test("a row's states are each told by their own means, not by hue: a tick, an outline, a ring, words, a quiet name", async ({
+  page,
+}) => {
+  const a = write("states-a", "Plan the offsite", ["kind: task", "state: todo", `due: ${day(4)}`]);
+  const b = write("states-b", "Pay the venue", ["kind: task", "state: todo", `due: ${day(-3)}`]);
+  const c = write("states-c", "Book the train", ["kind: task", "state: todo"]);
+  const d = write("states-d", "Hire a band", ["kind: task", "state: cancelled"]);
+  await tasksPage(page, a);
+  const row = (name: string) => page.locator(`[data-dag-task-row="${name}"]`);
+  const look = (name: string) =>
+    row(name).evaluate((el) => {
+      const s = getComputedStyle(el);
+      const title = getComputedStyle(el.querySelector("[data-dag-task-open]")!);
+      return { shadow: s.boxShadow, fill: s.backgroundColor, weight: title.fontWeight, line: title.textDecorationLine };
+    });
+  const rest = await look(a);
+
+  /* Needs you: the words, and the heavy weight; nothing else in the list is heavy. */
+  await expect(row(b).locator("[data-dag-task-due]")).toHaveText(/^Overdue, /);
+  expect(Number((await look(b)).weight)).toBeGreaterThan(Number(rest.weight));
+
+  /* Selected as one of several: a tick, a fill and an outline, with nothing else changed. */
+  await page.locator(`[data-dag-task-open="${a}"]`).click({ modifiers: ["Control"] });
+  await expect(row(a).locator("[data-dag-listrow-tick]")).toBeVisible();
+  const picked = await look(a);
+  expect(picked.shadow).not.toBe("none");
+  expect(picked.fill).not.toBe(rest.fill);
+
+  /* Focus from the keyboard: the one ring, on the row, inside it — and the selection still shows. */
+  /* Ordered by due date, the overdue one is the row above. */
+  await page.locator(`[data-dag-task-open="${a}"]`).focus();
+  await page.keyboard.press("k");
+  await expect(page.locator(`[data-dag-task-open="${b}"]`)).toBeFocused();
+  const ringed = await look(b);
+  expect(ringed.shadow).toContain("inset");
+  expect(ringed.shadow).not.toBe(picked.shadow);
+  await expect(row(a).locator("[data-dag-listrow-tick]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(row(a)).not.toHaveAttribute("data-selected", "");
+
+  /* Done: the name quiet, with no line through it. */
+  await row(c).locator("[data-dag-task-status]").click();
+  await expect(row(c)).toHaveAttribute("data-done", "");
+  expect((await look(c)).line).toBe("none");
+
+  /* Cancelled (#716) is finished as done is: quiet, no line through it, and its own mark (a cross). */
+  await page.locator('[data-dag-tasks-tab="all"]').click();
+  await expect(row(d)).toHaveAttribute("data-done", "");
+  await expect(row(d).locator("[data-dag-task-status]")).toHaveAttribute("data-dag-task-status", "cancelled");
+  expect((await look(d)).line).toBe("none");
 });
 
 test("the read-only view draws a task's state, date and who, and nothing to change them with", async ({ page }) => {

@@ -15,9 +15,11 @@ import { setImmediate as yieldNow } from "node:timers/promises";
 import type { Context, Hono } from "hono";
 
 import { isDay, eventOf, whereOf, withEvent, type EventChange } from "../../src/note/event";
-import { joinOf, projectOf, withJoin, type JoinChange } from "../../src/note/project";
+import { logStamp, withLogEntry } from "../../src/note/log";
+import { joinOf, projectNames, projectOf, withJoin, type JoinChange } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
 import { indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
+import { placeOf, projectLogWords, taskLogWords } from "../../src/note/tasklog";
 import { inTemplates } from "../../src/note/template";
 import { resolveWikiRefs, titleOf, type Ref } from "../../src/refs/extract";
 import { type WikiCandidate, type WikiIndex, wikiIndexer } from "../../src/refs/wikilinks";
@@ -50,6 +52,7 @@ import {
   RetitleBody,
   TableBody,
   TaskBody,
+  TaskLogBody,
 } from "../schema/docs";
 
 const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
@@ -315,6 +318,20 @@ function keepTaskCounted(s: Session, numbers: readonly number[]): void {
     if (e instanceof CountRefused) throw err(409, e.message);
     throw e;
   }
+}
+
+/** `text` with an entry for each of `words` at the end of its log, stamped `at` (`src/note/log.ts`, #717). */
+function logged(text: string, words: readonly string[], at: string): string {
+  return words.reduce((t, w) => withLogEntry(t, { at, text: w }) ?? t, text);
+}
+
+/**
+ * The line a change of project gives a task's log (#717), from the text before to the text after,
+ * with the projects read in `tree`: `Moved to Launch`, `Moved out of Launch` (`placeOf`, #719).
+ */
+function projectMove(tree: Tree): (from: string, to: string) => string | undefined {
+  const names = projectNames(tree.projects, tree.titles);
+  return (from, to) => projectLogWords(placeOf(joinOf(from), names, tree.titles), placeOf(joinOf(to), names, tree.titles));
 }
 
 /** A note just copied: a task in it is given a number of its own, in place of the one it was copied with. */
@@ -651,7 +668,10 @@ export function docRoutes(app: Hono, s: Session): void {
     /* Minted once, outside the retries, and only when the task it is for has none: a recomputed edit
        reuses it rather than spending another. */
     let number: number | undefined;
-    const highest = highestIn((await s.vault.tree()).tasks);
+    const tree = await s.vault.tree();
+    const highest = highestIn(tree.tasks);
+    const moved = projectMove(tree);
+    const stamp = logStamp(Date.now(), zoneOf(s));
     const text = await recompute(
       s.vault,
       name,
@@ -666,11 +686,33 @@ export function docRoutes(app: Hono, s: Session): void {
         if (Object.keys(join).length) next = withJoin(next, join);
         const now = taskOf(next);
         if (now && now.number === undefined) next = withTask(next, { number: (number ??= mintSync(s, highest)) });
-        return next;
+        /* The log's lines for a change of state, owner or project, in the same write (#717): recomputed
+           with the rest, so a line somebody added meanwhile stays above them. */
+        const move = was && now ? moved(t, next) : undefined;
+        return logged(next, [...taskLogWords(was, now), ...(move ? [move] : [])], stamp);
       },
       "the task",
     );
     return c.json({ name, task: indexedTask(text, Date.now()) ?? null, joins: joinOf(text) ?? null });
+  });
+
+  app.post("/__board/task/log", async (c) => {
+    // One line at the end of the task's log, a person's or an agent's words (#717): recomputed over
+    // the text that beat it on a conflict, so two lines added at once both land.
+    const body = await bodyAs(c, TaskLogBody);
+    const name = str(body.name);
+    const entry = { at: logStamp(Date.now(), zoneOf(s)), text: body.text };
+    await recompute(
+      s.vault,
+      name,
+      "note",
+      (t) => {
+        if (!taskOf(t)) throw err(400, `\`${name}\` is not a task: only a task keeps a log`);
+        return withLogEntry(t, entry) ?? t;
+      },
+      "the log",
+    );
+    return c.json({ name, entry });
   });
 
   app.post("/__board/task/number", async (c) => {

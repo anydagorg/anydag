@@ -13,6 +13,7 @@
 import { z } from "zod";
 
 import { cleanTitle } from "../../src/note/format";
+import { logText } from "../../src/note/log";
 import { dueOf, PRIORITIES, priorityOf, STATES, stateOf, whoOf } from "../../src/note/task";
 import { OPS_SHAPE } from "../handle";
 import { anyKind, baseFrom, err, textKind } from "../http";
@@ -204,6 +205,25 @@ export const TaskBody = body(
     ),
   },
   ["name"],
+);
+
+export const TaskLogBody = body(
+  "TaskLogBody",
+  "One line to add at the end of a task's log (#717). The server stamps it with the date and time in the vault's time zone.",
+  {
+    name: name("The task's note name."),
+    text: field(
+      z.string(),
+      "What to say. Line breaks are folded into spaces, so it is one line; it must keep a character.",
+      (raw) => {
+        const text = typeof raw === "string" ? logText(raw) : "";
+        if (!text) throw err(400, "expected a non-empty `text`");
+        return text;
+      },
+      "read",
+    ),
+  },
+  ["name", "text"],
 );
 
 export const EventBody = body(
@@ -751,6 +771,27 @@ export const DOC_ROUTES = [
       400: "A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task.",
       404: "No such note.",
       409: "The note kept changing underneath the edit.",
+    },
+  }),
+  route({
+    method: "post",
+    path: "/__board/task/log",
+    operationId: "taskLog",
+    summary: "Add a line to a task's log",
+    description:
+      "One line at the end of the file, `- YYYY-MM-DD HH:MM  text`, stamped in the vault's time zone, and every other byte as it was; the first line makes the `## Log` section. Recomputed over the text that beat it on a conflict, so a line somebody else adds at the same moment lands too.",
+    tag: TAG,
+    body: { schema: TaskLogBody },
+    answers: {
+      200: json(
+        "The line as written: its stamp and its text.",
+        z.object({ name: z.string(), entry: z.object({ at: z.string(), text: z.string() }) }),
+      ),
+    },
+    refuses: {
+      400: "No text, or a note that is not a task.",
+      404: "No such note.",
+      409: "The note kept changing underneath the line.",
     },
   }),
   route({
