@@ -10,7 +10,7 @@ import { openSettings } from "./sidebar";
  * the calendar among the vault's — dashed, not a link, not moved — and removed again.
  *
  * The calendars are this machine's, so every test in the suite shares them: each test names its own
- * calendar after its id, puts its events in March 2031, far from anybody's today, and removes what it
+ * calendar after its id, puts its events in March 2033, a month no other spec draws, and removes what it
  * added afterwards whether it passed or not. Other calendar specs filter to a project of their own,
  * which leaves an outside event out. An address is never read here — the server refuses everything on
  * this machine — so what an address does is the unit suite's (`test/server/calendars.test.ts`); here,
@@ -28,14 +28,14 @@ const ics = (calname: string) =>
     "BEGIN:VEVENT",
     "UID:standup@e2e",
     "SUMMARY:Weekly sync",
-    "DTSTART:20310304T090000Z",
-    "DTEND:20310304T093000Z",
+    "DTSTART:20330301T090000Z",
+    "DTEND:20330301T093000Z",
     "RRULE:FREQ=WEEKLY;COUNT=4",
     "END:VEVENT",
     "BEGIN:VEVENT",
     "UID:html@e2e",
     'SUMMARY:<img src=x onerror="window.__ran=1">Offsite',
-    "DTSTART;VALUE=DATE:20310312",
+    "DTSTART;VALUE=DATE:20330310",
     "END:VEVENT",
     "END:VCALENDAR",
     "",
@@ -63,9 +63,9 @@ test.afterEach(async ({ page }) => {
   expect(problems.filter((p) => !/the server responded with a status of (400|502)/.test(p))).toEqual([]);
 });
 
-/** The March 2031 month, every kind shown, no project. */
+/** The March 2033 month, every kind shown, no project. */
 async function march(page: Page): Promise<void> {
-  await page.goto("/?calendar=month&date=2031-03-15");
+  await page.goto("/?calendar=month&date=2033-03-15");
   await expect(page.locator("[data-dag-calendar]")).toBeVisible({ timeout: 15_000 });
 }
 
