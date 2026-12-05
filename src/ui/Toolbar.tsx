@@ -219,7 +219,7 @@ export function Toolbar({
             data-dag-open-boards=""
             /* The name *and* what pressing it does, because the two are not the same sentence and a
                screen reader gets only this one. */
-            aria-label={boardName ? `${shown}: search everything` : "Search everything"}
+            aria-label={`${shown}: search everything`}
             title={
               renameable && !locked
                 ? `Search (${chord ?? "Space O"}). Double-click to rename`

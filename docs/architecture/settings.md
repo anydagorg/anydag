@@ -300,8 +300,8 @@ The CSS is chrome and lives in `chrome.css`; beside the colours every card reads
 `--dag-color-shadow`, the translucent elevation colour every dialog and floating card draws with —
 because a shadow is a colour the theme owns while how wide a dialog is is not. In `paper-dark` and
 `neutral-dark` it is black, so the card sits on a dark edge rather than glowing; in `paper` and
-`neutral` it is a soft tint of ink. The geometry is `--dag-ui-elevation-modal`, and the Settings modal, the board browser,
-the rewrite dialog and the welcome card all read it. What a dialog dims the page with is its own
+`neutral` it is a soft tint of ink. The geometry is `--dag-ui-elevation-modal`, and the Settings modal, the board browser
+and the rewrite dialog all read it. What a dialog dims the page with is its own
 role, `--dag-color-scrim` (#684).
 
 **Contrast is a token choice, not a theme edit.** `muted` is 2.8:1 on Neutral's white card and 2.5:1

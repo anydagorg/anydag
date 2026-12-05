@@ -3,21 +3,22 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { BoardTree } from "@/board/useBoard";
-import { EmptyBoard, Welcome } from "@/ui/Welcome";
+import { Home } from "@/ui/Home";
+import { EmptyBoard } from "@/ui/Welcome";
 
 /**
- * The cards a locked app draws before anything is open. They are the places the lock used to be
- * invisible: `Nothing open` offered New board and New note as though they would work, and an empty
- * board hid its card altogether, so a press that did nothing was all a person got.
+ * What a locked app draws before anything is open. These are the places the lock used to be
+ * invisible: Home offered New board and New note as though they would work, and an empty board hid
+ * its card altogether, so a press that did nothing was all a person got.
  *
- * `Welcome` and `EmptyBoard` take `locked` as a prop precisely so this is a render and not a
- * browser: the page owns the state, and the card is one thing to hold to its words.
+ * `Home` and `EmptyBoard` take `locked` as a prop precisely so this is a render and not a browser:
+ * the page owns the state, and each is one thing to hold to its words.
  */
 
 const HINT = "Read only — unlock (Ctrl+Shift+L)";
 const noop = () => {};
 
-/** A vault with one board: *Nothing open*, not *This vault is empty*. */
+/** A vault with one board: Home, not *This vault is empty*. */
 const LIST: BoardTree = {
   loaded: true,
   fresh: true,
@@ -30,7 +31,7 @@ const LIST: BoardTree = {
   joins: {},
   events: {},
   tags: {},
-  created: {},
+  created: { one: "2026-12-01T09:00:00.000Z" },
   ids: {},
   quizzes: [],
   questions: {},
@@ -47,13 +48,13 @@ function tag(markup: string, hook: string): string {
 }
 
 const welcome = (locked: boolean) =>
-  renderToStaticMarkup(createElement(Welcome, { locked, list: LIST, onStart: noop, onOpenFile: noop, onOpen: noop }));
+  renderToStaticMarkup(createElement(Home, { locked, list: LIST, onStart: noop, onOpenFile: noop, onPractise: noop }));
 
 const emptyBoard = (locked: boolean) =>
   renderToStaticMarkup(createElement(EmptyBoard, { locked, onNote: noop, onLibrary: noop, onPrompt: noop }));
 
 describe("the read-only cards", () => {
-  it("says read-only on Nothing open, offers Unlock in place, and marks both writes unavailable", () => {
+  it("says read-only on Home, offers Unlock in place, and marks both writes unavailable", () => {
     const markup = welcome(true);
     expect(markup).toContain("Read only: nothing here can be changed until you unlock.");
     expect(markup).toContain("data-dag-welcome-unlock");
@@ -62,13 +63,13 @@ describe("the read-only cards", () => {
     expect(tag(markup, "data-dag-welcome-new")).toContain("data-dag-readonly-blocked");
     expect(tag(markup, "data-dag-welcome-note")).toContain('aria-disabled="true"');
     expect(tag(markup, "data-dag-welcome-note")).toContain(`title="${HINT}"`);
-    /* Search only reads, so it is not wearing the lock. */
-    expect(tag(markup, "data-dag-welcome-open")).not.toContain("data-dag-readonly-blocked");
+    /* Opening a file only reads, so Continue is not wearing the lock. */
+    expect(tag(markup, 'data-dag-home-new-item="one"')).not.toContain("data-dag-readonly-blocked");
   });
 
-  it("restores Nothing open when unlocked, without an Unlock or a disabled button", () => {
+  it("restores Home when unlocked, without an Unlock or a disabled button", () => {
     const markup = welcome(false);
-    expect(markup).toContain("Start something new, or open something you have already made.");
+    expect(markup).toContain('data-dag-home-section="start"');
     expect(markup).not.toContain("data-dag-welcome-unlock");
     expect(markup).not.toContain("data-dag-readonly-blocked");
     expect(markup).not.toContain('aria-disabled="true"');
