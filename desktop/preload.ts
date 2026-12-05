@@ -67,6 +67,13 @@ export interface AnyDagDesktopTabs {
   onClose(listener: () => void): () => void;
 }
 
+/** An event's reminder, as the system's notification (#737). `show` resolves whether one was shown;
+ *  `onOpen` hears the tag of one that was pressed, after the shell brought this window forward. */
+export interface AnyDagDesktopNotify {
+  show(note: { tag: string; title: string; body: string }): Promise<boolean>;
+  onOpen(listener: (tag: string) => void): () => void;
+}
+
 export interface AnyDagDesktop {
   /** What the page puts on a write so the shell knows the page sent it (`desktop/main.ts`,
    *  `trusted`). Absent in a subframe and on any document that is not the page. */
@@ -83,6 +90,7 @@ export interface AnyDagDesktop {
   updates: AnyDagDesktopUpdates;
   history: AnyDagDesktopHistory;
   tabs: AnyDagDesktopTabs;
+  notify: AnyDagDesktopNotify;
   readonly version: string;
   readonly platform: string;
   /** Whether the window is in full screen now. */
@@ -131,6 +139,18 @@ const api: AnyDagDesktop = {
       const on = () => listener();
       ipcRenderer.on("tabs:close", on);
       return () => ipcRenderer.removeListener("tabs:close", on);
+    },
+  },
+  notify: {
+    show(note: { tag: string; title: string; body: string }): Promise<boolean> {
+      return ipcRenderer.invoke("notify:show", note);
+    },
+    onOpen(listener: (tag: string) => void): () => void {
+      const on = (_event: Electron.IpcRendererEvent, tag: unknown) => {
+        if (typeof tag === "string") listener(tag);
+      };
+      ipcRenderer.on("notify:open", on);
+      return () => ipcRenderer.removeListener("notify:open", on);
     },
   },
   updates: {

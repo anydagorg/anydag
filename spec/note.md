@@ -66,7 +66,7 @@ none of them.
 | `kind` | what the note is: `task` or `event` (below); `project` is reserved |
 | `number` `state` `due` `start` `priority` `who` | a **task** (below), when `kind` is `task` |
 | `project` `hue` | a **project** (below) |
-| `start` `end` `where` | an **event** (below), unless the note is a task |
+| `start` `end` `where` `remind` | an **event** (below), unless the note is a task |
 | `tags` | the **tags** (below) |
 
 A `status:` line is not one of them. It is the author's, like any key the table does not name.
@@ -145,6 +145,19 @@ space in it. No other scheme is a link, so a file cannot make an app follow `jav
 Cases: `event-all-day`, `event-timed`, `event-mismatched-end`, `event-kind`, `event-kind-no-start`,
 `event-across-days`, `event-where-link`, `event-where-blank`, `task-wins-over-event`,
 `status-start-is-event`, `kind-reserved`.
+
+#### Reminder
+
+`remind` is how long before its start an app reminds of an event (v0.2, #737): a whole number of up to
+four digits, then `m` (minutes), `h` (hours) or `d` (days), as in `30m`, `1h`, `1d`. It is read lenient
+in spelling only: the value is trimmed, one space may come before the unit, and the unit may be in
+either case. It is reported **normalised**, `30m`: the number with no leading zeros, the unit in lower
+case. Anything else, a number alone, another unit or a value that is not a string, is no reminder, the
+event is read without one, and its line is left as it is. An all-day event's start, for a reminder, is
+the start of its day in the vault's time zone. A reminder is part of an event only: on a note that is
+no event it means nothing. When an app shows it, and whether it shows one missed, is the app's.
+
+Cases: `event-remind`, `event-remind-spelling`, `event-remind-invalid`.
 
 #### Tags
 
@@ -247,6 +260,15 @@ offset of the vault's time zone at that moment. One made with a date and no end 
 that one day.
 
 Cases: `event-make`, `event-unmake`, `event-where`, `event-move-unkinded`.
+
+### A reminder
+
+An edit is `{"remind": "…" | null}`. A value is written as it is reported (normalised, `30m`), and
+`null` takes its line out. The line is set by *Setting keys*; a new one goes right after the event's
+last line, the first present of `where`, `end` and `start`, and at the end of the block when the note
+has none of them. A writer checks the value first and refuses one that is no reminder, saying why.
+
+Cases: `event-remind`, `event-remind-remove`.
 
 ### Tags
 

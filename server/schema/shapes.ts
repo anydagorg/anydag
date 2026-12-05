@@ -46,8 +46,8 @@ export const Project = named(
 
 export const NoteEvent = named(
   "Event",
-  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event.",
-  z.object({ start: z.string(), end: z.string().optional(), where: z.string().optional() }),
+  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, `where` it is — an address, or a link — and `remind`, how long before its start the app reminds (`30m`). An event across days is one event.",
+  z.object({ start: z.string(), end: z.string().optional(), where: z.string().optional(), remind: z.string().optional() }),
 );
 
 export const Removed = named(

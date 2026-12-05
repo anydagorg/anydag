@@ -31,6 +31,7 @@ import { splitNote } from "../src/note/format";
 import { frontBlock, readFront } from "../src/note/front";
 import { isDisplay, remarkMath } from "../src/note/math";
 import { type EventChange, eventOf, withEvent } from "../src/note/event";
+import { withRemind } from "../src/note/remind";
 import { projectOf } from "../src/note/project";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
@@ -218,6 +219,7 @@ interface NoteEdit {
   frontmatter?: Record<string, string | null>;
   task?: TaskChange;
   event?: EventChange;
+  remind?: string | null;
   tags?: TagChange;
   title?: string;
 }
@@ -228,6 +230,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.task) return withTask(text, taskChangeFor(text, edit.task));
   /* The event writer: the page's, the server's and every agent's, with making an event's kind (#735). */
   if (edit.event) return withEvent(text, edit.event);
+  /* The reminder's writer, its own line after the event's (#737). */
+  if (edit.remind !== undefined) return withRemind(text, edit.remind);
   if (edit.tags) return withTags(text, edit.tags);
   if (edit.title !== undefined) return withTitle(text, edit.title, "note");
   return null;

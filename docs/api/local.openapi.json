@@ -5348,7 +5348,7 @@
     "/__board/event": {
       "post": {
         "operationId": "event",
-        "summary": "Set when an event starts and ends, and where it is",
+        "summary": "Set when an event starts and ends, where it is, and its reminder",
         "tags": [
           "documents"
         ],
@@ -5401,7 +5401,7 @@
             }
           },
           "400": {
-            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start.",
+            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end, a place or a reminder with no start, an end in the other form, or before the start; a reminder that does not read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12429,12 +12429,15 @@
           },
           "where": {
             "type": "string"
+          },
+          "remind": {
+            "type": "string"
           }
         },
         "required": [
           "start"
         ],
-        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event."
+        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, `where` it is — an address, or a link — and `remind`, how long before its start the app reminds (`30m`). An event across days is one event."
       },
       "TextKind": {
         "type": "string",
@@ -13690,10 +13693,17 @@
               "null"
             ],
             "description": "Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none."
+          },
+          "remind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How long before its start the app reminds, while it is open: a number and `m`, `h` or `d` (`30m`, `1h`, `1d`). An all-day event's start is the start of its day."
           }
         },
         "additionalProperties": {},
-        "description": "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
+        "description": "When a note that is an event starts and ends, where it is, and how long before it reminds. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
         "required": [
           "name"
         ]

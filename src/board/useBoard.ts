@@ -617,7 +617,8 @@ const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
   a?.items?.done === b?.items?.done &&
   a?.items?.total === b?.items?.total &&
   Math.abs((a?.changed ?? 0) - (b?.changed ?? 0)) < 60_000;
-const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean => a?.start === b?.start && a?.end === b?.end;
+const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean =>
+  a?.start === b?.start && a?.end === b?.end && a?.remind === b?.remind;
 const sameTags = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
   (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((t, i) => t === b?.[i]);
 const sameProject = (a: Project | undefined, b: Project | undefined): boolean => a?.status === b?.status && a?.hue === b?.hue;

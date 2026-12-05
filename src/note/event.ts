@@ -39,6 +39,7 @@
 import { type FrontRead, readFront } from "./front";
 import { cleanTitle } from "./format";
 import { kindOfFront } from "./kind";
+import { remindOfFront } from "./remind";
 import { scalarOf } from "./scalar";
 import { dueOf, withKeys } from "./task";
 import { instantOf, offsetOf, wallOf } from "./zone";
@@ -51,6 +52,8 @@ export interface NoteEvent {
   start: string;
   end?: string;
   where?: string;
+  /** How long before its start it reminds, `30m` (`remind.ts`, #737). */
+  remind?: string;
 }
 
 /**
@@ -150,7 +153,7 @@ export function eventOfFront(front: FrontRead): NoteEvent | undefined {
   if (!start) return undefined;
   const end = whenOf(fields.end);
   const where = whereOf(fields.where);
-  return { start, ...(end && isDay(end) === isDay(start) ? { end } : {}), ...(where ? { where } : {}) };
+  return { start, ...(end && isDay(end) === isDay(start) ? { end } : {}), ...(where ? { where } : {}), ...remindOfFront(data) };
 }
 
 /** The frontmatter lines an event's write sets, in the order a new one is added: the kind first. */

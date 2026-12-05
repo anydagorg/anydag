@@ -1,0 +1,19 @@
+{
+  "about": "A reminder is how long before its start, a number and `m`, `h` or `d`, as written (#737).",
+  "bom": false,
+  "frontmatter": "title: Dentist\nkind: event\nstart: 2026-12-04T16:30+00:00\nwhere: 12 Rue Tarik Ibn Ziad\nremind: 30m",
+  "body": "Bring the X-rays.\n",
+  "title": "Dentist",
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-04T16:30+00:00",
+    "where": "12 Rue Tarik Ibn Ziad",
+    "remind": "30m"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

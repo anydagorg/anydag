@@ -93,9 +93,9 @@ above must say so. The one switch today is `cloud`, and no release build says it
 
 | Feature | REST | CLI | MCP |
 |---|---|---|---|
-| Every event, with when it starts and ends and where it is, soonest first; one project or tag | `GET /__board/list` | · | `event_list` |
-| Make an event: a note that says kind: event, with a start, an end and a place | `POST /__board/create` | · | `event_create` |
-| Move an event, say where it is, or make a note an event and back | `POST /__board/event` | · | `event_set` |
+| Every event, with when it starts and ends, where it is and its reminder, soonest first; one project or tag | `GET /__board/list` | · | `event_list` |
+| Make an event: a note that says kind: event, with a start, an end, a place and a reminder | `POST /__board/create` | · | `event_create` |
+| Move an event, say where it is and when it reminds, or make a note an event and back | `POST /__board/event` | · | `event_set` |
 
 ## Projects
 

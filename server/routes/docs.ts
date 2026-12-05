@@ -15,6 +15,7 @@ import { setImmediate as yieldNow } from "node:timers/promises";
 import type { Context, Hono } from "hono";
 
 import { isDay, eventOf, whereOf, withEvent, type EventChange } from "../../src/note/event";
+import { remindOf, remindProblem, withRemind } from "../../src/note/remind";
 import { projectOf, withProject } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
 import { indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
@@ -423,6 +424,19 @@ function listOf(t: Tree, templates: string | null, taskFolder: string): Promise<
   return json;
 }
 
+/**
+ * The `remind` a body asks for: `undefined` when it names none, `null` to take the line out, else the
+ * value as it is written (`remindOf`). One that does not read is a 400 that says why (#737).
+ */
+function remindAsked(body: { remind?: unknown }): string | null | undefined {
+  if (!("remind" in body) || body.remind === undefined) return undefined;
+  const raw = body.remind;
+  if (raw === null || (typeof raw === "string" && raw.trim() === "")) return null;
+  const problem = remindProblem(raw);
+  if (problem) throw err(400, problem);
+  return remindOf(raw)!;
+}
+
 export function docRoutes(app: Hono, s: Session): void {
   app.get("/__board/list", async (c) =>
     c.body(await listOf(await s.vault.tree(), s.vault.templatesFolder(), s.vault.tasksFolder()), 200, {
@@ -690,13 +704,15 @@ export function docRoutes(app: Hono, s: Session): void {
     }
     /* A place is a line, as written: an address, or a link the page opens (#735). A blank one is none. */
     if ("where" in body) change.where = whereOf(body.where) ?? null;
-    if (!Object.keys(change).length) throw err(400, "expected `start`, `end` or `where`");
+    /* A reminder is its own line, written after the event's (`withRemind`, #737). */
+    const remind = remindAsked(body);
+    if (!Object.keys(change).length && remind === undefined) throw err(400, "expected `start`, `end`, `where` or `remind`");
     const text = await recompute(
       s.vault,
       name,
       "note",
       (t) => {
-        if (taskOf(t) && Object.values(change).some((v) => v !== null)) {
+        if (taskOf(t) && (Object.values(change).some((v) => v !== null) || remind)) {
           throw err(400, `\`${name}\` is a task: its dates are its \`start\` and \`due\`, set through /__board/task`);
         }
         const asked = { ...change };
@@ -704,9 +720,9 @@ export function docRoutes(app: Hono, s: Session): void {
         if (asked.start && !("end" in asked) && was?.end !== undefined && isDay(was.end) !== isDay(asked.start)) asked.end = null;
         /* A plain note made an event is written `kind: event` with its start (`eventChangeFor`), and an
            event made a plain note again loses that line with its times — its place stays, unread. */
-        const next = withEvent(t, asked);
+        const next = remind === undefined ? withEvent(t, asked) : withRemind(withEvent(t, asked), remind);
         const event = eventOf(next);
-        if ((asked.start || asked.end || asked.where) && !event)
+        if ((asked.start || asked.end || asked.where || remind) && !event)
           throw err(400, `\`${name}\` is not an event: give it a start as well`);
         if (event && asked.end && event.end !== asked.end) {
           throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");

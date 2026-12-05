@@ -23,7 +23,7 @@ failed on both.
 | `desktop/updates.ts` | the update state machine: `idle · checking · downloading · ready · manual · downgrade · error`, the six-hour re-check, the install, the channel followed and the confirmed downgrade; no Electron import |
 | `desktop/feed.ts` | the releases a chosen update channel reads: electron-updater's GitHub provider handed a view of the updater whose `channel` is the choice (#525) |
 | `desktop/forward.ts` | a page request sent on to the server over `node:http`, and let go of when the page lets go |
-| `desktop/preload.ts` | `window.anydagDesktop`: the folder dialog, reveal, the keys (written, never read), the page's write key, the system's locale, the updates (`state`, `onChange`, `check`, `install`, `setChannel`, `downgrade`) |
+| `desktop/preload.ts` | `window.anydagDesktop`: the folder dialog, reveal, the keys (written, never read), the page's write key, the system's locale, the updates (`state`, `onChange`, `check`, `install`, `setChannel`, `downgrade`), an event's reminder as the system's notification (`notify.show`, and `notify.onOpen` when one is pressed: the window is brought forward first, #737) |
 | `desktop/build.mjs` · `electron-builder.yml` | the two CJS bundles; what is packed, and what is unpacked for the child |
 | `desktop/package.mjs` | electron-builder for this OS: whether to sign, and the second macOS architecture's watcher |
 | `desktop/smoke.mjs` | the packaged app's one check, on all three systems |

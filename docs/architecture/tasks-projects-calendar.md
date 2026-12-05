@@ -486,6 +486,7 @@ or `days` — `1` for the view this browser used last — with `date=` and `days
     start: 2026-10-03T09:00+02:00
     end: 2026-10-03T17:00+02:00
     where: 12 Rue Tarik Ibn Ziad
+    remind: 30m
     ---
     Agenda, who is bringing what.
 
@@ -640,6 +641,48 @@ menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-mo
 `data-dag-setting-week-start`, the storage keys `dag:calendar-hide`, `dag:week-start` and
 `dag:calendar-view`, and the query keys `calendar`, `date` and `days`.
 
+### A reminder
+
+**`remind: 30m` on an event**, how long before its start (`m`, `h`, `d`; #737, decision C2.2): the system's
+notification, **only while the app is open**. Nothing else in the app notifies — not a deadline, not
+a task, not the morning.
+
+- **The line is `src/note/remind.ts`'s**, beside `event.ts`, which reads it in one line
+  (`eventOfFront` spreads `remindOfFront`). `remindOf` reads it lenient in spelling and reports it
+  `30m`; a value that does not read is no reminder, and `remindProblem` says why in words — the
+  route and the MCP tools refuse one with it, and a file written by hand with one is read as an event
+  with none. `withRemind` writes the one line after the event's last (`where`, `end`, `start`), so
+  every other writer of the event leaves it alone and a moved event keeps it. Through
+  `POST /__board/event`'s `remind`, `event_create` and `event_set` (`none` takes it out); `event_list`
+  reports it. Spec: *Reminder* in `spec/note.md`.
+- **When it is due is `src/calendar/remind.ts`, pure**: `dueReminders(events, now, zone, fired)` gives
+  the reminders to show now and when to look again, and `test/remind.test.ts` holds it to a fake clock.
+  **An all-day event's start is the start of its day** in the zone the calendar draws in. **Written
+  against a list of occurrences** (`occurrencesOf`): today an event's one start; a repeat (#736) is
+  its expansion there, and each occurrence reminds once.
+- **Once, and never late.** A reminder's id is the event's name and its moment, kept for the session
+  and per vault in this browser (`dag:reminders-shown`, a `writeLocal` key, a day's worth), so a reload
+  in the same minute or a second tab does not show it again — and a move or a new value is another
+  moment, so another reminder. One is shown from its moment until its event starts (a minute's grace
+  for `0m`): a page opened a few minutes late still shows it, one opened after the start shows nothing,
+  and **nothing is kept to show one missed while the app was closed**.
+- **`useReminders` (`src/ui/useReminders.ts`) runs it on the page**, from `App`, on every change to
+  the list's events — so moving an event moves its reminder and trashing one takes it away, with
+  nothing to cancel — and again at the next reminder's moment, at most a minute on, since a timer set
+  for hours drifts across a sleeping laptop. Never in a snapshot.
+- **The desktop app shows it from the main process** (`notify:show` in `desktop/main.ts`, through the
+  preload's `notify`), with no permission to ask. **A browser asks once** (`src/ui/notify.ts`), at the
+  first reminder still ahead — never on a load with none — and `dag:notify-asked` remembers that it
+  asked, so a refusal or a dismissed prompt is not asked again on each load.
+- **Pressing it opens the calendar on that event**: the window comes forward, the page goes to
+  `?calendar=1&date=<its day>`, and the event's item there takes the focus (`useReminderFocus`).
+- **Settings → Calendar → Reminders says it plainly**: silent while the app is closed, then or later,
+  and whether this browser may show them — allowed, blocked (and where to change that), not yet
+  answered (with the one button that asks), or no notifications at all; on the desktop, the system's.
+
+Names claimed, grepped first: `dag:reminders-shown`, `dag:notify-asked`, `dag:reminder-focus`,
+`dag:notify`, `data-dag-setting-reminders` and the IPC channels `notify:show` and `notify:open`.
+
 ### The time zone
 
 A time carries its offset, and **an offset is a fact about the day, not a constant**: Casablanca's
@@ -671,7 +714,8 @@ gets that date's offset.
 Names claimed, grepped first: `data-dag-setting-time-zone` and the storage keys `dag:time-zone` and
 `dag:time-zone-seen`.
 
-**Out, and why:** Google Calendar sync, reminders and notifications; recurring events (a small
+**Out, and why:** Google Calendar sync; notifications other than an event's reminder (C2.2), and any
+while the app is closed; recurring events (a small
 language of its own, and the first thing that would need a time zone per event rather than an
 offset); attendees (the description holds them; C2.0 left guests out);
 a colour per event (a project's is the colour); and quizzes and boards on the calendar

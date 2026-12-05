@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, net, Notification, protocol, safeStorage, shell } from "electron";
 import { autoUpdater } from "electron-updater";
 
 /* The one module the shell borrows from the server: where `~/.anydag/` is, so the keys, the
@@ -871,6 +871,42 @@ function fromPage(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): b
   return top && frame.url.startsWith(`${SCHEME}://${APP_HOST}/`) && !isApiUrl(frame.url);
 }
 
+/** An event's reminder as the page sends it (#737), checked: three strings, cut to a sane length. */
+function noteOf(raw: unknown): { tag: string; title: string; body: string } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const { tag, title, body } = raw as Record<string, unknown>;
+  if (typeof tag !== "string" || typeof title !== "string" || typeof body !== "string" || !tag) return null;
+  return { tag: tag.slice(0, 1024), title: title.slice(0, 256) || "Reminder", body: body.slice(0, 512) };
+}
+
+/** The notifications showing, held so a collected one does not lose its click (Electron's advice). */
+const notes = new Set<Notification>();
+
+/**
+ * Show a reminder as the system's notification (#737). Only the page may ask; a press brings the
+ * window that asked forward and tells its page the tag, which opens the calendar on the event. Plain
+ * text in, nothing opened from it: the page decides where a press goes.
+ */
+function showNote(event: Electron.IpcMainInvokeEvent, raw: unknown): boolean {
+  const note = noteOf(raw);
+  if (!note || !fromPage(event) || !Notification.isSupported()) return false;
+  const win = BrowserWindow.fromWebContents(event.sender);
+  const shown = new Notification({ title: note.title, body: note.body });
+  if (notes.size >= 32) notes.delete(notes.values().next().value!);
+  notes.add(shown);
+  shown.on("close", () => notes.delete(shown));
+  shown.on("click", () => {
+    notes.delete(shown);
+    if (!win || win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+    win.webContents.send("notify:open", note.tag);
+  });
+  shown.show();
+  return true;
+}
+
 /** Where a release's files and notes are, for a build that cannot install the update itself. */
 const releaseUrl = (version: string): string =>
   `https://github.com/${RELEASES.owner}/${RELEASES.repo}/releases/tag/v${encodeURIComponent(version)}`;
@@ -972,6 +1008,8 @@ async function whenReady(): Promise<void> {
     if (fromPage(event) && typeof version === "string") await updates.downgrade(version);
     return updates.state();
   });
+  /* An event's reminder, as the system's notification (#737). */
+  ipcMain.handle("notify:show", (event, note: unknown): boolean => showNote(event, note));
   /* Whether the page's window is in full screen as it loads; the change after is pushed. */
   ipcMain.on("window:full-screen?", (event) => {
     event.returnValue = BrowserWindow.fromWebContents(event.sender)?.isFullScreen() ?? false;

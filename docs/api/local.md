@@ -66,7 +66,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/task`](#op-task) | Set a task's state, dates, priority or who, or make a note a task |
 | `POST` | [`/__board/task/number`](#op-tasknumber) | Mint the vault's next task number |
 | `POST` | [`/__board/project`](#op-project) | Set a project's status or colour |
-| `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, and where it is |
+| `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, where it is, and its reminder |
 | `GET` | [`/__board/table`](#op-table) | A table, read |
 | `POST` | [`/__board/table`](#op-edittable) | Edit a table |
 | `POST` | [`/__board/quiz`](#op-editquiz) | Edit a quiz's questions |
@@ -645,7 +645,7 @@ Body (`application/json`): [`ProjectBody`](#schema-projectbody).
 
 ### `POST /__board/event`
 
-**Set when an event starts and ends, and where it is.**
+**Set when an event starts and ends, where it is, and its reminder.**
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `event`.
 
@@ -654,7 +654,7 @@ Body (`application/json`): [`EventBody`](#schema-eventbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; event: [`Event`](#schema-event), or `null` } | The event as it is now; `null` when the note is no event. |
-| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start. |
+| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end, a place or a reminder with no start, an end in the other form, or before the start; a reminder that does not read. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2631,13 +2631,14 @@ One of the ten hues a tag or a project is drawn in.
 
 ### `Event`
 
-A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event.
+A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, `where` it is — an address, or a link — and `remind`, how long before its start the app reminds (`30m`). An event across days is one event.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `start` | string | yes |  |
 | `end` | string | no |  |
 | `where` | string | no |  |
+| `remind` | string | no |  |
 
 <a id="schema-textkind"></a>
 
@@ -3015,7 +3016,7 @@ What to change of a note that is a project. A field left out stays as it is; `nu
 
 ### `EventBody`
 
-When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.
+When a note that is an event starts and ends, where it is, and how long before it reminds. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -3023,6 +3024,7 @@ When a note that is an event starts and ends, and where it is. A field left out 
 | `start` | string, or `null` | no | A date (`YYYY-MM-DD`, all day) or a time. |
 | `end` | string, or `null` | no | In `start`'s form: a date for an all-day event, a time for a timed one. |
 | `where` | string, or `null` | no | Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none. |
+| `remind` | string, or `null` | no | How long before its start the app reminds, while it is open: a number and `m`, `h` or `d` (`30m`, `1h`, `1d`). An all-day event's start is the start of its day. |
 
 <a id="schema-table"></a>
 
