@@ -272,8 +272,8 @@ preference is the browser's and the app's home's, never a file in the folder.
 
 **One row draws every list of a page's things** (#664, decisions 4.0 and 5.0 of the design refresh):
 `ListRow` in `src/ui/ListRow.tsx`, drawn by `dag-listrow` in `src/styles/chrome/04-file-lists.css`.
-A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`) and a row on Home (`dag-home__row`)
-are one today, and **a search result is one since #677** (`dag-search__row`). It has four slots, left to right: a **mark**
+A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`), a row on Home (`dag-home__row`)
+and a quiz on the Quizzes page (`dag-quizzes__row`) are one today, and **a search result is one since #677** (`dag-search__row`). It has four slots, left to right: a **mark**
 (`dag-listrow__mark`: a status, a kind), the **name** (`dag-listrow__name`, which grows and
 ellipsises), quiet **facts** (`dag-listrow__facts`, the fact voice), and at the **end** a date or a
 state (`dag-listrow__end`). A list's own stylesheet lays its slots out (its padding, its columns) and
@@ -449,8 +449,9 @@ window's traffic lights are centred on it.
 
 ### Every place on the page header
 
-No page draws a bar of its own under the header (#668, decisions 3.0 and 4.0). Tasks, the Calendar,
-the Graph, Quizzes and the Trash hand their controls to the one header through `PageHeader`
+No page draws a bar of its own under the header (#668 and #680, decisions 3.0, 4.0 and 5.0). Tasks,
+the Calendar, the Graph, Quizzes, a practice run and the Trash hand their controls to the one header
+through `PageHeader`
 (`src/ui/Toolbar.tsx`): the page is given a function and calls it with its parts, so its controls
 keep living in its own state and are still drawn in the one row.
 
@@ -471,10 +472,11 @@ keep living in its own state and are still drawn in the one row.
   Trash's and Quizzes' filters), except on Tasks, where the field, the tag and the fields in use are
   behind **Filter** (`FilterPopover`, `data-dag-tasks-filters`): decision 3.2's accepted cost.
 - **A page's other actions keep their place in the order**, before Display: the Calendar's range,
-  its two steps and Today; the Trash's *Empty trash*; Quizzes' folder and *Practice the folder*.
+  its two steps and Today; the Trash's *Empty trash*; a run's count, *About* and way out.
 
 `npm run check:design` holds the names: no control in `src/` is worded *Show*, *Colour by* or
-*Colour and filter*, and every page above passes its header a `PageHeader`.
+*Colour and filter*, every page above passes its header a `PageHeader`, none of them (a quiz's form
+among them) draws the bar it had, and every run in the app is handed the header.
 
 ## The side panel
 
@@ -596,7 +598,29 @@ for a narrow window and no second column for a wide one.
   fills without the app writing anything — another folder, and an agent. There are no example files
   and no checklist, and nothing is written until the person makes something.
 - `npm run check:design` holds the column: no rule in the chrome types `650px` but `--chrome-column`'s
-  own, and `dag-home__column` and `dag-state` read it.
+  own, and every page named here and under *Quizzes, a quiz and a practice run* reads it.
+
+## Quizzes, a quiz and a practice run
+
+**Each is the page header over a list or a text in the reading column** (#680, decision 5.0): nothing
+new, the parts above put together.
+
+- **Quizzes** (`dag-quizzes`, `src/ui/quiz/Gallery.tsx`): the header holds the filter field and *New
+  quiz*, its main action, which asks the title in a dialog (`NewQuizDialog`) and writes nothing until
+  there is one. The folder is a view option, so it is in **Display**. The body is `ListRow`s
+  (`dag-quizzes__row`) in the column (`dag-quizzes__column`): Mistakes first, the chosen folder's run
+  under it, then each quiz, its title the row's one control and covering it (`dag-quizzes__open`),
+  its folder and counts the facts, *Practice* a quiet `Button` at its end. A vault with no quiz says
+  *No quizzes yet* in the state form, with *New quiz*.
+- **A quiz**: *Practice* is the page's main action, and the form, a question a block, is in the
+  column. A quiz with no question says *No questions yet* in the state form, over the four kinds as
+  tiles; choosing one writes the first question, its prompt ready to type.
+- **A practice run** (`dag-run--page`) is one question in the column and nothing else. The header
+  holds where it is (*Question 2 of 5*, `dag-run__where`), **About** (`AboutPopover`, the quiz's
+  description) and the one way out (`dag-run__leave`); the quiz's exports are in More, not on a button.
+  A question from one of several quizzes, and a
+  flashcard, are said above it in the fact voice (`dag-run__source`). A read-only page (`?view=1`)
+  has no app header and keeps the run's own head and the description beside the question.
 
 ## Overlays and layers
 

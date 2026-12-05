@@ -1,4 +1,4 @@
-import { ListFilter, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { Info, ListFilter, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { Button } from "./controls";
@@ -6,8 +6,8 @@ import { Button } from "./controls";
 /**
  * A page header's popover (#668, decisions 3.0 and 4.0): a quiet button with its word, and a card
  * that hangs from it holding controls of any kind — a field, a select, a slider, a switch. **Display**
- * (every page's view options, under that one name), Tasks' **Filter** and the Assistant's **Chats** are
- * this.
+ * (every page's view options, under that one name), Tasks' **Filter**, a run's **About** and the
+ * Assistant's **Chats** (#680) are this.
  *
  * It is a non-modal dialog, not a menu, because what it holds is not a list of rows: the Graph's
  * sliders and the Tasks filter's field would be wrong inside `role="menu"`. Opening it puts the focus
@@ -170,6 +170,15 @@ export function FilterPopover({
 }) {
   return (
     <HeaderPopover label="Filter" icon={ListFilter} held={held} hook={hook}>
+      {children}
+    </HeaderPopover>
+  );
+}
+
+/** A run's **About**: what its quiz says of itself, which is not on the page beside the question (#680). */
+export function AboutPopover({ card, children }: { card: string; children: ReactNode }) {
+  return (
+    <HeaderPopover label="About" icon={Info} card={card} hook={{ button: "data-dag-run-about-show" }}>
       {children}
     </HeaderPopover>
   );

@@ -1062,9 +1062,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   .dag-toolbar__end { gap: 0; }
   .dag-toolbar__board { height: 44px; padding: 0 6px; font-size: var(--chrome-text-lg); }
   .dag-toolbar__name { height: 44px; font-size: var(--chrome-text-lg); }
-  /* The practice button and the Tasks List/Board switch are the bar's controls that did not grow
-     with the rest (#209). */
-  .dag-toolbar__practice { height: 44px; padding: 0 12px; }
+  /* The Tasks List/Board switch is the bar's control that did not grow with the rest (#209). */
   .dag-toolbar .dag-tasks__layout-choice { height: 38px; }
   /* A popover keeps its mark and a number, and drops its word, as Export does: its name stays its label. */
   .dag-headerpop__word,

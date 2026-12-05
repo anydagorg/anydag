@@ -3,39 +3,57 @@
    written here and every colour is the theme's: right is the `success` family and wrong the
    `danger` one, which is what those two were put in the theme for. */
 
-.dag-toolbar__practice {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  margin-left: auto;
-  padding: 5px 10px;
-  font: inherit;
-  font-size: var(--chrome-text-sm);
-  font-weight: var(--dag-ui-weight-strong);
-  color: var(--dag-color-accent);
-  background: var(--dag-color-accentSoft);
-  border: 1px solid transparent;
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-toolbar__practice:hover:not(:disabled) { border-color: var(--dag-color-accent); }
-.dag-toolbar__practice:disabled { color: var(--dag-color-muted); background: transparent; cursor: default; }
-.dag-toolbar__practice:focus-visible { box-shadow: var(--focus-ring); }
-.dag-backlinks + .dag-toolbar__practice,
-.dag-toolbar__practice + .dag-export { margin-left: 0; }
-
-/* The gallery. */
+/*
+ * The Quizzes page (#680): list rows in the reading column (`--chrome-column`), Mistakes first and
+ * the chosen folder's run under it. The field is the page header's own control (#668) and the folder
+ * is in Display. Names grepped first: `dag-quizzes__column`, `__list`, `__runs`, `__row`, `__option`,
+ * and `data-dag-quizzes-make`, `-first`, `-none`, `-create`, `-dialog` were nobody's.
+ */
 .dag-quizzes {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 24px 32px 96px;
   background: var(--dag-color-paper);
   color: var(--dag-color-ink);
 }
-/* The field, the folder and *Practice the folder* are the page header's (#668), where a bar of their own used to be. */
-.dag-select.dag-quizzes__folder { flex: none; width: 180px; min-width: 0; }
+.dag-quizzes__column {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--chrome-column);
+  margin-inline: auto;
+  padding: var(--dag-ui-space-5) var(--dag-ui-space-4) 96px;
+}
+/* The state form is this column already: its own width and padding would indent it twice. */
+.dag-quizzes .dag-quizzes__state { max-width: none; padding: var(--dag-ui-space-4) var(--dag-ui-space-2); }
+.dag-quizzes .dag-quizzes__loading { max-width: none; padding-inline: var(--dag-ui-space-2); }
+.dag-quizzes__list { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.dag-quizzes__runs { margin-bottom: var(--dag-ui-space-4); }
+.dag-quizzes__about { margin: var(--dag-ui-space-1) 0 0; padding-inline: var(--dag-ui-space-2); line-height: 1.45; }
+.dag-quizzes__row { padding-inline: var(--dag-ui-space-2); border-radius: var(--dag-ui-radius-control); }
+.dag-quizzes__row .dag-listrow__mark { justify-content: center; width: 16px; color: var(--dag-color-slate); }
+.dag-quizzes__row .dag-listrow__name { flex: 1 1 auto; }
+.dag-quizzes__row .dag-listrow__facts { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.dag-quizzes__where { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dag-quizzes__mistakes { color: var(--dag-color-dangerText); }
+/* The title is the row's one control, and it covers the row: a press anywhere but on *Practice*
+   opens the quiz, and its focus draws the row's ring (`ListRow`). */
+.dag-quizzes__open {
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.dag-quizzes__open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.dag-quizzes__row .dag-listrow__end { position: relative; }
+.dag-quizzes__practice { color: var(--dag-color-slate); }
+/* The header's field. */
 .dag-quizzes__filter {
   flex: none;
   width: 200px;
@@ -50,93 +68,11 @@
   border-radius: var(--dag-ui-radius-control);
 }
 .dag-quizzes__filter:focus-visible { box-shadow: var(--focus-ring); }
-.dag-quizzes__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 16px;
-  max-width: 1040px;
-  margin: 0 auto;
-}
-.dag-quizzes__card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  padding: 16px;
-  background: var(--dag-color-card);
-  border: 1px solid var(--dag-color-outlineSoft);
-  border-radius: var(--dag-ui-radius-surface);
-}
-.dag-quizzes__card--new { justify-content: center; border-style: dashed; background: transparent; }
-.dag-quizzes__open {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 0;
-  font: inherit;
-  text-align: left;
-  color: inherit;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-}
-.dag-quizzes__open:hover .dag-quizzes__title { text-decoration: underline; text-decoration-color: var(--dag-color-outline); }
-.dag-quizzes__open:focus-visible { box-shadow: var(--focus-ring-inset); border-radius: var(--dag-ui-radius-control); }
-.dag-quizzes__title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  overflow: hidden;
-  font-size: var(--chrome-text-xl);
-  font-weight: var(--dag-ui-weight-strong);
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-}
-.dag-quizzes__title > svg { flex: none; color: var(--dag-color-slate); }
-.dag-quizzes__where { font-size: var(--chrome-text-sm); color: var(--dag-color-slate); overflow-wrap: anywhere; }
-.dag-quizzes__meta { margin: 0; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
-.dag-quizzes__mistakes { color: var(--dag-color-dangerText); }
-.dag-quizzes__about { margin: 0; font-size: var(--chrome-text-sm); line-height: 1.45; color: var(--dag-color-slate); }
-.dag-quizzes__practice {
-  display: inline-flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 6px;
-  margin-top: auto;
-  padding: 6px 12px;
-  font: inherit;
-  font-size: var(--chrome-text-md);
-  font-weight: var(--dag-ui-weight-strong);
-  color: var(--dag-color-accent);
-  background: var(--dag-color-accentSoft);
-  border: 1px solid transparent;
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-quizzes__practice:hover:not(:disabled) { border-color: var(--dag-color-accent); }
-.dag-quizzes__practice:disabled { color: var(--dag-color-muted); background: var(--dag-color-paper200); cursor: default; }
-.dag-quizzes__practice:focus-visible { box-shadow: var(--focus-ring); }
-/* The bar's: every quiz in the chosen folder as one run. */
-.dag-quizzes__practice-folder { margin-top: 0; align-self: center; padding-block: 3px; }
-.dag-quizzes__count { font-weight: var(--dag-ui-weight-regular); color: var(--dag-color-slate); }
-.dag-quizzes__new { display: flex; align-items: center; gap: 8px; color: var(--dag-color-slate); }
-.dag-quizzes__new input {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 0;
-  font: inherit;
-  font-size: var(--chrome-text-lg);
-  color: var(--dag-color-ink);
-  background: transparent;
-  border: none;
-}
-.dag-quizzes__new input::placeholder { color: var(--dag-color-slate); }
-.dag-quizzes__new input:focus { outline: none; }
-.dag-quizzes__new:focus-within { color: var(--dag-color-slate); box-shadow: var(--focus-ring-inset); }
+.dag-quizzes__option { display: flex; align-items: center; justify-content: space-between; gap: var(--dag-ui-space-3); font-size: var(--chrome-text-md); }
+.dag-select.dag-quizzes__folder { flex: none; width: 180px; min-width: 0; }
+.dag-quizzes__new { margin-top: var(--dag-ui-space-3); }
+.dag-quizzes__new .dag-textfield { width: 100%; }
 
-/* A quiz's form. */
 .dag-quiz {
   flex: 1;
   min-height: 0;
@@ -145,15 +81,16 @@
   background: var(--dag-color-paper);
   color: var(--dag-color-ink);
 }
-.dag-quiz > * { max-width: 760px; margin-inline: auto; }
+/* The form is in the reading column (#680, decision 5.0), a question a block. */
+.dag-quiz > * { max-width: var(--chrome-column); margin-inline: auto; }
 /* A field's and a problem list's own `margin` shorthand would undo the centring above. */
 .dag-quiz > .dag-quiz__rich,
 .dag-quiz > .dag-quiz__label,
 .dag-quiz > .dag-quiz__shuffle,
 .dag-quiz > .dag-quiz__problems { margin-inline: auto; }
-.dag-quiz__bar { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.dag-quiz__bar:empty { display: none; }
-.dag-quiz__status { margin-left: auto; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
+/* A save that did not land, said above the description, and nothing while there is nothing to say. */
+.dag-quiz__status { display: block; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); text-align: end; }
+.dag-quiz__status:not(:empty) { margin-bottom: var(--dag-ui-space-3); }
 
 /*
  * A rich field: drawn as what it says until it is opened, then the block editor in the same box. The
@@ -350,17 +287,9 @@
 .dag-quiz__tile-name { font-size: var(--chrome-text-md); line-height: var(--dag-ui-leading-md); font-weight: var(--dag-ui-weight-strong); }
 .dag-quiz__tile-key { font-family: var(--dag-font-mono); font-size: var(--chrome-text-xs); color: var(--dag-color-slate); }
 .dag-quiz__tile-does { grid-column: 2 / 4; font-size: var(--chrome-text-sm); line-height: var(--dag-ui-leading-sm); color: var(--dag-color-slate); }
-/* An empty quiz: the four kinds are the first thing on it, as tiles. */
-.dag-quiz__first {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-  padding: 20px;
-  border: 1px dashed var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-surface);
-}
-.dag-quiz__first-title { margin: 0; font-size: var(--chrome-text-xl); line-height: var(--dag-ui-leading-xl); font-weight: var(--dag-ui-weight-strong); }
-.dag-quiz__first-hint { margin: 0 0 4px; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
+/* An empty quiz: the state form (#680), and the four kinds under its sentence, as tiles. */
+.dag-quiz > .dag-state.dag-quiz__first { padding: var(--dag-ui-space-3) 0; }
+.dag-quiz__first .dag-quiz__first-kinds { align-self: stretch; margin-top: var(--dag-ui-space-2); }
 .dag-quiz__first-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
 .dag-quiz__first-kinds .dag-quiz__tile {
   grid-template-columns: 16px minmax(0, 1fr);
@@ -373,7 +302,6 @@
 .dag-quiz__first-kinds .dag-quiz__tile:hover { border-color: var(--dag-color-slate); }
 .dag-quiz__first-kinds .dag-quiz__tile:focus-visible { box-shadow: var(--focus-ring); }
 .dag-quiz__first-kinds .dag-quiz__tile-does { grid-column: 1 / 3; }
-.dag-quiz__first-generate { justify-self: start; }
 /* A handle to drag by: the row moves, the handle says so. */
 .dag-quiz__grip { cursor: grab; touch-action: none; color: var(--dag-color-muted); }
 .dag-quiz__grip:hover:not(:disabled) { color: var(--dag-color-ink); }
@@ -681,6 +609,21 @@ button.dag-quiz__pin:disabled { opacity: 0.5; cursor: default; }
   .dag-run__about-show { display: none; }
   .dag-run__about-inline { display: block; }
 }
+/*
+ * A run in the app (#680): one question in the reading column, and nothing else. The count, *About*
+ * and the way out are the page header's. Names grepped first: `dag-run--page`, `dag-run__source`,
+ * `dag-run__leave*` and `data-dag-run-source` were nobody's.
+ */
+.dag-run--page > * { max-width: var(--chrome-column); }
+.dag-run--page .dag-run__main { max-width: var(--chrome-column); margin-inline: auto; }
+.dag-run--page > .dag-state { padding-inline: 0; }
+.dag-run__source { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dag-ui-space-2); margin: 0 0 var(--dag-ui-space-3); }
+.dag-run__leave { color: var(--dag-color-slate); }
+/* *About*'s card is a column: a board in the description is a shorter one there. */
+.dag-headerpop__card .dag-run__about-body { max-width: min(320px, calc(100vw - 32px)); font-size: var(--chrome-text-md); }
+.dag-headerpop__card .dag-run__about-body > :first-child { margin-top: 0; }
+.dag-headerpop__card .dag-run__about-body > :last-child { margin-bottom: 0; }
+.dag-headerpop__card .dag-run__about-body .dag-embed__canvas { height: 200px; }
 .dag-run__title { margin-top: 24px; font-size: var(--chrome-text-title); font-weight: var(--dag-ui-weight-strong); }
 .dag-run__head { display: flex; align-items: center; gap: 12px; margin-block-end: 20px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 .dag-run__where { flex: none; }
@@ -789,7 +732,7 @@ button.dag-quiz__pin:disabled { opacity: 0.5; cursor: default; }
 
 /* The sheet: every question with its answers showing. */
 .dag-quiz-page { flex: 1; min-height: 0; overflow: auto; padding: 24px 32px 64px; background: var(--dag-color-paper); color: var(--dag-color-ink); }
-.dag-quiz-sheet { max-width: 720px; margin: 0 auto; }
+.dag-quiz-sheet { max-width: var(--chrome-column); margin: 0 auto; }
 .dag-quiz-sheet__title { margin: 0 0 8px; font-size: var(--chrome-text-display); font-weight: var(--dag-ui-weight-strong); }
 .dag-quiz-sheet__description { margin-bottom: 16px; color: var(--dag-color-slate); }
 .dag-quiz-sheet__questions { display: flex; flex-direction: column; gap: 20px; margin: 0; padding-left: 20px; }
@@ -806,10 +749,13 @@ button.dag-quiz__pin:disabled { opacity: 0.5; cursor: default; }
 .dag-quiz-sheet__open { margin: 8px 0; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
 
 @media (max-width: 719px) {
-  .dag-quizzes,
   .dag-quiz,
   .dag-run,
   .dag-quiz-page { padding: 16px; }
+  .dag-quizzes__column { padding: var(--dag-ui-space-4) var(--dag-ui-space-2) 96px; }
+  /* The way out keeps its mark and drops its words, as Export does; its name stays its label. */
+  .dag-run__leave { min-width: 44px; height: 44px; justify-content: center; }
+  .dag-run__leave-words { display: none; }
   /* A folded line at a finger's height; its summary goes, what it lacks stays. */
   .dag-quiz__card--folded { min-height: 48px; }
   .dag-quiz__row-meta:not(.dag-quiz__row-meta--warn) { display: none; }
@@ -851,9 +797,12 @@ button.dag-quiz__pin:disabled { opacity: 0.5; cursor: default; }
 .dag-embed__quiz-practice:hover { text-decoration: underline; }
 
 
-/* The gallery's header on a phone: the field and the folder share the line with the title (#668). */
+/* The Quizzes page on a phone: the field shares the header's line with the title, and a row's facts
+   take a line of their own under it, so its title keeps the width. */
 @media (max-width: 719px) {
   .dag-quizzes__filter { width: 112px; min-height: 40px; font-size: var(--chrome-text-lg); }
-  .dag-select.dag-quizzes__folder { width: 104px; min-height: 40px; }
-  .dag-toolbar .dag-quizzes__count { display: none; }
+  .dag-select.dag-quizzes__folder { min-height: 40px; }
+  .dag-quizzes__row { flex-wrap: wrap; align-content: center; padding-block: var(--dag-ui-space-1); }
+  .dag-quizzes__row .dag-listrow__name { flex: 1 1 0; }
+  .dag-quizzes__row .dag-listrow__facts { order: 1; flex-basis: 100%; padding-inline-start: var(--dag-ui-space-5); }
 }
