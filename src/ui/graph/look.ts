@@ -28,6 +28,34 @@ function channels(hex: string): [number, number, number] {
 /** The CSS colour a palette slot is drawn in, for the legend's dots: the theme's own variable. */
 export const slotColour = (slot: number): string => `var(--dag-color-${SLOT_TOKENS[slot] ?? "slate"})`;
 
+/** Six hex digits, no `#`: how the address names a colour for {@link onField}. */
+const HEX6 = /^[0-9a-f]{6}$/i;
+
+/**
+ * The Graph drawn on a field of one colour, for the landing page's picture (#706).
+ *
+ * `scripts/site-pictures.mjs` draws the vault in one colour of marks on a field of another, a palette
+ * no theme has (decision L5.1 of the design refresh), and names both in the address:
+ * `?snapshot=1&field=<rrggbb>&marks=<rrggbb>`. The paper becomes the field, and every file, link and
+ * name the marks' colour, so the kinds are not told apart and a hub is told by its size alone. Read
+ * only with `?snapshot=1`, which reads no preference either: the colours are the script's, never a
+ * choice a person makes, and without them the page is drawn in its theme as always.
+ */
+export function onField(look: Look, search: string): Look {
+  const q = new URLSearchParams(search);
+  const field = q.get("field") ?? "";
+  const marks = q.get("marks") ?? "";
+  if (q.get("snapshot") !== "1" || !HEX6.test(field) || !HEX6.test(marks)) return look;
+  const ink = channels(marks);
+  const palette = new Float32Array(look.paint.palette.length);
+  for (let i = 0; i < palette.length; i += 3) palette.set(ink, i);
+  return {
+    ...look,
+    paint: { ...look.paint, palette, paper: channels(field), accent: ink, edge: ink },
+    labels: { ...look.labels, paper: `#${field}`, ink: `#${marks}`, slate: `#${marks}` },
+  };
+}
+
 export function lookOf(theme: Theme): Look {
   const c = theme.color;
   const m = theme.metric.graph;
