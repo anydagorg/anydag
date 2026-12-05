@@ -8,7 +8,12 @@ import { isArrival, tenantOf, yieldOf, type Wants } from "@/ui/sidePanelRule";
  */
 const board = {};
 const note = {};
-const at = (details: boolean, assistant: boolean, page: object | null = board): Wants => ({ details, assistant, page });
+const at = (details: boolean, assistant: boolean, page: object | null = board, assistantPage = false): Wants => ({
+  details,
+  assistant,
+  assistantPage,
+  page,
+});
 
 describe("the side panel's tenant", () => {
   it("is whoever wants it, and nobody when neither does", () => {
@@ -57,5 +62,10 @@ describe("the side panel's arrival", () => {
     expect(isArrival(at(true, false), at(false, true))).toBe(false);
     expect(isArrival(at(false, true), at(true, true))).toBe(false);
     expect(isArrival(at(true, false), at(true, false))).toBe(false);
+  });
+
+  it("does not play when the Assistant page gives the panel back to the board", () => {
+    /* The panel was held open, but on its own page; returning puts it back without a press. */
+    expect(isArrival(at(false, false, board, true), at(false, true, board, false))).toBe(false);
   });
 });

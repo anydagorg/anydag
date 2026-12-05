@@ -3940,7 +3940,6 @@ function BoardApp({
             editor={editor}
             saved={savedComponents}
             focusSearch={libraryAsked}
-            arriving={libraryAsked.current}
             escapeRef={trayEscape}
             onClose={closeLibrary}
             onPlaced={() => (focusBoard(), closeLibrary())}

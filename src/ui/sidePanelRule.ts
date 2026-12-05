@@ -15,6 +15,8 @@ export type Tenant = "details" | "assistant";
 export interface Wants {
   details: boolean;
   assistant: boolean;
+  /** The Assistant's full page is in front: the panel is not drawn there, so leaving it is a page change, not a press. */
+  assistantPage: boolean;
   /** The page whose Details this is (`detailsOwner()`), so a page arriving is not a press. */
   page: object | null;
 }
@@ -29,11 +31,12 @@ export function tenantOf(now: Wants): Tenant | null {
  * Whether the panel's entrance plays on this render (#682): only when a tenant opens on the page
  * already in front. A tab brought forward with its Details open, or a page with no Details at all,
  * changes `page`; that is a page arriving, not a press, and it un-hides the frame without moving
- * it. The Assistant has no page of its own, so its own false-to-true is a press.
+ * it. The Assistant's false-to-true is a press only when its **page** was not in front before:
+ * leaving that page puts the panel back, which is a page change, not somebody opening it.
  */
 export function isArrival(was: Wants, now: Wants): boolean {
   if (tenantOf(now) === null || tenantOf(was) !== null) return false;
-  if (now.assistant && !was.assistant) return true;
+  if (now.assistant && !was.assistant && !was.assistantPage) return true;
   return now.details && !was.details && now.page !== null && now.page === was.page;
 }
 

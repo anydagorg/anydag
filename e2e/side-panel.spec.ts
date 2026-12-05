@@ -232,6 +232,36 @@ test("a tab brought forward with Details open does not play the arrival", async 
     .toEqual(["dag-arrive-right"]);
 });
 
+test("returning from the Assistant page does not play the arrival", async ({ page }) => {
+  test.setTimeout(60_000);
+  /*
+   * The Assistant page is not a tenant: the panel is shut while it is in front, but `panel.open`
+   * stays. Coming back to the board puts the panel back without a press, so it must not slide.
+   */
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await board(page, false);
+  await assistant(page).click();
+  const panel = page.locator("[data-dag-assistant-panel]");
+  await expect(panel).toBeVisible({ timeout: 10_000 });
+  await frame(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() => {
+    const w = window as unknown as { panelAnimations: string[] };
+    w.panelAnimations = [];
+    const el = document.querySelector(".dag-sidepanel")!;
+    el.addEventListener("animationstart", (e) => {
+      if (e.target === el) w.panelAnimations.push((e as AnimationEvent).animationName);
+    });
+  });
+
+  await panel.locator("[data-dag-assistant-panel-page]").click();
+  await expect(page.locator("[data-dag-assistant-page]")).toBeVisible({ timeout: 20_000 });
+  await page.goBack();
+  await expect(page.locator('[data-dag-item="a"]')).toBeVisible({ timeout: 10_000 });
+  await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "assistant");
+  await expect(frame(page)).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { panelAnimations: string[] }).panelAnimations)).toEqual([]);
+});
+
 test("one tenant at a time: the open one's button closes the panel, the other's swaps it", async ({ page }) => {
   await board(page);
 

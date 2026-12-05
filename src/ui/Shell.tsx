@@ -427,6 +427,7 @@ export function Shell({
   const wants: Wants = {
     details: details?.open ?? false,
     assistant: panel.open && assistantOn && !assistantOpen,
+    assistantPage: assistantOpen,
     page: detailsOwner(),
   };
   const seen = useRef<Wants>(wants);
