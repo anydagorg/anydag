@@ -366,11 +366,7 @@ html[data-theme="dark"] .platform__tag {
   line-height: 1.62;
 }
 
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 12px;
+.hero .downloads {
   margin-top: 32px;
 }
 
@@ -439,6 +435,42 @@ html[data-theme="dark"] .platform__tag {
   min-height: 56px;
   padding-inline: 30px;
   font-size: 1.05rem;
+}
+
+/* --------------------------------------------------------------- downloads */
+
+/* Three links to the three files. The script leaves the visitor's own as the primary one and makes
+   the other two quiet: shorter, with the system's name alone. */
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.button[hidden] {
+  display: none;
+}
+
+.downloads .button--quiet {
+  padding-inline: 18px;
+  font-size: 0.92rem;
+}
+
+.downloads .button--quiet :is(svg, .downloads__verb) {
+  display: none;
+}
+
+.downloads-note {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+.downloads-note a {
+  margin-left: 0.5em;
+  color: inherit;
 }
 
 /* ------------------------------------------------------------------ window */
@@ -931,13 +963,6 @@ html[data-theme="dark"] .pledge {
 
 .download-primary {
   margin: 0 auto 44px;
-  text-align: center;
-}
-
-.download-primary p {
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: 0.88rem;
 }
 
 .platforms {
@@ -1110,6 +1135,17 @@ html[data-theme="dark"] .pledge {
   font-size: 1.02rem;
 }
 
+.closing .downloads-note {
+  margin: 14px auto 0;
+  color: rgb(255 255 255 / 85%);
+  font-size: 0.88rem;
+}
+
+/* The accent ring would be blue on blue here. */
+.closing :focus-visible {
+  outline-color: #fff;
+}
+
 .closing .button--primary {
   background: #fff;
   color: #1e3fae;
@@ -1118,6 +1154,16 @@ html[data-theme="dark"] .pledge {
 
 .closing .button--primary:hover {
   background: #eef3ff;
+}
+
+.closing .button--quiet {
+  background: transparent;
+  border-color: rgb(255 255 255 / 50%);
+  color: #fff;
+}
+
+.closing .button--quiet:hover {
+  border-color: #fff;
 }
 
 /* ------------------------------------------------------------------ footer */
@@ -1255,8 +1301,13 @@ html[data-theme="dark"] .pledge {
     font-size: clamp(2.7rem, 13vw, 4rem);
   }
 
-  .hero__actions .button {
+  .downloads .button--primary {
     width: 100%;
+  }
+
+  .downloads .button--quiet {
+    flex: 1;
+    padding-inline: 8px;
   }
 
   .gallery {

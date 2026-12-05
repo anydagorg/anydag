@@ -5,7 +5,7 @@ import { Switch, TextField } from "@/ui/controls";
 
 import { SETTLE } from "../feedback";
 import { refuseLocked, useLocked } from "../lock";
-import { ATTACHMENTS, TEMPLATES, UPDATE_LINKS, readFlag, resetPrefs, writeFlag, writePref } from "../prefs";
+import { ATTACHMENTS, TASKS_FOLDER, TEMPLATES, UPDATE_LINKS, readFlag, resetPrefs, writeFlag, writePref } from "../prefs";
 import { usePref } from "../usePref";
 import { resetSettingsWithUndo, writeSettings, type PasteSize } from "../store";
 import { useSettings } from "../useSettings";
@@ -31,6 +31,14 @@ const PLACEMENT: { value: PasteSize; label: string; hint: string }[] = [
  * **Unused images covers the open board only**, never the vault: the same refusal `/rmdir` makes by
  * not being recursive. A vault-wide button is one click that reaches into every board.
  */
+const OUTSIDE = "That has to be a folder inside the vault.";
+
+/** A folder typed into a setting, its slashes at the ends trimmed: `null` when it leaves the vault. */
+function folderIn(draft: string): string | null {
+  const v = draft.trim().replace(/^\/+|\/+$/g, "");
+  return v.split("/").some((part) => part === ".." || part === ".") || v.includes("\\") ? null : v;
+}
+
 export function FilesPane({ boardName }: { boardName: string | null }) {
   const s = useSettings();
   const [links, setLinks] = useState(() => readFlag(UPDATE_LINKS, true));
@@ -38,22 +46,32 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
   return (
     <>
       <Group title="Attachments">
-        <FolderField
+        <FolderSetting
+          pref={ATTACHMENTS}
+          hook="attachments"
           label="Attachments folder"
           hint="Where an uploaded file is kept, inside the vault. Files already there stay where they are."
-          pref={ATTACHMENTS}
-          data={{ "data-dag-setting-attachments": "" }}
           placeholder="attachments"
         />
       </Group>
 
       <Group title="Templates">
-        <FolderField
+        <FolderSetting
+          pref={TEMPLATES}
+          hook="templates"
           label="Templates folder"
           hint="Notes in this folder are offered by New note from template. Empty uses Templates, when the vault has one."
-          pref={TEMPLATES}
-          data={{ "data-dag-setting-templates": "" }}
           placeholder="Templates"
+        />
+      </Group>
+
+      <Group title="Tasks">
+        <FolderSetting
+          pref={TASKS_FOLDER}
+          hook="tasks-folder"
+          label="Tasks folder"
+          hint="New tasks are made here, unless they are made in a project. Empty uses Tasks, made by the first task."
+          placeholder="Tasks"
         />
       </Group>
 
@@ -131,7 +149,7 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
         what="Files and images"
         onReset={() => {
           const undoPaste = resetSettingsWithUndo(["paste"]);
-          const undoPrefs = resetPrefs([ATTACHMENTS, TEMPLATES, UPDATE_LINKS]);
+          const undoPrefs = resetPrefs([ATTACHMENTS, TEMPLATES, TASKS_FOLDER, UPDATE_LINKS]);
           setLinks(true);
           return () => {
             undoPaste();
@@ -145,25 +163,27 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
 }
 
 /**
- * One folder setting: where uploads are kept, or where note templates are. Empty is the default for
- * templates (`Templates`, used when that folder exists, and never made by the app: **opening a
- * vault writes nothing**). A folder that is not there yet simply holds nothing.
+ * A folder the vault keeps one kind of thing in: its attachments, its note templates (empty is
+ * `Templates`, used when that folder exists) or its new tasks (empty is `Tasks`, made by the first
+ * task, #716). None is made by the app on its own: **opening a vault writes nothing**, and a
+ * setting that named a folder would be no reason to start.
  *
  * Saved on Enter or when the field is left; Escape takes a change back before it closes Settings.
  * The draft follows the stored value, so a reset and its Undo are drawn. A value that leaves the
  * vault is refused by the field itself, with the reason under it.
  */
-function FolderField({
+function FolderSetting({
+  pref,
+  hook,
   label,
   hint,
-  pref,
-  data,
   placeholder,
 }: {
+  pref: string;
+  /** What the suite finds the field by: `data-dag-setting-<hook>`. */
+  hook: string;
   label: string;
   hint: string;
-  pref: string;
-  data: Record<`data-${string}`, string>;
   placeholder: string;
 }) {
   const stored = usePref(pref) ?? "";
@@ -172,12 +192,9 @@ function FolderField({
   useEffect(() => setDraft(stored), [stored]);
 
   const commit = () => {
-    const v = draft.trim().replace(/^\/+|\/+$/g, "");
-    if (v.split("/").some((part) => part === ".." || part === ".") || v.includes("\\")) {
-      setProblem("That has to be a folder inside the vault.");
-      return;
-    }
-    setProblem(null);
+    const v = folderIn(draft);
+    setProblem(v === null ? OUTSIDE : null);
+    if (v === null) return;
     setDraft(v);
     if (v !== stored) writePref(pref, v || null);
   };
@@ -186,7 +203,7 @@ function FolderField({
     <Field label={label} hint={hint} save={pref}>
       <TextField
         wide
-        {...data}
+        {...{ [`data-dag-setting-${hook}`]: "" }}
         spellCheck={false}
         autoComplete="off"
         placeholder={placeholder}
@@ -268,7 +285,6 @@ function UnusedImages({ boardName }: { boardName: string | null }) {
     </Field>
   );
 }
-
 type Unused = { file: string; bytes: number };
 
 /**

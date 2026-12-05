@@ -18,9 +18,8 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { root } from "./lib/change.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...p) => path.join(root, ...p);
 const readJson = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
 

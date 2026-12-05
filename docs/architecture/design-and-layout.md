@@ -93,11 +93,15 @@ stopped at its edge, and **the rest of the document `inert`** while it is up —
 and the toast stack, which sits above it. Settings, Feedback, Search and the logs question's *What's
 sent* use it. The read-only lock has no notice to move: #231 made it one pill in the top bar.
 
-**The scrim is `color.shadow`**, because no theme has a colour for one. It is the translucent
-elevation colour every card's shadow is drawn in, dark in every theme; the mixes of `ink` it
+**The scrim is `color.scrim`** (#684), a role of its own in every theme, translucent and dark: a
+theme can tune its shadows (`color.shadow`) without moving what its dialogs dim the page with. The
+two began as one value, so the split changed nothing on screen. The mixes of `ink` the frame
 replaced (10% for Settings, 14% for Feedback, none for Search) *lightened* the page in Paper Dark,
-whose ink is near white. It is one rule (`.dag-dialog`), so a `color.scrim` is one line if a theme
-ever wants its own.
+whose ink is near white. The frame (`.dag-dialog`) and the flashcards dialog paint it;
+`check-theme.mjs` refuses an opaque one, and `e2e/layers.spec.ts` holds that both read the role and
+not the shadow. **Paper's accent is #235EDF** for the same issue: `accent` is text, and it reads at
+4.5:1 on every ground in every theme (`test/accent-contrast.test.ts`; the ratios are in
+`DESIGN.md`).
 
 **The chrome's buttons are two components** (#207), `Button` and `IconButton` in
 `src/ui/controls.tsx`, beside `Switch`, `Check` and `TextField`. The shell had 42 mixes of height,

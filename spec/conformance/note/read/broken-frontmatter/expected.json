@@ -1,10 +1,11 @@
 {
   "about": "A block YAML cannot read whose first line is a `key:` line is still the frontmatter, carried as written, and names nothing.",
   "bom": false,
-  "frontmatter": "title: [unclosed\nstatus: todo",
+  "frontmatter": "title: [unclosed\nkind: task",
   "body": "\nbody\n",
   "title": null,
   "id": null,
+  "kind": null,
   "task": null,
   "project": null,
   "event": null,

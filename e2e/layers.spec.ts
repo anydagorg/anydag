@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./fixture";
 
 /**
- * The chrome has three shadows and five layers (#206).
+ * The chrome has three shadows, five layers (#206) and one scrim (#684).
  *
  * Every menu and popover reads `--dag-ui-layer-popover`, every dialog and scrim
  * `--dag-ui-layer-modal`, the toast stack `--dag-ui-layer-toast` and a tooltip
@@ -104,4 +104,26 @@ test("shadows come in three heights, and a menu is the overlay one", async ({ pa
   expect(d.shadow["dag-dock"]).toBe(raised);
   expect(d.shadow["dag-more__menu"]).toBe(overlay);
   expect(d.shadow["dag-welcome"]).toBe(modal);
+});
+
+test("the dialog and the flashcards scrim paint color.scrim, not the shadow", async ({ page }) => {
+  await home(page);
+  const painted = await page.evaluate(() => {
+    /* The two roles hold one value in every theme (#684), so the scrim is told from the shadow by
+       giving it a value of its own for the length of the read. */
+    const root = document.documentElement;
+    const was = root.style.getPropertyValue("--dag-color-scrim");
+    root.style.setProperty("--dag-color-scrim", "rgba(1, 2, 3, 0.5)");
+    const out = ["dag-dialog", "dag-settings__scrim dag-flashcards__scrim"].map((name) => {
+      const el = document.createElement("div");
+      el.className = name;
+      document.body.append(el);
+      const value = getComputedStyle(el).backgroundColor;
+      el.remove();
+      return value;
+    });
+    root.style.setProperty("--dag-color-scrim", was);
+    return out;
+  });
+  expect(painted).toEqual(["rgba(1, 2, 3, 0.5)", "rgba(1, 2, 3, 0.5)"]);
 });

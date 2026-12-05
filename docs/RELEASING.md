@@ -102,7 +102,11 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
    `release.yml` refuses a stable tag that is not on `main`, or that disagrees with `VERSION`. It runs
    everything, signs where it has the secrets, and publishes the *latest* release with the installers
    and `latest.yml`, `latest-linux.yml`, `latest-mac.yml` — and nothing at all unless all of them are
-   there. Stable builds are offered it within the day.
+   there. Stable builds are offered it within the day. It also uploads four copies under version-free
+   names, `AnyDag.AppImage`, `AnyDag-Setup.exe`, `AnyDag-arm64.dmg` and `AnyDag-x64.dmg`
+   (`scripts/stable-downloads.mjs`): the download buttons on anydag.com fetch
+   `releases/latest/download/<name>`. **A release published or marked *latest* by hand needs the four
+   too**, or the buttons answer 404.
 8. **The notes** are generated from the merged pull requests by their labels
    (`.github/release.yml`: `type: feature`, `type: bug`, `type: docs`, `type: chore`, `dependencies`;
    `skip-changelog` leaves one out). Read them on the release page and edit, and paste the bench table

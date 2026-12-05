@@ -1,7 +1,7 @@
 import { Calendar, CalendarPlus, CircleSlash, X } from "lucide-react";
 
 import type { Project } from "@/note/project";
-import { STATUS_LABEL, STATUSES, today, type Priority, type TaskStatus } from "@/note/task";
+import { STATE_LABEL, STATES, today, type Priority, type TaskState } from "@/note/task";
 
 import { ProjectGlyph } from "./ProjectBar";
 import { dueText, PRIORITY_KEYS, PriorityMark, TaskGlyph } from "./TaskGlyph";
@@ -20,11 +20,11 @@ export interface ProjectChoice {
   title: string;
 }
 
-export const statusRows = (now: TaskStatus | null, pick: (s: TaskStatus) => void): MenuRow[] =>
-  STATUSES.map((s, i) => ({
+export const statusRows = (now: TaskState | null, pick: (s: TaskState) => void): MenuRow[] =>
+  STATES.map((s, i) => ({
     key: s,
-    label: STATUS_LABEL[s],
-    icon: <TaskGlyph status={s} />,
+    label: STATE_LABEL[s],
+    icon: <TaskGlyph state={s} />,
     hint: String(i + 1),
     checked: now === s,
     data: { "data-dag-task-menu-status": s },

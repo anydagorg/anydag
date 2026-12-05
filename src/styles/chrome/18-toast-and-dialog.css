@@ -99,10 +99,9 @@
   .dag-toasts .dag-toast__acts { grid-area: acts; justify-content: flex-end; }
 }
 
-/* The dialog frame: over the whole window, sidebar included, and dimming it. The scrim is
-   `color.shadow` — the translucent elevation colour every card's shadow is drawn in, dark in every
-   theme (a mix of `ink` would have lightened the page in Paper Dark) — because no theme has a
-   colour of its own for a scrim. One rule, so a `color.scrim` is one line to change. */
+/* The dialog frame: over the whole window, sidebar included, and dimming it with the theme's
+   `color.scrim` (#684), translucent and dark in every theme (a mix of `ink` would lighten the page
+   in Paper Dark). */
 .dag-dialog {
   position: fixed;
   inset: 0;
@@ -110,7 +109,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--dag-color-shadow);
+  background: var(--dag-color-scrim);
 }
 .dag-dialog > [role="dialog"]:focus { outline: none; }
 /* Electron's drag region ignores what is drawn over it (`desktop.md`): over the window's top row a

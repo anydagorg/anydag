@@ -515,9 +515,8 @@
  * The Settings modal: a tab list down the left in two groups — the account's, then the
  * workspace's under its own name — and the open tab on the right, Notion's. Over the whole window,
  * sidebar included, and dimming it, because it is modal: the old card sat inside the page and left
- * the sidebar live beside it. Below the workspace's delete question (`dag-purge__scrim`, 60), which
- * is asked from inside it. Names grepped first: `dag-settings-modal*` and `data-dag-settings-*` were
- * nobody's; `dag-settings__*` is the card's vocabulary, which the tabs reuse for their rows.
+ * the sidebar live beside it. Names grepped first: `dag-settings-modal*` and `data-dag-settings-*`
+ * were nobody's; `dag-settings__*` is the card's vocabulary, which the tabs reuse for their rows.
  */
 .dag-settings-modal {
   position: relative;

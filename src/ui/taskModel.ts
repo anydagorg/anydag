@@ -1,20 +1,20 @@
 import { collation } from "@/locale";
-import { today, type Task, type TaskStatus } from "@/note/task";
+import { finished, today, type Task, type TaskState } from "@/note/task";
 
 /**
  * The Tasks page's rules with no drawing in them (#311): which tab a task is on, how its date and
  * its last change are said, and what the count line says. `test/task-model.test.ts` holds them.
  */
 
-/** The three tabs in the top bar: what is still to do, what is finished, and both. */
+/** The three tabs in the top bar: what is still to do, what is finished (done or cancelled), and both. */
 export const TABS = ["open", "done", "all"] as const;
 export type TaskTab = (typeof TABS)[number];
 
 export const TAB_LABEL: Readonly<Record<TaskTab, string>> = { open: "Open", done: "Done", all: "All" };
 
 /** Whether a task in `status` is listed on `tab`. */
-export const onTab = (status: TaskStatus, tab: TaskTab): boolean =>
-  tab === "all" ? true : tab === "done" ? status === "done" : status !== "done";
+export const onTab = (state: TaskState, tab: TaskTab): boolean =>
+  tab === "all" ? true : tab === "done" ? finished(state) : !finished(state);
 
 /** A stored tab, or the open one for anything else. */
 export const tabOf = (raw: string | null | undefined): TaskTab =>
@@ -68,8 +68,8 @@ export function compareRecent(a: { task: Task; title: string }, b: { task: Task;
  * How far a due date is, in words, for a task's page: *Due today*, *1 day left*, *7 days left*,
  * *2 days late*. Nothing for a done task — its date says when and nothing more, as on the row.
  */
-export function dueDistance(due: string, status: TaskStatus, now: string = today()): string {
-  if (status === "done") return "";
+export function dueDistance(due: string, state: TaskState, now: string = today()): string {
+  if (finished(state)) return "";
   const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
   const diff = Math.round((day(due) - day(now)) / 86_400_000);
   if (diff === 0) return "Due today";

@@ -24,13 +24,13 @@ below.
 
 | Group | Tab | Holds |
 |---|---|---|
-| You | Appearance | the theme, and the **text size** — the person's, in every vault (#191, #325) |
+| You | Appearance | the theme, the **text size** — the person's, in every vault (#191, #325) — and which of the sidebar's five places are shown (#674) |
 | | AI | the AI features switches — a master switch and one per feature (#296, *Turning AI off* below) — then one searchable model picker and one effort scale, shared by the prompt cards, Rewrite, Generate flashcards, and what a new Assistant chat starts on — the person's, in every vault (#191) |
 | | Calendar | the time zone times are shown and written in, where a week starts, and which kinds the calendar shows — the Calendar page's own switches, through one hook |
 | | Quizzes | the quiz practice threshold, kept with the practice records in the app's home and written through `/api/practice` |
 | This computer | AI providers | every provider in its own row, with its logo, a status pill (Ready, Needs a key, Not signed in, Not installed, Needs an address…) and what it takes to set it up: in the desktop app a key field, and for OpenAI-compatible its address and model too; in a browser, the variable the server reads. *Save and test* stores, waits for the server, then makes one short call. *Check again* asks afresh. The tab carries a dot when a provider in use cannot answer |
 | This vault | General | the vault's name, location and facts, "When a board has an error", the trash's retention, and Close vault — never deleting the folder |
-| | Files and images | the attachments folder, the **templates folder** (`dag:templates`, empty is `Templates` when that exists — see *Note templates* in [`notes.md`](notes.md)), whether a rename updates the `[[wikilinks]]` to it, how a pasted image lands, and the open board's unused images |
+| | Files and images | the attachments folder, the **templates folder** (`dag:templates`, empty is `Templates` when that exists — see *Note templates* in [`notes.md`](notes.md)), the **tasks folder** (`dag:tasks-folder`, empty is `Tasks`, made by the first task — *Tasks* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md)), whether a rename updates the `[[wikilinks]]` to it, how a pasted image lands, and the open board's unused images |
 | | Tags | the vault's tags (#327): each with its colour (the dot opens the swatches), its name, how many documents carry it or *Unused*, and a quiet `⋯` to rename — onto an existing tag, a merge — or delete. No *New tag*: a tag is created where it is used. Kept in `.anydag/tags.json`, written through the tag routes and never through `PUT /api/vault/settings`; see *Tags* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | | Export | the export's PNG detail, paper and margin, where importing is, and the largest attachment and its types this server takes (read-only) |
 | | Sync | the vault's link to a sync server — only when the build's `cloud` switch is on |
@@ -78,6 +78,14 @@ the scale back to 1 with `data-dag-printing`, so what someone keeps is not a pic
 `e2e/text-size.spec.ts` measures the three steps, the board that does not move, the reload, the
 snapshot, the two fixed-width surfaces above, and that the sidebar, a menu and every Settings tab it
 opens hold at *Large*.
+
+**Which places the sidebar shows is the person's, in every vault (#674).** `dag:sidebar-places` is a
+comma list of the five places that are away — Home, Tasks, Calendar, Quizzes, Graph — stored as what
+is away so a place added later is drawn by default. The column's own `⋯` writes it, and Appearance's
+*Places in the sidebar* draws one switch per place (`data-dag-setting-place`) to bring one back; both
+read it through `usePref`, so the two cannot disagree. A place put away still opens from find and
+run. It is in the person's half of `PREF_KEYS`, so it follows them to another browser, and it is
+never written into the vault: opening a vault still writes no byte of it.
 
 The headings and the words on the tabs are the scopes: *You*, *This computer*, *This vault* and
 *This board*. Each heading is ink, with one short line under it in slate saying what it means — under
@@ -286,14 +294,17 @@ The text size added the control's hook `data-dag-setting-text-size`, the root at
 and the two families it multiplies: `--chrome-text-*` for the chrome and `--chrome-note-*` for a
 note. Those are not theme tokens, like `--board-flow-*` and `--inspector-w`: no theme has an opinion
 about how big one person reads.
+The places added one switch per place, `data-dag-setting-place`, over the storage key
+`dag:sidebar-places` (#674).
 `dag-settings__*` is also the vocabulary of other cards (the rewrite
 dialog, the delete questions), so a change to one of its rules is a change to all of them.
-The CSS is chrome and lives in `chrome.css`; it asks the theme for one thing only — `--dag-color-shadow`,
-the translucent elevation colour every dialog and floating card draws with — because a shadow is a
-colour the theme owns while how wide a dialog is is not. In `paper-dark` it is black, so the card sits
-on a dark edge rather than glowing; in `paper` and `neutral` it is a soft tint of ink. The geometry
-is `--dag-ui-elevation-modal`, and the Settings modal, the board browser, the rewrite dialog and the
-welcome card all read it.
+The CSS is chrome and lives in `chrome.css`; beside the colours every card reads, it asks the theme for
+`--dag-color-shadow`, the translucent elevation colour every dialog and floating card draws with —
+because a shadow is a colour the theme owns while how wide a dialog is is not. In `paper-dark` it is
+black, so the card sits on a dark edge rather than glowing; in `paper` and `neutral` it is a soft
+tint of ink. The geometry is `--dag-ui-elevation-modal`, and the Settings modal, the board browser,
+the rewrite dialog and the welcome card all read it. What a dialog dims the page with is its own
+role, `--dag-color-scrim` (#684).
 
 **Contrast is a token choice, not a theme edit.** `muted` is 2.6:1 on Neutral's white card and 2.4:1
 on its panel, so text a person must read inside `[data-dag-settings]` — headings, hints,

@@ -1,11 +1,13 @@
 import { useState } from "react";
 
 import { DEFAULT_THEME } from "@/theme/useTheme";
+import { Switch } from "@/ui/controls";
+import { PLACES, useAwayPlaces } from "@/ui/places";
 import { TEXT_SIZE_STEPS, readTextSize, writeTextSize, type TextSize } from "@/ui/textSize";
 
-import { TEXT_SIZE, THEME } from "../prefs";
+import { PLACES_AWAY, TEXT_SIZE, THEME, resetPrefs } from "../prefs";
 
-import { Field, Group, Reset } from "./common";
+import { Field, Group, Hint, Reset } from "./common";
 
 /** What a theme is called for a person; its folder name is what a link and a board say. */
 const THEME_LABEL: Record<string, string> = { paper: "Light", "paper-dark": "Dark", neutral: "Neutral" };
@@ -34,6 +36,7 @@ export function AppearancePane({
     setTextSize(size);
     writeTextSize(size);
   };
+  const [away, setAway] = useAwayPlaces();
   return (
     <>
       <Group>
@@ -77,16 +80,26 @@ export function AppearancePane({
         </Field>
       </Group>
 
+      <Group title="Places in the sidebar" footer={<Hint>A place that is put away still opens from find and run.</Hint>}>
+        {PLACES.map(({ id, label }) => (
+          <Field key={id} label={label} save={`${PLACES_AWAY}:${id}`}>
+            <Switch data-dag-setting-place={id} checked={!away.has(id)} onChange={(e) => setAway(id, !e.target.checked)} />
+          </Field>
+        ))}
+      </Group>
+
       <Reset
         what="Appearance"
         onReset={() => {
-          /* Both rows are this tab's and both setters repaint, so Undo is the same two calls with
-             the values that were showing. */
+          /* Both rows are this tab's and both setters repaint, so Undo is the same calls with the
+             values that were showing; the places are the third. */
           const beforeTheme = themeName;
           const beforeSize = textSize;
+          const undoPlaces = resetPrefs([PLACES_AWAY]);
           onTheme(DEFAULT_THEME);
           chooseTextSize("default");
           return () => {
+            undoPlaces();
             onTheme(beforeTheme);
             chooseTextSize(beforeSize);
           };

@@ -263,7 +263,7 @@ html[data-dag-assistant-sizing] .dag-assistant-panel__grip::after { background: 
 /* The quiz page's dialog: the settings card's shell, put on the body and fixed over the window, the
    feedback card's way — inside the quiz column it covered only the column. Names are
    `dag-flashcards*`, grepped first: "card" is taken three times over on a quiz's page alone. */
-.dag-settings__scrim.dag-flashcards__scrim { position: fixed; z-index: var(--dag-ui-layer-modal); background: var(--dag-color-shadow); }
+.dag-settings__scrim.dag-flashcards__scrim { position: fixed; z-index: var(--dag-ui-layer-modal); background: var(--dag-color-scrim); }
 .dag-flashcards { width: 560px; display: flex; flex-direction: column; }
 .dag-flashcards__from { display: flex; gap: 16px; margin: 0 0 8px; }
 .dag-flashcards__from .dag-quiz__check { margin: 0; }

@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { STATUS_LABEL, STATUSES, PRIORITY_LABEL, type Priority, type TaskStatus } from "@/note/task";
+import { STATE_LABEL, STATES, PRIORITY_LABEL, type Priority, type TaskState } from "@/note/task";
 
 import { Button, IconButton } from "./controls";
 import { ProjectGlyph } from "./ProjectBar";
@@ -73,7 +73,7 @@ const DUE_ICON: Readonly<Record<DueBucket, typeof Calendar>> = {
 function fieldIcon(field: FilterField): ReactNode {
   switch (field) {
     case "status":
-      return <TaskGlyph status="in-progress" />;
+      return <TaskGlyph state="in-progress" />;
     case "priority":
       return <PriorityMark priority="high" size={14} />;
     case "project":
@@ -91,7 +91,7 @@ export function filterValue(
 ): { label: string; mark: ReactNode } {
   switch (field) {
     case "status":
-      return { label: STATUS_LABEL[value as TaskStatus], mark: <TaskGlyph status={value as TaskStatus} /> };
+      return { label: STATE_LABEL[value as TaskState], mark: <TaskGlyph state={value as TaskState} /> };
     case "priority":
       return value === "none"
         ? { label: "No priority", mark: <PriorityMark size={14} /> }
@@ -111,7 +111,7 @@ export function filterValue(
 function valuesOf(field: FilterField, projects: readonly ProjectChoice[]): string[] {
   switch (field) {
     case "status":
-      return [...STATUSES];
+      return [...STATES];
     case "priority":
       return ["urgent", "high", "medium", "low", "none"];
     case "project":
@@ -218,7 +218,7 @@ export function orderRows(
 }
 
 const GROUP_ICON: Readonly<Record<GroupKey, ReactNode>> = {
-  status: <TaskGlyph status="in-progress" />,
+  status: <TaskGlyph state="in-progress" />,
   priority: <PriorityMark priority="high" size={14} />,
   due: icon(Calendar),
   project: icon(Folder),
@@ -376,7 +376,7 @@ export function BulkBar({
       <span className="dag-tasks__bulk-n" aria-live="polite" data-dag-tasks-bulk-count={count}>
         {count} selected
       </span>
-      {act("status", "Status", <TaskGlyph status="in-progress" />)}
+      {act("status", "Status", <TaskGlyph state="in-progress" />)}
       {act("priority", "Priority", <PriorityMark priority="high" size={14} />)}
       {act("due", "Due date", icon(Calendar))}
       {act("project", "Project", icon(Folder))}

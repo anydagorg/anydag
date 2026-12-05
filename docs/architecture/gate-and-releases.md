@@ -194,7 +194,10 @@ steadier channel installs an older version only after the person confirms it (*U
 **The file names are the updater's URLs**, so none has a space: `AnyDag-<v>.AppImage`,
 `AnyDag-Setup-<v>.exe`, `AnyDag-<v>-<arm64|x64>.dmg` and `.zip`. electron-builder's default
 Windows name has spaces, which GitHub turns into dots on upload, and `latest.yml` would then name a
-file the release does not have.
+file the release does not have. **The landing page's names have no version**: a stable release also
+holds `AnyDag.AppImage`, `AnyDag-Setup.exe` and `AnyDag-<arm64|x64>.dmg`, copies that `release.yml`
+makes with `scripts/stable-downloads.mjs`, because `site/` links `releases/latest/download/<name>`
+and asks GitHub's API nothing. `test/site-downloads.test.ts` holds the page's links to those names.
 
 ## Gate
 
@@ -411,8 +414,8 @@ and a spec nobody regenerated cannot land. *The OpenAPI document* in [`api.md`](
 `--dag-*` variable it names exists in every theme. Every theme path it puts in backticks
 (`ui.layer.toast`) resolves in every theme. Every class or `data-dag-*` attribute it puts in
 backticks occurs under `src/` as a whole name, and every repository path exists. A trailing `*` or
-`…`, or a `<placeholder>`, makes a name a prefix. The names `DESIGN.md` gives as open decisions
-(`color.scrim`) are listed in the script and must stay missing; when one lands, the check fails
+`…`, or a `<placeholder>`, makes a name a prefix. A name `DESIGN.md` gives as an open decision goes
+in the script's `PROPOSED` list (empty today) and must stay missing; when it lands, the check fails
 until the file catches up.
 
 `test/parity.test.ts` runs in `npm run checks` too, so **a route, a command or a tool that
