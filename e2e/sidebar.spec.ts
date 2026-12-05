@@ -712,17 +712,19 @@ test("on a laptop window the grip widens it past the quarter the default keeps t
   const box = (await page.locator("[data-dag-sidebar-grip]").boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + 200);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width / 2 + 150, box.y + 200, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2 + 100, box.y + 200, { steps: 4 });
   /* It follows the pointer while it is held, not only once it is let go. */
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(382);
-  /* And stops at half the window, however far the pointer goes. */
+  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(332);
+  /* And stops where the page keeps its floor of 560px (#671), however far the pointer goes: 926 − 560.
+     Letting go there never makes the column step aside. */
   await page.mouse.move(box.x + 700, box.y + 200, { steps: 4 });
   await page.mouse.up();
-  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(463);
+  await expect.poll(async () => Math.round((await nav.boundingBox())!.width)).toBe(366);
+  await expect(docked(page)).toBeVisible();
 
   await page.reload();
   await ready(page);
-  await expect.poll(async () => Math.round((await docked(page).boundingBox())!.width)).toBe(463);
+  await expect.poll(async () => Math.round((await docked(page).boundingBox())!.width)).toBe(366);
   await page.locator("[data-dag-sidebar-grip]").dblclick();
   await expect.poll(async () => Math.round((await docked(page).boundingBox())!.width)).toBe(232);
 });

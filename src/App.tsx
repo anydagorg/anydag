@@ -3438,19 +3438,29 @@ function BoardApp({
    * does not happen. The names carry no `--dag-` prefix on purpose: that prefix is a *theme token*
    * and `check-theme.mjs` reads it literally, so this would demand a key in every theme for
    * something no theme has an opinion about. `--sidepanel-w` is the same argument, already made.
+   *
+   * **The width is the part in view** (#671): where the side panel is a drawer over the page, it
+   * covers the canvas's right edge without narrowing it, so the drawer's overlap is taken off and the
+   * five rules stand clear of it. The drawer is watched with the rest: it appearing, going and being
+   * dragged are each a resize of its frame. The canvas itself, and the board's layout, keep the whole
+   * width — a drawer moves the floating bars, never the drawing.
    */
   useEffect(() => {
     const el = body.current;
     const canvas = el?.querySelector<HTMLElement>(".dag-viewport");
     if (!el || !canvas) return;
+    const panel = document.querySelector<HTMLElement>(".dag-sidepanel");
     const paint = () => {
+      const drawer = panel?.getAttribute("data-dag-sidepanel-at") === "drawer" && !panel.hidden;
+      const over = drawer ? Math.max(0, canvas.getBoundingClientRect().right - panel.getBoundingClientRect().left) : 0;
       el.style.setProperty("--canvas-x", `${canvas.offsetLeft}px`);
-      el.style.setProperty("--canvas-w", `${canvas.offsetWidth}px`);
+      el.style.setProperty("--canvas-w", `${Math.max(0, canvas.offsetWidth - over)}px`);
     };
     paint();
     const ro = new ResizeObserver(paint);
     ro.observe(canvas);
     ro.observe(el);
+    if (panel) ro.observe(panel);
     return () => ro.disconnect();
   }, [snapshot]);
 

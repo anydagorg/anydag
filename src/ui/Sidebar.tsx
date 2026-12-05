@@ -127,6 +127,7 @@ import { useSyncStatus } from "@/sync/useSyncStatus";
 import { installUpdate, updateWaiting, useUpdates } from "./updates";
 import { LOCK_HINT, lockedAffordance, refuseLocked, useLocked } from "@/settings/lock";
 import { useFeatures } from "@/features";
+import { dragRoom } from "./giveWay";
 import { ATTACHMENTS, CHANGED as PREFS_CHANGED, readPref, SIDEBAR_HIDDEN, writeLocal } from "@/settings/prefs";
 
 /** Lucide at one size and weight, stated once — the dock's rule. */
@@ -464,6 +465,7 @@ export function Sidebar({
   files,
   onOpen,
   onWidth,
+  beside = 0,
   onPointerEnter,
   onPointerLeave,
   onDismiss,
@@ -551,6 +553,8 @@ export function Sidebar({
   /** Open a file — in the tab in front, or in a new document tab behind it (`tab`). */
   onOpen(kind: FileKind, name: string, tab?: NewTab): void;
   onWidth(w: number): void;
+  /** How wide the docked side panel is, 0 with none: the grip leaves the page its floor beside it (#671). */
+  beside?: number;
   onPointerEnter?(): void;
   onPointerLeave?(): void;
   /** Close an overlay: after a row asks the page for a card, and on Escape. */
@@ -2241,7 +2245,7 @@ export function Sidebar({
         </div>
       </div>
 
-      {place === "docked" ? <Grip onWidth={onWidth} /> : null}
+      {place === "docked" ? <Grip onWidth={onWidth} beside={beside} /> : null}
     </nav>
   );
 }
@@ -3215,7 +3219,7 @@ function SettingsRow({ onSettings, sheet }: { onSettings(): void; sheet: boolean
  * inspector's grip, and `Viewport`'s split before it — and only the settled width reaches React and
  * the saved preference. A double-click puts it back.
  */
-function Grip({ onWidth }: { onWidth(w: number): void }) {
+function Grip({ onWidth, beside }: { onWidth(w: number): void; beside: number }) {
   const onDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
@@ -3228,7 +3232,10 @@ function Grip({ onWidth }: { onWidth(w: number): void }) {
       let w = startW;
       shell.setAttribute("data-sidebar-dragging", "");
       const onMove = (ev: PointerEvent) => {
-        w = Math.min(dragCap(innerWidth), Math.max(SIDEBAR_MIN, startW + (ev.clientX - startX)));
+        /* Never past the room the page keeps its floor in beside the docked panel (#671): letting go
+           of the grip must not be what makes the column step aside. */
+        const cap = Math.min(dragCap(innerWidth), dragRoom(innerWidth, beside, SIDEBAR_MIN));
+        w = Math.min(cap, Math.max(SIDEBAR_MIN, startW + (ev.clientX - startX)));
         shell.style.setProperty("--sidebar-w", `${Math.round(w)}px`);
       };
       const onUp = () => {
@@ -3242,7 +3249,7 @@ function Grip({ onWidth }: { onWidth(w: number): void }) {
       addEventListener("pointerup", onUp);
       addEventListener("pointercancel", onUp);
     },
-    [onWidth],
+    [onWidth, beside],
   );
   return (
     <div

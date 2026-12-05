@@ -570,8 +570,36 @@ it, and anything else that floats over a page (the library, a card) is not docke
 - **The Assistant's conversation lives above the panel** (`src/assistant/panelState.ts`), so closing
   it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
   is the panel's *Open in Assistant*.
-- **Under 720px** the panel is a sheet over the whole window, closed from its own head, until the
-  narrow window's own issue says how it gives way.
+- **Where it is drawn is *What gives way*'s** (below): docked beside the page, a drawer over it, or
+  under 720px a sheet over the whole window, closed from its own head. A drag of its edge stops where
+  the page keeps its floor beside the docked sidebar.
+
+## What gives way
+
+**The page has a floor of 560px** (#671, decision 3.4). When the window cannot give it that beside
+what is open, the regions give way in a fixed order and come back in the reverse order when there is
+room, by themselves:
+
+| Step | When (at the working sizes) | What happens |
+|---|---|---|
+| Everything docks | the page keeps 560px beside the sidebar and the panel (1192px and up) | the sidebar, the page and the side panel side by side |
+| **The sidebar steps aside** | under 1192px with the panel open, under 792px alone | the column leaves; its toggle and a hover still show it over the page, and the window row keeps the toggle's slot |
+| **The panel becomes a drawer** | under 920px | the same column over the page's right edge (`data-dag-sidepanel-at`), lifted on `--dag-ui-elevation-overlay`; Escape from inside it, or a press on the page, closes it |
+| **Both are sheets** | under 720px | each is a sheet over the whole window, the tabs fold into the title and a count, and controls grow to 44px |
+
+- **The steps are measured, not fixed**: each is the floor plus the regions' widths as they are drawn,
+  so a sidebar or a panel somebody dragged wider moves them. The rule is one pure function,
+  `giveWay` in `src/ui/giveWay.ts`, tested at every width from 320 to 1920px; `Shell` reads its answer
+  and nothing else asks the window's width. The one breakpoint a stylesheet may ask about is the
+  phone's, `(max-width: 719px)`.
+- **Stepping aside is not closing.** The sidebar's preference and the panel's tenant are never
+  written by the rule: a column that stepped aside docks again when the window widens or the panel
+  shuts. A grip stops where the page keeps its floor, so letting go never makes the other region step
+  aside.
+- **The canvas moves once per step**: a drawer and a column shown over the page take none of its
+  width, so a board's canvas box changes when a region steps aside or comes back, not while one is
+  dragged over it. The floating bars (the dock, the zoom cluster) stand in the part a drawer leaves
+  in view: `--canvas-w` is the canvas less the drawer's overlap.
 
 ## Details
 

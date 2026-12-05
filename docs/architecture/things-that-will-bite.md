@@ -284,6 +284,13 @@
   are the second pair to be named this way, for the same reason; `--text-scale`,
   `--chrome-text-*` and `--chrome-note-*` (#325) are the third, because how big a person reads is
   no theme's decision.
+- **The window's width is asked once, of `giveWay`** (#671, `src/ui/giveWay.ts`). Whether the sidebar
+  docks and whether the side panel is a drawer depend on the regions' own widths, not the window's
+  alone, so a media query cannot say it: a second breakpoint beside the rule draws a sidebar the rule
+  stepped aside, or a page under its 560px floor. The stylesheet asks only the phone's `(max-width:
+  719px)`, which `PHONE_UNDER` agrees with; `check:design` holds both. And the widths the rule measures
+  are the regions' as drawn: `sidebarDrawn` mirrors `.dag-sidebar`'s `--sidebar-cap`, so a change to
+  one is a change to the other.
 - **`.dag-body` is not the canvas, and five floating things were positioned as though it were.**
   The dock, the selection bar, the problems dock, the which-key strip and the zoom cluster are
   `position: absolute` inside `.dag-body` — right, because it keeps them out of the flex tree and
