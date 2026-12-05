@@ -72,7 +72,8 @@ heights `--chrome-row-*`, the theme's `ui.row.*`, #663) and a note's Markdown
 ramp (`--chrome-note-*`, the theme's `type.md*`, restated under `.dag-note-view`). **Nothing on the
 diagram surface is in that list**: a board's `.dag-md`, its cards and its edges read `--dag-type-*`
 and `--dag-metric-*` straight from the theme, and the canvas has its own zoom. Two surfaces added
-after the setting are chrome and follow it like the rest: the calendar's small month (#350) and the
+after the setting are chrome and follow it like the rest: the calendar's month to jump to (#350, the
+small month until #741) and the
 Assistant's subject chip (#323). A snapshot reads no
 preference, so its attribute is `default`; a printed note, and the PDF the print dialog makes, puts
 the scale back to 1 with `data-dag-printing`, so what someone keeps is not a picture of this window.

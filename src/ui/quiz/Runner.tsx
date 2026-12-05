@@ -1,8 +1,12 @@
-import { Check, ChevronLeft, ChevronRight, Info, PanelRightClose, RotateCcw } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Info, PanelRightClose, RotateCcw, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { isRight, optionOrder, type Question } from "@/quiz/parse";
 import { QUIZ_ABOUT, readFlag, writeLocal } from "@/settings/prefs";
+import { Button } from "@/ui/controls";
+import { AboutPopover } from "@/ui/HeaderPopover";
+import { StateForm } from "@/ui/StateForm";
+import type { PageHeader } from "@/ui/Toolbar";
 
 import { Asked, isBlock, OptionText } from "./Asked";
 import { QuizMarkdown } from "./QuizMarkdown";
@@ -24,11 +28,14 @@ import { answerIn, goTo, judgeIn, pickIn, revealIn, skippedIn, startRound, tally
  * question left unanswered is skipped and records nothing, one already answered shows its answer and
  * is not asked again, and the end offers the skipped ones as a round of their own.
  *
- * **The quiz's description is beside the question** — the prose before the first one,
- * which the form edits and a run used to drop. A panel on the right where the run has the width, an
- * *About this quiz* disclosure above the question where it has not (a container query on
- * `.dag-run`, since a docked sidebar takes the width a media query would count). In Mistakes it is
- * the current question's own quiz's.
+ * **In the app a run is one question in the reading column, and nothing else** (#680, decision 5.0):
+ * `header` is the page header, which the run hands the count, *About this quiz* and its one way out.
+ * **The quiz's description** — the prose before the first question, which the form edits — is behind
+ * *About* there. In Mistakes and a folder's run it is the current question's own quiz's.
+ *
+ * A read-only page (`?view=1`) has no app header and passes none: there the count is above the
+ * question, and the description beside it where the run has the width, an *About this quiz*
+ * disclosure above the question where it has not (a container query on `.dag-run`).
  *
  * **An open question is answered in words and graded by the person**: a text box —
  * monospaced when the model answer is code — then *Show the answer*, then *I got it* or *I missed
@@ -70,6 +77,8 @@ interface Props {
   questions: RunQuestion[];
   /** What the run is called: the quiz's title, or "Mistakes". */
   title: string;
+  /** The app's page header, which takes the count and the way out (#680). Absent on `?view=1`. */
+  header?: PageHeader;
   /** Record an answer, or nothing — a run on a share link records nowhere. */
   record?(q: RunQuestion, correct: boolean): void;
   /** Draw each question's quiz above it: the Mistakes run asks from several. */
@@ -102,6 +111,7 @@ const typingIn = (t: EventTarget | null): boolean => {
 export function Runner({
   questions,
   title,
+  header,
   record,
   showSource = false,
   onMistakes,
@@ -247,27 +257,45 @@ export function Runner({
     return () => removeEventListener("keydown", listen);
   }, []);
 
+  /* In the app the header is the page's, drawn above the run: the count, *About*, the way out. */
+  const framed = (head: RunHeadParts, page: ReactNode) =>
+    header ? (
+      <>
+        {header({ children: <RunHead {...head} onExit={onExit} exitLabel={exitLabel} /> })}
+        {page}
+      </>
+    ) : (
+      page
+    );
+
   if (asked.length === 0) {
-    return (
-      <div className="dag-run dag-run--empty" data-dag-run="empty" ref={root} tabIndex={-1}>
-        <h1 className="dag-run__title">{title}</h1>
-        <p className="dag-run__note">{empty ?? "There is nothing to ask yet."}</p>
-        {onExit ? (
-          <div className="dag-run__actions">
-            <button type="button" className="dag-run__button" onClick={onExit}>
-              {exitLabel}
-            </button>
-          </div>
-        ) : null}
-      </div>
+    return framed(
+      {},
+      header ? (
+        <div className="dag-run dag-run--page dag-run--empty" data-dag-run="empty" ref={root} tabIndex={-1}>
+          <StateForm title="Nothing to ask yet" sentence={empty ?? "A question needs a prompt and an answer."} />
+        </div>
+      ) : (
+        <div className="dag-run dag-run--empty" data-dag-run="empty" ref={root} tabIndex={-1}>
+          <h1 className="dag-run__title">{title}</h1>
+          <p className="dag-run__note">{empty ?? "There is nothing to ask yet."}</p>
+          <ExitButton onExit={onExit} label={exitLabel} />
+        </div>
+      ),
     );
   }
 
   if (done) {
     const { right, wrong, skipped } = tally(state);
     const left = skippedIn(state).map((i) => asked[i]!);
-    return (
-      <div className="dag-run dag-run--done" data-dag-run="done" ref={root} tabIndex={-1}>
+    return framed(
+      {},
+      <div
+        className={header ? "dag-run dag-run--page dag-run--done" : "dag-run dag-run--done"}
+        data-dag-run="done"
+        ref={root}
+        tabIndex={-1}
+      >
         <h1 className="dag-run__title">{title}</h1>
         <p className="dag-run__score" data-dag-run-score={`${right}/${asked.length}`}>
           {right} of {asked.length} right
@@ -303,13 +331,13 @@ export function Runner({
               Practice mistakes
             </button>
           ) : null}
-          {onExit ? (
+          {header || !onExit ? null : (
             <button type="button" className="dag-run__button" data-dag-run-exit="" onClick={onExit}>
               {exitLabel}
             </button>
-          ) : null}
+          )}
         </div>
-      </div>
+      </div>,
     );
   }
 
@@ -319,30 +347,80 @@ export function Runner({
   const last = at + 1 >= asked.length;
   const answered = state.verdicts.filter((v) => v !== undefined).length;
   const about = current!.quiz.description?.trim() ?? "";
-  const aboutTitle = showSource ? (current!.quiz.title ?? name) : "About this quiz";
-  const aside = about !== "" && aboutOpen;
-  return (
-    <div
-      className="dag-run"
-      data-dag-run="asking"
-      data-dag-run-question={q.id ?? `L${q.line}`}
-      data-dag-run-checked={checked ? (right ? "right" : "wrong") : undefined}
-      data-dag-run-open={q.open ? "" : undefined}
-      data-dag-run-flashcard={q.card ? "" : undefined}
-      ref={root}
-      tabIndex={-1}
+  const source = showSource ? (current!.quiz.title ?? name) : null;
+  const aboutTitle = source ?? "About this quiz";
+  const aside = !header && about !== "" && aboutOpen;
+  const count = `Question ${at + 1} of ${asked.length}`;
+  const kind = q.card ? (
+    <span className="dag-run__flashcard-tag" data-dag-run-flashcard-tag="">
+      Flashcard
+    </span>
+  ) : null;
+  const question = (
+    <Asked
+      name={name}
+      q={q}
+      order={order}
+      picked={picked}
+      right={verdict}
+      shown={shown}
+      typed={state.typed[at] ?? ""}
+      group={`dag-run-${round}-${at}`}
+      onToggle={toggle}
+      onType={(text) => setState((r) => typeIn(r, text))}
+      onReveal={reveal}
+      onStep={(by) => (by < 0 ? previous() : next())}
+      onJudge={judge}
+    />
+  );
+  const actions = (
+    <RunActions
+      q={q}
+      first={at === 0}
+      last={last}
+      checked={checked}
+      shown={shown}
+      picked={picked.length}
+      onPrevious={previous}
+      onReveal={reveal}
+      onCheck={check}
+      onNext={next}
     >
+      {header ? null : <ExitButton onExit={onExit} label={exitLabel} className="dag-run__exit" />}
+    </RunActions>
+  );
+  const asking = {
+    "data-dag-run": "asking",
+    "data-dag-run-question": q.id ?? `L${q.line}`,
+    "data-dag-run-checked": checked ? (right ? "right" : "wrong") : undefined,
+    "data-dag-run-open": q.open ? "" : undefined,
+    "data-dag-run-flashcard": q.card ? "" : undefined,
+  };
+  if (header)
+    return framed(
+      { count, about: about === "" ? undefined : { title: aboutTitle, name, md: about } },
+      <div className="dag-run dag-run--page" {...asking} ref={root} tabIndex={-1}>
+        <div className="dag-run__main">
+          {source || kind ? (
+            <p className="dag-run__source dag-voice-fact">
+              {source ? <span data-dag-run-source="">{source}</span> : null}
+              {kind}
+            </p>
+          ) : null}
+          {question}
+          {actions}
+        </div>
+      </div>,
+    );
+  return (
+    <div className="dag-run" {...asking} ref={root} tabIndex={-1}>
       <div className="dag-run__layout" data-dag-run-about-open={aside ? "" : undefined}>
         <div className="dag-run__main">
           <div className="dag-run__head">
             <span className="dag-run__where">
-              {showSource ? `${current!.quiz.title ?? name} · ` : ""}
-              Question {at + 1} of {asked.length}
-              {q.card ? (
-                <span className="dag-run__flashcard-tag" data-dag-run-flashcard-tag="">
-                  Flashcard
-                </span>
-              ) : null}
+              {source ? `${source} · ` : ""}
+              {count}
+              {kind}
             </span>
             <span className="dag-run__progress" aria-hidden="true">
               <span className="dag-run__progress-bar" style={{ width: `${(answered / asked.length) * 100}%` }} />
@@ -367,72 +445,8 @@ export function Runner({
               </div>
             </details>
           ) : null}
-          <Asked
-            name={name}
-            q={q}
-            order={order}
-            picked={picked}
-            right={verdict}
-            shown={shown}
-            typed={state.typed[at] ?? ""}
-            group={`dag-run-${round}-${at}`}
-            onToggle={toggle}
-            onType={(text) => setState((r) => typeIn(r, text))}
-            onReveal={reveal}
-            onStep={(by) => (by < 0 ? previous() : next())}
-            onJudge={judge}
-          />
-          <div className="dag-run__actions">
-            <button
-              type="button"
-              className="dag-run__button"
-              data-dag-run-previous=""
-              disabled={at === 0}
-              title="Previous question (←)"
-              onClick={previous}
-            >
-              <ChevronLeft size={14} strokeWidth={2} aria-hidden="true" />
-              Previous
-            </button>
-            {q.open ? (
-              shown ? null : (
-                <button
-                  type="button"
-                  className="dag-run__button dag-run__button--primary"
-                  data-dag-run-reveal=""
-                  title={q.card ? "Show the back (Space or Enter)" : "Show the model answer (Enter, or Ctrl+Enter in the box)"}
-                  onClick={reveal}
-                >
-                  {q.card ? "Show the back" : "Show the answer"}
-                </button>
-              )
-            ) : checked ? null : (
-              <button
-                type="button"
-                className="dag-run__button dag-run__button--primary"
-                data-dag-run-check=""
-                disabled={picked.length === 0}
-                onClick={check}
-              >
-                Check
-              </button>
-            )}
-            <button
-              type="button"
-              className={`dag-run__button${checked ? " dag-run__button--primary" : ""}`}
-              data-dag-run-next=""
-              title={last ? undefined : checked ? "Next question (Enter or →)" : "Next question, without answering this one (→)"}
-              onClick={next}
-            >
-              {last ? "See how it went" : "Next"}
-              {last ? null : <ChevronRight size={14} strokeWidth={2} aria-hidden="true" />}
-            </button>
-            {onExit ? (
-              <button type="button" className="dag-run__button dag-run__exit" data-dag-run-exit="" onClick={onExit}>
-                {exitLabel}
-              </button>
-            ) : null}
-          </div>
+          {question}
+          {actions}
         </div>
         {aside ? (
           <aside className="dag-run__about" data-dag-run-about="" aria-label={aboutTitle}>
@@ -455,6 +469,139 @@ export function Runner({
           </aside>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** What the page header says of a run: where in it you are, and what its quiz says of itself. */
+interface RunHeadParts {
+  count?: string;
+  about?: { title: string; name: string; md: string };
+}
+
+/** The run's controls in the page header (#680): the count, *About*, and the one way out. */
+function RunHead({ count, about, onExit, exitLabel }: RunHeadParts & { onExit?(): void; exitLabel: string }) {
+  return (
+    <>
+      {count ? (
+        <span className="dag-run__where dag-voice-fact" role="status">
+          {count}
+        </span>
+      ) : null}
+      {about ? (
+        <AboutPopover card={about.title}>
+          <div className="dag-run__about-body dag-md" data-dag-run-about="">
+            <QuizMarkdown name={about.name} md={about.md} />
+          </div>
+        </AboutPopover>
+      ) : null}
+      {onExit ? (
+        <Button
+          variant="quiet"
+          size="sm"
+          className="dag-run__leave"
+          data-dag-run-exit=""
+          aria-label={exitLabel}
+          title={exitLabel}
+          onClick={onExit}
+        >
+          <X size={14} strokeWidth={2} aria-hidden="true" />
+          <span className="dag-run__leave-words">{exitLabel}</span>
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
+/** The way out under the question on a page with no app header (`?view=1`). */
+function ExitButton({ onExit, label, className }: { onExit?(): void; label: string; className?: string }) {
+  if (!onExit) return null;
+  const button = (
+    <button
+      type="button"
+      className={className ? `dag-run__button ${className}` : "dag-run__button"}
+      data-dag-run-exit=""
+      onClick={onExit}
+    >
+      {label}
+    </button>
+  );
+  return className ? button : <div className="dag-run__actions">{button}</div>;
+}
+
+/** Under the question: back, the verdict's button, and on. */
+function RunActions({
+  q,
+  first,
+  last,
+  checked,
+  shown,
+  picked,
+  onPrevious,
+  onReveal,
+  onCheck,
+  onNext,
+  children,
+}: {
+  q: Question;
+  first: boolean;
+  last: boolean;
+  checked: boolean;
+  shown: boolean;
+  picked: number;
+  onPrevious(): void;
+  onReveal(): void;
+  onCheck(): void;
+  onNext(): void;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="dag-run__actions">
+      <button
+        type="button"
+        className="dag-run__button"
+        data-dag-run-previous=""
+        disabled={first}
+        title="Previous question (←)"
+        onClick={onPrevious}
+      >
+        <ChevronLeft size={14} strokeWidth={2} aria-hidden="true" />
+        Previous
+      </button>
+      {q.open ? (
+        shown ? null : (
+          <button
+            type="button"
+            className="dag-run__button dag-run__button--primary"
+            data-dag-run-reveal=""
+            title={q.card ? "Show the back (Space or Enter)" : "Show the model answer (Enter, or Ctrl+Enter in the box)"}
+            onClick={onReveal}
+          >
+            {q.card ? "Show the back" : "Show the answer"}
+          </button>
+        )
+      ) : checked ? null : (
+        <button
+          type="button"
+          className="dag-run__button dag-run__button--primary"
+          data-dag-run-check=""
+          disabled={picked === 0}
+          onClick={onCheck}
+        >
+          Check
+        </button>
+      )}
+      <button
+        type="button"
+        className={`dag-run__button${checked ? " dag-run__button--primary" : ""}`}
+        data-dag-run-next=""
+        title={last ? undefined : checked ? "Next question (Enter or →)" : "Next question, without answering this one (→)"}
+        onClick={onNext}
+      >
+        {last ? "See how it went" : "Next"}
+        {last ? null : <ChevronRight size={14} strokeWidth={2} aria-hidden="true" />}
+      </button>
+      {children}
     </div>
   );
 }
