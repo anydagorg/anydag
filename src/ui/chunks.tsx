@@ -25,7 +25,8 @@ function part<M, P extends object>(of: Chunk<M>, pick: (m: M) => ComponentType<P
 
 const settings = chunk(() => import("@/settings/Settings"));
 const feedback = chunk(() => import("@/feedback/FeedbackCard"));
-const search = chunk(() => import("./BoardBrowser"));
+/* Find and run, and the Search card its last row opens (#676): one chunk, as they are one door. */
+const search = chunk(() => import("./FindRun"));
 const calendar = chunk(() => import("./Calendar"));
 const tasks = chunk(() => import("./Tasks"));
 const graph = chunk(() => import("./graph/GraphPage"));
@@ -38,7 +39,7 @@ const quizzes = chunk(() => import("./quiz/Gallery"));
 
 export const Settings = part(settings, (m) => m.Settings, "Settings");
 export const FeedbackCard = part(feedback, (m) => m.FeedbackCard, "FeedbackCard");
-export const BoardBrowser = part(search, (m) => m.BoardBrowser, "BoardBrowser");
+export const Finder = part(search, (m) => m.Finder, "Finder");
 export const CalendarView = part(calendar, (m) => m.CalendarView, "CalendarView");
 export const TasksView = part(tasks, (m) => m.TasksView, "TasksView");
 export const GraphPage = part(graph, (m) => m.GraphPage, "GraphPage");

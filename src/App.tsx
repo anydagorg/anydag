@@ -119,9 +119,11 @@ import { PageLoading } from "@/ui/StateForm";
 import { Button, IconButton } from "@/ui/controls";
 import { stepOrder } from "@/ui/taskModel";
 import { Shell, useSidebar } from "@/ui/Shell";
+import type { Finding } from "@/ui/FindRun";
+import { useLeaderCommands } from "@/ui/commands";
 import {
   AssistantView,
-  BoardBrowser,
+  Finder,
   CalendarView,
   FeedbackCard,
   GraphPage,
@@ -1204,6 +1206,35 @@ function useChromeRequests(on: { search(): void; settings(tab?: SettingsTab): vo
 }
 
 /**
+ * Which door to finding is open on a page (#676): find and run — the sidebar's Search, `space O`,
+ * which the same chord puts away again on a board — or Search itself, from the top bar's name or a
+ * file that could not be opened. Plain state: a dialog open for the moment it takes is no preference.
+ */
+function useFinding() {
+  const [browsing, setBrowsing] = useState<Finding | null>(null);
+  return {
+    browsing,
+    openBrowser: useCallback(() => setBrowsing("search"), []),
+    openField: useCallback(() => setBrowsing("field"), []),
+    closeBrowser: useCallback(() => setBrowsing(null), []),
+    toggleField: useCallback(() => setBrowsing((v) => (v ? null : "field")), []),
+  };
+}
+
+/**
+ * The cards a page without a canvas draws when the chrome asks — find and run, Search, Settings and
+ * Send feedback — and the two keys it answers (`usePageKeys`). A board has its own keys (`useEditor`).
+ */
+function usePageDoors(snapshot: boolean) {
+  const finding = useFinding();
+  const settings = useSettingsOpen();
+  const feedback = useFeedbackOpen();
+  useChromeRequests({ search: finding.openField, settings: settings.show, feedback: feedback.show });
+  usePageKeys(snapshot, { settings: settings.toggle, search: finding.openField });
+  return { ...finding, settings, feedback };
+}
+
+/**
  * Whether the feedback card is up. The draft is the card's own and outlives it
  * (`feedback/FeedbackCard.tsx`); this is only open or shut.
  */
@@ -1303,11 +1334,7 @@ function usePageChrome({
 }): { themeName: string; scheme: "light" | "dark"; openBrowser(): void; cards: ReactNode } {
   const snapshot = query.get("snapshot") === "1";
   const { theme, name: themeName, setName: setTheme } = useTheme(query.get("theme") ?? undefined, snapshot);
-  const [browsing, setBrowsing] = useState(false);
-  const settings = useSettingsOpen();
-  const feedback = useFeedbackOpen();
-  useChromeRequests({ search: () => setBrowsing(true), settings: settings.show, feedback: feedback.show });
-  usePageKeys(snapshot, { settings: settings.toggle, search: () => setBrowsing(true) });
+  const { browsing, openBrowser, closeBrowser, settings, feedback } = usePageDoors(snapshot);
   const chooseTheme = useCallback(
     (n: string) => {
       setTheme(n);
@@ -1318,7 +1345,9 @@ function usePageChrome({
   const cards = snapshot ? null : (
     <>
       {browsing ? (
-        <BoardBrowser
+        <Finder
+          key={browsing}
+          opens={browsing}
           boards={list.boards}
           notes={list.notes}
           quizzes={list.quizzes}
@@ -1340,7 +1369,7 @@ function usePageChrome({
             aimAt(part);
             open(kind, target);
           }}
-          onClose={() => setBrowsing(false)}
+          onClose={closeBrowser}
         />
       ) : null}
       {settings.open ? (
@@ -1357,7 +1386,7 @@ function usePageChrome({
       {feedback.open ? <FeedbackCard document={null} onClose={feedback.close} /> : null}
     </>
   );
-  return { themeName, scheme: theme.color.scheme === "dark" ? "dark" : "light", openBrowser: () => setBrowsing(true), cards };
+  return { themeName, scheme: theme.color.scheme === "dark" ? "dark" : "light", openBrowser, cards };
 }
 
 /**
@@ -2396,14 +2425,9 @@ function NoteApp({
     },
     [sidebar, setQuery],
   );
-  const [browsing, setBrowsing] = useState(false);
-  const openBrowser = useCallback(() => setBrowsing(true), []);
-  const closeBrowser = useCallback(() => setBrowsing(false), []);
-  /* Settings and Send feedback, which a note could not reach until the sidebar: the note
-     page has no dock, and the dock's `⋯` was the only door to either. */
-  const settings = useSettingsOpen();
-  const feedback = useFeedbackOpen();
-  useChromeRequests({ search: openBrowser, settings: settings.show, feedback: feedback.show });
+  /* Find and run, Search, Settings and Send feedback, which a note could not reach until the sidebar:
+     the note page has no dock, and the dock's `⋯` was the only door to either. */
+  const { browsing, openBrowser, closeBrowser, settings, feedback } = usePageDoors(snapshot);
 
   /*
    * Export. The note's text comes from the page showing it, which knows what is
@@ -2495,7 +2519,6 @@ function NoteApp({
     [setTheme, query, setQuery],
   );
 
-  usePageKeys(snapshot, { settings: settings.toggle, search: () => setBrowsing(true) });
   const locked = useLocked() && !snapshot;
   /* A row that changes the file is greyed while locked, rather than gone: the menu still
      says what unlocking gives back. */
@@ -2644,7 +2667,9 @@ function NoteApp({
         />
       ) : null}
       {browsing && !snapshot ? (
-        <BoardBrowser
+        <Finder
+          key={browsing}
+          opens={browsing}
           boards={boards}
           notes={notes}
           folders={folders}
@@ -2789,10 +2814,7 @@ function BoardApp({
   /* Whether the board browser is up. Plain state and nothing more: a dialog somebody opened for
      the two seconds it takes to switch boards is not a preference, which is exactly what `SIDEBAR`
      was and why that key went with the column it remembered. */
-  const [browsing, setBrowsing] = useState(false);
-  const openBrowser = useCallback(() => setBrowsing(true), []);
-  const closeBrowser = useCallback(() => setBrowsing(false), []);
-  const toggleBrowser = useCallback(() => setBrowsing((v) => !v), []);
+  const { browsing, openBrowser, openField, closeBrowser, toggleField } = useFinding();
 
   /* The library too. Closed until asked for: a board is read more often than it is built. A tray a
      person asks for takes the caret into its search; one remembered from the last visit, or shown by
@@ -2825,7 +2847,7 @@ function BoardApp({
   /* Sending feedback. Plain state beside Settings, for the same reason. The draft is not a
      preference and not part of a board: the card holds it in memory, past a close or a failed send. */
   const feedback = useFeedbackOpen();
-  useChromeRequests({ search: openBrowser, settings: settings.show, feedback: feedback.show });
+  useChromeRequests({ search: openField, settings: settings.show, feedback: feedback.show });
 
   /* Choosing a theme now is choosing: a `?theme=` in the URL outranks the stored preference, so a
      pick made while one is present would be recorded and then ignored. */
@@ -2872,7 +2894,7 @@ function BoardApp({
     onLibraryOpen: () => showLibrary(true),
     onTrayEscape: () => trayEscape.current?.() ?? false,
     onHelp: toggleHelp,
-    onBoards: toggleBrowser,
+    onBoards: toggleField,
     onSettings: settings.toggle,
     onOpenBoard: openImported,
     onOpenPage: (p) => goSet("page", p),
@@ -2953,6 +2975,8 @@ function BoardApp({
   const [asking, setAsking] = useState(false);
   /* Which AI features this board draws (#296): one that is off leaves no control behind. */
   const ai = useAi();
+  /* The leader's chords are this board's commands in find and run (#676), while it is the tab in front. */
+  useLeaderCommands(ai, editor.run, editor.enabled, snapshot);
   const [askFor, setAskFor] = useState<string | null>(null);
   const [askText, setAskText] = useState("");
   const rewriteCtl = useRef<AbortController | null>(null);
@@ -3768,7 +3792,9 @@ function BoardApp({
         {help && !snapshot ? <Shortcuts onClose={closeHelp} /> : null}
         {editor.chord && !snapshot ? <WhichKey /> : null}
         {browsing && !snapshot ? (
-          <BoardBrowser
+          <Finder
+            key={browsing}
+            opens={browsing}
             boards={boards}
             notes={notes}
             folders={folders}

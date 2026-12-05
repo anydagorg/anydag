@@ -508,8 +508,9 @@ test("a search finds a row, and opens the table on it, marked", async ({ page })
   await open(page, name);
   await page.keyboard.press("Space");
   await page.keyboard.press("o");
-  await page.locator(".dag-browser .dag-panel__input").fill("cartographer");
-  const hit = page.locator(`[data-dag-hit="${name}"]`).first();
+  /* `space O` is find and run (#676): its passages open where the words are, as the card's do. */
+  await page.locator("[data-dag-find-input]").fill("cartographer");
+  const hit = page.locator(`[data-dag-find-hit="${name}"]`).first();
   await expect(hit).toBeVisible({ timeout: 10_000 });
   await hit.click();
   await expect(page).toHaveURL(/tab=people/);
