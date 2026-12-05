@@ -1,6 +1,6 @@
 # The sidebar and choosing a board
 
-> The shell, the file tree and its operations, selection, the search dialog, folders and the page foot.
+> The shell, the file tree and its operations, selection, Search, folders, the page foot and the document tabs.
 
 ## The sidebar
 
@@ -9,8 +9,10 @@ of the window: the lockup beside the toggle — which goes home, one press from 
 Home — then **four kinds, in this
 order**. **Places** — Home, Tasks, Calendar, Quizzes, Graph — are named rows under their own label.
 **Files** are the favourites and the tree, under theirs. **Tools** are find and run (the
-*Search* row, which opens its field: *Find and run* in [`search.md`](search.md), #676), New — one row whose menu makes every kind — and the Assistant, under
-theirs. **Housekeeping** is at the foot: the vault switcher's menu, Trash, Sync, Send feedback and
+*Search* row, which opens its field: *Find and run* in [`search.md`](search.md), #676) and New — one row whose menu makes every kind — under
+theirs. The Assistant has no row (#669, decision 2.4): it is a tool beside the page, opened from the
+window row's *Assistant* into the side panel (*The side panel*, below), and its full page from that
+panel's *Open in Assistant* or find and run. **Housekeeping** is at the foot: the vault switcher's menu, Trash, Sync, Send feedback and
 Settings. Each label is the `dag-voice-label` (#663), and the space above it divides one kind from
 the next: there is no rule between them (decision 5.2). A place can be put away from its own menu
 and brought back from Settings → Appearance; it is `dag:sidebar-places`, a preference of the
@@ -57,7 +59,7 @@ Fifteen things are load-bearing:
   board-to-note switch: the scroll gone, the list fetched again, a flash of nothing. `useBoardList`
   moved up with it, so there is one subscription to the list for the window. `?snapshot=1` renders
   no shell at all — not even the wrapper — so the 45 baselines see the `.dag-app` they always have.
-- **The pages still draw the cards.** Settings and the search are rendered by the
+- **The pages still draw the cards.** Settings, find and run and Search are rendered by the
   page, because the page knows the theme (`useTheme` holds it in state and hears nobody else's write)
   and the board. The sidebar asks with a document event, `dag:chrome` — **not** `dag:settings`, which
   is the settings-changed event, and one name meaning two things is the hazard recorded above. The
@@ -271,9 +273,9 @@ default.
 **A phone's shell is finger-sized.** Under 720px the sheet's acts, its rows, the Settings row and each
 row's `⋯` are 44×44; the `⋯` keeps its 14px glyph inside a 44px box, because a phone has no
 right-click and that button is the only way to rename, move or delete. The page foot's words and
-*Add page* follow the same floor. At every width nothing in the shell, the search, a quiz's answer
-ticks or a table's strip is under 24×24 — `e2e/touch-targets.spec.ts` holds both floors, at
-390×844 and 1440×900.
+*Add page*, and find and run's field and rows and the Search page's, follow the same floor. At
+every width nothing in the shell, the search, a quiz's answer ticks or a table's strip is under
+24×24 — `e2e/touch-targets.spec.ts` holds both floors, at 390×844 and 1440×900.
 
 Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, `data-dag-crumb`,
 `dag-toolbar__crumb*`, `data-dag-sidebar-sheet-home`, the storage keys
@@ -289,7 +291,7 @@ and `data-dag-sidebar-dialog` — and for the drag ghost and the cached list `da
 `data-dag-home-practise-item`, `data-dag-home-template`, `data-dag-home-open-folder`, `data-dag-home-agent`,
 `data-dag-welcome-empty` and `data-dag-welcome-start` — and the reading column's `--chrome-column` were grepped too; the diagram owns none of them. The retired `dag-sidebar__*` of the old board-list column
 survives only in a comment in `chrome.css`. The sidebar's rows are deliberately **not**
-`data-dag-board` or `.dag-board`: the search keeps those, and `boards.spec.ts` counts `.dag-board`.
+`data-dag-board`: the Search page keeps that hook for a file that matched by name.
 
 **A create that fails says why under the tree.** `/create` and `/mkdir` answer the server's own
 sentence now — `boardCall` carries `{ok: true, data}` or `{ok: false, error}` rather than a bare
@@ -358,126 +360,25 @@ inside pages; titles instead of names (`/list` carries names alone); and Recent,
 
 ## Choosing a board
 
-`src/ui/BoardBrowser.tsx` — **the search**, a dialog with the file operations on it. It was a
-permanent column down the left once, and a `<select>` in the toolbar before
-that. What follows is its history as the board list, kept because the reasons still hold; *The
-sidebar* above is where the files are worked on now. Three things it does that the
-dropdown could not:
+**Find and run is the picker** (#676, decision 2.2): the sidebar's *Search* row and `space O` open
+the field (`src/ui/FindRun.tsx`, *Find and run* in [`search.md`](search.md)). It matches files and
+places by their words — every token, in any order, a path included — and lists commands and the
+first passages under their own labels. **Its last row opens Search**, the page in a tab (#677,
+*Search, a page in a tab*), with what was typed; the page stays beside the file and Back returns to
+it. The page header's name opens the same page directly, as the old card did. A file is still opened from the field, and a name that matched nothing is made from
+the page's miss.
 
-- **It filters on every token, in any order.** A board name is words joined by `-` and `/`, so a
-  single substring match makes a reader type the separators from memory. `gym data` finds
-  `gym-data-model`; `ref seq` finds `reference/sequence`.
-- **It draws the folders as a tree.** `boards/local/reference/` is one set — fifteen boards, one
-  per diagram type plus `components`, that are also the e2e fixtures and the skill's examples — and
-  a flat list of paths said `reference/` fifteen times to say so. See *Reading it as a tree*.
-- **Focus roves over real buttons** rather than an `aria-activedescendant` combobox. Enter and
-  space already open a button, so the only thing left to write is which one an arrow key moves to.
-  Enter in the search box opens the first match.
+**The tree is this column's.** The dialog the app had (the retired board browser) drew the folders as
+a second tree and listed every name with nothing typed; it is gone. The sidebar's rows are the tree,
+the field is the name search, and Search is the text. The reasoning that made the column replace the
+`<select>` still holds for the column itself: thirty boards in a dropdown is one visible line, no
+search, and no way to see the `reference/` set as a set.
 
-**Since #674 it also names the places**, above the files: the same `PLACES` the sidebar draws,
-matched by the same words, with a *Places* label. **Since #676 it is the deep end of find and
-run**: the sidebar's *Search* row and `space O` open the field (`src/ui/FindRun.tsx`, *Find and
-run* in [`search.md`](search.md)), whose last row opens this card with what was typed in its box;
-the top bar's name and a file that could not be opened still open this card directly. Search as a
-page is #677.
+**`dag:sidebar` is gone from `PREF_KEYS`.** Whether a dialog was open is not a preference, and a key
+removed from that array simply stops being saved with the preferences; nothing has to migrate.
 
-**The list used to own the file**, and the sidebar's rows do now. `+` made a board, and
-every row carried rename, move, duplicate and delete behind a hover — `/create` had existed since the import work with no way to reach it that
-did not involve dropping a file on the canvas, and there was no route at all for the other three.
-Each one asks its question *in the row* rather than through `prompt()` or `confirm()`: a **browser**
-dialog blocks the page, cannot be styled, and cannot be driven by the Playwright checks that prove
-it works. That argument was never about ours, which is React, themed, and opened by the suite. The
-server keeps names unique by numbering and returns the one it used, so a caller opens what it was
-given rather than what it asked for.
-
-### Why it stopped being a column
-
-The column answered everything the dropdown could not and then charged 232px of canvas for it,
-permanently, on every board — to show a list somebody consults for the two seconds it takes to
-switch. That trade is what ended the column. Six things are load-bearing:
-
-- **The board's own name is what opens it.** Not a `PanelLeft` toggle beside the name, which is
-  what the toolbar had: a reader looking for "which board is this, and what else is there" looks at
-  the name first, so the name is the control. `space O` is the chord, and the leader rule bends by
-  exactly one word to admit it — everything under the leader names a thing to *make*, and this
-  names somewhere to go, which it has to because the list is no longer a thing you can see.
-- **It opens showing where you already are.** `scrollIntoView({ block: "nearest" })` on the
-  `aria-current` row, once, on open. A column could leave this to chance because it was up the
-  whole time and stayed where somebody left it; fifty-four boards is six screens, and a card that
-  opens at the top makes a person scroll to find out where they are before deciding where to go.
-  The empty dependency list is deliberate: re-running it on every `board` change would yank the
-  list back under the pointer when a rename or a duplicate lands.
-- **Opening a board closes it, and so does making one.** Both are answers to "which board". A
-  duplicate is not — it is a file operation, and the next thing anybody does to a copy is rename
-  it, which is a row in this card.
-- **One Escape, innermost first**: a half-finished rename, then the filter, then the card. Handled
-  on the card and stopped, for the reason the settings card states — `typing()` counts a focused
-  INPUT, BUTTON or SELECT as somebody typing, which is everything in here, so the window's chain
-  cannot see the key.
-- **`dag:sidebar` is gone from `PREF_KEYS`.** Whether a dialog was open is not a preference, and a
-  key removed from that array simply stops being saved with the preferences; nothing has to migrate.
-- **`dag-panel__*` is not `dag-browser__*`.** The search row, the scrolling list, the group
-  heading, the empty line and the footer count are shared with the component library, which is a
-  tray over the dock. They were `dag-sidebar__*` while the board list was the sidebar; one of
-  the two surfaces is now a modal and the other never was a sidebar, so the name says what they
-  are — the parts of a filterable list panel. `dag-browser` is the dialog alone.
-
-**`?snapshot=1` shows neither this nor the toolbar**, which is what keeps the 45 visual baselines
-independent of the chrome — and is why moving the list changed no baseline at all.
-
-### Reading it as a tree
-
-The card's first rendering was a **flat list of sections sorted by full
-path**, each headed by that path in 11px uppercase letterspaced `muted`, with every board at the
-same indent whatever folder it was in. So the one line carrying the structure was simultaneously
-the hardest thing in the card to read and the only thing saying there *was* any structure — and
-with three levels on disk it printed `WORK/PLANNING/DESIGN` above boards indented exactly
-as far as a board at the top level. Sorting by path put the descendants next to their ancestor and
-left it at that.
-
-`tree()`, `prune()`, `flatten()` and `cardLines()` in `src/ui/tree.ts` are the answer, and six things
-about it are load-bearing:
-
-- **A folder heading says its leaf and nothing else**, in the same mono at the same size as the
-  board names it governs, in `ink` at 600 with the folder mark beside it. The contrast against a
-  row is weight and colour rather than a different alphabet, and the indent says what the path
-  used to. The whole path is the `title`, for the one case where the leaf is ambiguous.
-- **One rule per level, at the horizontal centre of the mark above it.** 15px is the row's 8px of
-  padding plus half a 14px icon, and a level is 25px, which puts the rule *between* the mark's
-  column and the rows. Four levels of nesting are four lines a reader can walk back up.
-- **Only the lines in view are drawn** (#267). With nothing typed the card lists every name in the
-  vault: 50,000 names were 400,000 elements and 3.8 s before the first row showed. The tree is
-  `cardLines()`, flat, each line with its depth, placed by its offset the way the sidebar's rows
-  are (`virtual.ts`). The heights are measured off the lines that are drawn, so a phone's taller
-  rows need no second number. A line's indent and its rules are drawn on the line itself
-  (`.dag-browser__line`), because there are no nested folders left to draw them. The arrows walk
-  the files in the model rather than the DOM, scrolling a line into view before focusing it, and
-  the focused line stays drawn wherever the list is scrolled.
-- **`.dag-panel__folder` stopped being shared.** The component library still wants micro-caps —
-  `Generate`, `Shapes`, `Charts` are half a dozen prose headings, which is the treatment's job —
-  and a tree is what it is bad at. `.dag-browser__folder`, `.dag-browser__rows` and
-  `.dag-browser__line` are the browser's; the search row, the list, the empty line and the
-  count stay `dag-panel__*`, because those really are the same thing in both.
-- **Folders before boards at every level, numerically.** Every file browser's order, and it is
-  what puts the structure on screen rather than under twenty loose boards. `localeCompare(…,
-  { numeric: true })` is why `round-2` precedes `round-10` instead of following `round-15` — the
-  names here are as often numbered as worded, and a plain string sort scatters exactly the sets
-  somebody made a folder for.
-- **"Empty" is read off the unfiltered tree, and means no boards *and* no subfolders.** Both
-  halves were wrong before: it tested a filtered list, so any folder looked empty the moment a
-  search excluded what was in it, and it counted only boards — so `planning`, which holds
-  `svg/` and nothing else, drew "empty" and offered a Delete that `/rmdir` refuses, being never
-  recursive. A button the server would refuse is a lie, which is the rule that button was added
-  under.
-
-**Folders-first buried the loose root boards, and that is how the scroll defect surfaced.** The
-reveal was `block: "nearest"`, which scrolls the least it can and so leaves the current board
-flush against the edge it came in from: the row is on screen and the rows *around* it are not, so
-a copy made from its own row lands below the fold, where nothing can hover it. `"center"` costs
-nothing when the target is already in the first screenful, because `scrollIntoView` will not
-scroll past the top. `e2e/hover.ts` gained the other half — `boundingBox()` answers for a row
-scrolled out of an `overflow: auto` list, with a real viewport coordinate outside it, so
-`mouse.move` lands on whatever is drawn there and the hover silently does nothing.
+**`?snapshot=1` shows neither this nor the toolbar**, which is what keeps the visual baselines
+independent of the chrome.
 
 ### Home
 
@@ -660,9 +561,9 @@ or three rows above it depending on the page, and one more from the second tab.
   panel on the one item selected (refused, with the reason as its tooltip, when nothing or several
   are); on a task, its properties beside the text (it wears `data-dag-taskpanel-toggle`, the bar
   button it replaced); elsewhere it is drawn refused. A page says what its panel is with
-  `useDetailsPanel` while it is the tab in front; a note kept mounted behind it says nothing. One side
-  panel holding Details or the Assistant is #669. *Assistant* is the sparkle that was in the top bar,
-  not drawn while the Assistant is off.
+  `useDetailsPanel` while it is the tab in front; a note kept mounted behind it says nothing. It draws
+  into the side panel (below). *Assistant* is the sparkle that was in the top bar, not drawn while the
+  Assistant is off.
 - **The page header** is `Toolbar` (`src/ui/Toolbar.tsx`; the class stays `dag-toolbar`, which
   `pages.spec.ts` measures): where you are, the page's views (`views`), the page's own controls
   (`children`), Display, the main action (`action`, with its verb) and More. Every page draws it, and
@@ -688,6 +589,42 @@ or three rows above it depending on the page, and one more from the second tab.
   it remembers and draws whole once before paint. It says how far it folded as `data-dag-fold`.
   Under 720px every step is taken, the views take a row of their own, and Export folds into the `⋯`.
 
+### The side panel
+
+**One column at the right of the window, one tenant at a time** (#669, decisions 3.1 and 2.4):
+Details or the Assistant. Before, a board's editor panel, a task's properties and the Assistant were
+each a column of their own, added side by side: with all of them open a 1440px window left the page
+116px. Now `Shell` lays the window out as the sidebar, then `.dag-docs` — the window row over
+`.dag-docs__under`, which is the pages (`.dag-docs__pages`, every tab's frame) beside the side panel
+(`src/ui/SidePanel.tsx`). The window row spans both, so the two buttons sit over the panel they open.
+
+- **Where each right-hand panel went.** The board's editor panel (`Inspector`) is the board's
+  Details, drawn in the side panel; a task's properties (`TaskPanel`) are a task's Details, drawn there
+  too (folded into the line above the text when there is no room, as before); the Assistant's panel is
+  the other tenant. The library was already a tray over the canvas (`dag-library`), and the Graph's
+  panel a card over its stage: neither is docked, so neither is a tenant.
+- **Details is the page's state, drawn by the window.** A page says what Details is with
+  `useDetailsPanel` and draws it with `DetailsSlot` (`src/ui/details.ts`), a portal into the panel's
+  Details half, so the inspector keeps its React tree, its editor and its draft. The half is always
+  mounted, so a page that opens Details paints into it in the same frame; a snapshot renders no
+  window and draws no Details. Only the page in front draws: a note kept mounted behind it is silent.
+- **The rule is one pure function** (`src/ui/sidePanelRule.ts`, `test/side-panel.test.ts`), applied by
+  `Shell` in a layout effect, before the frame is painted: when a change puts both tenants in, the one
+  that just asked keeps the column. The Assistant opening (its button, `space A`, find and run) calls
+  the page's Details `close` (the board's editor closes, flushing its draft); Details opening on the
+  page already in front (its button, a double-click, a problem's *Show*) closes the Assistant; a page
+  that *arrives* with its Details open — a tab brought forward — leaves the Assistant where it was. A
+  task's properties have no `close`: while the Assistant holds the panel they step into the line above
+  the text, without touching the folded-or-open preference, and come back when it closes.
+- **One width** (`dag:side-panel-w`, `src/ui/sidePanelWidth.ts`): 360px by default, dragged at the
+  frame's left edge or moved by the arrow keys on it, for both tenants. It replaced the inspector's
+  and the Assistant's own widths (`dag:inspector-w`, `dag:assistant-w`, read by nothing now).
+- **A task's room** for its properties beside the text is measured on `.dag-docs__under` (the page and
+  the panel together), never on the page alone, which narrows when the panel opens and would fold the
+  panel it had just made room for.
+- **Under 720px** the panel is a sheet over the window, as the Assistant's was. How it gives way
+  between 720px and a laptop is its own issue.
+
 Names claimed, grepped first: `dag-windowrow*`, `data-dag-windowrow*`, `data-dag-details-toggle`,
 `data-dag-doctabs-fold*`, `data-dag-doctabs-alone`, `data-dag-pageheader`, `data-dag-fold`,
 `data-dag-part`, `data-dag-action-verb`, `dag-toolbar__views`, `dag-toolbar__others`, `dag-toolbar__own`,
@@ -699,8 +636,8 @@ the diagram owns none of them.
 
 `src/ui/tabs/`, across the top of the page: the window's documents, as a browser's tabs are (#264).
 Every kind of document has one — board, note, quiz, table, attachment — and so do Tasks, the
-Calendar, the Graph, Quizzes, the Trash, the Assistant and Home, which is what a new tab shows. **The search is
-not a tab**: it stays the dialog it was, over whichever tab is in front. Which page a tab is, its
+Calendar, the Graph, Quizzes, the Trash, the Assistant, Search (#677) and Home, which is what a new
+tab shows. Which page a tab is, its
 label and its mark are each a `switch` ending in `assertNever` (`kindOf`, `tabLabel`, `identity` in
 `model.ts`).
 

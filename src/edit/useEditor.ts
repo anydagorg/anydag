@@ -726,7 +726,7 @@ interface Options {
   onTrayEscape?(): boolean;
   /** The `?` key: show or hide the shortcut sheet. */
   onHelp?(): void;
-  /** `space O`: the board browser — which board is open is `App`'s, not the editor's. */
+  /** `space O`: find and run — which board is open is `App`'s, not the editor's. */
   onBoards?(): void;
   /* Settings — the app's own behaviour, opened with ctrl+, and closed by the same Escape chain. */
   onSettings?(): void;
@@ -4296,13 +4296,13 @@ export function useEditor({
          itself rather than on a control — so without this an arrow or a Delete pressed there moved
          or deleted what is selected on the board behind it. Its Escape and `ctrl+,` are its own.
          Every dialog in the app's frame (`ui/Dialog.tsx`) and every toast (`ui/Toast.tsx`) is the
-         same rule: a key aimed at one of their controls must not reach the board. The Assistant
+         same rule: a key aimed at one of their controls must not reach the board. The side
          panel's grip is here for its arrows: it is focusable and a separator, so it is not
          `typing()`, and Left/Right must move the panel's edge rather than a selected item. */
       if (
         e.target instanceof Element &&
         e.target.closest(
-          "[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-telemetry-ask],[data-dag-feedback],[data-dag-assistant-grip]",
+          "[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-telemetry-ask],[data-dag-feedback],[data-dag-sidepanel-grip]",
         )
       )
         return;

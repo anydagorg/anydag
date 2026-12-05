@@ -4,7 +4,7 @@
  * No React, so the two rules are a unit test (`test/search-ask.test.ts`) rather than a browser;
  * `useSearch` is the hook that drives it.
  */
-import type { Found } from "./wire";
+import type { Found, FoundDoc } from "./wire";
 
 /** How long typing must pause before a query is sent. */
 export const DEBOUNCE = 120;
@@ -23,9 +23,9 @@ export interface Asker {
  * `answered` is called with the hits of the **latest** query only: a request a newer `ask` or a
  * `stop` has replaced is aborted, and an answer that still arrives is dropped, so a slow answer to
  * `pay` can never land over the one to `payments`. A refused or failed request calls nothing — the
- * next key, or the next change, is the next attempt.
+ * next key, or the next change, is the next attempt. `docs` is a tag-only answer's documents.
  */
-export function asker(answered: (query: string, hits: Found[], tag?: string) => void, wait = DEBOUNCE): Asker {
+export function asker(answered: (query: string, hits: Found[], tag?: string, docs?: FoundDoc[]) => void, wait = DEBOUNCE): Asker {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let ctl: AbortController | null = null;
 
@@ -42,8 +42,8 @@ export function asker(answered: (query: string, hits: Found[], tag?: string) => 
       const by = tag ? `&tag=${encodeURIComponent(tag)}` : "";
       const r = await fetch(`/__board/search?q=${encodeURIComponent(query)}${by}`, { signal: mine.signal });
       if (!r.ok) return;
-      const { hits } = (await r.json()) as { hits: Found[] };
-      if (!mine.signal.aborted) answered(query, hits, tag);
+      const body = (await r.json()) as { hits?: Found[]; docs?: FoundDoc[] };
+      if (!mine.signal.aborted) answered(query, body.hits ?? [], tag, body.docs ?? []);
     } catch {
       /* Aborted, or the server is not there. */
     }

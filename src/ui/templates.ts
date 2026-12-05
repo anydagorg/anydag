@@ -7,7 +7,7 @@ import { boardCall, type Made } from "@/board/useBoard";
  * and the picker's own open state.
  *
  * The picker is asked for from five places that share no parent — the sidebar's New menu and its row
- * menu, the search card, the leader chord on a board and the one on every other page — so, like the
+ * menu, the Search page, the leader chord on a board and the one on every other page — so, like the
  * Assistant's panel (`assistant/panelState.ts`), its open state is a small store and `Shell` draws the
  * dialog. It is **not remembered across a reload**: a dialog that opens by itself on a cold load is
  * something nobody asked for, and a remembered key would be a preference the closed set refuses.
@@ -64,7 +64,7 @@ interface Asked {
   open: boolean;
   /** The folder the note will be made in; `null` is the open file's own — what a chord, which knows no folder, asks for. */
   folder: string | null;
-  /** Words already typed, which become the title — the search card's miss. */
+  /** Words already typed, which become the title — the Search page's miss. */
   title: string;
 }
 

@@ -273,7 +273,7 @@ preference is the browser's and the app's home's, never a file in the folder.
 **One row draws every list of a page's things** (#664, decisions 4.0 and 5.0 of the design refresh):
 `ListRow` in `src/ui/ListRow.tsx`, drawn by `dag-listrow` in `src/styles/chrome/04-file-lists.css`.
 A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`) and a row on Home (`dag-home__row`)
-are one today; a search result moves onto it in its own issue. It has four slots, left to right: a **mark**
+are one today, and **a search result is one since #677** (`dag-search__row`). It has four slots, left to right: a **mark**
 (`dag-listrow__mark`: a status, a kind), the **name** (`dag-listrow__name`, which grows and
 ellipsises), quiet **facts** (`dag-listrow__facts`, the fact voice), and at the **end** a date or a
 state (`dag-listrow__end`). A list's own stylesheet lays its slots out (its padding, its columns) and
@@ -430,7 +430,7 @@ window's traffic lights are centred on it.
 - **The window row** (`dag-windowrow`, `src/ui/tabs/WindowRow.tsx`) holds only the window's things,
   in this order: Back and Forward, the tabs (`dag-doctabs`, drawn from one tab), then at its end the
   two side-panel buttons, *Details* (`data-dag-details-toggle`) and *Assistant*
-  (`data-dag-assistant-toggle`), which never move. Each is a quiet `sm` `Button` with its words;
+  (`data-dag-assistant-toggle`), which never move and open the side panel (below). Each is a quiet `sm` `Button` with its words;
   pressed is a fill and `ink` (`aria-pressed`), never a hue. On macOS it is the title bar: the window
   drags by it and every control in it is cut out of the drag region.
 - **The page header** (`dag-toolbar`, `data-dag-pageheader`, `src/ui/Toolbar.tsx`) holds only the
@@ -475,6 +475,31 @@ keep living in its own state and are still drawn in the one row.
 
 `npm run check:design` holds the names: no control in `src/` is worded *Show*, *Colour by* or
 *Colour and filter*, and every page above passes its header a `PageHeader`.
+
+## The side panel
+
+**One side panel, one tenant at a time** (#669, decisions 3.1 and 2.4): `dag-sidepanel`
+(`data-dag-sidepanel`, `src/ui/SidePanel.tsx`) is the window's one column at the right, under the
+window row and beside the page, holding **Details or the Assistant**, never both. **Never more than
+one panel is docked on the right**: a new right-hand column is a tenant of this one, not a sibling of
+it, and anything else that floats over a page (the library, a card) is not docked.
+
+- **Each tenant is opened by its button at the end of the window row**, which never moves. Pressing
+  the open one's button closes the panel; pressing the other swaps the tenant. Any other way in — a
+  double-click on an item, `space A` — swaps the same way; the rule is one function,
+  `src/ui/sidePanelRule.ts`.
+- **One width for both, 360px** by default (`--sidepanel-w`, `src/ui/sidePanelWidth.ts`, 320 to
+  720 and never more than half the window): switching tenants never moves the page, and at 1440px
+  with the sidebar at 272 the page keeps 808. The frame owns the width, the left edge that drags it
+  (`data-dag-sidepanel-grip`, a focusable separator) and the `outline` border; a tenant only fills
+  it, on `paper`.
+- **Details is the page's, drawn by the window**: a page draws its Details into the panel through
+  `DetailsSlot` (`src/ui/details.ts`), a portal, and says whether it is open with `useDetailsPanel`.
+- **The Assistant's conversation lives above the panel** (`src/assistant/panelState.ts`), so closing
+  it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
+  is the panel's *Open in Assistant*.
+- **Under 720px** the panel is a sheet over the whole window, closed from its own head, until the
+  narrow window's own issue says how it gives way.
 
 ## A document's pages, at the foot
 
@@ -583,8 +608,8 @@ board's dock. It draws at most three toasts; a fourth waits under them.
 
 ### Dialog
 
-`Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, find and run, Search
-and the logs question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
+`Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, find and run and the logs
+question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
 scrim, painted in `--dag-color-scrim`. **A surface that dims the page reads that role**, never
 `color.shadow` or a mix of `ink`. Tab and Shift+Tab stay inside it. Escape and a press on the scrim
 close it, unless the caller is busy. Every key aimed at it stops at its edge. **Everything behind it is `inert`**, except the
@@ -620,6 +645,27 @@ Three surfaces predate the frame. The flashcards dialog has its own scrim, paint
 
 `npm run check:design` holds the order of the three labels, the last row after them, and that the
 field draws its rows with `ListRow` and no other row class.
+
+### Search, a page
+
+**Search is a page in a tab** (#677, decisions 2.2 and 4.0): `SearchPage` in
+`src/ui/SearchPage.tsx`, opened by find and run's last row with the words carried over
+(`?search=`). It is not a dialog: no scrim, no ceiling, and it stays in its tab beside a file.
+
+- **Its header is the page header's** (`Toolbar`): where you are (*Search*), then the query in a
+  field, then the switch by kind. The switch hides rows of one kind and **never re-ranks** them;
+  the server matches and ranks (`GET /__board/search`), and the page draws its order.
+- **Its results are one list, grouped by the file**: the file is a group heading with its name in
+  the label voice (`dag-voice-label`), and each passage is a `ListRow` (`dag-search__row`) whose
+  name is the button, so the one ring is the row's. A file that matched by name and in its text is
+  its passage group, listed once; a file that matched by name only is under *Names* at the end.
+- **A result opens its file at the passage** — the item on a board, the block in a note — as a
+  search result always did. The tab says the query (*Search: export*); typing replaces the entry,
+  and opening a result makes one, so Back returns to the page with its query.
+
+`npm run check:design` holds that the page's results are `ListRow`s, that a file's group heading is
+in the label voice, that the page is not a `Dialog`, and that the tab model names the search place
+and says its query.
 
 ### Popover and menu
 
