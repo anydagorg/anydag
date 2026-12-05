@@ -27,6 +27,7 @@ export type SettingsTab =
   | "calendar"
   | "quizzes"
   | "providers"
+  | "calendars"
   | "vault-general"
   | "vault-files"
   | "tags"

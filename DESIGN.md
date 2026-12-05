@@ -78,6 +78,10 @@ Rules that follow from these roles:
   placeholders are `slate`; Settings paints its placeholders and units in `slate` too (`[data-dag-settings] .dag-textfield`), and
   `e2e/settings-contrast.spec.ts` measures every text node in every Settings tab in every theme
   against 4.5:1.
+- **Where a thing comes from is a shape, not a hue** (#738, decision C6.1). An event from another
+  calendar is `paper` with a dashed `outline` border and `slate` words, in every layout of the
+  calendar (`.dag-calendar__item[data-outside]`): it is told from the vault's own events by its edge,
+  and no calendar is given a colour of its own.
 - **A fill in the accent or danger colour carries `card` text.** `dag-button--primary` moved from
   `paper` to `card` with #204, like `dag-purge__go` and the other filled controls.
 - **In the two Neutrals the accent is ink, the ten hues are greys, and status is the only hue**
