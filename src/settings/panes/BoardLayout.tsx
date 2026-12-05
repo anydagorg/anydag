@@ -18,6 +18,53 @@ const PREVIEW_BOXES = [0, 1, 2, 3, 4, 5, 6, 7];
 
 type Row = "width" | "gap";
 
+/** One of the two numbers: the label, the box, and the refusal that sits under it. */
+function FlowField({
+  label,
+  hint,
+  save,
+  data,
+  value,
+  range,
+  problem,
+  onChange,
+  onCommit,
+}: {
+  label: string;
+  hint: string;
+  save: string;
+  data: Record<`data-${string}`, string>;
+  value: string;
+  range: { min: number; max: number };
+  problem?: string;
+  onChange(value: string): void;
+  onCommit(): void;
+}) {
+  return (
+    <Field label={label} hint={hint} save={save} settle={SETTLE}>
+      <TextField
+        {...data}
+        type="number"
+        inputMode="numeric"
+        min={range.min}
+        max={range.max}
+        step={10}
+        suffix="px"
+        value={value}
+        problem={problem}
+        onChange={(e) => onChange(e.target.value)}
+        onBlur={onCommit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            onCommit();
+          }
+        }}
+      />
+    </Field>
+  );
+}
+
 /**
  * The open board's own layout: how wide the auto-flow wraps, and how far apart it leaves what it
  * places. Both numbers live in the board's frontmatter and are written through `Editor.setMeta` —
@@ -148,64 +195,36 @@ export function BoardLayoutPane({
         </p>
       }
     >
-      <Field label="Row width" hint="Items you haven't placed wrap past this" save={WIDTH_KEY} settle={SETTLE}>
-        <TextField
-          data-dag-board-flow-width=""
-          type="number"
-          inputMode="numeric"
-          min={FLOW_RANGE.width.min}
-          max={FLOW_RANGE.width.max}
-          step={10}
-          suffix="px"
-          value={width}
-          onChange={(e) => {
-            drafts.current.width = e.target.value;
-            setWidth(e.target.value);
-            schedule();
-          }}
-          onBlur={() => commit()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commit();
-            }
-          }}
-        />
-      </Field>
-      {bad?.row === "width" ? (
-        <p className="dag-settings__problem" role="alert" data-dag-board-flow-bad="">
-          {bad.text}
-        </p>
-      ) : null}
-      <Field label="Spacing" hint="Between items. Tidy up keeps it" save={GAP_KEY} settle={SETTLE}>
-        <TextField
-          data-dag-board-flow-gap=""
-          type="number"
-          inputMode="numeric"
-          min={FLOW_RANGE.gap.min}
-          max={FLOW_RANGE.gap.max}
-          step={10}
-          suffix="px"
-          value={gap}
-          onChange={(e) => {
-            drafts.current.gap = e.target.value;
-            setGap(e.target.value);
-            schedule();
-          }}
-          onBlur={() => commit()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commit();
-            }
-          }}
-        />
-      </Field>
-      {bad?.row === "gap" ? (
-        <p className="dag-settings__problem" role="alert" data-dag-board-flow-bad="">
-          {bad.text}
-        </p>
-      ) : null}
+      <FlowField
+        label="Row width"
+        hint="Items you haven't placed wrap past this"
+        save={WIDTH_KEY}
+        data={{ "data-dag-board-flow-width": "" }}
+        value={width}
+        range={FLOW_RANGE.width}
+        problem={bad?.row === "width" ? bad.text : undefined}
+        onChange={(v) => {
+          drafts.current.width = v;
+          setWidth(v);
+          schedule();
+        }}
+        onCommit={commit}
+      />
+      <FlowField
+        label="Spacing"
+        hint="Between items. Tidy up keeps it"
+        save={GAP_KEY}
+        data={{ "data-dag-board-flow-gap": "" }}
+        value={gap}
+        range={FLOW_RANGE.gap}
+        problem={bad?.row === "gap" ? bad.text : undefined}
+        onChange={(v) => {
+          drafts.current.gap = v;
+          setGap(v);
+          schedule();
+        }}
+        onCommit={commit}
+      />
       <div className="dag-settings__preview" data-dag-board-flow-preview="" aria-hidden="true">
         <div className="dag-settings__previewRow" style={preview}>
           {PREVIEW_BOXES.map((i) => (
