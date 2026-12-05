@@ -171,7 +171,7 @@ test("the header names the chat, renames it, and the window's Details is what it
   await page.goto("/?chat=new");
   const details = page.locator("[data-dag-windowrow] [data-dag-details-toggle]");
   /* Nothing to list before the first message. */
-  await expect(details).toHaveAttribute("aria-disabled", "true");
+  await expect(details).toBeDisabled();
   await say(page, "name me");
   await chatId(page);
   await expect(page.locator("[data-dag-chat-turn]")).toHaveAttribute("data-dag-chat-status", "done");

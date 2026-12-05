@@ -44,6 +44,8 @@
 }
 .dag-file__save:hover,
 .dag-file__download:hover { background: var(--dag-color-paper100); }
+.dag-file__save:focus-visible,
+.dag-file__download:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dag-file__body { padding-bottom: 96px; }
 .dag-file__figure { margin: 0; text-align: center; }
 .dag-file__image {
