@@ -46,10 +46,11 @@ export interface SyncWork {
   watching: boolean;
 }
 
-/** What survives the page: never a secret. `vault` is the one the link ends in. */
+/** What survives the page: never a secret. `vault` is the one the link ends in, `from` the one it started in. */
 interface Kept {
   mode: LinkMode;
   vault: string;
+  from: string;
 }
 
 /** Where a link is written down for the next page load: this tab's alone, never a preference. */
@@ -119,7 +120,7 @@ const free = (): boolean => current === null || (current.phase !== "running" && 
 export function startLink(request: SyncLinkRequest): void {
   if (!free()) return;
   const join = request.mode === "upload" ? null : request;
-  keep({ mode: request.mode, vault: join ? join.remote : currentVault() });
+  keep({ mode: request.mode, vault: join ? join.remote : currentVault(), from: currentVault() });
   set({
     ...fresh(request.mode),
     key: join?.recovery !== undefined ? "Recovery code" : "Passphrase",
@@ -203,13 +204,14 @@ export function restoreWork(): void {
 }
 
 /**
- * The vault this tab is in is gone. When it is a download or a merge that took its id, the page goes
- * to the vault under its new one, once the server serves it; otherwise home, as before.
+ * The vault this tab is in is gone. When a download or a merge started in it took its id, the page
+ * goes to the vault under its new one, once the server serves it; otherwise home, as before. A record
+ * another vault's link left behind is not followed.
  */
 export async function leaveGoneVault(): Promise<void> {
   if (leaving) return;
   const kept = read();
-  if (!kept || kept.mode === "upload" || kept.vault === currentVault()) {
+  if (!kept || kept.mode === "upload" || kept.from !== currentVault() || kept.vault === currentVault()) {
     switchVault("");
     return;
   }
@@ -239,18 +241,28 @@ export function recoverySaved(): void {
   set(null);
 }
 
+/** A failure that has been shown and owes no code is over once nothing shows it. */
+function forgetShownFailure(): void {
+  if (panes === 0 && current?.phase === "failed" && !current.unsaid && current.recovery === null) set(null);
+}
+
+/** A pane that shows the link is drawn; the function it returns says it went. */
+export function paneOpened(): () => void {
+  panes += 1;
+  return () => {
+    panes -= 1;
+    /* Later: a pane drawn again at once (React's development double mount) has not gone. */
+    queueMicrotask(forgetShownFailure);
+  };
+}
+
 /**
  * Held by the Sync pane while it is drawn: a link that ends in front of somebody needs no toast, and
  * opening the pane is seeing how one ended.
  */
 export function useWatchingWork(): void {
   const work = useSyncWork();
-  useEffect(() => {
-    panes += 1;
-    return () => {
-      panes -= 1;
-    };
-  }, []);
+  useEffect(() => paneOpened(), []);
   useEffect(() => {
     if (work?.unsaid) seenWork();
   }, [work]);

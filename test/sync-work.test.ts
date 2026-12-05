@@ -4,6 +4,7 @@ import type { SyncLinked, SyncStatus } from "@/sync/types";
 import {
   forgetWork,
   neverBegan,
+  paneOpened,
   recoverySaved,
   restoreWork,
   seenWork,
@@ -89,7 +90,7 @@ describe("a link that outlives Settings", () => {
   it("runs one at a time, and writes down its kind and vault but never a secret", () => {
     startLink({ mode: "upload", passphrase: "correct horse" });
     expect(workNow()).toMatchObject({ mode: "upload", phase: "running", key: "Passphrase" });
-    expect(kept()).toBe(JSON.stringify({ mode: "upload", vault: "v" }));
+    expect(kept()).toBe(JSON.stringify({ mode: "upload", vault: "v", from: "v" }));
     startLink({ mode: "merge", remote: "r", recovery: "AB12" });
     expect(sent).toEqual([{ mode: "upload", passphrase: "correct horse" }]);
   });
@@ -97,7 +98,7 @@ describe("a link that outlives Settings", () => {
   it("writes a download down under the remote's id, which the vault is about to take", () => {
     startLink({ mode: "download", remote: "r", recovery: "AB12-CD34" });
     expect(workNow()).toMatchObject({ key: "Recovery code", remote: "r" });
-    expect(kept()).toBe(JSON.stringify({ mode: "download", vault: "r" }));
+    expect(kept()).toBe(JSON.stringify({ mode: "download", vault: "r", from: "v" }));
   });
 
   it("holds an upload's recovery code until it is typed back, and says the end when no pane saw it", async () => {
@@ -122,6 +123,21 @@ describe("a link that outlives Settings", () => {
     expect(kept()).toBeNull();
     startLink({ mode: "download", remote: "v", passphrase: "right" });
     expect(workNow()?.phase).toBe("running");
+  });
+
+  it("forgets a failure once the pane that showed it has gone, and not before", async () => {
+    const close = paneOpened();
+    startLink({ mode: "download", remote: "v", passphrase: "wrong" });
+    answer({ status: 400, body: { error: "That passphrase does not open it.", code: "key" } });
+    expect(await ended()).toMatchObject({ phase: "failed", unsaid: false });
+    /* Gone and back at once is the same pane: nothing is forgotten. */
+    close();
+    const again = paneOpened();
+    await Promise.resolve();
+    expect(workNow()?.phase).toBe("failed");
+    again();
+    await Promise.resolve();
+    expect(workNow()).toBeNull();
   });
 
   it("calls a first run that stopped short a failure of a link that was made", async () => {

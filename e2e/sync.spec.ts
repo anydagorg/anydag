@@ -78,11 +78,12 @@ interface Door {
 async function doorTo(upstream: string): Promise<Door> {
   let gate: { method: string; pass: number; dropping: boolean; waiting: [() => void, () => void][]; arrived(): void } | null =
     null;
+  /* The address is the upstream's alone: what a request asked for is only ever its path. */
+  const to = new URL(upstream);
   const proxy = http.createServer((req, res) => {
     const through = () => {
       const up = http.request(
-        `${upstream}${req.url}`,
-        { method: req.method, headers: { ...req.headers, host: new URL(upstream).host } },
+        { host: to.hostname, port: to.port, path: req.url, method: req.method, headers: { ...req.headers, host: to.host } },
         (got) => {
           res.writeHead(got.statusCode ?? 502, got.headers);
           got.pipe(res);

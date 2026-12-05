@@ -185,14 +185,16 @@ Pairing, *Sync now*, revoking and unlinking are a moment of work and stay in the
   is drawn; a link that ends with no pane watching raises `SyncWorkNotice`'s toast
   (`data-dag-sync-ended`), `danger` for a failure, with *Show the code* or *Open Sync*. A first run
   that stopped short (offline, paused, an error) is reported as that (`firstRun` in `status.ts`),
-  though the loop goes on trying.
+  though the loop goes on trying. A failure the pane has shown is forgotten when the pane goes, so
+  the next opening is a clean form.
 - **The recovery code is held in memory alone** until it has been typed back in the pane. Until then
   the sidebar's row says *Save the recovery code*, and no other link starts. A reload loses it, and
   the next page says so once (the passphrase still opens the vault).
 - **A download or a merge takes the page with it.** It gives the vault the remote's id
   (`Session.rekeyVault`), whose close says `dag:vault-gone` while the files are still on their way.
-  `leaveGoneVault` reads what `work.ts` keeps in `sessionStorage` (`dag:sync-work`: the kind and the
-  vault it ends in, **never a secret**), waits for the server to open the vault under its new id, and
+  `leaveGoneVault` reads what `work.ts` keeps in `sessionStorage` (`dag:sync-work`: the kind, the
+  vault it started in and the one it ends in, **never a secret**), and, when the vault gone is the
+  one it started in, waits for the server to open the vault under its new id, and
   goes there rather than home; the new page watches the vault's status to the end and reports it. An
   upload the server answers with another id (the id was taken) is not carried this way: the page
   goes home, and says the recovery code was not shown.
