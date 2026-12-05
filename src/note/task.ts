@@ -19,6 +19,7 @@ import { underMark } from "./bom";
 import { frontBlock, type FrontRead, readFront } from "./front";
 import { kindOfFront } from "./kind";
 import { logStart } from "./log";
+import { relationsOf, type TaskRelations } from "./relations";
 import { scalarOf } from "./scalar";
 
 /**
@@ -65,7 +66,7 @@ export const PRIORITY_LABEL: Readonly<Record<Priority, string>> = {
  * there is none; so is `start`, the day it begins — a task with both spans the days between on the
  * calendar. `who` is the agent it is handed to; absent, the task is the person's.
  */
-export interface Task extends TaskFacts {
+export interface Task extends TaskFacts, TaskRelations {
   state: TaskState;
   number?: number;
   due?: string;
@@ -219,6 +220,8 @@ export function taskOfFront(front: FrontRead): Task | undefined {
     ...(due ? { due } : {}),
     ...(start ? { start } : {}),
     ...(who ? { who } : {}),
+    /* Its `parent:` and `blocked-by:` (#718), read in `relations.ts`. */
+    ...relationsOf(front.data),
   };
 }
 

@@ -2,7 +2,7 @@
 
 Generated from `docs/parity.json` by `npm run parity` — edit that file, never this one.
 
-**154 features, 0 gaps, 93 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
+**158 features, 0 gaps, 97 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
 through each of the three ways in: a route the page calls, an `anydag` command, an MCP tool. A name is
 done; ↳ is covered by something more general in that interface; ✗ is refused on purpose; · is outside the
 admin CLI — `anydag` administers vaults, files as whole documents, the trash, sync, logs, pictures and
@@ -84,11 +84,13 @@ above must say so. The one switch today is `cloud`, and no release build says it
 
 | Feature | REST | CLI | MCP |
 |---|---|---|---|
-| Every task, with its number, state, priority, due date, who, project and tags; one number, project, state or tag | `GET /__board/list` | · | `task_list` |
-| Make a task, with the vault's next number, in the vault's tasks folder or a project's | `POST /__board/create` | · | `task_create` |
-| Change a task's state (one of seven), priority, due date, start date or who, or make a note a task and back | `POST /__board/task` | · | `task_set` |
+| Every task, with its number, state, priority, due date, who, project, milestone, tags, parent, blocker and sub-task count; one number, project, state or tag | `GET /__board/list` | · | `task_list` |
+| Make a task, with the vault's next number, in the vault's tasks folder, in a project by its `project:` line | `POST /__board/create` | · | `task_create` |
+| Change a task's state (one of seven), priority, due date, start date, who, project or milestone, or make a note a task and back | `POST /__board/task` | · | `task_set` |
 | Add a line to a task's log, the last section of its file; the app adds its own on a change of state, project or who | `POST /__board/task/log` | · | `task_log` |
 | Give a task the vault's next number (#31), never one given before, also after its task was trashed | `POST /__board/task/number` | · | ↳ `task_create` `task_set` [13] |
+| Make a task a sub-task of another by its number, or of none; a loop through any chain is refused in words | `POST /__board/task/parent` | · | `task_parent` |
+| Say which task a task waits on by its number, or none; a loop through any chain is refused in words | `POST /__board/task/blocked-by` | · | `task_blocked_by` |
 
 ## Events
 
@@ -108,9 +110,11 @@ above must say so. The one switch today is `cloud`, and no release build says it
 
 | Feature | REST | CLI | MCP |
 |---|---|---|---|
-| Every project, with its status, colour and task counts | `GET /__board/list` | · | `project_list` |
-| Make a folder a project | `GET /__board/list` `POST /__board/create` | · | `project_create` |
-| Change a project's status or colour, or make it a plain folder | `POST /__board/project` | · | `project_set` |
+| Every project — a note that says `kind: project` — with its state, target, milestones, progress off its tasks and what is wrong with it | `GET /__board/list` | · | `project_list` |
+| One project: its progress (a cancelled task not counted), every task whose `project:` line names it, and what is wrong with it in words | `GET /__board/project` | · | `project_read` |
+| Make a project: a goal, a state, a target date and milestones, under a name no other project has | `POST /__board/project/create` | · | `project_create` |
+| Change a project's state, target date or milestones, or make a note a project and back | `POST /__board/project` | · | `project_set` |
+| Rename a project, and the `project:` line in each of its tasks, each under its own sha1; the ones that kept changing are answered | `POST /__board/project/rename` | · | `project_rename` |
 
 ## Tags
 

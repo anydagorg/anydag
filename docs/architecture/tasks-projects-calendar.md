@@ -1,6 +1,6 @@
 # Tasks, projects and the calendar
 
-> A note with `kind: task`, a folder with a `project:`, a `tags:` on any document, a note with `kind: event` — a start, an end and a place — and the calendar that draws them; the time-zone rules.
+> A note with `kind: task`, a note with `kind: project` and the `project:` lines that join it, a `tags:` on any document, a note with `kind: event` — a start, an end and a place — and the calendar that draws them; the time-zone rules.
 
 ## Tasks
 
@@ -25,8 +25,8 @@ the task's file, and a sidebar row dropped on the canvas places it.
 ### The kind, the number, the seven states and who (#716)
 
 - **The kind is its own line** (`src/note/kind.ts`), read before anything else: `task` makes a task,
-  `event` an event (#735, *The calendar* below), `project` is reserved — a known word that reads as
-  nothing more until #719 moves that kind onto the key — and any other value is the author's. A note becomes a task by gaining
+  `event` an event (#735, *The calendar* below), `project` a project (*Projects*, #719), and any
+  other value is the author's. A note becomes a task by gaining
   the line and a note again by losing it, **and nothing else changes**: *Not a task* takes the kind
   line alone out, so the state, the number and the rest stay in the file, unread, and *Make it a
   task* brings the task back as it was (T3.4). A note made a task with no state of its own lands in
@@ -79,7 +79,7 @@ Names claimed, grepped first: `.anydag/tasks.json`, `dag:tasks-folder`, `data-da
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
 | the Tasks page, `?tasks=1` | tabs in the top bar — *Open*, *Done*, *All*, each with its count — over a list grouped by the seven states (the finished two on *Done* and *All*), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in the Order button's order; a filter line — the words field, a chip for each filter in use, **Filter**, the count (*13 open, 2 overdue*), **Order** and **Display**; the list's keys and a bar for the selected tasks (below); a row is the priority mark (a menu of the four and none), the status mark (the checkbox), the title, a page mark when it has a body, its tags, its check items ticked of all, its project, its due date — bold on the day, bold red and *Overdue, Tue 1 Dec* in words once late, plain when finished — and when it last changed; a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the top bar's primary button) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
-| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then *Linked from* — which the top bar's panel button, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Not a task*, and a plain note's has *Make it a task* |
+| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then *Linked from* — which the window row's *Details*, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Not a task*, and a plain note's has *Make it a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the number, state, priority and date on a line above the text |
 
@@ -134,18 +134,19 @@ Twelve things are load-bearing:
   build the text with `newTaskText` (`src/ui/NewTask.tsx`) — the title, `kind:`, `state:`,
   `priority:` and `due:` through `withTask`, the description as the body — and send one
   `POST /__board/create`, which adds the number in the same write, so a task is never made and then
-  written again. A project is where the file goes: the project pill makes the task in that project's
-  folder, and with a project filter on the pill starts on it; with none, the vault's tasks folder. With
+  written again. A project is a line, not a place (#719): the project pill writes `project:` into
+  the same text, and with a project filter on the pill starts on it; the file goes in the vault's
+  tasks folder either way. With
   a tag filter on, the task is made carrying that tag (`withTags` on the same text), so it stays in
   view. A pill is dashed while unset and solid once it says a value; its menu is the row's, with the same
   icons and keys. The task just made is tinted where it lands, for a moment, and scrolled into view.
   `N` and `C` are bare keys on the page, answered only when nothing is being typed into, no menu or
   dialog has the key, and the key does not follow the leader (space).
-- **A task's project on its page is a move** (#311). Choosing another project in the panel moves the
-  file into that project's folder (`moveBoard`, `NoteView`'s `moveTo`), and *No project* moves it to
-  the top level; the page follows the file to its new name without remounting the editor, as a
-  retitle does, since not a byte of the text changed. A move that is refused — a file there with its
-  name — says so under the title and leaves the task where it was. The panel or the line is drawn,
+- **A task's project on its page is its `project:` line** (#719; it was a move, #311). Choosing
+  another project in the panel writes the line through the note's own save (`withJoin`, `NoteView`'s
+  `changeJoin`) and takes out a `milestone:` the old project had; *No project* takes both lines out.
+  The file stays where it is. A line that names no project, or a milestone its project lacks, is
+  said under the *Project* row in words (`joinProblem`, `data-dag-taskbar-project-problem`). The panel or the line is drawn,
   never both (`ResizeObserver` on the page, 900px), so each control is on the page once; folded is
   `dag:task-panel`, this browser's. The steps (*2 of 13*) are the order the Tasks page last drew,
   kept in `taskModel.ts` for this tab, or — opened from anywhere else — the open tasks in the page's
@@ -212,7 +213,7 @@ no drawing in them (`test/task-view.test.ts`); the menus and the bar are `TasksB
 - **Selection**: `X`, Shift with the arrows or `J`/`K`, Ctrl/Cmd-click or Shift-click (a run from
   the last). While anything is selected a bar floats over the foot of the list — *Status*,
   *Priority*, *Due date*, *Project*, *Move to trash* — and every change in it is one write per task,
-  each with its own `base`; *Project* moves the files, and *Move to trash* answers with an Undo that
+  each with its own `base`; *Project* writes each task's `project:` line, and *Move to trash* answers with an Undo that
   restores each entry.
 - **The keys, while a row has the focus**: `J`/`K` or the arrows walk the open groups, `Enter` (the
   title's own) opens, `Ctrl+Enter` checks off (or back), `S`, `P`, `D`, `M` open the state,
@@ -241,8 +242,8 @@ no drawing in them (`test/task-view.test.ts`); the menus and the bar are `TasksB
   its row and *scrolled into view* has its target. Up to 100 rows, every row is drawn, as before.
 
 **A template is not a task.** A note in the vault's templates folder (*Note templates*, [`notes.md`](notes.md))
-that carries `kind: task`, a `project:` or a `start:` is a note to copy, not work to do, and is left out of
-`tasks`, `projects` and `events` in `/__board/list`, the feed and the index — so the Tasks page, the
+that carries `kind: task`, `kind: project`, a `project:` or a `start:` is a note to copy, not work to do, and is left out of
+`tasks`, `projects`, `joins` and `events` in `/__board/list`, the feed and the index — so the Tasks page, the
 sidebar's count, Due soon, the Calendar and `task_list`/`event_list` never show it. The calendar's *note*
 dots are left out by `itemsOf`, off `templates` in the list. The note made from the template is a task
 as soon as it exists, with a number of its own.
@@ -272,9 +273,10 @@ maintainer decided that a task list a person runs alone still has to say what co
 fixed words are what both the menu and the parser can be held to, as the seven states are; labels
 of a task's own (a task carries tags as every document does, *Tags* below, and a tag says what it is
 about, never who does it or how urgent it is); a state set of a person's own (seven fixed words are what the
-columns are and what both parsers can be held to); sub-tasks as files (a check item in the
-description is one); and a manual order within a column (nothing stores one). Tasks are reached
-over MCP too: `task_list`, `task_create`, `task_set`, `task_log`.
+columns are and what both parsers can be held to); any relation beside a parent and a blocker
+(*related* is a link in the text, *duplicates* and *blocks* are not kept, #718); and a manual order
+within a column (nothing stores one). Tasks are reached over MCP too: `task_list`, `task_create`,
+`task_set`, `task_log`, `task_parent`, `task_blocked_by`.
 
 ### The log (#717)
 
@@ -300,13 +302,15 @@ line for each entry, a local date and time with no zone in the vault's time zone
   `Back from claude-code`. Nothing for a note becoming a task or a task a note, and nothing for a
   priority or a date. **A change of week** is T2.3's fourth and waits for the week (#720): its line
   goes in `taskLogWords`, beside the state's, from whichever of the two lands second.
-- **Where each line is written.** `POST /__board/task` appends the state's and the owner's lines in
-  the same write as the change, inside `recompute`, so the Tasks page, a card, a row's menu and
-  `task_set` all log. A move is `POST /__board/rename`: when it takes a task into another project
-  (read off the listing from before the move) the route appends `Moved to …` after it; a line that
-  cannot be written does not undo the move. **The task's own page** writes its frontmatter itself
-  (above), so once that save has landed it asks `POST /__board/task/log` for the line, and adopts the
-  server's append like any outside write — the line is never in the editor's way.
+- **Where each line is written.** `POST /__board/task` appends the state's, the owner's and the
+  project's lines in the same write as the change, inside `recompute`, so the Tasks page, a card, a
+  row's menu and `task_set` all log. A move is a change of the `project:` line (#719), read against the
+  listing's projects by `placeOf`: `Moved to …` when the line names another project, `Moved out of …`
+  when it goes. Moving the file is no move, and **a project renamed is no move either**: a project is
+  its note, and `/__board/project/rename` rewriting its tasks' lines writes no log line. **The task's
+  own page** writes its frontmatter itself (above), so once that save has landed it asks
+  `POST /__board/task/log` for the line, and adopts the server's append like any outside write — the
+  line is never in the editor's way.
 - **`POST /__board/task/log {name, text}`** is a person's or an agent's line, stamped by the server;
   `task_log` is the MCP tool, and its line is the file's last exactly as a typed one is. A blank text,
   or a note that is not a task, is a 400. The person also types lines in the editor.
@@ -319,57 +323,140 @@ line for each entry, a local date and time with no zone in the vault's time zone
 
 Names claimed, grepped first: `POST /__board/task/log`, the MCP tool `task_log`, and the `## Log` heading.
 
+### Sub-tasks and blocked by (#718)
+
+A sub-task is a task with a **`parent:` line**, so it has its own number, state and dates; a task
+waits on another with a **`blocked-by:` line**. **Both name the other task by its number**
+(`parent: 31`, `blocked-by: 29`), because a number never changes and a name does on every move. Check
+items stay for steps too small to track; *related* stays a link in the text (T2.4).
+
+    ---
+    title: Write up what was heard
+    kind: task
+    number: 38
+    state: todo
+    parent: 31
+    blocked-by: 37
+    ---
+
+- **One module reads and writes them**, `src/note/relations.ts`, beside `task.ts` and read by it:
+  `relationsOf` for the two lines (each as `numberOf` reads a `number:`), `withRelations` for the
+  write (`withKeys`, one line each), so `Task` carries `parent` and `blockedBy` through the listing,
+  the feed and the index with no other change. On a note that is not a task neither line is read.
+- **What they mean together is worked out, never written** (`relationFacts`, the Tasks page and
+  `task_list` both): a parent's count is its `done` sub-tasks of those that are **not cancelled** — a
+  cancelled sub-task counts in neither, so *2 of 3* ignores it, and a parent whose sub-tasks are all
+  cancelled has no count; a row says *Blocked by #29* while #29 is listed and not finished, and stops
+  when #29 is done, cancelled or trashed, **with no write to the blocked file**. A number resolves as
+  a `#31` in text does: the shortest name of two that carry it, then the lesser (`tasksByNumber`).
+- **A loop is refused, in words.** `POST /__board/task/parent {name, parent}` and
+  `POST /__board/task/blocked-by {name, by}` (`server/routes/relations.ts`; `null` takes the line
+  out) walk the chain from the other task through the listing (`cycleThrough`, one pure function) and
+  refuse, `{code: "cycle"}`, when it comes back to the task — itself, two steps, or any length — with
+  a sentence naming it: *#31 cannot be a sub-task of #33: #33 is a sub-task of #32, which is a
+  sub-task of #31.* A number no task carries is `{code: "no-task"}`. A task with no number is given
+  one in the same write, since only a numbered task can be named back. A loop already written by hand
+  is read as written and refuses only a write that passes through it.
+- **A parent or blocker that is trashed leaves the line where it is.** The sub-task stays a task,
+  and its page says so in a sentence in the *Parent* property (*Its parent, #31, is gone: it was
+  moved to the trash or is not in this vault*) — not an error; the blocked row just stops saying
+  *Blocked by*.
+- **Where a person sees them, today:** on the Tasks page, a parent's row says its count (*2 of 3*,
+  `data-dag-task-subtasks`) and a blocked row *Blocked by #29* (`data-dag-task-blocked`), beside its
+  tags; one row's menu (right-click, its `⋯`, `shift+F10`) has *Make a sub-task of…* and *Blocked
+  by…* under the seven states, each opening the task picker (`TaskPicker`, the board browser's shape
+  as the template picker is): a field that finds a task by its number (`31`, `#31`) or the words of
+  its title, the list in the page's order, a *No parent* / *Not blocked* row once one is set, and the
+  server's refusal under the list. The task's own page names its parent in the panel and the line
+  (`data-dag-taskbar-parent`). Sub-tasks drawn as rows on a task's page are #727's; the drag that
+  makes one is #729's.
+- **Over MCP:** `task_parent {name, parent}` and `task_blocked_by {name, by}`, a number or `"none"`;
+  `task_list` says `parent`, `blocked_by`, `subtasks` (`{done, total}` or null) and `blocked`.
+
+Names claimed, grepped first: `dag-tasks__subtasks`, `dag-tasks__blocked`, `dag-taskpick*`,
+`data-dag-taskpick*`, `data-dag-task-menu-relation`, `data-dag-task-subtasks`,
+`data-dag-task-blocked`, `data-dag-taskbar-parent`.
+
 ## Projects
 
-A **project** is a folder holding a note whose frontmatter has a `project:` — `active`, `paused` or
-`done` — with an optional `hue:`, one of the ten. Four
-design points: a project note rather than store-side folder metadata, a status and a colour,
-tagging as a link only, and the note with a bar as the project's page.
+A **project** is a note whose frontmatter says `kind: project` (#719, decision T3.3): its goal is the
+body, its `state:` one of five — planned, active, paused, done, cancelled — and it may have a
+`target:` date and `milestones:`, a list of `Name, YYYY-MM-DD`. **A note is in a project when its
+`project:` line names it**, and at a milestone when its `milestone:` names one. Either file can be
+anywhere: a folder means nothing, and moving a file changes no project. The spec is *Project* and
+*In a project* in [`spec/note.md`](../../spec/note.md).
 
-    work/pricing/pricing.note.md      ---
-                                      title: Pricing relaunch
-                                      project: active
-                                      hue: coral
+    Launch.md                         ---                        Tasks/book-the-room.md    ---
+                                      title: Pricing relaunch                              title: Book the room
+                                      kind: project                                        kind: task
+                                      state: active                                        state: todo
+                                      target: 2026-12-01                                   project: Pricing relaunch
+                                      milestones:                                          milestone: Beta
+                                        - Beta, 2026-10-01                                 ---
                                       ---
-                                      Why we are doing this.
+                                      Ship the new prices before the year ends.
 
 | Where | What it does with one |
 |---|---|
-| the sidebar | a project's folder wears a kanban folder in its hue (dimmed when paused or done), its note a briefcase; a plain folder's menu has *Make it a project*, a project's *Open project* and *Not a project* |
-| the project's own page | a bar under the title: the status as three choices, the colour, how many of its tasks are in each status, *Open tasks*, *Not a project* |
-| the Tasks page | the Filter button's *Project* — any number of projects, or none — and one project, or none alone, carried as `project=<id>` or `project=none`; a row names its project with a chip; a task typed in while filtered is made in the project's folder |
+| the sidebar | a project note wears a briefcase; a note's menu has *Make it a project* (`kind: project`, `state: active`), a project's *Not a project* |
+| the project's own page | a bar under the title: the state as five choices, the target, how far along it is (*3 of 5 done*) and how many tasks are in each state, *Open tasks*, *Open calendar*, and each problem in words (`data-dag-projectbar-problem`) |
+| a task's own page | the *Project* row writes its `project:` line; a line naming no project, or a milestone its project lacks, is said under it |
+| the Tasks page | the Filter button's *Project* — any number of projects, or none — and one project, or none alone, carried as `project=<id>` or `project=none`; a row names its project with a chip; a task typed in while filtered carries the project's line |
+| the Calendar | the Tasks page's project filter; an event made while it is on carries the line, beside the project's note |
 | a board, a note's `@` | the placed card says *Project · Active*; the reference picker labels a project as one |
-| `?view=1`, a snapshot, the PDF | the status on a line above the text |
+| `?view=1`, a snapshot, the PDF | the state and target on a line above the text |
 
-Six things are load-bearing:
+What is load-bearing:
 
-- **Membership is a path.** A document is in a project when its name is under the project's folder,
-  subfolders included — `within()` — so moving a file in or out is the only way to join or leave, a
-  folder moved carries its project, and nothing anywhere has to be kept in step. `projectFolders()`
-  maps each folder to the note directly in it, the first by name when there are two; a project note
-  at the top level makes nothing a project.
-- **Nested projects name a document by the innermost**, and a project's filter still includes them:
-  "only the tasks inside that project" is everything under its folder. `projectFor()` is the name,
-  `within()` the filter.
-- **One parser reads it** — `projectOf` in `src/note/project.ts`, which the server imports rather
-  than restating, held to `test/fixtures/projects.json`. Lenient in case and blanks only: `project: yes` is not a project.
-- **A write touches two lines**, `withTask`'s rule — which is `withKeys` now, one function for both
-  pairs of keys, on both sides. The project's page writes through the note's own save; the sidebar
-  and the CLI through `POST /__board/project {name, status?, hue?}`, recomputed on a conflict.
-- **The list, the feed and the index carry `project`** beside `task`, so a folder
-  is redrawn in place and a card knows what it is. Membership is computed wherever it is needed —
-  the sidebar, the Tasks page, the bar, the CLI — from names the listing already has.
-- **A task and a project are independent keys.** A note may carry both; nothing on the page makes
-  one, and *Make it a task* is not offered on a project's page.
+- **One parser reads a project and one a membership** — `projectOf` and `joinOf` in
+  `src/note/project.ts`, which the server, the page and the MCP tools import, held to
+  `test/fixtures/projects.json` and the spec's cases. A missing or unknown state reads as planned;
+  the old line, `project: active` with a `hue:`, is no project now but a note in a project called
+  *active*, and nothing rewrites it (#722 converts).
+- **A project is called by its name**: its title, or its file's name when it has none — the
+  listing's `titles`. Names compare trimmed and without case (`nameKey`). **Two projects cannot
+  share one**: `POST /__board/project/create`, `/project/rename`, making a note a project, and a
+  `/retitle` or `/rename` that changes a project's name are refused in words, with the code
+  `project-name-taken` (`refuseClash`, `server/projects.ts`). Two written by hand are each told so on
+  their bar, and a member resolves to the first by file name (`projectNames`, `memberOf`).
+- **Membership is a line, on any note but a project.** The listing, the feed and the index carry
+  `joins` — `{project, milestone?}` per note — beside `projects`; a task, an event and a plain note
+  may each join, so the calendar's project filter shows a project's events, but only tasks count
+  toward progress. Membership is computed wherever it is needed from what the listing already has,
+  and nothing stores it.
+- **Progress is the tasks' states**: how many are in each, and of those not cancelled, how many are
+  done (`progressOf`). A cancelled task is not counted. `GET /__board/project` and `project_read`
+  answer it with the tasks and their milestones; `project_list` says it for each.
+- **A milestone problem is told twice, in words**: on the task (`joinProblem`) and on the project
+  (`projectProblems`, with how many tasks name it). Nothing refuses a task's line: it is the
+  person's, and the project may gain the milestone later.
+- **A rename rewrites the line in each of its tasks**, the tag rename's way: `rejoin` writes each
+  note under its own sha1 through `recompute`, so a task changed meanwhile is read again and keeps
+  its change, and one that kept changing is answered in `missed` — nothing is rolled back, and it names the
+  old name until its line is set (`/__board/task`, `task_set`); a rename is not sent again, since the
+  old name is nobody's by then. Templates naming the project are rewritten too. The page's own
+  retitle and a file rename that change a project's name do the same (`keepingMembers`), and answer
+  `rejoined`.
+- **A write touches its own lines**: `withProject` sets `kind:`, `state:`, `target:` and a
+  `milestones:` block list; `withJoin` sets `project:` and `milestone:` (leaving a project takes the
+  milestone too). Every other byte, a CRLF ending and a byte-order mark included, is kept by the
+  writer, and the store writes the canonical form (#649). The project's page writes through the
+  note's own save; the sidebar and the CLI through `POST /__board/project {name, kind?, state?,
+  target?, milestones?}`, recomputed on a conflict; a task's line through `POST /__board/task
+  {name, project?, milestone?}`.
+- **A task and a project are different kinds**: `kind:` is one or the other. *Make it a task* is not
+  offered on a project's page.
 
 Names claimed, grepped first: `dag-project*`, `dag-projectbar*`, `dag-sidebar__project`,
-`dag-tasks__project`, `data-dag-project*`, `data-dag-projectbar*`, `data-dag-projectline`,
-`data-dag-sidebar-project`, `data-dag-tasks-project`, and the query key `project`.
+`dag-tasks__project`, `dag-taskpanel__said`, `data-dag-project*`, `data-dag-projectbar*` (`-state`, `-target`,
+`-progress`, `-counts`, `-problem`), `data-dag-projectline`, `data-dag-taskbar-project-problem`,
+`data-dag-tasks-project`, and the query key `project`.
 
-**Out, and why:** tagging as membership (a reference links and does not enrol, and a tag — *Tags* below — groups documents without making any of them a project's);
-store-side folder metadata and a folder id (a note already is both); a project page beyond the note
-and its bar; and dates, owners and priorities. Projects are reached
-over MCP too: `project_list`, `project_create`, `project_set`.
+**Out, and why:** tagging as membership (a reference links and does not enrol, and a tag — *Tags*
+below — groups documents without making any of them a project's); a folder as membership (#719
+dropped it: a file's place is the person's); a project's colour (T7.2) and the Projects place and
+page (#728); a converter for the old line (#722). Projects are reached over MCP too:
+`project_list`, `project_read`, `project_create`, `project_set`, `project_rename`.
 
 ## Tags
 
@@ -603,7 +690,8 @@ Sixteen things are load-bearing:
   none falls off the end. **This one** is `POST /__board/event/occurrence`: the server checks the
   date is an occurrence of the file as it read it, writes **a new file** — the series' text, body
   and place included, without `repeat:`, `until:` and `skip:` (`detachedText`), at the new times,
-  titled as the series and named `<title> <date>` — and then **the series with the date in its
+  titled as the series and named `<title> <date>`, its `project:` line kept so it stays in the series'
+  project (#719) — and then **the series with the date in its
   `skip:`, over the sha1 it read**. If that second write is refused the server deletes the copy and
   answers 409, *nothing was written*; if even that fails it says, in words, which two files to look
   at. The page shows a refusal in a toast (`data-dag-calendar-refused`). In MCP, `event_set` takes
@@ -648,7 +736,8 @@ Sixteen things are load-bearing:
   `withAllDay`), so a changed start keeps the length, an end that would come before the start is
   moved an hour on, the switch moves the event to the all-day row, and every time is shown and
   written in the viewer's zone. The description is the note's body, under its frontmatter. The file
-  is named after the title, in the project's folder when the page shows one — the Tasks page's rule. **The title is the file's,
+  is named after the title, beside the project's note and with its `project:` line when the page
+  shows one project. **The title is the file's,
   once**: `/create` names the file after the title and drops the `title:` line, so the event's own
   page reads the leaf of its name as its title (*Notes*), and the bar above agrees. A press on an
   item that does not move is a click that opens it (a real link, so a modifier opens a tab). One that

@@ -3,7 +3,7 @@
 A note is a Markdown file. It may start with a YAML frontmatter, and everything after that is the
 **body**: GitHub-flavoured Markdown (CommonMark plus GFM tables, task lists, strikethrough and
 autolinks), with `$…$` equations, `[[wikilinks]]` and `#31` task numbers. A few frontmatter keys make
-a note a **task**, a **project** or an **event**. Every other key is the author's, and every writer
+a note a **task**, a **project** or an **event**, and the lines that put a note in a project. Every other key is the author's, and every writer
 keeps it.
 
 ```markdown
@@ -63,10 +63,12 @@ none of them.
 |---|---|
 | `title` | the note's title, when it is a string that is not blank, trimmed. Otherwise there is none, and an app may show the file's name. |
 | `id` | the document id ([`vault.md`](vault.md), *Document ids*) |
-| `kind` | what the note is: `task` or `event` (below); `project` is reserved |
+| `kind` | what the note is: `task`, `event` or `project` (below) |
 | `number` `state` `due` `start` `priority` `who` | a **task** (below), when `kind` is `task` |
-| `project` `hue` | a **project** (below) |
-| `start` `end` `where` | an **event** (below), unless the note is a task |
+| `parent` `blocked-by` | a task's **sub-task and blocker** lines (below), when `kind` is `task` |
+| `state` `target` `milestones` | a **project** (below), when `kind` is `project` |
+| `project` `milestone` | the project a note is **in** (below), unless the note is a project |
+| `start` `end` `where` | an **event** (below), unless the note is a task or a project |
 | `repeat` `until` `skip` | a **series**: an event that repeats (below) |
 | `tags` | the **tags** (below) |
 
@@ -80,9 +82,7 @@ kind, and the line is the author's. A reader reports the kind, or none.
 
 - `task` makes the note a task (below).
 - `event` makes the note an event when it has a `start:` moment (below).
-- `project` is **reserved**. A reader reports it as the kind and reads nothing more from it yet: a
-  project is still a note with a `project:`, whatever its kind says. A writer must not give the word
-  another meaning.
+- `project` makes the note a project (below).
 
 Cases: `kind-reserved`, `kind-unknown`.
 
@@ -134,19 +134,99 @@ entry, oldest first.
   joined with one space. Any other line in the section — blank, a paragraph — is no entry.
 - What an entry says is the writer's: the app writes `Todo to In progress` for a change of state,
   `Handed to <who>` and `Back from <who>` for a change of `who`, and `Moved to <project>` or
-  `Moved out of <project>` when the file moves between projects. A reader does not interpret them.
+  `Moved out of <project>` when its `project:` line comes to name another project, or goes (#719). A
+  reader does not interpret them.
 
 Cases: `task-log`, `task-log-not-last`, `task-log-in-fence`, `log-not-a-task`.
 
+#### Sub-tasks and blockers
+
+A task may name two other tasks (#718). **Both name the other task by its number**, never by its
+name or id, because a number never changes and a name does on every move and rename.
+
+| Field | Key | Values | When missing or wrong |
+|---|---|---|---|
+| `parent` | `parent` | a task number, read as `number` is (`31`, `"31"`, `"#31"`) | absent |
+| `blockedBy` | `blocked-by` | the same | absent |
+
+- **`parent: 31`** makes the note a **sub-task** of task 31. A sub-task is a task in every respect,
+  with its own number, state and dates. Check items in the body stay for steps too small to track.
+- **`blocked-by: 29`** says the task waits on task 29: it must finish first.
+- A number resolves to a task as a `#31` in text does ([`references.md`](references.md)): the task
+  whose `number` it is, and of two that carry it, the shortest name, then the lesser.
+- On a note that is not a task neither line is read. A value that names no number is no relation,
+  and its line is left as it is.
+
+What the lines mean together is **worked out by a reader and never written**:
+
+- **A parent's count** (*2 of 3*) is how many of its sub-tasks are `done`, of how many count. **A
+  `cancelled` sub-task counts in neither.** A parent whose sub-tasks are all cancelled has no count.
+- **A task is blocked** while the task its `blocked-by` names is in the vault and not finished. Once
+  that task is `done` or `cancelled`, or is trashed, the task is not blocked, and nothing is written
+  to its file.
+- **A sub-task whose parent is gone** — trashed, or never in the vault — is still a task. Its
+  `parent:` line stays until a writer changes it, and an app says that the parent is gone.
+- A line naming the task's own number is read as written and means nothing to either rule.
+
+Cases: `task-relations`, `task-relations-invalid`, `relations-not-a-task`.
+
 #### Project
 
-A note is a project when `project` is one of `active` `paused` `done` (trimmed, any case). Its `hue` is
-one of the ten hues (`indigo teal coral spruce ochre violet magenta moss crimson bronze`, trimmed,
-any case), or absent. A project's folder holds its tasks, which is the app's business. Case: `project`.
+A note is a project when its `kind` is `project`, **and only then** (#719). Its goal is its body, in
+words. Its fields:
+
+| Field | Values | When missing or wrong |
+|---|---|---|
+| `state` | `planned` `active` `paused` `done` `cancelled` (trimmed, any case; `canceled` means `cancelled`) | `planned` |
+| `target` | a calendar date `YYYY-MM-DD`, as a task's `due` | absent |
+| `milestones` | a YAML list of strings, each `Name, YYYY-MM-DD` or a name alone | absent |
+
+A milestone entry is split at its **last** comma when what follows that comma is a date, so a name may
+hold commas (`'Launch, day one'` is a name). The name is trimmed, and an entry whose name is blank, or
+that is not a string, is dropped. Two entries whose names are the same, trimmed and without case, are
+one: the first is kept. A `milestones:` that is not a list has none. A state that is none of the five
+reads as `planned`, and its line is left as it is. `done` and `cancelled` are **finished**.
+
+A project is **called** by its title, or, when it has none, by the last part of its name in the
+vault ([`vault.md`](vault.md), *Which files are documents*): `work/Launch.md` is called `Launch`. Names compare trimmed and without case. **Two projects in one vault
+must not share a name**: an app refuses to make or rename one into a name another has. A vault written
+by hand may still hold two. Each is then told so, and a note that names that project is in the first
+of them by file name.
+
+Before v0.2 (#719) a note was a project when its `project:` was `active`, `paused` or `done`, it had a
+`hue:`, and its folder held its tasks. Such a note is a plain note now, in a project called `active`
+(say) if one exists. No reader or writer changes it on its own, and a `hue:` line is the author's.
+
+Cases: `project`, `project-milestones`, `project-invalid`, `project-old-line`, `kind-reserved`.
+
+#### In a project
+
+A note that is **not a project** is in the project its `project:` names: a string that is not blank,
+trimmed, compared with project names as above. Any note may say it: a task, an event, a plain note.
+`milestone:`, a string that is not blank and trimmed, names one of that project's milestones. It means
+nothing without a `project:`. A project's own `project:` line is the author's: a project is in no
+project.
+
+**Where a file is says nothing about its project.** Moving a note changes no project, and a note
+joins one by its line alone. A note that names no project anyone is called, or a milestone its
+project does not have, is still read as written. An app tells the person, in words, on the note and
+on the project.
+
+A project's **progress** is read off the tasks in it: how many are in each state and, of those that
+are **not cancelled**, how many are done. A cancelled task is not counted at all, neither done nor
+left to do. A note in a project that is not a task has no part in its progress.
+
+**Renaming a project** is a write to each note that names it, one at a time: each note's `project:`
+line is rewritten, under that note's own check that nothing changed since it was read
+([`vault.md`](vault.md), *Writing*). A note that changed meanwhile is read again and rewritten over
+what changed. One that kept changing is left naming the old name, and the app says which.
+
+Cases: `joins`, `joins-not`, `project-old-line`.
 
 #### Event
 
-A note is an event when it is **not a task** (its `kind` is not `task`) and `start` is a *moment*. A
+A note is an event when it is **not a task or a project** (its `kind` is neither, #719) and `start`
+is a *moment*. A
 note that says `kind: event` is how every writer makes one (v0.2, #735); a note with a `start:` moment
 and no `kind`, as every event was written before, is read as one too. A note that says `kind: event`
 with no `start:` moment is no event: it has nothing to put on a day. A moment is one of:
@@ -331,6 +411,22 @@ the text, never by this writer.
 Cases: `log-append`, `log-first`, `log-first-no-body`, `log-crlf-bom`, `log-unended`, `log-fold`,
 `log-not-a-task`, `log-empty`.
 
+### A task's parent and blocker
+
+An edit is `{"relations": {"parent"?, "blockedBy"?}}`, each a task number or `null`. A field left
+out stays as it is, and `null` takes its line out. The lines are `parent:` and `blocked-by:`, set by
+*Setting keys* in that order, and a number is written bare (`parent: 31`).
+
+**A writer never closes a loop.** Before it writes `parent: N` on task M, a writer follows `parent`
+from task N, task to task; if the walk reaches M, M would be its own parent and the write is refused.
+The same holds for `blocked-by`, a chain of any length, and for N being M itself. The refusal names
+the chain in words (*#31 cannot be a sub-task of #33: #33 is a sub-task of #32, which is a sub-task
+of #31*). A loop already in the files, written by hand, is read as written and refuses only a write
+that passes through it. A writer that sets either line on a task with no `number:` gives it one in
+the same write ([`vault.md`](vault.md), *Task numbers*), since only a numbered task can be named back.
+
+Cases: `task-parent`, `task-blocked-by`, `task-relations-clear`.
+
 ### An event
 
 An edit is `{"event": {"kind"?, "start"?, "end"?, "where"?}}`. A field left out stays as it is, and
@@ -364,6 +460,26 @@ the end of the block when they are new. `repeat` and `until` are written as they
 `skip: [2026-12-25, 2027-01-01]` — whatever form the line had; an empty list takes the line out.
 Taking all three out makes the series one event again. Cases: `series-make`, `series-skip`,
 `series-unmake`.
+
+### A project
+
+An edit is `{"project": {"kind"?, "state"?, "target"?, "milestones"?}}`. A field left out stays as it
+is, and `null` takes its line out. `kind`, `state` and `target` are set by *Setting keys*, in that
+order, written bare. Making a project a note (`"kind": null`) takes the `kind:` line out and nothing
+else.
+
+`milestones` is the whole list, each `{"name", "date"?}`. It replaces the `milestones:` key's lines,
+whatever their style, with a block list: `milestones:` then one `  - Name, YYYY-MM-DD` (or `  - Name`)
+line per entry, each written as the tags writer writes an entry, bare when every YAML reads it back
+as the same string and as a JSON string otherwise. An empty list takes the key out.
+
+Cases: `project-make`, `project-milestones`, `project-unmake`.
+
+### A note's project
+
+An edit is `{"join": {"project"?, "milestone"?}}`. Each is set by *Setting keys*, written as the tags
+writer writes an entry. A new `milestone:` goes right after the `project:` line's lines. Leaving a
+project (`"project": null`) takes the `milestone:` line out too. Cases: `join-set`, `join-leave`.
 
 ### Tags
 

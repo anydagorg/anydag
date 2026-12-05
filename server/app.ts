@@ -40,7 +40,9 @@ import { folderRoutes } from "./routes/folders";
 import { metaRoutes } from "./routes/meta";
 import { syncRoutes } from "./routes/sync";
 import { telemetryRoutes } from "./routes/telemetry";
+import { projectRoutes } from "./routes/projects";
 import { tagRoutes } from "./routes/tags";
+import { relationRoutes } from "./routes/relations";
 import { templateRoutes } from "./routes/templates";
 import { vaultRoutes } from "./routes/vaults";
 import { trashRoutes } from "./routes/trash";
@@ -336,6 +338,8 @@ export function routes(opts: ServerOptions, passed: WeakSet<Request>): Hono {
   vaultRoutes(app, s);
   trashRoutes(app, s);
   templateRoutes(app, s);
+  projectRoutes(app, s);
+  relationRoutes(app, s);
   tagRoutes(app, s);
   calendarRoutes(app, s);
   if (cloud) {

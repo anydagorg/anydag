@@ -102,7 +102,9 @@ test("once asked, the question stays until it is answered, wherever the person g
   const ask = page.locator("[data-dag-telemetry-ask]");
   await expect(ask).toBeVisible({ timeout: 6_000 });
   /* Home is not a file, and still the toast does not leave and come back. */
-  await page.locator("[data-dag-sidebar-home]:visible, [data-dag-toolbar-home]:visible").first().click();
+  /* The column's logo: the page header has none (#667), and the suite starts with the column away. */
+  await page.keyboard.press("Control+Backslash");
+  await page.locator("[data-dag-sidebar-home]:visible").first().click();
   await expect(page.locator("[data-dag-welcome]")).toBeVisible();
   await expect(ask).toBeVisible();
   expect(server.puts).toEqual([]);

@@ -10,7 +10,6 @@ import {
   Plus,
   ChevronUp,
   ChevronDown,
-  PanelRight,
   Trash2,
   X,
 } from "lucide-react";
@@ -68,7 +67,8 @@ import {
   type HistoryPlace,
   type PlaceAnswer,
 } from "@/ui/history";
-import { DocTabs } from "@/ui/tabs/DocTabs";
+import { WindowRow } from "@/ui/tabs/WindowRow";
+import { useDetailsPanel, type DetailsPanel } from "@/ui/details";
 import { installTabIntent, newTabWanted, type NewTab } from "@/ui/tabs/intent";
 import {
   forgetTab,
@@ -109,7 +109,7 @@ import {
 } from "@/ui/tabs/model";
 import { changeTabs, tabsNow, useTabs } from "@/ui/tabs/store";
 import { useSettings } from "@/settings/useSettings";
-import { typing, useEditor, type EditorKeep } from "@/edit/useEditor";
+import { typing, useEditor, type Editor, type EditorKeep } from "@/edit/useEditor";
 import { Item } from "@/render/Item";
 import { DEFAULT_THEME, THEMES, THEME_NAMES, paperTheme, useTheme } from "@/theme/useTheme";
 import { ExportButton, NOTE_EXPORTS, QUIZ_EXPORTS, boardExports, exportRows } from "@/ui/Export";
@@ -176,9 +176,9 @@ import { Backlinks } from "@/refs/Backlinks";
 import { fileStem, saveFile } from "@/export/save";
 import { printAs } from "@/export/print";
 import { splitNote } from "@/note/format";
-import { folderOf, projectFolders, projectOf, within, type Project } from "@/note/project";
-import { collation } from "@/locale";
-import { compareTasks, finished, STATES, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
+import { memberOf, progressOf, projectNames, projectOf, projectProblems, type Joined, type Project } from "@/note/project";
+import { compareTasks, finished, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
+import { tasksByNumber } from "@/note/relations";
 import { tagsOf } from "@/note/tags";
 import { folderLabel, folderOfRun, folderQuizzes } from "@/quiz/folder";
 import { askable, parseQuiz, type Question } from "@/quiz/parse";
@@ -207,6 +207,7 @@ import { aiOn } from "@/settings/aiSwitch";
 import { useAi } from "@/settings/useAi";
 import { isLocked, refuseLocked, useLocked } from "@/settings/lock";
 import { openTemplates } from "@/ui/templates";
+import { projectChoices as choicesOf } from "@/ui/taskMenus";
 import { track } from "@/telemetry/client";
 
 /* The library's open state lives in `settings/prefs.ts`, which is the one place that knows what
@@ -861,7 +862,7 @@ export function App() {
       open={open}
     >
       <div className="dag-docs">
-        <DocTabs
+        <WindowRow
           tabs={tabs}
           active={active}
           titles={list.titles}
@@ -1425,7 +1426,7 @@ function TasksApp({
           boardName={null}
           title="Tasks"
           onBoards={openBrowser}
-          lead={<TaskTabs tab={tab} list={list} board={layout === "board"} onTab={chooseTab} />}
+          views={<TaskTabs tab={tab} list={list} board={layout === "board"} onTab={chooseTab} />}
         >
           <Button
             variant="primary"
@@ -2224,6 +2225,39 @@ function TableApp({
 }
 
 /**
+ * What the window row's *Details* opens on a board (#667): the panel on the item selected. One item,
+ * as a double-click opens it; the lock takes the panel with everything else that writes.
+ */
+function useBoardDetails({
+  snapshot,
+  board,
+  editingItem,
+  locked,
+  selected,
+  editor,
+}: {
+  snapshot: boolean;
+  board: unknown;
+  editingItem: unknown;
+  locked: boolean;
+  selected: ReadonlySet<string>;
+  editor: Pick<Editor, "close" | "ctl">;
+}): void {
+  const sole = selected.size === 1 ? ([...selected][0] ?? null) : null;
+  const { close, ctl } = editor;
+  const shown = !snapshot && Boolean(board);
+  const editing = Boolean(editingItem);
+  const details = useMemo<DetailsPanel | null>(() => {
+    if (!shown) return null;
+    if (editing) return { open: true, toggle: close };
+    if (locked) return { open: false, why: "Unlock the board to change an item's details" };
+    if (sole) return { open: false, toggle: () => ctl.open(sole) };
+    return { open: false, why: "Select an item to see its details" };
+  }, [shown, editing, close, locked, sole, ctl]);
+  useDetailsPanel(details);
+}
+
+/**
  * The note page: the toolbar, the note, and the board list.
  *
  * `space O` opens the list here too — while the caret is not in the text, where a space is a space.
@@ -2274,14 +2308,24 @@ function NoteApp({
       return next;
     });
   }, []);
-  /* The projects a task can be moved into, and what the listing knows of this one. */
-  const projectChoices = useMemo(
+  /* What the window row's *Details* opens here (#667): a task's properties beside its text. The
+     button carries the attribute the bar's toggle had, with the state it says. */
+  const isTask = Boolean(task) && !problem;
+  const details = useMemo<DetailsPanel | null>(
     () =>
-      [...projectFolders(list.projects).values()]
-        .map((n) => ({ name: n, project: list.projects[n]!, title: list.titles[n] ?? leaf(n) }))
-        .sort((a, b) => collation({ numeric: true }).compare(a.title, b.title)),
-    [list.projects, list.titles],
+      isTask
+        ? {
+            open: panel === "open" && panelRoom,
+            toggle: panelRoom ? togglePanel : undefined,
+            why: panelRoom ? undefined : "The window is too narrow for the properties beside the text",
+            hook: { "data-dag-taskpanel-toggle": panel },
+          }
+        : null,
+    [isTask, panel, panelRoom, togglePanel],
   );
+  useDetailsPanel(details);
+  /* The projects a task can be in — every one, a finished one last — and what the listing knows of this one. */
+  const projectChoices = useMemo(() => choicesOf(list.projects, list.titles), [list.projects, list.titles]);
   /* The task before and after this one, in the order the Tasks page last drew — or, opened from
      anywhere else, the open tasks in the page's default order. */
   const steps = useMemo(() => {
@@ -2293,26 +2337,42 @@ function NoteApp({
     });
   }, [task, name, list.tasks, list.titles]);
   const stepAt = steps.indexOf(name);
+  /* The task this one is a sub-task of (#718), resolved off the listing: gone when none carries its number. */
+  const parentNumber = task?.parent;
+  const parentLine = useMemo(() => {
+    if (parentNumber === undefined) return undefined;
+    const at = tasksByNumber(list.tasks).get(parentNumber);
+    return { number: parentNumber, title: at === undefined ? null : (list.titles[at] ?? leaf(at)) };
+  }, [parentNumber, list.tasks, list.titles]);
   /*
-   * What the project holds, off the listing: every task under its folder, nested projects' too.
-   * The listing is one round trip behind the page, so a note made a project a moment ago may not
-   * be in `projects` yet — it is taken to own its folder unless another note already does.
+   * What the project holds, off the listing: every task whose `project:` line names it, wherever its
+   * file is (#719) — counted by state, its progress with a cancelled task left out, and what is wrong
+   * with it in words. The listing is one round trip behind the page, so a note made a project a moment
+   * ago may not be in `projects` yet; it is counted as itself until it is.
    */
   const members = useMemo<ProjectMembers | undefined>(() => {
     if (!project) return undefined;
-    const counts = Object.fromEntries(STATES.map((s) => [s, 0])) as Record<TaskState, number>;
-    const folder = folderOf(name);
-    if (!folder) return { counts, why: "A project is the folder its note is in. Move this note into a folder to make it one." };
-    const owner = projectFolders(list.projects).get(folder);
-    if (owner && owner !== name) return { counts, why: `${list.titles[owner] ?? leaf(owner)} is this folder's project already.` };
-    for (const [n, t] of Object.entries(list.tasks)) if (within(n, folder)) counts[t.state]++;
+    const projects = list.projects[name] ? list.projects : { ...list.projects, [name]: project };
+    const names = projectNames(projects, list.titles);
+    const states: TaskState[] = [];
+    const joins: Record<string, Joined> = {};
+    for (const [n, t] of Object.entries(list.tasks)) {
+      const join = list.joins[n];
+      if (!join || memberOf(join, names) !== name) continue;
+      joins[n] = join;
+      states.push(t.state);
+    }
+    const { counts, done, total } = progressOf(states);
     const id = list.ids[name];
     return {
       counts,
+      done,
+      total,
+      problems: projectProblems(name, names, projects, list.titles, joins),
       onTasks: id ? () => goSet({ ...pageQuery("board", null), tasks: "1", project: id }) : undefined,
       onCalendar: id ? () => goSet({ ...pageQuery("board", null), calendar: "1", project: id }) : undefined,
     };
-  }, [project, name, list.projects, list.titles, list.tasks, list.ids, goSet]);
+  }, [project, name, list.projects, list.titles, list.tasks, list.joins, list.ids, goSet]);
   const sidebar = useSidebar();
 
   /*
@@ -2510,7 +2570,7 @@ function NoteApp({
                           icon: CircleSlash,
                           hook: "data-dag-projectbar-unproject",
                           split: true,
-                          onSelect: () => noteHandle.current?.project({ project: null, hue: null }),
+                          onSelect: () => noteHandle.current?.project({ kind: null }),
                         }),
                       ]
                     : []),
@@ -2542,18 +2602,6 @@ function NoteApp({
               </IconButton>
             </span>
           ) : null}
-          {task && !problem ? (
-            <IconButton
-              aria-label={panel === "open" ? "Fold the properties into a line" : "Show the properties beside the text"}
-              tip={panelRoom ? undefined : "The window is too narrow for the properties beside the text"}
-              aria-pressed={panel === "open" && panelRoom}
-              disabled={!panelRoom}
-              data-dag-taskpanel-toggle={panel}
-              onClick={togglePanel}
-            >
-              <PanelRight size={16} strokeWidth={2} aria-hidden="true" />
-            </IconButton>
-          ) : null}
           <Backlinks id={noteId} />
           {noteId ? <ExportButton key={name} what="note" options={NOTE_EXPORTS} onExport={exportNote} /> : null}
         </Toolbar>
@@ -2574,6 +2622,7 @@ function NoteApp({
         onPanelRoom={setPanelRoom}
         projects={projectChoices}
         facts={list.tasks[name]}
+        parent={parentLine}
         noteId={noteId}
         onProblem={setProblem}
         onSearch={openBrowser}
@@ -3215,6 +3264,8 @@ function BoardApp({
   const editingItem = editing && !snapshot && !locked ? (board?.items.find((it) => it.id === editing) ?? null) : null;
   const writingItem =
     editor.writing && !snapshot && !locked ? (board?.items.find((it) => it.id === editor.writing) ?? null) : null;
+
+  useBoardDetails({ snapshot, board, editingItem, locked, selected, editor });
 
   /*
    * What is wrong with the board that a person can act on, for the dock at the bottom, the panel
