@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { HUE_ORDER } from "../../src/dsl/ir";
 import { PROJECT_STATUSES } from "../../src/note/project";
-import { PRIORITIES, STATUSES } from "../../src/note/task";
+import { PRIORITIES, STATES } from "../../src/note/task";
 import { KINDS, TEXT_KINDS } from "../names";
 import { about, named } from "./fields";
 
@@ -24,9 +24,11 @@ export const Named = named("Named", "A document, by its name and kind.", z.objec
 
 export const Task = named(
   "Task",
-  "A note that is a task, as its frontmatter says, with what the listing knows beside it.",
+  "A note that is a task — its frontmatter says `kind: task` — with what the listing knows beside it.",
   z.object({
-    status: z.enum(STATUSES),
+    state: about("One of the seven; `inbox` when the file says none of them.", z.enum(STATES)),
+    number: about("The vault's number for it, `#31`; absent until one is minted.", z.int().optional()),
+    who: about("The agent it is handed to; absent, it is the person's.", z.string().optional()),
     due: about("`YYYY-MM-DD`.", z.string().optional()),
     start: about("`YYYY-MM-DD`.", z.string().optional()),
     priority: z.enum(PRIORITIES).optional(),
@@ -44,8 +46,8 @@ export const Project = named(
 
 export const NoteEvent = named(
   "Event",
-  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset.",
-  z.object({ start: z.string(), end: z.string().optional() }),
+  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event.",
+  z.object({ start: z.string(), end: z.string().optional(), where: z.string().optional() }),
 );
 
 export const Removed = named(

@@ -5033,7 +5033,7 @@
     "/__board/task": {
       "post": {
         "operationId": "task",
-        "summary": "Set a task's status, dates or priority",
+        "summary": "Set a task's state, dates, priority or who, or make a note a task",
         "description": "Recomputed over the text that beat it on a conflict, rather than refused: a line or two nobody else is likely to be writing.",
         "tags": [
           "documents"
@@ -5087,7 +5087,7 @@
             }
           },
           "400": {
-            "description": "A value that is not a status, a date or a priority; none sent; or a date or priority for a note with no status.",
+            "description": "A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5128,6 +5128,92 @@
           },
           "409": {
             "description": "The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/task/number": {
+      "post": {
+        "operationId": "taskNumber",
+        "summary": "Mint the vault's next task number",
+        "description": "For a writer that makes a note a task in its own text (the task's own page): the number is the vault's, counted in `.anydag/tasks.json`, never given twice — not even after its task is trashed. `/__board/create` and `/__board/task` mint one themselves.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The number, now this caller's to write.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "number"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The vault's count kept changing underneath; try again. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5262,7 +5348,7 @@
     "/__board/event": {
       "post": {
         "operationId": "event",
-        "summary": "Set when an event starts and ends",
+        "summary": "Set when an event starts and ends, and where it is",
         "tags": [
           "documents"
         ],
@@ -5315,7 +5401,7 @@
             }
           },
           "400": {
-            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end with no start, in the other form, or before the start.",
+            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12140,6 +12226,10 @@
               "null"
             ]
           },
+          "taskFolder": {
+            "type": "string",
+            "description": "The folder a new task is made in: Settings' `dag:tasks-folder`, else `Tasks`."
+          },
           "created": {
             "type": "object",
             "propertyNames": {
@@ -12204,6 +12294,7 @@
           "events",
           "tags",
           "templates",
+          "taskFolder",
           "created",
           "quizzes",
           "questions",
@@ -12216,13 +12307,28 @@
       "Task": {
         "type": "object",
         "properties": {
-          "status": {
+          "state": {
             "type": "string",
             "enum": [
+              "inbox",
+              "backlog",
               "todo",
               "in-progress",
-              "done"
-            ]
+              "in-review",
+              "done",
+              "cancelled"
+            ],
+            "description": "One of the seven; `inbox` when the file says none of them."
+          },
+          "number": {
+            "description": "The vault's number for it, `#31`; absent until one is minted.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "who": {
+            "description": "The agent it is handed to; absent, it is the person's.",
+            "type": "string"
           },
           "due": {
             "description": "`YYYY-MM-DD`.",
@@ -12272,9 +12378,9 @@
           }
         },
         "required": [
-          "status"
+          "state"
         ],
-        "description": "A note that is a task, as its frontmatter says, with what the listing knows beside it."
+        "description": "A note that is a task — its frontmatter says `kind: task` — with what the listing knows beside it."
       },
       "Project": {
         "type": "object",
@@ -12320,12 +12426,15 @@
           },
           "end": {
             "type": "string"
+          },
+          "where": {
+            "type": "string"
           }
         },
         "required": [
           "start"
         ],
-        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset."
+        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event."
       },
       "TextKind": {
         "type": "string",
@@ -12523,6 +12632,12 @@
             "description": "A `[[wikilink]]`'s target as written.",
             "type": "string"
           },
+          "task": {
+            "description": "A `#31` written in the text: the number of the task it names.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "type": {
             "type": "string"
           },
@@ -12698,6 +12813,12 @@
                 "wiki": {
                   "description": "A `[[wikilink]]`'s target as written.",
                   "type": "string"
+                },
+                "task": {
+                  "description": "A `#31` written in the text: the number of the task it names.",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
                 },
                 "type": {
                   "type": "string"
@@ -13412,21 +13533,44 @@
             "type": "string",
             "description": "The note's name."
           },
-          "status": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "task"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`task` makes a note a task (in Inbox unless `state` says otherwise); `null` makes it a note again, taking the `kind:` line out and keeping every other."
+          },
+          "state": {
             "anyOf": [
               {
                 "type": "string",
                 "enum": [
+                  "inbox",
+                  "backlog",
                   "todo",
                   "in-progress",
-                  "done"
+                  "in-review",
+                  "done",
+                  "cancelled"
                 ]
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The status; `null` makes the note no task."
+            "description": "One of the seven states; on a plain note it makes it a task. `null` takes the line out, which reads as Inbox."
+          },
+          "who": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent the task is handed to, or `null` for the person's own."
           },
           "due": {
             "type": [
@@ -13461,7 +13605,7 @@
           }
         },
         "additionalProperties": {},
-        "description": "What to change of a note that is a task. A field left out stays as it is; `null` takes its line out. At least one is sent.",
+        "description": "What to change of a note that is a task. A field left out stays as it is; `null` takes its line out. At least one is sent. A task with no number is given the vault's next one in the same write.",
         "required": [
           "name"
         ]
@@ -13539,10 +13683,17 @@
               "null"
             ],
             "description": "In `start`'s form: a date for an all-day event, a time for a timed one."
+          },
+          "where": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none."
           }
         },
         "additionalProperties": {},
-        "description": "When a note that is an event starts and ends. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone.",
+        "description": "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
         "required": [
           "name"
         ]

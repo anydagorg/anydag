@@ -974,18 +974,18 @@
   font-weight: 500;
   fill: var(--dag-color-ink);
 }
-/* A share drawn *inside* its own wedge is the one label that sits on a fill, so it carries the halo
-   an edge label has carried since M6 — the surface painted out from under the text rather than a
-   second colour invented for the occasion, which is the only answer that holds on a dark theme too
-   (its hues are light and its ink is light, so nothing about a fixed colour works on both). Its own
+/* A share drawn *inside* its own wedge is the one label that sits on a fill. The view picks
+   whichever of `card` and `ink` measures better on that wedge's fill and paints the other as the
+   halo, so a light wedge gets dark text with a light halo and a dark wedge the reverse. Its own
    width, because `edge.labelHalo` is tuned for a 600-weight mono label and at eleven pixels swallows
    the glyph. A value on the paper wears none. */
 .dag-chart__text--on-mark {
   paint-order: stroke;
-  stroke: var(--dag-color-paper);
   stroke-width: var(--dag-metric-chart-labelHalo);
   stroke-linejoin: round;
 }
+.dag-chart__text--on-mark-card { fill: var(--dag-color-card); stroke: var(--dag-color-ink); }
+.dag-chart__text--on-mark-ink { fill: var(--dag-color-ink); stroke: var(--dag-color-card); }
 .dag-chart__text--hero { font-weight: 600; fill: var(--dag-color-ink); }
 .dag-chart__text--heroLabel { font-size: var(--dag-type-chartHeroLabel); fill: var(--dag-color-slate); }
 

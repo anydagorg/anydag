@@ -1,0 +1,18 @@
+{
+  "about": "An event from Wednesday to Friday is one event, whose all-day end is its last day, inclusive.",
+  "bom": false,
+  "frontmatter": "kind: event\nstart: 2026-12-02\nend: 2026-12-04",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-02",
+    "end": "2026-12-04"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

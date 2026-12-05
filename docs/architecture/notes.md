@@ -27,7 +27,7 @@ somebody broke, still carried byte for byte — YAML cannot read it but its firs
 line. A body that opens with a rule, a sentence, and another rule is all body: drawn, searched and
 linked as such. Every reader and writer of a note's frontmatter asks `frontBlock` — `splitNote`, the
 task, project, event, tag, title and id readers and their writers, `fillTemplate`, the index and a
-rename's relink — so a writer never puts a `status:` line into text the page draws as the body; it
+rename's relink — so a writer never puts a `kind:` line into text the page draws as the body; it
 grows a frontmatter above the rule instead. A board, a quiz and a table find theirs the same way
 (#643): the format has one frontmatter rule.
 
@@ -216,8 +216,9 @@ place* in `editing.md`.
 
 A **template** is an ordinary note in the vault's **templates folder**; *New note from template* makes
 a new note from one, with a few variables filled in, and the new note is a plain note from then on.
-The template's frontmatter is carried over as it is, so a template with a `status:` makes a task and
-one with a `start:` an event — those are notes with a line — and nothing else about it is special.
+The template's frontmatter is carried over as it is, so a template with `kind: task` makes a task —
+given the vault's next number, never the template's — and one with a `start:` an event; those are
+notes with a line, and nothing else about it is special.
 
     ---
     title: "Meeting {{date}}"          Choosing it with the title "Q4 planning" makes
@@ -283,8 +284,8 @@ Eight things are load-bearing:
   too (`routes/docs.ts`). `test/server/kept.test.ts` holds both.
 - **The starters are written only when asked.** `src/note/starters.ts` is *Meeting*, *Daily* and *ADR*,
   written by `POST /__board/templates/starters` into the templates folder (`Templates` when none is named),
-  making the folder, and **never over a name that is taken**, in any kind. None carries a `status:` or a
-  `start:` (an ADR's status is a word in its text: `status: accepted` would be no task's), and the person
+  making the folder, and **never over a name that is taken**, in any kind. None carries a `kind:` or a
+  `start:` (an ADR's status is a word in its text, and `status: accepted` is no task's), and the person
   edits, renames and deletes them like any note.
 - **A template's braces are not YAML, and the parsers do not complain about it.** `due: {{date}}` is a flow
   map holding a flow map, which `yaml` warns about on every parse — to the server's stderr and the page's

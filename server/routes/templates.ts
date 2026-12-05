@@ -14,7 +14,7 @@ import type { Hono } from "hono";
 import { eventOf } from "../../src/note/event";
 import { UNTITLED, cleanTitle } from "../../src/note/format";
 import { STARTERS } from "../../src/note/starters";
-import { taskOf } from "../../src/note/task";
+import { taskOf, withTask } from "../../src/note/task";
 import { TEMPLATES_DEFAULT, fillTemplate, inTemplates } from "../../src/note/template";
 import type { Session } from "../context";
 import { withTitle } from "../frontmatter";
@@ -23,7 +23,7 @@ import { FromTemplateBody } from "../schema/vaults";
 import { withId } from "../ids";
 import { leafOf } from "../names";
 import { Refused } from "../vault";
-import { titled, zoneOf } from "./docs";
+import { mint, titled, zoneOf } from "./docs";
 
 /** What a template makes: a note, or a note that is a task or an event by the line it carries. */
 type Makes = "note" | "task" | "event";
@@ -74,6 +74,8 @@ export function templateRoutes(app: Hono, s: Session): void {
     /* Filled once; the id is the template's own, so the note takes a new one. */
     let text = withId(fillTemplate(source.text, { title: given || UNTITLED, at: new Date(), zone: zoneOf(s) }), null);
     if (given) text = withTitle(text, given, "note");
+    /* A template that makes a task makes a new one, with the vault's next number (#716). */
+    if (taskOf(text)) text = withTask(text, { number: await mint(s) });
     const asked = titled(into ? `${into}/${UNTITLED}` : UNTITLED, text);
     let settled: string;
     try {

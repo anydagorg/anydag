@@ -30,6 +30,17 @@ CLI's exports open `?snapshot=1`, which reads no preference, so they use the app
 unless the URL names one. This is the same refusal as the accent one layer out: a document may not
 decide how its reader sees it, and one vault must look the same board to board.
 
+**Four themes ship, and the two Neutrals are monochrome** (#708, decisions 8.0 to 8.2 of the design
+refresh). Paper (`paper`, *Light*) and Paper Dark (`paper-dark`, *Dark*) keep their warm greys and
+Inter; Neutral (`neutral`) and Neutral Dark (`neutral-dark`) keep the system's typeface and are black,
+white and the greys between. In the Neutrals the accent is ink: the primary action is the darkest
+shape in light and the lightest in dark, with `card` text, and the focus ring, a selected row's
+outline and tick and a link's underline are ink. Danger, warning and success keep their colours and
+are the only hues in the window; the ten diagram hues are greys, so a kind is told by shade, size and
+label. `check-theme` holds every theme to the same roles, and a PDF printed from either dark theme
+opens in the light default, since a dark theme's ink would print as pale text on white
+(`paperTheme()` in `src/theme/useTheme.ts`).
+
 **The chrome has its own scale, apart from the diagram's** (#205). `theme.ui` holds the app's font
 sizes and line heights, two weights, corners, three elevations, five layers, two durations and an
 easing, control heights, the focus ring and spacing; `applyTheme()` writes them as
@@ -106,11 +117,15 @@ count and a bar (`Progress`); a working control says what it is doing in its own
 its width. The state's column is the 650 px one decision 4.0 agreed; the beat is depth 6's one
 number when #682 settles every duration.
 
-**The scrim is `color.shadow`**, because no theme has a colour for one. It is the translucent
-elevation colour every card's shadow is drawn in, dark in every theme; the mixes of `ink` it
+**The scrim is `color.scrim`** (#684), a role of its own in every theme, translucent and dark: a
+theme can tune its shadows (`color.shadow`) without moving what its dialogs dim the page with. The
+two began as one value, so the split changed nothing on screen. The mixes of `ink` the frame
 replaced (10% for Settings, 14% for Feedback, none for Search) *lightened* the page in Paper Dark,
-whose ink is near white. It is one rule (`.dag-dialog`), so a `color.scrim` is one line if a theme
-ever wants its own.
+whose ink is near white. The frame (`.dag-dialog`) and the flashcards dialog paint it;
+`check-theme.mjs` refuses an opaque one, and `e2e/layers.spec.ts` holds that both read the role and
+not the shadow. **Paper's accent is #235EDF** for the same issue: `accent` is text, and it reads at
+4.5:1 on every ground in every theme (`test/accent-contrast.test.ts`; the ratios are in
+`DESIGN.md`).
 
 **The chrome's buttons are two components** (#207), `Button` and `IconButton` in
 `src/ui/controls.tsx`, beside `Switch`, `Check` and `TextField`. The shell had 42 mixes of height,

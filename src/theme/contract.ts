@@ -53,6 +53,14 @@ interface ThemeColor {
    * instead of the pale halo a light `outlineSoft` made.
    */
   shadow: string;
+  /**
+   * What a dialog dims the page behind it with.
+   *
+   * A role of its own so a theme can tune its shadows without moving its scrim; the two started as
+   * the same value in every theme. Translucent and darker than the paper, for the shadow's reasons:
+   * a mix of `ink` would lighten the page in a dark theme.
+   */
+  scrim: string;
   /** Dashed border of a node we do not own. */
   externalBorder: string;
 
@@ -186,7 +194,7 @@ interface ThemeType {
   legend: number;
 
   /**
-   * A chart's six sizes. Identical in all three themes, like `metric.chart`, so `metricsHash()`
+   * A chart's six sizes. Identical in every theme, like `metric.chart`, so `metricsHash()`
    * matches across a theme switch and a cached layout survives it.
    *
    * `chartHero` is the doctrine's floor rather than a suggestion — a hero figure is at least 48px
@@ -374,7 +382,7 @@ export interface ThemeMetric {
    * `w=`/`h=` *are* the box — the author drew it that big. What a theme decides here is what a
    * shape is when nobody said: how tall a button is, how big a sticky note comes out of the pad.
    *
-   * Identical in all three themes on purpose. `metricsHash()` keys the layout cache on the whole
+   * Identical in every theme on purpose. `metricsHash()` keys the layout cache on the whole
    * `metric` block, and `paper-dark` differs from `paper` only in colour, so a figure that
    * drifted between them would re-run every ELK layout on a theme switch to arrive at the same
    * coordinates.
@@ -446,7 +454,7 @@ export interface ThemeMetric {
    * of the block is filled the same way (the gaps, the radii, the marker, the tick budget); a key
    * nothing draws from is a claim, and a claim drifts, so nothing is written here ahead of a reader.
    *
-   * Identical in all three themes, like `sketch` and `seq`: `metricsHash()` keys the layout cache on
+   * Identical in every theme, like `sketch` and `seq`: `metricsHash()` keys the layout cache on
    * the whole `metric` block, and a figure that drifted between two themes that differ only in
    * colour would re-run every layout on a theme switch to arrive at the same coordinates.
    */
@@ -519,7 +527,7 @@ export interface ThemeMetric {
   /**
    * The Graph page (#459): what a file's dot, a link and a name measure, in CSS px on the screen.
    * Read by `src/ui/graph/` only, drawn in WebGL and on a 2D canvas, so no stylesheet reads them.
-   * Identical in all three themes, for `metricsHash()`'s reason.
+   * Identical in every theme, for `metricsHash()`'s reason.
    */
   graph: {
     /** A dot's radius with no link, and what each √link adds, up to `dotMax`, at zoom 1. */

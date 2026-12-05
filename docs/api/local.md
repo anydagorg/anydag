@@ -63,9 +63,10 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/duplicate`](#op-duplicate) | Copy a document |
 | `POST` | [`/__board/delete`](#op-delete) | Move a document to the trash |
 | `POST` | [`/__board/retitle`](#op-retitle) | Set a document's title |
-| `POST` | [`/__board/task`](#op-task) | Set a task's status, dates or priority |
+| `POST` | [`/__board/task`](#op-task) | Set a task's state, dates, priority or who, or make a note a task |
+| `POST` | [`/__board/task/number`](#op-tasknumber) | Mint the vault's next task number |
 | `POST` | [`/__board/project`](#op-project) | Set a project's status or colour |
-| `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends |
+| `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, and where it is |
 | `GET` | [`/__board/table`](#op-table) | A table, read |
 | `POST` | [`/__board/table`](#op-edittable) | Edit a table |
 | `POST` | [`/__board/quiz`](#op-editquiz) | Edit a quiz's questions |
@@ -587,7 +588,7 @@ Body (`application/json`): [`RetitleBody`](#schema-retitlebody).
 
 ### `POST /__board/task`
 
-**Set a task's status, dates or priority.** Recomputed over the text that beat it on a conflict, rather than refused: a line or two nobody else is likely to be writing.
+**Set a task's state, dates, priority or who, or make a note a task.** Recomputed over the text that beat it on a conflict, rather than refused: a line or two nobody else is likely to be writing.
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `task`.
 
@@ -596,11 +597,28 @@ Body (`application/json`): [`TaskBody`](#schema-taskbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; task: [`Task`](#schema-task), or `null` } | The task as it is now; `null` when the note is no task. |
-| 400 | [`Refusal`](#schema-refusal) | A value that is not a status, a date or a priority; none sent; or a date or priority for a note with no status. |
+| 400 | [`Refusal`](#schema-refusal) | A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-tasknumber"></a>
+
+### `POST /__board/task/number`
+
+**Mint the vault's next task number.** For a writer that makes a note a task in its own text (the task's own page): the number is the vault's, counted in `.anydag/tasks.json`, never given twice — not even after its task is trashed. `/__board/create` and `/__board/task` mint one themselves.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `taskNumber`.
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { number: integer } | The number, now this caller's to write. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | The vault's count kept changing underneath; try again. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 <a id="op-project"></a>
@@ -627,7 +645,7 @@ Body (`application/json`): [`ProjectBody`](#schema-projectbody).
 
 ### `POST /__board/event`
 
-**Set when an event starts and ends.**
+**Set when an event starts and ends, and where it is.**
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `event`.
 
@@ -636,7 +654,7 @@ Body (`application/json`): [`EventBody`](#schema-eventbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; event: [`Event`](#schema-event), or `null` } | The event as it is now; `null` when the note is no event. |
-| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end with no start, in the other form, or before the start. |
+| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2562,6 +2580,7 @@ Every document in the vault, by kind, with what the listing knows of each — ke
 | `events` | object | yes |  |
 | `tags` | object | yes |  |
 | `templates` | string, or `null` | yes | The templates folder, `null` when there is none. |
+| `taskFolder` | string | yes | The folder a new task is made in: Settings' `dag:tasks-folder`, else `Tasks`. |
 | `created` | object | yes |  |
 | `quizzes` | list of string | yes |  |
 | `questions` | object | yes | Each quiz's number of questions. |
@@ -2573,11 +2592,13 @@ Every document in the vault, by kind, with what the listing knows of each — ke
 
 ### `Task`
 
-A note that is a task, as its frontmatter says, with what the listing knows beside it.
+A note that is a task — its frontmatter says `kind: task` — with what the listing knows beside it.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `status` | `"todo"` or `"in-progress"` or `"done"` | yes |  |
+| `state` | `"inbox"` or `"backlog"` or `"todo"` or `"in-progress"` or `"in-review"` or `"done"` or `"cancelled"` | yes | One of the seven; `inbox` when the file says none of them. |
+| `number` | integer | no | The vault's number for it, `#31`; absent until one is minted. |
+| `who` | string | no | The agent it is handed to; absent, it is the person's. |
 | `due` | string | no | `YYYY-MM-DD`. |
 | `start` | string | no | `YYYY-MM-DD`. |
 | `priority` | `"urgent"` or `"high"` or `"medium"` or `"low"` | no |  |
@@ -2610,12 +2631,13 @@ One of the ten hues a tag or a project is drawn in.
 
 ### `Event`
 
-A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset.
+A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `start` | string | yes |  |
 | `end` | string | no |  |
+| `where` | string | no |  |
 
 <a id="schema-textkind"></a>
 
@@ -2658,6 +2680,7 @@ A reference out of a document: a `dag:` id, an embed or a `[[wikilink]]`, resolv
 |---|---|---|---|
 | `id` | string | yes | The target's id; `""` for a `[[wikilink]]` that names nothing. |
 | `wiki` | string | no | A `[[wikilink]]`'s target as written. |
+| `task` | integer | no | A `#31` written in the text: the number of the task it names. |
 | `type` | string | yes |  |
 | `part` | string | no | A block anchor or an item id inside the target. |
 | `text` | string | yes |  |
@@ -2700,9 +2723,10 @@ One document's references out, each with the document it names (`null` when none
 | `name` | string | yes |  |
 | `kind` | [`Kind`](#schema-kind) | yes |  |
 | `title` | string, or `null` | yes |  |
-| `refs` | list of { id, wiki, type, part, text, target } | yes |  |
+| `refs` | list of { id, wiki, task, type, part, text, target } | yes |  |
 | `refs[].id` | string | yes | The target's id; `""` for a `[[wikilink]]` that names nothing. |
 | `refs[].wiki` | string | no | A `[[wikilink]]`'s target as written. |
+| `refs[].task` | integer | no | A `#31` written in the text: the number of the task it names. |
 | `refs[].type` | string | yes |  |
 | `refs[].part` | string | no | A block anchor or an item id inside the target. |
 | `refs[].text` | string | yes |  |
@@ -2963,12 +2987,14 @@ A document's new title.
 
 ### `TaskBody`
 
-What to change of a note that is a task. A field left out stays as it is; `null` takes its line out. At least one is sent.
+What to change of a note that is a task. A field left out stays as it is; `null` takes its line out. At least one is sent. A task with no number is given the vault's next one in the same write.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | The note's name. |
-| `status` | `"todo"` or `"in-progress"` or `"done"`, or `null` | no | The status; `null` makes the note no task. |
+| `kind` | `"task"`, or `null` | no | `task` makes a note a task (in Inbox unless `state` says otherwise); `null` makes it a note again, taking the `kind:` line out and keeping every other. |
+| `state` | `"inbox"` or `"backlog"` or `"todo"` or `"in-progress"` or `"in-review"` or `"done"` or `"cancelled"`, or `null` | no | One of the seven states; on a plain note it makes it a task. `null` takes the line out, which reads as Inbox. |
+| `who` | string, or `null` | no | The agent the task is handed to, or `null` for the person's own. |
 | `due` | string, or `null` | no | `due`: `YYYY-MM-DD`, or `null` to take it out. |
 | `start` | string, or `null` | no | `start`: `YYYY-MM-DD`, or `null` to take it out. |
 | `priority` | `"urgent"` or `"high"` or `"medium"` or `"low"`, or `null` | no | The priority, or `null` for none. |
@@ -2989,13 +3015,14 @@ What to change of a note that is a project. A field left out stays as it is; `nu
 
 ### `EventBody`
 
-When a note that is an event starts and ends. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone.
+When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | The note's name. |
 | `start` | string, or `null` | no | A date (`YYYY-MM-DD`, all day) or a time. |
 | `end` | string, or `null` | no | In `start`'s form: a date for an all-day event, a time for a timed one. |
+| `where` | string, or `null` | no | Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none. |
 
 <a id="schema-table"></a>
 

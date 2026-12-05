@@ -28,12 +28,13 @@ import { stampItems } from "../src/board/stamp";
 import { isItemType, type BoardItem, type BoardLink } from "../src/board/types";
 import type { Attrs } from "../src/board/attrs";
 import { splitNote } from "../src/note/format";
-import { frontBlock } from "../src/note/front";
+import { frontBlock, readFront } from "../src/note/front";
 import { isDisplay, remarkMath } from "../src/note/math";
-import { eventOf } from "../src/note/event";
+import { type EventChange, eventOf, withEvent } from "../src/note/event";
 import { projectOf } from "../src/note/project";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
-import { taskOf, withKeys } from "../src/note/task";
+import { kindOfFront } from "../src/note/kind";
+import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
 import { applyQuizOps } from "../src/quiz/ops";
 import { parseQuiz, pinned } from "../src/quiz/parse";
 import { refsInBoard, refsInMarkdown, type Ref } from "../src/refs/extract";
@@ -203,6 +204,7 @@ function readNote(text: string): Obj {
     body: split.body,
     title: split.title ?? null,
     id: frontId(text),
+    kind: kindOfFront(readFront(text)) ?? null,
     task: taskOf(text) ?? null,
     project: projectOf(text) ?? null,
     event: eventOf(text) ?? null,
@@ -214,12 +216,18 @@ function readNote(text: string): Obj {
 
 interface NoteEdit {
   frontmatter?: Record<string, string | null>;
+  task?: TaskChange;
+  event?: EventChange;
   tags?: TagChange;
   title?: string;
 }
 
 function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.frontmatter) return withKeys(text, edit.frontmatter, Object.keys(edit.frontmatter));
+  /* The task writer: the page's, the server's and every agent's, with making a task's Inbox (#716). */
+  if (edit.task) return withTask(text, taskChangeFor(text, edit.task));
+  /* The event writer: the page's, the server's and every agent's, with making an event's kind (#735). */
+  if (edit.event) return withEvent(text, edit.event);
   if (edit.tags) return withTags(text, edit.tags);
   if (edit.title !== undefined) return withTitle(text, edit.title, "note");
   return null;

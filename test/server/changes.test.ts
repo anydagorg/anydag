@@ -329,10 +329,10 @@ describe("note changes", () => {
     const name = await env.vault.create("n", "note", "# N\n");
     const f = await feed();
     await sleep(100);
-    await env.vault.write(name, "note", "---\nstatus: done\n---\n# N\n", null);
+    await env.vault.write(name, "note", "---\nkind: task\nstate: done\n---\n# N\n", null);
     const got = await doc(f, "n", (d) => !!d.task);
     /* The feed carries what the listing counts beside the frontmatter: a body, and when it changed. */
-    expect(got.task).toEqual({ status: "done", body: true, changed: expect.any(Number) });
+    expect(got.task).toEqual({ state: "done", body: true, changed: expect.any(Number) });
     expect(got.event).toBeNull();
     expect(got.project).toBeNull();
   });

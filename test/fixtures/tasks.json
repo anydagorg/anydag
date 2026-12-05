@@ -1,78 +1,710 @@
 {
-  "//": "What makes a note a task, read and written by `taskOf`/`withTask` in src/note/task.ts (test/tasks.test.ts), which the server, the page and the CLI all import. One list of cases, so the sidebar, the Tasks page and a card on a board cannot disagree about what a note is.",
+  "//": "What makes a note a task, read and written by `taskOf`/`withTask` in src/note/task.ts (test/tasks.test.ts), which the server, the page and the CLI all import. One list of cases, so the sidebar, the Tasks page and a card on a board cannot disagree about what a note is. Since #716 a task is a note whose frontmatter says `kind: task`; a `status:` line means nothing.",
   "read": [
-    { "why": "a status", "text": "---\ntitle: Plan\nstatus: todo\n---\nbody\n", "task": { "status": "todo" } },
-    { "why": "a status and a due date", "text": "---\ntitle: Plan\nstatus: in-progress\ndue: 2026-10-03\n---\n", "task": { "status": "in-progress", "due": "2026-10-03" } },
-    { "why": "done", "text": "---\nstatus: done\n---\n", "task": { "status": "done" } },
-    { "why": "case does not matter", "text": "---\nstatus: DONE\n---\n", "task": { "status": "done" } },
-    { "why": "a space where the hyphen goes", "text": "---\nstatus: In progress\n---\n", "task": { "status": "in-progress" } },
-    { "why": "an underscore where the hyphen goes", "text": "---\nstatus: in_progress\n---\n", "task": { "status": "in-progress" } },
-    { "why": "to do, spelled as two words", "text": "---\nstatus: To Do\n---\n", "task": { "status": "todo" } },
-    { "why": "to-do, hyphenated", "text": "---\nstatus: to-do\n---\n", "task": { "status": "todo" } },
-    { "why": "quoted, and trimmed", "text": "---\nstatus: \"  done  \"\n---\n", "task": { "status": "done" } },
-    { "why": "a synonym is not a status", "text": "---\nstatus: doing\n---\n", "task": null },
-    { "why": "a word the three cannot hold is not a status", "text": "---\nstatus: blocked\n---\n", "task": null },
-    { "why": "run together is not a status", "text": "---\nstatus: inprogress\n---\n", "task": null },
-    { "why": "an empty status", "text": "---\nstatus:\n---\n", "task": null },
-    { "why": "a boolean is not a status", "text": "---\nstatus: true\n---\n", "task": null },
-    { "why": "a number is not a status", "text": "---\nstatus: 1\n---\n", "task": null },
-    { "why": "a due date alone is not a task", "text": "---\ntitle: Plan\ndue: 2026-10-03\n---\n", "task": null },
-    { "why": "no frontmatter", "text": "status: todo\n", "task": null },
-    { "why": "a status under another key is not the note's", "text": "---\ntask:\n  status: todo\n---\n", "task": null },
-    { "why": "a frontmatter that is not YAML", "text": "---\nstatus: [\n---\n", "task": null },
-    { "why": "a frontmatter that is a list", "text": "---\n- status\n---\n", "task": null },
-    { "why": "CRLF line ends", "text": "---\r\nstatus: todo\r\ndue: 2026-10-03\r\n---\r\nbody", "task": { "status": "todo", "due": "2026-10-03" } },
-    { "why": "among a board's own keys", "text": "---\ntheme: neutral\nstatus: done\npages: [a, b]\ndue: 2026-01-31\n---\n", "task": { "status": "done", "due": "2026-01-31" } },
-    { "why": "a quoted due date", "text": "---\nstatus: todo\ndue: '2026-10-03'\n---\n", "task": { "status": "todo", "due": "2026-10-03" } },
-    { "why": "a day that does not exist is no due date", "text": "---\nstatus: todo\ndue: 2026-02-30\n---\n", "task": { "status": "todo" } },
-    { "why": "a leap day in a leap year", "text": "---\nstatus: todo\ndue: 2028-02-29\n---\n", "task": { "status": "todo", "due": "2028-02-29" } },
-    { "why": "a leap day in any other year", "text": "---\nstatus: todo\ndue: 2027-02-29\n---\n", "task": { "status": "todo" } },
-    { "why": "digits not padded", "text": "---\nstatus: todo\ndue: 2026-1-3\n---\n", "task": { "status": "todo" } },
-    { "why": "a time of day is not a date", "text": "---\nstatus: todo\ndue: 2026-10-03T10:00\n---\n", "task": { "status": "todo" } },
-    { "why": "a year below a hundred is a year", "text": "---\nstatus: todo\ndue: 0026-10-03\n---\n", "task": { "status": "todo", "due": "0026-10-03" } },
-    { "why": "there is no year zero", "text": "---\nstatus: todo\ndue: 0000-01-01\n---\n", "task": { "status": "todo" } },
-    { "why": "a due date that is a number", "text": "---\nstatus: todo\ndue: 20261003\n---\n", "task": { "status": "todo" } },
-    { "why": "a start date and a due date span the days between", "text": "---\nstatus: todo\nstart: 2026-09-28\ndue: 2026-10-03\n---\n", "task": { "status": "todo", "start": "2026-09-28", "due": "2026-10-03" } },
-    { "why": "a start date alone", "text": "---\nstatus: in-progress\nstart: 2026-09-28\n---\n", "task": { "status": "in-progress", "start": "2026-09-28" } },
-    { "why": "a timed start is no start date", "text": "---\nstatus: todo\nstart: 2026-09-28T09:00+02:00\n---\n", "task": { "status": "todo" } },
-    { "why": "an end is not a task's", "text": "---\nstatus: todo\nstart: 2026-09-28\nend: 2026-10-03\n---\n", "task": { "status": "todo", "start": "2026-09-28" } },
-    { "why": "a priority", "text": "---\nstatus: todo\npriority: urgent\n---\n", "task": { "status": "todo", "priority": "urgent" } },
-    { "why": "a priority in capitals, with space round it", "text": "---\nstatus: todo\npriority: '  High '\n---\n", "task": { "status": "todo", "priority": "high" } },
-    { "why": "a word that is not one of the four is no priority", "text": "---\nstatus: todo\npriority: P1\n---\n", "task": { "status": "todo" } },
-    { "why": "a number is no priority", "text": "---\nstatus: todo\npriority: 1\n---\n", "task": { "status": "todo" } },
-    { "why": "none is no fifth level", "text": "---\nstatus: todo\npriority: none\n---\n", "task": { "status": "todo" } },
-    { "why": "a priority alone is not a task", "text": "---\npriority: high\n---\n", "task": null }
+    {
+      "why": "the kind and a state",
+      "text": "---\ntitle: Plan\nkind: task\nstate: todo\n---\nbody\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "a state and a due date",
+      "text": "---\ntitle: Plan\nkind: task\nstate: in-progress\ndue: 2026-10-03\n---\n",
+      "task": {
+        "state": "in-progress",
+        "due": "2026-10-03"
+      }
+    },
+    {
+      "why": "done",
+      "text": "---\nkind: task\nstate: done\n---\n",
+      "task": {
+        "state": "done"
+      }
+    },
+    {
+      "why": "case does not matter",
+      "text": "---\nkind: task\nstate: DONE\n---\n",
+      "task": {
+        "state": "done"
+      }
+    },
+    {
+      "why": "a space where the hyphen goes",
+      "text": "---\nkind: task\nstate: In progress\n---\n",
+      "task": {
+        "state": "in-progress"
+      }
+    },
+    {
+      "why": "an underscore where the hyphen goes",
+      "text": "---\nkind: task\nstate: in_progress\n---\n",
+      "task": {
+        "state": "in-progress"
+      }
+    },
+    {
+      "why": "to do, spelled as two words",
+      "text": "---\nkind: task\nstate: To Do\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "to-do, hyphenated",
+      "text": "---\nkind: task\nstate: to-do\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "quoted, and trimmed",
+      "text": "---\nkind: task\nstate: \"  done  \"\n---\n",
+      "task": {
+        "state": "done"
+      }
+    },
+    {
+      "why": "a synonym is no state, and the task is in Inbox",
+      "text": "---\nkind: task\nstate: doing\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "a word the three cannot hold is no state, and the task is in Inbox",
+      "text": "---\nkind: task\nstate: blocked\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "run together is no state, and the task is in Inbox",
+      "text": "---\nkind: task\nstate: inprogress\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "an empty state is in Inbox",
+      "text": "---\nkind: task\nstate:\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "a boolean is no state, and the task is in Inbox",
+      "text": "---\nkind: task\nstate: true\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "a number is no state, and the task is in Inbox",
+      "text": "---\nkind: task\nstate: 1\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "a due date alone is not a task",
+      "text": "---\ntitle: Plan\ndue: 2026-10-03\n---\n",
+      "task": null
+    },
+    {
+      "why": "no frontmatter",
+      "text": "kind: task\nstate: todo\n",
+      "task": null
+    },
+    {
+      "why": "a kind under another key is not the note's",
+      "text": "---\nitem:\n  kind: task\n---\n",
+      "task": null
+    },
+    {
+      "why": "a frontmatter that is not YAML",
+      "text": "---\nkind: task\nstate: [\n---\n",
+      "task": null
+    },
+    {
+      "why": "a frontmatter that is a list",
+      "text": "---\n- kind: task\n---\n",
+      "task": null
+    },
+    {
+      "why": "CRLF line ends",
+      "text": "---\r\nkind: task\r\nstate: todo\r\ndue: 2026-10-03\r\n---\r\nbody",
+      "task": {
+        "state": "todo",
+        "due": "2026-10-03"
+      }
+    },
+    {
+      "why": "among a board's own keys",
+      "text": "---\ntheme: neutral\nkind: task\nstate: done\npages: [a, b]\ndue: 2026-01-31\n---\n",
+      "task": {
+        "state": "done",
+        "due": "2026-01-31"
+      }
+    },
+    {
+      "why": "a quoted due date",
+      "text": "---\nkind: task\nstate: todo\ndue: '2026-10-03'\n---\n",
+      "task": {
+        "state": "todo",
+        "due": "2026-10-03"
+      }
+    },
+    {
+      "why": "a day that does not exist is no due date",
+      "text": "---\nkind: task\nstate: todo\ndue: 2026-02-30\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "a leap day in a leap year",
+      "text": "---\nkind: task\nstate: todo\ndue: 2028-02-29\n---\n",
+      "task": {
+        "state": "todo",
+        "due": "2028-02-29"
+      }
+    },
+    {
+      "why": "a leap day in any other year",
+      "text": "---\nkind: task\nstate: todo\ndue: 2027-02-29\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "digits not padded",
+      "text": "---\nkind: task\nstate: todo\ndue: 2026-1-3\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "a time of day is not a date",
+      "text": "---\nkind: task\nstate: todo\ndue: 2026-10-03T10:00\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "a year below a hundred is a year",
+      "text": "---\nkind: task\nstate: todo\ndue: 0026-10-03\n---\n",
+      "task": {
+        "state": "todo",
+        "due": "0026-10-03"
+      }
+    },
+    {
+      "why": "there is no year zero",
+      "text": "---\nkind: task\nstate: todo\ndue: 0000-01-01\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "a due date that is a number",
+      "text": "---\nkind: task\nstate: todo\ndue: 20261003\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "a start date and a due date span the days between",
+      "text": "---\nkind: task\nstate: todo\nstart: 2026-09-28\ndue: 2026-10-03\n---\n",
+      "task": {
+        "state": "todo",
+        "start": "2026-09-28",
+        "due": "2026-10-03"
+      }
+    },
+    {
+      "why": "a start date alone",
+      "text": "---\nkind: task\nstate: in-progress\nstart: 2026-09-28\n---\n",
+      "task": {
+        "state": "in-progress",
+        "start": "2026-09-28"
+      }
+    },
+    {
+      "why": "a timed start is no start date",
+      "text": "---\nkind: task\nstate: todo\nstart: 2026-09-28T09:00+02:00\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "an end is not a task's",
+      "text": "---\nkind: task\nstate: todo\nstart: 2026-09-28\nend: 2026-10-03\n---\n",
+      "task": {
+        "state": "todo",
+        "start": "2026-09-28"
+      }
+    },
+    {
+      "why": "a priority",
+      "text": "---\nkind: task\nstate: todo\npriority: urgent\n---\n",
+      "task": {
+        "state": "todo",
+        "priority": "urgent"
+      }
+    },
+    {
+      "why": "a priority in capitals, with space round it",
+      "text": "---\nkind: task\nstate: todo\npriority: '  High '\n---\n",
+      "task": {
+        "state": "todo",
+        "priority": "high"
+      }
+    },
+    {
+      "why": "a word that is not one of the four is no priority",
+      "text": "---\nkind: task\nstate: todo\npriority: P1\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "a number is no priority",
+      "text": "---\nkind: task\nstate: todo\npriority: 1\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "none is no fifth level",
+      "text": "---\nkind: task\nstate: todo\npriority: none\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "a priority alone is not a task",
+      "text": "---\npriority: high\n---\n",
+      "task": null
+    },
+    {
+      "why": "a status alone is a note, not a task (#716)",
+      "text": "---\ntitle: Plan\nstatus: todo\n---\nbody\n",
+      "task": null
+    },
+    {
+      "why": "a status beside the kind means nothing: the state is Inbox",
+      "text": "---\nkind: task\nstatus: done\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "the kind alone is a task in Inbox",
+      "text": "---\nkind: task\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "the kind in capitals",
+      "text": "---\nkind: ' Task '\nstate: todo\n---\n",
+      "task": {
+        "state": "todo"
+      }
+    },
+    {
+      "why": "a reserved kind is not a task",
+      "text": "---\nkind: event\nstate: todo\n---\n",
+      "task": null
+    },
+    {
+      "why": "a kind nobody knows is not a task",
+      "text": "---\nkind: chore\nstate: todo\n---\n",
+      "task": null
+    },
+    {
+      "why": "a kind that is a list is not a task",
+      "text": "---\nkind: [task]\n---\n",
+      "task": null
+    },
+    {
+      "why": "each of the seven states",
+      "text": "---\nkind: task\nstate: in-review\n---\n",
+      "task": {
+        "state": "in-review"
+      }
+    },
+    {
+      "why": "backlog",
+      "text": "---\nkind: task\nstate: Backlog\n---\n",
+      "task": {
+        "state": "backlog"
+      }
+    },
+    {
+      "why": "cancelled",
+      "text": "---\nkind: task\nstate: cancelled\n---\n",
+      "task": {
+        "state": "cancelled"
+      }
+    },
+    {
+      "why": "cancelled, spelled the American way",
+      "text": "---\nkind: task\nstate: canceled\n---\n",
+      "task": {
+        "state": "cancelled"
+      }
+    },
+    {
+      "why": "in review, with a space",
+      "text": "---\nkind: task\nstate: In review\n---\n",
+      "task": {
+        "state": "in-review"
+      }
+    },
+    {
+      "why": "a number",
+      "text": "---\nkind: task\nnumber: 31\nstate: todo\n---\n",
+      "task": {
+        "state": "todo",
+        "number": 31
+      }
+    },
+    {
+      "why": "a number written as it is said",
+      "text": "---\nkind: task\nnumber: '#31'\n---\n",
+      "task": {
+        "state": "inbox",
+        "number": 31
+      }
+    },
+    {
+      "why": "a number in quotes",
+      "text": "---\nkind: task\nnumber: \"7\"\n---\n",
+      "task": {
+        "state": "inbox",
+        "number": 7
+      }
+    },
+    {
+      "why": "zero is no number",
+      "text": "---\nkind: task\nnumber: 0\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "a fraction is no number",
+      "text": "---\nkind: task\nnumber: 3.5\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "a negative is no number",
+      "text": "---\nkind: task\nnumber: -4\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "a word is no number",
+      "text": "---\nkind: task\nnumber: thirty\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "who it is handed to",
+      "text": "---\nkind: task\nstate: todo\nwho: claude-code\n---\n",
+      "task": {
+        "state": "todo",
+        "who": "claude-code"
+      }
+    },
+    {
+      "why": "an empty who is the person's",
+      "text": "---\nkind: task\nwho: '  '\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    },
+    {
+      "why": "a who that is not a string is the person's",
+      "text": "---\nkind: task\nwho: 3\n---\n",
+      "task": {
+        "state": "inbox"
+      }
+    }
   ],
   "write": [
-    { "why": "a status added after the title", "text": "---\ntitle: Plan\n---\nbody\n", "set": { "status": "todo" }, "out": "---\ntitle: Plan\nstatus: todo\n---\nbody\n" },
-    { "why": "a status changed where it is", "text": "---\nstatus: todo\ntitle: Plan\n---\n", "set": { "status": "done" }, "out": "---\nstatus: done\ntitle: Plan\n---\n" },
-    { "why": "a due date added at the end, after a comment", "text": "---\ntitle: X\nstatus: todo\n# kept\n---\n", "set": { "due": "2026-10-03" }, "out": "---\ntitle: X\nstatus: todo\n# kept\ndue: 2026-10-03\n---\n" },
-    { "why": "a due date taken out", "text": "---\ntitle: X\nstatus: todo\ndue: 2026-10-03\n---\nbody", "set": { "due": null }, "out": "---\ntitle: X\nstatus: todo\n---\nbody" },
-    { "why": "no longer a task, and the title stays", "text": "---\ntitle: X\nstatus: done\ndue: 2026-10-03\n---\nbody", "set": { "status": null, "due": null }, "out": "---\ntitle: X\n---\nbody" },
-    { "why": "a block left empty goes altogether", "text": "---\nstatus: done\ndue: 2026-10-03\n---\nbody", "set": { "status": null, "due": null }, "out": "body" },
-    { "why": "a note with no frontmatter grows one, with nothing after it", "text": "body\n", "set": { "status": "todo" }, "out": "---\nstatus: todo\n---\nbody\n" },
-    { "why": "an empty note", "text": "", "set": { "status": "todo", "due": "2026-10-03" }, "out": "---\nstatus: todo\ndue: 2026-10-03\n---\n" },
-    { "why": "taking out what is not there changes nothing", "text": "body\n", "set": { "status": null }, "out": "body\n" },
-    { "why": "asking for nothing changes nothing", "text": "---\ntitle: X\n---\n", "set": {}, "out": "---\ntitle: X\n---\n" },
-    { "why": "CRLF line ends are kept", "text": "---\r\ntitle: W\r\n---\r\nbody", "set": { "status": "todo" }, "out": "---\r\ntitle: W\r\nstatus: todo\r\n---\r\nbody" },
-    { "why": "a folded value's continuation lines go with it", "text": "---\nstatus: >-\n  in\n  progress\ntitle: T\n---\n", "set": { "status": "done" }, "out": "---\nstatus: done\ntitle: T\n---\n" },
-    { "why": "a blank line at the end of the block stays at the end", "text": "---\ntitle: T\n\n---\nbody", "set": { "status": "todo" }, "out": "---\ntitle: T\nstatus: todo\n\n---\nbody" },
-    { "why": "a key that only starts with the word is another key", "text": "---\nstatusline: on\n---\n", "set": { "status": "todo" }, "out": "---\nstatusline: on\nstatus: todo\n---\n" },
-    { "why": "the body is never read for a key", "text": "---\ntitle: T\n---\nstatus: todo\n", "set": { "status": "done" }, "out": "---\ntitle: T\nstatus: done\n---\nstatus: todo\n" },
-    { "why": "a start date added after the due date", "text": "---\nstatus: todo\ndue: 2026-10-03\n---\n", "set": { "start": "2026-09-28" }, "out": "---\nstatus: todo\ndue: 2026-10-03\nstart: 2026-09-28\n---\n" },
-    { "why": "no longer a task takes the start date with it", "text": "---\ntitle: X\nstatus: todo\nstart: 2026-09-28\n---\n", "set": { "status": null, "due": null, "start": null }, "out": "---\ntitle: X\n---\n" },
-    { "why": "a priority added at the end", "text": "---\ntitle: X\nstatus: todo\n---\n", "set": { "priority": "high" }, "out": "---\ntitle: X\nstatus: todo\npriority: high\n---\n" },
-    { "why": "a priority that was not one of the four is replaced where it is", "text": "---\nstatus: todo\npriority: P1\ndue: 2026-10-03\n---\n", "set": { "priority": "low" }, "out": "---\nstatus: todo\npriority: low\ndue: 2026-10-03\n---\n" },
-    { "why": "a priority taken out", "text": "---\nstatus: todo\npriority: medium\n---\nbody", "set": { "priority": null }, "out": "---\nstatus: todo\n---\nbody" },
-    { "why": "no longer a task takes the priority with it", "text": "---\ntitle: X\nstatus: todo\npriority: urgent\n---\n", "set": { "status": null, "due": null, "start": null, "priority": null }, "out": "---\ntitle: X\n---\n" }
+    {
+      "why": "made a task: the kind and a state added after the title",
+      "text": "---\ntitle: Plan\n---\nbody\n",
+      "set": {
+        "kind": "task",
+        "state": "todo"
+      },
+      "out": "---\ntitle: Plan\nkind: task\nstate: todo\n---\nbody\n"
+    },
+    {
+      "why": "a state changed where it is",
+      "text": "---\nstate: todo\nkind: task\ntitle: Plan\n---\n",
+      "set": {
+        "state": "done"
+      },
+      "out": "---\nstate: done\nkind: task\ntitle: Plan\n---\n"
+    },
+    {
+      "why": "a due date added at the end, after a comment",
+      "text": "---\ntitle: X\nkind: task\n# kept\n---\n",
+      "set": {
+        "due": "2026-10-03"
+      },
+      "out": "---\ntitle: X\nkind: task\n# kept\ndue: 2026-10-03\n---\n"
+    },
+    {
+      "why": "a due date taken out",
+      "text": "---\ntitle: X\nkind: task\ndue: 2026-10-03\n---\nbody",
+      "set": {
+        "due": null
+      },
+      "out": "---\ntitle: X\nkind: task\n---\nbody"
+    },
+    {
+      "why": "no longer a task: the kind line goes and every other line stays",
+      "text": "---\ntitle: X\nkind: task\nnumber: 31\nstate: done\ndue: 2026-10-03\n---\nbody",
+      "set": {
+        "kind": null
+      },
+      "out": "---\ntitle: X\nnumber: 31\nstate: done\ndue: 2026-10-03\n---\nbody"
+    },
+    {
+      "why": "a task again: the kind comes back and the state it had is kept",
+      "text": "---\ntitle: X\nnumber: 31\nstate: done\n---\nbody",
+      "set": {
+        "kind": "task"
+      },
+      "out": "---\ntitle: X\nnumber: 31\nstate: done\nkind: task\n---\nbody"
+    },
+    {
+      "why": "a block left empty goes altogether",
+      "text": "---\nkind: task\n---\nbody",
+      "set": {
+        "kind": null
+      },
+      "out": "body"
+    },
+    {
+      "why": "a note with no frontmatter grows one, with nothing after it",
+      "text": "body\n",
+      "set": {
+        "kind": "task",
+        "state": "inbox"
+      },
+      "out": "---\nkind: task\nstate: inbox\n---\nbody\n"
+    },
+    {
+      "why": "an empty note",
+      "text": "",
+      "set": {
+        "kind": "task",
+        "number": 4,
+        "state": "todo",
+        "due": "2026-10-03"
+      },
+      "out": "---\nkind: task\nnumber: 4\nstate: todo\ndue: 2026-10-03\n---\n"
+    },
+    {
+      "why": "taking out what is not there changes nothing",
+      "text": "body\n",
+      "set": {
+        "kind": null
+      },
+      "out": "body\n"
+    },
+    {
+      "why": "asking for nothing changes nothing",
+      "text": "---\ntitle: X\n---\n",
+      "set": {},
+      "out": "---\ntitle: X\n---\n"
+    },
+    {
+      "why": "CRLF line ends are kept",
+      "text": "---\r\ntitle: W\r\n---\r\nbody",
+      "set": {
+        "kind": "task",
+        "state": "todo"
+      },
+      "out": "---\r\ntitle: W\r\nkind: task\r\nstate: todo\r\n---\r\nbody"
+    },
+    {
+      "why": "a folded value's continuation lines go with it",
+      "text": "---\nkind: task\nstate: >-\n  in\n  review\ntitle: T\n---\n",
+      "set": {
+        "state": "done"
+      },
+      "out": "---\nkind: task\nstate: done\ntitle: T\n---\n"
+    },
+    {
+      "why": "a blank line at the end of the block stays at the end",
+      "text": "---\ntitle: T\n\n---\nbody",
+      "set": {
+        "kind": "task"
+      },
+      "out": "---\ntitle: T\nkind: task\n\n---\nbody"
+    },
+    {
+      "why": "a key that only starts with the word is another key",
+      "text": "---\nstatement: on\nkind: task\n---\n",
+      "set": {
+        "state": "todo"
+      },
+      "out": "---\nstatement: on\nkind: task\nstate: todo\n---\n"
+    },
+    {
+      "why": "the body is never read for a key",
+      "text": "---\nkind: task\n---\nstate: todo\n",
+      "set": {
+        "state": "done"
+      },
+      "out": "---\nkind: task\nstate: done\n---\nstate: todo\n"
+    },
+    {
+      "why": "a status line is another key, and is left alone",
+      "text": "---\nstatus: todo\n---\n",
+      "set": {
+        "kind": "task",
+        "state": "todo"
+      },
+      "out": "---\nstatus: todo\nkind: task\nstate: todo\n---\n"
+    },
+    {
+      "why": "a start date added after the due date",
+      "text": "---\nkind: task\ndue: 2026-10-03\n---\n",
+      "set": {
+        "start": "2026-09-28"
+      },
+      "out": "---\nkind: task\ndue: 2026-10-03\nstart: 2026-09-28\n---\n"
+    },
+    {
+      "why": "a priority added at the end",
+      "text": "---\ntitle: X\nkind: task\n---\n",
+      "set": {
+        "priority": "high"
+      },
+      "out": "---\ntitle: X\nkind: task\npriority: high\n---\n"
+    },
+    {
+      "why": "a priority that was not one of the four is replaced where it is",
+      "text": "---\nkind: task\npriority: P1\ndue: 2026-10-03\n---\n",
+      "set": {
+        "priority": "low"
+      },
+      "out": "---\nkind: task\npriority: low\ndue: 2026-10-03\n---\n"
+    },
+    {
+      "why": "a priority taken out",
+      "text": "---\nkind: task\npriority: medium\n---\nbody",
+      "set": {
+        "priority": null
+      },
+      "out": "---\nkind: task\n---\nbody"
+    },
+    {
+      "why": "a who added",
+      "text": "---\nkind: task\n---\n",
+      "set": {
+        "who": "claude-code"
+      },
+      "out": "---\nkind: task\nwho: claude-code\n---\n"
+    },
+    {
+      "why": "a who YAML would read as something else is quoted",
+      "text": "---\nkind: task\n---\n",
+      "set": {
+        "who": "true"
+      },
+      "out": "---\nkind: task\nwho: \"true\"\n---\n"
+    },
+    {
+      "why": "a who with a colon is quoted",
+      "text": "---\nkind: task\n---\n",
+      "set": {
+        "who": "agent: codex"
+      },
+      "out": "---\nkind: task\nwho: \"agent: codex\"\n---\n"
+    },
+    {
+      "why": "a who taken out is the person's again",
+      "text": "---\nkind: task\nwho: codex\n---\n",
+      "set": {
+        "who": null
+      },
+      "out": "---\nkind: task\n---\n"
+    },
+    {
+      "why": "a number set where it is",
+      "text": "---\nkind: task\nnumber: 3\n---\n",
+      "set": {
+        "number": 12
+      },
+      "out": "---\nkind: task\nnumber: 12\n---\n"
+    },
+    {
+      "why": "a number a task did not have goes under its kind",
+      "text": "---\ntitle: X\nkind: task\nstate: todo\ndue: 2026-10-03\n---\n",
+      "set": {
+        "number": 7
+      },
+      "out": "---\ntitle: X\nkind: task\nnumber: 7\nstate: todo\ndue: 2026-10-03\n---\n"
+    },
+    {
+      "why": "a number on a note with no kind goes at the end",
+      "text": "---\ntitle: X\nstate: todo\n---\n",
+      "set": {
+        "number": 7
+      },
+      "out": "---\ntitle: X\nstate: todo\nnumber: 7\n---\n"
+    }
   ],
   "stems": [
-    {"why": "a title read as a name", "title": "Ship the pricing page", "stem": "ship-the-pricing-page"},
-    {"why": "punctuation becomes one hyphen", "title": "Q3 plan — draft", "stem": "q3-plan-draft"},
-    {"why": "accents are folded, and a slash is a character, never a folder", "title": "Été / hiver", "stem": "ete-hiver"},
-    {"why": "hyphens and spaces at the ends go", "title": "  --Leading and trailing--  ", "stem": "leading-and-trailing"},
-    {"why": "a title with nothing a name can spell", "title": "日本語", "stem": ""},
-    {"why": "capped at sixty", "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "stem": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
-    {"why": "capped without a hyphen left at the end", "title": "word word word word word word word word word word word word word word word word word word word word", "stem": "word-word-word-word-word-word-word-word-word-word-word-word"}
+    {
+      "why": "a title read as a name",
+      "title": "Ship the pricing page",
+      "stem": "ship-the-pricing-page"
+    },
+    {
+      "why": "punctuation becomes one hyphen",
+      "title": "Q3 plan — draft",
+      "stem": "q3-plan-draft"
+    },
+    {
+      "why": "accents are folded, and a slash is a character, never a folder",
+      "title": "Été / hiver",
+      "stem": "ete-hiver"
+    },
+    {
+      "why": "hyphens and spaces at the ends go",
+      "title": "  --Leading and trailing--  ",
+      "stem": "leading-and-trailing"
+    },
+    {
+      "why": "a title with nothing a name can spell",
+      "title": "日本語",
+      "stem": ""
+    },
+    {
+      "why": "capped at sixty",
+      "title": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "stem": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "why": "capped without a hyphen left at the end",
+      "title": "word word word word word word word word word word word word word word word word word word word word",
+      "stem": "word-word-word-word-word-word-word-word-word-word-word-word"
+    }
   ]
 }

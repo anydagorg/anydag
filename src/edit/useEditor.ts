@@ -160,6 +160,19 @@ export const typing = (t: EventTarget | null): boolean =>
     or move something, and are refused. */
 const READS: ReadonlySet<Command> = new Set(["select", "hand", "boards", "help"]);
 
+/**
+ * What lies over the board gets the Escape first, one thing at a time: Settings, the shortcut sheet,
+ * then the library's tray. The dock's `⋯` is a menu and closes itself, so with it open the key is
+ * left alone for it. True when the board's own chain is done with this press.
+ */
+function escapeOver(take: () => void, settings?: () => void, help?: () => void, tray?: () => boolean): boolean {
+  const done = (close?: () => void): true => (take(), close?.(), true);
+  if (document.querySelector("[data-dag-settings]")) return done(settings);
+  if (document.querySelector("[data-dag-shortcuts]")) return done(help);
+  if (document.querySelector("[data-dag-more-menu]")) return true;
+  return tray?.() ? done() : false;
+}
+
 /** ELK snaps to the theme's grid; a hand-placed item should land on the same one. */
 const snap = (v: number, grid: number) => Math.round(v / grid) * grid;
 /** How wide a placed card is when nothing says (`noteCard`'s width), for spacing a row of them. */
@@ -597,7 +610,7 @@ export interface Editor {
    * Save the selection — or, with nothing selected, the whole page — as a reusable component.
    *
    * It lands in `boards/components/` as a board of its own, so it is openable, editable and in
-   * git, and it shows up in the library panel of every open board. Resolves to the name it was
+   * git, and it shows up in the library of every open board. Resolves to the name it was
    * given, or `null` when there was nothing to save.
    */
   saveAsComponent(name?: string): Promise<string | null>;
@@ -703,10 +716,12 @@ interface Options {
    * notice, and `commit`, `put` and every `/__board/create` underneath refuse as a floor.
    */
   locked?: boolean;
-  /** The `L` key: show or hide the library panel. */
+  /** `space L`: open or close the library's tray. */
   onLibrary?(): void;
   /** Open it, rather than toggle it — how a saved component shows itself. */
   onLibraryOpen?(): void;
+  /** Escape, offered to the library's tray before anything held on the board. True when it took it. */
+  onTrayEscape?(): boolean;
   /** The `?` key: show or hide the shortcut sheet. */
   onHelp?(): void;
   /** `space O`: the board browser — which board is open is `App`'s, not the editor's. */
@@ -744,6 +759,7 @@ export function useEditor({
   locked = false,
   onLibrary,
   onLibraryOpen,
+  onTrayEscape,
   onHelp,
   onBoards,
   onSettings,
@@ -2475,6 +2491,8 @@ export function useEditor({
   onLibraryRef.current = onLibrary;
   const onLibraryOpenRef = useRef(onLibraryOpen);
   onLibraryOpenRef.current = onLibraryOpen;
+  const onTrayEscapeRef = useRef(onTrayEscape);
+  onTrayEscapeRef.current = onTrayEscape;
 
   /* ---- gestures ---- */
 
@@ -4410,12 +4428,11 @@ export function useEditor({
       }
 
       switch (e.key) {
-        case "Escape":
+        case "Escape": {
           /* A card over the board first: it sits over everything, and its Escape must not also
              clear what is selected underneath. One handler, in one order, rather than three racing
              on the window. */
-          if (document.querySelector("[data-dag-settings]")) return (take(), onSettingsRef.current?.());
-          if (document.querySelector("[data-dag-shortcuts]")) return (take(), onHelpRef.current?.());
+          if (escapeOver(take, onSettingsRef.current, onHelpRef.current, onTrayEscapeRef.current)) return;
           /* The pick before the panel and before the selection: it is the innermost thing that is
              held, so it is the first thing let go. A second Escape does what one always did. */
           if (pn || pe) return (take(), clearPick());
@@ -4427,6 +4444,7 @@ export function useEditor({
              first; the next Escape puts the pen down. */
           if (toolRef.current === "pen") return (take(), setTool("select"));
           return;
+        }
         case "Delete":
         case "Backspace":
           if (pn) return (take(), removePickedNode());

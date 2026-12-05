@@ -15,7 +15,7 @@ import { z } from "zod";
 import { HUE_ORDER } from "../../src/dsl/ir";
 import { cleanTitle } from "../../src/note/format";
 import { hueOf, PROJECT_STATUSES, projectStatusOf } from "../../src/note/project";
-import { dueOf, PRIORITIES, priorityOf, STATUSES, statusOf } from "../../src/note/task";
+import { dueOf, PRIORITIES, priorityOf, STATES, stateOf, whoOf } from "../../src/note/task";
 import { OPS_SHAPE } from "../handle";
 import { anyKind, baseFrom, err, textKind } from "../http";
 import { about, body, field, json, kept, named, param } from "./fields";
@@ -154,13 +154,30 @@ const day = (key: string) =>
 
 export const TaskBody = body(
   "TaskBody",
-  "What to change of a note that is a task. A field left out stays as it is; `null` takes its line out. At least one is sent.",
+  "What to change of a note that is a task. A field left out stays as it is; `null` takes its line out. At least one is sent. A task with no number is given the vault's next one in the same write.",
   {
     name: name("The note's name."),
-    status: field(
-      z.enum(STATUSES).nullable(),
-      "The status; `null` makes the note no task.",
-      (raw) => either(raw, statusOf, `\`${str(raw)}\` is not a status: ${STATUSES.join(", ")}`),
+    kind: field(
+      z.literal("task").nullable(),
+      "`task` makes a note a task (in Inbox unless `state` says otherwise); `null` makes it a note again, taking the `kind:` line out and keeping every other.",
+      (raw) =>
+        either(
+          raw,
+          (v) => (v === "task" ? ("task" as const) : undefined),
+          `\`${str(raw)}\` is not a kind this sets: send \`task\` or \`null\``,
+        ),
+      "skip",
+    ),
+    state: field(
+      z.enum(STATES).nullable(),
+      "One of the seven states; on a plain note it makes it a task. `null` takes the line out, which reads as Inbox.",
+      (raw) => either(raw, stateOf, `\`${str(raw)}\` is not a state: ${STATES.join(", ")}`),
+      "skip",
+    ),
+    who: field(
+      z.string().nullable(),
+      "The agent the task is handed to, or `null` for the person's own.",
+      (raw) => either(raw, whoOf, "`who` names an agent: send a name, or `null` for your own"),
       "skip",
     ),
     due: day("due"),
@@ -198,11 +215,15 @@ export const ProjectBody = body(
 
 export const EventBody = body(
   "EventBody",
-  "When a note that is an event starts and ends. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone.",
+  "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
   {
     name: name("The note's name."),
     start: kept(z.string().nullable(), "A date (`YYYY-MM-DD`, all day) or a time."),
     end: kept(z.string().nullable(), "In `start`'s form: a date for an all-day event, a time for a timed one."),
+    where: kept(
+      z.string().nullable(),
+      "Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none.",
+    ),
   },
   ["name"],
 );
@@ -291,6 +312,7 @@ const Listing = named(
     events: z.record(z.string(), NoteEvent),
     tags: z.record(z.string(), z.array(z.string())),
     templates: about("The templates folder, `null` when there is none.", z.string().nullable()),
+    taskFolder: about("The folder a new task is made in: Settings' `dag:tasks-folder`, else `Tasks`.", z.string()),
     created: z.record(z.string(), z.string()),
     quizzes: z.array(z.string()),
     questions: about("Each quiz's number of questions.", z.record(z.string(), z.int())),
@@ -312,6 +334,7 @@ const Ref = named(
   z.object({
     id: about('The target\'s id; `""` for a `[[wikilink]]` that names nothing.', z.string()),
     wiki: about("A `[[wikilink]]`'s target as written.", z.string().optional()),
+    task: about("A `#31` written in the text: the number of the task it names.", z.int().optional()),
     type: z.string(),
     part: about("A block anchor or an item id inside the target.", z.string().optional()),
     text: z.string(),
@@ -707,7 +730,7 @@ export const DOC_ROUTES = [
     method: "post",
     path: "/__board/task",
     operationId: "task",
-    summary: "Set a task's status, dates or priority",
+    summary: "Set a task's state, dates, priority or who, or make a note a task",
     description:
       "Recomputed over the text that beat it on a conflict, rather than refused: a line or two nobody else is likely to be writing.",
     tag: TAG,
@@ -716,10 +739,21 @@ export const DOC_ROUTES = [
       200: json("The task as it is now; `null` when the note is no task.", z.object({ name: z.string(), task: Task.nullable() })),
     },
     refuses: {
-      400: "A value that is not a status, a date or a priority; none sent; or a date or priority for a note with no status.",
+      400: "A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task.",
       404: "No such note.",
       409: "The note kept changing underneath the edit.",
     },
+  }),
+  route({
+    method: "post",
+    path: "/__board/task/number",
+    operationId: "taskNumber",
+    summary: "Mint the vault's next task number",
+    description:
+      "For a writer that makes a note a task in its own text (the task's own page): the number is the vault's, counted in `.anydag/tasks.json`, never given twice — not even after its task is trashed. `/__board/create` and `/__board/task` mint one themselves.",
+    tag: TAG,
+    answers: { 200: json("The number, now this caller's to write.", z.object({ number: z.int() })) },
+    refuses: { 409: "The vault's count kept changing underneath; try again." },
   }),
   route({
     method: "post",
@@ -744,7 +778,7 @@ export const DOC_ROUTES = [
     method: "post",
     path: "/__board/event",
     operationId: "event",
-    summary: "Set when an event starts and ends",
+    summary: "Set when an event starts and ends, and where it is",
     tag: TAG,
     body: { schema: EventBody },
     answers: {
@@ -754,7 +788,7 @@ export const DOC_ROUTES = [
       ),
     },
     refuses: {
-      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end with no start, in the other form, or before the start.",
+      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start.",
       404: "No such note.",
       409: "The note kept changing underneath the edit.",
     },

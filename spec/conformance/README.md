@@ -93,17 +93,19 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
   "body",                                   // everything after the block, as written
   "title": "…" | null,
   "id": "k3f9x2m1qa" | null | false,        // false: a foreign `id:`
-  "task": {"status", "due"?, "start"?, "priority"?} | null,
+  "kind": "task" | "event" | "project" | null,
+  "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?} | null,
   "project": {"status", "hue"?} | null,
-  "event": {"start", "end"?} | null,
+  "event": {"start", "end"?, "where"?} | null,
   "tags": ["…"],
   "refs": [reference],
   "math": [{"tex", "display": bool, "block": bool}]
 }
 ```
 
-Edit: `{"frontmatter": {key: "value" | null}}`, `{"tags": {"add"?, "remove"?, "rename"?}}` or
-`{"title": "…"}`.
+Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "state"?, "priority"?,
+"due"?, "start"?, "who"?}}`, `{"event": {"kind"?, "start"?, "end"?, "where"?}}` (each a value or
+`null`), `{"tags": {"add"?, "remove"?, "rename"?}}` or `{"title": "…"}`.
 
 ### Quiz ([`quiz.md`](../quiz.md))
 
@@ -144,7 +146,7 @@ already, so no case relies on a random id.
 
 ### References ([`references.md`](../references.md))
 
-`{"refs": [{"id", "wiki"?, "type": "link" | "embed", "part"?, "text"}]}`.
+`{"refs": [{"id", "wiki"?, "task"?, "type": "link" | "embed", "part"?, "text"}]}`.
 
 ### The JSON-only files
 

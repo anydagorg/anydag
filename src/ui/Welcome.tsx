@@ -17,7 +17,7 @@ import { useMemo, useState } from "react";
 
 import { everyFile, type BoardTree, type FileKind, type TextKind } from "@/board/useBoard";
 import { chordFor } from "@/edit/bindings";
-import { overdue, today } from "@/note/task";
+import { finished, overdue, today } from "@/note/task";
 import { lockedAffordance, refuseLocked, setLocked } from "@/settings/lock";
 
 import { StateForm } from "./StateForm";
@@ -135,12 +135,12 @@ export function Welcome({
   }, [files, stored]);
 
   /* What is due by the end of the coming week, soonest first. A task past its date is still due —
-     it is the first thing the list should say — so the window has no lower bound but "not done". */
+     it is the first thing the list should say — so the window has no lower bound but "not finished". */
   const due = useMemo(() => {
     if (!list.loaded) return [];
     const end = weekFrom(today());
     return Object.entries(list.tasks)
-      .filter(([, task]) => task.status !== "done" && task.due !== undefined && task.due <= end)
+      .filter(([, task]) => !finished(task.state) && task.due !== undefined && task.due <= end)
       .map(([name, task]) => ({ name, task, title: list.titles[name] ?? leaf(name) }))
       .sort(
         (a, b) => (a.task.due ?? "").localeCompare(b.task.due ?? "") || collation({ numeric: true }).compare(a.title, b.title),
