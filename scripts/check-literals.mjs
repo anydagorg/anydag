@@ -299,7 +299,7 @@ const CHROME_ROWS = [
   ".dag-listrow",
   ".dag-tasks__row",
   ".dag-tasks-new__row",
-  ".dag-welcome__row",
+  ".dag-home__row",
   ".dag-trash__row",
   ".dag-hit",
   /* Find and run's rows (#676): list rows, laid out by the field. */

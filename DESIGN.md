@@ -272,8 +272,8 @@ preference is the browser's and the app's home's, never a file in the folder.
 
 **One row draws every list of a page's things** (#664, decisions 4.0 and 5.0 of the design refresh):
 `ListRow` in `src/ui/ListRow.tsx`, drawn by `dag-listrow` in `src/styles/chrome/04-file-lists.css`.
-A task (`dag-tasks__row`) and a line in the Trash (`dag-trash__row`) are one today; a file on Home
-and a search result move onto it in their own issues. It has four slots, left to right: a **mark**
+A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`) and a row on Home (`dag-home__row`)
+are one today; a search result moves onto it in its own issue. It has four slots, left to right: a **mark**
 (`dag-listrow__mark`: a status, a kind), the **name** (`dag-listrow__name`, which grows and
 ellipsises), quiet **facts** (`dag-listrow__facts`, the fact voice), and at the **end** a date or a
 state (`dag-listrow__end`). A list's own stylesheet lays its slots out (its padding, its columns) and
@@ -366,7 +366,7 @@ These keep a plain `<button>`, and the code says why at each one:
 - the vault switcher (a picker's trigger);
 - the wordmark, and the folders and title in the page header (words that go somewhere), and the
   window row's folded tabs on a phone (a picker's trigger);
-- the empty board's and the Home card's tiles, which have a key or a kind under each name;
+- the empty board's tiles, which have a key under each name;
 - the selection bar's *Move*, *To vault* and *Trash*, which carry their word (#215);
 - the dock's *Locked* chip.
 
@@ -466,6 +466,33 @@ line says what is being read (`LoadingLine` in a page, `PageLoading` for the who
 page and no skeleton row. Work with a length shows a count and a bar (`Progress`, `dag-progress`,
 `dag-progress__bar`, `dag-progress__fill`); a working control says what it is doing in its own words
 and holds its width. `prefers-reduced-motion` stops anything that moves, as it does everywhere.
+
+## Home
+
+**Home is one reading column** (#675, decisions 2.1, 4.1 and 4.4 of the design refresh): `Home` in
+`src/ui/Home.tsx`, what it shows worked out in `src/ui/homeLists.ts`, drawn by `dag-home` in
+`src/styles/chrome/05-empty-and-errors.css`. The column is the one every text page shares,
+`--chrome-column` (650px), centred and the same at 1440, 1024 and 390px; there is no second layout
+for a narrow window and no second column for a wide one.
+
+- **Headed by the date** (`dag-home__date`, the title voice), the day in the vault's time zone, said
+  in the person's locale. The page header says *Home* and nothing more.
+- **Four sections, in this order, each drawn only when it has a row**: Today (what is overdue and
+  due, and today's events), Continue (what this browser opened last, then what was made since),
+  Practise (the quizzes with questions in Mistakes) and Start. A section is a label in the label
+  voice (`dag-home__label`) over `ListRow`s (`dag-home__row`). **An empty section is never drawn**,
+  not even as a heading with a line under it: a vault of boards and nothing else is Continue and
+  Start.
+- **A row's name is its one control and covers the row** (`dag-home__open`, which is also the row's
+  `dag-listrow__main`), so a press anywhere opens it and the keyboard's focus draws the row's ring.
+  An overdue task is the *needs you* state, said in words (*Overdue, Tue 1 Dec*).
+- **Start is buttons**, the chrome's `Button` (`dag-home__starts`), and *From a template* when the
+  vault has templates. **In an empty vault Start grows**: under the state form's heading (*This vault
+  is empty*), every kind of file is a row with one line on what it is for, then the two ways a vault
+  fills without the app writing anything — another folder, and an agent. There are no example files
+  and no checklist, and nothing is written until the person makes something.
+- `npm run check:design` holds the column: no rule in the chrome types `650px` but `--chrome-column`'s
+  own, and `dag-home__column` and `dag-state` read it.
 
 ## Overlays and layers
 
