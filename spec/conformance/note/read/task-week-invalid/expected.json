@@ -1,0 +1,17 @@
+{
+  "about": "A week the year does not have (2027 has 52) and an impossible day are absent, and their lines are left as they are (#720).",
+  "bom": false,
+  "frontmatter": "kind: task\nstate: todo\nweek: 2027-W53\nday: 2026-02-30",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "task",
+  "task": {
+    "state": "todo"
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

@@ -1,0 +1,21 @@
+{
+  "about": "A task's `week:` is an ISO week label, read lenient in case (`2026-w49` is `2026-W49`), and its `day:` a date; `due:` beside them is the deadline (#720).",
+  "bom": false,
+  "frontmatter": "title: Ship\nkind: task\nnumber: 31\nstate: todo\nweek: 2026-w49\nday: 2026-12-04\ndue: 2026-12-10",
+  "body": "",
+  "title": "Ship",
+  "id": null,
+  "kind": "task",
+  "task": {
+    "state": "todo",
+    "number": 31,
+    "due": "2026-12-10",
+    "week": "2026-W49",
+    "day": "2026-12-04"
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

@@ -13,6 +13,7 @@ import { Session } from "../../server/context";
 import { inProcess } from "../../server/mcp/backend";
 import { buildMcp } from "../../server/mcp/server";
 import { TOOLS } from "../../server/mcp/tools";
+import { writePrefs } from "../../server/routes/prefs";
 import { BOARD, makeEnv, sweepTemps, write, type Env } from "./helpers";
 
 let env: Env;
@@ -244,6 +245,27 @@ describe("documents", () => {
     await call(c, "task_set", { name: note.name, state: "todo" });
     const rows = (await call(c, "task_list")).data.tasks;
     expect(rows.map((r: any) => r.number).sort()).toEqual([1, 2]);
+  });
+
+  it("task_plan sets and clears a week and a day, task_week lists the week, task_list says both (#720)", async () => {
+    writePrefs(session, "app", { "dag:time-zone": "UTC" });
+    const c = await connect();
+    const t = (await call(c, "task_create", { title: "Plan it" })).data;
+    const now = (await call(c, "task_week")).data;
+    expect(now.week).toBe(now.this_week);
+    const planned = (await call(c, "task_plan", { name: t.name, day: "today" })).data;
+    expect(planned.task).toMatchObject({ week: now.this_week, day: now.today });
+    expect((await call(c, "task_week")).data.tasks).toEqual([
+      expect.objectContaining({ name: t.name, number: 1, day: now.today, today: true, carried: null }),
+    ]);
+    expect((await call(c, "task_list")).data.tasks[0]).toMatchObject({ week: now.this_week, day: now.today });
+    const next = (await call(c, "task_plan", { name: t.name, week: "next" })).data.task;
+    expect(next.day).toBeUndefined();
+    expect((await call(c, "task_week", { week: "next" })).data.tasks.map((x: any) => x.name)).toEqual([t.name]);
+    const off = (await call(c, "task_plan", { name: t.name, week: "none" })).data.task;
+    expect(off.week).toBeUndefined();
+    expect((await call(c, "task_plan", { name: t.name })).error).toBeDefined();
+    expect((await call(c, "task_plan", { name: t.name, week: "soon" })).error).toBeDefined();
   });
 
   it("task_log adds the agent's line as the file's last, exactly as a person's would be (#717)", async () => {

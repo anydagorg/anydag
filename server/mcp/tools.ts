@@ -49,6 +49,8 @@ import { eventText } from "../../src/note/event";
 import { logText } from "../../src/note/log";
 import { repeatOf, untilOf, withSeries } from "../../src/note/repeat";
 import { occurrences } from "../../src/note/series";
+import type { Plan } from "../../src/note/plan";
+import { plusWeeks } from "../../src/note/week";
 import { joinOf, withJoin } from "../../src/note/project";
 import { FetchRefused, fetchFile, type Fetched } from "../fetch";
 import { endsBeforeItStarts, placed, withTitle } from "../frontmatter";
@@ -322,6 +324,8 @@ const taskRow = (
   due: task.due ?? null,
   start: task.start ?? null,
   who: task.who ?? null,
+  week: task.week ?? null,
+  day: task.day ?? null,
   project,
   milestone,
   tags,
@@ -1153,7 +1157,7 @@ const taskTools: Tool[] = [
   tool({
     name: "task_list",
     description: withNote(
-      "Every task — a note whose frontmatter says `kind: task` — with its `number` (`#31`, the vault's count; null until one is minted), title, `state`, priority (`urgent`, `high`, `medium`, `low`, or null for none), due date, start date, `who` (the agent it is handed to; null for the person's own) and the project it is in (its name, off the task's `project:` line) and the milestone it names, in the Tasks page's order: in progress, in review, todo, inbox, backlog, done, cancelled, each by due date then title. A task with a start and a due date spans the days between on the calendar. A note with only a `status:` line is not a task.\n\n" +
+      "Every task — a note whose frontmatter says `kind: task` — with its `number` (`#31`, the vault's count; null until one is minted), title, `state`, priority (`urgent`, `high`, `medium`, `low`, or null for none), due date (a deadline), start date, `week` (the week it is planned for, `2026-W49`; null for none) and `day` (its pick inside that week; null for none — `task_plan` sets both, `task_week` lists a week), `who` (the agent it is handed to; null for the person's own) and the project it is in (its name, off the task's `project:` line) and the milestone it names, in the Tasks page's order: in progress, in review, todo, inbox, backlog, done, cancelled, each by due date then title. A task with a start and a due date spans the days between on the calendar. A note with only a `status:` line is not a task.\n\n" +
         "The seven states: `inbox` (captured, not yet decided), `backlog` (worth doing, not now), `todo` (next), `in-progress`, `in-review` (the work is back and waits for the person), `done`, `cancelled`.\n\n" +
         "`parent` is the number of the task it is a sub-task of and `blocked_by` the number of the task it waits on, each null for none; `subtasks` is a parent's count, `{done, total}` of its sub-tasks with a cancelled one counted in neither (null when it has none), and `blocked` is true while the task it waits on is listed and not finished.\n\n" +
         "`number` finds one task by its number (`31` or `#31`). `project` narrows to one project, named by its name or its note — wherever a task's file is — or `none` for the tasks in no project. `state` narrows to one state. `tag` narrows to the tasks carrying one tag, ignoring case — or `none` for those carrying none.",
@@ -1279,6 +1283,59 @@ const taskTools: Tool[] = [
           "say what to change: a `state`, a `priority`, a `due` date, a `start` date, `who`, a `project`, a `milestone`, `task`, or more than one",
         );
       return kit.api("POST", "/__board/task", { vault: v, body });
+    },
+  }),
+  tool({
+    name: "task_plan",
+    description: withNote(
+      "Plan a task (#720): set or clear its `week` — the week it is planned for — and its `day`, a pick for one day inside that week. A task has a day, not an hour: a thing with an hour is an event.\n\n" +
+        '`week` is an ISO week label (`2026-W49`), `"this"` or `"next"`, or `"none"` to take it off (which takes the day off too). `day` is `YYYY-MM-DD`, `"today"`, or `"none"` to take the pick off; a day sets the week to the one that holds it, and a week that does not hold the task\'s day takes the day off. Weeks start on the day Settings says (*Weeks start on*); in a vault whose weeks start on Sunday or Saturday, `2026-W49` is the week that holds that ISO week\'s Monday. "Today" is in the vault\'s time zone. Only the `week:` and `day:` lines change. A deadline is `task_set`\'s `due`.',
+    ),
+    write: true,
+    input: {
+      name: z.string(),
+      week: z.string().optional(),
+      day: z.string().optional(),
+      vault,
+    },
+    run: async ({ name, week, day, vault: v }, kit) => {
+      kit.needWrite("plan a task");
+      if (week === undefined && day === undefined) throw new ToolError("say what to plan: a `week`, a `day`, or both");
+      const needNow = week === "this" || week === "next" || day === "today";
+      const now = needNow ? await kit.api("GET", "/__board/week", { vault: v }) : null;
+      const body: Record<string, unknown> = { name };
+      if (week !== undefined)
+        body.week = week === "none" ? null : week === "this" ? now.thisWeek : week === "next" ? plusWeeks(now.thisWeek, 1) : week;
+      if (day !== undefined) body.day = day === "none" ? null : day === "today" ? now.today : day;
+      return kit.api("POST", "/__board/task/plan", { vault: v, body });
+    },
+  }),
+  tool({
+    name: "task_week",
+    description: withNote(
+      'A week\'s tasks (#720): every task planned for `week` (an ISO week label such as `2026-W49`, `"next"`, or left out for this week) and, for this week, every task carried into it — planned for a week that ended with it unfinished — each with its `number`, title, `state`, `day` (its pick, or null), `due` and what its plan says today: `carried` (how many weeks it has been carried; null when it is not), `left` (a pick from an earlier day this week, not finished), `today` (picked for today) and `overdue` (its due date has passed, not finished). Carried over is worked out from the `week:` line and today, never written: a carried task stays as it is until the person keeps it in this week (`task_plan` with `week: "this"`), sends it to Backlog or cancels it (`task_set`). The answer says the days the week holds (`first`, `last`, by *Weeks start on*) and today, in the vault\'s time zone.',
+    ),
+    write: false,
+    input: { week: z.string().optional(), vault },
+    run: async ({ week, vault: v }, kit) => {
+      let asked = week;
+      if (week === "next") asked = plusWeeks((await kit.api("GET", "/__board/week", { vault: v })).thisWeek, 1);
+      const got = await kit.api("GET", "/__board/week", { vault: v, query: asked && asked !== "this" ? { week: asked } : {} });
+      const tasks = (got.tasks as { name: string; title: string; task: Task; plan: Plan }[]).map(
+        ({ name, title, task, plan }) => ({
+          name,
+          number: task.number ?? null,
+          title,
+          state: task.state,
+          day: task.day ?? null,
+          due: task.due ?? null,
+          carried: plan.carried ?? null,
+          left: plan.left === true,
+          today: plan.today === true,
+          overdue: plan.overdue === true,
+        }),
+      );
+      return { week: got.week, first: got.first, last: got.last, this_week: got.thisWeek, today: got.today, tasks };
     },
   }),
   tool({

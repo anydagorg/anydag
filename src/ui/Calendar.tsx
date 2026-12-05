@@ -171,10 +171,12 @@ const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean 
   !!a && !!b && a.start === b.start && a.end === b.end;
 
 /**
- * Whether an item moves when it is dragged: an event or a task — never a note, whose day is the
- * store's, nor an event from another calendar, which is not this app's to change.
+ * Whether an item moves when it is dragged: an event or a task's dates — never a note, whose day is
+ * the store's, nor an event from another calendar, which is not this app's to change, nor a task's
+ * pick for a day (#720), which is set where it is planned.
  */
-const movable = (item: CalItem): boolean => (item.kind === "event" && !item.outside) || item.kind === "task";
+const movable = (item: CalItem): boolean =>
+  (item.kind === "event" && !item.outside) || (item.kind === "task" && item.as !== "day");
 
 /** Which end of a bar or a block a press was on: its start (left, or top) or its end (right, or bottom). */
 type Edge = "start" | "end";
@@ -218,8 +220,12 @@ interface Asking {
   at: At;
 }
 
-/** What tells one occurrence of a series from another, where both are drawn: its date. */
-const itemKey = (item: CalItem): string => `${item.kind}:${item.name}${item.occurrence ? `@${item.occurrence}` : ""}`;
+/**
+ * What tells one occurrence of a series from another, where both are drawn: its date — and a task on
+ * its day from the same task on its due date (#720).
+ */
+const itemKey = (item: CalItem): string =>
+  `${item.kind}:${item.name}${item.occurrence ? `@${item.occurrence}` : ""}${item.as === "day" ? ":day" : ""}`;
 
 /** A bar's or a block's item, and whether it is cut at either end of what is drawn. */
 const cutOf = ({ item, before, after }: { item: CalItem; before: boolean; after: boolean }) => ({ item, before, after });
@@ -1009,14 +1015,19 @@ function KindMark({ kind, item }: { kind: CalKind; item?: CalItem }) {
   return <Icon size={12} strokeWidth={2} aria-hidden="true" className="dag-calendar__mark" />;
 }
 
-/** What an item's tooltip says after its title: when it is, and — an event — where (#735). */
+/**
+ * What an item's tooltip says after its title: when it is — a task's day it is picked for, or its
+ * dates, *Due* for its deadline (#720) — and, an event, where (#735).
+ */
 function itemWords(item: CalItem): string {
-  const words = item.event
-    ? whenWords(item.event)
-    : item.task
-      ? `${item.first === item.last ? item.last : `${item.first} – ${item.last}`}`
-      : "Made that day";
-  const placed = item.event?.where ? `${words} · ${item.event.where}` : words;
+  if (!item.event) {
+    if (!item.task) return "Made that day";
+    if (item.as === "day") return `Picked for ${item.first}`;
+    const days = item.first === item.last ? item.last : `${item.first} – ${item.last}`;
+    return item.as === "deadline" ? `Due ${days}` : days;
+  }
+  const words = whenWords(item.event);
+  const placed = item.event.where ? `${words} · ${item.event.where}` : words;
   /* An occurrence says its series repeats, and how (#736). */
   return item.series?.repeat ? `${placed} · ${repeatWords(item.series)}` : placed;
 }
@@ -1077,6 +1088,7 @@ function FileLink({ item, style, before, after, short, grab, axis, onOpen, onMen
       data-dag-cal-item={item.name}
       data-dag-cal-occurrence={item.occurrence}
       data-kind={item.kind}
+      data-dag-cal-as={item.as}
       data-done={isFinished(item.task) ? "" : undefined}
       data-before={before ? "" : undefined}
       data-after={after ? "" : undefined}
