@@ -9,8 +9,10 @@ of the window: the lockup beside the toggle — which goes home, one press from 
 Home — then **four kinds, in this
 order**. **Places** — Home, Tasks, Calendar, Quizzes, Graph — are named rows under their own label.
 **Files** are the favourites and the tree, under theirs. **Tools** are find and run (the
-*Search* row, which opens its field: *Find and run* in [`search.md`](search.md), #676), New — one row whose menu makes every kind — and the Assistant, under
-theirs. **Housekeeping** is at the foot: the vault switcher's menu, Trash, Sync, Send feedback and
+*Search* row, which opens its field: *Find and run* in [`search.md`](search.md), #676) and New — one row whose menu makes every kind — under
+theirs. The Assistant has no row (#669, decision 2.4): it is a tool beside the page, opened from the
+window row's *Assistant* into the side panel (*The side panel*, below), and its full page from that
+panel's *Open in Assistant* or find and run. **Housekeeping** is at the foot: the vault switcher's menu, Trash, Sync, Send feedback and
 Settings. Each label is the `dag-voice-label` (#663), and the space above it divides one kind from
 the next: there is no rule between them (decision 5.2). A place can be put away from its own menu
 and brought back from Settings → Appearance; it is `dag:sidebar-places`, a preference of the
@@ -660,9 +662,9 @@ or three rows above it depending on the page, and one more from the second tab.
   panel on the one item selected (refused, with the reason as its tooltip, when nothing or several
   are); on a task, its properties beside the text (it wears `data-dag-taskpanel-toggle`, the bar
   button it replaced); elsewhere it is drawn refused. A page says what its panel is with
-  `useDetailsPanel` while it is the tab in front; a note kept mounted behind it says nothing. One side
-  panel holding Details or the Assistant is #669. *Assistant* is the sparkle that was in the top bar,
-  not drawn while the Assistant is off.
+  `useDetailsPanel` while it is the tab in front; a note kept mounted behind it says nothing. It draws
+  into the side panel (below). *Assistant* is the sparkle that was in the top bar, not drawn while the
+  Assistant is off.
 - **The page header** is `Toolbar` (`src/ui/Toolbar.tsx`; the class stays `dag-toolbar`, which
   `pages.spec.ts` measures): where you are, the page's views (`views`), the page's own controls
   (`children`), Display, the main action (`action`, with its verb) and More. Every page draws it, and
@@ -687,6 +689,42 @@ or three rows above it depending on the page, and one more from the second tab.
   asks again; it never redraws itself to see whether a step worked. A new path or action clears what
   it remembers and draws whole once before paint. It says how far it folded as `data-dag-fold`.
   Under 720px every step is taken, the views take a row of their own, and Export folds into the `⋯`.
+
+### The side panel
+
+**One column at the right of the window, one tenant at a time** (#669, decisions 3.1 and 2.4):
+Details or the Assistant. Before, a board's editor panel, a task's properties and the Assistant were
+each a column of their own, added side by side: with all of them open a 1440px window left the page
+116px. Now `Shell` lays the window out as the sidebar, then `.dag-docs` — the window row over
+`.dag-docs__under`, which is the pages (`.dag-docs__pages`, every tab's frame) beside the side panel
+(`src/ui/SidePanel.tsx`). The window row spans both, so the two buttons sit over the panel they open.
+
+- **Where each right-hand panel went.** The board's editor panel (`Inspector`) is the board's
+  Details, drawn in the side panel; a task's properties (`TaskPanel`) are a task's Details, drawn there
+  too (folded into the line above the text when there is no room, as before); the Assistant's panel is
+  the other tenant. The library was already a tray over the canvas (`dag-library`), and the Graph's
+  panel a card over its stage: neither is docked, so neither is a tenant.
+- **Details is the page's state, drawn by the window.** A page says what Details is with
+  `useDetailsPanel` and draws it with `DetailsSlot` (`src/ui/details.ts`), a portal into the panel's
+  Details half, so the inspector keeps its React tree, its editor and its draft. The half is always
+  mounted, so a page that opens Details paints into it in the same frame; a snapshot renders no
+  window and draws no Details. Only the page in front draws: a note kept mounted behind it is silent.
+- **The rule is one pure function** (`src/ui/sidePanelRule.ts`, `test/side-panel.test.ts`), applied by
+  `Shell` in a layout effect, before the frame is painted: when a change puts both tenants in, the one
+  that just asked keeps the column. The Assistant opening (its button, `space A`, find and run) calls
+  the page's Details `close` (the board's editor closes, flushing its draft); Details opening on the
+  page already in front (its button, a double-click, a problem's *Show*) closes the Assistant; a page
+  that *arrives* with its Details open — a tab brought forward — leaves the Assistant where it was. A
+  task's properties have no `close`: while the Assistant holds the panel they step into the line above
+  the text, without touching the folded-or-open preference, and come back when it closes.
+- **One width** (`dag:side-panel-w`, `src/ui/sidePanelWidth.ts`): 360px by default, dragged at the
+  frame's left edge or moved by the arrow keys on it, for both tenants. It replaced the inspector's
+  and the Assistant's own widths (`dag:inspector-w`, `dag:assistant-w`, read by nothing now).
+- **A task's room** for its properties beside the text is measured on `.dag-docs__under` (the page and
+  the panel together), never on the page alone, which narrows when the panel opens and would fold the
+  panel it had just made room for.
+- **Under 720px** the panel is a sheet over the window, as the Assistant's was. How it gives way
+  between 720px and a laptop is its own issue.
 
 Names claimed, grepped first: `dag-windowrow*`, `data-dag-windowrow*`, `data-dag-details-toggle`,
 `data-dag-doctabs-fold*`, `data-dag-doctabs-alone`, `data-dag-pageheader`, `data-dag-fold`,

@@ -12,7 +12,7 @@ import type { Settings } from "./store";
  *   board, the library's *Generate* entry, and running a card.
  * - `rewrite`: *Change with AI* in the selection bar, its model chip and its dialog.
  * - `flashcards`: *Generate flashcards* in the quiz editor.
- * - `assistant`: the sidebar's entry, the top bar's sparkle, `space A`, the panel and the page.
+ * - `assistant`: the window row's *Assistant*, `space A`, the side panel's Assistant and the page.
  *
  * No React here, so the rule is a unit test; `useAi.ts` is the hook over it.
  */
