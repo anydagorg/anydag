@@ -1,27 +1,17 @@
 import { useCallback, useDeferredValue, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import {
-  File as FileGlyph,
-  FileText,
-  GraduationCap,
-  Search,
-  Table2,
-  TerminalSquare,
-  Workflow,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Search, TerminalSquare, X } from "lucide-react";
 
 import type { FileKind } from "@/board/useBoard";
-import { FileIcon } from "@/files/FileIcon";
+import type { TaskState } from "@/note/task";
 import { byDocument } from "@/search/results";
 import { useSearch } from "@/search/useSearch";
 import type { Found } from "@/search/wire";
 
-import { BoardBrowser, type BrowserProps } from "./BoardBrowser";
 import { commandsNow, type RunCommand } from "./commands";
 import { Dialog } from "./Dialog";
 import { useFieldList } from "./fieldList";
 import { best, fileHay, folderOf, labelHay, termsOf } from "./findMatch";
+import { ICON, KindMark } from "./KindMark";
 import { ListRow } from "./ListRow";
 import { TaskGlyph } from "./TaskGlyph";
 import { PLACES, type Place } from "./places";
@@ -30,39 +20,42 @@ import { useSidebar } from "./Shell";
 import { LoadingLine } from "./StateForm";
 import { entriesOf, keyOf, labelOf, leaf, type Entry } from "./tree";
 
-/** Lucide at one size and weight, stated once — the search card's. */
-const ICON = { size: 14, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
-
 /** How many of each group the field shows: a glance, not a list. Search, as its last row, has the rest. */
 const FILES = 6;
 const PLACE_ROWS = 5;
 const COMMANDS = 6;
 const PASSAGES = 4;
 
-const KIND_ICON = { board: Workflow, note: FileText, quiz: GraduationCap, table: Table2, file: FileGlyph } satisfies Record<
-  FileKind,
-  LucideIcon
->;
-
-function KindMark({ kind, name }: { kind: FileKind; name: string }) {
-  if (kind === "file") return <FileIcon name={name} {...ICON} />;
-  const Mark = KIND_ICON[kind];
-  return <Mark {...ICON} aria-hidden="true" />;
-}
-
-/** Which surface a way in asked for. */
-export type Finding = "field" | "search";
-
 /**
- * The field's door: what a page draws where it drew the search card. `opens` is which surface the
- * way in asked for — the field (the sidebar's *Search*, `space O`) or Search itself (the top bar's
- * name, a file that could not be opened) — and the field's last row moves from the one to the other
- * with what was typed. Search as a page is #677; until then the last row opens today's card.
+ * What the field needs from the page that draws it (#676): the listing it matches names in, the file
+ * a task's state comes from, where the person is, and the three things it does with a row.
+ *
+ * It is a dialog over whatever is open, so it is drawn by the page: `onOpen` and `onOpenAt` are that
+ * page's own, and `onSearch` hands the words to the Search page (#677).
  */
-export function Finder({ opens, ...props }: BrowserProps & { opens: Finding }) {
-  const [deep, setDeep] = useState<string | null>(opens === "search" ? "" : null);
-  if (deep !== null) return <BoardBrowser {...props} initialQuery={deep} />;
-  return <FindRun {...props} onSearch={setDeep} />;
+export interface FindRunProps {
+  boards: string[];
+  notes?: string[];
+  quizzes?: string[];
+  tables?: string[];
+  files?: string[];
+  /** What each file is called, by name: a row says this, and the field matches it. */
+  titles?: Readonly<Record<string, string>>;
+  /** Which notes are tasks and which are events: a row says what it is. */
+  tasks?: Readonly<Record<string, { number?: number; state?: TaskState }>>;
+  events?: Readonly<Record<string, unknown>>;
+  board: string | null;
+  note?: string | null;
+  quiz?: string | null;
+  table?: string | null;
+  file?: string | null;
+  /** Open a file of any kind. */
+  onOpen(kind: FileKind, name: string): void;
+  /** Open a document at one part of it — a passage: an item on a board, a block in a note. */
+  onOpenAt?(kind: FileKind, name: string, part?: string): void;
+  /** Open Search, the page, with the words typed (#677). */
+  onSearch(query: string): void;
+  onClose(): void;
 }
 
 /** One row of the field, in the order the arrows walk them and Enter takes the first. */
@@ -107,7 +100,7 @@ function firstOf(now: Named, passage: Found | undefined, recent: Entry | undefin
  *   name is the button (`dag-listrow__main`), so the one ring is the list row's. A letter typed
  *   while a row has the focus goes back to the field.
  */
-function FindRun({
+export function FindRun({
   boards,
   notes = [],
   quizzes = [],
@@ -123,9 +116,9 @@ function FindRun({
   file = null,
   onOpen,
   onOpenAt,
-  onClose,
   onSearch,
-}: BrowserProps & { onSearch(query: string): void }) {
+  onClose,
+}: FindRunProps) {
   const [query, setQuery] = useState("");
   /* The names are matched against this, which React lets lag behind a burst of keys: the field
      itself is never held up by the list under it. */
@@ -205,6 +198,9 @@ function FindRun({
           else onOpen(row.hit.kind, row.hit.name);
           return onClose();
         case "search":
+          /* The field goes first, so the page it opens is not under it, and Back returns to it
+             with the words in its own box (#677). */
+          onClose();
           return onSearch(query.trim());
       }
     },

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, findFile, findIn } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
 import { newFile, openSidebar } from "./sidebar";
@@ -249,14 +249,10 @@ test("empty lines made between two paragraphs are still there after leaving the 
   const lines = "The first paragraph.\n\n&nbsp;\n\n&nbsp;\n\n&nbsp;\n\nThe second paragraph.\n";
   await expect.poll(read, { timeout: 5_000 }).toBe(lines);
 
-  /* Another note, from the list, and back the same way. */
-  await openBoards(page);
-  await page.fill(".dag-panel__input", name);
-  await page.locator(`[data-dag-note="${name}-other"]`).click();
+  /* Another note, from find and run, and back the same way. */
+  await findFile(page, `${name}-other`);
   await expect(block(page, "Another note.")).toBeVisible();
-  await openBoards(page);
-  await page.fill(".dag-panel__input", name);
-  await page.locator(`[data-dag-note="${name}"]`).click();
+  await findFile(page, name);
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
   await expect(block(page, "The second paragraph.")).toBeVisible();
   await expect(blocks).toHaveCount(5);
@@ -428,23 +424,21 @@ test("two writers on the same block are asked, and 'use theirs' takes theirs", a
   problems = problems.filter((p) => !/status of 409/.test(p));
 });
 
-test("the list shows a note beside the boards, and opens either", async ({ page }) => {
+test("find and run lists a note beside the boards, and opens either", async ({ page }) => {
   await open(page);
   await expect(page.locator(".dag-toolbar__title")).toHaveText("A note");
-  await openBoards(page);
-  const row = page.locator(`[data-dag-note="${name}"]`);
-  await expect(row).toHaveAttribute("aria-current", "true");
-  await page.fill(".dag-panel__input", name);
-  await expect(page.locator("[data-dag-note]")).toHaveCount(1);
-  await page.fill(".dag-panel__input", "");
+  const input = await findIn(page, name);
+  const row = page.locator(`[data-dag-find-file="${name}"]`);
+  await expect(row).toHaveCount(1);
+  await expect(row.locator("xpath=ancestor::li[1]")).toHaveAttribute("aria-current", "true");
   /* From a note to a board: a different page altogether, with the canvas back. */
-  await page.locator('[data-dag-board="demo"]').click();
+  await input.fill("demo");
+  await page.locator('[data-dag-find-file="demo"]').click();
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
   await expect(page.locator(".dag-viewport")).toBeVisible();
   expect(new URL(page.url()).searchParams.get("note")).toBeNull();
-  /* And back, from the board's own list. */
-  await openBoards(page);
-  await page.locator(`[data-dag-note="${name}"]`).click();
+  /* And back, from the same field. */
+  await findFile(page, name);
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
   expect(new URL(page.url()).searchParams.get("board")).toBeNull();
   await expect(block(page, "The second paragraph.")).toBeVisible();
