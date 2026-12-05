@@ -635,7 +635,9 @@ const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean 
   a?.repeat === b?.repeat &&
   a?.until === b?.until &&
   (a?.skip ?? []).join() === (b?.skip ?? []).join() &&
-  a?.remind === b?.remind;
+  a?.remind === b?.remind &&
+  a?.from === b?.from &&
+  a?.uid === b?.uid;
 const sameTags = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
   (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((t, i) => t === b?.[i]);
 const sameProject = (a: Project | undefined, b: Project | undefined): boolean =>

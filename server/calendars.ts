@@ -34,8 +34,10 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-import { looksLikeCalendar, readCalendar, type IcsCalendar } from "../src/calendar/ics";
-import { occurrences, type Occurrence } from "../src/calendar/repeat";
+import { looksLikeCalendar, readCalendar, type IcsCalendar, type IcsEvent } from "../src/calendar/ics";
+import { sameTime, type Tie, type TiedEvent } from "../src/calendar/kept";
+import { dayOfWhen, occurrences, type Occurrence } from "../src/calendar/repeat";
+import { whenOf } from "../src/note/event";
 import { fetchFile, FetchRefused, type FetchOptions } from "./fetch";
 import type { Home } from "./home";
 
@@ -119,7 +121,7 @@ export interface OutsideOccurrence extends Occurrence {
 export class CalendarRefused extends Error {
   constructor(
     readonly status: 400 | 404 | 409 | 502,
-    readonly problem: Problem | "unknown" | "full",
+    readonly problem: Problem | "unknown" | "full" | "gone" | "start",
     message: string,
   ) {
     super(message);
@@ -355,6 +357,46 @@ export class Calendars {
     return calendar;
   }
 
+  /**
+   * How the outside event `uid` of the calendar called `name` stands in its last copy (#739): what a
+   * file kept from it is drawn by. Read over the whole calendar, not a range of days, so an event moved
+   * far away is `here`, at its new time, and never `gone`. Two calendars may share a name: the first
+   * that has the event answers. Never an address, and nothing is fetched — the copy is what was read.
+   */
+  tie(name: string, uid: string): Tie {
+    let read = false;
+    for (const k of this.load()) {
+      if (k.name !== name) continue;
+      const calendar = this.calendarOf(k);
+      if (!calendar) continue;
+      read = true;
+      const tie = tieIn(calendar.events, uid);
+      if (tie.state !== "gone") return tie;
+    }
+    return read ? { state: "gone" } : { state: "absent" };
+  }
+
+  /**
+   * The occurrence of `uid` in calendar `id` to keep, with the calendar's name (#739): the event when it
+   * happens once; for a series, its occurrence starting at `start`. Refused, in words, when there is no
+   * such calendar, no such event, or — a series — no occurrence then.
+   */
+  occurrence(id: string, uid: string, start?: string): { calendar: string; event: TiedEvent; series: boolean } {
+    const k = this.load().find((c) => c.id === id);
+    if (!k) throw new CalendarRefused(404, "unknown", "There is no such calendar.");
+    const events = this.calendarOf(k)?.events ?? [];
+    const tie = tieIn(events, uid);
+    if (tie.state === "here") return { calendar: k.name, event: tie.event, series: false };
+    if (tie.state !== "repeats") throw new CalendarRefused(404, "gone", `${k.name} has no such event.`);
+    const when = start === undefined ? undefined : whenOf(start);
+    if (!when) throw new CalendarRefused(400, "start", "That event repeats: say which occurrence to keep, by its `start`.");
+    const day = when.slice(0, 10);
+    const mine = events.filter((e) => e.uid === uid);
+    const got = occurrences(mine, nextDay(day, -1), nextDay(day, 1)).find((o) => sameTime({ start: o.start }, { start: when }));
+    if (!got) throw new CalendarRefused(404, "gone", `${k.name} has no occurrence of that event then.`);
+    return { calendar: k.name, event: tiedOf(got), series: true };
+  }
+
   /** Every calendar's occurrences from `from` to `to`, from the last copy of each. */
   events(from: string, to: string): OutsideOccurrence[] {
     const out: OutsideOccurrence[] = [];
@@ -365,6 +407,37 @@ export class Calendars {
     }
     return out.sort((a, b) => a.start.localeCompare(b.start));
   }
+}
+
+/** An occurrence as a tie answers it: its title, its place and its times. */
+const tiedOf = (o: Occurrence): TiedEvent => ({
+  title: o.title,
+  start: o.start,
+  ...(o.end ? { end: o.end } : {}),
+  ...(o.where ? { where: o.where } : {}),
+});
+
+/** `day` moved by `n` days along the calendar. */
+function nextDay(day: string, n: number): string {
+  const at = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)) + n, 12));
+  return at.toISOString().slice(0, 10);
+}
+
+/**
+ * How the event `uid` stands among one calendar's `events`: a series when more than one entry has it
+ * (an occurrence moved on its own) or it has a rule or added dates; else the event, at its one time;
+ * `gone` when none has it, or the one that does is cancelled.
+ */
+function tieIn(events: readonly IcsEvent[], uid: string): Tie {
+  const mine = events.filter((e) => e.uid === uid);
+  if (!mine.length) return { state: "gone" };
+  const master = mine.find((e) => !e.recurrence);
+  if (mine.length > 1 || master?.rule || master?.rdates.length) return { state: "repeats" };
+  const event = mine[0]!;
+  if (event.cancelled) return { state: "gone" };
+  const day = dayOfWhen(event.start);
+  const first = occurrences([event], day, day).find((o) => o.uid === uid);
+  return first ? { state: "here", event: tiedOf(first) } : { state: "gone" };
 }
 
 function isKept(v: unknown): boolean {

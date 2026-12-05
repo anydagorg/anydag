@@ -27,6 +27,7 @@ import { DOC_ROUTES } from "./schema/docs";
 import { LOCAL } from "./schema/fields";
 import { FILE_ROUTES } from "./schema/files";
 import { FOLDER_ROUTES } from "./schema/folders";
+import { KEPT_ROUTES } from "./schema/kept";
 import { META_ROUTES } from "./schema/meta";
 import { PROJECT_ROUTES } from "./schema/projects";
 import { RELATION_ROUTES } from "./schema/relations";
@@ -46,6 +47,7 @@ export const ROUTES: LocalRoute[] = [
   ...FILE_ROUTES,
   ...TAG_ROUTES,
   ...CALENDAR_ROUTES,
+  ...KEPT_ROUTES,
   ...CHAT_ROUTES,
   ...CLOUD_ROUTES,
 ];

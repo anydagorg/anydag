@@ -10033,6 +10033,348 @@
         }
       }
     },
+    "/api/calendars/kept": {
+      "post": {
+        "operationId": "calendarTies",
+        "summary": "How kept events' outside events stand",
+        "description": "For each `{from, uid}` a kept file carries, its event in that calendar's last copy, over the whole calendar. Reads nothing from another host and writes nothing — not to the vault, not to the copies.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TiesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Each pair asked, in order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kept": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Tie"
+                      }
+                    }
+                  },
+                  "required": [
+                    "kept"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a list of `{from, uid}`, or more than 2000.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/event/keep": {
+      "post": {
+        "operationId": "keepEvent",
+        "summary": "Keep an outside event in the vault",
+        "description": "A note of its own, tied to the outside event by `from:` and `uid:`. The calendar draws one row for the two; a refresh never writes to it.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The note that keeps it, and whether it was made now (`false`: it was kept already).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "event": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Event"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "made": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "id",
+                    "event",
+                    "made"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No calendar or no `uid` sent; a series and no `start`, or one that does not read; a folder that cannot be a name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No calendar with that id (`unknown`), or it has no such event, or no occurrence of it then (`gone`). No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/event/kept": {
+      "post": {
+        "operationId": "followEvent",
+        "summary": "Move a kept event to its outside event's time",
+        "description": "The offer a kept event's row makes when the outside event moved: its `start:` and `end:` become the outside event's, written in the vault's time zone. When they already are, nothing is written.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The event as it is now, and whether it was written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Event"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "event",
+                    "changed"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `name` or `base`; a note not kept from another calendar; its calendar not added on this machine (`absent`), or the event repeats (`repeats`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note, or its event is gone from its calendar (`gone`). No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note changed since `base`: nothing was written. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
     "/__board/chats": {
       "get": {
         "operationId": "chats",
@@ -14048,12 +14390,18 @@
           },
           "remind": {
             "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
           }
         },
         "required": [
           "start"
         ],
-        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`)."
+        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`). `from` and `uid` say it was kept from another calendar: that calendar's name — never its address — and the outside event's own id."
       },
       "TextKind": {
         "type": "string",
@@ -16777,6 +17125,132 @@
           "start"
         ],
         "description": "One occurrence of an event from another calendar. `start` and `end` are spelt as a vault event's are: a date is all day and its `end` the last day, inclusive; a time ends in `Z`, or carries no offset when the calendar wrote a floating time. `calendar` is the calendar's id."
+      },
+      "TiesBody": {
+        "type": "object",
+        "properties": {
+          "kept": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "uid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "uid"
+              ]
+            },
+            "description": "The pairs, each once."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Which kept events to ask about: each the `from` (a calendar's name) and `uid` a kept file carries, at most 2000.",
+        "required": [
+          "kept"
+        ]
+      },
+      "Tie": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "absent",
+              "gone",
+              "here",
+              "repeats"
+            ]
+          },
+          "event": {
+            "$ref": "#/components/schemas/TiedEvent"
+          }
+        },
+        "required": [
+          "from",
+          "uid",
+          "state"
+        ],
+        "description": "How the outside event a kept file names stands in its calendar's last copy. `absent`: no calendar of that name is added on this machine, or none has been read — the file is a plain event. `gone`: the calendar no longer has it. `here`: it is there, at `event`'s time. `repeats`: it is a series, matched occurrence by occurrence."
+      },
+      "TiedEvent": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "start"
+        ],
+        "description": "An outside event as a tie answers it: its title, its place, and its time now, spelt as a vault event's is."
+      },
+      "KeepBody": {
+        "type": "object",
+        "properties": {
+          "calendar": {
+            "type": "string",
+            "description": "The calendar's id (`/api/calendars`)."
+          },
+          "uid": {
+            "type": "string",
+            "description": "The outside event's id (`/api/calendars/events`)."
+          },
+          "start": {
+            "type": "string",
+            "description": "For an event that repeats, which occurrence: its `start`, as `/api/calendars/events` answers it."
+          },
+          "folder": {
+            "type": "string",
+            "description": "The folder to make the note in; left out, the vault's top."
+          }
+        },
+        "additionalProperties": {},
+        "description": "An outside event to keep in the vault: a note of its own, `kind: event`, at its time and place, with `from:` (the calendar's name) and `uid:` (the event's id). Kept already, the file that keeps it is answered and nothing is written.",
+        "required": [
+          "calendar",
+          "uid"
+        ]
+      },
+      "FollowBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The kept note's name."
+          },
+          "base": {
+            "type": "string",
+            "description": "The sha1 the note was read at. Required: a stale one is a 409 and nothing is written."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Take the offer a kept event's row makes when its outside event moved: its `start:` and `end:` set to the outside event's, and nothing else.",
+        "required": [
+          "name",
+          "base"
+        ]
       },
       "NewChatBody": {
         "type": "object",

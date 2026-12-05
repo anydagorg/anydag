@@ -64,6 +64,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Section | File |
 |---|---|
 | A git graph's lanes | [`editing.md`](editing.md) |
+| A kept outside event | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | A reminder | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | An md card's text, in place | [`editing.md`](editing.md) |
 | AnyDag | [`overview.md`](overview.md) |

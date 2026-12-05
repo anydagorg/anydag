@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  FileDown,
   FileText,
   Lock,
   Plus,
@@ -33,7 +34,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { blankEventText, createNote, setEvent, setOccurrence, setTask, type BoardTree } from "@/board/useBoard";
+import { assertNever, blankEventText, createNote, setEvent, setOccurrence, setTask, type BoardTree } from "@/board/useBoard";
 import {
   CAL_KINDS,
   CAL_LABEL,
@@ -78,7 +79,9 @@ import {
   type CalView,
   type OutsideItem,
 } from "@/calendar/model";
+import { matchKept } from "@/calendar/kept";
 import { PROBLEM_WORDS, addCalendar, type OutsideCalendar } from "@/calendar/outside";
+import { followOutside, keepOutside, useTies } from "@/calendar/useKept";
 import { useOutside } from "@/calendar/useOutside";
 import { menuKey, menuWithin } from "@/calendar/menu";
 import { useZone } from "@/calendar/usePrefs";
@@ -177,7 +180,13 @@ const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean 
  * pick for a day (#720), which is set where it is planned.
  */
 const movable = (item: CalItem): boolean =>
-  (item.kind === "event" && !item.outside) || (item.kind === "task" && item.as !== "day");
+  (item.kind === "event" && !item.outside && !tiedHere(item)) || (item.kind === "task" && item.as !== "day");
+
+/**
+ * Whether an item is a kept file whose outside event is there (#739): its time is that calendar's, so
+ * it is not dragged here — when that event moves, the row offers to follow it instead.
+ */
+const tiedHere = (item: CalItem): boolean => item.kept !== undefined && item.kept.state !== "gone";
 
 /** Which end of a bar or a block a press was on: its start (left, or top) or its end (right, or bottom). */
 type Edge = "start" | "end";
@@ -194,7 +203,7 @@ type Grab = (item: CalItem, e: ReactPointerEvent<HTMLElement>, dragged: () => vo
 type AskMenu = (item: CalItem, at: { x: number; y: number }, source: HTMLElement) => void;
 
 /** What a right-click on a calendar item offers. */
-type MenuAction = "open" | "new-tab" | "duplicate" | "trash";
+type MenuAction = "open" | "new-tab" | "duplicate" | "trash" | "keep" | "follow";
 
 /** An item's menu, open at the point it was asked for. */
 interface OpenMenu {
@@ -447,7 +456,14 @@ export function CalendarView({
       }),
     );
   }, [outside]);
-  const withOutside = useMemo(() => ({ ...listing, outside: outsideItems }), [listing, outsideItems]);
+  /* A kept file and the outside event it was kept from are one row, not two (#739): `matchKept` says
+     which outside occurrences a file stands for, and how each kept file's event stands. */
+  const ties = useTies(list.events, outside);
+  const withOutside = useMemo(() => {
+    const ones = outsideItems.map((o, i) => ({ calendar: o.calendar, uid: o.uid, ...o.event, key: String(i) }));
+    const { rows, hidden } = matchKept(listing.events, ones, ties);
+    return { ...listing, outside: outsideItems.filter((_, i) => !hidden.has(String(i))), kept: rows };
+  }, [listing, outsideItems, ties]);
 
   const shown = useMemo(() => new Set(CAL_KINDS.filter((k) => !hidden.has(k))), [hidden]);
   /* `zone` is not an argument: `itemsOf` reads it through `src/note/zone.ts`. */
@@ -534,6 +550,23 @@ export function CalendarView({
     askedBy.current = null;
     if (back && source?.isConnected) source.focus();
   }, []);
+  /* Keeping an outside event, and following one that moved (#739): what was refused is said, in the
+     server's words; what landed is drawn when the list says so. */
+  const [keptSaid, setKeptSaid] = useState<string | null>(null);
+  const keep = useCallback(async (item: CalItem) => {
+    const from = item.outside;
+    if (!from?.id || !from.uid || !item.event) return;
+    const got = await keepOutside(from.id, from.uid, item.event.start);
+    if ("error" in got) setKeptSaid(got.error);
+  }, []);
+  const follow = useCallback(
+    async (name: string) => {
+      const was = list.events[name];
+      const refused = was ? await followOutside(name, was) : "The note is not an event any more.";
+      if (refused) setKeptSaid(refused);
+    },
+    [list.events],
+  );
   const pick = useCallback(
     (what: MenuAction) => {
       if (!menu) return;
@@ -545,9 +578,11 @@ export function CalendarView({
       /* Behind this page, as a document tab (#264): the calendar stays where it was. */ else if (what === "new-tab")
         onOpen(name, "behind");
       else if (what === "duplicate") onDuplicate(name);
+      else if (what === "keep") void keep(menu.item);
+      else if (what === "follow") void follow(name);
       else onTrash(name);
     },
-    [menu, closeMenu, onOpen, onDuplicate, onTrash],
+    [menu, closeMenu, onOpen, onDuplicate, onTrash, keep, follow],
   );
 
   const scopeValue = scope.kind === "project" ? scope.name : scope.kind === "none" ? NO_PROJECT : "";
@@ -718,6 +753,20 @@ export function CalendarView({
         {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
         {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
         <ScopeAsk question={question} />
+        {keptSaid ? (
+          <Toast
+            icon={AlertCircle}
+            tone="danger"
+            role="alert"
+            data-dag-calendar-kept-refused=""
+            title={keptSaid}
+            timeout={8000}
+            onTimeout={() => setKeptSaid(null)}
+            onDismiss={() => setKeptSaid(null)}
+          >
+            {keptSaid}
+          </Toast>
+        ) : null}
       </main>
     </>
   );
@@ -1037,7 +1086,33 @@ function itemWords(item: CalItem): string {
   const words = whenWords(item.event);
   const placed = item.event.where ? `${words} · ${item.event.where}` : words;
   /* An occurrence says its series repeats, and how (#736). */
-  return item.series?.repeat ? `${placed} · ${repeatWords(item.series)}` : placed;
+  const said = item.series?.repeat ? `${placed} · ${repeatWords(item.series)}` : placed;
+  return item.kept ? `${said} · ${keptWords(item.kept)}` : said;
+}
+
+/** What a kept event's row says of the outside event it was kept from (#739), in words. */
+function keptWords(kept: NonNullable<CalItem["kept"]>): string {
+  switch (kept.state) {
+    case "same":
+      return `Kept from ${kept.calendar}`;
+    case "moved":
+      return `Moved in ${kept.calendar}: the note still holds its old time — its menu updates it`;
+    case "gone":
+      return `Gone from ${kept.calendar}: the note stays`;
+    default:
+      return assertNever(kept);
+  }
+}
+
+/** A kept event's mark after its title (#739): said when its outside event moved or is gone, and nothing when they agree. */
+function KeptMark({ item }: { item: CalItem }) {
+  const kept = item.kept;
+  if (!kept || kept.state === "same") return null;
+  return (
+    <span className="dag-calendar__kept" data-dag-cal-kept-said="">
+      {kept.state === "moved" ? "Moved" : `Gone from ${kept.calendar}`}
+    </span>
+  );
 }
 
 /**
@@ -1097,6 +1172,7 @@ function FileLink({ item, style, before, after, short, grab, axis, onOpen, onMen
       data-dag-cal-occurrence={item.occurrence}
       data-kind={item.kind}
       data-dag-cal-as={item.as}
+      data-dag-cal-kept={item.kept?.state}
       data-done={isFinished(item.task) ? "" : undefined}
       data-before={before ? "" : undefined}
       data-after={after ? "" : undefined}
@@ -1129,27 +1205,13 @@ function FileLink({ item, style, before, after, short, grab, axis, onOpen, onMen
         onOpen(item.name);
       }}
       onAuxClick={middle(() => onOpen(item.name))}
-      /* The browser's own menu off an item, and ours in its place. On empty time neither the
-         calendar nor this answers one, so a right-drag there is still nothing at all. */
-      onContextMenu={(e: ReactMouseEvent<HTMLAnchorElement>) => {
-        if (!onMenu) return;
-        e.preventDefault();
-        e.stopPropagation();
-        onMenu(item, { x: e.clientX, y: e.clientY }, e.currentTarget);
-      }}
-      onKeyDown={(e: ReactKeyboardEvent<HTMLAnchorElement>) => {
-        if (!onMenu || !menuKey(e.key, e.shiftKey)) return;
-        e.preventDefault();
-        const r = e.currentTarget.getBoundingClientRect();
-        /* Under the item rather than at an imaginary pointer: the keyboard has none, and the item
-           is where the person is looking. */
-        onMenu(item, { x: r.left, y: r.bottom }, e.currentTarget);
-      }}
+      {...menuAsked(item, onMenu)}
     >
       <KindMark kind={item.kind} item={item} />
       {time ? <span className="dag-calendar__time">{time}</span> : null}
       <span className="dag-calendar__name">{item.title}</span>
       {item.occurrence ? <Repeat className="dag-calendar__repeat" size={12} strokeWidth={2} aria-hidden="true" /> : null}
+      <KeptMark item={item} />
       {short ? null : <ItemPlace item={item} />}
       {/* Its ends, to pull — not an end that is off the page or cut at midnight, which is
           not where it ends. */}
@@ -1164,13 +1226,38 @@ function FileLink({ item, style, before, after, short, grab, axis, onOpen, onMen
 }
 
 /**
- * An event from another calendar (#738): drawn where a vault event would be, told apart by its shape —
- * a dashed outline, slate words, no fill (C6.0) — and inert. It is not a link, because it is no file;
- * it is not picked up, because it is not this app's to move; it has no menu yet (*Keep in the vault*
- * is #739). Its words say which calendar it is from and when that was read. **Everything it says is
- * text**: the title and the place are a stranger's, and React draws them as text, nothing more.
+ * How an item asks for its menu: the browser's own menu off it, and ours in its place, and `shift+F10`
+ * or the context-menu key on its focus, under it. On empty time neither the calendar nor this answers
+ * one, so a right-drag there is still nothing at all.
  */
-function OutsideLink({ item, from, style, before, after, short }: ItemProps & { from: NonNullable<CalItem["outside"]> }) {
+function menuAsked(item: CalItem, onMenu: AskMenu | undefined) {
+  return {
+    onContextMenu: (e: ReactMouseEvent<HTMLElement>) => {
+      if (!onMenu) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onMenu(item, { x: e.clientX, y: e.clientY }, e.currentTarget);
+    },
+    onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
+      if (!onMenu || !menuKey(e.key, e.shiftKey)) return;
+      e.preventDefault();
+      const r = e.currentTarget.getBoundingClientRect();
+      /* Under the item rather than at an imaginary pointer: the keyboard has none, and the item
+         is where the person is looking. */
+      onMenu(item, { x: r.left, y: r.bottom }, e.currentTarget);
+    },
+  };
+}
+
+/**
+ * An event from another calendar (#738): drawn where a vault event would be, told apart by its shape —
+ * a dashed outline, slate words, no fill (C6.0). It is not a link, because it is no file; it is not
+ * picked up, because it is not this app's to move. Its menu has one row, *Keep in the vault* (#739),
+ * which makes it a note of its own drawn in its place. Its words say which calendar it is from and
+ * when that was read. **Everything it says is text**: the title and the place are a stranger's, and
+ * React draws them as text, nothing more.
+ */
+function OutsideLink({ item, from, style, before, after, short, onMenu }: ItemProps & { from: NonNullable<CalItem["outside"]> }) {
   const time = item.at && !item.allDay ? clock(item.at.start) : null;
   const words = `${item.title} — ${itemWords(item)}. From ${from.calendar}${from.read ? `, read ${momentWords(from.read)}` : ""}`;
   return (
@@ -1190,6 +1277,7 @@ function OutsideLink({ item, from, style, before, after, short }: ItemProps & { 
       tabIndex={0}
       /* Never the start of a range somebody meant to draw, nor of a drag. */
       onPointerDown={(e) => e.stopPropagation()}
+      {...menuAsked(item, onMenu)}
     >
       <KindMark kind="event" item={item} />
       {time ? <span className="dag-calendar__time">{time}</span> : null}
@@ -1206,6 +1294,17 @@ const MENU_ROWS: { what: MenuAction; label: string; icon: LucideIcon; changes?: 
   { what: "duplicate", label: "Duplicate", icon: Copy, changes: true },
   { what: "trash", label: "Move to trash", icon: Trash2, changes: true, danger: true },
 ];
+
+/**
+ * The rows an item's menu offers (#739): an outside event's one, *Keep in the vault*; a kept event's
+ * offer to follow its outside event when that moved, before the rest; every other item's, the rest.
+ */
+function rowsFor(item: CalItem): typeof MENU_ROWS {
+  if (item.outside) return [{ what: "keep", label: "Keep in the vault", icon: FileDown, changes: true }];
+  if (item.kept?.state === "moved")
+    return [{ what: "follow", label: "Move to its new time", icon: CalendarClock, changes: true }, ...MENU_ROWS];
+  return MENU_ROWS;
+}
 
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
@@ -1301,7 +1400,7 @@ function ItemMenu({
 }) {
   return (
     <MenuCard at={menu.at} label={`${menu.item.title}: actions`} hook="data-dag-cal-menu" onClose={onClose}>
-      {MENU_ROWS.map(({ what, label, icon: Icon, changes, danger }) =>
+      {rowsFor(menu.item).map(({ what, label, icon: Icon, changes, danger }) =>
         locked && changes ? null : (
           <button
             key={what}

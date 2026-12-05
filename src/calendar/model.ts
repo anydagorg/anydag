@@ -24,6 +24,7 @@ import type { Task } from "../note/task";
 import { inTemplates } from "../note/template";
 import { currentZone, instantOf, utc, wallOf } from "../note/zone";
 import { collation } from "../locale";
+import type { KeptRow } from "./kept";
 
 /** The three things a calendar holds, in the order the toggles read. */
 export const CAL_KINDS = ["task", "event", "note"] as const;
@@ -66,7 +67,7 @@ export interface CalItem {
    * An event from another calendar (#738): not a file, so `name` is only a key, and it is never
    * opened, moved or renamed here. It says which calendar it is from and when that was read.
    */
-  outside?: OutsideFrom;
+  outside?: OutsideFrom & Pick<OutsideItem, "id" | "uid">;
   /**
    * One occurrence of an event that repeats (#736): the day its series puts it on. `event` is then
    * that occurrence's times, `series` the series' own, and `name` the series' file — which is what
@@ -74,6 +75,12 @@ export interface CalItem {
    */
   occurrence?: string;
   series?: NoteEvent;
+  /**
+   * A file kept from another calendar's event, when that event is there (#739): one row for the two.
+   * `moved` draws it at the outside event's time now, and the file keeps its own until the person
+   * takes the offer; `gone` says the event is gone from its calendar. Absent for any other event.
+   */
+  kept?: KeptRow;
 }
 
 /** Where an outside event is from: its calendar's name and when its copy was read. */
@@ -107,6 +114,8 @@ export interface Listing {
   templates?: string | null;
   /** The other calendars' events over the days asked for (`/api/calendars/events`): drawn with the events. */
   outside?: readonly OutsideItem[];
+  /** How each kept file's outside event stands, by name (`matchKept`, #739). */
+  kept?: ReadonlyMap<string, KeptRow>;
 }
 
 /* -- days ------------------------------------------------------------------------------------- */
@@ -312,7 +321,7 @@ const RANK: Readonly<Record<CalKind, number>> = { event: 0, task: 1, note: 2 };
 function outsideItem(o: OutsideItem): CalItem {
   /* Its place is the event's, as a vault event's is (#735), so it is said and drawn the same way. */
   const event = o.where ? { ...o.event, where: o.where } : o.event;
-  const outside: OutsideFrom = { calendar: o.calendar, read: o.read };
+  const outside = { calendar: o.calendar, read: o.read, id: o.id, uid: o.uid };
   return { kind: "event", name: outsideKey(o), title: o.title, ...placeEvent(event), event, outside };
 }
 
@@ -322,8 +331,17 @@ function itemsOfNote(listing: Listing, name: string, show: ReadonlySet<CalKind>,
   const task = listing.tasks?.[name];
   const event = listing.events?.[name];
   if (task) return taskItems(name, title, task, show);
-  if (event)
-    return show.has("event") ? eventPlaces(event, first, last).map((one) => ({ kind: "event", name, title, ...one })) : [];
+  if (event) {
+    if (!show.has("event")) return [];
+    /* A kept event whose outside event moved is drawn where that event is now (#739): one row, at the
+       new time, while the file keeps its own until the person says yes. */
+    const kept = listing.kept?.get(name);
+    const at: NoteEvent =
+      kept?.state === "moved"
+        ? { ...event, start: kept.now.start, ...(kept.now.end ? { end: kept.now.end } : { end: undefined }) }
+        : event;
+    return eventPlaces(at, first, last).map((one) => ({ kind: "event", name, title, ...one, ...(kept ? { kept } : {}) }));
+  }
   const made = show.has("note") ? listing.created?.[name] : undefined;
   if (!made) return [];
   const day = dayOf(new Date(made));

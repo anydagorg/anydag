@@ -1,0 +1,21 @@
+{
+  "about": "An event kept from another calendar names it by two lines: `from:`, the calendar's name, and `uid:`, the outside event's id (#739). Its own `start:` and `end:` are its time.",
+  "bom": false,
+  "frontmatter": "title: Design review\nkind: event\nstart: 2026-12-08T10:00+01:00\nend: 2026-12-08T11:00+01:00\nwhere: Room 4\nfrom: Work\nuid: 7f3a9c@calendar.example.com",
+  "body": "What we said about the pricing page.\n",
+  "title": "Design review",
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-08T10:00+01:00",
+    "end": "2026-12-08T11:00+01:00",
+    "where": "Room 4",
+    "from": "Work",
+    "uid": "7f3a9c@calendar.example.com"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}
