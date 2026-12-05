@@ -66,7 +66,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/task`](#op-task) | Set a task's state, dates, priority or who, or make a note a task |
 | `POST` | [`/__board/task/log`](#op-tasklog) | Add a line to a task's log |
 | `POST` | [`/__board/task/number`](#op-tasknumber) | Mint the vault's next task number |
-| `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, and where it is |
+| `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, where it is, how it repeats, and its reminder |
 | `POST` | [`/__board/event/occurrence`](#op-eventoccurrence) | Move or change one occurrence of an event that repeats |
 | `GET` | [`/__board/table`](#op-table) | A table, read |
 | `POST` | [`/__board/table`](#op-edittable) | Edit a table |
@@ -659,7 +659,7 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 
 ### `POST /__board/event`
 
-**Set when an event starts and ends, and where it is.**
+**Set when an event starts and ends, where it is, how it repeats, and its reminder.**
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `event`.
 
@@ -668,7 +668,7 @@ Body (`application/json`): [`EventBody`](#schema-eventbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; event: [`Event`](#schema-event), or `null` } | The event as it is now; `null` when the note is no event. |
-| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat. |
+| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat; a reminder with no start, or one that does not read. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2948,7 +2948,7 @@ The project a note says it is in — its `project:` line — and the milestone i
 
 ### `Event`
 
-A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`.
+A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -2958,6 +2958,7 @@ A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) 
 | `repeat` | string | no |  |
 | `until` | string | no |  |
 | `skip` | list of string | no |  |
+| `remind` | string | no |  |
 
 <a id="schema-textkind"></a>
 
@@ -3354,7 +3355,7 @@ One line to add at the end of a task's log (#717). The server stamps it with the
 
 ### `EventBody`
 
-When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.
+When a note that is an event starts and ends, where it is, and how long before it reminds. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -3365,6 +3366,7 @@ When a note that is an event starts and ends, and where it is. A field left out 
 | `repeat` | string, or `null` | no | How it repeats: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`. `null` makes it one event again, its `until` and `skip` going too. |
 | `until` | string, or `null` | no | The last day a series can fall on (`YYYY-MM-DD`, included). |
 | `skip` | list of string, or `null` | no | The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none. |
+| `remind` | string, or `null` | no | How long before its start the app reminds, while it is open: a number and `m`, `h` or `d` (`30m`, `1h`, `1d`). An all-day event's start is the start of its day. |
 | `base` | string, or `null` | no | The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `""` included — is a 409 with the text that won. |
 
 <a id="schema-occurrencebody"></a>
