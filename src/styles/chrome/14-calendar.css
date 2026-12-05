@@ -26,42 +26,25 @@
   background: var(--dag-color-paper);
   color: var(--dag-color-ink);
 }
-.dag-calendar__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 /* The view and, beside it, the small month a week or a run of days keeps — one row filling what the
    bar leaves. */
 .dag-calendar__body { flex: 1; min-height: 0; display: flex; gap: 16px; }
-/* Every control in one cluster at the right: where the view moves, then what it looks like. */
-.dag-calendar__cluster { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin-left: auto; }
-.dag-calendar__move,
-.dag-calendar__look { display: inline-flex; align-items: center; gap: 6px; }
-.dag-calendar__show { position: relative; display: inline-flex; }
-.dag-calendar__show-toggle { display: inline-flex; align-items: center; gap: 6px; }
-.dag-calendar__show-toggle[aria-expanded="true"] { background: var(--dag-color-paper100); }
-.dag-calendar__show-toggle .dag-calendar__chev { color: var(--dag-color-muted); }
-/* Something is held back: a dot in the accent, so a calendar with notes switched off does not pass for an empty one. */
-.dag-calendar__held { width: 6px; height: 6px; border-radius: 50%; background: var(--dag-color-accent); }
-.dag-calendar__show-menu {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: var(--dag-ui-layer-popover);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 220px;
-  padding: 6px;
-  background: var(--dag-color-card);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-control);
-  box-shadow: var(--dag-ui-elevation-overlay);
-}
+/*
+ * In the page header (#668): the range, its two steps and Today, after the views. The range is the
+ * page's heading, in the header's size; it was a title over a second row of controls.
+ */
+.dag-calendar__move { display: inline-flex; align-items: center; gap: 6px; }
+.dag-toolbar .dag-calendar__title { flex: none; min-width: 0; font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); letter-spacing: -0.006em; }
+/* Display's card: the kinds, the project, the tag. */
+.dag-calendar__display { display: flex; flex-direction: column; gap: 2px; }
 /* The label voice (`dag-voice-label`), at the top of its card, so with no space above it. */
 .dag-calendar__show-head { margin: 4px 6px 2px; }
-.dag-calendar__show-menu .dag-calendar__kind { justify-content: flex-start; height: var(--chrome-row-sidebar); border: none; color: var(--dag-color-ink); background: transparent; }
-.dag-calendar__show-menu .dag-calendar__kind:hover { background: var(--dag-color-paper100); }
-.dag-calendar__show-menu .dag-calendar__kind[aria-pressed="false"] { color: var(--dag-color-slate); }
+.dag-calendar__display .dag-calendar__kind,
+.dag-calendar__display .dag-calendar__kind[aria-pressed] { justify-content: flex-start; height: var(--chrome-row-sidebar); border: none; color: var(--dag-color-ink); background: transparent; }
+.dag-calendar__display .dag-calendar__kind:hover { background: var(--dag-color-paper100); }
+.dag-calendar__display .dag-calendar__kind[aria-pressed="false"] { color: var(--dag-color-slate); }
 /* A column: the bar's `flex-basis` would be its height here. */
-.dag-calendar__show-menu .dag-tasks__project { flex: none; margin: 0 4px 4px; }
+.dag-calendar__display .dag-tasks__project { flex: none; margin: 0 4px 4px; }
 .dag-calendar__tick {
   display: inline-flex;
   align-items: center;
@@ -105,21 +88,8 @@
 .dag-cal-dots__list h2 { margin: 0 0 6px; font-size: var(--chrome-text-xl); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
 .dag-cal-dots__list .dag-calendar__item { min-height: 44px; padding: 0 10px; font-size: var(--chrome-text-lg); line-height: var(--dag-ui-leading-lg); border-radius: var(--dag-ui-radius-control); }
 .dag-cal-dots__none { margin: 0; font-size: var(--chrome-text-lg); color: var(--dag-color-slate); }
-.dag-calendar__today {
-  padding: 5px 12px;
-  font: inherit;
-  font-size: var(--chrome-text-md);
-  font-weight: var(--dag-ui-weight-strong);
-  color: var(--dag-color-ink);
-  background: var(--dag-color-paper);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-calendar__today:hover { background: var(--dag-color-paper100); }
-.dag-calendar__today:focus-visible { box-shadow: var(--focus-ring); }
 .dag-calendar__step { display: inline-flex; gap: 2px; }
-.dag-calendar__title { flex: 1 1 auto; margin: 0; min-width: 12ch; font-size: var(--chrome-text-title); font-weight: var(--dag-ui-weight-strong); letter-spacing: -0.01em; }
+.dag-calendar__title { margin: 0; }
 .dag-calendar__views { display: inline-flex; padding: 2px; border: 1px solid var(--dag-color-outline); border-radius: var(--dag-ui-radius-control); }
 .dag-calendar__count { display: inline-flex; align-items: center; gap: 6px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 .dag-calendar__count input {
@@ -612,15 +582,18 @@ html[data-dag-cal-pulling="y"] * { cursor: ns-resize !important; }
 
 @media (max-width: 719px) {
   .dag-calendar { padding: 12px; }
-  /* The cluster on two rows: the title and where it moves, then how it looks. */
-  .dag-calendar__bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 4px; }
-  .dag-calendar__cluster { display: contents; }
-  .dag-calendar__title { min-width: 0; font-size: var(--chrome-text-title); }
-  .dag-calendar__look { grid-column: 1 / -1; }
+  /* The views take the header's second line (#667), whole. */
   .dag-calendar__views { flex: 1; }
   .dag-calendar__views > * { flex: 1; justify-content: center; }
-  .dag-calendar__today { min-height: 40px; }
+  /* The range, its steps and Today do not fit a phone's line beside Display, New and More: they take
+     a line of their own under the views, right over the month they name (#668). */
+  .dag-app--calendar .dag-toolbar__end { display: contents; }
+  .dag-app--calendar .dag-toolbar__display { margin-left: auto; }
+  .dag-app--calendar .dag-toolbar__own { order: 2; flex: 1 0 100%; }
+  .dag-app--calendar .dag-calendar__move { flex: 1; }
+  .dag-app--calendar .dag-calendar__today { margin-left: auto; }
   .dag-calendar__step .dag-icon { width: 44px; height: 44px; }
+  .dag-calendar__today { height: 44px; }
   /* A week's seven columns already have the phone's whole width; there is none for a month beside them. */
   .dag-cal-mini { display: none; }
 }

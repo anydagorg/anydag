@@ -219,9 +219,6 @@ describe("the panel", () => {
         graph,
         view: v,
         palette: paletteOf(graph, v.colourBy),
-        shownFiles: 6,
-        shownLinks: 4,
-        groups: 0,
         onView: () => {},
         onLayout: () => {},
       }),
@@ -231,7 +228,7 @@ describe("the panel", () => {
     return [...select.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
   };
 
-  it("offers a field it has never heard of, by its own label, to colour and to group by", () => {
+  it("offers a field it has never heard of, by its own label, to mark and to group by", () => {
     const markup = draw(view({ colourBy: "mood" }));
     expect(options(markup, "data-dag-graph-colour-by")).toEqual(["Kind", "Tag", "Mood"]);
     expect(options(markup, "data-dag-graph-group-by")).toEqual(["Nothing", "Linked clusters", "Kind", "Tag", "Mood"]);

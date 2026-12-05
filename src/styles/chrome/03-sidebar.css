@@ -965,6 +965,55 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-toolbar__name:focus { outline: none; }
 .dag-toolbar__name:focus-visible { box-shadow: var(--focus-ring); }
 
+/*
+ * A header's popover (#668): Display on every page, and Tasks' Filter. A quiet button with its word,
+ * a number after it while options in it are not at rest, and a card under it that holds any control.
+ * Names grepped first: `dag-headerpop*`, `data-dag-display`, `data-dag-tasks-filters*` and
+ * `data-dag-graph-display` were nobody's.
+ */
+.dag-headerpop { position: relative; display: flex; flex: none; }
+.dag-headerpop__toggle { color: var(--dag-color-slate); }
+.dag-headerpop__toggle:hover,
+.dag-headerpop__toggle[aria-expanded="true"],
+.dag-headerpop__toggle[data-on] { color: var(--dag-color-ink); }
+.dag-headerpop__toggle[aria-expanded="true"] { background: var(--dag-color-paper100); }
+.dag-headerpop__held {
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: var(--chrome-text-xs);
+  font-weight: var(--dag-ui-weight-strong);
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--dag-color-ink);
+  background: var(--dag-color-paper200);
+  border-radius: var(--dag-ui-radius-pill);
+}
+.dag-headerpop__card {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--dag-ui-layer-popover);
+  display: flex;
+  flex-direction: column;
+  gap: var(--dag-ui-space-2);
+  width: max-content;
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 120px);
+  padding: var(--dag-ui-space-2);
+  overflow: auto;
+  white-space: normal;
+  scrollbar-width: thin;
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-surface);
+  box-shadow: var(--dag-ui-elevation-overlay);
+}
+.dag-headerpop__card :focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* What the header moved in when it ran out of room (`foldHeader`'s second step), above the rest. */
+.dag-headerpop__folded { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dag-ui-space-2); padding-bottom: var(--dag-ui-space-2); border-bottom: 1px solid var(--dag-color-outlineSoft); }
+
 /* The top bar's `⋯`. Names grepped first: `dag-pagemore*` and `data-dag-page-more*` were nobody's. */
 .dag-pagemore { position: relative; display: flex; flex: none; }
 .dag-pagemore__toggle[aria-expanded="true"] { background: var(--dag-color-paper100); color: var(--dag-color-ink); }
@@ -1014,8 +1063,12 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   /* The practice button and the Tasks List/Board switch are the bar's controls that did not grow
      with the rest (#209). */
   .dag-toolbar__practice { height: 44px; padding: 0 12px; }
-  .dag-toolbar .dag-tasks__layout { height: 44px; }
   .dag-toolbar .dag-tasks__layout-choice { height: 38px; }
+  /* A popover keeps its mark and a number, and drops its word, as Export does: its name stays its label. */
+  .dag-headerpop__word,
+  .dag-toolbar .dag-tasks__line-word { display: none; }
+  .dag-headerpop__toggle,
+  .dag-toolbar .dag-tasks__line-button { min-width: 44px; height: 44px; justify-content: center; }
   .dag-backlinks__word,
   .dag-export__word { display: none; }
   /* The pill drops its word to keep the bar's width for the title, but a reader still needs the

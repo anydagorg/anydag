@@ -34,6 +34,37 @@ function takeNaming(name: string): string | null {
   return title;
 }
 
+/** The action a header draws as its one filled button: its whole label, or `verb` alone once it is short of room. */
+interface HeaderAction {
+  label: string;
+  verb: string;
+  render(words: string): ReactNode;
+}
+
+/**
+ * What a page hands its header: everything but where it is, which the app says (#668). A page whose
+ * controls live in its own state (Tasks, the Calendar, the Graph, Quizzes, the Trash) is given a
+ * `PageHeader` and calls it with its parts, so the header is drawn once, above the page, and never
+ * as a second bar inside it.
+ */
+export interface PageHeaderParts {
+  /** The page's rows for the `⋯`, above the bar's own. */
+  more?: MoreItem[];
+  /** The page's views, right after where it is: the switch that says which of its things it shows (the Tasks page's tabs). */
+  views?: ReactNode;
+  /** The page's other view controls, which move into Display when the header runs out of room. A page with them passes `display`. */
+  others?: ReactNode;
+  /** Display, given what has moved into it (`null` while there is room for it beside it). */
+  display?: (folded: ReactNode | null) => ReactNode;
+  /** The page's main action, the one filled button: drawn with its whole label, or with `verb` alone once the header is short of room. */
+  action?: HeaderAction;
+  /** The page's own controls at the end, before Display and the main action: the backlinks, Export, a field. */
+  children?: ReactNode;
+}
+
+/** A page's header, as the app draws it for that page: `null` in a snapshot, which has none. */
+export type PageHeader = (parts: PageHeaderParts) => ReactNode;
+
 /**
  * The page header: the second of the two rows above every page, under the window row (#667,
  * decisions 3.2 and 5.0). It holds only the page's things, always in one order: where you are (the
@@ -55,8 +86,9 @@ function takeNaming(name: string): string | null {
  *
  * The class name stays `dag-toolbar` deliberately: `pages.spec.ts` measures this element to know
  * where the board starts, and every page's own controls are styled inside it. The component keeps
- * its name too; every page draws it, and the pages that still add a bar of their own under it
- * (Tasks, a project, the calendar) give theirs up in #668.
+ * its name too; every page draws it. The pages that had a bar of their own under it (Tasks, the
+ * calendar, the Graph, Quizzes, the Trash) gave theirs up in #668: they hand their controls to this
+ * one through `PageHeader`.
  */
 export function Toolbar({
   boardName,
@@ -76,19 +108,7 @@ export function Toolbar({
   /** What kind of file is open, when one is: what makes its title renameable here. */
   kind?: FileKind;
   onBoards(): void;
-  /** The page's rows for the `⋯`, above the bar's own. */
-  more?: MoreItem[];
-  /** The page's views, right after where it is: the switch that says which of its things it shows (the Tasks page's tabs). */
-  views?: ReactNode;
-  /** The page's other view controls, which move into Display when the header runs out of room. A page with them passes `display`. */
-  others?: ReactNode;
-  /** Display, given what has moved into it (`null` while there is room for it beside it). */
-  display?: (folded: ReactNode | null) => ReactNode;
-  /** The page's main action, the one filled button: drawn with its whole label, or with `verb` alone once the header is short of room. */
-  action?: { label: string; verb: string; render(words: string): ReactNode };
-  /** The page's own controls at the end, before Display and the main action: the backlinks, Export. */
-  children?: ReactNode;
-}) {
+} & PageHeaderParts) {
   const chord = chordFor("boards");
   const sidebar = useSidebar();
   const crumbs = boardName ? ancestors(boardName) : [];
@@ -309,7 +329,7 @@ function HeaderEnd({
   fold: Fold;
   others?: ReactNode;
   display?: (folded: ReactNode | null) => ReactNode;
-  action?: { label: string; verb: string; render(words: string): ReactNode };
+  action?: HeaderAction;
   /** The `⋯`'s rows; `null` with nothing open, where there is no page to have a menu. */
   more: MoreItem[] | null;
   children?: ReactNode;
