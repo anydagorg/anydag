@@ -330,6 +330,41 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
   own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
   (`data-needs`, `data-overdue`).
 
+### A list drawn as a board
+
+A list of tasks is a list or a board, by *List* and *Board* at the top of Display (#732, decisions
+T4.3, T4.4 and T5.0 of the design refresh), in `TaskBoard` (`src/ui/TaskBoard.tsx`). All tasks, a
+project's tasks and a kept view offer both, and each remembers which it was; This week is only a
+list. Changing from one to the other keeps the Filter, and the task that had the focus has it again.
+
+- **The columns are the seven states**, in the order the marks fill and the keys `1` to `7` pick
+  them: Inbox, Backlog, Todo, In progress, In review, Done, Cancelled. A column is a band
+  (`dag-tasks__column`) under its mark, its name, how many it holds and a `+`, as tall as the page
+  and scrolling on its own, so its heading stays where a card is dropped. Inside a column the tasks
+  are in Display's Order, the overdue one first.
+- **A column with nothing in it folds** to its mark, its count and its name written down a strip
+  (`data-folded`), the whole strip one button; **Inbox and Cancelled start folded** whatever they
+  hold. A heading folds its column by hand, a strip opens it, and the place remembers the choice.
+- **A long column ends with how many more it holds**: it draws `COLUMN_CAP` cards, then *150 more*,
+  which draws the next of them.
+- **A card is a task** (`dag-tasks__card`): its number, its title and **one line of facts**
+  (`dag-tasks__card-facts`) — what needs the person first (*Overdue, Tue 1 Dec*, *Waiting for you*),
+  then the project, the priority, the date (*Due Sat 12 Dec*, said in full where no column says what
+  it is), the sub-tasks, *Blocked by #29*, the check items and a tag. A fact with no room is left out
+  whole, and the project's name gives way first. **No state mark**: the column says the state.
+- **A card is moved by dragging it to a column, or by `S` and a number** with no drag; the arrows
+  walk the cards and cross the columns, and the focus goes with a card the keys moved. A drop offers
+  Undo. A column that would take the card says so with the accent's tint, a heavier outline and a
+  tick (`data-dag-tasks-over`), never a tint alone.
+- **A card keeps a row's states by its own means**: selected is a fill, an outline and a tick; the
+  focus is the one ring around the whole card; and, as in a row, **only *Overdue* and *Waiting for
+  you* are heavy**.
+- **Under 720px of page the columns stay side by side** and the board scrolls sideways, a column
+  nearly filling the page with the next one's edge in sight; every target grows to 44px.
+- `npm run check:design` holds three parts of this: each of a card's states and a column taking a
+  card is drawn by a rule that sets more than a `color`, no part of a card is heavy unless it needs
+  the person, and a card's title is never struck through.
+
 ## Controls
 
 All of these are in `src/ui/controls.tsx`. They are the browser's own elements underneath (a

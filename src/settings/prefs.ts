@@ -107,9 +107,11 @@ export const FILE_LIST = "dag:file-list";
  */
 export const RECENT_FILES = "dag:recent-files";
 /**
- * Whether the Tasks page is a list or a board — this browser's for `SIDEBAR_FOLDERS`'s
- * reason: which way somebody looks at their tasks is view state, and not something to write to the
- * settings that travel every time they switch.
+ * How each place of the Tasks page was left — a list or a board, and the board's columns folded or
+ * opened by hand — as one JSON object by place, read by `placeViewsOf` in `src/ui/taskPlaces.ts`
+ * (#732). This browser's and this vault's, for `SIDEBAR_FOLDERS`'s reason: which way somebody looks
+ * at their tasks is view state, and not something to write to the settings that travel every time
+ * they switch; and a project's place is named by its note's id.
  */
 export const TASKS_VIEW = "dag:tasks-view";
 /**
@@ -292,6 +294,7 @@ const PER_VAULT = new Set<string>([
   "dag:settings",
   SIDEBAR_FOLDERS,
   SIDEBAR_HIDDEN,
+  TASKS_VIEW,
   VAULT_STAMP,
   FILE_LIST,
   RECENT_FILES,

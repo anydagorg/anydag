@@ -46,15 +46,17 @@ export async function filterTasks(page: Page, words: string): Promise<void> {
   await shutTaskFilter(page);
 }
 
-/** List or Board, from the top of Tasks' Display menu, and the menu shut after. */
+/**
+ * List or Board, from the top of Tasks' Display menu. The pick shuts the menu and gives the focus
+ * back to the task that had it (#732) — so no Escape after it, which on a task lets go of the filter.
+ */
 export async function tasksLayout(page: Page, layout: "list" | "board"): Promise<void> {
+  const choice = page.locator(`[data-dag-tasks-layout="${layout}"]`);
   await expect(async () => {
-    if (!(await page.locator("[data-dag-tasks-layout]").first().isVisible())) {
-      await page.locator("[data-dag-tasks-display-button]").click({ timeout: 1_000 });
-    }
-    await page.locator(`[data-dag-tasks-layout="${layout}"]`).click({ timeout: 1_000 });
+    if (!(await choice.isVisible())) await page.locator("[data-dag-tasks-display-button]").click({ timeout: 1_000 });
+    await choice.click({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
-  await page.keyboard.press("Escape");
+  await expect(choice).toHaveCount(0);
   await expect(page.locator(`[data-dag-tasks="${layout}"]`)).toBeVisible();
 }
 

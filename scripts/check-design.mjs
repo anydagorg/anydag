@@ -172,7 +172,7 @@ const LIST_ROW_STATES = [
   { name: "refused", selector: /\.dag-listrow\[data-refused\]/ },
 ];
 /** The rows that are list rows: `ListRow` itself and the lists that draw one. */
-const LIST_ROWS = /\.dag-(?:listrow|tasks__row|trash__row|quizzes__row)\b/;
+const LIST_ROWS = /\.dag-(?:listrow|tasks__row|tasks__card|trash__row|quizzes__row)\b/;
 
 /** Every rule in the chrome's stylesheets, as a selector and its declarations, `@media` blocks opened. */
 function chromeRules() {
@@ -228,7 +228,7 @@ for (const slot of TASK_SLOTS) {
   if (!own.some((r) => /(^|[;\s])width\s*:\s*\d/.test(r.decls)))
     rowNote("a task row's slot has no width of its own, so the slots do not keep their place", slot);
 }
-const TASK_ROW_PARTS = /\.dag-tasks__(?:row|title|num|sub|slot|pri|waiting|items|page)\b|\.dag-task-due\b/;
+const TASK_ROW_PARTS = /\.dag-tasks__(?:row|card|title|num|sub|slot|pri|waiting|items|page)\b|\.dag-task-due\b/;
 for (const r of rules)
   if (
     TASK_ROW_PARTS.test(r.selector) &&
@@ -236,6 +236,31 @@ for (const r of rules)
     !/\[data-(?:needs|overdue)\]/.test(r.selector)
   )
     rowNote(`a part of a task's row is heavy and does not need the person (${r.file})`, r.selector);
+
+/* ---- A list drawn as a board: a card's states, and the column that takes it (#732) ---- */
+
+/*
+ * DESIGN.md's *A list drawn as a board*: a card keeps a row's states by its own means, and a column
+ * that would take a card, or is folded, says so with more than a tint. The heavy weight and the line
+ * through a title are held above, with a row's: a card is one of a task's parts. Done is not here: a
+ * card has no mark, and its column says it.
+ */
+const CARD_STATES = [
+  { name: "a card under the pointer", selector: /\.dag-tasks__card:hover/ },
+  { name: "a selected card", selector: /\.dag-tasks__card\[data-selected\]/ },
+  { name: "a card with the focus", selector: /\.dag-tasks__card:has\(> \.dag-tasks__card-title:focus-visible\)/ },
+  { name: "a card that needs you", selector: /\.dag-tasks__card\[data-needs\]/ },
+  { name: "a column taking a card", selector: /\.dag-tasks__column\[data-dag-tasks-over\]/ },
+  { name: "a folded column", selector: /\.dag-tasks__column\[data-folded\]/ },
+];
+for (const state of CARD_STATES) {
+  const props = new Set(
+    rules.filter((r) => state.selector.test(r.selector)).flatMap((r) => [...r.decls.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1])),
+  );
+  if (!props.size) rowNote("a state of the board is drawn by no rule in src/styles/chrome/", state.name);
+  else if ([...props].every((p) => p === "color" || p === "background"))
+    rowNote("a state of the board is told by a colour alone, which greyscale loses", state.name);
+}
 
 /* ---- One reading column (#675, decision 4.0) ---- */
 
@@ -460,7 +485,8 @@ if (rowProblems.length) {
   console.error(`${rowProblems.length} list row problem(s): a state told by hue, a name struck through, a slot or a weight:\n`);
   for (const p of rowProblems) console.error(`  ${p}`);
   console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*), and a");
-  console.error("task's row keeps three fixed slots with only what needs the person heavy (*A task's row*).");
+  console.error("task's row keeps three fixed slots with only what needs the person heavy (*A task's row*), as a");
+  console.error("board's card does (*A list drawn as a board*).");
   process.exit(1);
 }
 if (columnProblems.length) {
@@ -523,5 +549,5 @@ if (calendarProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, and its Hours are fitted to the window and never scroll; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, and its Hours are fitted to the window and never scroll; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
 );

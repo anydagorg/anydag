@@ -140,24 +140,14 @@ import type { PlaceFile } from "@/ui/Sidebar";
 import { NoteView, type NoteHandle } from "@/ui/NoteView";
 import type { ProjectMembers } from "@/ui/ProjectBar";
 import { nameWhenOpened } from "@/ui/NoteTitle";
-import type { TasksLayout } from "@/ui/Tasks";
+import { useTasksPlace, type TasksPlace } from "@/ui/taskPlaces";
 import { tabOf, type TaskTab } from "@/ui/taskModel";
 import { NO_PROJECT, type ProjectFilter } from "@/ui/projectFilter";
 import { tagFilterOf, tagParam, type TagFilter } from "@/ui/tagFilter";
 import { EmptyBoard } from "@/ui/Welcome";
 import { Home, type StartKind } from "@/ui/Home";
 import { rememberOpened } from "@/ui/recents";
-import {
-  CALENDAR_VIEW,
-  LIBRARY,
-  TASK_PANEL,
-  TASKS_TAB,
-  TASKS_VIEW,
-  readFlag,
-  readPref,
-  writeFlag,
-  writeLocal,
-} from "@/settings/prefs";
+import { CALENDAR_VIEW, LIBRARY, TASK_PANEL, TASKS_TAB, readFlag, readPref, writeFlag, writeLocal } from "@/settings/prefs";
 import { type CalView, viewOf } from "@/calendar/model";
 import { useCalendarHidden, useWeekStart } from "@/calendar/usePrefs";
 import { dayOf, eventOf, momentOf, type NoteEvent } from "@/note/event";
@@ -1346,9 +1336,9 @@ function usePageKeys(snapshot: boolean, on: { settings(): void; search(): void }
   }, [snapshot, active]);
 }
 
-function readLayout(): TasksLayout {
-  return readPref(TASKS_VIEW) === "board" ? "board" : "list";
-}
+/** The place a `project=` address is (#732): All tasks, or that project's, by the id the address holds. */
+const tasksPlaceOf = (project: string | null): TasksPlace =>
+  project && project !== NO_PROJECT ? { kind: "project", id: project } : { kind: "all" };
 
 /**
  * The one way a page opens Search (#677): `App`'s own visit, so the page is the front tab's, a new
@@ -1505,27 +1495,13 @@ function useHeaderPage(props: PageProps, title: string) {
  * a page for — the search, Settings, Send feedback — as the note page does, and opening a task from
  * it is opening that note.
  */
-function TasksApp({
-  query,
-  setQuery,
-  list,
-  open,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-}) {
+function TasksApp({ query, setQuery, list, open }: PageProps) {
   const snapshot = query.get("snapshot") === "1";
   const locked = useLocked() && !snapshot;
-  const [layout, setLayout] = useState<TasksLayout>(readLayout);
+  /* List or Board, and the columns folded by hand, are each place's own (#732). */
+  const { layout, folds, chooseLayout, chooseFolds, carry } = useTasksPlace(tasksPlaceOf(query.get("project")));
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
   const header = usePageHeader(snapshot, "Tasks", openBrowser);
-
-  const chooseLayout = useCallback((next: TasksLayout) => {
-    setLayout(next);
-    writeLocal(TASKS_VIEW, next);
-  }, []);
   const [tab, setTab] = useState<TaskTab>(() => tabOf(readPref(TASKS_TAB)));
   /* The New task dialog: the top bar's button, and `C` on the page. */
   const [asking, setAsking] = useState(false);
@@ -1539,7 +1515,9 @@ function TasksApp({
     [layout, chooseLayout],
   );
 
-  const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list);
+  /* The page's own Filter changing the place: the board stays a board. */
+  const keepLayout = useCallback((id: string | null) => carry(tasksPlaceOf(id)), [carry]);
+  const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list, keepLayout);
 
   return (
     <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
@@ -1548,6 +1526,8 @@ function TasksApp({
         list={list}
         layout={layout}
         onLayout={chooseLayout}
+        folds={folds}
+        onFolds={chooseFolds}
         onOpen={(name) => open("note", name)}
         scope={scope}
         onScope={chooseScope}
@@ -1715,7 +1695,13 @@ function AssistantApp({ query, setQuery, list, open }: ListingProps) {
  * project being renamed or moved; the page turns it into the name it is listed under now. `tag=` is
  * the tag's name: a tag has no id, and a rename rewrites every document anyway.
  */
-function useScopeAndTag(query: URLSearchParams, setQuery: SetQuery, list: BoardTree) {
+function useScopeAndTag(
+  query: URLSearchParams,
+  setQuery: SetQuery,
+  list: BoardTree,
+  /** Hears the new `project=` before the address changes: the Tasks page's board stays a board (#732). */
+  leaving?: (project: string | null) => void,
+) {
   const wanted = query.get("project");
   const scope = useMemo<ProjectFilter>(() => {
     if (!wanted) return { kind: "all" };
@@ -1724,9 +1710,12 @@ function useScopeAndTag(query: URLSearchParams, setQuery: SetQuery, list: BoardT
     return name ? { kind: "project", name } : { kind: "all" };
   }, [wanted, list.ids]);
   const chooseScope = useCallback(
-    (next: ProjectFilter) =>
-      setQuery("project", next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null)),
-    [setQuery, list.ids],
+    (next: ProjectFilter) => {
+      const id = next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null);
+      leaving?.(id);
+      setQuery("project", id);
+    },
+    [setQuery, list.ids, leaving],
   );
   const tagFilter = useMemo(() => tagFilterOf(query.get("tag")), [query]);
   const chooseTag = useCallback((next: TagFilter) => setQuery("tag", tagParam(next)), [setQuery]);

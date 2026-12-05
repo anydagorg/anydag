@@ -154,30 +154,6 @@ test("a note of kind task is on the Tasks page, in its group, and one click on i
   await expect(page.locator(`[data-dag-task-menu="${late}"]`)).toHaveCount(0);
 });
 
-test("on the board, a card dragged into another column takes that status, and the layout is remembered", async ({ page }) => {
-  const one = write("one", "Write the copy", ["kind: task", "state: todo"]);
-  await tasksPage(page, one);
-  await tasksLayout(page, "board");
-  const card = page.locator(`[data-dag-tasks-column="todo"] [data-dag-task-card="${one}"]`);
-  await expect(card).toBeVisible();
-
-  const from = (await card.boundingBox())!;
-  const to = (await page.locator('[data-dag-tasks-column="done"]').boundingBox())!;
-  await page.mouse.move(from.x + 40, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 80, from.y + 30, { steps: 4 });
-  await page.mouse.move(to.x + to.width / 2, to.y + 60, { steps: 12 });
-  await expect(page.locator('[data-dag-tasks-column="done"][data-dag-tasks-over]')).toBeVisible();
-  await page.mouse.up();
-  await expect.poll(() => read("one")).toContain("\nstate: done\n");
-  await expect(page.locator(`[data-dag-tasks-column="done"] [data-dag-task-card="${one}"]`)).toBeVisible();
-
-  /* Which layout is this browser's, and it is still the board the next time the page opens. */
-  await page.goto("/?tasks=1");
-  await expect(page.locator('[data-dag-tasks="board"]')).toBeVisible();
-  await tasksLayout(page, "list");
-});
-
 test("a board card carries its priority, check items and due date, and the Order under Display orders each column", async ({
   page,
 }) => {

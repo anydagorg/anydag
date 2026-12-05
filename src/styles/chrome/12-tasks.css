@@ -444,7 +444,6 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tagmore__button:focus-visible .dag-tag--more { box-shadow: var(--focus-ring); }
 .dag-tagmore { max-width: 320px; padding: 8px; }
 .dag-tagmore .dag-tags { flex-wrap: wrap; gap: 6px; }
-.dag-tasks__card-meta { flex-wrap: wrap; }
 .dag-tasks__row .dag-tags { flex: none; flex-wrap: nowrap; }
 .dag-tasks__row .dag-tags ~ .dag-tasks__folder { flex: 0 1 auto; min-width: 0; }
 @media (max-width: 719px) {
@@ -630,7 +629,6 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   border-radius: var(--dag-ui-radius-control);
 }
 .dag-project-chip > span { overflow: hidden; text-overflow: ellipsis; }
-.dag-tasks__card-meta .dag-project-chip { max-width: 60%; }
 .dag-select.dag-tasks__project { flex: 0 1 220px; min-width: 0; }
 
 /* The Tasks page. A switch's choice (the calendar's views draw theirs with it). */
@@ -1164,45 +1162,227 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-task-dialog__foot { align-items: center; gap: 8px; margin: 0; padding: 12px 18px; border-top: 1px solid var(--dag-color-outlineSoft); }
 .dag-task-dialog__keep { display: inline-flex; align-items: center; gap: 8px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); cursor: pointer; }
 
-/* The board: three columns, a card per task. */
-.dag-tasks__columns { display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 16px; align-items: start; padding: 16px 24px 0; }
+/* The board (#732, T4.4 and T5.0): a column for each of the seven states, as tall as the page, each
+   scrolling on its own so its heading — where a card is dropped — stays in sight; the columns scroll
+   sideways when the page is too narrow for them. A column is a band (`paper100`), a card is `card`.
+   Names, all in this page's own `dag-tasks__*`: `columns`, `column`, `fold*`, `strip*`, `over-tick`,
+   `cards`, `card*`, `more-cards`. A diagram board's classes are `dag-board*`, and none is used here. */
+.dag-tasks[data-dag-tasks="board"] { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.dag-tasks__columns { display: flex; flex: 1; gap: 8px; min-height: 0; padding: 10px 12px 12px; overflow: auto hidden; }
 .dag-tasks__column {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
-  min-height: 120px;
-  padding: 10px;
+  min-width: 196px;
+  max-width: 360px;
+  min-height: 0;
   background: var(--dag-color-paper100);
   border: 1px solid var(--dag-color-outlineSoft);
   border-radius: var(--dag-ui-radius-surface);
 }
-.dag-tasks__column .dag-tasks__head { padding: 2px 4px 8px; }
-.dag-tasks__column[data-dag-tasks-over] { border-color: var(--dag-color-accent); box-shadow: 0 0 0 1px var(--dag-color-accent); }
-.dag-tasks__cards { display: flex; flex-direction: column; gap: 8px; }
-.dag-tasks__card {
+/* Folded: its mark, its count and its name down a strip, the whole of it one button. */
+.dag-tasks__column[data-folded] { flex: 0 0 40px; align-items: center; min-width: 40px; }
+/* A card carried onto a column: the accent's tint and outline, and the tick, which greyscale keeps. */
+.dag-tasks__column[data-dag-tasks-over] {
+  background: var(--dag-color-accentSoft);
+  border-color: var(--dag-color-accent);
+  box-shadow: 0 0 0 1px var(--dag-color-accent);
+}
+.dag-tasks__over-tick { display: none; flex: none; color: var(--dag-color-ink); }
+.dag-tasks__column[data-dag-tasks-over] .dag-tasks__over-tick { display: block; }
+.dag-tasks__column[data-folded] > .dag-tasks__over-tick { margin-bottom: 8px; }
+.dag-tasks__column > .dag-tasks__head { flex: none; gap: 2px; padding: 4px; }
+.dag-tasks__fold {
   display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--dag-ui-control-sm);
+  padding: 0 4px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: var(--dag-ui-radius-control);
+  cursor: pointer;
+}
+.dag-tasks__fold:hover { background: var(--dag-color-paper200); }
+.dag-tasks__fold:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-tasks__fold-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dag-tasks__fold-mark { flex: none; margin-left: auto; color: var(--dag-color-slate); opacity: 0; }
+.dag-tasks__fold:hover > .dag-tasks__fold-mark,
+.dag-tasks__fold:focus-visible > .dag-tasks__fold-mark { opacity: 1; }
+.dag-tasks__strip-head { display: flex; flex: 1; width: 100%; min-height: 0; margin: 0; font-size: var(--chrome-text-md); }
+.dag-tasks__strip {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: 10px 0;
+  overflow: hidden;
+  font: inherit;
+  color: var(--dag-color-ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--dag-ui-radius-surface);
+  cursor: pointer;
+}
+.dag-tasks__strip:hover { background: var(--dag-color-paper200); }
+.dag-tasks__strip:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-tasks__strip > .dag-task-glyph,
+.dag-tasks__strip > .dag-tasks__n { flex: none; }
+.dag-tasks__strip-name { color: var(--dag-color-slate); writing-mode: vertical-rl; white-space: nowrap; }
+.dag-tasks__cards {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 10px;
-  background: var(--dag-color-paper);
+  min-height: 0;
+  padding: 2px 6px 8px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.dag-tasks__card-list { display: flex; flex: none; flex-direction: column; gap: 6px; }
+/* A card: its number, its title and one line of facts. A finger scrolls past it, and held still
+   picks it up (`startDrag`'s hold). */
+.dag-tasks__card {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px 8px;
+  color: var(--dag-color-ink);
+  background: var(--dag-color-card);
   border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-surface);
-  cursor: grab;
-  touch-action: none;
+  border-radius: var(--dag-ui-radius-control);
+  cursor: pointer;
+  touch-action: pan-x pan-y;
   user-select: none;
+  -webkit-touch-callout: none;
 }
 .dag-tasks__card:hover { border-color: var(--dag-color-slate); }
-.dag-tasks__card:focus-visible { box-shadow: var(--focus-ring-inset); }
-/* What the drag moves, not what was pressed, is what must stop answering `elementFromPoint`. */
-.dag-tasks__card[data-dag-task-dragging] { position: relative; z-index: 2; pointer-events: none; box-shadow: var(--dag-ui-elevation-overlay); }
-.dag-tasks__card-top { display: flex; align-items: flex-start; gap: 6px; }
-.dag-tasks__card-title { flex: 1; min-width: 0; padding-top: 2px; font-size: var(--chrome-text-md); line-height: 1.35; overflow-wrap: anywhere; }
-.dag-tasks__card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-left: 28px; }
-/* The date at the card's right edge, where the eye goes down a column to find what is due. */
-.dag-tasks__card-due { margin-left: auto; }
-.dag-tasks__column .dag-tasks__add-row { padding: 4px 6px; }
-.dag-tasks__column .dag-tasks__add-problem { padding: 0 6px 4px 28px; }
+/* Selected, as one of several: a fill, an outline and a tick, as a row's. */
+.dag-tasks__card[data-selected] {
+  background: var(--dag-color-accentSoft);
+  border-color: var(--dag-color-accent);
+  box-shadow: inset 0 0 0 1px var(--dag-color-accent);
+}
+.dag-tasks__card-tick { position: absolute; right: 6px; bottom: 6px; display: inline-flex; color: var(--dag-color-ink); pointer-events: none; }
+/* The keys are on the card while its title has the focus: the one ring, around the whole card. */
+.dag-tasks__card:has(> .dag-tasks__card-title:focus-visible) { box-shadow: var(--focus-ring-inset); }
+.dag-tasks__card[data-selected]:has(> .dag-tasks__card-title:focus-visible) { box-shadow: var(--focus-ring); }
+.dag-tasks__card-num {
+  min-height: 1lh;
+  padding-right: var(--dag-ui-control-sm);
+  font-family: var(--dag-font-mono);
+  font-size: var(--chrome-text-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--dag-color-slate);
+}
+.dag-tasks__card-title {
+  padding: 0;
+  font: inherit;
+  font-size: var(--chrome-text-md);
+  line-height: 1.35;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.dag-tasks__card-title:focus-visible { outline: none; }
+/* Done and cancelled are a quiet title, as on a row. */
+.dag-tasks__card[data-done] > .dag-tasks__card-title { color: var(--dag-color-slate); }
+/* One line of facts, a middle dot between two. What needs the person is first; a fact with no room
+   goes whole to a second line, which is not drawn, and the project's name gives way before that. */
+.dag-tasks__card-facts { display: flex; flex-wrap: wrap; row-gap: 12px; align-content: flex-start; align-items: center; min-width: 0; height: 20px; margin-top: 1px; overflow: hidden; white-space: nowrap; }
+.dag-tasks__card-facts:empty { display: none; }
+.dag-tasks__card-facts > * { display: inline-flex; flex: none; align-items: center; gap: 3px; max-width: 100%; height: 20px; }
+.dag-tasks__card-facts > * + *::before { margin-inline: 2px; font-weight: var(--dag-ui-weight-regular); color: var(--dag-color-slate); content: "·"; }
+.dag-tasks__card-facts > .dag-project-chip {
+  flex: 1 1 8ch;
+  min-width: 0;
+  max-width: max-content;
+  padding: 0;
+  font-size: inherit;
+  font-weight: var(--dag-ui-weight-regular);
+  color: inherit;
+  background: transparent;
+}
+.dag-tasks__card-facts > .dag-tags { flex-wrap: nowrap; gap: 4px; }
+.dag-tasks__card-facts .dag-task-due,
+.dag-tasks__card-facts > .dag-tasks__waiting { font-size: inherit; }
+/* Heavy means needs you, on a card as on a row (#723). */
+.dag-tasks__card[data-needs] .dag-tasks__card-facts > .dag-tasks__waiting { font-weight: var(--dag-ui-weight-strong); }
+/* The card's `⋯`, the row's menu, in its top corner: under the pointer or the keyboard. */
+.dag-tasks__card > .dag-tasks__card-more { position: absolute; top: 3px; right: 3px; visibility: hidden; }
+.dag-tasks__card:hover > .dag-tasks__card-more,
+.dag-tasks__card:focus-within > .dag-tasks__card-more { visibility: visible; }
+@media (hover: none) {
+  .dag-tasks__card > .dag-tasks__card-more { visibility: visible; }
+}
+.dag-tasks__card[data-fresh] { animation: dag-tasks-fresh 1.6s var(--dag-ui-motion-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .dag-tasks__card[data-fresh] { animation: none; background: var(--dag-color-accentSoft); }
+}
+/* The card in the hand: a copy over the page, and what it was left faint where it was. */
+.dag-tasks__card[data-dag-task-dragging] { opacity: 0.4; }
+.dag-tasks__card[data-dag-task-held] { box-shadow: var(--dag-ui-elevation-overlay); }
+.dag-tasks__card.dag-tasks__card--lifted {
+  position: fixed;
+  z-index: var(--dag-ui-layer-popover);
+  margin: 0;
+  box-shadow: var(--dag-ui-elevation-overlay);
+  cursor: grabbing;
+  pointer-events: none;
+}
+.dag-tasks__card--lifted > .dag-tasks__card-more { display: none; }
+/* The end of a long column: how many more it holds, and a press for the next of them. */
+.dag-tasks__more-cards {
+  flex: none;
+  min-height: var(--dag-ui-control-sm);
+  padding: 2px 6px;
+  font: inherit;
+  font-size: var(--chrome-text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  color: var(--dag-color-slate);
+  background: transparent;
+  border: none;
+  border-radius: var(--dag-ui-radius-control);
+  cursor: pointer;
+}
+.dag-tasks__more-cards:hover { color: var(--dag-color-ink); background: var(--dag-color-paper200); }
+.dag-tasks__more-cards:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-tasks__cards .dag-tasks__add-row { padding: 6px 8px; background: var(--dag-color-card); border: 1px solid var(--dag-color-outline); border-radius: var(--dag-ui-radius-control); }
+.dag-tasks__cards .dag-tasks__add-problem { padding: 0 6px 4px; }
+.dag-tasks[data-dag-tasks="board"] > .dag-tasks__bulk { flex: none; margin: 0 auto 12px; }
+/* On a narrow page the columns stay side by side and scroll, one nearly filling the page with the
+   next one's edge in sight; a card in the hand scrolls them from the side. */
+@container dag-tasks (max-width: 719px) {
+  .dag-tasks__columns { scroll-padding-inline: 12px; scroll-snap-type: x proximity; }
+  .dag-tasks__column { scroll-snap-align: start; }
+  .dag-tasks__column:not([data-folded]) { flex: 0 0 82%; max-width: 320px; }
+  .dag-tasks__columns[data-dag-tasks-carrying] { scroll-snap-type: none; }
+}
 @media (max-width: 719px) {
-  .dag-tasks__columns { grid-template-columns: 1fr; padding: 16px; }
+  /* The strip is the target, inside the column's own border. */
+  .dag-tasks__column[data-folded] { flex-basis: calc(var(--dag-ui-control-touch) + 2px); min-width: calc(var(--dag-ui-control-touch) + 2px); }
+  .dag-tasks__fold,
+  .dag-tasks__more-cards { min-height: var(--dag-ui-control-touch); }
+  .dag-tasks__column > .dag-tasks__head .dag-icon,
+  .dag-tasks__card-more .dag-icon { width: var(--dag-ui-control-touch); height: var(--dag-ui-control-touch); }
+  .dag-tasks__card > .dag-tasks__card-more { top: 0; right: 0; visibility: visible; }
+  .dag-tasks__card { min-height: var(--dag-ui-control-touch); }
+  .dag-tasks__card-num,
+  .dag-tasks__card-title { padding-right: var(--dag-ui-control-touch); }
+  .dag-tasks__card-title { font-size: var(--chrome-text-lg); }
 }
 
 /* A task, embedded — on a board or in a note: its status as a button, its title, and a
