@@ -12,6 +12,9 @@ import paper from "../themes/paper/theme.json";
  * `accentSoft`, so every link in the default theme was just under WCAG AA. It is #2A63E0 now, the
  * same hue one step darker. A filled button writes `card` on the accent, never `paper`, which was
  * the weaker of the two in the light themes.
+ *
+ * And #684: #2A63E0 was still 4.27:1 on `paper200`, the sidebar's row under the pointer. Paper's
+ * accent is #235EDF, so every theme's accent now reads on every ground it is drawn on.
  */
 
 const THEMES = [paper, neutral, dark] as unknown as Theme[];
@@ -34,10 +37,8 @@ function contrast(a: string, b: string): number {
 describe("the accent as text", () => {
   for (const theme of THEMES) {
     const c = theme.color as unknown as Record<string, string>;
-    it(`${theme.name}: reads at AA on the page, on a card and on accentSoft`, () => {
-      expect(contrast(c.accent!, c.paper!)).toBeGreaterThanOrEqual(AA);
-      expect(contrast(c.accent!, c.card!)).toBeGreaterThanOrEqual(AA);
-      expect(contrast(c.accent!, c.accentSoft!)).toBeGreaterThanOrEqual(AA);
+    it.each(["card", "paper", "paper100", "paper200", "accentSoft"])(`${theme.name}: reads at AA on %s`, (ground) => {
+      expect(contrast(c.accent!, c[ground]!)).toBeGreaterThanOrEqual(AA);
     });
     it(`${theme.name}: a filled button's label reads at AA`, () => {
       expect(contrast(c.card!, c.accent!)).toBeGreaterThanOrEqual(AA);
