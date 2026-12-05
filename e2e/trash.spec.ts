@@ -163,9 +163,10 @@ test("Delete forever asks in its row, and Empty trash asks once", async ({ page 
 
 test("a line is one list row: its name and where it was on one line, and read only dims it and says so", async ({ page }) => {
   const ws = await workspace(page);
-  await trashed(page, ws, await make(page, ws, "plan", "Plan"));
+  const name = await make(page, ws, "plan", "Plan");
+  await trashed(page, ws, name);
   await page.goto(`/?trash=1&vault=${ws}`);
-  const row = entry(page, "plan");
+  const row = entry(page, name);
   await expect(row).toBeVisible({ timeout: 15_000 });
   /* The name and what it was sit on one line: the row is the list row's height. */
   const box = await row.boundingBox();

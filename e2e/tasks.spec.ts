@@ -583,8 +583,9 @@ test("a row's states are each told by their own means, not by hue: a tick, an ou
   expect(picked.fill).not.toBe(rest.fill);
 
   /* Focus from the keyboard: the one ring, on the row, inside it — and the selection still shows. */
+  /* Ordered by due date, the overdue one is the row above. */
   await page.locator(`[data-dag-task-open="${a}"]`).focus();
-  await page.keyboard.press("j");
+  await page.keyboard.press("k");
   await expect(page.locator(`[data-dag-task-open="${b}"]`)).toBeFocused();
   const ringed = await look(b);
   expect(ringed.shadow).toContain("inset");
