@@ -30,10 +30,9 @@ import {
   type RefObject,
 } from "react";
 
-import { createNote, deleteBoard, moveBoard, setTask, setTaskRelation, type BoardTree, type TrashEntry } from "@/board/useBoard";
+import { createNote, deleteBoard, setTask, setTaskRelation, type BoardTree, type TrashEntry } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
-import { collation } from "@/locale";
-import { folderOf, projectFolders, projectFor, type Project } from "@/note/project";
+import { folderOf, memberOf, withJoin, type Project } from "@/note/project";
 import {
   numberText,
   overdue,
@@ -65,7 +64,7 @@ import type { ProjectFilter } from "./projectFilter";
 import { ProjectChip } from "./ProjectBar";
 import { tagMatches, type TagFilter } from "./tagFilter";
 import { TagChips, TagSelect } from "./tags/TagFilter";
-import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows } from "./taskMenus";
+import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, useProjects } from "./taskMenus";
 import {
   BulkBar,
   displayRows,
@@ -197,10 +196,12 @@ const leaf = (name: string) => name.slice(name.lastIndexOf("/") + 1);
 const NO_TAGS: readonly string[] = [];
 const ALL_TAGS: TagFilter = { kind: "all" };
 
-/** Where a task typed into the page goes: the folder of the project shown, and the tag shown. */
+/** Where a task typed into the page goes: the vault's tasks folder, with the project and the tag shown. */
 interface Into {
   folder: string;
   tag?: string;
+  /** What the project the page is showing is called: the task's `project:` line. */
+  project?: string;
 }
 const same = (a: Task | undefined, b: Task | undefined) =>
   a?.state === b?.state &&
@@ -291,15 +292,16 @@ export function TaskTabs({
  * A task's text when it is typed into the Tasks page: its title, the column it was typed into, and
  * the tag the page is showing, if it shows one — a task typed in there stays in view.
  */
-/**
- * The folder a task typed in is made in: the project's while one project is showing, and the vault's
- * tasks folder otherwise (#716).
- */
-const newTaskFolder = (project: string | null | undefined, taskFolder: string | undefined): string =>
-  project ? folderOf(project) : (taskFolder ?? TASKS_FOLDER_DEFAULT);
+/** Where a task typed in goes (#719): the vault's tasks folder, with the tag and the project the page shows. */
+function intoOf(project: string | null | undefined, list: BoardTree, tag: string | undefined): Into {
+  const called = project ? (list.titles[project] ?? leaf(project)) : undefined;
+  return { folder: list.taskFolder ?? TASKS_FOLDER_DEFAULT, tag, project: called };
+}
 
-const taskText = (title: string, state: TaskState, tag?: string): string => {
-  const text = withTask(`---\ntitle: ${JSON.stringify(title)}\n---\n`, { kind: "task", state });
+const taskText = (title: string, state: TaskState, tag?: string, project?: string): string => {
+  let text = withTask(`---\ntitle: ${JSON.stringify(title)}\n---\n`, { kind: "task", state });
+  /* In the project the page is showing, by its name: a line, the file in the tasks folder (#719). */
+  if (project) text = withJoin(text, { project });
   return tag ? withTags(text, { add: [tag] }) : text;
 };
 
@@ -432,20 +434,9 @@ export function TasksView({
     });
   }, [list.tasks]);
 
-  /* Which folders are projects, and what each is called — the filter's values and the rows' chips. */
-  const owners = useMemo(() => projectFolders(list.projects), [list.projects]);
-  const projects = useMemo(
-    () =>
-      [...owners.values()]
-        .map((name) => ({ name, project: list.projects[name]!, title: list.titles[name] ?? leaf(name) }))
-        /* What is being worked on first, and done last, as the tasks are read. */
-        .sort(
-          (a, b) =>
-            Number(a.project.status === "done") - Number(b.project.status === "done") ||
-            collation({ numeric: true }).compare(a.title, b.title),
-        ),
-    [owners, list.projects, list.titles],
-  );
+  /* Every project, and what each is called — the filter's values and the rows' chips. A task is in the
+     one its `project:` line names, wherever its file is (#719). */
+  const { owners, choices: projects } = useProjects(list.projects, list.titles);
   const taskNames = useMemo(() => Object.keys(list.tasks), [list.tasks]);
 
   const words = useMemo(() => words_.trim().toLowerCase().split(/\s+/).filter(Boolean), [words_]);
@@ -460,7 +451,7 @@ export function TasksView({
       .map(([name, mine]): Row => {
         /* A pending write knows the status the page asked for; the list knows the rest. */
         const task: Task = { ...list.tasks[name], ...mine };
-        const owner = projectFor(name, owners);
+        const owner = memberOf(list.joins[name], owners);
         const project =
           owner && list.projects[owner]
             ? { name: owner, project: list.projects[owner]!, title: list.titles[owner] ?? leaf(owner) }
@@ -470,7 +461,7 @@ export function TasksView({
         const title = list.titles[name] ?? leaf(name);
         return { name, task, place, title, folder: folderOf(name), project, tags, related: related.get(name) ?? NO_RELATIONS };
       });
-  }, [list.notes, list.tasks, list.titles, list.projects, list.tags, owners, tagFilter, pending, settling, related]);
+  }, [list.notes, list.tasks, list.titles, list.projects, list.joins, list.tags, owners, tagFilter, pending, settling, related]);
   const matches = useCallback(
     (r: Row) => words.every((w) => `${r.title} ${r.folder} ${r.project?.title ?? ""}`.toLowerCase().includes(w)),
     [words],
@@ -581,20 +572,17 @@ export function TasksView({
     },
     [change],
   );
-  /* A project is a folder, so putting tasks in one moves their files there. */
-  const moveAll = useCallback(async (targets: Row[], project: string | null) => {
-    const folder = project ? folderOf(project) : "";
-    const moving = targets.filter((r) => (r.project?.name ?? null) !== project);
-    const got = await Promise.all(moving.map((r) => moveBoard(r.name, folder, "note")));
-    const refused = got.filter((g) => !g).length;
-    if (refused)
-      setNotice({
-        text:
-          refused === 1 && moving.length === 1
-            ? "The task could not be moved: a file with its name is already there."
-            : `${refused} of ${moving.length} tasks could not be moved: a file with the same name is already there.`,
-      });
-  }, []);
+  /* A project is a line (#719): putting tasks in one writes each one's `project:` line, and no file moves. */
+  const moveAll = useCallback(
+    async (targets: Row[], project: string | null) => {
+      const called = project ? (list.titles[project] ?? leaf(project)) : null;
+      const moving = targets.filter((r) => (r.project?.name ?? null) !== project);
+      const got = await Promise.all(moving.map((r) => setTask(r.name, { project: called, milestone: null })));
+      const refused = got.filter((g) => g === undefined).length;
+      if (refused) setNotice({ text: `${refused} of ${moving.length} tasks could not be changed. Try again.` });
+    },
+    [list.titles],
+  );
   const trashAll = useCallback(async (targets: Row[]) => {
     const got = await Promise.all(targets.map((r) => deleteBoard(r.name, "note")));
     const gone = got.filter((g): g is TrashEntry => !!g);
@@ -648,7 +636,7 @@ export function TasksView({
       layout === "board" ? STATES.flatMap((s) => by(s).map((r) => r.name)) : groups.flatMap((g) => g.rows.map((p) => p.row.name));
     rememberOrder(drawn);
   }, [rows, groups, layout]);
-  const into = { folder: newTaskFolder(scopedProject, list.taskFolder), tag: shownTag ?? undefined };
+  const into = intoOf(scopedProject, list, shownTag ?? undefined);
   /* A row names its project, unless the page is already showing only that project's. */
   const chip = (r: Row) => (r.project && scopedProject !== r.project.name ? r.project : undefined);
   const live = locked ? undefined : onCheck;
@@ -1610,7 +1598,8 @@ export function afterQuickAdd(state: QuickAddState, answer: QuickAddAnswer): Qui
 
 /**
  * A title typed where the task belongs, and Enter makes it: a note named after the title, in that
- * status, at the top level — or in the folder of the project the page is showing. The page
+ * status, in the vault's tasks folder — and in the project the page is showing, by its `project:`
+ * line (#719). The page
  * stays where it is — typing five tasks in a row is the point.
  *
  * The whole row is a `<label>`, so the `+` and the space around the box focus it; the placeholder
@@ -1631,7 +1620,7 @@ export function QuickAdd({ status, into, locked }: { status: TaskState; into: In
     setBusy(true);
     setState((had) => ({ ...had, problem: null }));
     const stem = titleStem(t) || "untitled";
-    const made = await createNote(into.folder ? `${into.folder}/${stem}` : stem, taskText(t, status, into.tag));
+    const made = await createNote(into.folder ? `${into.folder}/${stem}` : stem, taskText(t, status, into.tag, into.project));
     setBusy(false);
     setState((had) => afterQuickAdd(had, made));
   };

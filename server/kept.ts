@@ -13,7 +13,7 @@
  */
 
 import type { DocRow } from "./home";
-import type { Found, Listed } from "./listing";
+import { FRONT_KEYS, type Found, type Listed } from "./listing";
 import { type Kind, leafOf } from "./names";
 import type { Tree } from "./vault";
 
@@ -51,8 +51,23 @@ const LIST: Record<Kind, "boards" | "notes" | "quizzes" | "tables" | "files"> = 
   file: "files",
 };
 
-type Keyed = "ids" | "titles" | "tasks" | "projects" | "events" | "tags" | "created" | "questions" | "sizes";
-const KEYED: readonly Keyed[] = ["ids", "titles", "tasks", "projects", "events", "tags", "created", "questions", "sizes"];
+type Keyed = "ids" | "titles" | "tasks" | "projects" | "joins" | "events" | "tags" | "created" | "questions" | "sizes";
+const KEYED: readonly Keyed[] = [
+  "ids",
+  "titles",
+  "tasks",
+  "projects",
+  "joins",
+  "events",
+  "tags",
+  "created",
+  "questions",
+  "sizes",
+];
+
+function frontKeys(front: NonNullable<Found["front"]>, keys: Partial<Record<Keyed, unknown>>): void {
+  for (const [from, to] of FRONT_KEYS) if (front[from]) keys[to] = front[from];
+}
 
 /** Where `name` is, or would go, in a sorted list. */
 function seek(list: readonly string[], name: string): { at: number; has: boolean } {
@@ -227,12 +242,7 @@ export class KeptListing {
       const template = this.template(d.name);
       keys.titles = (!template && f.front?.title) || leafOf(d.name);
       if (!f.front) continue;
-      if (!template) {
-        if (f.front.task) keys.tasks = f.front.task;
-        if (f.front.project) keys.projects = f.front.project;
-        if (f.front.event) keys.events = f.front.event;
-        if (f.front.tags) keys.tags = f.front.tags;
-      }
+      if (!template) frontKeys(f.front, keys);
       if (f.front.asks) keys.questions = f.front.asks;
     }
     for (const { listed: d, row } of es) {

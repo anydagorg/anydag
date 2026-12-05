@@ -1,0 +1,32 @@
+{
+  "about": "Milestones: a name alone, a name holding commas (split at the last comma only when a date follows), the second of one name dropped without case, and entries that are not a name dropped. A date that is no real day is part of the name.",
+  "bom": false,
+  "frontmatter": "kind: project\nmilestones:\n  - Design\n  - 'Launch, day one'\n  - 'Launch, day two, 2026-11-15'\n  - design, 2026-01-05\n  - 42\n  - '   '\n  - Last, 2026-02-30",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "project",
+  "task": null,
+  "project": {
+    "state": "planned",
+    "milestones": [
+      {
+        "name": "Design"
+      },
+      {
+        "name": "Launch, day one"
+      },
+      {
+        "name": "Launch, day two",
+        "date": "2026-11-15"
+      },
+      {
+        "name": "Last, 2026-02-30"
+      }
+    ]
+  },
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

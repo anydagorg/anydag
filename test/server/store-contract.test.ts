@@ -707,24 +707,41 @@ describe("tasks, projects and events", () => {
   });
 
   it("the tree carries each project and only a note is one", async () => {
-    await env.vault.create("work/p/p", "note", "---\ntitle: P\nproject: active\nhue: coral\n---\n");
-    await env.vault.create("work/q/q", "note", "---\nproject: Done\n---\n");
+    await env.vault.create(
+      "work/p/p",
+      "note",
+      "---\ntitle: P\nkind: project\nstate: active\ntarget: 2026-12-01\nmilestones:\n  - Beta, 2026-10-01\n---\n",
+    );
+    await env.vault.create("work/q/q", "note", "---\nkind: Project\nstate: Done\n---\n");
+    /* The old line alone is no project: it is a note in the project it names. */
+    await env.vault.create("work/p/old", "note", "---\nproject: active\n---\n");
     await env.vault.create("work/p/plain", "note", NOTE);
-    await env.vault.create("plan", "board", "---\ntitle: t\nproject: active\n---\n\n```md {#a}\nx\n```\n");
-    expect((await env.vault.tree()).projects).toEqual({
-      "work/p/p": { status: "active", hue: "coral" },
-      "work/q/q": { status: "done" },
+    await env.vault.create("plan", "board", "---\ntitle: t\nkind: project\n---\n\n```md {#a}\nx\n```\n");
+    const tree = await env.vault.tree();
+    expect(tree.projects).toEqual({
+      "work/p/p": { state: "active", target: "2026-12-01", milestones: [{ name: "Beta", date: "2026-10-01" }] },
+      "work/q/q": { state: "done" },
     });
+    expect(tree.joins).toEqual({ "work/p/old": { project: "active" } });
   });
 
-  it("a project written is listed, one taken out is not, and it follows its folder", async () => {
+  it("a project written is listed, one taken out is not, and it follows its file", async () => {
     const name = await env.vault.create("w/n", "note", NOTE);
-    await env.vault.write(name, "note", "---\nproject: paused\n---\n" + NOTE, null);
-    expect((await env.vault.tree()).projects).toEqual({ "w/n": { status: "paused" } });
+    await env.vault.write(name, "note", "---\nkind: project\nstate: paused\n---\n" + NOTE, null);
+    expect((await env.vault.tree()).projects).toEqual({ "w/n": { state: "paused" } });
     await env.vault.moveFolder("w", "x");
-    expect((await env.vault.tree()).projects).toEqual({ "x/n": { status: "paused" } });
+    expect((await env.vault.tree()).projects).toEqual({ "x/n": { state: "paused" } });
     await env.vault.write("x/n", "note", NOTE, null);
     expect((await env.vault.tree()).projects).toEqual({});
+  });
+
+  it("the tree carries what each note says it is in, wherever its file is, and moving it changes nothing", async () => {
+    const task = await env.vault.create("a/far/t", "note", "---\nkind: task\nproject: P\nmilestone: Beta\n---\n");
+    await env.vault.create("e", "note", "---\nstart: 2026-10-12\nproject: P\n---\n");
+    await env.vault.create("p", "note", "---\nkind: project\nproject: Other\n---\n");
+    expect((await env.vault.tree()).joins).toEqual({ [task]: { project: "P", milestone: "Beta" }, e: { project: "P" } });
+    const moved = await env.vault.rename(task, "note", "b/t");
+    expect((await env.vault.tree()).joins).toEqual({ [moved]: { project: "P", milestone: "Beta" }, e: { project: "P" } });
   });
 
   it("the tree carries each event and a task with a start is a task", async () => {

@@ -233,6 +233,26 @@ With nothing typed the search card lists every name in the vault, and the Tasks 
 task; both draw the rows in view and a margin now (`sidebar.md`, `tasks-projects-calendar.md`). The
 Tasks page draws every row of a list of up to 100, so at 1k it is unchanged.
 
+### Find and run (#676)
+
+The field matches names in the page and asks the server only for passages (*Find and run* in
+`search.md`), so a key is never held up by the vault's size. Measured with `node scripts/bench.mjs
+--only page --sizes 10000` on an 8-thread laptop, the sidebar's *Search* pressed with a note open,
+then `note 12` and `ledger` typed at 40 ms a key:
+
+| `page.10000.find.*` | |
+|---|---|
+| `open` (the field up, the caret in it) | 60 ms |
+| `names` (`note 12` typed to the first file named; 280 ms of it is the typing) | 441 ms |
+| `passage` (`ledger` typed to the first passage, the server's) | 513 ms |
+| `longest-task` (the longest main-thread task while both were typed) | none over 50 ms |
+| `blocking` (main-thread time over 50 ms, summed) | 0 ms |
+
+The names are folded once per listing (10 ms for 10,000), and matching them is 4 ms a key on
+average — most of it the sort when one letter matches every name — against the deferred copy of the
+field, so even that is never between a key and its letter (`test/find-run.test.ts` bounds it,
+loosely, at 50).
+
 ### Startup
 
 The desktop app (Electron on `desktop/dist/main.cjs`), from launch to its first window and to a

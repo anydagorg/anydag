@@ -15,6 +15,14 @@ import type { Session } from "../context";
 import { leafOf } from "../names";
 import type { Change } from "../vault";
 
+/** What a note's change says beside its name: what it is, and the project it is in (#719). */
+const noteSays = (ch: Extract<Change, { type: "doc" }>) => ({
+  task: ch.task ?? null,
+  project: ch.project ?? null,
+  joins: ch.joins ?? null,
+  event: ch.event ?? null,
+});
+
 const EVENT = { board: "dag:board", note: "dag:note", quiz: "dag:quiz", table: "dag:table", file: "dag:file" } as const;
 
 export function eventRoutes(app: Hono, s: Session): void {
@@ -71,8 +79,7 @@ export function eventRoutes(app: Hono, s: Session): void {
           sha1: ch.sha1,
           title: ch.sha1 === null ? null : (ch.title ?? leafOf(ch.name)),
         };
-        if (ch.kind === "note")
-          Object.assign(said, { task: ch.task ?? null, project: ch.project ?? null, event: ch.event ?? null });
+        if (ch.kind === "note") Object.assign(said, noteSays(ch));
         if (ch.kind === "quiz") said.questions = ch.questions ?? null;
         if (ch.tags) said.tags = ch.tags;
         await stream.writeSSE({ event: EVENT[ch.kind], data: JSON.stringify(said) });

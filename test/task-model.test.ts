@@ -119,13 +119,18 @@ describe("a task being made", () => {
     expect(newTaskText({ ...blankDraft(null, "in-progress"), title: "Quick" })).toBe(
       '---\ntitle: "Quick"\nkind: task\nstate: in-progress\n---\n',
     );
+    /* Its project is the line that names it. */
+    expect(newTaskText({ ...blankDraft("launch/launch"), title: "Quick" }, "", "Launch: Q3")).toBe(
+      '---\ntitle: "Quick"\nkind: task\nstate: todo\nproject: "Launch: Q3"\n---\n',
+    );
   });
 
-  it("goes in its project's folder, or the vault's tasks folder, named after its title", () => {
+  it("goes in the vault's tasks folder, its project's wherever that is, named after its title", () => {
     expect(newTaskName({ ...blankDraft(), title: "Book the room" })).toBe("Tasks/book-the-room");
     expect(newTaskName({ ...blankDraft(), folder: "Work/Todo", title: "Book the room" })).toBe("Work/Todo/book-the-room");
     expect(newTaskName({ ...blankDraft(), folder: "", title: "Book the room" })).toBe("book-the-room");
-    expect(newTaskName({ ...blankDraft("launch/launch"), title: "Book the room" })).toBe("launch/book-the-room");
+    /* A project is a line, not a folder (#719): the task goes where every task goes. */
+    expect(newTaskName({ ...blankDraft("launch/launch"), title: "Book the room" })).toBe("Tasks/book-the-room");
     expect(newTaskName({ ...blankDraft(), title: "!!!" })).toBe("Tasks/untitled");
   });
 });

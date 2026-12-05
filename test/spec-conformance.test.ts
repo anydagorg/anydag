@@ -31,9 +31,9 @@ import { splitNote } from "../src/note/format";
 import { frontBlock, readFront } from "../src/note/front";
 import { isDisplay, remarkMath } from "../src/note/math";
 import { type EventChange, eventOf, type NoteEvent, withEvent } from "../src/note/event";
+import { type JoinChange, joinOf, type ProjectChange, projectOf, withJoin, withProject } from "../src/note/project";
 import { type SeriesChange, withSeries } from "../src/note/repeat";
 import { occurrences } from "../src/note/series";
-import { projectOf } from "../src/note/project";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
 import { type RelationChange, withRelations } from "../src/note/relations";
@@ -213,6 +213,8 @@ function readNote(text: string): Obj {
     /* A task's log (#717): left out when the note is no task or has no section. */
     log: taskOf(text) ? logOf(text) : undefined,
     project: projectOf(text) ?? null,
+    /* The project a note is in (#719): only when it names one, so the cases before it stand. */
+    joins: joinOf(text),
     event: eventOf(text) ?? null,
     tags: tagsOf(text),
     refs: refList(refsInMarkdown(text.slice(front?.[0].length ?? 0))),
@@ -228,6 +230,8 @@ interface NoteEdit {
   series?: SeriesChange;
   tags?: TagChange;
   title?: string;
+  project?: ProjectChange;
+  join?: JoinChange;
   log?: { at: string; text: string };
 }
 
@@ -242,6 +246,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   /* A series' three lines (#736). */
   if (edit.series) return withSeries(text, edit.series);
   if (edit.tags) return withTags(text, edit.tags);
+  if (edit.project) return withProject(text, edit.project);
+  if (edit.join) return withJoin(text, edit.join);
   if (edit.title !== undefined) return withTitle(text, edit.title, "note");
   /* One line at the end of a task's log (#717): only a task keeps one, and an empty line is none. */
   if (edit.log) return taskOf(text) ? (withLogEntry(text, edit.log) ?? null) : null;

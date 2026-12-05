@@ -481,8 +481,8 @@ board's dock. It draws at most three toasts; a fourth waits under them.
 
 ### Dialog
 
-`Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, Search and the logs
-question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
+`Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, find and run, Search
+and the logs question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
 scrim, painted in `--dag-color-scrim`. **A surface that dims the page reads that role**, never
 `color.shadow` or a mix of `ink`. Tab and Shift+Tab stay inside it. Escape and a press on the scrim
 close it, unless the caller is busy. Every key aimed at it stops at its edge. **Everything behind it is `inert`**, except the
@@ -494,6 +494,30 @@ still draws its own head buttons with a bare `dag-icon` (#186).
 Three surfaces predate the frame. The flashcards dialog has its own scrim, painted in
 `color.scrim`. The shortcuts sheet (`dag-shortcuts__scrim`) and the rewrite dialog
 (`data-dag-rewrite-dialog`) each lay a sheet that takes the press outside and dims nothing.
+
+### Find and run
+
+**One field finds and runs** (#676, decision 2.2): `FindRun` in `src/ui/FindRun.tsx`, a `Dialog`
+(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row and `space O` open.
+
+- **Three groups, in this order, each under a label in the label voice** (`dag-voice-label`): *Files
+  and places*, *Commands*, *In the text*. A group with nothing in it is not drawn; a label is never a
+  heading with nothing under it.
+- **Its last row opens Search** (`data-dag-find-search`), with what was typed, below a hairline in
+  `outlineSoft`: the one door to everything the field does not show.
+- **Nothing typed shows the recent files** (*Recent*), never the vault as a tree: the tree is the
+  sidebar's.
+- **Every row is a list row** (`ListRow`, *A list row* above), its name the button
+  (`dag-listrow__main`), so a row's states and **its one ring** are the list row's and nothing in the
+  field draws its own. A command's chord is a keycap at the row's end; a command that cannot run is
+  `refused`, in words.
+- **It sits near the top of the window, not in its middle**: the card grows and shrinks with every
+  key, and the field being typed into must not move.
+- **Every command is one the app already has**, published by where it lives (`src/ui/commands.ts`):
+  a page's `⋯`, a board's leader, the shell. A new command is added there, never to the field.
+
+`npm run check:design` holds the order of the three labels, the last row after them, and that the
+field draws its rows with `ListRow` and no other row class.
 
 ### Popover and menu
 

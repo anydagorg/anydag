@@ -84,6 +84,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Equal to the byte | [`core.md`](core.md) |
 | Equations | [`notes.md`](notes.md) |
 | Feedback | [`feedback.md`](feedback.md) |
+| Find and run | [`search.md`](search.md) |
 | Flashcards from a model | [`prompt-cards.md`](prompt-cards.md) |
 | Folders | [`sidebar.md`](sidebar.md) |
 | Gate | [`gate-and-releases.md`](gate-and-releases.md) |

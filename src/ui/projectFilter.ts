@@ -4,8 +4,8 @@
  */
 
 /**
- * What the Tasks page shows: every task, the tasks under one project's folder — its note's
- * name — or the tasks in no project at all.
+ * What the Tasks page shows: every task, the tasks in one project — its note's name; a task is in it
+ * when its `project:` line names it (#719) — or the tasks in no project at all.
  */
 export type ProjectFilter = { kind: "all" } | { kind: "none" } | { kind: "project"; name: string };
 

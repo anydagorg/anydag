@@ -35,7 +35,7 @@ import watcher from "@parcel/watcher";
 
 import { canonical } from "../src/board/eol";
 import type { NoteEvent } from "../src/note/event";
-import type { Project } from "../src/note/project";
+import type { Joined, Project } from "../src/note/project";
 import type { Task } from "../src/note/task";
 import { TASKS_FOLDER_DEFAULT } from "../src/note/task";
 import { TEMPLATES_DEFAULT, cleanFolder, inTemplates } from "../src/note/template";
@@ -47,8 +47,10 @@ import {
   forgetVault,
   type Found,
   type Front,
+  FRONT_KEYS,
   frontOf,
   insideOf,
+  noteChange,
   type Listed,
   type Listing,
   Lister,
@@ -117,6 +119,8 @@ export interface Tree {
   titles: Record<string, string>;
   tasks: Record<string, Task>;
   projects: Record<string, Project>;
+  /** The project each note says it is in, by name (`project:`, #719) — a template's left out. */
+  joins: Record<string, Joined>;
   events: Record<string, NoteEvent>;
   /** Each document's tags, every kind but a file — a template's left out, as its task is. */
   tags: Record<string, string[]>;
@@ -166,6 +170,7 @@ export type Change =
       title: string | null;
       task?: Task | null;
       project?: Project | null;
+      joins?: Joined | null;
       event?: NoteEvent | null;
       /** A text's tags, `[]` for none — every kind but a file, so a row redraws in place. */
       tags?: string[];
@@ -211,6 +216,12 @@ interface Kept {
 
 /** Where the trash is kept: in the vault, so it travels with it, and out of every listing (a dot-folder). */
 const TRASH = ".anydag/trash";
+
+/** What a document's frontmatter says, put in the tree's maps under its name (`FRONT_KEYS`). */
+function intoTree(t: Tree, name: string, front: Front): void {
+  for (const [from, to] of FRONT_KEYS) if (front[from]) (t[to] as Record<string, unknown>)[name] = front[from];
+}
+
 /** The vault's tag list and their colours (`server/tags.ts`): the watcher's `dag:tags`. */
 export const TAGS_FILE = ".anydag/tags.json";
 
@@ -894,6 +905,7 @@ export class Vault {
       titles: {},
       tasks: {},
       projects: {},
+      joins: {},
       events: {},
       tags: {},
       created: {},
@@ -922,12 +934,7 @@ export class Vault {
       fronts.set(d.file, f.front);
       /* A template that carries a `status:`, a `project:` or a `start:` is a note to copy, not a task
          to do: it is left out of the maps every page that draws them reads. */
-      if (!template) {
-        if (f.front.task) t.tasks[d.name] = f.front.task;
-        if (f.front.project) t.projects[d.name] = f.front.project;
-        if (f.front.event) t.events[d.name] = f.front.event;
-        if (f.front.tags) t.tags[d.name] = f.front.tags;
-      }
+      if (!template) intoTree(t, d.name, f.front);
       if (f.front.asks) t.questions[d.name] = f.front.asks;
     };
     if (!(await sliced(docs, read, pace))) return null;
@@ -2609,9 +2616,7 @@ export class Vault {
             name: found.name,
             sha1: sha1(text),
             title: (own && f.title) || null,
-            ...(found.kind === "note"
-              ? { task: (own && f.task) || null, project: (own && f.project) || null, event: (own && f.event) || null }
-              : {}),
+            ...(found.kind === "note" ? noteChange(f, own) : {}),
             tags: (own && f.tags) || [],
             ...(found.kind === "quiz" ? { questions: f.asks?.length ?? 0 } : {}),
           });
