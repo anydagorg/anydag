@@ -144,7 +144,8 @@ import type { TasksLayout } from "@/ui/Tasks";
 import { tabOf, type TaskTab } from "@/ui/taskModel";
 import { NO_PROJECT, type ProjectFilter } from "@/ui/projectFilter";
 import { tagFilterOf, tagParam, type TagFilter } from "@/ui/tagFilter";
-import { EmptyBoard, Welcome, type StartKind } from "@/ui/Welcome";
+import { EmptyBoard } from "@/ui/Welcome";
+import { Home, type StartKind } from "@/ui/Home";
 import { rememberOpened } from "@/ui/recents";
 import {
   CALENDAR_VIEW,
@@ -1159,7 +1160,15 @@ function TabPage({
           goHome={goHome}
         />
       ) : (
-        <BoardApp query={query} setQuery={setQuery} goSet={goSet} list={list} open={open} openTrash={openTrash} goHome={goHome} />
+        <BoardOrHome
+          query={query}
+          setQuery={setQuery}
+          goSet={goSet}
+          list={list}
+          open={open}
+          openTrash={openTrash}
+          goHome={goHome}
+        />
       )}
     </PageUnlessLost>
   );
@@ -1489,6 +1498,93 @@ function TasksApp({
         onTab={chooseTab}
         asking={asking}
         onAsk={setAsking}
+      />
+      {cards}
+    </div>
+  );
+}
+
+/**
+ * The page an address draws when it names no other: a board's, or — naming no board either — Home.
+ * A snapshot with no board stays the board page's empty paper: a picture of Home is no picture.
+ */
+function BoardOrHome(props: {
+  query: URLSearchParams;
+  setQuery: SetQuery;
+  goSet: GoPage;
+  list: BoardTree;
+  open: OpenFile;
+  openTrash(): void;
+  goHome(): void;
+}) {
+  const { query } = props;
+  if (!query.get("board") && query.get("snapshot") !== "1") return <HomeApp {...props} />;
+  return <BoardApp {...props} />;
+}
+
+/**
+ * Home: the page an address that names no page draws (#675) — one reading column headed by the date,
+ * with Today, Continue, Practise and Start, each only when it has something (`src/ui/Home.tsx`). A
+ * page without a canvas, for the Tasks page's reason. It is never a snapshot's: a picture of a board
+ * that is not there is no picture, so `?snapshot=1` with no board stays the board page's empty paper.
+ */
+function HomeApp({
+  query,
+  setQuery,
+  goSet,
+  list,
+  open,
+}: {
+  query: URLSearchParams;
+  setQuery: SetQuery;
+  goSet: GoPage;
+  list: BoardTree;
+  open: OpenFile;
+}) {
+  const sidebar = useSidebar();
+  const locked = useLocked();
+  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const openBoard = useCallback((name: string) => open("board", name), [open]);
+  const openNote = useCallback((name: string) => open("note", name), [open]);
+  /* Home's ways to start: the sidebar's own flow when there is a shell (it makes, opens and names
+     the file where it is drawn), and the two this page can make by itself if it is drawn without
+     one — which only a test does. */
+  const start = useCallback(
+    (kind: StartKind) => {
+      if (locked) return refuseLocked();
+      if (sidebar) return sidebar.create(kind);
+      switch (kind) {
+        case "board":
+          void createBoard("untitled", blankBoardText()).then((made) => "name" in made && openBoard(made.name));
+          return;
+        case "note":
+          void createNote("untitled", blankNoteText()).then((made) => {
+            if ("error" in made) return;
+            /* Named in its own title, as one made from the sidebar is. */
+            nameWhenOpened(made.name);
+            openNote(made.name);
+          });
+          return;
+        case "task":
+        case "event":
+        case "quiz":
+        case "table":
+          /* A task, an event, a quiz and a table are the sidebar's to make; without one there is no
+             page to make them on, and no path here in the app. */
+          return;
+      }
+    },
+    [locked, sidebar, openBoard, openNote],
+  );
+  return (
+    <div className="dag-app dag-app--home">
+      <Toolbar boardName={null} title="Home" onBoards={openBrowser} />
+      <Home
+        list={list}
+        locked={locked}
+        onStart={start}
+        onOpenFile={open}
+        onPractise={(name) => goSet({ ...pageQuery("quiz", name), run: "1" })}
       />
       {cards}
     </div>
@@ -2708,7 +2804,6 @@ function BoardApp({
   goHome(): void;
 }) {
   const { boards, folders, notes } = list;
-  const sidebar = useSidebar();
   const saved = useSavedComponents();
   const savedComponents = useMemo(() => saved.map(toBlueprint), [saved]);
 
@@ -2741,12 +2836,6 @@ function BoardApp({
     track("board.open", { items: board.items.length, diagrams, pages: board.pages.length, ...kinds });
   }, [board, boardName]);
 
-  /* Opening a *different* board lands on its first page. The page id is the previous document's
-     — `page-2` on a board that has one page is a blank canvas with no tab selected — so the two
-     keys move together, in one `replaceState`. Renaming the open board is not this: it is the
-     same document under a new name, and the page it was on is still the page it is on. */
-  const openBoard = useCallback((name: string | null) => open("board", name), [open]);
-  const openNote = useCallback((name: string | null) => open("note", name), [open]);
   /* What an import just made, of whatever kind its name said (`importKind`). */
   const openImported = useCallback((made: string, kind: FileKind = "board") => open(kind, made), [open]);
 
@@ -2755,36 +2844,6 @@ function BoardApp({
   /* Read only: the selection, the keys that read and a pan stay; everything that writes is
      not drawn, and `useEditor` refuses it underneath. A snapshot is read-only already. */
   const locked = useLocked() && !snapshot;
-  /* Home's starting tiles: the sidebar's own flow when there is a shell (it makes, opens and names
-     the file where it is drawn), and the two this page can make by itself if a page is rendered
-     without one — which only a test or a snapshot does, and a snapshot draws no Home. */
-  const startFromHome = useCallback(
-    (kind: StartKind) => {
-      if (locked) return refuseLocked();
-      if (sidebar) return sidebar.create(kind);
-      switch (kind) {
-        case "board":
-          void createBoard("untitled", blankBoardText()).then((made) => "name" in made && openBoard(made.name));
-          return;
-        case "note":
-          void createNote("untitled", blankNoteText()).then((made) => {
-            if ("error" in made) return;
-            /* Named in its own title, as one made from the sidebar is. */
-            nameWhenOpened(made.name);
-            openNote(made.name);
-          });
-          return;
-        case "task":
-        case "event":
-        case "quiz":
-        case "table":
-          /* A task, an event, a quiz and a table are the sidebar's to make; without one there is no
-             page to make them on, and no path here in the app. */
-          return;
-      }
-    },
-    [locked, sidebar, openBoard, openNote],
-  );
   const { theme, name: themeName, setName: setTheme } = useTheme(query.get("theme") ?? undefined, snapshot);
 
   /* Whether the board browser is up. Plain state and nothing more: a dialog somebody opened for
@@ -2835,7 +2894,7 @@ function BoardApp({
     [setTheme, query, setQuery],
   );
 
-  /* A `?page=` the board does not have is not a page. `openBoard` clears the key on every switch,
+  /* A `?page=` the board does not have is not a page. `open` clears the key on every switch,
      but it cannot answer for a link somebody shared — `?board=x&page=page-9` — or for the round
      trip where the query has moved on and `board` is still the previous file. Falling back to the
      first page is what both of those want, and it is what the tabs already draw as selected. */
@@ -3803,11 +3862,6 @@ function BoardApp({
             onLibrary={() => askLibrary(true)}
             onPrompt={onPrompt}
           />
-        ) : null}
-        {/* Nothing open, so there is nothing to draw on and nothing to photograph: a snapshot of a
-            board that is not there is a picture of this card, which is never what was asked for. */}
-        {!snapshot && !boardName ? (
-          <Welcome locked={locked} list={list} onStart={startFromHome} onOpenFile={open} onOpen={openBrowser} />
         ) : null}
         {/* Never under `?snapshot=1`: a picture of a board is a fact about the board, and this is
             a dialog that would be in it. The same rule the settings card and the dock follow. */}
