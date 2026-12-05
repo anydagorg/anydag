@@ -46,7 +46,7 @@ video as a card you can open in place.
 
 ## Tasks and events are notes too
 
-Turn any note into a task (the `⋯` menu → *Make it a task*) and it gets a status and a due date. A
+Turn any note into a task (the `⋯` menu → *Turn into a task*) and it gets a status and a due date. A
 note with a start time is an event on the calendar. See [Tasks, projects and the calendar](tasks-and-calendar.md).
 
 ## Exporting

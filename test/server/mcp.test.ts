@@ -253,6 +253,30 @@ describe("documents", () => {
     expect(text).not.toMatch(/parent:|blocked-by:/);
   });
 
+  it("turn_into turns a note, a task, an event and a project into each other, the kind alone (#721)", async () => {
+    const c = await connect();
+    const t = (await call(c, "task_create", { title: "Interview customers" })).data;
+    const sub = (await call(c, "task_create", { title: "Call Ana" })).data;
+    await call(c, "task_parent", { name: sub.name, parent: 1 });
+    const read = async (name: string) => (await call(c, "note_read", { name })).data.text as string;
+    const was = await read(t.name);
+    expect((await call(c, "turn_into", { name: t.name, to: "note" })).data).toMatchObject({
+      from: "task",
+      to: "note",
+      number: null,
+    });
+    expect(await read(t.name)).toBe(was.replace("kind: task\n", ""));
+    expect((await call(c, "turn_into", { name: t.name, to: "task" })).data).toMatchObject({ from: "note", number: 1 });
+    expect(await read(t.name)).toBe(was);
+    /* A task that grew: its sub-task is the project's task now. */
+    const grown = (await call(c, "turn_into", { name: t.name, to: "project" })).data;
+    expect(grown.files).toEqual([t.name, sub.name]);
+    expect((await call(c, "project_read", { project: t.name })).data.tasks).toEqual([
+      expect.objectContaining({ name: sub.name }),
+    ]);
+    expect((await call(c, "turn_into", { name: t.name, to: "chore" })).error).toBeDefined();
+  });
+
   it("makes a plain note a task with the next number, and never gives one twice", async () => {
     const c = await connect();
     await call(c, "task_create", { title: "First" });

@@ -6,8 +6,8 @@ import { Button } from "./controls";
 /**
  * A page header's popover (#668, decisions 3.0 and 4.0): a quiet button with its word, and a card
  * that hangs from it holding controls of any kind — a field, a select, a slider, a switch. **Display**
- * (every page's view options, under that one name), Tasks' **Filter** and a run's **About** (#680)
- * are this.
+ * (every page's view options, under that one name), Tasks' **Filter**, a run's **About** and the
+ * Assistant's **Chats** (#680) are this.
  *
  * It is a non-modal dialog, not a menu, because what it holds is not a list of rows: the Graph's
  * sliders and the Tasks filter's field would be wrong inside `role="menu"`. Opening it puts the focus
@@ -41,7 +41,8 @@ function HeaderPopover({
   /** What a screen reader hears the card called, when it is more than the word. */
   card?: string;
   title?: string;
-  children: ReactNode;
+  /** A function is handed `close`, for a card where choosing something is the end of the visit. */
+  children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -61,13 +62,17 @@ function HeaderPopover({
     return () => document.removeEventListener("pointerdown", away, true);
   }, [open]);
 
+  const close = () => {
+    setOpen(false);
+    toggle.current?.focus();
+  };
+
   /* Escape reaches here only when nothing inside took it: a field with words empties first. */
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "Escape" || !open) return;
     e.preventDefault();
     e.stopPropagation();
-    setOpen(false);
-    toggle.current?.focus();
+    close();
   };
 
   return (
@@ -104,7 +109,7 @@ function HeaderPopover({
           aria-label={card ?? label}
           {...(hook?.card ? { [hook.card]: "" } : {})}
         >
-          {children}
+          {typeof children === "function" ? children(close) : children}
         </div>
       ) : null}
     </div>
@@ -129,6 +134,25 @@ export function DisplayPopover({
   return (
     <HeaderPopover label="Display" icon={SlidersHorizontal} held={held} mark="data-dag-display" hook={hook}>
       {folded ? <div className="dag-headerpop__folded">{folded}</div> : null}
+      {children}
+    </HeaderPopover>
+  );
+}
+
+/** A list to choose one of, behind one button — the Assistant's past **Chats**. Choosing shuts the card. */
+export function ListPopover({
+  label,
+  icon,
+  hook,
+  children,
+}: {
+  label: string;
+  icon: LucideIcon;
+  hook?: { button?: `data-${string}`; card?: `data-${string}` };
+  children: (close: () => void) => ReactNode;
+}) {
+  return (
+    <HeaderPopover label={label} icon={icon} hook={hook}>
       {children}
     </HeaderPopover>
   );

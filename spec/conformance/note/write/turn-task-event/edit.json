@@ -1,0 +1,9 @@
+{
+  "about": "A task with a day becomes an event on that day, at the next whole hour after `now` in the vault's zone, for an hour; its task lines stay, unread (#721).",
+  "turn": {
+    "to": "event",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1
+  }
+}

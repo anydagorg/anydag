@@ -34,6 +34,7 @@ import { RANGE_ROUTES } from "./schema/range";
 import { RELATION_ROUTES } from "./schema/relations";
 import type { LocalRoute } from "./schema/row";
 import { TAG_ROUTES } from "./schema/tags";
+import { TURN_ROUTES } from "./schema/turn";
 import { VAULT_ROUTES } from "./schema/vaults";
 import { WEEK_ROUTES } from "./schema/week";
 
@@ -45,6 +46,7 @@ export const ROUTES: LocalRoute[] = [
   ...RANGE_ROUTES,
   ...PROJECT_ROUTES,
   ...RELATION_ROUTES,
+  ...TURN_ROUTES,
   ...FOLDER_ROUTES,
   ...FILE_ROUTES,
   ...TAG_ROUTES,

@@ -4,9 +4,11 @@ import { useMemo } from "react";
 import { collation } from "@/locale";
 import { type Project, projectNames, projectOver } from "@/note/project";
 import type { Relation } from "@/note/relations";
+import type { TurnKind } from "@/note/turn";
 import { STATE_LABEL, STATES, today, type Priority, type TaskState } from "@/note/task";
 
 import { ProjectGlyph } from "./ProjectBar";
+import { TURN_ICON, turnLabel, turnsFrom } from "./turn";
 import { dueText, PRIORITY_KEYS, PriorityMark, TaskGlyph } from "./TaskGlyph";
 import type { MenuRow } from "./TasksMenu";
 
@@ -118,6 +120,24 @@ export const relationRows = (pick: (relation: Relation) => void): MenuRow[] => [
     data: { "data-dag-task-menu-relation": "blocked-by" },
     onPick: () => pick("blockedBy"),
   },
+];
+
+/**
+ * *Turn into* under one task's states and relations (#721): a note, an event or a project, one step
+ * each, only the kind changing.
+ */
+export const turnRows = (pick: (to: TurnKind) => void): MenuRow[] => [
+  { kind: "rule", key: "turn" },
+  ...turnsFrom("task").map((to): MenuRow => {
+    const Icon = TURN_ICON[to];
+    return {
+      key: `turn-${to}`,
+      label: turnLabel(to),
+      icon: <Icon size={14} strokeWidth={2} aria-hidden="true" />,
+      data: { "data-dag-task-menu-turn": to },
+      onPick: () => pick(to),
+    };
+  }),
 ];
 
 /** `YYYY-MM-DD`, `days` after today here. */
