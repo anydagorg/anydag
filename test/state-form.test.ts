@@ -91,19 +91,31 @@ describe("the loading beat", () => {
   });
 
   it("draws nothing before the beat, then one quiet line for the wait", () => {
-    act(() => root.render(createElement(LoadingLine, { label: "Reading “Plan”…" })));
+    act(() => {
+      void root.render(createElement(LoadingLine, { label: "Reading “Plan”…" }));
+    });
     expect(host.textContent).toBe("");
-    act(() => vi.advanceTimersByTime(LOADING_BEAT_MS - 1));
+    act(() => {
+      vi.advanceTimersByTime(LOADING_BEAT_MS - 1);
+    });
     expect(host.textContent).toBe("");
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(host.textContent).toBe("Reading “Plan”…");
     expect(host.querySelector('[role="status"][data-dag-loading]')).not.toBeNull();
   });
 
   it("stops waiting when the page goes before the beat", () => {
-    act(() => root.render(createElement(LoadingLine, { label: "Reading the tasks…" })));
-    act(() => root.render(createElement("span", null, "done")));
-    act(() => vi.advanceTimersByTime(LOADING_BEAT_MS));
+    act(() => {
+      void root.render(createElement(LoadingLine, { label: "Reading the tasks…" }));
+    });
+    act(() => {
+      void root.render(createElement("span", null, "done"));
+    });
+    act(() => {
+      vi.advanceTimersByTime(LOADING_BEAT_MS);
+    });
     expect(host.textContent).toBe("done");
     expect(host.querySelector("[data-dag-loading]")).toBeNull();
   });
