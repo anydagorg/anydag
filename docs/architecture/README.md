@@ -80,6 +80,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Dragging a card | [`editing-drag.md`](editing-drag.md) |
 | Editing on the canvas | [`editing.md`](editing.md) |
 | Editing, timed | [`limits.md`](limits.md) |
+| Empty, failed and loading | [`design-and-layout.md`](design-and-layout.md) |
 | Equal to the byte | [`core.md`](core.md) |
 | Equations | [`notes.md`](notes.md) |
 | Feedback | [`feedback.md`](feedback.md) |

@@ -7,6 +7,7 @@ import { FileIcon as AttachmentIcon } from "@/files/FileIcon";
 import { lockedAffordance, refuseLocked, setLocked, useLocked } from "@/settings/lock";
 
 import { daysLeft, deleteForever, emptyTrash, readTrash, restoreFromTrash, type TrashList } from "./trashApi";
+import { PageLoading, StateForm } from "./StateForm";
 import { counted, leaf, parentOf } from "./tree";
 
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -246,17 +247,16 @@ export function TrashView({ onOpen }: { onOpen(kind: FileKind, name: string): vo
         </p>
       ) : null}
 
-      {failed && !list ? (
-        <p className="dag-trash__none" role="alert">
-          The trash could not be read. Try again in a moment.
-        </p>
-      ) : list && !count ? (
-        <p className="dag-trash__none" data-dag-trash-none="">
-          Nothing in the trash.
-        </p>
-      ) : list && !shown.length ? (
-        <p className="dag-trash__none">Nothing in the trash matches “{filter.trim()}”.</p>
-      ) : (
+      <TrashState
+        failed={failed}
+        list={list}
+        count={count}
+        shown={shown.length}
+        filter={filter}
+        onRetry={() => void load()}
+        onClear={() => setFilter("")}
+      />
+      {shown.length ? (
         <div className="dag-trash__days">
           {byDay(shown).map(([day, entries]) => (
             <section key={day} className="dag-trash__day" data-dag-trash-day={day}>
@@ -365,7 +365,59 @@ export function TrashView({ onOpen }: { onOpen(kind: FileKind, name: string): vo
             </section>
           ))}
         </div>
-      )}
+      ) : null}
     </main>
   );
+}
+
+/** The trash's states: read, failed, nothing, or nothing matching (#665). */
+function TrashState({
+  failed,
+  list,
+  count,
+  shown,
+  filter,
+  onRetry,
+  onClear,
+}: {
+  failed: boolean;
+  list: TrashList | null;
+  count: number;
+  shown: number;
+  filter: string;
+  onRetry(): void;
+  onClear(): void;
+}) {
+  if (failed && !list)
+    return (
+      <StateForm
+        title="The trash could not be read"
+        sentence="Try again in a moment."
+        actions={[{ label: "Try again", onClick: onRetry }]}
+        role="alert"
+        data={{ "data-dag-trash-failed": "" }}
+        className="dag-trash__state"
+      />
+    );
+  if (!list) return <PageLoading label="Reading the trash…" className="dag-trash__loading" />;
+  if (!count)
+    return (
+      <StateForm
+        title="Nothing in the trash"
+        sentence="Files you delete come here, then go for good."
+        data={{ "data-dag-trash-none": "" }}
+        className="dag-trash__state"
+      />
+    );
+  if (!shown)
+    return (
+      <StateForm
+        title={`Nothing in the trash matches “${filter.trim()}”`}
+        sentence="Nothing in here has that in its title or name."
+        actions={[{ label: "Clear the filter", onClick: onClear }]}
+        data={{ "data-dag-trash-none": "" }}
+        className="dag-trash__state"
+      />
+    );
+  return null;
 }

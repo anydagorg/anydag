@@ -257,6 +257,17 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* One form for a failed file (#665): the state at the top of the reading column, in the page,
+       keeping its tab. A new surface so the form is in the visual review from the day it lands. */
+    name: "file-problem",
+    open: async (page, theme) => {
+      await go(page, theme, "board=does-not-exist");
+      await expect(page.locator('[data-dag-file-problem="missing"]')).toBeVisible({ timeout: 20_000 });
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
     name: "note",
     open: async (page, theme) => {
       await go(page, theme, `note=${encodeURIComponent("Field notes")}`);

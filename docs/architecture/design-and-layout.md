@@ -93,6 +93,19 @@ stopped at its edge, and **the rest of the document `inert`** while it is up —
 and the toast stack, which sits above it. Settings, Feedback, Search and the logs question's *What's
 sent* use it. The read-only lock has no notice to move: #231 made it one pill in the top bar.
 
+**Empty, failed and loading are one form** (#665, decisions 5.0 and 5.4 of the design refresh). A
+state is a heading that says it, one sentence and at most two actions, at the top of the page's
+reading column where its content would begin — `StateForm` in `src/ui/StateForm.tsx`, with the
+title voice, `slate` body text and the chrome's buttons. No picture, no centred card and no spinner.
+A file that could not be read is a page that keeps its tab; the lost server takes the page; a list
+with nothing in it says so where its rows would begin. **Loading waits for a beat**: the page's
+frame draws at once, its body stays blank for `LOADING_BEAT_MS` (400 ms, beside the tooltip's delay
+in `src/ui/tooltipPlace.ts`) and then one quiet line says what is being read (`LoadingLine`, or
+`PageLoading` for the body). A fast local read shows nothing at all. Work with a length shows a
+count and a bar (`Progress`); a working control says what it is doing in its own words and holds
+its width. The state's column is the 650 px one decision 4.0 agreed; the beat is depth 6's one
+number when #682 settles every duration.
+
 **The scrim is `color.shadow`**, because no theme has a colour for one. It is the translucent
 elevation colour every card's shadow is drawn in, dark in every theme; the mixes of `ink` it
 replaced (10% for Settings, 14% for Feedback, none for Search) *lightened* the page in Paper Dark,

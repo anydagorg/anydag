@@ -431,6 +431,8 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   color: var(--dag-color-slate);
 }
 .dag-sidebar__none { margin: 4px 8px; font-size: var(--chrome-text-sm); line-height: 1.5; color: var(--dag-color-slate); }
+/* Work with a length, in the column: a count and a bar, where the upload was asked for (#665). */
+.dag-sidebar__uploading { margin: 4px 8px; }
 /* A refusal under the tree — an upload, a move to another workspace — set off from the rows above it,
    which otherwise read straight on into it. */
 .dag-sidebar__none[role="alert"] {
@@ -661,13 +663,15 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-vault__form-acts { display: flex; gap: 6px; justify-content: flex-end; }
 .dag-vault__form-error { min-height: 17px; margin: 0; font-size: var(--chrome-text-sm); line-height: 1.4; color: var(--dag-color-dangerText); }
 /* The page when no vault is open: the picker alone, on the paper. */
+/* With no vault open the page is the one state form (#665), at the top of the reading column
+   where the vault's files would begin. It has no header, so the form is all the page. */
 .dag-novault {
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 24px;
+  padding: 48px 24px;
   overflow: auto;
   background: var(--dag-color-paper);
   color: var(--dag-color-ink);
@@ -683,7 +687,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   height: 48px;
   -webkit-app-region: drag;
 }
-.dag-novault .dag-welcome { position: static; max-width: 460px; width: 100%; }
+.dag-novault .dag-state { padding-top: 0; }
 .dag-novault__recent { display: flex; flex-direction: column; gap: 2px; align-self: stretch; margin-top: 12px; text-align: left; }
 .dag-novault__recent .dag-more__item { width: 100%; }
 

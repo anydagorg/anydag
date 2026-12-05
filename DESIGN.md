@@ -295,6 +295,24 @@ These keep a plain `<button>`, and the code says why at each one:
 The buttons inside the diagram belong to the diagram. Local families such as `dag-prompt__btn` and
 `dag-run__button` fold into `Button` one screen at a time.
 
+## States
+
+**One form says every state** (#665, decisions 5.0 and 5.4): a heading that says the state, one
+sentence, and at most two actions, at the top of the page's reading column where its content would
+begin. No picture and no centred card. It is `StateForm` in `src/ui/StateForm.tsx`: `dag-state`,
+`dag-state__title` (the `dag-voice-title` voice), `dag-state__sentence` (body text in `slate`) and
+`dag-state__acts` (the chrome's `Button`s, the first filled). A failed file is a page that keeps its
+tab; a lost server takes the page; a list with nothing in it says so where its rows would begin. A
+state's own `h1` is the page's one title; a state inside a page that already has one is an `h2`.
+
+**Loading is quiet, then a line.** The page's frame draws at once and its body stays blank for
+`LOADING_BEAT_MS` (400 ms, beside `TOOLTIP_DELAY_MS` in `src/ui/tooltipPlace.ts`), then one quiet
+line says what is being read (`LoadingLine` in a page, `PageLoading` for the whole body, class
+`dag-state__loading`). On a fast disk nothing draws at all. There is no spinner in the middle of a
+page and no skeleton row. Work with a length shows a count and a bar (`Progress`, `dag-progress`,
+`dag-progress__bar`, `dag-progress__fill`); a working control says what it is doing in its own words
+and holds its width. `prefers-reduced-motion` stops anything that moves, as it does everywhere.
+
 ## Overlays and layers
 
 Every layer above the page is a `ui.layer.*` token. A component's own stacking (1 to 9: a selected
