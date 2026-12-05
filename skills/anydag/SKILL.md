@@ -58,6 +58,7 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `task_list` · `task_create` · `task_set` · `task_log` | tasks — notes with `kind: task`, a `number` (`#31`), a `state` (one of seven) and maybe a `priority:`, a `due:`, a `start:` and a `who:`; the list narrows to a `number`, a `project`, a `state` or a `tag`; `task_log` adds a line to the task's log |
 | `task_plan` · `task_week` | a task's `week:` (the week it is planned for, `2026-W49`, or `this` / `next`) and `day:` (its pick for one day inside the week, or `today`), set and cleared; a week's tasks with what is carried over from a week that ended, left this week, picked for today or overdue — worked out, never written |
 | `task_parent` · `task_blocked_by` | a sub-task's `parent:` and the task a task waits on (`blocked-by:`), each the other task's number or `"none"`; a loop through any chain is refused in words, and `task_list` says each task's `subtasks` count and whether it is `blocked` |
+| `turn_into` | a note, a task, an event or a project turned into another of the four in one step: only its `kind:` line changes, every other line stays (so turning it back restores it), and what the new kind lacks is filled in — a task's number and state, an event's start at the next whole hour on the task's day; a task made a project takes its sub-tasks as the project's tasks |
 | `event_list` · `event_create` · `event_set` | events — notes that say `kind: event`, with a `start:`, maybe an `end:`, a `where:` (an address, or a link) and a `remind:` (`30m`, `1h`, `1d`: how long before its start, or each occurrence's, the app notifies, while it is open); an event across days is one event; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag`. An event that repeats is one file (`repeat`, `until`); **`event_set` on one needs `scope`**: `"this"` with the occurrence's `date` changes that day alone, `"all"` the series |
 | `calendar_list` | the person's other calendars, by name, and when each was last read. With `since` and `until`, `event_list` adds their events as `outside`: not files, and nothing here changes them. **Never an address**: adding, reading again and removing a calendar are the person's, in Settings, and no tool takes or answers one |
 | `project_list` · `project_read` · `project_create` · `project_set` · `project_rename` | projects — notes with `kind: project`, a `state:`, a `target:` and `milestones:`; a task joins one by a `project:` line, and the read says its progress and its tasks |
@@ -485,7 +486,10 @@ state?, priority?, due?, start?, who?}` (`null` takes a line out; `kind: null` m
 again and leaves every other line in the file, so `kind: "task"` brings it back as it was) or the
 `task_set` tool. **A sub-task is a task with `parent: 31`**, and `blocked-by: 29` says a task waits on
 task 29 — both by number, set with `task_parent` and `task_blocked_by`; a parent's count and
-whether a task is blocked are worked out, never written. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
+whether a task is blocked are worked out, never written. **To change what a note is — a note, a
+task, an event or a project — use `turn_into {name, to}`** rather than editing the `kind:` line: it
+fills in what the new kind needs (a number, a state, a start) and turns a task's sub-tasks into a
+project's tasks when a task becomes a project. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
 unless you name a folder. **Plan with a week and a day, not a date**: `week: 2026-W49` is the week a
 task is planned for (an ISO week label; in a vault whose weeks start on Sunday or Saturday, the week
 that holds that ISO week's Monday) and `day: 2026-12-04` a pick for today inside it — `task_plan`

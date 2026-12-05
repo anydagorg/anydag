@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -16,12 +17,10 @@ import {
   Briefcase,
   CalendarClock,
   CalendarPlus,
-  CalendarX2,
   Check,
   ChevronRight,
   CircleArrowUp,
   CircleCheck,
-  CircleSlash,
   Cloud,
   CloudAlert,
   Copy,
@@ -33,7 +32,6 @@ import {
   FileText,
   Folder as FolderIcon,
   FolderInput,
-  FolderKanban,
   FolderOpen,
   FolderPlus,
   GraduationCap,
@@ -69,7 +67,8 @@ import { FileIcon as AttachmentIcon } from "@/files/FileIcon";
 import { downloadName, fileWhat } from "@/files/types";
 import { draggedFiles, fileUrl } from "@/files/upload";
 import { Said } from "@/files/Said";
-import { nextHourEvent, type EventChange, type NoteEvent } from "@/note/event";
+import type { EventChange, NoteEvent } from "@/note/event";
+import type { TurnKind } from "@/note/turn";
 import type { Project, ProjectChange } from "@/note/project";
 import { finished, type Task, type TaskChange } from "@/note/task";
 import { chordFor } from "@/edit/bindings";
@@ -87,6 +86,7 @@ import { holdStill, startDrag } from "./pointerDrag";
 import { copyText } from "./clipboard";
 import { appLink } from "@/refs/link";
 import { TaskGlyph } from "./TaskGlyph";
+import { TURN_ICON, turnFile, turnLabel, turnsFrom } from "./turn";
 import { openTemplates } from "./templates";
 import {
   ancestors,
@@ -197,14 +197,12 @@ const FILTER_ICON = {
  * file is always the row whose mark it wears.
  */
 /**
- * What each task item in a row's menu writes. Not a task takes the kind line alone out (T3.4): the
- * state and the rest stay in the file, unread, and Make it a task brings them back.
+ * What each task item in a row's menu writes. A note's kind changes through *Turn into* (#721,
+ * `src/ui/turn.tsx`): one row for each kind it is not.
  */
 const TASK_MENU: Readonly<Record<string, TaskChange>> = {
-  "make-task": { kind: "task" },
   "mark-todo": { state: "todo" },
   "mark-done": { state: "done" },
-  "unmake-task": { kind: null },
 };
 
 function FileIcon({ entry, group, task, project }: { entry: Entry; group: ShownKind; task?: Task; project?: Project }) {
@@ -2044,24 +2042,17 @@ export function Sidebar({
           add={mode.add}
           at={mode.at}
           favourite={menuLine.type === "file" && isFavourite(menuLine.entry)}
-          task={
-            /* A plain note may be made a task; an event may not, since a status would make its start a task's. */
+          task={menuLine.type === "file" && menuLine.entry.kind === "note" ? (tasks[menuLine.entry.name] ?? null) : undefined}
+          turn={
+            /* What a note is, for *Turn into*'s rows (#721): any kind becomes any other in one step. */
             menuLine.type === "file" && menuLine.entry.kind === "note"
-              ? (tasks[menuLine.entry.name] ?? (events[menuLine.entry.name] ? undefined : null))
-              : undefined
-          }
-          event={
-            menuLine.type === "file" && menuLine.entry.kind === "note" && !tasks[menuLine.entry.name]
-              ? (events[menuLine.entry.name] ?? null)
-              : undefined
-          }
-          project={
-            menuLine.type === "file" && menuLine.entry.kind === "note"
-              ? projects[menuLine.entry.name]
-                ? true
-                : tasks[menuLine.entry.name] || events[menuLine.entry.name]
-                  ? undefined
-                  : false
+              ? tasks[menuLine.entry.name]
+                ? "task"
+                : projects[menuLine.entry.name]
+                  ? "project"
+                  : events[menuLine.entry.name]
+                    ? "event"
+                    : "note"
               : undefined
           }
           practise={menuLine.type === "folder" && !!onPracticeFolder && quizzes.some((q) => q.startsWith(`${menuLine.path}/`))}
@@ -2127,11 +2118,8 @@ export function Sidebar({
             else if (what === "new-quiz") reportMake(files.newFile("quiz", where));
             else if (what === "new-table") reportMake(files.newFile("table", where));
             else if (what in TASK_MENU) files.task(where, TASK_MENU[what]!);
-            else if (what === "make-event") files.event(where, nextHourEvent());
-            else if (what === "unmake-event") files.event(where, { start: null, end: null });
+            else if (what.startsWith("turn-")) void turnFile(where, what.slice("turn-".length) as TurnKind);
             else if (what === "new-folder") reportMake(files.newFolder(where));
-            else if (what === "make-project") reportMake(files.project(where, { kind: "project", state: "active" }));
-            else if (what === "unmake-project") reportMake(files.project(where, { kind: null }));
             else if (what === "practise" && menuLine.type === "folder") onPracticeFolder?.(where);
           }}
         />
@@ -2656,14 +2644,9 @@ type Pick =
   | "new-quiz"
   | "new-table"
   | "new-folder"
-  | "make-task"
   | "mark-done"
   | "mark-todo"
-  | "unmake-task"
-  | "make-event"
-  | "unmake-event"
-  | "make-project"
-  | "unmake-project"
+  | `turn-${TurnKind}`
   | "practise"
   | "favourite"
   | "unfavourite"
@@ -2687,8 +2670,7 @@ function RowMenu({
   at,
   favourite,
   task,
-  event,
-  project,
+  turn,
   practise = false,
   elsewhere,
   locked = false,
@@ -2703,10 +2685,8 @@ function RowMenu({
   favourite: boolean;
   /** A note's task, `null` for a note that is not one, `undefined` for a board or a folder. */
   task?: Task | null;
-  /** A note's event, `null` for a plain note that could be one, `undefined` for anything else. */
-  event?: NoteEvent | null;
-  /** A note's: `true` for a project, `false` for a plain note that could be one, `undefined` for anything else. */
-  project?: boolean;
+  /** What a note is now, for *Turn into* (#721); `undefined` for anything that is not a note. */
+  turn?: TurnKind;
   /** A folder with a quiz under it: every one of them can be practised as one run. */
   practise?: boolean;
   /** Whether there is another vault to move this to. */
@@ -2805,25 +2785,20 @@ function RowMenu({
               : item("favourite", "Add to favourites", <Star {...ICON} aria-hidden="true" />)
             : null}
           {practise ? item("practise", "Practice the quizzes", <GraduationCap {...ICON} aria-hidden="true" />) : null}
-          {/* A note becomes a project by gaining `kind: project`, and stops by losing it (#719); its
-              page is where the rest of a project is changed. */}
-          {project === false ? item("make-project", "Make it a project", <FolderKanban {...ICON} aria-hidden="true" />) : null}
-          {project === true ? item("unmake-project", "Not a project", <CircleSlash {...ICON} aria-hidden="true" />) : null}
-          {/* A note's status, from the row, as the Tasks page sets it. */}
-          {/* Not on an event, as on the note's own page: a status would make its `start:` a task's, and
-              its `end:` a line nothing reads, which "Not a task" then leaves behind. */}
-          {task === null && !event ? item("make-task", "Make it a task", <SquareCheckBig {...ICON} aria-hidden="true" />) : null}
-          {task ? (
-            <>
-              {finished(task.state)
-                ? item("mark-todo", "Reopen", <TaskGlyph state="todo" size={16} />)
-                : item("mark-done", "Mark as done", <CircleCheck {...ICON} aria-hidden="true" />)}
-              {item("unmake-task", "Not a task", <CircleSlash {...ICON} aria-hidden="true" />)}
-            </>
-          ) : null}
-          {/* And a note's start: made an event at the next hour, as New event makes one. */}
-          {event === null ? item("make-event", "Make it an event", <CalendarPlus {...ICON} aria-hidden="true" />) : null}
-          {event ? item("unmake-event", "Not an event", <CalendarX2 {...ICON} aria-hidden="true" />) : null}
+          {/* A task's status, from the row, as the Tasks page sets it. */}
+          {task
+            ? finished(task.state)
+              ? item("mark-todo", "Reopen", <TaskGlyph state="todo" size={16} />)
+              : item("mark-done", "Mark as done", <CircleCheck {...ICON} aria-hidden="true" />)
+            : null}
+          {/* *Turn into* (#721): a note, a task, an event and a project become each other in one step,
+              only the kind changing. */}
+          {turn
+            ? turnsFrom(turn).map((to) => {
+                const Icon = TURN_ICON[to];
+                return <Fragment key={to}>{item(`turn-${to}`, turnLabel(to), <Icon {...ICON} aria-hidden="true" />)}</Fragment>;
+              })
+            : null}
           {/* The app's link, on every file: it opens for whoever is signed in here. */}
           {line.type === "file" ? item("copy-link", "Copy link", <LinkMark {...ICON} aria-hidden="true" />) : null}
           {/* An attachment is saved as the file it was uploaded as, under what it is called now. */}

@@ -37,6 +37,7 @@ import { occurrences } from "../src/note/series";
 import { withRemind } from "../src/note/remind";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
+import { adoptedBy, turnInto, type TurnKind } from "../src/note/turn";
 import { type RelationChange, withRelations } from "../src/note/relations";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
 import { weekDays, weekHolding, weekOf } from "../src/note/week";
@@ -236,7 +237,25 @@ interface NoteEdit {
   project?: ProjectChange;
   join?: JoinChange;
   log?: { at: string; text: string };
+  turn?: TurnEdit | TurnEdit[];
+  adopt?: { project: string };
 }
+
+/** *Turning into another kind* (#721): the kind, and what the writer reads beside the text. */
+interface TurnEdit {
+  to: TurnKind;
+  number?: number;
+  now: string;
+  zone?: string;
+  weekStart?: number;
+}
+
+/** Each turn of a list in order: a list is how a round trip is one case. */
+const turned = (text: string, edits: TurnEdit | TurnEdit[]): string =>
+  (Array.isArray(edits) ? edits : [edits]).reduce(
+    (t, e) => turnInto(t, e.to, { number: e.number, now: Date.parse(e.now), zone: e.zone, weekStart: e.weekStart ?? 1 }),
+    text,
+  );
 
 function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.frontmatter) return withKeys(text, edit.frontmatter, Object.keys(edit.frontmatter));
@@ -256,6 +275,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.title !== undefined) return withTitle(text, edit.title, "note");
   /* One line at the end of a task's log (#717): only a task keeps one, and an empty line is none. */
   if (edit.log) return taskOf(text) ? (withLogEntry(text, edit.log) ?? null) : null;
+  if (edit.turn) return turned(text, edit.turn);
+  if (edit.adopt) return adoptedBy(text, edit.adopt.project);
   return null;
 }
 

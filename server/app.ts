@@ -46,6 +46,7 @@ import { relationRoutes } from "./routes/relations";
 import { templateRoutes } from "./routes/templates";
 import { vaultRoutes } from "./routes/vaults";
 import { trashRoutes } from "./routes/trash";
+import { turnRoutes } from "./routes/turn";
 import { weekRoutes } from "./routes/week";
 
 export interface ServerOptions {
@@ -342,6 +343,7 @@ export function routes(opts: ServerOptions, passed: WeakSet<Request>): Hono {
   templateRoutes(app, s);
   projectRoutes(app, s);
   relationRoutes(app, s);
+  turnRoutes(app, s);
   tagRoutes(app, s);
   calendarRoutes(app, s);
   if (cloud) {

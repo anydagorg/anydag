@@ -551,9 +551,10 @@ test("New event makes one at the next hour, and its bar moves it and makes it al
     await page.locator("[data-dag-eventbar-allday]").check();
     await expect.poll(text).toMatch(/^---\nkind: event\nstart: 2031-03-12\nid: [0-9a-z]{10}\n---\n$/);
     await expect(page.locator("[data-dag-eventbar]")).toHaveAttribute("data-dag-eventbar", "all-day");
-    /* The way back is in the top bar's `⋯`. */
+    /* The way back is in the top bar's `⋯`: *Turn into a note* keeps the start, unread, and says
+       `kind: note`, since a start with no kind reads as an event (#721). */
     await pageMore(page, "data-dag-eventbar-unevent");
-    await expect.poll(text).toMatch(/^---\nid: [0-9a-z]{10}\n---\n$/);
+    await expect.poll(text).toMatch(/^---\nkind: note\nstart: 2031-03-12\nid: [0-9a-z]{10}\n---\n$/);
     /* The way back is in the top bar's `⋯`. */
     await page.locator("[data-dag-page-more]").click();
     await expect(page.locator("[data-dag-note-make-event]")).toBeVisible();
@@ -570,14 +571,18 @@ test("a plain note is made an event from its row, and the row says so", async ({
   const row = page.locator(`[data-dag-sidebar-file="${note}"]`);
   await expect(row).toBeVisible({ timeout: 15_000 });
   await row.click({ button: "right" });
-  await page.locator('[data-dag-sidebar-menu-item="make-event"]').click();
+  await page.locator('[data-dag-sidebar-menu-item="turn-event"]').click();
   await expect.poll(() => read("plain")).toMatch(/start: \d{4}-\d{2}-\d{2}T\d{2}:00[+-]\d{2}:\d{2}\nend: /);
   await expect(row).toHaveAttribute("data-dag-sidebar-event", /T\d{2}:00/);
-  /* An event is not offered as a task: a task's kind would make its start a task's. */
+  /* An event turns into any other kind in one step (#721); it is not offered as itself. */
   await row.click({ button: "right" });
-  await expect(page.locator('[data-dag-sidebar-menu-item="make-task"]')).toHaveCount(0);
-  await page.locator('[data-dag-sidebar-menu-item="unmake-event"]').click();
-  await expect.poll(() => read("plain")).toBe('---\ntitle: "Meeting notes"\n---\nWhat it is about.\n');
+  await expect(page.locator('[data-dag-sidebar-menu-item="turn-task"]')).toBeVisible();
+  await expect(page.locator('[data-dag-sidebar-menu-item="turn-event"]')).toHaveCount(0);
+  await page.locator('[data-dag-sidebar-menu-item="turn-note"]').click();
+  /* Only the kind changes: its times stay, unread, under `kind: note`. */
+  await expect
+    .poll(() => read("plain"))
+    .toMatch(/^---\ntitle: "Meeting notes"\nkind: note\nstart: [^\n]+\nend: [^\n]+\n---\nWhat it is about\.\n$/);
 });
 
 test("a project's bar opens its calendar, and an event placed on a board or viewed read-only says when", async ({ page }) => {

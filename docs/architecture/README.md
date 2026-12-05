@@ -162,6 +162,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The visual review | [`gate-and-releases.md`](gate-and-releases.md) |
 | Things that will bite | [`things-that-will-bite.md`](things-that-will-bite.md) |
 | Tidy up | [`groups-guides-tidy.md`](groups-guides-tidy.md) |
+| Turn into | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | Turning AI off | [`settings.md`](settings.md) |
 | Vaults | [`server.md`](server.md) |
 | What the server cannot forge | [`sync.md`](sync.md) |

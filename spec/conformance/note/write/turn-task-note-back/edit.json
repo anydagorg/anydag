@@ -1,0 +1,18 @@
+{
+  "about": "A task turned into a note and back is the same file, byte for byte, with the same number: the kind line comes back right above `number:`, and a note that has a number is given none (#721).",
+  "turn": [
+    {
+      "to": "note",
+      "now": "2026-12-05T10:20:00Z",
+      "zone": "Europe/Paris",
+      "weekStart": 1
+    },
+    {
+      "to": "task",
+      "now": "2026-12-05T10:20:00Z",
+      "zone": "Europe/Paris",
+      "weekStart": 1,
+      "number": 99
+    }
+  ]
+}

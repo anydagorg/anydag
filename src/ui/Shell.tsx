@@ -74,6 +74,7 @@ import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
 import { TrashNotice, type Gone } from "./TrashNotice";
+import { TurnNotice } from "./turn";
 import { useShellCommands } from "./shellCommands";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
 import { ToastHost } from "./Toast";
@@ -1164,6 +1165,8 @@ export function Shell({
               onClose={() => setTrashed(null)}
             />
           ) : null}
+          {/* *Turn into*'s notice and its Undo (#721), from any place that turns a file. */}
+          <TurnNotice titles={titles} />
           {tagging ? <TagPopover what={tagging} tags={tags[tagging.name] ?? NO_TAGS} onClose={stopTagging} /> : null}
           {cloud ? <TelemetryPrompt page={asking} /> : null}
         </ToastHost>
