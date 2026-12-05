@@ -57,6 +57,7 @@ import { TASKS_DISPLAY, writePref } from "@/settings/prefs";
 import { usePref } from "@/settings/usePref";
 
 import { Button, IconButton } from "./controls";
+import { escapeFor } from "./escape";
 import { FilterPopover } from "./HeaderPopover";
 import { ListRow } from "./ListRow";
 import { startDrag } from "./pointerDrag";
@@ -793,7 +794,7 @@ export function TasksView({
     }
     if (e.ctrlKey || e.shiftKey || e.repeat) return;
     if (key === "Escape") {
-      if (letGo()) e.preventDefault();
+      if (forSelection(e, letGo)) e.preventDefault();
       return;
     }
     const row = at ? document.querySelector(`[data-dag-task-row="${CSS.escape(at)}"]`) : null;
@@ -839,7 +840,7 @@ export function TasksView({
       } else if (loose && (key === "j" || key === "k") && layout === "list") {
         e.preventDefault();
         focusRow(walk[0]);
-      } else if (loose && key === "escape" && letGo()) {
+      } else if (loose && key === "escape" && forSelection(e, letGo)) {
         e.preventDefault();
       }
     };
@@ -1888,4 +1889,9 @@ function Columns({
       })}
     </div>
   );
+}
+
+/** Escape lets go of the selection only when the press is for it: a tooltip or a drawer has it first (`ui/escape.ts`). */
+function forSelection(e: Event | { nativeEvent: Event }, letGo: () => boolean): boolean {
+  return escapeFor(e, "selection") && letGo();
 }

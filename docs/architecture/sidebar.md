@@ -624,8 +624,10 @@ each a column of their own, added side by side: with all of them open a 1440px w
 - **A task's room** for its properties beside the text is measured on `.dag-docs__under` (the page and
   the panel together), never on the page alone, which narrows when the panel opens and would fold the
   panel it had just made room for.
-- **Under 720px** the panel is a sheet over the window, as the Assistant's was. How it gives way
-  between 720px and a laptop is its own issue.
+- **Under 720px** the panel is a sheet over the window, as the Assistant's was, and Escape closes it.
+  How it gives way between 720px and a laptop is its own issue. **Docked, Escape never closes it**
+  (#681): its button, `Ctrl/⌘+Shift+\` (Details) or `Ctrl/⌘+J` (the Assistant) does (*The keys
+  every page shares* in `getting-around.md`).
 
 Names claimed, grepped first: `dag-windowrow*`, `data-dag-windowrow*`, `data-dag-details-toggle`,
 `data-dag-doctabs-fold*`, `data-dag-doctabs-alone`, `data-dag-pageheader`, `data-dag-fold`,
