@@ -25,7 +25,8 @@ import { tablistKeyDown } from "@/ui/tablistKeys";
 import { TasksMenu } from "@/ui/TasksMenu";
 
 import { middle } from "./intent";
-import { fileOf, kindOf, tabLabel, tasksPlaceOf, type Tab, type TabKind, type Tabs } from "./model";
+import { tasksPlaceOf } from "@/ui/taskPlaces";
+import { fileOf, kindOf, tabLabel, type Tab, type TabKind, type Tabs } from "./model";
 
 /* The chords, as the menu names them — Ctrl, or ⌘ on a Mac (`keys.ts`). */
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform ?? "");

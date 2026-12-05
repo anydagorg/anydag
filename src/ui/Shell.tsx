@@ -82,6 +82,7 @@ import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
 import { useCapture } from "./capture";
+import type { TaskPlaceId } from "./taskPlaces";
 import { TrashNotice, type Gone } from "./TrashNotice";
 import { TurnNotice } from "./turn";
 import { useShellCommands } from "./shellCommands";
@@ -331,9 +332,8 @@ export function Shell({
   table,
   file,
   tasksOpen,
+  taskPlace,
   openTasks,
-  inboxOpen = false,
-  openInbox,
   calendarOpen,
   openCalendar,
   graphOpen,
@@ -389,10 +389,9 @@ export function Shell({
   file: string | null;
   /** Whether the Tasks page is open, and the way to it — a page, not a file, so not `open`. */
   tasksOpen: boolean;
-  openTasks(): void;
-  /** Whether Inbox, the Tasks module's place, is open, and the way to it. */
-  inboxOpen?: boolean;
-  openInbox?(): void;
+  /** The place inside Tasks that is open, when the page is one; `null` on every other page. */
+  taskPlace: TaskPlaceId | null;
+  openTasks(place?: TaskPlaceId): void;
   /** The same for the Calendar page. */
   calendarOpen: boolean;
   openCalendar(): void;
@@ -1209,13 +1208,13 @@ export function Shell({
               table={table}
               file={file}
               tasksOpen={tasksOpen}
+              taskPlace={taskPlace}
               onTasks={() => {
                 openTasks();
                 dismiss();
               }}
-              inboxOpen={inboxOpen}
-              onInbox={() => {
-                openInbox?.();
+              onTaskPlace={(place) => {
+                openTasks(place);
                 dismiss();
               }}
               calendarOpen={calendarOpen}

@@ -45,7 +45,7 @@ test.afterEach(async ({ request }) => {
 
 const find = (page: Page) => page.locator("[data-dag-find]");
 const input = (page: Page) => page.locator("[data-dag-find-input]");
-const badge = (page: Page) => page.locator("[data-dag-sidebar-inbox-open]");
+const badge = (page: Page) => page.locator('[data-dag-sidebar-task-count="inbox"]');
 
 /** `Ctrl/⌘+K`, and the field with the caret in it: it is a chunk of its own, so the first open waits for it. */
 async function openField(page: Page): Promise<void> {
@@ -87,7 +87,7 @@ test("from a note, Ctrl+K, the title and Ctrl+Enter make a task in Inbox, and th
   tag: "@smoke",
 }, async ({ page }) => {
   const editor = await onNote(page);
-  await expect(page.locator("[data-dag-sidebar-inbox]")).toBeVisible();
+  await expect(page.locator('[data-dag-sidebar-task-place="inbox"]')).toBeVisible();
   await expect(badge(page)).toHaveCount(0);
 
   /* The create is held at the door: the count beside Inbox must not wait for it. */
@@ -104,7 +104,7 @@ test("from a note, Ctrl+K, the title and Ctrl+Enter make a task in Inbox, and th
   await page.keyboard.type("Call the printer");
   await page.keyboard.press("Control+Enter");
   await expect(find(page)).toHaveCount(0);
-  await expect(badge(page)).toHaveAttribute("data-dag-sidebar-inbox-open", "1");
+  await expect(badge(page)).toHaveText("1");
   expect(tasks()).toEqual([]);
   letThrough();
 
@@ -123,7 +123,7 @@ test("from a note, Ctrl+K, the title and Ctrl+Enter make a task in Inbox, and th
   await expect.poll(() => caret(page)).toBe("Ask about the printer".length);
   await page.keyboard.type(" today");
   await expect.poll(() => fs.readFileSync(path.join(root, "Field notes.md"), "utf8")).toContain("Ask about the printer today");
-  await expect(badge(page)).toHaveAttribute("data-dag-sidebar-inbox-open", "1");
+  await expect(badge(page)).toHaveText("1");
 
   /* *Open* by the keyboard, with a ring that shows; the focus on it holds the toast. */
   const open = toast.locator("[data-dag-caught-open]");

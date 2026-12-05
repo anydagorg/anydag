@@ -150,9 +150,6 @@
   cursor: pointer;
 }
 .dag-sidebar__act > svg { flex: none; }
-/* Inbox sits under Tasks, a child of the five places (T4.0, #725) — the text starts where a place's
-   label does, past its icon. */
-.dag-sidebar__act--sub { padding-left: 32px; }
 /* A badge keeps its width: the row's label takes the room, not the count. */
 .dag-sidebar__act > .dag-sidebar__badge { flex: none; }
 .dag-sidebar__act span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -232,10 +229,33 @@
 }
 .dag-sidebar__line:hover > .dag-sidebar__tools,
 .dag-sidebar__line:focus-within > .dag-sidebar__tools { display: flex; }
-.dag-sidebar__line--on > .dag-sidebar__tools { display: flex; background: var(--dag-color-accentSoft); }
+.dag-sidebar__line--on > .dag-sidebar__tools { display: flex; background: var(--dag-color-card); }
+/* A selected row's ground is the accent's tint, and its tools sit on that ground — not on the card
+   the current row's tools wear when one row is both. */
+.dag-sidebar__line[aria-selected="true"] > .dag-sidebar__tools { background: var(--dag-color-accentSoft); }
 /* A place leaves the room its own ⋯ takes under a pointer, so the name ends in an ellipsis before
    the tool rather than under it — the file row's rule, for the same reason. */
 .dag-sidebar__line--place > .dag-sidebar__act { padding-right: 32px; }
+/* Tasks' fold control sits beside the ⋯, at the row's end (#724): the row opens the module, the
+   twisty unfolds its places. It leaves room for both, and turns as it opens. **The tooltip's own
+   `span.dag-tip` is the box placed**, not the button: left in the line it adds a line box, and the
+   row grows by a line when the twisty is there. */
+.dag-sidebar__line--twisty > .dag-sidebar__act { padding-right: 56px; }
+.dag-sidebar__line--twisty > .dag-tip {
+  position: absolute;
+  top: 50%;
+  right: 30px;
+  transform: translateY(-50%);
+}
+.dag-sidebar__twisty { color: var(--dag-color-slate); }
+.dag-sidebar__twisty:hover { color: var(--dag-color-ink); background: var(--dag-color-outlineSoft); }
+.dag-sidebar__twisty:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-sidebar__twisty svg { transition: transform var(--dag-ui-motion-fast) var(--dag-ui-motion-ease); }
+.dag-sidebar__twisty[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* The places inside a place (#724, #725): a row with no mark, its name starting where Tasks' label
+   does, past the icon. The count is the badge the Tasks row already uses. */
+.dag-sidebar__taskplaces { display: flex; flex-direction: column; gap: 1px; }
+.dag-sidebar__act--sub { padding-left: 32px; }
 /* Its one menu, hung under the row: Put away (decision 2.1). A card, the arrow keys' own, and
    Escape puts the focus back on the ⋯. */
 .dag-sidebar__menu--place {
@@ -306,8 +326,8 @@
 
 /*
  * A selection: a row picked with ctrl, ⌘ or shift wears the accent's tint and a hairline of
- * the accent — the open file's tint without its cap, so the two read apart when they are one row — and
- * the bar under the tree says how many and what can be done to them.
+ * the accent — apart from the current row's `card` and heavy weight, so the two read apart when
+ * they are one row — and the bar under the tree says how many and what can be done to them.
  */
 .dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row,
 .dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row:hover { color: var(--dag-color-ink); background: var(--dag-color-accentSoft); box-shadow: inset 0 0 0 1px var(--dag-color-accent); }
@@ -421,10 +441,12 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   cursor: pointer;
 }
 .dag-sidebar__row > svg { flex: none; }
-/* The active item on the accent tint, and nothing else: a bar as well as a tint was saying it twice.
-   Ink rather than accent text, because accent on its own tint is the pair DESIGN.md forbids. */
-.dag-sidebar__row--on { color: var(--dag-color-ink); background: var(--dag-color-accentSoft); font-weight: var(--dag-ui-weight-strong); }
-.dag-sidebar__row--on:hover { background: var(--dag-color-accentSoft); }
+/* The open file comes forward to the raised surface (`card`, one step above the strip's
+   `paper100`) and the heavy weight: where you are is grey and weight, never the accent (#683,
+   decisions 7.0 and 7.1). It keeps its card ground under the pointer, so the current row is not
+   mistaken for one being hovered. */
+.dag-sidebar__row--on { color: var(--dag-color-ink); background: var(--dag-color-card); font-weight: var(--dag-ui-weight-strong); }
+.dag-sidebar__row--on:hover { background: var(--dag-color-card); }
 /* The open file's ⋯ is always shown, so its title ends in an ellipsis before it rather than under it.
    A favourite's star sits beside it, and the open row keeps room for both. */
 .dag-sidebar__line--on > .dag-sidebar__row { padding-right: 32px; }
@@ -887,6 +909,10 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar[data-sheet] .dag-sidebar__tools { display: flex; top: 0; background: transparent; }
 /* 44×44 each, even though the ⋯ and the + keep their 14px glyph (#209). */
 .dag-sidebar[data-sheet] .dag-sidebar__tool { width: 44px; height: 44px; }
+/* The fold control is a finger's too, and sits beside the always-drawn ⋯ (#724). */
+.dag-sidebar[data-sheet] .dag-sidebar__line--twisty > .dag-tip { right: 52px; }
+.dag-sidebar[data-sheet] .dag-sidebar__twisty { width: 44px; height: 44px; }
+.dag-sidebar[data-sheet] .dag-sidebar__line--twisty > .dag-sidebar__act { padding-right: 100px; }
 .dag-sidebar[data-sheet] .dag-sidebar__filter-row,
 .dag-sidebar[data-sheet] .dag-sidebar__filter-all { min-height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); }
 .dag-sidebar[data-sheet] .dag-sidebar__row:has(+ .dag-sidebar__tools) { padding-right: 52px; }

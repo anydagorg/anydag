@@ -112,14 +112,15 @@ test("a note of kind task is on the Tasks page, in its group, and one click on i
   await expect(row.locator("[data-dag-task-due]")).toHaveText(/^Overdue, /);
   await expect(row).toHaveAttribute("data-needs", "");
   await expect(page.locator(`[data-dag-task-row="${soon}"] [data-dag-task-due]`)).toHaveAttribute("data-today", "");
-  /* The count line says how many the filter leaves of the open ones, and how many of those are late
-     (the vault holds the other tests' tasks too, so the total is whatever it is). */
-  await expect(page.locator("[data-dag-tasks-count]")).toHaveText(/^3 of \d+ open, 1 overdue$/);
-  /* Done is a tab of its own, and its date carries no emphasis. */
+  /* The count line says how many the filter leaves of the page's tasks, and how many of those are
+     late (the vault holds the other tests' tasks too, so the total is whatever it is). */
+  await expect(page.locator("[data-dag-tasks-count]")).toHaveText(/^4 of \d+ tasks, 1 overdue$/);
+  /* Done and Cancelled fold to their headings in All tasks (#723): open Done to read a finished row.
+     Its date carries no emphasis. */
   await expect(page.locator(`[data-dag-task-row="${finished}"]`)).toHaveCount(0);
-  await page.locator('[data-dag-tasks-tab="done"]').click();
+  await page.locator('[data-dag-tasks-twisty="done"]').click();
+  await expect(page.locator(`[data-dag-task-row="${finished}"] [data-dag-task-due]`)).toBeVisible();
   await expect(page.locator(`[data-dag-task-row="${finished}"] [data-dag-task-due]`)).not.toHaveAttribute("data-overdue", "");
-  await page.locator('[data-dag-tasks-tab="open"]').click();
   /* A plain note is not a task. */
   await expect(page.locator(`[data-dag-task-row="${plain}"]`)).toHaveCount(0);
 
@@ -672,12 +673,14 @@ test("a row's states are each told by their own means, not by hue: a tick, an ou
       const s = getComputedStyle(el);
       const title = getComputedStyle(el.querySelector("[data-dag-task-open]")!);
       const date = el.querySelector("[data-dag-task-slot=date] > *");
+      const tick = el.querySelector("[data-dag-listrow-tick]");
       return {
         shadow: s.boxShadow,
         fill: s.backgroundColor,
         weight: title.fontWeight,
         dateWeight: date ? getComputedStyle(date).fontWeight : "",
         line: title.textDecorationLine,
+        tick: tick ? getComputedStyle(tick).color : "",
       };
     });
   const rest = await look(a);
@@ -689,11 +692,22 @@ test("a row's states are each told by their own means, not by hue: a tick, an ou
   expect(Number(late.dateWeight)).toBeGreaterThan(Number(rest.dateWeight));
   expect(late.weight).toBe(rest.weight);
 
-  /* Selected as one of several: a tick, a fill and an outline, with nothing else changed. */
+  /* Selected as one of several: a tick, a fill and an outline, with nothing else changed. Current
+     is grey and weight; selected is the accent (#683), so the outline and the tick wear it. */
+  const accent = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--dag-color-accent)";
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  });
   await page.locator(`[data-dag-task-open="${a}"]`).click({ modifiers: ["Control"] });
   await expect(row(a).locator("[data-dag-listrow-tick]")).toBeVisible();
   const picked = await look(a);
   expect(picked.shadow).not.toBe("none");
+  expect(picked.shadow).toContain(accent);
+  expect(picked.tick).toBe(accent);
   expect(picked.fill).not.toBe(rest.fill);
 
   /* Focus from the keyboard: the one ring, on the row, inside it — and the selection still shows. */
@@ -715,7 +729,6 @@ test("a row's states are each told by their own means, not by hue: a tick, an ou
 
   /* Cancelled (#716) is finished as done is: quiet, no line through it, and its own mark (struck).
      All tasks folds it to its heading until it is opened (#723). */
-  await page.locator('[data-dag-tasks-tab="all"]').click();
   await page.locator('[data-dag-tasks-twisty="cancelled"]').click();
   await expect(row(d)).toHaveAttribute("data-done", "");
   await expect(row(d).locator("[data-dag-task-status]")).toHaveAttribute("data-dag-task-status", "cancelled");
@@ -733,7 +746,6 @@ test("All tasks puts what needs you first, and folds Done and Cancelled to a hea
   write("all-done2", "Pay the hosting", ["kind: task", "state: done"]);
   const gone = write("all-gone", "Hire a band", ["kind: task", "state: cancelled"]);
   await tasksPage(page, back);
-  await page.locator('[data-dag-tasks-tab="all"]').click();
 
   /* The states in the order that needs the person first (#723, T5.0). */
   await expect
@@ -938,10 +950,11 @@ test("the sidebar counts open tasks, opens This week, and a row's menu makes a n
   await expect.poll(() => read("plainrow")).toMatch(/\nkind: task\nnumber: \d+\nstate: inbox\n---\n/);
   await expect(row).toHaveAttribute("data-dag-sidebar-task", "inbox");
 
-  /* The module opens on This week (#726). */
+  /* The module opens on This week (#726), and the row of that place is the current one (#724). */
   await page.locator("[data-dag-sidebar-tasks]").click();
   await expect(page).toHaveURL(/tasks=week/);
-  await expect(page.locator("[data-dag-sidebar-tasks]")).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('[data-dag-sidebar-task-place="week"]')).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("[data-dag-sidebar-tasks]")).not.toHaveAttribute("aria-current", /.+/);
 });
 
 /** Make `leaf` a task through the route an agent's tool uses, and the number the vault gave it. */
@@ -1080,12 +1093,13 @@ test("a sub-task and a blocker are picked from a row's menu, the parent counts a
 test("the seven states: each one is in the menu with its key, is written to the file, and reads back", async ({ page }) => {
   const name = write("seven", "Cut the release", ["kind: task", "state: inbox"]);
   await tasksPage(page, name);
+  /* Done and Cancelled fold to their headings in All tasks (#723); open both, so a task that moves
+     into either is a row the loop can press again. */
+  await page.locator('[data-dag-tasks-twisty="done"]').click();
+  await page.locator('[data-dag-tasks-twisty="cancelled"]').click();
   const states = ["inbox", "backlog", "todo", "in-progress", "in-review", "done", "cancelled"];
   const labels = ["Inbox", "Backlog", "Todo", "In progress", "In review", "Done", "Cancelled"];
   for (const [i, state] of states.entries()) {
-    /* Done and Cancelled are finished: such a task is on the Done tab, the rest on Open. */
-    const tab = (k: number) => page.locator(`[data-dag-tasks-tab="${k >= 5 ? "done" : "open"}"]`);
-    await tab(i - 1).click();
     const row = page.locator(`[data-dag-task-row="${name}"]`);
     await row.click({ button: "right", position: { x: 200, y: 10 } });
     const item = page.locator(`[data-dag-task-menu-status="${state}"]`);
@@ -1093,7 +1107,6 @@ test("the seven states: each one is in the menu with its key, is written to the 
     await expect(item).toContainText(String(i + 1));
     await page.keyboard.press(String(i + 1));
     await expect.poll(() => read("seven")).toContain(`\nstate: ${state}\n`);
-    await tab(i).click();
     await expect(page.locator(`[data-dag-task-row="${name}"] [data-dag-task-status]`)).toHaveAttribute(
       "data-dag-task-status",
       state,
@@ -1101,7 +1114,6 @@ test("the seven states: each one is in the menu with its key, is written to the 
   }
   /* A state the app does not know reads as Inbox, and its line is left as it was. Written by hand, and
      read by a page that has no write of its own pending. */
-  await page.locator('[data-dag-tasks-tab="open"]').click();
   fs.writeFileSync(noteFile("seven"), read("seven").replace(/\nstate: cancelled\n/, "\nstate: someday\n"));
   await tasksPage(page, name);
   await expect(page.locator(`[data-dag-tasks-group="inbox"] [data-dag-task-row="${name}"]`)).toBeVisible({ timeout: 15_000 });
