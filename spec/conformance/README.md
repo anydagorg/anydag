@@ -95,9 +95,10 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
   "title": "…" | null,
   "id": "k3f9x2m1qa" | null | false,        // false: a foreign `id:`
   "kind": "task" | "event" | "project" | null,
-  "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?, "week"?, "day"?} | null,
+  "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?, "week"?, "day"?, "parent"?, "blockedBy"?} | null,
   "log"?: [{"at"?, "text"}],                // a task's log, when it has the section
-  "project": {"status", "hue"?} | null,
+  "project": {"state", "target"?, "milestones"?: [{"name", "date"?}]} | null,
+  "joins"?: {"project", "milestone"?},      // only when the note is in a project
   "event": {"start", "end"?, "where"?, "repeat"?, "until"?, "skip"?} | null,
   "tags": ["…"],
   "refs": [reference],
@@ -106,10 +107,11 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
 ```
 
 Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "state"?, "priority"?,
-"due"?, "start"?, "who"?, "week"?, "day"?}}`, `{"event": {"kind"?, "start"?, "end"?, "where"?}}` (each a
-value or `null`), `{"series": {"repeat"?, "until"?, "skip"?}}` (`skip` a list of dates, or `null`),
-`{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title": "…"}` or `{"log": {"at", "text"}}` (one
-entry added to a task's log).
+"due"?, "start"?, "who"?, "week"?, "day"?}}`, `{"relations": {"parent"?, "blockedBy"?}}`,
+`{"event": {"kind"?, "start"?, "end"?, "where"?}}`, `{"project": {"kind"?, "state"?, "target"?, "milestones"?: [{"name", "date"?}]}}`,
+`{"join": {"project"?, "milestone"?}}` (each a value or `null`), `{"series": {"repeat"?, "until"?,
+"skip"?}}` (`skip` a list of dates, or `null`), `{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title":
+"…"}` or `{"log": {"at", "text"}}` (one entry added to a task's log).
 
 ### Quiz ([`quiz.md`](../quiz.md))
 

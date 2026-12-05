@@ -43,6 +43,27 @@ export interface Entry {
   title?: string;
 }
 
+/** Every file of a listing as one list of entries, the kinds in the order a search has always listed them. */
+export function entriesOf(
+  lists: {
+    boards: readonly string[];
+    notes: readonly string[];
+    quizzes: readonly string[];
+    tables: readonly string[];
+    files: readonly string[];
+  },
+  titles: Readonly<Record<string, string>>,
+): Entry[] {
+  const of = (kind: FileKind, names: readonly string[]) => names.map((name) => ({ kind, name, title: titles[name] }));
+  return [
+    ...of("board", lists.boards),
+    ...of("note", lists.notes),
+    ...of("quiz", lists.quizzes),
+    ...of("table", lists.tables),
+    ...of("file", lists.files),
+  ];
+}
+
 /** What a row says: the file's title, or the last part of its name for a file nobody titled. */
 export const labelOf = (e: Entry): string => e.title ?? leaf(e.name);
 

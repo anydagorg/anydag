@@ -1,0 +1,17 @@
+{
+  "about": "A project is in no project: its own `project:` and `milestone:` lines are the author's.",
+  "bom": false,
+  "frontmatter": "kind: project\nproject: Other\nmilestone: Beta",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "project",
+  "task": null,
+  "project": {
+    "state": "planned"
+  },
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

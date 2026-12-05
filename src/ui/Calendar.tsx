@@ -28,6 +28,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type DragEvent as ReactDragEvent,
   type ReactNode,
   type RefObject,
   useSyncExternalStore,
@@ -53,6 +54,7 @@ import {
   lanes,
   minutesAt,
   momentAt,
+  momentWords,
   monthDays,
   placeEvent,
   rangeOf,
@@ -75,13 +77,16 @@ import {
   type CalItem,
   type CalKind,
   type CalView,
+  type OutsideItem,
 } from "@/calendar/model";
+import { PROBLEM_WORDS, addCalendar, type OutsideCalendar } from "@/calendar/outside";
+import { useOutside } from "@/calendar/useOutside";
 import { menuKey, menuWithin } from "@/calendar/menu";
 import { useZone } from "@/calendar/usePrefs";
 import { dayOf, momentOf, timeOf, type NoteEvent } from "@/note/event";
 import { seriesMoved } from "@/note/series";
 import { currentZone, wallOf, zoneName } from "@/note/zone";
-import { folderOf, projectFolders, projectFor, within, type Project } from "@/note/project";
+import { folderOf, memberOf, withJoin, type Project } from "@/note/project";
 import { finished, titleStem, type Task, type TaskChange } from "@/note/task";
 import { LOCK_HINT, refuseLocked, setLocked } from "@/settings/lock";
 import { withVault } from "@/vault/current";
@@ -92,7 +97,7 @@ import { IconButton, Switch } from "./controls";
 import { NO_PROJECT, type ProjectFilter } from "./projectFilter";
 import { tagMatches, type TagFilter } from "./tagFilter";
 import { TagSelect } from "./tags/TagFilter";
-import { collation } from "@/locale";
+import { useProjects } from "./taskMenus";
 import { middle, type NewTab } from "./tabs/intent";
 import { Toast } from "./Toast";
 
@@ -103,8 +108,8 @@ import { Toast } from "./Toast";
  * Nothing here is a copy of anything. The items are `/__board/list`'s `tasks`, `events` and
  * `created`, kept current by the change feed, placed by `src/calendar/model.ts` in the viewer's zone;
  * a click on one opens its note; and the one thing the page writes is a new event, made the way the
- * Tasks page makes a task — a note named after what was typed, in the project's folder when the page
- * is showing one project.
+ * Tasks page makes a task — a note named after what was typed, beside the project's note and with its
+ * `project:` line when the page is showing one project (#719).
  *
  * **A drag on empty time makes an event**: in the hour grid a time, snapped to a quarter of an hour;
  * in the all-day row or a month's cell, days. The drag paints a ghost and nothing else, and a card
@@ -166,10 +171,12 @@ const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean 
   !!a && !!b && a.start === b.start && a.end === b.end;
 
 /**
- * Whether an item moves when it is dragged: an event or a task's dates, never a note, whose day is
- * the store's, nor a task's pick for a day (#720), which is set where it is planned.
+ * Whether an item moves when it is dragged: an event or a task's dates — never a note, whose day is
+ * the store's, nor an event from another calendar, which is not this app's to change, nor a task's
+ * pick for a day (#720), which is set where it is planned.
  */
-const movable = (item: CalItem): boolean => item.kind === "event" || (item.kind === "task" && item.as !== "day");
+const movable = (item: CalItem): boolean =>
+  (item.kind === "event" && !item.outside) || (item.kind === "task" && item.as !== "day");
 
 /** Which end of a bar or a block a press was on: its start (left, or top) or its end (right, or bottom). */
 type Edge = "start" | "end";
@@ -213,8 +220,10 @@ interface Asking {
   at: At;
 }
 
-/** What tells one occurrence of a series from another, where both are drawn: its date — and a task on
- * its day from the same task on its due date (#720). */
+/**
+ * What tells one occurrence of a series from another, where both are drawn: its date — and a task on
+ * its day from the same task on its due date (#720).
+ */
 const itemKey = (item: CalItem): string =>
   `${item.kind}:${item.name}${item.occurrence ? `@${item.occurrence}` : ""}${item.as === "day" ? ":day" : ""}`;
 
@@ -250,6 +259,18 @@ interface Making {
   /** Where the card goes, on the glass. */
   x: number;
   y: number;
+}
+
+/**
+ * Where a new event goes while the page shows one project (#719): beside the project's note, and
+ * the name its `project:` line says. Anywhere else, the top level and no project.
+ */
+function eventHome(
+  scoped: string | null | undefined,
+  titles: Readonly<Record<string, string>>,
+): { into: string; called?: string } {
+  if (!scoped) return { into: "" };
+  return { into: folderOf(scoped), called: titles[scoped] ?? scoped.slice(scoped.lastIndexOf("/") + 1) };
 }
 
 /** The question a moved occurrence asks, while it is asked, and a refusal of its answer, while it is said. */
@@ -368,29 +389,15 @@ export function CalendarView({
   const { first, last } = rangeOf(view, day, weekStart, count);
   const [making, setMaking] = useState<Making | null>(null);
 
-  /* The project filter is the Tasks page's: everything, one project's folder, or no project. */
-  const owners = useMemo(() => projectFolders(list.projects), [list.projects]);
-  const projects = useMemo(
-    () =>
-      [...owners.values()]
-        .map((name) => ({
-          name,
-          project: list.projects[name]!,
-          title: list.titles[name] ?? name.slice(name.lastIndexOf("/") + 1),
-        }))
-        .sort(
-          (a, b) =>
-            Number(a.project.status === "done") - Number(b.project.status === "done") ||
-            collation({ numeric: true }).compare(a.title, b.title),
-        ),
-    [owners, list.projects, list.titles],
-  );
-  const scoped = scope.kind === "project" ? folderOf(scope.name) : scope.kind === "none" ? null : undefined;
+  /* The project filter is the Tasks page's: everything, one project, or no project — what a note's
+     `project:` line names, a task's, an event's or a plain note's, wherever its file is (#719). */
+  const { owners, choices: projects } = useProjects(list.projects, list.titles);
+  const scoped = scope.kind === "project" ? scope.name : scope.kind === "none" ? null : undefined;
   const inScope = useCallback(
     (name: string) =>
-      (scoped === undefined ? true : scoped === null ? projectFor(name, owners) === undefined : within(name, scoped)) &&
+      (scoped === undefined ? true : (memberOf(list.joins[name], owners) ?? null) === scoped) &&
       tagMatches(tagFilter, list.tags[name]),
-    [scoped, owners, tagFilter, list.tags],
+    [scoped, owners, tagFilter, list.tags, list.joins],
   );
 
   /* What this page has moved and the list does not say yet, by name — the Tasks page's
@@ -418,9 +425,32 @@ export function CalendarView({
     return { ...list, tasks, events };
   }, [list, pending]);
 
+  /* The other calendars' events over these days (#738): read when the calendar opens, drawn among
+     the vault's, and never a file. */
+  const outside = useOutside(first, last);
+  const dropped = useCalendarDrop();
+  const outsideItems = useMemo(() => {
+    const byId = new Map(outside.calendars.map((c) => [c.id, c]));
+    return outside.events.map(
+      (e): OutsideItem => ({
+        id: e.calendar,
+        uid: e.uid,
+        title: e.title,
+        calendar: byId.get(e.calendar)?.name ?? "Another calendar",
+        read: byId.get(e.calendar)?.read ?? null,
+        ...(e.where ? { where: e.where } : {}),
+        event: { start: e.start, ...(e.end ? { end: e.end } : {}) },
+      }),
+    );
+  }, [outside]);
+  const withOutside = useMemo(() => ({ ...listing, outside: outsideItems }), [listing, outsideItems]);
+
   const shown = useMemo(() => new Set(CAL_KINDS.filter((k) => !hidden.has(k))), [hidden]);
   /* `zone` is not an argument: `itemsOf` reads it through `src/note/zone.ts`. */
-  const items = useMemo(() => itemsOf(listing, shown, first, last, inScope), [listing, shown, first, last, inScope, zone]);
+  const items = useMemo(
+    () => itemsOf(withOutside, shown, first, last, inScope),
+    [withOutside, shown, first, last, inScope, zone],
+  );
 
   /* What this page has moved, until the list says so too — or, `null`, what the list says. */
   const settle = useCallback(
@@ -466,19 +496,20 @@ export function CalendarView({
     [write],
   );
 
-  /* A new event is made in the folder of the project the page is showing, as a task typed into the
-     Tasks page is. The card hands over the event it settled on — its times already written in the
-     viewer's zone — and the words typed under them. */
-  const into = scoped ?? "";
+  /* A new event is made in the project the page is showing — its `project:` line (#719) — and its file
+     beside the project's note, where the person was looking. The card hands over the event it settled
+     on — its times already written in the viewer's zone — and the words typed under them. */
+  const { into, called } = eventHome(scoped, list.titles);
   const make = useCallback(
     async (title: string, when: NoteEvent, description: string) => {
       if (locked) return void refuseLocked();
       const t = title.trim() || "Untitled";
       const stem = titleStem(t) || "untitled";
       const body = description.trim();
-      await createNote(into ? `${into}/${stem}` : stem, blankEventText(when.start, when.end, t, body ? `${body}\n` : ""));
+      const text = blankEventText(when.start, when.end, t, body ? `${body}\n` : "");
+      await createNote(into ? `${into}/${stem}` : stem, called ? withJoin(text, { project: called }) : text);
     },
-    [into, locked],
+    [into, called, locked],
   );
 
   const ask = useCallback((start: string, end: string | null, x: number, y: number) => setMaking({ start, end, x, y }), []);
@@ -518,7 +549,14 @@ export function CalendarView({
   const scopeValue = scope.kind === "project" ? scope.name : scope.kind === "none" ? NO_PROJECT : "";
 
   return (
-    <main className="dag-calendar" data-dag-calendar={view} data-dag-calendar-first={first} data-dag-calendar-last={last}>
+    <main
+      className="dag-calendar"
+      data-dag-calendar={view}
+      data-dag-calendar-first={first}
+      data-dag-calendar-last={last}
+      onDragOver={dropped.onDragOver}
+      onDrop={dropped.onDrop}
+    >
       {/* The title on the left and every control in one cluster on the right: the day's
           arrows were on the left, the views in the middle and the filters on the right, so moving a
           week and changing what showed were three trips across the page. */}
@@ -601,6 +639,8 @@ export function CalendarView({
           </span>
         </div>
       </div>
+      <Stale calendars={outside.calendars} />
+      <Dropped said={dropped.said} />
       {view === "month" && phone ? (
         <DotMonth
           first={first}
@@ -658,6 +698,66 @@ export function CalendarView({
       {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
       <ScopeAsk question={question} />
     </main>
+  );
+}
+
+/** Whether a dropped file is a calendar file, by its type or its name. */
+const isCalendarFile = (f: File): boolean => f.type === "text/calendar" || /\.ics$/i.test(f.name);
+
+/**
+ * A calendar file dropped on the calendar is read the same way an address is, once (#738, C2.0): it
+ * becomes another calendar, named what it calls itself or after the file, listed in Settings. Any
+ * other drop is left alone. What it says is a line under the header, the server's words on a refusal.
+ */
+/** What a calendar file dropped on the calendar came to: added, or the server's refusal. */
+function Dropped({ said }: { said: string | null }) {
+  if (!said) return null;
+  return (
+    <p className="dag-calendar__stale dag-voice-fact" data-dag-cal-dropped="" role="status">
+      {said}
+    </p>
+  );
+}
+
+function useCalendarDrop() {
+  const [said, setSaid] = useState<string | null>(null);
+  const onDragOver = useCallback((e: ReactDragEvent<HTMLElement>) => {
+    if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+  }, []);
+  const onDrop = useCallback((e: ReactDragEvent<HTMLElement>) => {
+    const files = Array.from(e.dataTransfer.files).filter(isCalendarFile);
+    if (!files.length) return;
+    e.preventDefault();
+    void (async () => {
+      for (const f of files) {
+        const text = await f.text();
+        const name = /^X-WR-CALNAME:/im.test(text) ? "" : f.name.replace(/\.ics$/i, "");
+        const got = await addCalendar({ name, text }).then(
+          (c) => `Added ${c.name}, read once from the file. Settings lists it under Other calendars.`,
+          (err: Error) => `${err.message} Nothing was added.`,
+        );
+        setSaid(got);
+      }
+    })();
+  }, []);
+  return { said, onDragOver, onDrop };
+}
+
+/**
+ * A line for each other calendar whose last read failed: its last copy is what is drawn, and it says
+ * when that was read (#738). Nothing when every calendar read.
+ */
+function Stale({ calendars }: { calendars: readonly OutsideCalendar[] }) {
+  const stale = calendars.filter((c) => c.problem && c.read);
+  if (!stale.length) return null;
+  return (
+    <p className="dag-calendar__stale dag-voice-fact" data-dag-cal-stale="" role="status">
+      {stale.map((c) => (
+        <span key={c.id} data-dag-cal-stale-calendar={c.id}>
+          {c.name} could not be read just now ({PROBLEM_WORDS[c.problem!]}): showing the copy read {momentWords(c.read!)}.
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -782,11 +882,7 @@ function ShowMenu({
                 <option value="">All projects</option>
                 {projects.map((p) => (
                   <option key={p.name} value={p.name}>
-                    {p.project.status === "done"
-                      ? `${p.title} (done)`
-                      : p.project.status === "paused"
-                        ? `${p.title} (paused)`
-                        : p.title}
+                    {p.project.state === "active" ? p.title : `${p.title} (${p.project.state})`}
                   </option>
                 ))}
                 <option value={NO_PROJECT}>No project</option>
@@ -949,22 +1045,8 @@ function ItemPlace({ item }: { item: CalItem }) {
   ) : null;
 }
 
-/**
- * One thing on the calendar, as a link to its note: its mark, a timed event's hour, and its title.
- * The press is stopped, so it is never the start of a range somebody meant to draw. A right-click,
- * and `shift+F10` or the context-menu key on its focus, ask the page for its menu.
- */
-function ItemLink({
-  item,
-  style,
-  before,
-  after,
-  short,
-  grab,
-  axis,
-  onOpen,
-  onMenu,
-}: {
+/** What every item on the calendar is drawn with. */
+interface ItemProps {
   item: CalItem;
   style?: CSSProperties;
   before?: boolean;
@@ -978,7 +1060,21 @@ function ItemLink({
   onOpen(name: string): void;
   /** The item's menu, at the pointer or under it. Absent where there is none to offer. */
   onMenu?: AskMenu;
-}) {
+}
+
+/** One thing on the calendar: a file's, as a link to it, or another calendar's, which is no file. */
+function ItemLink(props: ItemProps) {
+  const { item } = props;
+  if (item.outside) return <OutsideLink {...props} from={item.outside} />;
+  return <FileLink {...props} />;
+}
+
+/**
+ * One thing on the calendar that is a file, as a link to its note: its mark, a timed event's hour,
+ * and its title. The press is stopped, so it is never the start of a range somebody meant to draw. A
+ * right-click, and `shift+F10` or the context-menu key on its focus, ask the page for its menu.
+ */
+function FileLink({ item, style, before, after, short, grab, axis, onOpen, onMenu }: ItemProps) {
   /* Set when the press became a drag, and cleared when the next press starts — never in `onClick`,
      which a drop that ends somewhere else never sends (the sidebar's lesson). */
   const moved = useRef(false);
@@ -1056,6 +1152,42 @@ function ItemLink({
         <span className="dag-calendar__edge" data-dag-cal-edge="end" data-axis={axis} aria-hidden="true" />
       ) : null}
     </a>
+  );
+}
+
+/**
+ * An event from another calendar (#738): drawn where a vault event would be, told apart by its shape —
+ * a dashed outline, slate words, no fill (C6.0) — and inert. It is not a link, because it is no file;
+ * it is not picked up, because it is not this app's to move; it has no menu yet (*Keep in the vault*
+ * is #739). Its words say which calendar it is from and when that was read. **Everything it says is
+ * text**: the title and the place are a stranger's, and React draws them as text, nothing more.
+ */
+function OutsideLink({ item, from, style, before, after, short }: ItemProps & { from: NonNullable<CalItem["outside"]> }) {
+  const time = item.at && !item.allDay ? clock(item.at.start) : null;
+  const words = `${item.title} — ${itemWords(item)}. From ${from.calendar}${from.read ? `, read ${momentWords(from.read)}` : ""}`;
+  return (
+    <span
+      className="dag-calendar__item"
+      data-dag-cal-item={item.name}
+      data-kind="event"
+      data-outside=""
+      data-before={before ? "" : undefined}
+      data-after={after ? "" : undefined}
+      data-short={short ? "" : undefined}
+      style={style}
+      title={words}
+      aria-label={words}
+      role="note"
+      /* A keyboard reaches it, to hear what it is and which calendar it is from. */
+      tabIndex={0}
+      /* Never the start of a range somebody meant to draw, nor of a drag. */
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <KindMark kind="event" item={item} />
+      {time ? <span className="dag-calendar__time">{time}</span> : null}
+      <span className="dag-calendar__name">{item.title}</span>
+      {short ? null : <ItemPlace item={item} />}
+    </span>
   );
 }
 

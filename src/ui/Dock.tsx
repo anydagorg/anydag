@@ -27,7 +27,7 @@ import { IconButton } from "@/ui/controls";
  * An audit of the chrome produced it. The toolbar was one full-width strip of seventeen
  * controls, six of them wearing text labels, with a dead spacer down the middle throwing Import
  * and Export as far from Library as the window allowed. Every one of those six already had a key,
- * and the page tabs had already made this argument once — "what the toolbar keeps is what nothing else
+ * and the page foot had already made this argument once — "what the toolbar keeps is what nothing else
  * reaches". Deleting them outright would have traded one problem for another, because a key is
  * discoverable only through `?`. Dropping the *label* and keeping the button is the synthesis both
  * references agree on, and it is what makes the keys discoverable for the first time: the tooltip
@@ -37,9 +37,9 @@ import { IconButton } from "@/ui/controls";
  * down the left fights the board list, which is also down the left. A floating dock does not: it
  * is an absolutely-positioned sibling of the viewport inside `.dag-body`, which is exactly what
  * `SelectionBar` has been since M19 — so it takes no place in the flex tree and never touches
- * `.dag-viewport`'s `flex: 1; min-width: 0` contract, the thing the page tabs refused to wrap for a cosmetic
- * gain. And because `.dag-body` is a *sibling* of `PageBar` rather than its parent, `bottom` inside
- * it clears the page tabs for nothing — not even the margin the audit budgeted for.
+ * `.dag-viewport`'s `flex: 1; min-width: 0` contract, the thing the page foot refused to wrap for a cosmetic
+ * gain. And because `.dag-body` is a *sibling* of `PageFoot` rather than its parent, `bottom` inside
+ * it clears the page foot for nothing — not even the margin the audit budgeted for.
  *
  * What is on it is ranked by how often it is actually used, which is the other half of the audit:
  * the tools and the history are permanent, creation is permanent, and everything rare is behind

@@ -14,7 +14,7 @@ import { expect, test, type Page } from "./fixture";
  * **The regions are named, not guessed.** At 390 the sidebar sheet and the top bar are the shell —
  * the page behind the sheet is covered and not what the audit was about. At 1440 the shell, the
  * search card, the Tasks page, the calendar, a quiz's form and a table's page are each measured
- * whole. The page tabs are the shell's too, and the phone rule makes their close 44px.
+ * whole. The page foot is the shell's too, and the phone rule makes each word and *Add page* 44px.
  *
  * Deliberate exceptions, and the reason for each:
  *
@@ -189,11 +189,11 @@ test("at 390 × 844 the sidebar sheet and the top bar are 44 × 44", async ({ pa
   await measure(page, "the rename box at 390", shell, 44);
   await page.keyboard.press("Escape");
 
-  /* The page tabs are the shell's bottom edge; their close is 44px on a phone too. */
+  /* The page foot is the shell's bottom edge; its words and *Add page* are 44px on a phone too. */
   await page.goto(`/?table=${encodeURIComponent(`${stem}/table`)}`);
-  await expect(page.locator("[data-dag-pagebar]")).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator("[data-dag-page-remove]")).toBeVisible();
-  await measure(page, "the page tabs at 390", ["[data-dag-pagebar]"], 44);
+  await expect(page.locator("[data-dag-pagefoot]")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-page-add]")).toBeVisible();
+  await measure(page, "the page foot at 390", ["[data-dag-pagefoot]"], 44);
 });
 
 test("at 1440 × 900 the shell and the search are at least 24 × 24", async ({ page }) => {
@@ -268,9 +268,9 @@ test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 
 
   await page.goto(`/?table=${encodeURIComponent(`${stem}/table`)}`);
   await expect(page.locator("[data-dag-grid-wrap]")).toBeVisible({ timeout: 15_000 });
-  /* A second tab is what draws the close button this issue is about. */
+  /* A second tab is what draws the foot. */
   await expect(page.locator("[data-dag-page]")).toHaveCount(2);
-  await expect(page.locator("[data-dag-page-remove]")).toBeVisible();
+  await expect(page.locator("[data-dag-page-add]")).toBeVisible();
   await measure(page, "a table at 1440", [".dag-app--table"], 24);
   /* Sort and Filter ask in a card of selects and fields. */
   await page.locator("[data-dag-tablepage-sort]").click();

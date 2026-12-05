@@ -113,7 +113,7 @@
  * arrive wearing the browser's own black one. `:where()` keeps this at no specificity: every rule
  * below still wins, and a row that needs the inset ring says so itself.
  */
-:where(.dag-toolbar, .dag-sidebar, .dag-pagebar, .dag-doctabs, .dag-dock, .dag-zoombar, .dag-library)
+:where(.dag-toolbar, .dag-sidebar, .dag-pagefoot, .dag-windowrow, .dag-dock, .dag-zoombar, .dag-library)
   :where(button, a[href], input, select, textarea, summary):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -124,44 +124,45 @@
  * the window has no title bar of its own (`desktop/main.ts`, #78). `src/ui/windowInset.ts` puts
  * `data-dag-window="inset"` on the root there, and takes it off in full screen, where the lights
  * are not drawn. Everywhere else it is nothing. What is pushed right by it is whatever sits at the
- * window's left edge in the top 48px: the sidebar's toggle, the sidebar's head, and the toolbar
+ * window's left edge in the top row: the sidebar's toggle, the sidebar's head, and the window row
  * while the column is away. No `--dag-` prefix: that is the theme's (`check-theme.mjs`).
  */
 :root { --window-inset: 0px; }
 :root[data-dag-window="inset"] { --window-inset: 64px; }
 
 /*
- * The page's header is the top edge of the page, not a strip laid over it (#78). It has no rule
- * under it and the page's own ground, so the title reads as the page's and the sidebar's head
- * beside it reads as the same row. The height stays 48px: `pages.spec.ts` measures this element to
- * know where the board starts, and `box-sizing: border-box` means the rule never counted.
+ * The page header (#667): the second of the two rows above every page, under the window row, and
+ * the page's own — where it is, its views, Display, the main action, More. 40px (`ui.row.bar`) and
+ * one line: it never wraps, and gives things up in `foldHeader`'s order instead (`Toolbar.tsx`).
+ * The page's ground, with a quiet rule under it, so the header reads as the top of the page and the
+ * window row above it as the window's. `pages.spec.ts` measures this element to know where the
+ * board starts, and `box-sizing: border-box` keeps the rule inside the 40px.
  */
 .dag-toolbar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 48px;
-  padding: 0 16px;
+  gap: var(--dag-ui-space-2);
+  height: var(--dag-ui-row-bar);
+  padding: 0 var(--dag-ui-space-3);
   flex: none;
+  box-sizing: border-box;
+  white-space: nowrap;
   background: var(--dag-color-paper);
+  border-bottom: 1px solid var(--dag-color-outlineSoft);
   font-size: var(--chrome-text-md);
 }
-/* At the window's left edge — the column away — it keeps clear of the traffic lights. */
-.dag-toolbar[data-dag-toolbar-edge] { padding-left: calc(16px + var(--window-inset)); }
 
 /*
- * With no title bar, the window is dragged by its top row: the header and the sidebar's head.
+ * With no title bar, the window is dragged by its top row: the window row and the sidebar's head.
  * Everything in them that takes a press is cut out of the region, or Electron would take the
- * press for a drag. The toggle is drawn over the head rather than in it, so it is named too.
+ * press for a drag. The toggle is drawn over the head rather than in it, so it is named too. The
+ * page header under them is the page's, and does not drag.
  */
-[data-dag-window] :is(.dag-toolbar, .dag-sidebar__head) { -webkit-app-region: drag; }
-[data-dag-window] :is(.dag-toolbar, .dag-sidebar__head) :is(button, a, input, select, textarea, [role], [tabindex], [contenteditable]),
+[data-dag-window] :is(.dag-windowrow, .dag-sidebar__head) { -webkit-app-region: drag; }
+[data-dag-window] :is(.dag-windowrow, .dag-sidebar__head) :is(button, a, input, select, textarea, [role], [tabindex], [contenteditable]),
 [data-dag-window] .dag-sidebar-toggle { -webkit-app-region: no-drag; }
 .dag-toolbar__title { font-weight: var(--dag-ui-weight-strong); letter-spacing: -0.006em; }
 .dag-toolbar__spacer { flex: 1; }
-/* The two arrows that walk the window's history. No rule of their own: an `IconButton` is the
-   tool the bar already draws, and the pair is a group so a screen reader hears what they are. */
-.dag-toolbar__history { display: flex; align-items: center; gap: 2px; flex: none; margin-right: 2px; }
 
 /* The board's name, and the control that lists the rest. One thing rather than the name beside a
    `PanelLeft` toggle, because there is no column to toggle — and the name is where a

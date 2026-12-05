@@ -1,9 +1,10 @@
-import { CalendarPlus, FileText, LayoutTemplate, SquareCheckBig, X, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { CalendarPlus, FileText, LayoutTemplate, SquareCheckBig, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 
 import { isLocked, refuseLocked } from "@/settings/lock";
 
 import { Dialog } from "./Dialog";
+import { FieldClose, useFieldList } from "./fieldList";
 import { Button } from "./controls";
 import { addStarters, readTemplates, type TemplateList, type TemplateMakes } from "./templates";
 
@@ -58,14 +59,12 @@ export function TemplatePicker({
   const [list, setList] = useState<TemplateList | null | undefined>(undefined);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const field = useRef<HTMLInputElement>(null);
-  const rows = useRef<HTMLDivElement>(null);
+  const { field, rows, onField: fieldKeys, onRow } = useFieldList("[data-dag-template]");
 
   const load = useCallback(() => {
     void readTemplates().then(setList);
   }, []);
   useEffect(load, [load]);
-  useEffect(() => field.current?.focus(), []);
 
   const make = async (template: string) => {
     if (busy) return;
@@ -89,32 +88,13 @@ export function TemplatePicker({
     }
   };
 
-  const buttons = () => Array.from(rows.current?.querySelectorAll<HTMLElement>("[data-dag-template]") ?? []);
-
-  const onField = (e: KeyboardEvent<HTMLInputElement>) => {
+  /* Enter in the field makes the note when there is only one template to make it from. */
+  const onField = fieldKeys(() => {
     const all = list?.templates ?? [];
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      buttons()[0]?.focus();
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      if (all.length === 1) void make(all[0]!.name);
-      else buttons()[0]?.focus();
-    }
-  };
-
-  const onRow = (e: KeyboardEvent<HTMLElement>) => {
-    const all = buttons();
-    const i = all.indexOf(e.target as HTMLElement);
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      all[Math.min(all.length - 1, i + 1)]?.focus();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      if (i <= 0) field.current?.focus();
-      else all[i - 1]?.focus();
-    }
-  };
+    if (all.length !== 1) return false;
+    void make(all[0]!.name);
+    return true;
+  });
 
   const templates = list?.templates ?? [];
 
@@ -141,15 +121,7 @@ export function TemplatePicker({
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={onField}
         />
-        <button
-          className="dag-panel__clear"
-          data-dag-templates-close=""
-          aria-label="Close"
-          title="Close (Escape)"
-          onClick={onClose}
-        >
-          <X {...ICON} aria-hidden="true" />
-        </button>
+        <FieldClose onClose={onClose} data={{ "data-dag-templates-close": "" }} />
       </div>
 
       <div className="dag-panel__list" ref={rows} onKeyDown={onRow} role="group" aria-label="Templates">

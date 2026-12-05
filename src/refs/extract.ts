@@ -22,7 +22,7 @@ import { isItemType } from "../board/types";
 import { locateItems } from "../board/locate";
 import { eventOfFront, type NoteEvent } from "../note/event";
 import { type FrontRead, readFront } from "../note/front";
-import { projectOfFront, type Project } from "../note/project";
+import { joinOfFront, projectOfFront, type Joined, type Project } from "../note/project";
 import { tagsOfFront } from "../note/tags";
 import { taskOfFront, type Task } from "../note/task";
 import { parseQuiz } from "../quiz/parse";
@@ -171,6 +171,8 @@ export interface Indexed {
   task?: Task;
   /** What makes a note a project: what a card on a board says under its title. */
   project?: Project;
+  /** The project a note says it is in (`project:`, #719): what the graph's Project field reads. */
+  joins?: Joined;
   /** What makes a note an event: when a card on a board says it is. Never beside `task`. */
   event?: NoteEvent;
   /** The frontmatter's tags, on any kind. Absent when there are none. */
@@ -178,6 +180,12 @@ export interface Indexed {
   /** How many questions a quiz asks — what its card on a board says. Absent on anything else. */
   questions?: number;
   refs: Ref[];
+}
+
+/** The project a note says it is in (#719), as the index carries it: nothing for none, or for a board. */
+function joinsOf(note: boolean, front: FrontRead): { joins?: Joined } {
+  const joins = note ? joinOfFront(front) : undefined;
+  return joins ? { joins } : {};
 }
 
 /**
@@ -205,6 +213,7 @@ export function indexTexts(texts: Record<string, string>): Record<string, Indexe
       title: titleOfFront(front),
       ...(task ? { task } : {}),
       ...(project ? { project } : {}),
+      ...joinsOf(note, front),
       ...(event ? { event } : {}),
       ...(tags.length ? { tags } : {}),
       ...(quiz ? { questions: parseQuiz(text).questions.length } : {}),

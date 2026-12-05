@@ -16,6 +16,7 @@ const TREE: BoardTree = {
   titles: { plan: "Plan", "work/notes": "Notes" },
   tasks: { todo: { state: "todo" } },
   projects: {},
+  joins: {},
   events: {},
   tags: {},
   created: {},

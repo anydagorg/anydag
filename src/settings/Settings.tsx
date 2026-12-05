@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   Briefcase,
   CalendarDays,
+  CalendarRange,
   GraduationCap,
   Images,
   Info,
@@ -40,6 +41,7 @@ import { FilesPane } from "./panes/Files";
 import { GeneralPane } from "./panes/General";
 import { ProvidersPane } from "./panes/Providers";
 import { QuizzesPane } from "./panes/Quizzes";
+import { CalendarsPane } from "./panes/Calendars";
 import { SettingsFeedback } from "./feedback";
 import { narrow } from "./narrow";
 import { needsAttention } from "./providerStatus";
@@ -69,6 +71,7 @@ const TAB_ICON: Record<SettingsTab, LucideIcon> = {
   calendar: CalendarDays,
   quizzes: GraduationCap,
   providers: KeyRound,
+  calendars: CalendarRange,
   "vault-general": Briefcase,
   ai: Sparkles,
   "vault-files": Images,
@@ -289,6 +292,8 @@ export function Settings({
         return <QuizzesPane />;
       case "providers":
         return <ProvidersPane />;
+      case "calendars":
+        return <CalendarsPane />;
       case "vault-general":
         return <GeneralPane />;
       case "vault-files":

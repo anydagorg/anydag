@@ -67,15 +67,15 @@
    header of its own; the first row gets the room the header's edge would have given it. */
 .dag-sidebar[data-mode="overlay"] { padding-top: 4px; }
 
-/* The header, docked: the toggle's slot, then the mark — the toolbar's own arrangement, on the
-   toolbar's own numbers (16px in, a 30px slot, a 12px gap, a 48px band), so neither moves when the
-   column goes and the toolbar takes over drawing them. */
+/* The header, docked: the toggle's slot, then the mark, on the window row's numbers (16px in, a
+   30px slot, a 40px band, `ui.row.bar`), so the two read as one row across the window and the
+   toggle does not move when the column goes and the window row takes over its slot (#667). */
 .dag-sidebar__head {
   display: flex;
   align-items: center;
   gap: 12px;
   flex: none;
-  height: 48px;
+  height: var(--dag-ui-row-bar);
   padding: 0 8px 0 calc(16px + var(--window-inset));
 }
 /* The logo is a button that goes home: nothing open, the welcome card, as a new history entry.
@@ -104,13 +104,18 @@
  * arrangement: it used to jump from the column's right edge to
  * the window's left one and back.
  *
- * `top` centres 30px in the 48px both bars share, and `left` is both bars' 16px of padding; the two
- * rules this is placed against are `.dag-toolbar` and `.dag-sidebar__head`, and moving either one's
+ * `top` centres 30px in the 40px both rows share, and `left` is both rows' 16px of padding; the two
+ * rules this is placed against are `.dag-windowrow` and `.dag-sidebar__head`, and moving either one's
  * padding or height moves the slot out from under the button. `z-index: 1` is for the docked
  * column, which is `position: relative` and drawn first; every scrim is 20 and stays over it.
  * Names grepped first: `dag-sidebar-toggle*` and `data-dag-sidebar-toggle` were nobody's.
  */
-.dag-sidebar-toggle { position: absolute; top: 9px; left: calc(16px + var(--window-inset)); z-index: 1; }
+.dag-sidebar-toggle {
+  position: absolute;
+  top: calc((var(--dag-ui-row-bar) - var(--dag-ui-control-md)) / 2);
+  left: calc(16px + var(--window-inset));
+  z-index: 1;
+}
 .dag-sidebar-toggle:focus-visible { box-shadow: var(--focus-ring); }
 /* Over the docked column's `paper100`, the usual hover fill is the colour already behind it. */
 .dag-sidebar-toggle[data-dag-sidebar-toggle="docked"]:hover { background: var(--dag-color-paper200); }
@@ -148,8 +153,10 @@
 .dag-sidebar__act span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The search chord as two keycaps, Space then O: one string in 10px mono read as "space 0". */
 .dag-sidebar__act .dag-sidebar__keys { flex: none; display: inline-flex; gap: 3px; }
-/* And every keycap on the Tasks page: a menu row's key, the New task row's hints. */
+/* And every keycap on the Tasks page: a menu row's key, the New task row's hints — and a command's
+   chord in find and run. */
 .dag-sidebar__keys kbd,
+.dag-find__keys kbd,
 .dag-tasks-kbd {
   min-width: 18px;
   height: 18px;
@@ -689,14 +696,14 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   color: var(--dag-color-ink);
   font-family: var(--dag-font-sans);
 }
-/* It has no header, so with no title bar (macOS desktop) its top 48px is what drags the window. */
+/* It has no header, so with no title bar (macOS desktop) its top row is what drags the window. */
 [data-dag-window] .dag-novault::before {
   content: "";
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: 48px;
+  height: var(--dag-ui-row-bar);
   -webkit-app-region: drag;
 }
 .dag-novault .dag-state { padding-top: 0; }
@@ -925,10 +932,20 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
  * shrink. The controls used to push each other right with `margin-left: auto` one by one; inside the
  * end they are a row with a gap, and the older rules' margins are put back to nothing.
  */
-.dag-toolbar__where { display: flex; align-items: center; flex: 1 1 auto; min-width: 0; }
+.dag-toolbar__where { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; }
 .dag-toolbar__where .dag-toolbar__board { max-width: 100%; }
-.dag-toolbar__end { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
-.dag-toolbar .dag-toolbar__end > * { margin-left: 0; }
+/* The page's views follow where it is, and never shrink: the header gives other things up first. */
+.dag-toolbar__views,
+.dag-toolbar__others { display: flex; align-items: center; gap: var(--dag-ui-space-2); flex: none; }
+.dag-toolbar__end { display: flex; align-items: center; gap: var(--dag-ui-space-2); flex: none; margin-left: auto; }
+/* The end in its order: the page's own controls, Display, the main action, More. Each is measured
+   whole by the fold, so each is a box of its own; one with nothing in it takes no gap. */
+.dag-toolbar__own,
+.dag-toolbar__display,
+.dag-toolbar__action,
+.dag-toolbar__more { display: flex; align-items: center; gap: var(--dag-ui-space-2); flex: none; }
+.dag-toolbar__own:empty { display: none; }
+.dag-toolbar .dag-toolbar__end * { margin-left: 0; }
 /* *Link copied*, for a moment after the `⋯`'s Copy link: the menu has shut by then. */
 .dag-toolbar__copied { font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
 
@@ -981,24 +998,23 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-pagemore__group--narrow { display: none; }
 
 /*
- * The bar on a phone: the sidebar's toggle, the title, and the file's controls as marks a
- * finger can hit — 44px each — with Export folded into the `⋯`. The folders go; the sidebar says
- * where a file is, one press away.
+ * The header on a phone: the title, and the file's controls as marks a finger can hit — 44px each —
+ * with Export folded into the `⋯`. The folders go; the sidebar says where a file is, one press
+ * away. A page's views take a row of their own under it (#667): the one place a header is two lines.
  */
 @media (max-width: 719px) {
   .dag-toolbar { height: 52px; gap: 2px; padding: 0 4px; }
-  .dag-toolbar[data-dag-toolbar-edge] { padding-left: calc(4px + var(--window-inset)); }
-  .dag-toolbar .dag-sidebar-toggle-slot { width: 44px; height: 44px; }
+  .dag-toolbar:has(> .dag-toolbar__views) { flex-wrap: wrap; height: auto; min-height: 52px; }
+  .dag-toolbar:has(> .dag-toolbar__views) > * { min-height: 52px; }
+  .dag-toolbar > .dag-toolbar__views { order: 1; flex: 1 0 100%; overflow-x: auto; }
   .dag-sidebar-toggle { top: 4px; left: calc(4px + var(--window-inset)); }
-  .dag-toolbar .dag-toolbar__logo,
   .dag-toolbar .dag-toolbar__crumbs,
   .dag-toolbar .dag-export { display: none; }
   .dag-toolbar__end { gap: 0; }
   .dag-toolbar__board { height: 44px; padding: 0 6px; font-size: var(--chrome-text-lg); }
   .dag-toolbar__name { height: 44px; font-size: var(--chrome-text-lg); }
-  /* The editor's sparkle is the one mark left at 30px; the practice button and the Tasks
-     List/Board switch are the bar's other controls that did not grow with the rest (#209). */
-  .dag-toolbar .dag-toolbar__assistant { width: 44px; height: 44px; }
+  /* The practice button and the Tasks List/Board switch are the bar's controls that did not grow
+     with the rest (#209). */
   .dag-toolbar__practice { height: 44px; padding: 0 12px; }
   .dag-toolbar .dag-tasks__layout { height: 44px; }
   .dag-toolbar .dag-tasks__layout-choice { height: 38px; }
