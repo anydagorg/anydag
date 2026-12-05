@@ -114,6 +114,8 @@ import { Item } from "@/render/Item";
 import { DEFAULT_THEME, THEMES, THEME_NAMES, paperTheme, useTheme } from "@/theme/useTheme";
 import { ExportButton, NOTE_EXPORTS, QUIZ_EXPORTS, boardExports, exportRows } from "@/ui/Export";
 import { FileProblem } from "@/ui/FileProblem";
+import { ServerLostPage, useServerLost } from "@/ui/ServerLost";
+import { PageLoading } from "@/ui/StateForm";
 import { Button, IconButton } from "@/ui/controls";
 import { stepOrder } from "@/ui/taskModel";
 import { Shell, useSidebar } from "@/ui/Shell";
@@ -1116,47 +1118,62 @@ function TabPage({
   goHome(): void;
 }) {
   const { tasks, calendar, graph, quizzes, trash, assistant, quiz, table, file, note } = shown;
-  return tasks ? (
-    <TasksApp query={query} setQuery={setQuery} list={list} open={open} />
-  ) : calendar ? (
-    <CalendarApp query={query} setQuery={setQuery} list={list} open={open} />
-  ) : graph ? (
-    <GraphApp query={query} setQuery={setQuery} list={list} open={open} />
-  ) : quizzes ? (
-    <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />
-  ) : trash ? (
-    <TrashApp query={query} setQuery={setQuery} list={list} open={open} />
-  ) : assistant ? (
-    <AssistantApp query={query} setQuery={setQuery} list={list} open={open} />
-  ) : quiz ? (
-    <QuizApp
-      name={quiz}
-      query={query}
-      setQuery={setQuery}
-      list={list}
-      open={open}
-      openQuizzes={openQuizzes}
-      openTrash={openTrash}
-      goHome={goHome}
-    />
-  ) : table ? (
-    <TableApp name={table} query={query} setQuery={setQuery} list={list} open={open} openTrash={openTrash} goHome={goHome} />
-  ) : file ? (
-    <FileApp name={file} query={query} setQuery={setQuery} list={list} open={open} />
-  ) : note ? (
-    <NoteApp
-      name={note}
-      query={query}
-      setQuery={setQuery}
-      goSet={goSet}
-      list={list}
-      open={open}
-      openTrash={openTrash}
-      goHome={goHome}
-    />
-  ) : (
-    <BoardApp query={query} setQuery={setQuery} goSet={goSet} list={list} open={open} openTrash={openTrash} goHome={goHome} />
+  return (
+    <PageUnlessLost>
+      {tasks ? (
+        <TasksApp query={query} setQuery={setQuery} list={list} open={open} />
+      ) : calendar ? (
+        <CalendarApp query={query} setQuery={setQuery} list={list} open={open} />
+      ) : graph ? (
+        <GraphApp query={query} setQuery={setQuery} list={list} open={open} />
+      ) : quizzes ? (
+        <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />
+      ) : trash ? (
+        <TrashApp query={query} setQuery={setQuery} list={list} open={open} />
+      ) : assistant ? (
+        <AssistantApp query={query} setQuery={setQuery} list={list} open={open} />
+      ) : quiz ? (
+        <QuizApp
+          name={quiz}
+          query={query}
+          setQuery={setQuery}
+          list={list}
+          open={open}
+          openQuizzes={openQuizzes}
+          openTrash={openTrash}
+          goHome={goHome}
+        />
+      ) : table ? (
+        <TableApp name={table} query={query} setQuery={setQuery} list={list} open={open} openTrash={openTrash} goHome={goHome} />
+      ) : file ? (
+        <FileApp name={file} query={query} setQuery={setQuery} list={list} open={open} />
+      ) : note ? (
+        <NoteApp
+          name={note}
+          query={query}
+          setQuery={setQuery}
+          goSet={goSet}
+          list={list}
+          open={open}
+          openTrash={openTrash}
+          goHome={goHome}
+        />
+      ) : (
+        <BoardApp query={query} setQuery={setQuery} goSet={goSet} list={list} open={open} openTrash={openTrash} goHome={goHome} />
+      )}
+    </PageUnlessLost>
   );
+}
+
+/**
+ * The lost server is the one state that takes the whole page (#402, #665). The tab and the shell
+ * stay, so a person can still reach their other tabs; the page they were reading is not the page
+ * any more until the server lets them back in. A tiny wrapper so the page chooser above keeps one
+ * `return` and one ternary chain.
+ */
+function PageUnlessLost({ children }: { children: ReactNode }) {
+  const lost = useServerLost();
+  return lost ? <ServerLostPage /> : <>{children}</>;
 }
 
 /**
@@ -1307,6 +1324,7 @@ function usePageChrome({
           tables={list.tables}
           files={list.files}
           folders={list.folders}
+          loaded={list.loaded}
           titles={list.titles}
           tags={list.tags}
           tasks={list.tasks}
@@ -1785,7 +1803,10 @@ function MistakesRun({ list, onExit }: { list: BoardTree; onExit(): void }) {
     if (questions === null) void load();
   }, [list.ids, questions, load]);
 
-  if (questions === null) return <div className="dag-run dag-run--loading" data-dag-run="loading" />;
+  if (questions === null)
+    return (
+      <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
+    );
   return (
     <Runner
       questions={questions}
@@ -1874,7 +1895,10 @@ function FolderRun({
     };
   }, [key, list.fresh, questions, locked]);
 
-  if (questions === null) return <div className="dag-run dag-run--loading" data-dag-run="loading" />;
+  if (questions === null)
+    return (
+      <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
+    );
   return (
     <Runner
       questions={questions}
@@ -1970,7 +1994,8 @@ function QuizApp({
 
   const problem = file.state.status === "problem" ? file.state.problem : null;
   let body: ReactNode;
-  if (file.state.status === "loading") body = <div className="dag-quiz dag-quiz--loading" />;
+  if (file.state.status === "loading")
+    body = <PageLoading label={`Reading “${title}”…`} className="dag-quiz dag-quiz--loading" />;
   else if (problem)
     body = (
       <FileProblem
@@ -2000,7 +2025,7 @@ function QuizApp({
   else if (running)
     body =
       runFrom === null ? (
-        <div className="dag-run dag-run--loading" data-dag-run="loading" />
+        <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
       ) : (
         <Runner
           questions={runQuestions}
@@ -2132,7 +2157,9 @@ function FileApp({
         </Toolbar>
       )}
       {!files.loaded ? (
-        <main className="dag-file" data-dag-file-view="loading" />
+        <main className="dag-file" data-dag-file-view="loading">
+          <PageLoading label={`Reading “${title}”…`} />
+        </main>
       ) : found ? (
         <FileView
           key={name}
@@ -2609,6 +2636,7 @@ function NoteApp({
           boards={boards}
           notes={notes}
           folders={folders}
+          loaded={list.loaded}
           titles={list.titles}
           tags={list.tags}
           tasks={list.tasks}
@@ -2641,6 +2669,11 @@ function NoteApp({
       {feedback.open && !snapshot ? <FeedbackCard document={{ kind: "note", name }} onClose={feedback.close} /> : null}
     </div>
   );
+}
+
+/** The board's body while its file is read: blank for the beat, then one quiet line (#665). */
+function BoardLoading({ name, board, problem }: { name: string | null; board: unknown; problem: unknown }) {
+  return name && !board && !problem ? <PageLoading label={`Reading “${name}”…`} className="dag-board-loading" /> : null;
 }
 
 function BoardApp({
@@ -3445,6 +3478,9 @@ function BoardApp({
         </Toolbar>
       )}
       <div className="dag-body" ref={body}>
+        {/* The board's frame is the top bar; its body is blank for the beat, then one quiet line
+            says what is being read (#665, decision 5.4). A fast local read never shows it. */}
+        <BoardLoading name={boardName} board={board} problem={problem} />
         <Viewport
           content={bounds}
           handleRef={viewport}
@@ -3731,6 +3767,7 @@ function BoardApp({
             board={boardName}
             quizzes={list.quizzes}
             files={list.files}
+            loaded={list.loaded}
             onOpen={open}
             onOpenAt={(kind, target, part) => {
               /* The part goes into the hash first, so the page that opens finds it there — and the
