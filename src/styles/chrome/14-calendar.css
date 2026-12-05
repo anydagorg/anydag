@@ -352,7 +352,8 @@
  * and `data-dag-cal-week`, `data-dag-cal-word`, `data-dag-cal-project-mark`, `data-dag-cal-dots-notes`.
  */
 .dag-cal-month {
-  --week-col: 148px;
+  /* 148px with room, narrowing to 108px with the page's own width: only the phone's is a breakpoint (#671). */
+  --week-col: clamp(108px, 16%, 148px);
   flex: 1;
   min-height: 0;
   display: grid;
@@ -456,11 +457,6 @@
 /* A month's: in line with its day's things, and in the regular weight — *Overdue* is the only heavy word. */
 .dag-cal-week > .dag-cal-more { position: relative; z-index: 1; margin: 0 3px; padding: 0 6px; font-weight: var(--dag-ui-weight-regular); }
 .dag-cal-week > .dag-cal-more:focus-visible { box-shadow: var(--focus-ring-inset); }
-@media (max-width: 1199px) {
-  .dag-cal-month { --week-col: 108px; }
-  .dag-cal-weekof { padding: 6px; }
-  .dag-cal-names__day { padding-inline: 6px; }
-}
 
 /* A week, or a run of days. */
 .dag-cal-cols {

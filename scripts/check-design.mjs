@@ -414,6 +414,43 @@ const monthProblems = [];
   if (/i\[data-sign="mark"\] \{[^}]*border-radius/.test(css)) monthProblems.push("a phone's mark is not a square");
 }
 
+/* ---- What gives way when the window narrows (#671, decision 3.4) ---- */
+
+/*
+ * DESIGN.md's *What gives way*: the page's floor and the phone's width are one file's numbers
+ * (`src/ui/giveWay.ts`), DESIGN.md says the same two, and the shell reads that file's answer rather
+ * than a breakpoint of its own — the only width a stylesheet asks about is the phone's.
+ */
+const giveWayProblems = [];
+{
+  const rule = fs.readFileSync(at("src", "ui", "giveWay.ts"), "utf8");
+  const floor = /export const PAGE_FLOOR = (\d+);/.exec(rule)?.[1];
+  const phone = /export const PHONE_UNDER = (\d+);/.exec(rule)?.[1];
+  if (!floor || !phone) giveWayProblems.push("src/ui/giveWay.ts does not say PAGE_FLOOR and PHONE_UNDER");
+  const section = /## What gives way\n([\s\S]*?)\n## /.exec(design)?.[1] ?? "";
+  if (!section) giveWayProblems.push("DESIGN.md has no *What gives way* section");
+  else {
+    if (floor && !section.includes(`floor of ${floor}px`))
+      giveWayProblems.push(`DESIGN.md's *What gives way* does not say the page's floor of ${floor}px`);
+    if (phone && !section.includes(`under ${phone}px`))
+      giveWayProblems.push(`DESIGN.md's *What gives way* does not say what happens under ${phone}px`);
+  }
+  const shell = fs.readFileSync(at("src", "ui", "Shell.tsx"), "utf8");
+  if (!/\bgiveWay\(/.test(shell)) giveWayProblems.push("the shell does not read giveWay's answer");
+  if (/\bmatchMedia\(/.test(shell)) giveWayProblems.push("the shell asks a media query of its own instead of giveWay");
+  if (!fs.readFileSync(at("src", "ui", "SidePanel.tsx"), "utf8").includes("data-dag-sidepanel-at"))
+    giveWayProblems.push("the side panel does not say where it is drawn (data-dag-sidepanel-at)");
+  eachSource(
+    at("src"),
+    (name) => name.endsWith(".css"),
+    (p) => {
+      for (const [, px] of fs.readFileSync(p, "utf8").matchAll(/@media[^{]*\b(?:max|min)-width:\s*(\d+)px/g))
+        if (phone && Number(px) !== Number(phone) - 1 && Number(px) !== Number(phone))
+          giveWayProblems.push(`${path.relative(root, p)} asks about a ${px}px window; only the phone's width is a breakpoint`);
+    },
+  );
+}
+
 /* ---- Find and run is one field, in three groups (#676) ---- */
 
 /*
@@ -576,6 +613,14 @@ if (detailsProblems.length) {
   console.error("\nDetails is the one home for properties, each one property line (DESIGN.md, *Details*).");
   process.exit(1);
 }
+if (giveWayProblems.length) {
+  console.error(`${giveWayProblems.length} problem(s) with what gives way:\n`);
+  for (const p of giveWayProblems) console.error(`  ${p}`);
+  console.error(
+    "\nThe page keeps its floor, and the steps are one pure function the shell reads (DESIGN.md, *What gives way*; src/ui/giveWay.ts).",
+  );
+  process.exit(1);
+}
 if (calendarProblems.length) {
   console.error(`${calendarProblems.length} calendar frame problem(s):\n`);
   for (const p of calendarProblems) console.error(`  ${p}`);
@@ -591,5 +636,5 @@ if (monthProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties`,
 );
