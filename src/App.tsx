@@ -12,7 +12,7 @@ import {
 } from "react";
 
 import { contentBounds, placeItems } from "@/board/flow";
-import { isDiagramType, isLinkType } from "@/board/types";
+import { isDiagramType, isLinkType, type Board, type BoardItem } from "@/board/types";
 import { fileCard, noteCard, toBlueprint, type Component } from "@/board/library";
 import type { Draft, DraftDiagnostic } from "@/edit/generate";
 import {
@@ -65,6 +65,8 @@ import {
 } from "@/ui/history";
 import { WindowRow } from "@/ui/tabs/WindowRow";
 import { DetailsSlot, useDetailsPanel, type DetailsPanel } from "@/ui/details";
+import { BoardDetails } from "@/ui/BoardDetails";
+import { DetailsColumn } from "@/ui/PropLine";
 import { installTabIntent, newTabWanted, type NewTab } from "@/ui/tabs/intent";
 import {
   forgetTab,
@@ -163,7 +165,7 @@ import { Dock } from "@/ui/Dock";
 import { PageFoot } from "@/ui/PageFoot";
 import { ZoomBar } from "@/ui/ZoomBar";
 import { useBottomBars } from "@/ui/bottomBars";
-import { planRepair } from "@/edit/repair";
+import { planRepair, type Fix, type Repair } from "@/edit/repair";
 import { listProblems, type Problem } from "@/ui/problemList";
 import { Problems } from "@/ui/Problems";
 import { Toolbar, type PageHeader, type PageHeaderParts } from "@/ui/Toolbar";
@@ -2425,8 +2427,14 @@ function TableApp({
 }
 
 /**
- * What the window row's *Details* opens on a board (#667): the panel on the item selected. One item,
- * as a double-click opens it; the lock takes the panel with everything else that writes.
+ * What the window row's *Details* opens on a board (#667, #670): the selected item's properties, then
+ * the board's own. With nothing selected it opens on the board's alone, so it is never refused on a
+ * board that is drawn; the lock takes the item's panel with everything else that writes, and leaves
+ * the board's properties to read.
+ *
+ * Opened from its button it **follows the selection**: picking one item shows that item's above the
+ * board's, and clicking the paper leaves the board's. Opened by a double-click on an item, it is that
+ * item's panel as it always was, and closes when the selection moves off it.
  */
 function useBoardDetails({
   snapshot,
@@ -2442,19 +2450,86 @@ function useBoardDetails({
   locked: boolean;
   selected: ReadonlySet<string>;
   editor: Pick<Editor, "close" | "ctl">;
-}): void {
+}): { fileOpen: boolean; openFile(): void; shut(): void } {
   const sole = selected.size === 1 ? ([...selected][0] ?? null) : null;
   const { close, ctl } = editor;
   const shown = !snapshot && Boolean(board);
   const editing = Boolean(editingItem);
+  /* Details asked for on the board itself, from its button or its More: open until it is shut. */
+  const [fileOpen, setFileOpen] = useState(false);
+  const shut = useCallback(() => {
+    setFileOpen(false);
+    close();
+  }, [close]);
+  const openFile = useCallback(() => {
+    setFileOpen(true);
+    if (sole && !locked) ctl.open(sole);
+  }, [sole, locked, ctl]);
+  /* Following the selection: an item picked while Details is open on the board is shown above it. */
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
+  useEffect(() => {
+    if (fileOpen && sole && !locked && !editingRef.current) ctl.open(sole);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the selection moving is the trigger, not the panel opening
+  }, [sole]);
   const details = useMemo<DetailsPanel | null>(() => {
     if (!shown) return null;
-    if (editing) return { open: true, toggle: close, close };
-    if (locked) return { open: false, why: "Unlock the board to change an item's details" };
-    if (sole) return { open: false, toggle: () => ctl.open(sole) };
-    return { open: false, why: "Select an item to see its details" };
-  }, [shown, editing, close, locked, sole, ctl]);
+    if (editing || fileOpen) return { open: true, toggle: shut, close: shut };
+    return { open: false, toggle: openFile };
+  }, [shown, editing, fileOpen, shut, openFile]);
   useDetailsPanel(details);
+  return { fileOpen: shown && fileOpen, openFile, shut };
+}
+
+/**
+ * A board's Details (#670), in the side panel: the panel on the item being edited first, then the
+ * board's own properties — its layout and what links here. Drawn while either is open.
+ */
+function BoardDetailsPanel({
+  item,
+  fileOpen,
+  onShut,
+  board,
+  editor,
+  problems,
+  repairOf,
+  onRepair,
+  editable,
+  docId,
+}: {
+  item: BoardItem | null;
+  fileOpen: boolean;
+  onShut(): void;
+  board: Board;
+  editor: Editor;
+  problems: readonly Problem[];
+  repairOf(p: Problem): Repair | null;
+  onRepair?(fix: Fix): Promise<string | null>;
+  editable: boolean;
+  docId: string | null | undefined;
+}) {
+  if (!item && !fileOpen) return null;
+  return (
+    <DetailsSlot>
+      {/* The item's panel has its own way out on a phone; the board's alone needs the column's. */}
+      <DetailsColumn label="Details" hook="board" className="dag-details--board" onClose={item ? undefined : onShut}>
+        {item ? (
+          <Inspector
+            item={item}
+            editor={editor}
+            boardName={board.name}
+            pages={board.pages}
+            boardLinks={board.links}
+            boardItems={board.items}
+            problems={problems}
+            repairOf={repairOf}
+            onRepair={onRepair}
+          />
+        ) : null}
+        <BoardDetails board={board} editable={editable} docId={docId} onMeta={editor.setMeta} />
+      </DetailsColumn>
+    </DetailsSlot>
+  );
 }
 
 /**
@@ -2508,23 +2583,28 @@ function NoteApp({
   /* And whether it is an event, which the top bar's *Turn into* rows read the kind from. */
   const [event, setEventState] = useState<NoteEvent | undefined>(undefined);
   const noteId = useIndex().docs.find((d) => d.kind === "note" && d.name === name)?.id;
-  /* A task's properties: beside the text, or folded into a line above it — this browser's choice —
-     and whether the window has room for them beside it at all. */
-  const [panel, setPanel] = useState<"open" | "folded">(() => (readPref(TASK_PANEL) === "folded" ? "folded" : "open"));
+  /* A note's properties (#670): in Details, beside the text, or under its title — and whether the
+     window has room for them beside it at all. A task's is this browser's choice, open until it is
+     folded (#311); any other note's is shut until it is asked for, as decision 4.2 drew it. */
+  const [taskPanel, setTaskPanel] = useState<"open" | "folded">(() => (readPref(TASK_PANEL) === "folded" ? "folded" : "open"));
+  const [notePanel, setNotePanel] = useState<"open" | "folded">("folded");
   const [panelRoom, setPanelRoom] = useState(true);
+  const isTask = Boolean(task);
+  const panel = isTask ? taskPanel : notePanel;
   const togglePanel = useCallback(() => {
-    setPanel((was) => {
+    if (!isTask) return setNotePanel((was) => (was === "open" ? "folded" : "open"));
+    setTaskPanel((was) => {
       const next = was === "open" ? "folded" : "open";
       writeLocal(TASK_PANEL, next);
       return next;
     });
-  }, []);
-  /* What the window row's *Details* opens here (#667): a task's properties, in the side panel beside
-     its text (#669). The button carries the attribute the bar's toggle had, with the state it says.
-     While the Assistant holds the side panel the properties step aside into the line above the text
-     — the one tenant rule — without touching what this browser chose, so they come back when the
-     Assistant is closed; pressing *Details* then is asking for them, and swaps the tenant. */
-  const isTask = Boolean(task) && !problem;
+  }, [isTask]);
+  /* What the window row's *Details* opens here (#667): the note's properties, in the side panel beside
+     its text (#669). On a task the button carries the attribute the bar's toggle had, with the state
+     it says. While the Assistant holds the side panel the properties step aside under the title —
+     the one tenant rule — without touching what was chosen, so they come back when the Assistant is
+     closed; pressing *Details* then is asking for them, and swaps the tenant. */
+  const hasPage = !problem;
   const assistantHolds = usePanel().open;
   const showPanel = panel === "open" && panelRoom && !assistantHolds;
   const detailsToggle = useCallback(() => {
@@ -2534,15 +2614,15 @@ function NoteApp({
   }, [assistantHolds, panel, togglePanel]);
   const details = useMemo<DetailsPanel | null>(
     () =>
-      isTask
+      hasPage
         ? {
             open: showPanel,
             toggle: panelRoom ? detailsToggle : undefined,
             why: panelRoom ? undefined : "The window is too narrow for the properties beside the text",
-            hook: { "data-dag-taskpanel-toggle": showPanel ? "open" : "folded" },
+            hook: isTask ? { "data-dag-taskpanel-toggle": showPanel ? "open" : "folded" } : undefined,
           }
         : null,
-    [isTask, showPanel, panelRoom, detailsToggle],
+    [hasPage, isTask, showPanel, panelRoom, detailsToggle],
   );
   useDetailsPanel(details);
   /* The projects a task can be in — every one, a finished one last — and what the listing knows of this one. */
@@ -3408,7 +3488,7 @@ function BoardApp({
   const writingItem =
     editor.writing && !snapshot && !locked ? (board?.items.find((it) => it.id === editor.writing) ?? null) : null;
 
-  useBoardDetails({ snapshot, board, editingItem, locked, selected, editor });
+  const boardDetails = useBoardDetails({ snapshot, board, editingItem, locked, selected, editor });
 
   /*
    * What is wrong with the board that a person can act on, for the dock at the bottom, the panel
@@ -3601,15 +3681,14 @@ function BoardApp({
                         },
                       ]
                     : []),
-                  /* The board's own settings, which only the file's frontmatter held. A locked board shows
-                     the row greyed, as the menu does for every write. */
+                  /* The board's layout, which left Settings for the board's Details (#670): this row
+                     opens Details on the board, where it is with the board's other properties. */
                   {
-                    key: "board-settings",
-                    label: "Board settings",
+                    key: "board-layout",
+                    label: "Layout",
                     icon: SlidersHorizontal,
-                    hook: "data-dag-board-settings-open",
-                    disabled: !editor.enabled || locked,
-                    onSelect: () => settings.show("board-layout"),
+                    hook: "data-dag-board-layout-open",
+                    onSelect: boardDetails.openFile,
                   },
                   ...exportRows(boardExports(exportScale), async (kind) => {
                     await editor.exportAs(kind);
@@ -3951,9 +4030,6 @@ function BoardApp({
             themeName={themeName}
             onTheme={chooseTheme}
             boardName={board?.name ?? null}
-            board={board}
-            onMeta={editor.setMeta}
-            editable={!locked}
             list={list}
             tab={settings.open.tab}
             onClose={settings.close}
@@ -3963,22 +4039,22 @@ function BoardApp({
           <FeedbackCard document={board ? { kind: "board", name: board.name } : null} onClose={feedback.close} />
         ) : null}
 
-        {/* The panel on the item being edited is the board's Details: drawn in the side panel, the
-            window's one column at the right (#669), which it shares with the Assistant. */}
-        {editingItem && board ? (
-          <DetailsSlot>
-            <Inspector
-              item={editingItem}
-              editor={editor}
-              boardName={board.name}
-              pages={board.pages}
-              boardLinks={board.links}
-              boardItems={board.items}
-              problems={editingProblems}
-              repairOf={(p) => (repairText === null ? null : planRepair(repairText, board, p))}
-              onRepair={locked || !editor.enabled ? undefined : editor.repair}
-            />
-          </DetailsSlot>
+        {/* The board's Details (#670): the panel on the item being edited, then the board's own
+            properties, in the side panel, the window's one column at the right (#669), which it
+            shares with the Assistant. */}
+        {board ? (
+          <BoardDetailsPanel
+            item={editingItem}
+            fileOpen={boardDetails.fileOpen}
+            onShut={boardDetails.shut}
+            board={board}
+            editor={editor}
+            problems={editingProblems}
+            repairOf={(p) => (repairText === null ? null : planRepair(repairText, board, p))}
+            onRepair={locked || !editor.enabled ? undefined : editor.repair}
+            editable={editor.enabled && !locked}
+            docId={handle.docId}
+          />
         ) : null}
       </div>
 

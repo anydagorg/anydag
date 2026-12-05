@@ -404,6 +404,18 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* The week of the pinned *now* in hours (#743): the headings, the strip, an event and the line of now. */
+    name: "calendar-hours",
+    open: async (page, theme) => {
+      await page.addInitScript(() => localStorage.setItem("dag:calendar-week-layout", "hours"));
+      await go(page, theme, "calendar=week&date=2031-03-11");
+      await expect(page.locator('[data-dag-cal-item="launch/Launch review"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator("[data-dag-cal-hrs-now]")).toBeVisible();
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
     name: "graph",
     open: async (page, theme) => {
       await go(page, theme, "graph=1");
@@ -462,7 +474,6 @@ const PANES: SettingsTab[] = [
   "export",
   "sync",
   "agent-access",
-  "board-layout",
   "privacy",
   "about",
 ];
@@ -470,7 +481,7 @@ const PANES: SettingsTab[] = [
 for (const theme of THEMES) {
   for (const tab of PANES) {
     test(`settings › ${tab} · ${theme}`, async ({ page }) => {
-      /* From a board, which is what draws the *This board* tab. */
+      /* From a board: what Settings shows over one is the same as anywhere (#670). */
       await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
       await boardReady(page);
       await openSettings(page);

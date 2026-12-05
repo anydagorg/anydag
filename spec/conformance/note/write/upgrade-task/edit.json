@@ -1,0 +1,6 @@
+{
+  "about": "A note with an old `status:` becomes a task: the line becomes `kind: task`, the number and the `state:` of the same word, where it was (#722).",
+  "upgrade": {
+    "number": 4
+  }
+}

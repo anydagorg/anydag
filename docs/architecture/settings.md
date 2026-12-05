@@ -15,9 +15,9 @@ sidebar's foot or `ctrl+,` opens it on the last tab this browser had open, and t
 
 **The tabs are grouped by where each setting is kept**, which is the line the group headings draw.
 *You* is the person's, the same in every vault, kept in the app's home. *This computer* is this
-machine's alone. *This vault* is stored with the vault and switches when it does. *This board* is
-the open board's own file, stored in its frontmatter, and its group is drawn **only while a board is
-open and editable** — not under `?snapshot=1`, and not when the vault is locked. The three
+machine's alone. *This vault* is stored with the vault and switches when it does. **There is no
+group for one document** (#670): a board's layout, like a task's status or a note's tags, is a property
+of that file, and is changed in its Details (*Details* in `DESIGN.md`). The three
 reference pages are tabs too — so the arrow keys walk them — but they are drawn as quieter links at
 the foot, outside the groups. The grouping itself moved nothing; #191 then moved two things to *You*,
 below.
@@ -36,7 +36,6 @@ below.
 | | Export | the export's PNG detail, paper and margin, where importing is, and the largest attachment and its types this server takes (read-only) |
 | | Sync | the vault's link to a sync server — only when the build's `cloud` switch is on |
 | | Agent access | the command that connects Claude Code, Claude Desktop or another MCP client to this vault, with a **Read only** switch that adds the server's own `--read-only` |
-| This board | Layout | the open board's row width and spacing, written to its frontmatter's `flow:` — drawn only while a board is open and editable |
 | *the foot* | Privacy | whether this install sends anonymous logs, where to, and what they hold — the server's answer, see *Logs*. **Drawn in every build**: with the `cloud` switch off it is the toggle and one line saying logs are not sent from this version yet, and the choice is kept for the first build that can send them (#326) |
 | | Keyboard shortcuts | the shortcut sheet's list (`ShortcutList`, one component in both places) |
 | | About | the build's `VERSION` and the server's; in the desktop app, also **Updates**: what the check found, when it last got an answer, *Check for updates*, and, when a check failed, a sentence about what to do; and the **Update channel** — Stable, Beta, Nightly, the version's own by default — kept by the shell on this machine (`update-channel.json` in the app's home, never a vault's and never synced), with the confirmation a downgrade asks for (#525; `desktop/updates.ts`, [`desktop.md`](desktop.md)). Not drawn in a browser, or in a desktop run with nothing packaged |
@@ -89,9 +88,9 @@ read it through `usePref`, so the two cannot disagree. A place put away still op
 run. It is in the person's half of `PREF_KEYS`, so it follows them to another browser, and it is
 never written into the vault: opening a vault still writes no byte of it.
 
-The headings and the words on the tabs are the scopes: *You*, *This computer*, *This vault* and
-*This board*. Each heading is ink, with one short line under it in slate saying what it means — under
-the third, "Saved with <vault name>. Another vault has its own."; under the fourth, "Saved in this board's file. Another board has its own." Every pane repeats its scope in a small pill beside its title, so a tab read on its
+The headings and the words on the tabs are the scopes: *You*, *This computer* and *This vault*.
+Each heading is ink, with one short line under it in slate saying what it means — under
+the third, "Saved with <vault name>. Another vault has its own." Every pane repeats its scope in a small pill beside its title, so a tab read on its
 own (a narrow window shows one at a time) still says where it belongs.
 
 **Facts are not settings.** A row that only shows a value — the vault's name and location, a version,
@@ -140,11 +139,10 @@ Four things about the modal are load-bearing:
   back, and the next closes.
 - **The tab is this browser's** (`dag:settings-tab`, written with `writeLocal`, never synced) and a
   request that names one wins. `dag:chrome` carries `{ what, tab? }` (`src/ui/chrome.ts`), and a
-  request made while the modal is open moves it — the AI tab's *Add a key* opens AI providers, and
-  the board's `⋯` opens *This board → Layout*. `lastTab` maps the ids a version before the scopes
+  request made while the modal is open moves it — the AI tab's *Add a key* opens AI providers. `lastTab` maps the ids a version before the scopes
   used: `preferences` and `vault` open General, `agents` opens AI, and anything else that is not a
-  tab opens the first one. A remembered `board-layout` with no editable board open is not drawn and
-  opens the first one too, like any id this page cannot show. Under 720px the modal is the window:
+  tab opens the first one — a remembered `board-layout`, the tab #670 moved to Details, among them.
+  Under 720px the modal is the window:
   the tab list, then one tab with a back arrow.
 
 **Under 720px every control is a finger's.** Each tab is one page with a back arrow to the list, and
@@ -180,17 +178,14 @@ has a banner. The Agent access command wraps in full rather than scrolling sidew
 cannot reach it, and is plain selectable text; the Read only switch is the server's `--read-only`,
 never a flag invented for the page.
 
-**This board → Layout is the one tab that writes a document rather than a preference.** It replaced
-the floating board-settings card in issue #185. *Row width* and *Spacing* are the frontmatter's
-`flow:`, with the same `px` suffix and the words a person knows them by; a live preview lays a few
-token-coloured boxes at the two numbers' own scale in `chrome.css` (no DOM measurement), and the
-foot says "Defaults: 4000 px and 80 px · Use defaults" from `FLOW_DEFAULT`, never literals. A value
-is written when it settles — a pause, Enter, or the field left — through `Editor.setMeta`, so each
-write is one `MetaOp` with the file's sha1 `base` and one undo entry. A number `FLOW_RANGE` will not
-accept is not written; it stays in the box and its row says the range. The old card and its CSS are
-gone; the menu row keeps its `data-dag-board-settings-open` hook because the e2e suite presses it.
+**A board's layout left Settings for its Details (#670).** *This board → Layout* was the one tab that
+wrote a document rather than a preference (it had replaced the floating board-settings card in #185).
+It is now the board's own section of Details, `src/ui/BoardDetails.tsx`, opened by the window row's
+*Details* with nothing selected or by the board's `⋯` → *Layout* (`data-dag-board-layout-open`); see
+*The board's own properties* in [`editing.md`](editing.md). It writes as the tab did, through
+`Editor.setMeta`. Settings holds no document's properties, and `check:design` holds that.
 
-Everything below is from the card's first version, and still holds of the tabs that carry it.
+Everything below is from the image card's first version, and still holds of the tabs that carry it.
 
 **It exists because of a defect with no setting behind it.** A pasted screenshot looked soft, and the
 obvious explanation — compression — was not the cause and never had been: `onPaste` reads the

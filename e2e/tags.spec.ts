@@ -233,12 +233,14 @@ test("a chip's dot recolours the tag in place, and Backspace in an empty field t
   await expect.poll(() => read(noteFile("plan"))).toContain(`\ntags: [${meeting}]\n`);
 });
 
-test("a task's Tags row sits with its other properties", async ({ page }) => {
+test("a task's Tags line sits in its Details, under the task's own, and the tag bar steps aside", async ({ page }) => {
   const name = note("task", ["kind: task", "state: todo", `tags: [${tag("q4")}]`]);
   await page.goto(`/?note=${name}`);
   await ready(page);
-  const bar = page.locator("[data-dag-taskbar]");
-  await expect(bar.locator(`[data-dag-note-tags] [data-dag-tag="${tag("q4")}"]`)).toBeVisible();
+  /* The file's properties follow the task's (#670): tags are the file's, not the task's. */
+  const file = page.locator('[data-dag-details] [data-dag-details-section="file"]');
+  await expect(file.locator(`[data-dag-note-tags] [data-dag-tag="${tag("q4")}"]`)).toBeVisible();
+  await expect(page.locator("[data-dag-details] [data-dag-taskbar] [data-dag-note-tags]")).toHaveCount(0);
   await expect(page.locator("[data-dag-tagbar]")).toHaveCount(0);
 });
 

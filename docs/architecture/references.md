@@ -93,7 +93,7 @@ Fifteen things are load-bearing:
   a digit or `_` — outside code, a link's text and a wikilink (`[[Plan#31]]` is a heading). The remark
   plugin makes it a link to `task:31` (`data-dag-task-ref`), the editor a `ref` written back as typed,
   and the index resolves it through the same `WikiIndex` (`task(number)`, the shortest name of two
-  tasks that both carry it), so the task's *Linked from* lists the note and a backlink counts it. One
+  tasks that both carry it), so the task's *Backlinks* line lists the note and a backlink counts it. One
   that names no task is drawn as the text it is, never as a broken chip. The spec's rule:
   [`spec/references.md`](../../spec/references.md), *Task numbers*.
 - **One document's references are `GET /__board/refs?name=&kind=`**: its references out, each with

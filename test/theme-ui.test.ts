@@ -52,6 +52,7 @@ describe("theme.ui", () => {
     expect(props.get("--dag-ui-row-list")).toBe("36px");
     expect(props.get("--dag-ui-row-sidebar")).toBe("30px");
     expect(props.get("--dag-ui-row-bar")).toBe("40px");
+    expect(props.get("--dag-ui-row-prop")).toBe("32px");
     expect(props.get("--dag-ui-space-2")).toBe("8px");
     expect(props.get("--dag-ui-elevation-overlay")).toBe("0 4px 16px var(--dag-color-shadow)");
   });
@@ -64,7 +65,10 @@ describe("theme.ui", () => {
 
   it("has a list row of 36px and a sidebar and menu row of 30px, each a pointer's target (#663)", () => {
     for (const theme of THEMES) {
-      expect(theme.ui.row).toEqual({ list: 36, sidebar: 30, bar: 40 });
+      expect(theme.ui.row).toEqual({ list: 36, sidebar: 30, bar: 40, prop: 32 });
+      /* A property line in Details (#670) sits between the two: a pointer's target, quieter than a list's. */
+      expect(theme.ui.row.prop).toBeGreaterThan(theme.ui.row.sidebar);
+      expect(theme.ui.row.prop).toBeLessThan(theme.ui.row.list);
       /* Neither is under the default control: a row is something a pointer presses. */
       expect(theme.ui.row.sidebar).toBeGreaterThanOrEqual(theme.ui.control.md);
       expect(theme.ui.row.list).toBeGreaterThan(theme.ui.row.sidebar);
