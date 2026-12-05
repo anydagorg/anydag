@@ -185,7 +185,7 @@
 .dag-calendar__time { flex: none; color: var(--dag-color-slate); font-variant-numeric: tabular-nums; }
 .dag-calendar__mark { flex: none; color: var(--dag-color-slate); }
 /* Where an event is (#735), after its title in its quieter ink: on a line of its own in the hour grid. */
-.dag-calendar__place { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dag-color-slate); }
+.dag-calendar__place { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dag-color-slate); }
 .dag-calendar__place::before { content: "· "; }
 .dag-cal-column > .dag-calendar__item .dag-calendar__place { flex-basis: 100%; white-space: nowrap; }
 .dag-cal-column > .dag-calendar__item .dag-calendar__place::before { content: none; }
