@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrow, Filter, Plus, Redo2, Trash2, Undo2, Upload, X } from "lucide-react";
+import { Plus, Redo2, Trash2, Undo2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { sealId } from "@/board/envelope";
@@ -13,31 +13,35 @@ import { csvTab, tabCsv } from "@/table/csv";
 import { FILTER_OPS, parseTable, type FilterOp, type FilterRule, type SortKey, type Tab, type Table } from "@/table/parse";
 import { viewRows } from "@/table/values";
 import { TableError, addTab, moveTab, removeTab, setTab, stampTable } from "@/table/write";
+import { Button } from "@/ui/controls";
 import { ExportButton, TABLE_EXPORTS, exportRows } from "@/ui/Export";
 import { FileProblem } from "@/ui/FileProblem";
+import { DisplayPopover } from "@/ui/HeaderPopover";
 import { PageFoot } from "@/ui/PageFoot";
 import { PageLoading, StateForm } from "@/ui/StateForm";
 import { refuseLocked, useLocked } from "@/settings/lock";
-import { Toolbar } from "@/ui/Toolbar";
+import { Toolbar, type PageHeaderParts } from "@/ui/Toolbar";
+import type { MoreItem } from "@/ui/PageMore";
 import { useDocFile } from "@/ui/docFile";
 import { leaf } from "@/ui/tree";
 import { TableFrame, keysOf, rowCount, tablePart } from "@/view/TableRead";
 
 import { type FilterDraft, type FilterTest, draftOf, retest, rulesToWrite, sameRules } from "./filters";
-import { Grid, Pop, type At, type Edit } from "./Grid";
+import { Grid, type At, type Edit, type GridHandle } from "./Grid";
 import { ProblemList } from "./ProblemList";
 import { aboveGrid, countByTab, problemsOf, repair, tabOfProblem, type Fix, type Problem } from "./problems";
 
 /**
  * A table's own page — `?table=<name>&tab=<id>`.
  *
- * The toolbar has the title, the backlinks, Import CSV and Export. Under it, the tab's own
- * bar — Sort, Filter, how many rows show of how many, how many problems the file has, undo and redo —
- * then the grid, and the document's tabs along the foot as plain words.
+ * **It is the page header over the grid, full width, with the document's tabs along the foot** (#680,
+ * decision 5.0), and no bar of its own. The header has the title, the backlinks, Export, **Display** —
+ * the tab's sort and filter — and **New row**, its main action; Undo, Redo and Import CSV are in More.
+ * Above the grid, as words, how many rows show of how many and how many problems the file has.
  *
  * **There is no Source here.** The file's problems are said in words where they apply (`problems.ts`):
  * a tab's above its grid, a column's on its header, a row's — and its cells' — on its number, each with
- * the button that mends it, and the bar says how many and takes you to the first.
+ * the button that mends it, and the line above the grid says how many and takes you to the first.
  *
  * **Every change is a writer over the text**, applied to what the page holds after `stampTable` has
  * given everything without an id one: so the grid can address a row by its place on screen and the
@@ -214,7 +218,7 @@ export function TablePage({
     [write],
   );
 
-  /* The bar's "show": the tab the first problem is on, then its mark brought into view. */
+  /* *Show*: the tab the first problem is on, then its mark brought into view. */
   const [revealing, setRevealing] = useState(false);
   const showProblems = () => {
     const here = current ? table.tabs.indexOf(current) : -1;
@@ -323,6 +327,9 @@ export function TablePage({
 
   /* -- CSV in and out ------------------------------------------------------------------------------ */
 
+  /* The grid's own *New row*, for the header's: the one writer, and the new row selected. */
+  const grid = useRef<GridHandle>(null);
+
   const picker = useRef<HTMLInputElement>(null);
   const importCsv = useCallback(
     async (f: File) => {
@@ -402,6 +409,7 @@ export function TablePage({
     body = (
       <div className="dag-tablepage__scroll">
         <Grid
+          handle={grid}
           key={table.tabs.indexOf(current)}
           tab={current}
           edit={edit}
@@ -413,6 +421,14 @@ export function TablePage({
       </div>
     );
 
+  /* The header's *Display* and *New row* are the tab's, so a page with no tab to show has neither. */
+  const tabParts: Pick<PageHeaderParts, "display" | "action"> = current
+    ? {
+        display: () => <TableDisplay tab={current} write={edit} />,
+        action: locked ? undefined : newRow(() => grid.current?.addRow()),
+      }
+    : {};
+
   return (
     <div className="dag-app dag-app--table" data-dag-tablepage={name}>
       <Toolbar
@@ -421,6 +437,7 @@ export function TablePage({
         kind={loadProblem ? undefined : "table"}
         onBoards={onBrowse}
         more={[
+          ...historyRows(ready, locked, history.current, restore),
           /* A tab from a CSV file, beside the exports it is the other half of. */
           ...(ready
             ? [
@@ -432,6 +449,7 @@ export function TablePage({
                   title: "Add a tab from a CSV file",
                   onSelect: () => picker.current?.click(),
                   disabled: locked,
+                  split: true,
                 },
               ]
             : []),
@@ -440,6 +458,7 @@ export function TablePage({
           ...addTabRow(ready, table.tabs.length, locked, tabEdit.add),
           ...(id ? exportRows(TABLE_EXPORTS, exportTable) : []),
         ]}
+        {...tabParts}
       >
         <Backlinks id={id} />
         {id ? <ExportButton key={name} what="table" options={TABLE_EXPORTS} onExport={exportTable} /> : null}
@@ -456,52 +475,12 @@ export function TablePage({
         </div>
       ) : null}
       {ready ? (
-        <div className="dag-tablepage__bar" data-dag-tablepage-bar="">
-          {current ? (
-            <>
-              <SortButton tab={current} write={edit} />
-              <FilterButton tab={current} write={edit} />
-              <span className="dag-tablepage__count" data-dag-tablepage-count="">
-                {rowCount(shown, current.rows.length)}
-              </span>
-            </>
-          ) : null}
-          <span className="dag-tablepage__status" role="status" data-dag-tablepage-status="">
-            {problem ??
-              (file.state.status === "ready" && file.state.failed ? (
-                "Not saved yet. Trying again."
-              ) : problems.length ? (
-                <button type="button" className="dag-tablepage__show" data-dag-tablepage-show="" onClick={showProblems}>
-                  {`${problems.length} ${problems.length === 1 ? "problem" : "problems"} in the file — show`}
-                </button>
-              ) : (
-                ""
-              ))}
-          </span>
-          <span className="dag-tablepage__spacer" />
-          <button
-            type="button"
-            className="dag-icon"
-            data-dag-tablepage-undo=""
-            aria-label="Undo"
-            title="Undo (Ctrl+Z)"
-            disabled={locked || !history.current.canUndo}
-            onClick={() => restore("undo")}
-          >
-            <Undo2 {...ICON} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="dag-icon"
-            data-dag-tablepage-redo=""
-            aria-label="Redo"
-            title="Redo (Ctrl+Shift+Z)"
-            disabled={locked || !history.current.canRedo}
-            onClick={() => restore("redo")}
-          >
-            <Redo2 {...ICON} aria-hidden="true" />
-          </button>
-        </div>
+        <TableFacts
+          count={current ? rowCount(shown, current.rows.length) : null}
+          said={problem ?? (file.state.status === "ready" && file.state.failed ? "Not saved yet. Trying again." : null)}
+          problems={problems.length}
+          onShow={showProblems}
+        />
       ) : null}
       {above.length ? (
         <div className="dag-tablepage__issues" data-dag-tablepage-issues="">
@@ -552,137 +531,208 @@ function addTabRow(ready: boolean, tabs: number, locked: boolean, add: () => voi
   ];
 }
 
-/* -- sort and filter ---------------------------------------------------------------------------- */
+/* -- the header ---------------------------------------------------------------------------------- */
 
-/** A button in the tab's bar that opens a card under itself. */
-function BarPop({
-  icon,
-  label,
+/** *New row*, the page's one filled button: the row at the end of the grid, written and selected. */
+function newRow(add: () => void): PageHeaderParts["action"] {
+  return {
+    label: "New row",
+    verb: "New",
+    render: (words) => (
+      <Button variant="primary" size="sm" data-dag-tablepage-new-row="" onClick={add}>
+        <Plus {...ICON} aria-hidden="true" />
+        {words}
+      </Button>
+    ),
+  };
+}
+
+/** Undo and Redo, first in More: the keys' two halves, for a person without them. */
+function historyRows(ready: boolean, locked: boolean, history: History, restore: (which: "undo" | "redo") => void): MoreItem[] {
+  if (!ready) return [];
+  return [
+    {
+      key: "undo",
+      label: "Undo",
+      icon: Undo2,
+      hook: "data-dag-tablepage-undo",
+      title: "Undo (Ctrl+Z)",
+      disabled: locked || !history.canUndo,
+      onSelect: () => restore("undo"),
+    },
+    {
+      key: "redo",
+      label: "Redo",
+      icon: Redo2,
+      hook: "data-dag-tablepage-redo",
+      title: "Redo (Ctrl+Shift+Z)",
+      disabled: locked || !history.canRedo,
+      onSelect: () => restore("redo"),
+    },
+  ];
+}
+
+/**
+ * What the table says of itself above its grid, as words: the rows that show, and either what a write
+ * was refused for or how many problems the file has, which takes you to the first.
+ */
+function TableFacts({
   count,
-  attr,
-  children,
+  said,
+  problems,
+  onShow,
 }: {
-  icon: ReactNode;
-  label: string;
-  count: number;
-  attr: string;
-  children(close: () => void): ReactNode;
+  count: string | null;
+  said: string | null;
+  problems: number;
+  onShow(): void;
 }) {
-  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
-  const close = useCallback(() => setAt(null), []);
   return (
-    <>
-      <button
-        type="button"
-        className="dag-tablepage__pop"
-        {...{ [attr]: "" }}
-        aria-expanded={at !== null}
-        data-on={count ? "" : undefined}
-        onClick={(e) => {
-          if (at) return setAt(null);
-          const box = e.currentTarget.getBoundingClientRect();
-          setAt({ x: box.left, y: box.bottom });
-        }}
-      >
-        {icon}
-        <span>{count ? `${label} · ${count}` : label}</span>
-      </button>
-      {at ? (
-        <Pop at={at} onClose={close} label={label}>
-          {children(close)}
-        </Pop>
-      ) : null}
-    </>
+    <div className="dag-tablepage__facts dag-voice-fact">
+      {count === null ? null : <span data-dag-tablepage-count="">{count}</span>}
+      <span className="dag-tablepage__status" role="status" data-dag-tablepage-status="">
+        {said ??
+          (problems ? (
+            <button type="button" className="dag-tablepage__show" data-dag-tablepage-show="" onClick={onShow}>
+              {`${problems} ${problems === 1 ? "problem" : "problems"} in the file — show`}
+            </button>
+          ) : (
+            ""
+          ))}
+      </span>
+    </div>
+  );
+}
+
+/* -- sort and filter, which are Display ---------------------------------------------------------- */
+
+/** The tab's view options under the header's one name for them: its sort, then its filter. */
+function TableDisplay({ tab, write }: { tab: Tab; write: Edit }) {
+  return (
+    <DisplayPopover held={tab.sort.length + tab.filter.length} hook={{ card: "data-dag-tablepage-display" }}>
+      <section className="dag-tablepage__option" aria-label="Sort">
+        <h2 className="dag-voice-label">Sort</h2>
+        <SortRules tab={tab} write={write} />
+      </section>
+      <section className="dag-tablepage__option" aria-label="Filter">
+        <h2 className="dag-voice-label">Filter</h2>
+        {/* Keyed on the tab, whose drafts these are. */}
+        <FilterRules key={tab.id ?? tab.name} tab={tab} write={write} />
+      </section>
+    </DisplayPopover>
   );
 }
 
 /** The tab's sort: one line per key — a column and a direction — written as the tab's `sort=`. */
-function SortButton({ tab, write }: { tab: Tab; write: Edit }) {
+function SortRules({ tab, write }: { tab: Tab; write: Edit }) {
   const save = (keys: SortKey[]) => write((t, a) => setTab(t, a.tab, { sort: keys.length ? keys : null }));
   const cols = tab.columns.filter((c) => c.id);
+  const add = () => {
+    const used = new Set(tab.sort.map((k) => k.column));
+    const next = cols.find((c) => !used.has(c.id!)) ?? cols[0]!;
+    save([...tab.sort, { column: next.id!, desc: false }]);
+  };
   return (
-    <BarPop
-      icon={<ArrowDownWideNarrow {...ICON} aria-hidden="true" />}
-      label="Sort"
-      count={tab.sort.length}
-      attr="data-dag-tablepage-sort"
-    >
-      {() => (
-        <div className="dag-tablepage__rules" data-dag-tablepage-sorts="">
-          {tab.sort.length === 0 ? <p className="dag-tablepage__hint">Rows show in the order they are in the file.</p> : null}
-          {tab.sort.map((k, i) => (
-            <div key={i} className="dag-tablepage__rule" data-dag-tablepage-rule={i}>
-              <select
-                aria-label="Column"
-                value={k.column}
-                onChange={(e) => save(tab.sort.map((x, j) => (j === i ? { ...x, column: e.target.value } : x)))}
-              >
-                {cols.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Direction"
-                value={k.desc ? "desc" : "asc"}
-                onChange={(e) => save(tab.sort.map((x, j) => (j === i ? { ...x, desc: e.target.value === "desc" } : x)))}
-              >
-                <option value="asc">Ascending</option>
-                <option value="desc">Descending</option>
-              </select>
-              <button
-                type="button"
-                className="dag-icon"
-                aria-label="Remove this sort"
-                onClick={() => save(tab.sort.filter((_, j) => j !== i))}
-              >
-                <X {...ICON} aria-hidden="true" />
-              </button>
-            </div>
-          ))}
-          <div className="dag-tablepage__rule-actions">
-            <button
-              type="button"
-              className="dag-grid__menu-item"
-              data-dag-tablepage-sort-add=""
-              disabled={cols.length === 0}
-              onClick={() => {
-                const used = new Set(tab.sort.map((k) => k.column));
-                const next = cols.find((c) => !used.has(c.id!)) ?? cols[0]!;
-                save([...tab.sort, { column: next.id!, desc: false }]);
-              }}
-            >
-              <Plus {...ICON} aria-hidden="true" /> Add a sort
-            </button>
-            {tab.sort.length ? (
-              <button type="button" className="dag-grid__menu-item" data-dag-tablepage-sort-clear="" onClick={() => save([])}>
-                <Trash2 {...ICON} aria-hidden="true" /> Clear
-              </button>
-            ) : null}
-          </div>
-        </div>
-      )}
-    </BarPop>
+    <div className="dag-tablepage__rules" data-dag-tablepage-sorts="">
+      {tab.sort.length === 0 ? <p className="dag-tablepage__hint">Rows show in the order they are in the file.</p> : null}
+      {tab.sort.map((k, i) => (
+        <RuleLine
+          key={i}
+          at={i}
+          cols={cols}
+          column={k.column}
+          onColumn={(column) => save(tab.sort.map((x, j) => (j === i ? { ...x, column } : x)))}
+          remove="Remove this sort"
+          onRemove={() => save(tab.sort.filter((_, j) => j !== i))}
+        >
+          <select
+            aria-label="Direction"
+            value={k.desc ? "desc" : "asc"}
+            onChange={(e) => save(tab.sort.map((x, j) => (j === i ? { ...x, desc: e.target.value === "desc" } : x)))}
+          >
+            <option value="asc">Ascending</option>
+            <option value="desc">Descending</option>
+          </select>
+        </RuleLine>
+      ))}
+      <RuleActions
+        add="Add a sort"
+        hook="data-dag-tablepage-sort"
+        disabled={cols.length === 0}
+        onAdd={add}
+        onClear={tab.sort.length ? () => save([]) : undefined}
+      />
+    </div>
   );
 }
 
-/** The tab's filter: one line per rule, every rule kept — written as the tab's `filter=`. */
-function FilterButton({ tab, write }: { tab: Tab; write: Edit }) {
+/** One line of the sort or of the filter: its column, what is asked of it, and the button that takes the line out. */
+function RuleLine({
+  at,
+  cols,
+  column,
+  onColumn,
+  remove,
+  onRemove,
+  children,
+}: {
+  at: number;
+  cols: Tab["columns"];
+  column: string;
+  onColumn(column: string): void;
+  /** The remove button's name. */
+  remove: string;
+  onRemove(): void;
+  children: ReactNode;
+}) {
   return (
-    <BarPop
-      icon={<Filter {...ICON} aria-hidden="true" />}
-      label="Filter"
-      count={tab.filter.length}
-      attr="data-dag-tablepage-filter"
-    >
-      {() => <FilterRules tab={tab} write={write} />}
-    </BarPop>
+    <div className="dag-tablepage__rule" data-dag-tablepage-rule={at}>
+      <select aria-label="Column" value={column} onChange={(e) => onColumn(e.target.value)}>
+        {cols.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+      {children}
+      <button type="button" className="dag-icon" aria-label={remove} onClick={onRemove}>
+        <X {...ICON} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+/** Under the lines: another one, and — while there are any — all of them gone. */
+function RuleActions({
+  add,
+  hook,
+  disabled,
+  onAdd,
+  onClear,
+}: {
+  add: string;
+  /** The two buttons' attributes, before `-add` and `-clear`. */
+  hook: `data-${string}`;
+  disabled: boolean;
+  onAdd(): void;
+  onClear?(): void;
+}) {
+  return (
+    <div className="dag-tablepage__rule-actions">
+      <button type="button" className="dag-grid__menu-item" {...{ [`${hook}-add`]: "" }} disabled={disabled} onClick={onAdd}>
+        <Plus {...ICON} aria-hidden="true" /> {add}
+      </button>
+      {onClear ? (
+        <button type="button" className="dag-grid__menu-item" {...{ [`${hook}-clear`]: "" }} onClick={onClear}>
+          <Trash2 {...ICON} aria-hidden="true" /> Clear
+        </button>
+      ) : null}
+    </div>
   );
 }
 
 /**
- * The card's lines. A rule is a draft here until the file can read it back (#404): an operator with
+ * The filter's lines. A rule is a draft here until the file can read it back (#404): an operator with
  * no value is "is empty" to the file, so "is" on a fresh line would come back "is empty" and lose
  * its value field. Only the complete drafts are written — which is also why **Add a filter** writes
  * no byte and hides no row until the rule says something.
@@ -690,7 +740,7 @@ function FilterButton({ tab, write }: { tab: Tab; write: Edit }) {
 function FilterRules({ tab, write }: { tab: Tab; write: Edit }) {
   const cols = tab.columns.filter((c) => c.id);
   const [rules, setRules] = useState<FilterDraft[]>(() => tab.filter.map(draftOf));
-  /* The filter this card last wrote, so its own write does not replace its drafts and another
+  /* The filter these lines last wrote, so its own write does not replace its drafts and another
      writer's filter does. */
   const written = useRef<FilterRule[]>(tab.filter);
 
@@ -712,14 +762,15 @@ function FilterRules({ tab, write }: { tab: Tab; write: Edit }) {
     <div className="dag-tablepage__rules" data-dag-tablepage-filters="">
       {rules.length === 0 ? <p className="dag-tablepage__hint">Every row shows.</p> : null}
       {rules.map((r, i) => (
-        <div key={i} className="dag-tablepage__rule" data-dag-tablepage-rule={i}>
-          <select aria-label="Column" value={r.column} onChange={(e) => set(i, { column: e.target.value })}>
-            {cols.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+        <RuleLine
+          key={i}
+          at={i}
+          cols={cols}
+          column={r.column}
+          onColumn={(column) => set(i, { column })}
+          remove="Remove this filter"
+          onRemove={() => save(rules.filter((_, j) => j !== i))}
+        >
           <select
             aria-label="Test"
             data-dag-tablepage-test=""
@@ -737,32 +788,15 @@ function FilterRules({ tab, write }: { tab: Tab; write: Edit }) {
           {r.test === "empty" || r.test === "filled" ? null : (
             <RuleValue value={r.value} onCommit={(value) => set(i, { value })} />
           )}
-          <button
-            type="button"
-            className="dag-icon"
-            aria-label="Remove this filter"
-            onClick={() => save(rules.filter((_, j) => j !== i))}
-          >
-            <X {...ICON} aria-hidden="true" />
-          </button>
-        </div>
+        </RuleLine>
       ))}
-      <div className="dag-tablepage__rule-actions">
-        <button
-          type="button"
-          className="dag-grid__menu-item"
-          data-dag-tablepage-filter-add=""
-          disabled={cols.length === 0}
-          onClick={() => save([...rules, { column: cols[0]!.id!, test: "=", value: "" }])}
-        >
-          <Plus {...ICON} aria-hidden="true" /> Add a filter
-        </button>
-        {rules.length ? (
-          <button type="button" className="dag-grid__menu-item" data-dag-tablepage-filter-clear="" onClick={() => save([])}>
-            <Trash2 {...ICON} aria-hidden="true" /> Clear
-          </button>
-        ) : null}
-      </div>
+      <RuleActions
+        add="Add a filter"
+        hook="data-dag-tablepage-filter"
+        disabled={cols.length === 0}
+        onAdd={() => save([...rules, { column: cols[0]!.id!, test: "=", value: "" }])}
+        onClear={rules.length ? () => save([]) : undefined}
+      />
     </div>
   );
 }

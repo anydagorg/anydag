@@ -9,17 +9,19 @@ import {
   Trash2,
 } from "lucide-react";
 import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
   type ClipboardEvent,
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
+  type Ref,
   type RefObject,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
 } from "react";
 
 import { useIndex, titleOf } from "@/refs/useIndex";
@@ -105,7 +107,14 @@ interface Flagged {
 const MIN_W = 40;
 const MIN_H = 24;
 
+/** What the page's header asks of the grid it is over. */
+export interface GridHandle {
+  /** A row at the end, written and selected: the grid's own *New row*. */
+  addRow(): void;
+}
+
 export function Grid({
+  handle,
   tab,
   edit,
   mark = null,
@@ -113,6 +122,7 @@ export function Grid({
   onRefused,
   problems,
 }: {
+  handle?: Ref<GridHandle>;
   tab: Tab;
   edit: Edit;
   mark?: number | null;
@@ -248,6 +258,8 @@ export function Grid({
     });
     setPending(where?.after !== undefined ? where.after + 1 : where?.before !== undefined ? where.before : tab.rows.length);
   };
+
+  useImperativeHandle(handle, () => ({ addRow: () => addRowAt() }));
 
   const addColumnAt = (at_: { after?: number; before?: number } = {}) =>
     edit((t, at) => {
@@ -1021,7 +1033,7 @@ function LinkEditor({ draft, setDraft, inputRef, onKeys, onEnd }: EditorParts) {
 /* -- menus ---------------------------------------------------------------------------------------- */
 
 /** A small card at the pointer, shut by a press elsewhere or Escape — Export's two ways. */
-export function Pop({
+function Pop({
   at,
   onClose,
   children,

@@ -7,7 +7,7 @@
 .dag-tablepage__tabname { margin: 0 0 8px; font-size: var(--chrome-text-xl); font-weight: var(--dag-ui-weight-strong); }
 
 @media (max-width: 719px) {
-  .dag-tablepage__bar { padding: 4px 8px; flex-wrap: wrap; }
+  .dag-tablepage__facts { margin: 8px 8px 0; white-space: normal; }
   .dag-tablepage__scroll { padding: 8px 8px 48px; }
   .dag-tablepage--read { padding: 16px; }
 }
