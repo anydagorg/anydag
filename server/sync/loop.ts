@@ -137,11 +137,15 @@ export interface LoopOptions {
 type State = SyncStatus["state"];
 
 /**
- * The first run of a link that brought files from the remote: every head, not the log, with the
- * vault's duplicate-id fixes held out of the files while they land — and for `merge`, then a scan
- * and a push of what this vault had. Repeated until it once succeeds; a resync is idempotent.
+ * The first run of a link. For `upload`, a scan and a sync. For a link that brought files from the
+ * remote: every head, not the log, with the vault's duplicate-id fixes held out of the files while
+ * they land — and for `merge`, then a scan and a push of what this vault had. Repeated until it once
+ * succeeds; a resync is idempotent. It is the one run that says how far it has got (`progress`).
  */
-export type First = "resync" | "merge";
+export type First = "upload" | "resync" | "merge";
+
+/** How often, at most, a first run's count is said on the feed. Its last step is always said. */
+const COUNT_MS = 200;
 
 const REASONS = {
   auth: "The sync server no longer accepts this device: it was signed out or revoked. Pair it again to go on syncing.",
@@ -173,6 +177,8 @@ export class SyncLoop {
   private wantScan = false;
   private wantLoud = false;
   private first: First | null = null;
+  private progress: { done: number; total: number } | null = null;
+  private countedAt = 0;
 
   private quiet: unknown = null;
   private most: unknown = null;
@@ -203,7 +209,18 @@ export class SyncLoop {
       remote,
       device: { id: o.pairing.device.id, name: o.pairing.device.name },
       types: o.vault.types,
+      onProgress: (done, total) => this.counted(done, total),
     });
+  }
+
+  /** A first run's step: kept for the status, and said when the last one said is old enough. */
+  private counted(done: number, total: number): void {
+    if (this.first === null) return;
+    this.progress = total > 0 ? { done, total } : null;
+    const now = Date.now();
+    if (done < total && done > 0 && now - this.countedAt < COUNT_MS) return;
+    this.countedAt = now;
+    this.say();
   }
 
   /** Watch, poke, poll, and catch up — the catch-up is what the promise is. */
@@ -239,6 +256,7 @@ export class SyncLoop {
       pending: this.engine.pending(),
       conflicts: this.engine.conflicts(),
       last: this.state.get("last"),
+      ...(this.progress ? { progress: this.progress } : {}),
     };
   }
 
@@ -281,7 +299,11 @@ export class SyncLoop {
     if (this.stopped) return;
     if (loud || this.now !== "idle") this.set("syncing", this.now === "paused" || this.now === "error" ? this.reason : null);
     try {
-      if (this.first) {
+      if (this.first === "upload") {
+        await this.engine.scan();
+        await this.engine.syncOnce();
+        this.first = null;
+      } else if (this.first) {
         this.vault.holdFixes(true);
         try {
           await this.engine.resync();
@@ -296,8 +318,10 @@ export class SyncLoop {
         await this.engine.syncOnce();
       }
       this.failures = 0;
+      this.progress = null;
       this.set("idle", null);
     } catch (e) {
+      this.progress = null;
       if (this.stopped) return;
       this.failed(e);
     }
