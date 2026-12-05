@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { BOARDS, ROOT } from "./boards";
-import { expect, type Locator, type Page, test } from "./fixture";
+import { type APIRequestContext, expect, type Locator, type Page, test } from "./fixture";
 import { newFile, openSettings, openSidebar, type SettingsTab, settingsTab } from "./sidebar";
 
 /**
@@ -20,7 +20,7 @@ import { newFile, openSettings, openSidebar, type SettingsTab, settingsTab } fro
  *
  * - **A vault of its own** (`graph.spec.ts`'s reason): the suite's vault changes under a screenshot
  *   while other workers write to it, and the sidebar lists it. One per worker, named the same in
- *   every one, holding the fixed files below.
+ *   every one, holding the fixed files below. *This week* makes a second, with tasks in its bands.
  * - **The clock is pinned** to 11 March 2031, 10:00 UTC (the image's zone), so the calendar's month,
  *   *today*, and every due date on the Tasks page say the same thing every run. The trash is the one
  *   page left on the real clock: the server stamps a deletion with its own time, and a page a few
@@ -133,20 +133,33 @@ const FILES: Record<string, string> = {
   "Renew the domain.md": "---\nkind: task\nstate: todo\ndue: 2031-03-20\n---\n# Renew the domain\n",
 };
 
+/**
+ * *This week* (#726) in a vault of its own, so the other pictures keep theirs: a task in each of its
+ * four bands on the pinned Tuesday, and one waiting in Todo.
+ */
+const WEEK_FILES: Record<string, string> = {
+  "Order the printer.md": "---\nkind: task\nstate: todo\nweek: 2031-W10\n---\n",
+  "Interview customers.md": "---\nkind: task\nstate: in-progress\nweek: 2031-W11\nday: 2031-03-11\n---\n",
+  "Write the copy.md": "---\nkind: task\nstate: todo\npriority: high\ndue: 2031-03-12\nweek: 2031-W11\n---\n",
+  "Book the room.md": "---\nkind: task\nstate: done\nweek: 2031-W11\n---\n\n## Log\n- 2031-03-10 09:00  Todo to Done\n",
+  "Renew the domain.md": "---\nkind: task\nstate: todo\ndue: 2031-03-20\n---\n",
+};
+
 /* ── The vault ──────────────────────────────────────────────────────────────────────────────── */
 
 let ws = "";
 let parent = "";
+/** The vaults one test made besides the worker's own, closed after it. */
+let extra: { id: string; parent: string }[] = [];
 
-test.beforeAll(async ({ request }) => {
-  parent = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-e2e-surfaces-"));
-  const r = await request.post("/api/vaults/create", { data: { parent, name: "Surfaces" } });
+/** A vault named `name` holding `files`, written a week before the pinned *now*: the pages say how old each one is. */
+async function makeVault(request: APIRequestContext, name: string, files: Record<string, string>) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-e2e-surfaces-"));
+  const r = await request.post("/api/vaults/create", { data: { parent: dir, name } });
   expect(r.ok(), await r.text()).toBe(true);
   const v = ((await r.json()) as { vault: { id: string; path: string } }).vault;
-  ws = v.id;
-  /* Written a week before the pinned *now*: the Tasks page says how old each one is. */
   const written = new Date(NOW.getTime() - 7 * 24 * 3600_000);
-  for (const [file, text] of Object.entries(FILES)) {
+  for (const [file, text] of Object.entries(files)) {
     const at = path.join(v.path, file);
     fs.mkdirSync(path.dirname(at), { recursive: true });
     fs.writeFileSync(at, text);
@@ -154,13 +167,22 @@ test.beforeAll(async ({ request }) => {
   }
   /* Creating a vault makes it the server's default; the suite's own goes back at once. */
   await request.post("/api/vaults/open", { data: { path: BOARDS } });
+  return { id: v.id, parent: dir };
+}
+
+/** Closes a vault this spec made and removes its temp folder, named in full. */
+async function dropVault(request: APIRequestContext, v: { id: string; parent: string }) {
+  if (v.id) await request.post("/api/vaults/close", { data: { id: v.id, forget: true } }).catch(() => undefined);
+  if (v.parent.startsWith(os.tmpdir()) && v.parent.length > os.tmpdir().length + 1)
+    fs.rmSync(v.parent, { recursive: true, force: true });
+}
+
+test.beforeAll(async ({ request }) => {
+  ({ id: ws, parent } = await makeVault(request, "Surfaces", FILES));
 });
 
 test.afterAll(async ({ request }) => {
-  if (ws) await request.post("/api/vaults/close", { data: { id: ws, forget: true } }).catch(() => undefined);
-  /* Only the temp folder this worker made, named in full. */
-  if (parent.startsWith(os.tmpdir()) && parent.length > os.tmpdir().length + 1)
-    fs.rmSync(parent, { recursive: true, force: true });
+  await dropVault(request, { id: ws, parent });
 });
 
 let problems: string[] = [];
@@ -170,16 +192,21 @@ test.beforeEach(({ page }) => {
   page.on("pageerror", (e) => problems.push(String(e)));
 });
 
-test.afterEach(() => {
+test.afterEach(async ({ page, request }) => {
+  if (extra.length) {
+    /* Off the page first: closing the vault a tab is in sends it elsewhere. */
+    await page.goto("about:blank");
+    for (const v of extra.splice(0)) await dropVault(request, v);
+  }
   expect(problems, "page errors").toEqual([]);
 });
 
 /* ── Getting to a surface ───────────────────────────────────────────────────────────────────── */
 
 /** Opens `query` in the vault, in `theme`, with the clock pinned unless `clock` is false. */
-async function go(page: Page, theme: Theme, query: string, { clock = true } = {}): Promise<void> {
+async function go(page: Page, theme: Theme, query: string, { clock = true, vault = ws } = {}): Promise<void> {
   if (clock) await page.clock.setFixedTime(NOW);
-  await page.goto(`/?${query}${query ? "&" : ""}vault=${ws}&theme=${theme}`);
+  await page.goto(`/?${query}${query ? "&" : ""}vault=${vault}&theme=${theme}`);
   /* Longer than an assertion's default: the first visit to a page compiles its chunks on a cold dev
      server, which is every page in the visual review's fresh worktrees. */
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme, { timeout: 30_000 });
@@ -336,6 +363,24 @@ const PAGES: PageSurface[] = [
       await expect(page.locator('[data-dag-task-row="launch/Write the copy"]')).toBeVisible({ timeout: 15_000 });
       await expect(page.locator('[data-dag-task-row="Renew the domain"]')).toBeVisible();
       await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* Todo pulled open beside the four bands. */
+    name: "this-week",
+    open: async (page, theme) => {
+      const week = await makeVault(page.request, "Week", WEEK_FILES);
+      extra.push(week);
+      await go(page, theme, "tasks=week", { vault: week.id });
+      await expect(page.locator('[data-dag-week-band="done"] [data-dag-task-row="Book the room"]')).toBeVisible({
+        timeout: 15_000,
+      });
+      await openSidebar(page);
+      await page.locator("[data-dag-week-pull]").click();
+      await expect(page.locator('[data-dag-week-todo] [data-dag-task-row="Renew the domain"]')).toBeVisible();
+      /* The rows moved under the pointer as Todo opened: none of them is hovered in the picture. */
+      await page.mouse.move(0, 0);
       await blur(page);
     },
   },
