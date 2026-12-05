@@ -146,7 +146,9 @@ for (const theme of ["paper", "paper-dark", "neutral"]) {
       await token(page, "--dag-color-paper200"),
     );
     expect(await rowCurrent.locator(".dag-listrow__name").evaluate((el) => getComputedStyle(el).fontWeight)).toBe("600");
-    const loose = field.locator(".dag-listrow:not([data-current])").first();
+    /* The last row (*Search the vault*) is always there and never current, so the pointer is not
+       chasing a result list that is still settling. */
+    const loose = field.locator(".dag-find__last .dag-listrow");
     await loose.hover();
     await expect
       .poll(() => loose.evaluate((el) => getComputedStyle(el).backgroundColor))
