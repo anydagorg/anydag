@@ -328,6 +328,33 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
   own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
   (`data-needs`, `data-overdue`).
 
+### This week
+
+Where the Tasks module opens (#726, decisions T3.x, T5.0, T5.4 and T6.3 of the design refresh), in
+`ThisWeekView` (`src/ui/ThisWeek.tsx`). It is always a list: no board, no grouping to choose, and no
+strip of days.
+
+- **Four bands, in this order** (`BANDS`, `src/ui/weekModel.ts`): *Carried over*, only when there is
+  any; *Today*; *Left this week*; *Done this week*. Each is a heading with how many it holds
+  (`data-dag-week-band`), and none folds.
+- **The header says *5 of 9 done* beside a bar** (`data-dag-week-count`), after the days of the week.
+  The bar is a `progressbar` told by its length, filled in `slate`; the words carry the count, and
+  under 720px they are *5 of 9* alone.
+- **A carried row asks, where its project and priority are**: *Keep*, *Backlog*, *Cancel*
+  (`data-dag-week-answer`), always shown, never only under the pointer, and on a narrow list on a line
+  of their own. How long it has been carried is said after its title.
+- **A finished row says the day it was finished** in its date slot: the weekday, or the date for a
+  day before this week.
+- ***Pull from Todo* is the last row of *Left this week*** (`data-dag-week-pull`), a list row saying
+  how many wait. It opens Todo beside the week (`data-dag-week-todo`), under 720px of page in the
+  week's place; Escape or its close button shuts it, and the focus goes back to the row.
+- **Planning is in place, with no mode**: no sheet and no step. A row's menu picks it for today and
+  puts it back, and brings a row of Todo into the week.
+- **A week with nothing in it says so** in the one state form (*States*), with *Pull from Todo* as
+  its action.
+- `npm run check:design` holds three parts of this: the four bands and their order, the three answers
+  and theirs, and a count whose bar is a `progressbar` that says its value.
+
 ## Controls
 
 All of these are in `src/ui/controls.tsx`. They are the browser's own elements underneath (a
