@@ -1,0 +1,18 @@
+{
+  "about": "A `parent:` or `blocked-by:` that names no number is no relation, and its line is left as it is (#718).",
+  "bom": false,
+  "frontmatter": "title: Odd lines\nkind: task\nnumber: 40\nparent: soon\nblocked-by: 0",
+  "body": "",
+  "title": "Odd lines",
+  "id": null,
+  "kind": "task",
+  "task": {
+    "state": "inbox",
+    "number": 40
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

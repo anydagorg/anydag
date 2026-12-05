@@ -305,7 +305,9 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
 
 - **The mark, the number, the title**: the state mark (`TaskGlyph`, the control that finishes the
   task), its number in mono and `slate` at a width of its own (`dag-tasks__num`), then the title, and
-  after it what the task holds (`dag-tasks__sub`: its check items, and a parent's sub-task count).
+  after it what the other tasks say of it — a parent's count of its sub-tasks (*1 of 2*,
+  `dag-tasks__subtasks`) and *Blocked by #29* (`dag-tasks__blocked`), from #718 — then its check
+  items (`dag-tasks__sub`).
 - **Three slots at the right that keep their place, filled or empty**: project, priority, date
   (`dag-tasks__slot--project`, `dag-tasks__slot--priority`, `dag-tasks__slot--date`, each a fixed
   width, `data-dag-task-slot`). Every date starts at the same x down a list, and an empty slot keeps
@@ -385,13 +387,40 @@ These keep a plain `<button>`, and the code says why at each one:
 - a row of a list or the sidebar (full width, an ellipsis, the column's hover);
 - a menu item (`dag-more__item`, moved by the arrow keys, with its chord at the end);
 - the vault switcher (a picker's trigger);
-- the wordmark, and the folders and title in the top bar (words that go somewhere);
+- the wordmark, and the folders and title in the page header (words that go somewhere), and the
+  window row's folded tabs on a phone (a picker's trigger);
 - the empty board's and the Home card's tiles, which have a key or a kind under each name;
 - the selection bar's *Move*, *To vault* and *Trash*, which carry their word (#215);
 - the dock's *Locked* chip.
 
 The buttons inside the diagram belong to the diagram. Local families such as `dag-prompt__btn` and
 `dag-run__button` fold into `Button` one screen at a time.
+
+## The two rows above every page
+
+Every page has exactly two rows above it, **40px each** (`ui.row.bar`, `--dag-ui-row-bar`), at any
+number of tabs (#667, decisions 3.2 and 5.0). The height is not scaled with the Text size: the macOS
+window's traffic lights are centred on it.
+
+- **The window row** (`dag-windowrow`, `src/ui/tabs/WindowRow.tsx`) holds only the window's things,
+  in this order: Back and Forward, the tabs (`dag-doctabs`, drawn from one tab), then at its end the
+  two side-panel buttons, *Details* (`data-dag-details-toggle`) and *Assistant*
+  (`data-dag-assistant-toggle`), which never move. Each is a quiet `sm` `Button` with its words;
+  pressed is a fill and `ink` (`aria-pressed`), never a hue. On macOS it is the title bar: the window
+  drags by it and every control in it is cut out of the drag region.
+- **The page header** (`dag-toolbar`, `data-dag-pageheader`, `src/ui/Toolbar.tsx`) holds only the
+  page's things, always in one order: where you are (the folders and the title), the page's views,
+  then the page's own controls, Display, the main action (the one filled button) and More.
+- **A header never wraps.** It gives things up in a fixed order: the main action shortens to its
+  verb, the page's other view controls move into Display, a file's folders drop from its path, and
+  only then does the title run out in an ellipsis. The order is `foldHeader` in
+  `src/ui/headerFold.ts`, pure arithmetic tested on its own; the header measures each part once and
+  says how far it folded as `data-dag-fold` (0 to 3). **A new header part says which step gives it
+  up**, or it is one of the controls that never fold above 720px.
+- **Under 720px** both rows are 52px and their controls 44px. The tabs fold into the title of the
+  tab in front and a count (`data-dag-doctabs-fold`, a menu of the tabs), the panel buttons keep
+  their marks and drop their words, the page's views take a row of their own, and the rest of the
+  header folds into More.
 
 ## States
 

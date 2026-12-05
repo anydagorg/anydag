@@ -978,6 +978,18 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 /* The check items' bar, which the task's panel draws (`TaskPanel`). */
 .dag-tasks__bar-track { display: inline-block; width: 36px; height: 4px; overflow: hidden; background: var(--dag-color-paper200); border-radius: var(--dag-ui-radius-pill); }
 .dag-tasks__bar-fill { display: block; height: 100%; background: var(--dag-color-success); border-radius: var(--dag-ui-radius-pill); }
+/* What the other tasks say of a row (#718): a parent's count of its sub-tasks, and *Blocked by #29*
+   — words right after the title, in the fact voice, kept on one line. No hue: the words say it (#757). */
+.dag-tasks__subtasks,
+.dag-tasks__blocked {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dag-tasks__subtasks > svg { flex: none; }
 /* The row's `⋯` has its own place after the date, shown under the pointer or the keyboard. */
 .dag-tasks__more { display: flex; flex: none; align-items: center; justify-content: flex-end; width: 28px; }
 .dag-tasks__more > * { visibility: hidden; }
@@ -985,8 +997,8 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__row:focus-within .dag-tasks__more > * { visibility: visible; }
 /* Under 720px of page a row keeps its mark, number, title and date (T5.1): the project and priority
    slots go, and with them the check items and the page mark, so the title has the room; the tags
-   stay, folded to their *+n* as they were. The date slot then
-   takes the width its words need. */
+   stay, folded to their *+n*, and so do a parent's count and *Blocked by*, as the drawing keeps
+   them. The date slot then takes the width its words need. */
 @container dag-tasks (max-width: 719px) {
   .dag-tasks__slot--project,
   .dag-tasks__slot--priority,

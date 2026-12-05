@@ -32,6 +32,8 @@ export const Task = named(
     due: about("`YYYY-MM-DD`.", z.string().optional()),
     start: about("`YYYY-MM-DD`.", z.string().optional()),
     priority: z.enum(PRIORITIES).optional(),
+    parent: about("The number of the task it is a sub-task of (`parent:`).", z.int().optional()),
+    blockedBy: about("The number of the task it waits on (`blocked-by:`).", z.int().optional()),
     items: about("Its check items: how many are ticked, of how many.", z.object({ done: z.int(), total: z.int() }).optional()),
     body: about("Present when the note has a body under its frontmatter.", z.literal(true).optional()),
     changed: about("The file's modified time, in ms.", z.number().optional()),

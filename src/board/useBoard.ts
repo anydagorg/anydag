@@ -614,6 +614,8 @@ const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
   a?.priority === b?.priority &&
   a?.due === b?.due &&
   a?.start === b?.start &&
+  a?.parent === b?.parent &&
+  a?.blockedBy === b?.blockedBy &&
   a?.body === b?.body &&
   a?.items?.done === b?.items?.done &&
   a?.items?.total === b?.items?.total &&
@@ -1112,6 +1114,25 @@ export const setTask = async (name: string, change: TaskChange): Promise<Task | 
  * changes. Resolves to whether it landed.
  */
 export const logTask = async (name: string, text: string): Promise<boolean> => (await boardCall("task/log", { name, text })).ok;
+
+/**
+ * Make a task a sub-task of the task numbered `parent`, or of none (`null`), through
+ * `POST /__board/task/parent`; or say which task it waits on through `/__board/task/blocked-by`
+ * (#718). Each writes that one line. Resolves to the task as it is now, or to the server's sentence
+ * when the write was refused — a loop names its chain, which is what the picker shows.
+ */
+export const setTaskRelation = async (
+  name: string,
+  relation: "parent" | "blockedBy",
+  other: number | null,
+): Promise<{ task: Task } | { error: string }> => {
+  const done =
+    relation === "parent"
+      ? await boardCall<{ task?: Task }>("task/parent", { name, parent: other })
+      : await boardCall<{ task?: Task }>("task/blocked-by", { name, by: other });
+  if (!done.ok) return { error: done.error };
+  return done.data.task ? { task: done.data.task } : { error: "The task could not be changed. Try again." };
+};
 
 /**
  * The vault's next task number, for a page that makes a task in the text it holds (the task's own

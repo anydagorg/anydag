@@ -1,6 +1,7 @@
-import { Calendar, CalendarPlus, CircleSlash, X } from "lucide-react";
+import { Ban, Calendar, CalendarPlus, CircleSlash, CornerDownRight, X } from "lucide-react";
 
 import type { Project } from "@/note/project";
+import type { Relation } from "@/note/relations";
 import { STATE_LABEL, STATES, today, type Priority, type TaskState } from "@/note/task";
 
 import { ProjectGlyph } from "./ProjectBar";
@@ -65,6 +66,28 @@ export const projectRows = (
       onPick: () => pick(p.name),
     }),
   ),
+];
+
+/**
+ * The two rows under a task's states in its menu (#718): *Make a sub-task of…* and *Blocked by…*,
+ * each opening the picker (`TaskPicker`), where the line is set, changed or taken out.
+ */
+export const relationRows = (pick: (relation: Relation) => void): MenuRow[] => [
+  { kind: "rule", key: "relations" },
+  {
+    key: "parent",
+    label: "Make a sub-task of…",
+    icon: <CornerDownRight size={14} strokeWidth={2} aria-hidden="true" />,
+    data: { "data-dag-task-menu-relation": "parent" },
+    onPick: () => pick("parent"),
+  },
+  {
+    key: "blocked-by",
+    label: "Blocked by…",
+    icon: <Ban size={14} strokeWidth={2} aria-hidden="true" />,
+    data: { "data-dag-task-menu-relation": "blocked-by" },
+    onPick: () => pick("blockedBy"),
+  },
 ];
 
 /** `YYYY-MM-DD`, `days` after today here. */
