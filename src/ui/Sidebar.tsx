@@ -515,7 +515,7 @@ export function Sidebar({
   ids?: Readonly<Record<string, string>>;
   /** Which notes are tasks, and their status — `/__board/list`'s `tasks`. */
   tasks?: Readonly<Record<string, Task>>;
-  /** Which notes are projects, and their status and colour — `/__board/list`'s `projects`. */
+  /** Which notes are projects, and their state — `/__board/list`'s `projects`. */
   projects?: Readonly<Record<string, Project>>;
   /** Which notes are events, and when — `/__board/list`'s `events`. */
   events?: Readonly<Record<string, NoteEvent>>;

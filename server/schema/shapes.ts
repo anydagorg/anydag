@@ -15,7 +15,7 @@ import { about, named } from "./fields";
 
 export const TextKind = named("TextKind", "A document with text: a board, a note, a quiz or a table.", z.enum(TEXT_KINDS));
 export const AnyKind = named("Kind", "Any document: a text, or an attachment (`file`).", z.enum(KINDS));
-export const Hue = named("Hue", "One of the ten hues a tag or a project is drawn in.", z.enum(HUE_ORDER));
+export const Hue = named("Hue", "One of the ten hues a tag is drawn in.", z.enum(HUE_ORDER));
 
 /** The sha1 a text was read at: what a write sends back as its `base`. */
 export const Sha1 = about("The sha1 of the text, which a write sends back as `base`.", z.string());

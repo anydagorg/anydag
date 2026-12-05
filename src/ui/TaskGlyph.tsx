@@ -24,9 +24,8 @@ import {
  * Cancelled. The fill grows with the work, so the marks also read in order. One component draws
  * them everywhere, and `test/task-marks.test.ts` holds each one to its shape.
  *
- * No colour here, and no length: the mark is `currentColor`, and `.dag-task-glyph[data-status]` in
- * `chrome/12-tasks.css` gives each state the theme's own — slate while waiting, the warning text under
- * way, the success text done — which sorts them and never tells them apart. It imports nothing but
+ * No colour here, and no length: the mark is `currentColor`, and `.dag-task-glyph` in
+ * `chrome/12-tasks.css` draws all seven in the theme's `slate` (#734, decision T7.1). It imports nothing but
  * `src/note/task.ts`, because a card on a board is drawn by `src/refs/` in the read-only view too,
  * and that page must not reach the editor.
  */
@@ -152,9 +151,9 @@ const FILLED: Readonly<Record<Priority, number>> = { urgent: 4, high: 3, medium:
 /**
  * A task's priority (#311): four bars rising left to right, as many filled as it matters — four for
  * urgent, one for low — and none filled for a task with no priority, so the column keeps its place
- * and a row without one reads as *not set* rather than as a gap. The filled bars take the level's
- * colour from `chrome.css` (`[data-priority]`: the danger hue, the warning text, the accent, slate);
- * the others are the outline. Drawn on the row, the task's page, the New task row and a card.
+ * and a row without one reads as *not set* rather than as a gap. How many are filled says the level,
+ * so no level has a colour (#734): `chrome.css` fills them slate and the others in the outline.
+ * Drawn on the row, the task's page, the New task row and a card.
  */
 export function PriorityMark({ priority, size = 16 }: { priority?: Priority; size?: number }) {
   const on = priority ? FILLED[priority] : 0;
@@ -223,9 +222,9 @@ export function dueText(due: string, now: string = today()): string {
 }
 
 /**
- * The due date: bold in the danger text when it has passed and the task is not done, bold ink when
- * it is today and not done, and plain otherwise — a done task's date says when and nothing more.
- * Nothing when there is none.
+ * The due date: heavy in the danger text when it has passed and the task is not done, and a plain
+ * slate fact otherwise — *Today* is told by its word, and a done task's date says when and nothing
+ * more. Nothing when there is none.
  *
  * `said` makes a date that has passed **say so in words** (*Overdue, Tue 1 Dec*), so it is not told
  * by its hue alone (#664): a list row, where the date stands by itself at the row's end. A line that
