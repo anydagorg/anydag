@@ -724,7 +724,9 @@ each a column of their own, added side by side: with all of them open a 1440px w
   window's right edge (from the foot when it is the phone's sheet) on `--dag-ui-motion-base`, and
   only its `transform` and opacity move. The page under it is redrawn once at its new width, never
   frame by frame; `e2e/side-panel.spec.ts` counts the canvas's published width. Switching tenants
-  moves nothing: the frame stays where it is.
+  moves nothing: the frame stays where it is. **A page arriving is not a press**: a tab brought
+  forward with its Details open un-hides the frame without the entrance; `Shell` sets
+  `data-dag-arriving` only when the tenant is opened on the page already in front.
 - **A task's room** for its properties beside the text is measured on `.dag-docs__under` (the page and
   the panel together), never on the page alone, which narrows when the panel opens and would fold the
   panel it had just made room for.

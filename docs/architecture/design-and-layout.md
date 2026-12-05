@@ -56,7 +56,8 @@ a token draws the same. **Motion moved first** (#206): every transition and entr
 (the theme writes them on `<html>`'s own style) and stops the three spinners. After #682 the
 arrivals are one rule too: the side panel, a drawer, a sheet, the dock's tray and a toast arrive at
 `base`; a menu, a tooltip and a fill under the pointer at `fast`; a tab, page or view change,
-selecting, typing and a sorted list stay instant. The panel takes its width in the layout at once
+selecting, typing and a sorted list stay instant. The fill's transition lives on `:hover`, so a
+state change is instant even while the pointer is on it. The panel takes its width in the layout at once
 and moves with `transform`, so the page under it is redrawn once, never per frame. The periods that
 are not arrivals — the three spinners, the *Saved* tick's fade, the lock pill's shake (#216) and a
 new task row's highlight — are chrome-local `--motion-*` names, so every transition and animation

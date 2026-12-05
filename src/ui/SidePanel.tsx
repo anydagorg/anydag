@@ -32,7 +32,16 @@ const BIG_STEP = 64;
  * The frame is always mounted and hidden while nothing holds it, so the Details half a page draws
  * into is the same element from the first render: a page that opens Details paints into it at once.
  */
-export function SidePanel({ tenant, assistant }: { tenant: Tenant | null; assistant: ReactNode }) {
+export function SidePanel({
+  tenant,
+  arriving,
+  assistant,
+}: {
+  tenant: Tenant | null;
+  /** The tenant opened on the page already in front, so this is an arrival, not a tab change. */
+  arriving: boolean;
+  assistant: ReactNode;
+}) {
   const frame = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(() => storedWidth(window.innerWidth));
   /* The last width settled, so a held arrow key takes every repeat rather than re-reading a render. */
@@ -104,6 +113,7 @@ export function SidePanel({ tenant, assistant }: { tenant: Tenant | null; assist
       ref={frame}
       className="dag-sidepanel"
       data-dag-sidepanel={tenant ?? undefined}
+      data-dag-arriving={arriving ? "" : undefined}
       hidden={tenant === null}
       style={{ "--sidepanel-w": `${width}px` } as CSSProperties}
     >

@@ -688,15 +688,21 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
 - **Two durations and one easing.** `--dag-ui-motion-fast` (120ms) is a fill under the pointer, a
   fade, a menu or a tooltip appearing. `--dag-ui-motion-base` (160ms) is something arriving from
   outside the page: the side panel (`dag-sidepanel`), a drawer, a sheet, the dock's tray
-  (`dag-library`) and a toast (`dag-toast`). It leaves by the edge it came from in the same time.
-  `--dag-ui-motion-ease` (`cubic-bezier(0.2, 0, 0, 1)`) is the one easing.
+  (`dag-library`) and a toast (`dag-toast`). `--dag-ui-motion-ease` (`cubic-bezier(0.2, 0, 0, 1)`)
+  is the one easing. **An arrival leaves at once**: the frame hides and the tray and toast unmount
+  with their state in the same frame, so this refresh has no exit motion; animated exits are a
+  follow-up, not a third duration.
 - **What the person did to their own content is instant.** Changing tab, page or view, selecting,
   typing, and a list after a sort have no transition. The motion says something arrived; nothing
-  stands between a press and its result.
+  stands between a press and its result. A fill under the pointer fades at the fast duration, but
+  the transition belongs to the hover state and never to the element, so becoming the front tab,
+  the current page or a selected row is instant both ways.
 - **The page under a panel is redrawn once at its new width, never animated.** The panel takes its
   width in the layout at once and only its `transform` and opacity move, so a board is laid out once
   when the side panel opens and not on every frame (`e2e/side-panel.spec.ts` counts the canvas's
-  published width).
+  published width). **A page arriving is not a press**: a tab brought forward with its Details open
+  un-hides the panel without the entrance, which is only for the tenant being opened on the page
+  already in front.
 - **A loading line waits one beat.** `LOADING_BEAT_MS` (400ms, `src/ui/tooltipPlace.ts`) is the only
   delay: the frame draws at once, and only a wait that outlasts the beat says a line. It is the
   tooltip's delay too, so a fast local read shows nothing at all.

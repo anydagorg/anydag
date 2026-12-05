@@ -27,7 +27,8 @@ button { font: inherit; }
   height: 100%;
   /* An arrival slides a few pixels past the window's edge for a moment; the shell is the window, so
      that is clipped rather than becoming a horizontal scrollbar under the page (#682). `clip` keeps
-     the vertical axis visible and makes no scroll container. */
+     the vertical axis visible and makes no scroll container. A fixed menu inside the panel is
+     clipped for those few pixels too, which is the movement — not a reason to remove this. */
   overflow-x: clip;
 }
 /* The page's column: the window row over the page in front and the side panel. A note behind

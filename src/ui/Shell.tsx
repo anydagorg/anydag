@@ -73,7 +73,7 @@ import { closeAssistant, setPanelDocument, usePanel } from "@/assistant/panelSta
 import { AssistantPanel } from "./chunks";
 import { detailsOwner, useDetails } from "./details";
 import { SidePanel } from "./SidePanel";
-import { tenantOf, yieldOf, type Wants } from "./sidePanelRule";
+import { isArrival, tenantOf, yieldOf, type Wants } from "./sidePanelRule";
 import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
@@ -399,8 +399,10 @@ export function Shell({
     assistant: panel.open && assistantOn && !assistantOpen,
     page: detailsOwner(),
   };
-  const tenant = tenantOf(wants);
   const seen = useRef<Wants>(wants);
+  const tenant = tenantOf(wants);
+  /* Only a press on the page already in front is an arrival; a tab brought forward is not (#682). */
+  const arriving = isArrival(seen.current, wants);
   useLayoutEffect(() => {
     const was = seen.current;
     seen.current = wants;
@@ -1175,6 +1177,7 @@ export function Shell({
               <div className="dag-docs__pages">{children}</div>
               <SidePanel
                 tenant={tenant}
+                arriving={arriving}
                 assistant={<AssistantPanel onOpen={open} onPage={openAssistant} beside={panelDocument} />}
               />
             </div>

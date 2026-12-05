@@ -52,15 +52,17 @@
 
 /*
  * The side panel is always mounted (a page's Details needs somewhere to draw from the first frame),
- * so its entrance is the moment `hidden` goes. Switching tenants leaves the frame where it is: it
- * is one panel, and only what it holds changed. On a phone the panel is the window's sheet and
- * arrives from the foot instead.
+ * so its entrance keys on `data-dag-arriving`, which `Shell` sets only when the tenant is opened on
+ * the page already in front. A tab brought forward with its Details open un-hides the frame, but
+ * that is a page arriving, not a press, and it does not slide. Switching tenants leaves the frame
+ * where it is: it is one panel, and only what it holds changed. On a phone the panel is the window's
+ * sheet and arrives from the foot instead.
  */
-.dag-sidepanel:not([hidden]) {
+.dag-sidepanel[data-dag-arriving] {
   animation: dag-arrive-right var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
 @media (max-width: 719px) {
-  .dag-sidepanel:not([hidden]) { animation-name: dag-arrive-foot; }
+  .dag-sidepanel[data-dag-arriving] { animation-name: dag-arrive-foot; }
 }
 
 /* The dock's tray rises from the dock, at the foot of the drawing. It has no opacity in its
@@ -70,35 +72,46 @@
   animation: dag-arrive-up var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
 
-/* A menu and a tooltip are a fade, not a journey: both open where they belong. */
-[role="menu"],
+/* A menu and a tooltip are a fade, not a journey: both open where they belong. BlockNote's own
+   menus are Mantine's and already fade through their inline styles, so the rule stays the chrome's. */
+[role="menu"]:not(.mantine-Menu-dropdown),
 .dag-tip__bubble {
   animation: dag-fade-in var(--dag-ui-motion-fast) var(--dag-ui-motion-ease);
 }
 
 /*
- * A fill under the pointer fades at the fast duration, on the chrome's own controls. The fill is the
- * background, and only the background: a row's own words do not catch up a fifth of a second later,
- * and a test that reads a colour when a menu opens reads what the row says. `:where()` keeps this
- * at no specificity, so a control that animates a transform of its own (a switch, a chevron, a
- * twisty) still draws its rule.
+ * A fill under the pointer fades at the fast duration, and only under the pointer. The transition
+ * belongs to `:hover`, never to the element: a tab, a page or a selection change is a state change,
+ * and a transition on the element would fade the old state out and the new one in over 120ms. The
+ * stateful controls also exclude the current, pressed or selected state, so becoming one is instant
+ * even while the pointer is on it. The fill is the background only; the words do not catch up.
+ * `:where()` keeps this at no specificity, so a control that animates a transform of its own (a
+ * switch, a chevron, a twisty) still draws its rule.
  */
 :where(
   .dag-button,
   .dag-icon,
   .dag-more__item,
   .dag-grid__menu-item,
-  .dag-sidebar__row,
   .dag-sidebar__tool,
   .dag-sidebar__logo,
   .dag-sidebar-toggle,
   .dag-sidebar__account,
   .dag-windowrow__fold,
-  .dag-doctabs__tab,
   .dag-doctabs__close,
-  .dag-pagefoot__word,
   .dag-component
-) {
+):hover:not([aria-pressed="true"]):not([aria-expanded="true"]):not([aria-checked="true"]):not(.dag-icon--on) {
+  transition: background-color var(--dag-ui-motion-fast) var(--dag-ui-motion-ease);
+}
+
+/* The tab and the file row are the states the issue names: hover moves the fill, and being the
+   front, current or selected one never does. */
+.dag-doctabs__tab:hover:not([aria-selected="true"]) {
+  transition: background-color var(--dag-ui-motion-fast) var(--dag-ui-motion-ease);
+}
+.dag-sidebar__row:hover:not(.dag-sidebar__row--on):not([aria-current="page"]):not(
+    .dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row
+  ) {
   transition: background-color var(--dag-ui-motion-fast) var(--dag-ui-motion-ease);
 }
 
