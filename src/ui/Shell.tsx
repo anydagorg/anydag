@@ -71,11 +71,13 @@ import { closeTemplates, createFromTemplate, useTemplatePicker } from "./templat
 import { IconButton } from "@/ui/controls";
 import { closeAssistant, setPanelDocument, usePanel } from "@/assistant/panelState";
 import { AssistantPanel } from "./chunks";
+import { chordName } from "./appKeys";
 import { detailsOwner, useDetails, type DetailsPanel } from "./details";
+import { giveWay, type Asked, type Room } from "./giveWay";
 import { SidePanel } from "./SidePanel";
 import { tenantOf, yieldOf, type Tenant, type Wants } from "./sidePanelRule";
 import { storedWidth } from "./sidePanelWidth";
-import { giveWay, type Asked, type Room } from "./giveWay";
+import { useAppKeys } from "./useAppKeys";
 import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
@@ -640,6 +642,10 @@ export function Shell({
     return () => removeEventListener("keydown", onKey);
   }, [toggle]);
 
+  /* The keys every page shares (#681): find and run, Details, the Assistant, the regions, and Escape
+     on a drawer. */
+  useAppKeys({ assistant: assistantOn, assistantPage: assistantOpen });
+
   /* The lock: its key and the root's attribute, here because this is on every page but a
      snapshot, which is read-only anyway. */
   useLockKey();
@@ -1127,7 +1133,7 @@ export function Shell({
             className="dag-sidebar-toggle"
             data-dag-sidebar-toggle={mode ?? "away"}
             aria-label={shut ? "Hide the sidebar" : "Show the sidebar"}
-            title={shut ? "Hide the sidebar (Ctrl+\\)" : "Show the sidebar (Ctrl+\\)"}
+            title={`${shut ? "Hide the sidebar" : "Show the sidebar"} (${chordName("sidebar")})`}
             onClick={toggle}
             /* A press does not take the focus, so it stays on the board: a focused button eats the
              canvas's keys — `typing()` counts one — and the `space` that opens a chord would press

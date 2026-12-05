@@ -384,6 +384,36 @@ const calendarProblems = [];
       calendarProblems.push(`the Hours grid scrolls (${selector.trim()}); it is fitted to the window`);
 }
 
+/* ---- The month (#744) ---- */
+
+/*
+ * DESIGN.md's *The month*: three lines to a day, no task on the day it is picked for, the week's cell
+ * and the phone's month drawn, today a filled disc on its number, and a phone's event a dot, a mark a
+ * square. Read off the sources that write them.
+ */
+const monthProblems = [];
+{
+  const read = (...p) => fs.readFileSync(at(...p), "utf8");
+  const month = read("src", "calendar", "month.ts");
+  if (!/export const MONTH_LINES = 3;/.test(month)) monthProblems.push("a month's day is not three lines");
+  if (!/item\.as !== "day"/.test(month)) monthProblems.push("a month draws a task on the day it is picked for");
+  const drawing = read("src", "ui", "CalendarMonth.tsx");
+  for (const part of ["dag-cal-weekof", "dag-cal-dots__week", "data-dag-cal-more", "dag-cal-day__num"])
+    if (!drawing.includes(part)) monthProblems.push(`the month does not draw ${part}`);
+  if (!read("src", "ui", "Calendar.tsx").includes("<DotMonth")) monthProblems.push("the Calendar has no month for a phone");
+  const css = read("src", "styles", "chrome", "14-calendar.css");
+  for (const [what, rule] of [
+    [
+      "today's number is not a disc filled with the ink",
+      /\.dag-cal-day\[data-today\] \.dag-cal-day__num \{[^}]*background: var\(--dag-color-ink\)/,
+    ],
+    ["a phone's event is not a dot", /i\[data-sign="event"\] \{[^}]*border-radius: 50%/],
+    ["a mark in a month is not outlined", /\.dag-cal-week > \.dag-calendar__item\[data-mark\] \{ border: 1px solid/],
+  ])
+    if (!rule.test(css)) monthProblems.push(what);
+  if (/i\[data-sign="mark"\] \{[^}]*border-radius/.test(css)) monthProblems.push("a phone's mark is not a square");
+}
+
 /* ---- What gives way when the window narrows (#671, decision 3.4) ---- */
 
 /*
@@ -477,6 +507,57 @@ const searchProblems = [];
   if (!/`Search: \$\{query\}`/.test(tabSrc)) searchProblems.push("the tab does not say the query");
 }
 
+/* ---- The keys every page shares (#681) ---- */
+
+/*
+ * DESIGN.md's *The keys every page shares*: its table names each chord `APP_CHORDS` holds
+ * (`src/ui/appKeys.ts`), written as the table writes them, and its two orders — the regions `F6`
+ * walks and the layers Escape closes — are `REGIONS` and `ESCAPE_ORDER`, in the same order.
+ */
+const keyProblems = [];
+{
+  const read = (...p) => (fs.existsSync(at(...p)) ? fs.readFileSync(at(...p), "utf8") : "");
+  const flat = (text) => text.replace(/\s+/g, " ");
+  const section = flat(design.split("## The keys every page shares")[1]?.split("\n## ")[0] ?? "");
+  if (!section) keyProblems.push("DESIGN.md has no section *The keys every page shares*");
+  const keys = read("src", "ui", "appKeys.ts");
+  const chords = [...keys.matchAll(/(\w+): \{\s*mod: (true|false),\s*shift: (true|false),[^]*?cap: ("(?:[^"\\]|\\.)*")/g)].map(
+    (m) => ({
+      name: m[1],
+      written: `${m[2] === "true" ? "Ctrl/⌘+" : ""}${m[3] === "true" ? "Shift+" : ""}${JSON.parse(m[4])}`,
+    }),
+  );
+  if (chords.length < 7)
+    keyProblems.push(`src/ui/appKeys.ts: APP_CHORDS has ${chords.length} chord(s), not the seven the table lists`);
+  for (const { name, written } of chords)
+    if (!section.includes(`\`${written}\``)) keyProblems.push(`the table does not name ${name}'s chord, ${written}`);
+  const order = (file, name) => {
+    const m = read(...file).match(new RegExp(`export const ${name} = \\[([^\\]]*)\\]`));
+    return m ? [...m[1].matchAll(/"([a-z]+)"/g)].map((x) => x[1]) : [];
+  };
+  const regions = order(["src", "ui", "regions.ts"], "REGIONS");
+  const REGION_WORDS = { sidebar: "sidebar", window: "window row", header: "page header", page: "page", panel: "side panel" };
+  const saidRegions = regions.map((r) => REGION_WORDS[r] ?? r).join(", ");
+  if (regions.join() !== "sidebar,window,header,page,panel" || !section.includes(`reading order**: ${saidRegions} (`))
+    keyProblems.push(`F6's regions are not walked in the order DESIGN.md says: ${regions.join(", ")}`);
+  const layers = order(["src", "ui", "escape.ts"], "ESCAPE_ORDER");
+  const LAYER_WORDS = {
+    menu: "a menu, popover or tooltip",
+    dialog: "find and run or a dialog",
+    tray: "the dock's tray",
+    drawer: "the side panel when it is a drawer",
+    selection: "then what is selected",
+  };
+  if (
+    layers.join() !== "menu,dialog,tray,drawer,selection" ||
+    !section.includes(`: ${layers.map((l) => LAYER_WORDS[l]).join("; ")}.`)
+  )
+    keyProblems.push(`Escape does not close things in the order DESIGN.md says: ${layers.join(", ")}`);
+  if (!section.includes("A docked side panel is not closed by Escape."))
+    keyProblems.push("DESIGN.md no longer says a docked side panel is not closed by Escape");
+  if (!/appChordOf/.test(read("src", "ui", "useAppKeys.ts"))) keyProblems.push("the window's handler does not match APP_CHORDS");
+}
+
 /* ---- This week: four bands, three answers, a count told by length (#726) ---- */
 
 /*
@@ -508,6 +589,11 @@ if (problems.length) {
   for (const p of problems) console.error(`  ${p}`);
   console.error("\nRename them in DESIGN.md to what the code calls them now, or add the name to PROPOSED in");
   console.error("scripts/check-design.mjs if DESIGN.md is proposing it.");
+  process.exit(1);
+}
+if (keyProblems.length) {
+  console.error(`the keys every page shares are not as DESIGN.md says (*The keys every page shares*):\n`);
+  for (const p of keyProblems) console.error(`  ${p}`);
   process.exit(1);
 }
 if (findProblems.length) {
@@ -644,6 +730,12 @@ if (calendarProblems.length) {
   );
   process.exit(1);
 }
+if (monthProblems.length) {
+  console.error(`${monthProblems.length} calendar month problem(s):\n`);
+  for (const p of monthProblems) console.error(`  ${p}`);
+  console.error("\nIn a month, days hold what is fixed and a week says what it holds (DESIGN.md, *The month*).");
+  process.exit(1);
+}
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, and its Hours are fitted to the window and never scroll; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it`,
 );
