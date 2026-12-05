@@ -146,12 +146,15 @@ against the other.
 
 **What they say today is worked out, never written.** "Today" is a day in the vault's time zone.
 
-- A task that is not finished and planned for a week before this one is **carried over**, by the
+- A task that is not finished, not in `backlog`, and planned for a week before this one is **carried over**, by the
   number of weeks between the two. Nothing is written to its file until the person keeps it in this
   week, sends it to Backlog or cancels it.
 - A task that is not finished whose `day` is an earlier day of this week is **left this week**.
 - A task that is not finished whose `due` is before today is **overdue**, and an app says so in
   words, with the date.
+- **This week** holds the tasks planned for it, the ones carried into it, and one planned for an
+  earlier week that was finished during it. The day a task was finished is read off its log
+  (*The log*, below).
 
 Cases: `task-week-day`, `task-week-invalid`, and `weeks.json` (the labels, the days a week holds,
 and the week that holds a day, for each start).
@@ -178,8 +181,12 @@ entry, oldest first.
 - What an entry says is the writer's: the app writes `Todo to In progress` for a change of state,
   `Handed to <who>` and `Back from <who>` for a change of `who`, `Planned for the week of 7 Dec 2026`,
   `Moved to the week of 7 Dec 2026` or `Taken out of the week of 7 Dec 2026` for a change of `week`
-  (said by the ISO Monday that names it), and `Moved to <project>` or `Moved out of <project>` when
-  its `project:` line comes to name another project, or goes (#719). A reader does not interpret them.
+  (said by the ISO Monday that names it; a write that moves a task into `backlog` and takes its week off,
+  or out of `backlog` and gives it one, writes the change of state alone), and `Moved to <project>` or `Moved out of <project>` when
+  its `project:` line comes to name another project, or goes (#719). A reader does not interpret them,
+  with one exception a reader may make: the day a `done` task was **finished** is the date of the last
+  entry that is a change of state in the app's own words, when that change is to `Done`. A log that
+  has no such entry says no day.
 
 Cases: `task-log`, `task-log-not-last`, `task-log-in-fence`, `log-not-a-task`.
 

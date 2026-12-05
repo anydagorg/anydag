@@ -1,4 +1,5 @@
 import { CalendarCheck, CalendarRange, X } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { useWeekStart, useZone } from "@/calendar/usePrefs";
 import { dayOf } from "@/note/event";
@@ -15,15 +16,25 @@ import type { MenuRow } from "./TasksMenu";
  * here from the lines and today, never written — and `src/note/week.ts`'s for which days a week holds.
  */
 
+/** How often an open page looks whether the day has turned. */
+const DAY_LOOK_MS = 30_000;
+
 /**
  * Today in the person's zone and the day their weeks start on: what a plan is read against. Redraws
- * when either preference changes; today itself is read on each draw, so a page left open overnight
- * reads the new day the next time it draws.
+ * when either preference changes, and when the day turns: a page left open from Sunday night reads
+ * Monday's week without being touched (#726). The day is looked at again rather than timed to
+ * midnight, which a machine that slept through it, or a change of clocks, would miss.
  */
 export function usePlanNow(): PlanNow {
   const [weekStart] = useWeekStart();
   /* For the redraw: `dayOf` reads the zone through `src/note/zone.ts`. */
   useZone();
+  /* The same day again redraws nothing. */
+  const [, look] = useState(() => dayOf(Date.now()));
+  useEffect(() => {
+    const t = setInterval(() => look(dayOf(Date.now())), DAY_LOOK_MS);
+    return () => clearInterval(t);
+  }, []);
   return { today: dayOf(Date.now()), weekStart };
 }
 
@@ -35,10 +46,10 @@ function shortDay(day: string): string {
   return f.format(new Date(`${day}T12:00:00Z`));
 }
 
-/** The days a week holds, in words: *30 Nov – 6 Dec*. */
-export function weekSpan(week: string, weekStart: number): string {
+/** The days a week holds, in words: *30 Nov – 6 Dec*, or with `between` *30 Nov to 6 Dec*. */
+export function weekSpan(week: string, weekStart: number, between = " – "): string {
   const { first, last } = weekDays(week, weekStart);
-  return `${shortDay(first)} – ${shortDay(last)}`;
+  return `${shortDay(first)}${between}${shortDay(last)}`;
 }
 
 /** A week as a person reads it: *This week*, *Next week*, *Last week*, or its days. */

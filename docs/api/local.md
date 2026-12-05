@@ -851,7 +851,7 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 
 ### `POST /__board/task/plan`
 
-**Set or clear a task's week and day.** Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change; a file keeps its line ends and its byte-order mark.
+**Set or clear a task's week and day.** Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change, and `state:` when it is sent; a file keeps its line ends and its byte-order mark.
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `taskPlan`.
 
@@ -860,7 +860,7 @@ Body (`application/json`): [`PlanBody`](#schema-planbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; task: [`Task`](#schema-task) } | The task as it is now. |
-| 400 | [`Refusal`](#schema-refusal) | A week or a date that does not read; neither sent; a day outside the week sent with it; or a note that is not a task. |
+| 400 | [`Refusal`](#schema-refusal) | A week, a date or a state that does not read; neither `week` nor `day` sent; a day outside the week sent with it; or a note that is not a task. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -871,7 +871,7 @@ Body (`application/json`): [`PlanBody`](#schema-planbody).
 
 ### `GET /__board/week`
 
-**A week's tasks.** The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.
+**A week's tasks.** The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, or finished during this week, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `week`.
 
@@ -3035,6 +3035,7 @@ A note that is a task — its frontmatter says `kind: task` — with what the li
 | `items.total` | integer | yes |  |
 | `body` | `true` | no | Present when the note has a body under its frontmatter. |
 | `changed` | number | no | The file's modified time, in ms. |
+| `doneOn` | string | no | The day a done task was finished, `YYYY-MM-DD`, off its log's last change of state (#726). |
 
 <a id="schema-project"></a>
 
@@ -3658,13 +3659,14 @@ A board's fences as the format reads them (`src/board/fences.ts`): each one's in
 
 ### `PlanBody`
 
-A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day.
+A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one of `week` and `day` is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day. `state`, sent with them, is written in the same write.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | The task's note name. |
 | `week` | string, or `null` | no | The week it is planned for, an ISO week label (`2026-W49`), or `null` to take it (and the day) off. In a vault whose weeks start on Sunday or Saturday it is the week that holds that ISO week's Monday. |
 | `day` | string, or `null` | no | Its pick for a day, `YYYY-MM-DD`, or `null` to take the pick off. A task has a day, not an hour. |
+| `state` | `"inbox"` or `"backlog"` or `"todo"` or `"in-progress"` or `"in-review"` or `"done"` or `"cancelled"` | no | Its state, written in the same write as the week and the day. A move into Backlog that takes the week off, and the way back that gives it one, is one line in the log: the change of state. |
 
 <a id="schema-plan"></a>
 

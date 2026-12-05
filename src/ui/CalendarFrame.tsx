@@ -47,6 +47,7 @@ import type { TagFilter } from "./tagFilter";
 import { TagSelect } from "./tags/TagFilter";
 import { TaskGlyph } from "./TaskGlyph";
 import { PlanMark, weekWords } from "./TaskPlan";
+import { goingWords } from "./weekModel";
 
 /**
  * The Calendar's frame (#741; decisions C3.0, C4.0 and C4.3): what stands around a range, whatever is
@@ -366,6 +367,7 @@ type Next = NonNullable<RangeAnswer["next"]>;
  */
 export function WeekGoing({ side, now }: { side: Side; now: PlanNow }) {
   const week = weekWords(side.week, now);
+  const words = goingWords(side);
   return (
     <span
       className="dag-cal-going"
@@ -373,9 +375,7 @@ export function WeekGoing({ side, now }: { side: Side; now: PlanNow }) {
       title={`${week}: ${side.done} of ${side.planned} planned tasks done`}
     >
       {side.planned ? <GoingBar done={side.done} planned={side.planned} /> : null}
-      <span className="dag-cal-going__words dag-voice-fact">
-        {side.planned ? `${side.done} of ${side.planned} done` : "Nothing planned"}
-      </span>
+      <span className="dag-cal-going__words dag-voice-fact">{words.count + words.done}</span>
     </span>
   );
 }
@@ -406,7 +406,7 @@ interface PlanProps {
   inScope(name: string): boolean;
   onOpen(name: string): void;
   onGo(next: { view: CalView; day: string }): void;
-  /** *Pull from Todo*: the Tasks page. */
+  /** *Pull from Todo*: the Tasks module, on This week, where Todo is pulled. */
   onTasks(): void;
   /** A day's side in Hours (#743): what was picked for the day, above the week's, so the page is only time. */
   picked?: Picked;
@@ -417,9 +417,9 @@ export const forBrowser = (e: ReactMouseEvent): boolean => e.metaKey || e.ctrlKe
 
 /**
  * The plan, beside a day or a week (C3.0, C4.3): the week's tasks with no day yet, each opening its
- * note; *Pull from Todo*, with how many wait there, which opens Tasks; and at the foot what next week
- * already holds — its count of tasks and its marks — which opens next week. The tasks listed are the
- * ones Display's project and tag let through; the counts in the header are the week's.
+ * note; *Pull from Todo*, with how many wait there, which opens Tasks on This week; and at the foot
+ * what next week already holds — its count of tasks and its marks — which opens next week. The tasks
+ * listed are the ones Display's project and tag let through; the counts in the header are the week's.
  */
 function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks, picked }: PlanProps) {
   const rows = side.noDay.filter((t) => inScope(t.name));

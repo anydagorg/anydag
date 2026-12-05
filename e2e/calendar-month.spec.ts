@@ -11,9 +11,12 @@ import { expect, test, type Locator, type Page } from "./fixture";
  * list and its week under the grid.
  *
  * Each test works inside a project of its own, as `calendar.spec.ts` does. **A week's count is the
- * whole vault's**, so the tests that read one pin the clock to March 2001 or plan in weeks of 2036,
- * which no other spec plans for; a past *this week* has nothing carried into it from another test.
+ * whole vault's**, so the tests that read one pin the clock to 2001 or plan in weeks of 2036, which
+ * no other spec plans for. This file's tests run one at a time: one pinned to a later week of 2001
+ * would count another's unfinished tasks as carried into it.
  */
+
+test.describe.configure({ mode: "default" });
 
 let folder = "";
 let dir = "";

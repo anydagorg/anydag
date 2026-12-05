@@ -331,12 +331,11 @@ export function weekPlan(index: Pick<RangeIndex, "tasks" | "titles" | "templates
   };
 }
 
-/** How many tasks wait in Todo: in Todo and planned for no week (*Pull from Todo*). */
-function waitingInTodo(index: Pick<RangeIndex, "tasks" | "templates">): number {
-  let n = 0;
-  for (const [name, task] of Object.entries(index.tasks ?? {}))
-    if (task.state === "todo" && !task.week && !task.day && !inTemplates(name, index.templates)) n++;
-  return n;
+/** The tasks that wait in Todo, by name: in Todo and planned for no week (*Pull from Todo*). */
+export function waitingInTodo(index: Pick<RangeIndex, "tasks" | "templates">): string[] {
+  return Object.entries(index.tasks ?? {})
+    .filter(([name, task]) => task.state === "todo" && !task.week && !task.day && !inTemplates(name, index.templates))
+    .map(([name]) => name);
 }
 
 /* -- the days ----------------------------------------------------------------------------------- */
@@ -569,7 +568,7 @@ export function calendarRange(index: RangeIndex, ask: { range: RangeKind; date: 
     case "day":
     case "week": {
       const { tasks: _all, ...plan } = weeks[0]!;
-      return { ...base, days, week: { ...plan, waiting: waitingInTodo(index) }, next: nextWeek(index, plan.week, now) };
+      return { ...base, days, week: { ...plan, waiting: waitingInTodo(index).length }, next: nextWeek(index, plan.week, now) };
     }
     case "month":
       return { ...base, days: days.map((d) => ({ ...d, tasks: [] })), weeks: weeks.map((w) => monthWeek(w, now)) };

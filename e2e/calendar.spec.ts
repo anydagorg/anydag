@@ -1033,14 +1033,15 @@ test("the side lists the week's tasks with no day, and next week at its foot ope
   await expect(side).toHaveCount(0);
   await expect(page.locator("[data-dag-cal-going]")).toHaveCount(0);
 
-  /* A task on the side opens its note; Pull from Todo opens Tasks. */
+  /* A task on the side opens its note; Pull from Todo opens Tasks on This week (#726), which pulls it. */
   await calendar(page, "calendar=week&date=2034-08-16");
   await expect(side.locator(`[data-dag-cal-side-task="${loose}"]`)).toBeVisible({ timeout: 15_000 });
   await side.locator(`[data-dag-cal-side-task="${loose}"]`).click();
   await expect(page).toHaveURL(new RegExp(`note=${encodeURIComponent(loose)}`));
   await page.goBack();
   await side.locator("[data-dag-cal-side-pull]").click();
-  await expect(page).toHaveURL(/tasks=1/);
+  await expect(page).toHaveURL(/tasks=week/);
+  await expect(page.locator("[data-dag-week-pull]")).toBeVisible();
 });
 
 test("at 390px the range is a menu, and the plan is a sheet opened from the header", async ({ page }) => {

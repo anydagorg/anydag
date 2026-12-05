@@ -399,7 +399,7 @@
     {
       "id": "task.plan",
       "area": "Tasks",
-      "what": "Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week",
+      "what": "Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week, with its state in the same write when one is sent",
       "rest": ["POST /__board/task/plan"],
       "cli": {"admin": false},
       "mcp": ["task_plan"]
