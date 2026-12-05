@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, type Page, test } from "./fixture";
+import { openSidebar } from "./sidebar";
 
 /**
  * **Find and run** (#676, decision 2.2): one field for files and places, commands and passages, with
@@ -85,9 +86,14 @@ async function onBoard(page: Page): Promise<void> {
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 }
 
-/** The sidebar's Search row: the field, with the caret in it. */
+/**
+ * The sidebar's Search row: the field, with the caret in it. The suite starts with the sidebar put
+ * away (`global-setup.ts`), so it is docked first unless its row is already showing (a phone's sheet).
+ */
 async function openField(page: Page) {
-  await page.locator("[data-dag-sidebar-search]").click();
+  const row = page.locator("[data-dag-sidebar-search]");
+  if (!(await row.isVisible())) await openSidebar(page);
+  await row.click();
   const input = page.locator("[data-dag-find-input]");
   await expect(input).toBeFocused();
   return input;
@@ -104,13 +110,21 @@ test("with exp typed it shows the task, the export command and the passage in Fi
   /* Files and places: the task, said as one. */
   const task = field.locator('[data-dag-find-file="Fix the export"]');
   await expect(task).toBeVisible();
-  await expect(field.locator(".dag-listrow", { has: task })).toContainText("task");
+  /* `has` is read inside each row, so it is the bare hook, not one scoped to the field. */
+  await expect(field.locator(".dag-listrow", { has: page.locator('[data-dag-find-file="Fix the export"]') })).toContainText(
+    "task",
+  );
   /* Commands: the board's own export, from its `⋯`. */
   await expect(field.locator('[data-dag-find-command="export-svg"]')).toHaveText("Export board as SVG");
   /* In the text: the server's passage, its word marked. */
   const passage = field.locator('[data-dag-find-hit="Field notes"]').first();
   await expect(passage).toBeVisible({ timeout: 15_000 });
-  await expect(field.locator(".dag-listrow", { has: passage }).locator("mark").first()).toHaveText(/export/i);
+  await expect(
+    field
+      .locator(".dag-listrow", { has: page.locator('[data-dag-find-hit="Field notes"]') })
+      .locator("mark")
+      .first(),
+  ).toHaveText(/export/i);
 
   /* The three labels, in that order, and the last row after them. */
   await expect(field.locator(".dag-find__label")).toHaveText(["Files and places", "Commands", "In the text"]);
@@ -204,6 +218,7 @@ test("at 390px the field fits the window", async ({ page }) => {
   await expect(page.locator("[data-dag-note-view]")).toBeVisible();
   /* The sidebar is a sheet on a phone: its toggle brings it up, and its Search row is there. */
   await page.locator("[data-dag-sidebar-toggle]").click();
+  await expect(page.locator("[data-dag-sidebar-search]")).toBeVisible();
   const input = await openField(page);
   await input.pressSequentially("exp");
   const field = page.locator(".dag-find");

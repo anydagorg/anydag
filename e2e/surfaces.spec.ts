@@ -447,6 +447,7 @@ const DIALOGS: DialogSurface[] = [
     open: async (page, theme) => {
       await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
       await boardReady(page);
+      await openSidebar(page);
       await page.locator("[data-dag-sidebar-search]").click();
       await page.locator("[data-dag-find-input]").pressSequentially("export");
       const field = page.locator(".dag-find");
