@@ -66,10 +66,12 @@ describe("an overdue date says so in words", () => {
   });
 
   it("in a list row, and not where the line already says due", () => {
-    const late = { status: "todo", due: "2020-01-02" } as Parameters<typeof DueLabel>[0]["task"];
+    const late = { state: "todo", due: "2020-01-02" } as Parameters<typeof DueLabel>[0]["task"];
     expect(renderToStaticMarkup(createElement(DueLabel, { task: late, said: true }))).toContain(">Overdue, ");
     expect(renderToStaticMarkup(createElement(DueLabel, { task: late }))).not.toContain(">Overdue");
-    const done = { ...late, status: "done" } as typeof late;
+    const done = { ...late, state: "done" } as typeof late;
+    const cancelled = { ...late, state: "cancelled" } as typeof late;
+    expect(renderToStaticMarkup(createElement(DueLabel, { task: cancelled, said: true }))).not.toContain(">Overdue");
     expect(renderToStaticMarkup(createElement(DueLabel, { task: done, said: true }))).not.toContain(">Overdue");
   });
 });

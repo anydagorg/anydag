@@ -22,32 +22,33 @@ import {
 
 describe("what the listing counts off a task's text", () => {
   it("counts check items ticked of all, and says there is a body", () => {
-    const text = "---\nstatus: todo\n---\n## Steps\n\n- [x] one\n- [ ] two\n* [X] three\n1. [ ] four\n2) [x] five\n- not a box\n";
+    const text =
+      "---\nkind: task\nstate: todo\n---\n## Steps\n\n- [x] one\n- [ ] two\n* [X] three\n1. [ ] four\n2) [x] five\n- not a box\n";
     expect(taskFactsOf(text)).toEqual({ body: true, items: { done: 3, total: 5 } });
   });
 
   it("says nothing of a quick task: no body, no items", () => {
-    expect(taskFactsOf("---\nstatus: todo\ndue: 2026-11-12\n---\n")).toEqual({});
-    expect(taskFactsOf("---\nstatus: todo\n---\n\n  \n")).toEqual({});
+    expect(taskFactsOf("---\nkind: task\nstate: todo\ndue: 2026-11-12\n---\n")).toEqual({});
+    expect(taskFactsOf("---\nkind: task\nstate: todo\n---\n\n  \n")).toEqual({});
   });
 
   it("has a body with no check items, and gives no items then", () => {
-    expect(taskFactsOf("---\nstatus: todo\n---\nWhy we are doing this.\n")).toEqual({ body: true });
+    expect(taskFactsOf("---\nkind: task\nstate: todo\n---\nWhy we are doing this.\n")).toEqual({ body: true });
   });
 
   it("does not count a check item inside a code fence, which is an example", () => {
     const text =
-      "---\nstatus: todo\n---\n- [ ] real\n```md\n- [x] example\n- [ ] example\n```\n~~~\n- [ ] also\n~~~\n- [x] real too\n";
+      "---\nkind: task\nstate: todo\n---\n- [ ] real\n```md\n- [x] example\n- [ ] example\n```\n~~~\n- [ ] also\n~~~\n- [x] real too\n";
     expect(taskFactsOf(text).items).toEqual({ done: 1, total: 2 });
   });
 
   it("needs the space after the box, as GFM does", () => {
-    expect(taskFactsOf("---\nstatus: todo\n---\n- [x]no\n- [ ]\n").items).toEqual({ done: 0, total: 1 });
+    expect(taskFactsOf("---\nkind: task\nstate: todo\n---\n- [x]no\n- [ ]\n").items).toEqual({ done: 0, total: 1 });
   });
 
   it("is a task's frontmatter and its facts together, and nothing for a plain note", () => {
-    expect(indexedTask("---\nstatus: done\ndue: 2026-11-12\n---\n- [x] a\n", 1_700_000_000_123.4)).toEqual({
-      status: "done",
+    expect(indexedTask("---\nkind: task\nstate: done\ndue: 2026-11-12\n---\n- [x] a\n", 1_700_000_000_123.4)).toEqual({
+      state: "done",
       due: "2026-11-12",
       body: true,
       items: { done: 1, total: 1 },
@@ -76,10 +77,10 @@ describe("the tabs", () => {
 
   it("orders the Done tab by what changed last, then by title", () => {
     const rows = [
-      { title: "B", task: { status: "done" as const, changed: 10 } },
-      { title: "A", task: { status: "done" as const, changed: 30 } },
-      { title: "C", task: { status: "done" as const, changed: 10 } },
-      { title: "D", task: { status: "done" as const } },
+      { title: "B", task: { state: "done" as const, changed: 10 } },
+      { title: "A", task: { state: "done" as const, changed: 30 } },
+      { title: "C", task: { state: "done" as const, changed: 10 } },
+      { title: "D", task: { state: "done" as const } },
     ];
     expect(rows.sort(compareRecent).map((r) => r.title)).toEqual(["A", "B", "C", "D"]);
   });
@@ -140,17 +141,19 @@ describe("a task being made", () => {
   it("is one text with every line it was given, and the description under them", () => {
     const d = { ...blankDraft(), title: "  Ship it  ", priority: "high" as const, due: "2026-11-20" };
     expect(newTaskText(d, "Why.\n\n- [ ] a\n\n")).toBe(
-      '---\ntitle: "Ship it"\nstatus: todo\npriority: high\ndue: 2026-11-20\n---\nWhy.\n\n- [ ] a\n',
+      '---\ntitle: "Ship it"\nkind: task\nstate: todo\npriority: high\ndue: 2026-11-20\n---\nWhy.\n\n- [ ] a\n',
     );
     expect(newTaskText({ ...blankDraft(null, "in-progress"), title: "Quick" })).toBe(
-      '---\ntitle: "Quick"\nstatus: in-progress\n---\n',
+      '---\ntitle: "Quick"\nkind: task\nstate: in-progress\n---\n',
     );
   });
 
-  it("goes in its project's folder, named after its title", () => {
-    expect(newTaskName({ ...blankDraft(), title: "Book the room" })).toBe("book-the-room");
+  it("goes in its project's folder, or the vault's tasks folder, named after its title", () => {
+    expect(newTaskName({ ...blankDraft(), title: "Book the room" })).toBe("Tasks/book-the-room");
+    expect(newTaskName({ ...blankDraft(), folder: "Work/Todo", title: "Book the room" })).toBe("Work/Todo/book-the-room");
+    expect(newTaskName({ ...blankDraft(), folder: "", title: "Book the room" })).toBe("book-the-room");
     expect(newTaskName({ ...blankDraft("launch/launch"), title: "Book the room" })).toBe("launch/book-the-room");
-    expect(newTaskName({ ...blankDraft(), title: "!!!" })).toBe("untitled");
+    expect(newTaskName({ ...blankDraft(), title: "!!!" })).toBe("Tasks/untitled");
   });
 });
 

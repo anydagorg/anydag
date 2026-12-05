@@ -100,8 +100,8 @@ export function libraryServed(opts: { type?: string; q?: string } = {}): ServedL
 
 /**
  * Every browsable blueprint, optionally narrowed to one dialect — the same set and the same order
- * the library panel shows, minus the inner atoms nobody can drop by themselves (a row, a class
- * member): reachable only through `?id=`, the way the panel only reaches them by expanding a
+ * the library's tray shows, minus the inner atoms nobody can drop by themselves (a row, a class
+ * member): reachable only through `?id=`, the way the tray only reaches them by expanding a
  * parent — and minus the pictures, which `libraryServed` accounts for rather than lists.
  */
 export function libraryList(type?: string): ServedBlueprint[] {

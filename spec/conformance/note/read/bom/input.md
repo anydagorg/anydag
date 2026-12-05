@@ -1,6 +1,7 @@
 ﻿---
 title: Marked
-status: done
+kind: task
+state: done
 ---
 
 body

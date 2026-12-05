@@ -17,7 +17,7 @@ import type { Context, Hono } from "hono";
 import { isDay, eventOf, withEvent } from "../../src/note/event";
 import { projectOf, withProject } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
-import { indexedTask, taskOf, withTask } from "../../src/note/task";
+import { indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
 import { inTemplates } from "../../src/note/template";
 import { resolveWikiRefs, titleOf, type Ref } from "../../src/refs/extract";
 import { type WikiCandidate, type WikiIndex, wikiIndexer } from "../../src/refs/wikilinks";
@@ -36,6 +36,7 @@ import { readPrefs } from "./prefs";
 import { relinking } from "../relink";
 import { graphJson, graphOf } from "../graph";
 import { registryOf } from "../tags";
+import { CountRefused, highestIn, keepCounted, mintNumber } from "../tasknumber";
 import {
   CreateBody,
   DeleteBody,
@@ -181,7 +182,7 @@ const sameCandidates = (a: readonly WikiCandidate[], b: readonly WikiCandidate[]
   a.length === b.length &&
   a.every((x, i) => {
     const y = b[i]!;
-    return x.id === y.id && x.name === y.name && x.kind === y.kind && x.title === y.title;
+    return x.id === y.id && x.name === y.name && x.kind === y.kind && x.title === y.title && x.task?.number === y.task?.number;
   });
 
 async function indexAnswer(
@@ -201,6 +202,8 @@ async function indexAnswer(
       name: d.name,
       kind: d.kind,
       title: (found.get(d.key)?.title as string | undefined) ?? tree.titles[d.name] ?? null,
+      /* What a `#31` names: a task's number — never a template's, which is no task (#716). */
+      task: inTemplates(d.name, templates) ? null : ((found.get(d.key)?.task as { number?: number } | undefined) ?? null),
     }),
   );
   for (const f of files) fresh.push(f);
@@ -287,6 +290,40 @@ export function zoneOf(s: Session): string {
   );
 }
 
+/** The vault's next task number, never below one a task in it carries (`server/tasknumber.ts`). */
+export async function mint(s: Session): Promise<number> {
+  const floor = highestIn((await s.vault.tree()).tasks);
+  return mintSync(s, floor);
+}
+
+/** {@link mint} with the highest number in the vault already read: one synchronous compare-and-set. */
+function mintSync(s: Session, highest: number): number {
+  try {
+    return mintNumber(s.vault, highest);
+  } catch (e) {
+    if (e instanceof CountRefused) throw err(409, e.message);
+    throw e;
+  }
+}
+
+/** Keep the vault's count at or above `numbers`, the tasks about to go to the trash. */
+function keepTaskCounted(s: Session, numbers: readonly number[]): void {
+  try {
+    keepCounted(s.vault, numbers);
+  } catch (e) {
+    if (e instanceof CountRefused) throw err(409, e.message);
+    throw e;
+  }
+}
+
+/** A note just copied: a task in it is given a number of its own, in place of the one it was copied with. */
+async function renumbered(s: Session, name: string): Promise<void> {
+  const v = await s.vault.read(name, "note");
+  if (!v || taskOf(v.text)?.number === undefined) return;
+  const number = await mint(s);
+  await recompute(s.vault, name, "note", (t) => (taskOf(t) ? withTask(t, { number }) : t), "the copy's number");
+}
+
 /**
  * The name a text made with a title is filed under, and the text it is written with (decision 14):
  * the title verbatim in the asked folder, and the `title:` line dropped when the name says it exactly.
@@ -357,11 +394,11 @@ async function jsonListPaced(items: readonly object[]): Promise<string> {
 
 /* The listing's JSON, made once per tree: a kept listing answers the same tree while nothing moved,
    and its 9 MB of JSON was most of what a warm `/__board/list` on 50,000 files cost (#280). */
-const listJson = new WeakMap<Tree, { templates: string | null; json: Promise<string> }>();
+const listJson = new WeakMap<Tree, { templates: string | null; taskFolder: string; json: Promise<string> }>();
 
-function listOf(t: Tree, templates: string | null): Promise<string> {
+function listOf(t: Tree, templates: string | null, taskFolder: string): Promise<string> {
   const had = listJson.get(t);
-  if (had && had.templates === templates) return had.json;
+  if (had && had.templates === templates && had.taskFolder === taskFolder) return had.json;
   const json = jsonPaced({
     boards: t.boards,
     folders: t.folders,
@@ -374,6 +411,7 @@ function listOf(t: Tree, templates: string | null): Promise<string> {
     events: t.events,
     tags: t.tags,
     templates,
+    taskFolder,
     created: t.created,
     quizzes: t.quizzes,
     questions: Object.fromEntries(Object.entries(t.questions).map(([n, q]) => [n, q.length])),
@@ -381,13 +419,15 @@ function listOf(t: Tree, templates: string | null): Promise<string> {
     files: t.files,
     sizes: t.sizes,
   });
-  listJson.set(t, { templates, json });
+  listJson.set(t, { templates, taskFolder, json });
   return json;
 }
 
 export function docRoutes(app: Hono, s: Session): void {
   app.get("/__board/list", async (c) =>
-    c.body(await listOf(await s.vault.tree(), s.vault.templatesFolder()), 200, { "content-type": "application/json" }),
+    c.body(await listOf(await s.vault.tree(), s.vault.templatesFolder(), s.vault.tasksFolder()), 200, {
+      "content-type": "application/json",
+    }),
   );
 
   app.get("/__board/get", async (c) => {
@@ -498,6 +538,12 @@ export function docRoutes(app: Hono, s: Session): void {
     let text = body.text;
     if (kind === "board") text = await grammar.stamp(text);
     else if (kind === "table") text = (await grammar.table(text, { stamp: true })).text;
+    /* A new task is given the vault's next number in the same write that makes it (#716): whatever
+       `number:` the text came with — a template's, a copy's, a guess — is somebody else's. */ else if (
+      kind === "note" &&
+      taskOf(text)
+    )
+      text = withTask(text, { number: await mint(s) });
     const asked = titled(str(body.name) || kind, text);
     let settled: string;
     try {
@@ -520,6 +566,8 @@ export function docRoutes(app: Hono, s: Session): void {
     try {
       if (copy) {
         const settled = await s.vault.rename(name, kind, to, { copy });
+        /* A copy of a task is a new task: it keeps nothing of the number but that it has one (#716). */
+        if (kind === "note") await renumbered(s, settled);
         return c.json({ name: settled, id: await s.vault.peekId(settled, kind) });
       }
       // A rename keeps the vault's `[[wikilinks]]` to it naming it (`server/relink.ts`).
@@ -538,6 +586,8 @@ export function docRoutes(app: Hono, s: Session): void {
     const name = str(body.name);
     const kind = body.kind;
     await mustExist(s.vault, name, kind);
+    /* A number is never given again, also after its task is trashed: the count is kept above it. */
+    if (kind === "note") keepTaskCounted(s, [(await s.vault.tree()).tasks[name]?.number ?? 0]);
     // Not a delete for good: the file, its images and its id go into the trash entry
     // `trash` names, and `/__board/trash/restore` puts them back. Only the trash deletes for good.
     const entry = await s.vault.trash(name, kind);
@@ -564,23 +614,39 @@ export function docRoutes(app: Hono, s: Session): void {
   app.post("/__board/task", async (c) => {
     const body = await bodyAs(c, TaskBody);
     const name = str(body.name);
-    const change: Record<string, string | null> = {};
+    const change: TaskChange = {};
     // Each one read already (`TaskBody`): a field left out is not in `body`.
-    for (const key of ["status", "due", "start", "priority"] as const) if (key in body) change[key] = body[key] ?? null;
-    if (!Object.keys(change).length) throw err(400, "expected `status`, `due`, `start` or `priority`");
+    for (const key of ["kind", "state", "due", "start", "priority", "who"] as const)
+      if (key in body) (change as Record<string, unknown>)[key] = body[key] ?? null;
+    if (!Object.keys(change).length) throw err(400, "expected `kind`, `state`, `due`, `start`, `priority` or `who`");
+    /* A state given to a plain note makes it a task, as a status used to. */
+    if (change.state && !("kind" in change)) change.kind = "task";
+    if (change.kind === null) for (const k of ["state", "due", "start", "priority", "who"] as const) delete change[k];
+    /* Minted once, outside the retries, and only when the task it is for has none: a recomputed edit
+       reuses it rather than spending another. */
+    let number: number | undefined;
+    const highest = highestIn((await s.vault.tree()).tasks);
     const text = await recompute(
       s.vault,
       name,
       "note",
       (t) => {
-        const next = withTask(t, change);
-        if ((change.due || change.start || change.priority) && !taskOf(next))
-          throw err(400, `\`${name}\` is not a task: give it a status as well as a date or a priority`);
+        const was = taskOf(t);
+        if (!was && !change.kind && Object.entries(change).some(([k, v]) => k !== "kind" && v !== null))
+          throw err(400, `\`${name}\` is not a task: send \`kind: "task"\` or a \`state\` as well`);
+        let next = withTask(t, taskChangeFor(t, change));
+        const now = taskOf(next);
+        if (now && now.number === undefined) next = withTask(next, { number: (number ??= mintSync(s, highest)) });
         return next;
       },
-      "the status",
+      "the task",
     );
     return c.json({ name, task: indexedTask(text, Date.now()) ?? null });
+  });
+
+  app.post("/__board/task/number", async (c) => {
+    // A writer that makes a task in its own text — the task's own page — asks for its number here.
+    return c.json({ number: await mint(s) });
   });
 
   app.post("/__board/project", async (c) => {

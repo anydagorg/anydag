@@ -5,7 +5,15 @@ import { createNote, type Made } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
 import { folderOf } from "@/note/project";
 import { withTags } from "@/note/tags";
-import { PRIORITY_LABEL, STATUS_LABEL, titleStem, withTask, type Priority, type TaskStatus } from "@/note/task";
+import {
+  PRIORITY_LABEL,
+  STATE_LABEL,
+  TASKS_FOLDER_DEFAULT,
+  titleStem,
+  withTask,
+  type Priority,
+  type TaskState,
+} from "@/note/task";
 import { LOCK_HINT, refuseLocked } from "@/settings/lock";
 
 import { Button, IconButton } from "./controls";
@@ -29,7 +37,9 @@ import { TasksMenu, under, type MenuRow } from "./TasksMenu";
 /** What a task being made says so far. `project` is the project's note, by name; `null` is none. */
 export interface NewTaskDraft {
   title: string;
-  status: TaskStatus;
+  state: TaskState;
+  /** The folder it is made in when it is in no project: the vault's tasks folder (#716). */
+  folder?: string;
   priority: Priority | null;
   project: string | null;
   due: string | null;
@@ -37,9 +47,9 @@ export interface NewTaskDraft {
   tags?: readonly string[];
 }
 
-export const blankDraft = (project: string | null = null, status: TaskStatus = "todo"): NewTaskDraft => ({
+export const blankDraft = (project: string | null = null, state: TaskState = "todo"): NewTaskDraft => ({
   title: "",
-  status,
+  state,
   priority: null,
   project,
   due: null,
@@ -52,17 +62,21 @@ export const blankDraft = (project: string | null = null, status: TaskStatus = "
 export function newTaskText(d: NewTaskDraft, description = ""): string {
   const body = description.trim() ? `${description.trim()}\n` : "";
   const text = withTask(`---\ntitle: ${JSON.stringify(d.title.trim())}\n---\n${body}`, {
-    status: d.status,
+    kind: "task",
+    state: d.state,
     ...(d.priority ? { priority: d.priority } : {}),
     ...(d.due ? { due: d.due } : {}),
   });
   return d.tags?.length ? withTags(text, { add: d.tags }) : text;
 }
 
-/** Where a new task's file goes: named after its title, in its project's folder or at the top. */
+/**
+ * Where a new task's file goes: named after its title, in its project's folder or else the vault's
+ * tasks folder (`Tasks` unless Settings names another, #716). The server gives it its number.
+ */
 export function newTaskName(d: NewTaskDraft): string {
   const stem = titleStem(d.title) || "untitled";
-  const folder = d.project ? folderOf(d.project) : "";
+  const folder = d.project ? folderOf(d.project) : (d.folder ?? TASKS_FOLDER_DEFAULT);
   return folder ? `${folder}/${stem}` : stem;
 }
 
@@ -99,7 +113,7 @@ function TaskPills({
   const rows = (field: Field): MenuRow[] => {
     switch (field) {
       case "status":
-        return statusRows(draft.status, (status) => set({ status }));
+        return statusRows(draft.state, (state) => set({ state }));
       case "priority":
         return priorityRows(draft.priority, (priority) => set({ priority }));
       case "project":
@@ -130,7 +144,7 @@ function TaskPills({
   const pillValue = (field: Field): string => {
     switch (field) {
       case "status":
-        return draft.status;
+        return draft.state;
       case "priority":
         return draft.priority ?? "none";
       case "project":
@@ -143,13 +157,7 @@ function TaskPills({
   return (
     <span className="dag-tasks-pills">
       {status
-        ? pill(
-            "status",
-            true,
-            <TaskGlyph status={draft.status} />,
-            STATUS_LABEL[draft.status],
-            `Status: ${STATUS_LABEL[draft.status]}`,
-          )
+        ? pill("status", true, <TaskGlyph state={draft.state} />, STATE_LABEL[draft.state], `Status: ${STATE_LABEL[draft.state]}`)
         : null}
       {pill(
         "priority",
@@ -218,7 +226,16 @@ export function NewTaskRow({
 }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const status = draft.status;
+  const status = draft.state;
+  /* The box is disabled while a create is in flight, which takes the caret out of it: it goes back
+     once the box is enabled again, in an effect, since a frame scheduled at the answer can run before
+     React has drawn the box enabled, and an input that is disabled takes no focus. */
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (busy || !refocus.current) return;
+    refocus.current = false;
+    field.current?.focus();
+  }, [busy, field]);
 
   const make = async (open: boolean) => {
     if (!draft.title.trim() || busy) return;
@@ -230,12 +247,11 @@ export function NewTaskRow({
     setBusy(true);
     setProblem(null);
     const made = await makeTask(draft);
+    refocus.current = true;
     setBusy(false);
     if ("error" in made) return setProblem(made.error);
     onDraft({ ...draft, title: "" });
     onMade(made.name, open);
-    /* The box was disabled while the create was in flight, which took the caret out of it. */
-    requestAnimationFrame(() => field.current?.focus());
   };
 
   return (
@@ -252,7 +268,7 @@ export function NewTaskRow({
             type="text"
             className="dag-tasks-new__title"
             placeholder="New task"
-            aria-label={`New task${status === "todo" ? "" : ` in ${STATUS_LABEL[status]}`}: type a title and press Enter`}
+            aria-label={`New task${status === "todo" ? "" : ` in ${STATE_LABEL[status]}`}: type a title and press Enter`}
             value={draft.title}
             disabled={busy}
             data-dag-task-add={status}

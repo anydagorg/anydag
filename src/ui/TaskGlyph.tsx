@@ -1,32 +1,45 @@
-import { Circle, CircleCheck, Contrast } from "lucide-react";
+import { Circle, CircleCheck, CircleDashed, CircleDot, CircleDotDashed, CircleX, Contrast } from "lucide-react";
 
 import { locale } from "@/locale";
 import {
+  finished,
+  numberText,
   overdue,
   PRIORITIES,
   PRIORITY_LABEL,
-  STATUS_LABEL,
+  STATE_LABEL,
   today,
-  toggledStatus,
+  toggledState,
   type Priority,
   type Task,
-  type TaskStatus,
+  type TaskState,
 } from "@/note/task";
 
 /**
- * How a task's status and due date are drawn, wherever one is: a row in the sidebar, the
+ * How a task's state and due date are drawn, wherever one is: a row in the sidebar, the
  * Tasks page, the bar on a task's own page, and a card on a board.
  *
- * No colour here, and no length: `.dag-task-glyph[data-status]` in `chrome.css` gives each status
- * the theme's own — muted, the warning hue, the success hue — and an overdue date the danger text.
+ * No colour here, and no length: `.dag-task-glyph[data-status]` in `chrome.css` gives each state
+ * the theme's own — slate while waiting, the warning hue under way, the success hue done — and an
+ * overdue date the danger text. The seven marks are a dashed circle with a dot for Inbox, a dashed
+ * one for Backlog, a ring for Todo, half filled In progress, a ring with a dot In review, a tick for
+ * Done and a cross for Cancelled (#716); their final drawing is #723's.
  * It imports nothing but Lucide and `src/note/task.ts`, because a card on a board is drawn by
  * `src/refs/` in the read-only view too, and that page must not reach the editor.
  */
 
-const GLYPH = { todo: Circle, "in-progress": Contrast, done: CircleCheck } as const;
+const GLYPH = {
+  inbox: CircleDotDashed,
+  backlog: CircleDashed,
+  todo: Circle,
+  "in-progress": Contrast,
+  "in-review": CircleDot,
+  done: CircleCheck,
+  cancelled: CircleX,
+} satisfies Record<TaskState, unknown>;
 
-export function TaskGlyph({ status, size = 14 }: { status: TaskStatus; size?: number }) {
-  const G = GLYPH[status];
+export function TaskGlyph({ state, size = 14 }: { state: TaskState; size?: number }) {
+  const G = GLYPH[state];
   return (
     <G
       size={size}
@@ -34,62 +47,62 @@ export function TaskGlyph({ status, size = 14 }: { status: TaskStatus; size?: nu
       strokeLinecap="round"
       strokeLinejoin="round"
       className="dag-task-glyph"
-      data-status={status}
+      data-status={state}
       aria-hidden="true"
     />
   );
 }
 
 /**
- * The status as the task's checkbox (#311): a click on a task that is not done marks it done, and
- * on a done one marks it to do again — or the glyph alone where nothing may change it (`onStatus`
- * absent). It is a `role="checkbox"`, checked when done and mixed while in progress, so a screen
- * reader hears what a sighted person sees. In progress is one step further away: a row's menu, the
- * task's own page.
+ * The state as the task's checkbox (#311, T2.0): a click on a task that is not finished marks it
+ * done, and on a finished one — done or cancelled — reopens it to Todo; or the glyph alone where
+ * nothing may change it (`onState` absent). It is a `role="checkbox"`, checked when finished and
+ * mixed while under way, so a screen reader hears what a sighted person sees. Every other state is
+ * one step further away: a row's menu, the task's own page.
  *
  * The press is stopped, because every place this sits is inside something else a press means:
  * a row that opens the task, a card on a board that selects the item and would start a drag.
  */
 export function StatusButton({
-  status,
-  onStatus,
+  state,
+  onState,
   size = 14,
   label,
 }: {
-  status: TaskStatus;
-  onStatus?(next: TaskStatus): void;
+  state: TaskState;
+  onState?(next: TaskState): void;
   size?: number;
   /** What the task is called, so the checkbox is named after it. */
   label?: string;
 }) {
-  if (!onStatus) {
+  if (!onState) {
     return (
-      <span className="dag-task-status" data-dag-task-status={status} title={STATUS_LABEL[status]}>
-        <TaskGlyph status={status} size={size} />
+      <span className="dag-task-status" data-dag-task-status={state} title={STATE_LABEL[state]}>
+        <TaskGlyph state={state} size={size} />
       </span>
     );
   }
-  const next = toggledStatus(status);
+  const next = toggledState(state);
   const stop = (e: { stopPropagation(): void }) => e.stopPropagation();
-  const what = next === "done" ? "Mark as done" : "Mark as not done";
+  const what = next === "done" ? "Mark as done" : "Reopen";
   return (
     <button
       type="button"
       role="checkbox"
-      aria-checked={status === "done" ? true : status === "in-progress" ? "mixed" : false}
+      aria-checked={finished(state) ? true : state === "in-progress" || state === "in-review" ? "mixed" : false}
       className="dag-task-status"
-      data-dag-task-status={status}
-      aria-label={label ? `${label}: ${STATUS_LABEL[status].toLowerCase()}` : STATUS_LABEL[status]}
-      title={`${STATUS_LABEL[status]}: ${what.toLowerCase()}`}
+      data-dag-task-status={state}
+      aria-label={label ? `${label}: ${STATE_LABEL[state].toLowerCase()}` : STATE_LABEL[state]}
+      title={`${STATE_LABEL[state]}: ${what.toLowerCase()}`}
       onPointerDown={stop}
       onDoubleClick={stop}
       onClick={(e) => {
         e.stopPropagation();
         e.preventDefault();
-        onStatus(next);
+        onState(next);
       }}
     >
-      <TaskGlyph status={status} size={size} />
+      <TaskGlyph state={state} size={size} />
     </button>
   );
 }
@@ -183,7 +196,7 @@ export function DueLabel({ task, said = false }: { task: Task; said?: boolean })
   if (!task.due) return null;
   const now = today();
   const late = overdue(task, now);
-  const soon = !late && task.status !== "done" && task.due === now;
+  const soon = !late && !finished(task.state) && task.due === now;
   return (
     <span
       className="dag-task-due"
@@ -204,15 +217,29 @@ export function overdueText(due: string, now: string = today()): string {
 }
 
 /**
- * A task's status, priority and date, read-only, above its text wherever it is drawn with nothing to change
+ * Who a task is handed to (#716): its `who:`, said as "for codex"; nothing when it is the person's own.
+ * `hook` names it for the line it is drawn in.
+ */
+export function WhoMark({ who, hook }: { who: string | undefined; hook: string }) {
+  if (!who) return null;
+  return (
+    <span className="dag-task-who dag-voice-fact" {...{ [hook]: who }} title={`Handed to ${who}`}>
+      {`for ${who}`}
+    </span>
+  );
+}
+
+/**
+ * A task's number, state, priority, date and who it is for, read-only, above its text wherever it is drawn with nothing to change
  * it with: `?view=1`, a share link, `?snapshot=1`, and the PDF. The bar on the task's own page is
  * the editable twin, in `NoteView`.
  */
 export function TaskLine({ task }: { task: Task }) {
   return (
-    <p className="dag-taskbar dag-taskbar--read" data-dag-taskline={task.status}>
-      <TaskGlyph status={task.status} />
-      <span>{STATUS_LABEL[task.status]}</span>
+    <p className="dag-taskbar dag-taskbar--read" data-dag-taskline={task.state}>
+      {task.number ? <span data-dag-taskline-number={task.number}>{numberText(task.number)}</span> : null}
+      <TaskGlyph state={task.state} />
+      <span>{STATE_LABEL[task.state]}</span>
       {task.priority ? (
         <>
           <span aria-hidden="true">·</span>
@@ -227,6 +254,7 @@ export function TaskLine({ task }: { task: Task }) {
           <DueLabel task={task} />
         </>
       ) : null}
+      <WhoMark who={task.who} hook="data-dag-taskline-who" />
     </p>
   );
 }

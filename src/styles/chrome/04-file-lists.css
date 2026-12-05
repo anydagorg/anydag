@@ -10,7 +10,7 @@
  *
  * `dag-panel__*` below is deliberately *not* `dag-browser__*`: the search row, the scrolling list,
  * the group heading, the "nothing here" line and the footer count are shared with the component
- * library, which is a column down the right. They were called `dag-sidebar__*` while the board
+ * library, which is a tray over the dock. They were called `dag-sidebar__*` while the board
  * list was the sidebar, and one of the two surfaces using them is now a modal and the other was
  * never a sidebar — so the name says what they are, which is the parts of a filterable list panel.
  */

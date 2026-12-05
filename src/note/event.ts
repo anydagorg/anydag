@@ -1,7 +1,7 @@
 /**
- * An event: a note whose frontmatter has a `start:` and no `status:`.
+ * An event: a note whose frontmatter has a `start:` and is not a task.
  *
- * The task decision a second time. A task is a note with a `status:`; an event is a note with a
+ * The task decision a second time. A task is a note that says `kind: task`; an event is a note with a
  * `start:` and, optionally, an `end:` — so it has the block editor for its description, references,
  * backlinks, search, share and export because it is a note, and a note becomes an event by gaining
  * the line and stops being one by losing it.
@@ -17,8 +17,9 @@
  * reading, or back, reads it there — never through `Date`'s local getters, which know only the
  * machine's.
  *
- * **`status:` decides first.** A note with one is a task, and a `start:` on it is the task's start
- * date (`taskOf`); it is never also an event.
+ * **The task decides first.** A note that says `kind: task` is a task, and a `start:` on it is the
+ * task's start date (`taskOf`); it is never also an event. `kind: event` is reserved (#716,
+ * `kind.ts`): read as the kind, and nothing more yet — until #735 an event is what its `start:` says.
  *
  * **One parser reads an event**, this one, imported by the page, the server and the CLI, and held to
  * `test/fixtures/events.json`. It checks the *form* of a value and never the order of two: whether `09:00+02:00` is before `04:00-05:00` is arithmetic the
@@ -28,8 +29,9 @@
  * No browser, no React, no `@/` aliases: the local server imports this through `src/refs/extract.ts`.
  */
 import { type FrontRead, readFront } from "./front";
+import { kindOfFront } from "./kind";
 
-import { dueOf, statusOf, withKeys } from "./task";
+import { dueOf, withKeys } from "./task";
 import { instantOf, offsetOf, wallOf } from "./zone";
 
 /** What an event is, off its frontmatter: `start`, and `end` when it has one in the same form. */
@@ -54,7 +56,7 @@ const TIME = /^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}):(\d{2})(?::(\d{2}))?([Zz]|[+-]\d{
  * A `start:` or `end:` value, written the one way both parsers write it — or `undefined` when it is
  * neither a real calendar date nor a real time.
  *
- * Lenient in spelling only, `statusOf`'s rule: the separator and the offset's punctuation. An hour
+ * Lenient in spelling only, `stateOf`'s rule: the separator and the offset's punctuation. An hour
  * is `00` to `23` (so `24:00` is not a time), an offset at most fourteen hours either way, which is
  * as far from UTC as any place on earth keeps its clocks.
  */
@@ -94,8 +96,8 @@ export function eventOf(text: string): NoteEvent | undefined {
 export function eventOfFront(front: FrontRead): NoteEvent | undefined {
   const data = front.data;
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
-  const fields = data as { status?: unknown; start?: unknown; end?: unknown };
-  if (statusOf(fields.status)) return undefined;
+  if (kindOfFront(front) === "task") return undefined;
+  const fields = data as { start?: unknown; end?: unknown };
   const start = whenOf(fields.start);
   if (!start) return undefined;
   const end = whenOf(fields.end);

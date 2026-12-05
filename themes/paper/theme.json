@@ -20,9 +20,10 @@
     "outline": "#DED8CE",
     "outlineSoft": "#EBE6DD",
     "shadow": "#2B21102E",
+    "scrim": "#2B21102E",
     "externalBorder": "#C9C1B4",
 
-    "accent": "#2A63E0",
+    "accent": "#235EDF",
     "accentSoft": "#E7EEFE",
 
     "success": "#12B981",

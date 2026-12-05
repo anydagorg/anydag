@@ -289,8 +289,8 @@
   leaves `.dag-viewport`'s `flex: 1; min-width: 0` contract alone — but `.dag-body` spans the board
   list and the panels too. So `left: 50%` was the middle of the *window*: with the list open on a
   1600px screen the dock sat 116px left of the board's middle, and `right: 12px` put the zoom
-  cluster **on top of the library** whenever it was open, over the caption that says what a click
-  does. The selection bar was the visible one — it grew a rewrite field, never shrinks, reaches
+  cluster **on top of the library**, then a panel on the right, whenever it was open, over the
+  caption that says what a click does. The selection bar was the visible one — it grew a rewrite field, never shrinks, reaches
   944px, and on a narrower window it ran off both ends and covered the board list's search
   box. `App` publishes the viewport's box as `--canvas-x`/`--canvas-w` from a ResizeObserver and
   the five rules read `--canvas-mid` and `--canvas-right`; the bar is capped at the canvas and its
@@ -300,17 +300,21 @@
   on `--canvas-mid` and the zoom cluster pinned to `--canvas-right`, and each rule is right on its
   own — but nothing keeps their boxes apart, and below about 690px of canvas they meet: the dock is
   up to 327px wide and the cluster 156, and a centred bar reaches 180px past the middle. An 800×700
-  window with the library open leaves 528px, where the cluster covered the dock's `⋯`; with the
-  board list docked too it leaves 295 against a 327px dock, and `elementFromPoint` answered with the
+  window with the library open, when it was a 272px panel, left 528px, where the cluster covered the
+  dock's `⋯`; with the board list docked too it left 295 against a 327px dock, and `elementFromPoint` answered with the
   cluster at the centre of **all nine** dock controls, while a Playwright click on `⋯` timed out
   saying it intercepted pointer events (#395). A media query cannot see this one either: the canvas
   is the window minus whatever panels are open, not the window. So `useBottomBars`
   (`src/ui/bottomBars.ts`) measures the two boxes and lifts the cluster above the dock by the dock's
   own height — measured, not named, because either bar's width follows what a board can do — and
   `placeBottomBars` is the arithmetic `test/bottom-bars.test.ts` holds. `dock.spec.ts` asks
-  `elementFromPoint` at every control's centre with the library open and again with the board list
-  docked too, and checks that a wide window still has the dock at the drawing's middle and the
-  cluster 12px inside its right edge.
+  `elementFromPoint` at every control's centre with the library's tray open, with the sidebar docked
+  and with the editor panel open too, and checks that a wide window still has the dock at the
+  drawing's middle and the cluster 12px inside its right edge.
+- **A drop is asked about while the tray is still out of the way.** The library's tray steps aside
+  for a drag that leaves it, and comes back the moment the drag ends. `elementFromPoint` at the
+  release, asked after that, answers with the tray for any drop made where it stands, and the drop
+  is thrown away with nothing said. `src/edit/trayDrag.ts` asks first and tidies up second.
 - **A hue is bound, never defaulted in a component.** `hueVars()` sets `--dag-h`/`--dag-t` only when
   an element has a hue, and CSS falls back to `--dag-h-default`. Setting the property to an empty
   string would *not* trigger the `var()` fallback, which is why "bind nothing" is the mechanism.

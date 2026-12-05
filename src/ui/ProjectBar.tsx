@@ -13,7 +13,7 @@ import {
 
 import type { Hue } from "@/dsl/ir";
 import { PROJECT_LABEL, PROJECT_STATUSES, type Project, type ProjectChange, type ProjectStatus } from "@/note/project";
-import { STATUS_LABEL, STATUSES, type TaskStatus } from "@/note/task";
+import { STATE_LABEL, STATES, type TaskState } from "@/note/task";
 import { hueVars } from "@/render/hue";
 
 import { Button } from "./controls";
@@ -33,7 +33,7 @@ const STATUS_ICON = { active: CircleDot, paused: CirclePause, done: CircleCheck 
 /** What a project holds, as far as the project's page needs to say: its tasks, counted by status. */
 export interface ProjectMembers {
   /** How many tasks under the project's folder are in each status. */
-  counts: Readonly<Record<TaskStatus, number>>;
+  counts: Readonly<Record<TaskState, number>>;
   /**
    * Why this note holds nothing, when it does not: at the top level it has no folder, and in a
    * folder another project note already owns it holds nothing of its own. `undefined` when it is
@@ -71,7 +71,7 @@ export function ProjectBar({
   /** Rows after the project's own: the Tags row. */
   children?: ReactNode;
 }) {
-  const total = members ? STATUSES.reduce((n, s) => n + members.counts[s], 0) : 0;
+  const total = members ? STATES.reduce((n, s) => n + members.counts[s], 0) : 0;
   return (
     <div className="dag-taskbar dag-projectbar dag-facts" data-dag-projectbar={project.status}>
       <span className="dag-facts__label">
@@ -122,10 +122,10 @@ export function ProjectBar({
               <span className="dag-projectbar__counts" data-dag-projectbar-counts={total}>
                 {total === 0
                   ? "No tasks in it yet"
-                  : STATUSES.filter((s) => members.counts[s] > 0).map((s) => (
+                  : STATES.filter((s) => members.counts[s] > 0).map((s) => (
                       <span key={s} className="dag-projectbar__count" data-dag-projectbar-count={s}>
-                        <TaskGlyph status={s} />
-                        {members.counts[s]} {STATUS_LABEL[s].toLowerCase()}
+                        <TaskGlyph state={s} />
+                        {members.counts[s]} {STATE_LABEL[s].toLowerCase()}
                       </span>
                     ))}
               </span>

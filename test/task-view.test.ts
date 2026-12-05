@@ -25,7 +25,7 @@ const NOW = "2026-11-15";
 const row = (title: string, task: Partial<Task>, project?: string): ViewRow => ({
   name: title.toLowerCase().replace(/\s+/g, "-"),
   title,
-  task: { status: "todo", ...task },
+  task: { state: "todo", ...task },
   ...(project ? { project: { name: `${project.toLowerCase()}/${project.toLowerCase()}`, title: project } } : {}),
 });
 const titles = (rows: readonly ViewRow[]) => rows.map((r) => r.title);
@@ -93,8 +93,8 @@ describe("ordering", () => {
 describe("grouping", () => {
   const rows = [
     row("Late", { due: "2026-11-10" }),
-    row("Finished late", { status: "done", due: "2026-11-10" }),
-    row("Now", { due: NOW, status: "in-progress" }),
+    row("Finished late", { state: "done", due: "2026-11-10" }),
+    row("Now", { due: NOW, state: "in-progress" }),
     row("Soon", { due: "2026-11-22", priority: "high" }, "Atlas"),
     row("Far", { due: "2026-11-23" }, "Atlas"),
     row("Whenever", {}, "Pricing"),
@@ -105,12 +105,16 @@ describe("grouping", () => {
     expect(rows.map((r) => dueBucket(r.task, NOW))).toEqual(["overdue", "earlier", "today", "week", "later", "none"]);
   });
 
-  it("gives a status its three groups and a priority its five, empty or not", () => {
+  it("gives a state its seven groups and a priority its five, empty or not", () => {
     const status = groupRows(rows, "status", byTitle, NOW);
     expect(status.map((g) => [g.key, g.rows.length])).toEqual([
       ["in-progress", 1],
+      ["in-review", 0],
       ["todo", 4],
+      ["inbox", 0],
+      ["backlog", 0],
       ["done", 1],
+      ["cancelled", 0],
     ]);
     const priority = groupRows(rows, "priority", byTitle, NOW);
     expect(priority.map((g) => g.label)).toEqual(["Urgent", "High", "Medium", "Low", "No priority"]);
@@ -137,7 +141,7 @@ describe("filtering", () => {
   const rows = [
     row("A", { priority: "high" }, "Atlas"),
     row("B", { priority: "high", due: "2026-11-01" }),
-    row("C", { status: "in-progress" }, "Atlas"),
+    row("C", { state: "in-progress" }, "Atlas"),
     row("D", {}),
   ];
 

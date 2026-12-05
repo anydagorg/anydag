@@ -70,12 +70,13 @@ An attachment is the file itself. It has no frontmatter, so its id and title liv
 
 ### The `.anydag/` folder
 
-`<vault>/.anydag/` is the app's folder inside the vault. Two of its entries are part of the format:
+`<vault>/.anydag/` is the app's folder inside the vault. Three of its entries are part of the format:
 
 | Path | Holds |
 |---|---|
 | `.anydag/vault.json` | `{"id": "<id>"}`, the vault's own id, same shape as a document id. Its presence makes the folder a vault. |
 | `.anydag/files/<id>.json` | one attachment record each (above) |
+| `.anydag/tasks.json` | `{"last": <n>}`, the highest task number the vault has given (*Task numbers*, below). Absent until the first one is given. |
 
 The rest is app state and outside the format: `trash/` (deleted documents, kept thirty days),
 `components/` (saved components, which are boards), `settings.json`, `tags.json`. A reader may
@@ -105,3 +106,28 @@ ignore all of it. It is hidden from the listing by the dot rule above.
   [`conformance/vault/names.json`](conformance/vault/names.json).
 - **A rename does not touch ids**, so every `dag:` reference survives it. Wikilinks name documents
   by name, and the app rewrites them on a rename it makes ([`references.md`](references.md)).
+
+### Task numbers
+
+A task's `number:` ([`note.md`](note.md), *Task*) is the vault's count for it: one count for the whole
+vault, said and typed `#31`. The count is kept in `.anydag/tasks.json` as `last`, the highest number
+given so far. A reader treats a `last` that is not a whole number above zero, or a file that is not a
+JSON object, as `0`.
+
+- **A number is given, never chosen.** A writer that makes a task, or makes a note one, gives it
+  the next number in the same write: one more than the larger of `last` and the highest `number:`
+  any task in the vault carries, and writes that number back as `last`. A task made with a
+  `number:` of its own (from a template, a copy) is given a new one.
+- **Never twice.** Two writers must not give the same number. The file is read and written back
+  under the hash of what was read, and a write that finds it changed starts again. `last` never goes
+  down, and a task's number is not given again after the task is trashed or its trash expires: a
+  writer that trashes a task whose number is above `last` raises `last` to it first.
+- **Nothing else writes it.** Opening, listing, reading and indexing a vault never mint a number
+  and never write the file. A task with no `number:` keeps none until a writer changes it.
+- **Other keys in the object are kept**, so a later version's additions survive an older writer.
+- **Sync** merges two copies of the file by keeping the larger `last`. Two devices that each gave a
+  number while apart can still give the same one to two tasks: [`open-questions.md`](open-questions.md).
+
+Which writer gives the number, and how it holds the file while it does, are the app's. A second
+implementation that writes tasks into the same vault needs only the rules above to stay out of
+AnyDag's numbers.

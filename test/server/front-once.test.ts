@@ -18,7 +18,19 @@ import { frontBlock, readFront } from "../../src/note/front";
 import { hueOf, type Project, projectOf, projectStatusOf } from "../../src/note/project";
 import { QUIET } from "../../src/note/quiet";
 import { tagsOf } from "../../src/note/tags";
-import { dueOf, indexedTask, priorityOf, statusOf, type Task, taskFactsOf, taskOf } from "../../src/note/task";
+import { kindOf } from "../../src/note/kind";
+import {
+  DEFAULT_STATE,
+  dueOf,
+  indexedTask,
+  numberOf,
+  priorityOf,
+  stateOf,
+  type Task,
+  taskFactsOf,
+  taskOf,
+  whoOf,
+} from "../../src/note/task";
 import { parseQuiz } from "../../src/quiz/parse";
 import { indexTexts, refsInBoard, refsInMarkdown, titleOf } from "../../src/refs/extract";
 import { createApp } from "../../server/app";
@@ -76,13 +88,22 @@ function oldTaskOf(text: string): Task | undefined {
   const data = oldData(text);
   if (data === "none" || data === "threw") return undefined;
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
-  const fields = data as { status?: unknown; due?: unknown; start?: unknown; priority?: unknown };
-  const status = statusOf(fields.status);
-  if (!status) return undefined;
+  const fields = data as Record<string, unknown>;
+  if (kindOf(fields.kind) !== "task") return undefined;
+  const state = stateOf(fields.state) ?? DEFAULT_STATE;
+  const number = numberOf(fields.number);
   const due = dueOf(fields.due);
   const start = dueOf(fields.start);
   const priority = priorityOf(fields.priority);
-  return { status, ...(due ? { due } : {}), ...(start ? { start } : {}), ...(priority ? { priority } : {}) };
+  const who = whoOf(fields.who);
+  return {
+    state,
+    ...(number ? { number } : {}),
+    ...(priority ? { priority } : {}),
+    ...(due ? { due } : {}),
+    ...(start ? { start } : {}),
+    ...(who ? { who } : {}),
+  };
 }
 
 /* `taskFactsOf`, `tagsOf` and `frontId` read the block's lines and never its YAML: given the same
@@ -108,8 +129,8 @@ function oldEventOf(text: string): NoteEvent | undefined {
   const data = oldData(text);
   if (data === "none" || data === "threw") return undefined;
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
-  const fields = data as { status?: unknown; start?: unknown; end?: unknown };
-  if (statusOf(fields.status)) return undefined;
+  const fields = data as { kind?: unknown; start?: unknown; end?: unknown };
+  if (kindOf(fields.kind) === "task") return undefined;
   const start = whenOf(fields.start);
   if (!start) return undefined;
   const end = whenOf(fields.end);
@@ -173,11 +194,16 @@ const TEXTS: Record<string, string> = {
   "title-blank": "---\ntitle: '   '\n---\nbody\n",
   "title-number": "---\ntitle: 42\n---\nbody\n",
   "title-folded": "---\ntitle: >\n  A folded\n  title\n---\nbody\n",
-  "task-dated": "---\ntitle: Ship\nstatus: todo\ndue: 2026-01-02\nstart: 2025-12-30\npriority: High\n---\n" + BODY,
-  "task-undated": "---\nstatus: In progress\n---\n",
-  "task-bad-dates": "---\nstatus: to_do\ndue: 2026-02-30\nstart: 2026-01-01T09:00\npriority: P1\n---\nbody only\n",
-  "task-done-items": "---\nstatus: done\n---\n- [X] a\n1. [x] b\n2) [ ] c\n",
-  "task-not": "---\nstatus: blocked\ndue: 2026-01-02\n---\n",
+  "task-dated":
+    "---\ntitle: Ship\nkind: task\nnumber: 12\nstate: todo\nwho: codex\ndue: 2026-01-02\nstart: 2025-12-30\npriority: High\n---\n" +
+    BODY,
+  "task-undated": "---\nkind: Task\nstate: In progress\n---\n",
+  "task-no-state": "---\nkind: task\nnumber: '#4'\n---\n",
+  "status-alone": "---\nstatus: todo\ndue: 2026-01-02\n---\n",
+  "task-bad-dates": "---\nkind: task\nstate: to_do\ndue: 2026-02-30\nstart: 2026-01-01T09:00\npriority: P1\n---\nbody only\n",
+  "task-done-items": "---\nkind: task\nstate: done\n---\n- [X] a\n1. [x] b\n2) [ ] c\n",
+  "task-not": "---\nkind: chore\nstate: todo\ndue: 2026-01-02\n---\n",
+  "task-blocked": "---\nkind: task\nstate: blocked\ndue: 2026-01-02\n---\n",
   "project-hue": "---\ntitle: Pricing\nproject: Active\nhue: coral\n---\n",
   "project-no-hue": "---\nproject: paused\nhue: '#ff0000'\n---\n",
   "project-not": "---\nproject: yes\n---\n",
@@ -185,13 +211,14 @@ const TEXTS: Record<string, string> = {
   "event-timed": "---\nstart: 2026-10-12 09:00+0200\nend: 2026-10-12T10:30:00Z\n---\n",
   "event-mixed": "---\nstart: 2026-10-12T09:00\nend: 2026-10-14\n---\n",
   "event-with-status": "---\nstatus: todo\nstart: 2026-10-12\n---\n",
+  "task-with-start": "---\nkind: task\nstart: 2026-10-12\n---\n",
   "tags-flow": "---\ntags: [Pricing, '#launch', \"q3\", 2026, pricing]\n---\n",
   "tags-block": "---\ntags:\n- a\n  - b\n- #c\n---\n",
   "tags-string": "---\ntags: one, two three #comment\ntitle: Tagged\n---\n",
   everything:
-    "---\ntitle: All\nid: abcdefghjk\nstatus: todo\ndue: 2026-03-01\nproject: active\nstart: 2026-03-01\ntags: [x, y]\n---\n" +
+    "---\ntitle: All\nid: abcdefghjk\nkind: task\nstate: todo\ndue: 2026-03-01\nproject: active\nstart: 2026-03-01\ntags: [x, y]\n---\n" +
     BODY,
-  crlf: "---\r\ntitle: Windows\r\nstatus: todo\r\ndue: 2026-01-02\r\ntags: [a, b]\r\nid: k3f9x2m1qa\r\n---\r\n- [x] done\r\n- [ ] not\r\n",
+  crlf: "---\r\ntitle: Windows\r\nkind: task\r\nstate: todo\r\ndue: 2026-01-02\r\ntags: [a, b]\r\nid: k3f9x2m1qa\r\n---\r\n- [x] done\r\n- [ ] not\r\n",
   bom: "﻿---\ntitle: Notepad\nproject: done\nid: k3f9x2m1qa\n---\nbody\n",
   "bom-crlf": "﻿---\r\ntitle: Both\r\nstart: 2026-10-12\r\n---\r\n",
   "no-frontmatter": "Just a body.\n\n- [ ] a check item\n",
@@ -202,13 +229,13 @@ const TEXTS: Record<string, string> = {
   "two-rules": "---\nA sentence between two rules.\n---\nMore text.\n",
   "list-block": "---\n- a\n- b\n---\nbody\n",
   "scalar-block": "---\njust words\n---\nbody\n",
-  "broken-key": "---\ntitle: [unclosed\nstatus: todo\n---\nbody\n",
+  "broken-key": "---\ntitle: [unclosed\nkind: task\n---\nbody\n",
   "broken-not-key": "---\n: no key\n  bad: [\n---\nbody\n",
   "duplicate-keys":
-    "---\ntitle: One\ntitle: Two\nstatus: todo\nproject: active\nstart: 2026-10-12\ntags: [a]\nid: k3f9x2m1qa\n---\nbody\n",
-  "tab-indent": "---\ntitle: Tab\n\tstatus: todo\n---\nbody\n",
-  template: "---\ntitle: '{{title}}'\ndue: {{date}}\nstatus: todo\nstart: {{date}}\n---\n",
-  anchors: "---\nbase: &b todo\nstatus: *b\ntitle: Anchored\n---\n",
+    "---\ntitle: One\ntitle: Two\nkind: task\nproject: active\nstart: 2026-10-12\ntags: [a]\nid: k3f9x2m1qa\n---\nbody\n",
+  "tab-indent": "---\ntitle: Tab\n\tkind: task\n---\nbody\n",
+  template: "---\ntitle: '{{title}}'\ndue: {{date}}\nkind: task\nstart: {{date}}\n---\n",
+  anchors: "---\nbase: &b task\nkind: *b\ntitle: Anchored\n---\n",
   "dash-trailing": "---\ntitle: Trailing\n---   \nbody\n",
   "no-close": "---\ntitle: Never closed\nbody\n",
   quiz: "---\ntitle: Drill\nshuffle: true\n---\n\n## One? {#q1}\n- [x] y\n- [ ] n\n\n## Two?\n- [ ] y\n- [x] n\n",

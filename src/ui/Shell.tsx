@@ -42,7 +42,7 @@ import { filedIn, guess } from "@/board/guess";
 import { uploadFiles } from "@/files/upload";
 import { nextHourEvent, type NoteEvent } from "@/note/event";
 import { folderTitle, projectText, type Project } from "@/note/project";
-import { titleStem, type Task } from "@/note/task";
+import { TASKS_FOLDER_DEFAULT, titleStem, type Task } from "@/note/task";
 import {
   FAVOURITES,
   SIDEBAR,
@@ -252,6 +252,16 @@ function usePersisted<T>(value: T, write: (value: T) => void): void {
  * is not. Being one element is also what keeps the keyboard's place: a button that unmounted under
  * the Enter that pressed it dropped the focus on `<body>`.
  */
+/**
+ * The folder a new file asked for in `folder` is made in: there, except a task asked for at the top,
+ * which goes in the vault's tasks folder (#716) — one asked for in a folder, a project's, stays in it.
+ */
+const homeOf = (kind: string, folder: string | null | undefined, taskFolder: string): string | null | undefined =>
+  kind === "task" && !folder ? taskFolder : folder;
+
+/** `stem` in `folder`, or at the top for none. */
+const inFolder = (folder: string | null | undefined, stem: string): string => (folder ? `${folder}/${stem}` : stem);
+
 export function Shell({
   boards,
   notes,
@@ -259,6 +269,7 @@ export function Shell({
   titles,
   ids,
   tasks,
+  taskFolder = TASKS_FOLDER_DEFAULT,
   projects,
   events,
   tags,
@@ -301,6 +312,8 @@ export function Shell({
   ids: Readonly<Record<string, string>>;
   /** Which notes are tasks, and their status — what a row's glyph and the Tasks count draw. */
   tasks: Readonly<Record<string, Task>>;
+  /** The folder a new task is made in, when it is made in no folder of its own (#716). */
+  taskFolder?: string;
   /** Which notes are projects, and their status and colour — what marks a folder as one. */
   projects: Readonly<Record<string, Project>>;
   /** Which notes are events, and when — what a row's glyph and its menu say. */
@@ -622,7 +635,7 @@ export function Shell({
            character of a title and never a folder, which is the rule the server files by too. */
         const known = new Set(everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name.toLowerCase()));
         const stem = named?.replace(/[\\/]+/g, "-") ?? UNTITLED;
-        const base = folder ? `${folder}/${stem}` : stem;
+        const base = inFolder(homeOf(kind, folder, taskFolder), stem);
         let ask = base;
         for (let i = 2; known.has(ask.toLowerCase()); i++) ask = `${base} ${i}`;
         /* A task is a note that starts with a status, and an event one that starts at the next whole
@@ -919,6 +932,7 @@ export function Shell({
     setFolders,
     moved,
     saveFavourites,
+    taskFolder,
   ]);
 
   const create = useCallback(

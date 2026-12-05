@@ -607,7 +607,7 @@ test("space O opens the list while the caret is not in the text, and is a space 
  * as Notion puts a page's properties under its name.
  */
 test("a task's title has Untitled as its placeholder, and its properties are beside it or under it", async ({ page }) => {
-  fs.writeFileSync(file, "---\ntitle: Untitled\nstatus: todo\n---\n");
+  fs.writeFileSync(file, "---\ntitle: Untitled\nkind: task\nstate: todo\n---\n");
   await open(page);
   const title = page.locator("textarea[data-dag-note-title]");
   await expect(title).toHaveValue("");

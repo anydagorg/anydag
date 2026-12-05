@@ -15,7 +15,9 @@
 #      release, `beta*.yml` for a beta (`scripts/check-release-assets.mjs` holds the list). It is not
 #      made unless all of them are there. A beta is a pre-release; a stable release is the "latest"
 #      one, the only kind a stable build is ever offered. The notes are generated from the merged pull
-#      requests by their labels (`.github/release.yml`); edit them on GitHub afterwards.
+#      requests by their labels (`.github/release.yml`); edit them on GitHub afterwards. A stable
+#      release also holds the AppImage, the Windows setup and both disk images a second time, under
+#      version-free names, which the landing page links (`scripts/stable-downloads.mjs`).
 #   4. A stable release also carries the development health report (#529): the JSON and the MD are
 #      attached to the release, and the back-merge into develop commits them (`docs/metrics/README.md`).
 #      **No `anydag-api` release asset**: the api server is #99's, and until the `cloud` switch is
@@ -152,6 +154,11 @@ jobs:
         run: |
           ls -la out
           node scripts/check-release-assets.mjs out "$TAG"
+      # The landing page (`site/`) fetches `releases/latest/download/<name>`, which needs a name with
+      # no version in it. Stable only: `latest` is never a pre-release.
+      - name: The landing page's version-free copies
+        if: needs.verify.outputs.kind == 'stable'
+        run: node scripts/stable-downloads.mjs out "${TAG#v}"
       - name: Create the release
         run: |
           version=${TAG#v}

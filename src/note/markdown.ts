@@ -29,7 +29,7 @@ import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkStringify from "remark-stringify";
 
-import { keepWikilinks, parseWikiUrl, wikiUrl, wikilinksIn } from "../refs/wikilinks";
+import { keepWikilinks, linksIn, parseWikiUrl, taskUrl, typedRef, wikiUrl, wikilinksIn } from "../refs/wikilinks";
 import type { InlineMath } from "mdast-util-math";
 import type {
   AlignType,
@@ -203,9 +203,10 @@ function inline(nodes: PhrasingContent[], ctx: Ctx, styles: Styles = {}, out: In
 }
 
 /**
- * Text, with each `[[wikilink]]` in it as a reference the editor draws as one (decision 7). The
- * reference's `title` is the wikilink exactly as written, so it goes back to the file byte for byte —
- * never as `dag:`, and never escaped. Inside bold or italic it stays text, for the same end.
+ * Text, with each `[[wikilink]]` and each `#31` in it as a reference the editor draws as one
+ * (decision 7, #716). The reference's `title` is what was written, exactly, so it goes back to the
+ * file byte for byte — never as `dag:`, and never escaped. Inside bold or italic it stays text, for
+ * the same end.
  */
 function textWithWikilinks(value: string, styles: Styles, out: Inline[]): void {
   /* A reference is atomic and wears no marks, so `**[[Plan]]**` held as one would come back unbold.
@@ -215,9 +216,9 @@ function textWithWikilinks(value: string, styles: Styles, out: Inline[]): void {
     return;
   }
   let at = 0;
-  for (const w of wikilinksIn(value)) {
+  for (const w of linksIn(value)) {
     if (w.index > at) out.push(run(value.slice(at, w.index), styles));
-    out.push({ type: "ref", props: { href: wikiUrl(w.target, w.part), title: w.raw } });
+    out.push({ type: "ref", props: { href: w.type === "task" ? taskUrl(w.number) : wikiUrl(w.target, w.part), title: w.raw } });
     at = w.index + w.raw.length;
   }
   if (at < value.length || !at) out.push(run(value.slice(at), styles));
@@ -455,7 +456,7 @@ function piecesOf(content: Inline[], table: boolean): Piece[] {
       /* An equation with no TeX is one somebody emptied: it writes nothing. */
       const tex = inlineTex(c.props.tex);
       if (tex) out.push({ kind: "math", tex: table ? tex.replace(/\n/g, " ") : tex, display: !!c.props.display, styles: {} });
-    } else if (c.type === "ref" && parseWikiUrl(c.props.href)) {
+    } else if (c.type === "ref" && typedRef(c.props.href)) {
       out.push({ kind: "raw", text: c.props.title, styles: {} });
     } else if (c.type === "ref") {
       /* Written back with the words it was given; every surface draws the live title instead. */
