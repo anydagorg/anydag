@@ -1,5 +1,6 @@
-/* AnyDag.com — the two things this page does: switch the theme, and name the visitor's platform on
-   the download button. No analytics, no cookies, no third-party requests. */
+/* AnyDag.com — what this page's script does: switch the theme, put the visitor's system first among
+   the download buttons, and open a screenshot over the page. No analytics, no cookies, no
+   third-party requests. */
 
 (() => {
   const root = document.documentElement;
@@ -41,52 +42,63 @@
     if (chosen !== "light" && chosen !== "dark") paint(event.matches ? "dark" : "light");
   });
 
-  /* The platform, named on the button. The link is the same Releases page either way; the label and
-     the highlighted card are what change. */
-  const RELEASES = "https://github.com/mouhcineToumi/anydag/releases/latest";
-  const ua = navigator.userAgent;
-  const hinted = (navigator.userAgentData?.platform || navigator.platform || "").toLowerCase();
-  const mobile = /android|iphone|ipad|ipod/i.test(ua);
-  const platform = mobile
-    ? "unknown"
-    : /mac/.test(hinted) || /macintosh|mac os x/i.test(ua)
-      ? "mac"
-      : /win/.test(hinted) || /windows/i.test(ua)
-        ? "windows"
-        : /linux|x11/.test(hinted) || /linux/i.test(ua)
-          ? "linux"
-          : "unknown";
+  /* The downloads. The page ships three plain links to the files; this puts the visitor's system
+     first, spelt out, and makes the other two smaller. A phone, which the app does not run on, is
+     offered the downloads section. `anydagSystem` is detect.js. */
+  const narrow = matchMedia("(max-width: 480px)");
 
-  const labels = {
-    linux: "Download for Linux",
-    windows: "Download for Windows",
-    mac: "Download for macOS",
-    unknown: "Download the latest release",
-  };
-  const notes = {
-    linux: "The latest AppImage for Linux x64. Windows and macOS are on the same page.",
-    windows: "The latest installer for Windows x64. Linux and macOS are on the same page.",
-    mac: "The latest builds for macOS. Choose Apple Silicon or Intel on the release page.",
-    unknown: "Choose the file for Linux, Windows or macOS on the release page.",
-  };
+  const visitor = () =>
+    globalThis.anydagSystem({
+      userAgent: navigator.userAgent,
+      platform: navigator.userAgentData?.platform || navigator.platform,
+      maxTouchPoints: navigator.maxTouchPoints,
+      mobile: navigator.userAgentData?.mobile,
+      narrow: narrow.matches,
+    });
 
-  for (const button of document.querySelectorAll("[data-download]")) {
-    button.setAttribute("href", RELEASES);
-    if (button.id === "cta-primary" || button.id === "cta-download") {
-      const icon = button.querySelector("svg");
-      button.textContent = labels[platform];
-      if (icon) button.append(icon);
+  function paintGroup(group, system) {
+    const links = ["linux", "windows", "mac"].map((name) => group.querySelector(`[data-system="${name}"]`));
+    const first = links.find((link) => link.dataset.system === system);
+    /* The downloads section has no phone button: it is where that button goes. */
+    const phone = group.querySelector(".downloads__phone");
+    const onPhone = system === "phone" && phone !== null;
+    if (phone) phone.hidden = !onPhone;
+    /* Moved, not reordered by CSS, so Tab walks them in the order they are seen. */
+    group.append(...(first ? [first, ...links.filter((link) => link !== first)] : links));
+    for (const link of links) {
+      const quiet = onPhone || (first !== undefined && link !== first);
+      link.classList.toggle("button--quiet", quiet);
+      link.classList.toggle("button--primary", !quiet);
     }
   }
 
-  const note = document.getElementById("platform-note");
-  if (note) note.textContent = notes[platform];
-
-  for (const card of document.querySelectorAll(`.platform[data-platform="${platform}"]`)) {
-    card.classList.add("is-detected");
-    const tag = card.querySelector(".platform__tag");
-    if (tag) tag.hidden = false;
+  function paintDownloads() {
+    const system = visitor();
+    for (const group of document.querySelectorAll(".downloads")) paintGroup(group, system);
+    for (const card of document.querySelectorAll(".platform")) {
+      const here = card.dataset.platform === system;
+      card.classList.toggle("is-detected", here);
+      card.querySelector(".platform__tag").hidden = !here;
+    }
   }
+
+  paintDownloads();
+  narrow.addEventListener("change", paintDownloads);
+
+  /* macOS has a file per chip. Only Chromium will say which chip it is on; Safari and Firefox call
+     every Mac "Intel", so with no answer the link stays on Apple Silicon. */
+  navigator.userAgentData
+    ?.getHighEntropyValues?.(["architecture"])
+    .then(({ platform, architecture }) => {
+      if (platform !== "macOS" || architecture !== "x86") return;
+      for (const link of document.querySelectorAll('.downloads [data-system="mac"]')) {
+        link.href = link.href.replace("-arm64.dmg", "-x64.dmg");
+      }
+      for (const chip of document.querySelectorAll("[data-chip]")) chip.textContent = "The macOS download is for Intel Macs.";
+    })
+    .catch(() => {
+      /* A browser that refuses the question gets Apple Silicon. */
+    });
 
   /* A screenshot opens in a dialog over the page instead of navigating away. The link is still a
      link: with JavaScript off it opens the image itself, as it did before. */
