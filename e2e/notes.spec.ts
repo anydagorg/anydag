@@ -589,17 +589,17 @@ test("renaming the open note from the sidebar follows it, and deleting it leaves
   await expect(page.locator("[data-dag-welcome]")).toBeVisible({ timeout: 10_000 });
 });
 
-test("space O opens the list while the caret is not in the text, and is a space while it is", async ({ page }) => {
+test("space O opens find and run while the caret is not in the text, and is a space while it is", async ({ page }) => {
   await open(page);
   await endOf(page, "The second paragraph.");
   await page.keyboard.type(" o");
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-find]")).toHaveCount(0);
   await expect.poll(read, { timeout: 5_000 }).toContain("The second paragraph. o");
   /* Out of the text: a press on the margin beside the page. */
   await page.mouse.click(20, 600);
   await page.keyboard.press(" ");
   await page.keyboard.press("o");
-  await expect(page.locator("[data-dag-boards]")).toBeVisible();
+  await expect(page.locator("[data-dag-find]")).toBeVisible();
 });
 
 /*

@@ -31,7 +31,7 @@
 .dag-iconpick__input { flex: 1; min-width: 0; }
 
 /* Mode as three chips, the inspector's own tab rule — a pressed one is underlined, because a
-   background change alone did not read as *the* mode for the page tabs either. */
+   background change alone did not read as *the* mode for the page foot either. */
 .dag-iconpick__modes { display: flex; gap: 2px; }
 .dag-iconpick__mode {
   font: inherit;

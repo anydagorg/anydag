@@ -15,7 +15,7 @@ import { viewRows } from "@/table/values";
 import { TableError, addTab, moveTab, removeTab, setTab, stampTable } from "@/table/write";
 import { ExportButton, TABLE_EXPORTS, exportRows } from "@/ui/Export";
 import { FileProblem } from "@/ui/FileProblem";
-import { PageBar } from "@/ui/PageBar";
+import { PageFoot } from "@/ui/PageFoot";
 import { PageLoading, StateForm } from "@/ui/StateForm";
 import { refuseLocked, useLocked } from "@/settings/lock";
 import { Toolbar } from "@/ui/Toolbar";
@@ -33,7 +33,7 @@ import { aboveGrid, countByTab, problemsOf, repair, tabOfProblem, type Fix, type
  *
  * The toolbar has the title, the backlinks, Import CSV and Export. Under it, the tab's own
  * bar — Sort, Filter, how many rows show of how many, how many problems the file has, undo and redo —
- * then the grid, and the tabs along the bottom in the board's own strip.
+ * then the grid, and the document's tabs along the foot as plain words.
  *
  * **There is no Source here.** The file's problems are said in words where they apply (`problems.ts`):
  * a tab's above its grid, a column's on its header, a row's — and its cells' — on its number, each with
@@ -435,6 +435,9 @@ export function TablePage({
                 },
               ]
             : []),
+          /* A one-tab table draws no foot, so a second tab is made from here, as a one-page board's
+             second page is. Once there are two, the foot's own *Add tab* does it. */
+          ...addTabRow(ready, table.tabs.length, locked, tabEdit.add),
           ...(id ? exportRows(TABLE_EXPORTS, exportTable) : []),
         ]}
       >
@@ -507,8 +510,8 @@ export function TablePage({
       ) : null}
       {table.description ? <p className="dag-tablepage__description">{table.description}</p> : null}
       {body}
-      {ready && table.tabs.length > 0 && currentKey ? (
-        <PageBar
+      {ready && table.tabs.length > 1 && currentKey ? (
+        <PageFoot
           pages={table.tabs.map((t, i) => ({ id: tabKeys[i]!, name: t.name }))}
           page={currentKey}
           onPage={onTab}
@@ -533,6 +536,20 @@ export function TablePage({
       {children}
     </div>
   );
+}
+
+/** The page header's *Add a tab*, drawn where the foot cannot be: a table of one tab. */
+function addTabRow(ready: boolean, tabs: number, locked: boolean, add: () => void) {
+  if (!ready || tabs !== 1 || locked) return [];
+  return [
+    {
+      key: "add-tab",
+      label: "Add a tab",
+      icon: Plus,
+      hook: "data-dag-tablepage-add-tab",
+      onSelect: add,
+    },
+  ];
 }
 
 /* -- sort and filter ---------------------------------------------------------------------------- */
