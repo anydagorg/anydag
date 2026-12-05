@@ -117,7 +117,7 @@ describe("when a reminder is due", () => {
 
   it("an all-day event reminds before the start of its day in the zone", () => {
     const trip = events({ Trip: { start: "2026-12-05", end: "2026-12-07", remind: "1h" } });
-    const [r] = remindersOf(trip, 0, Number.MAX_SAFE_INTEGER, "Asia/Tokyo");
+    const [r] = remindersOf(trip, at("2026-12-01T00:00Z"), at("2026-12-10T00:00Z"), "Asia/Tokyo");
     /* Midnight in Tokyo is 15:00 UTC the day before; an hour earlier is 14:00. */
     expect(r!.begins).toBe(at("2026-12-04T15:00Z"));
     expect(r!.at).toBe(at("2026-12-04T14:00Z"));
@@ -151,11 +151,52 @@ describe("when a reminder is due", () => {
     expect(dueReminders(far, now, "UTC").next).toBe(now + LOOK_MS);
   });
 
-  it("each occurrence is its own reminder (one, until an event repeats)", () => {
-    expect(occurrencesOf({ start: "2026-12-04T09:00Z" }, at("2026-12-04T00:00Z"), at("2026-12-05T00:00Z"), "UTC")).toEqual([
-      "2026-12-04T09:00Z",
+  it("an event that happens once is its one occurrence, or none outside the range", () => {
+    const once = { start: "2026-12-04T09:00Z" };
+    expect(occurrencesOf(once, at("2026-12-04T00:00Z"), at("2026-12-05T00:00Z"), "UTC").map((o) => o.date)).toEqual([
+      "2026-12-04",
     ]);
-    expect(occurrencesOf({ start: "2026-12-04T09:00Z" }, at("2026-12-05T00:00Z"), at("2026-12-06T00:00Z"), "UTC")).toEqual([]);
+    expect(occurrencesOf(once, at("2026-12-05T00:00Z"), at("2026-12-06T00:00Z"), "UTC")).toEqual([]);
+  });
+
+  /* A weekly call on Fridays at nine, Casablanca (UTC+0 since tzdata 2026c), reminding a quarter of an hour before. */
+  const weekly = events({
+    Review: { start: "2026-12-04T09:00Z", end: "2026-12-04T09:30Z", repeat: "weekly", skip: ["2026-12-25"], remind: "15m" },
+  });
+
+  it("a weekly series reminds before each occurrence, once each", () => {
+    for (const day of ["2026-12-04", "2026-12-11", "2026-12-18", "2027-01-01"]) {
+      const now = at(`${day}T08:45Z`);
+      const { due } = dueReminders(weekly, now, "UTC");
+      expect(due.map((r) => [r.name, r.date, r.at])).toEqual([["Review", day, now]]);
+      expect(due[0]!.id).toContain(`@${day}@`);
+      expect(dueReminders(weekly, now + 30_000, "UTC", new Set(due.map((r) => r.id))).due).toEqual([]);
+    }
+    /* The day before an occurrence, the next look is its reminder's moment, at most a minute on. */
+    const eve = at("2026-12-10T08:45Z");
+    expect(dueReminders(weekly, eve, "UTC").next).toBe(eve + LOOK_MS);
+    expect(dueReminders(weekly, at("2026-12-11T08:44:30Z"), "UTC").next).toBe(at("2026-12-11T08:45Z"));
+  });
+
+  it("one occurrence fired leaves the next week's to fire", () => {
+    const first = dueReminders(weekly, at("2026-12-04T08:45Z"), "UTC").due.map((r) => r.id);
+    const next = dueReminders(weekly, at("2026-12-11T08:50Z"), "UTC", new Set(first)).due;
+    expect(next.map((r) => r.date)).toEqual(["2026-12-11"]);
+  });
+
+  it("a skipped date never reminds, nor a date after `until`", () => {
+    expect(dueReminders(weekly, at("2026-12-25T08:45Z"), "UTC").due).toEqual([]);
+    expect(dueReminders(weekly, at("2026-12-25T08:50Z"), "UTC").due).toEqual([]);
+    const ending = events({ Review: { start: "2026-12-04T09:00Z", repeat: "weekly", until: "2026-12-11", remind: "15m" } });
+    expect(dueReminders(ending, at("2026-12-11T08:45Z"), "UTC").due).toHaveLength(1);
+    expect(dueReminders(ending, at("2026-12-18T08:45Z"), "UTC")).toEqual({ due: [], next: undefined, ahead: false });
+  });
+
+  it("a series' occurrence keeps its wall clock across a change of the clocks", () => {
+    /* Weekly at nine in Paris: nine at +01:00 in winter, nine at +02:00 once summer time starts. */
+    const paris = events({ Call: { start: "2027-03-19T09:00+01:00", repeat: "weekly", remind: "10m" } });
+    const { due } = dueReminders(paris, at("2027-04-02T06:50Z"), "Europe/Paris");
+    expect(due.map((r) => [r.date, r.begins])).toEqual([["2027-04-02", at("2027-04-02T07:00Z")]]);
   });
 
   it("orders several by when each is due", () => {

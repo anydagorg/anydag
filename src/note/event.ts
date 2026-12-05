@@ -40,15 +40,17 @@ import { type FrontRead, readFront } from "./front";
 import { cleanTitle } from "./format";
 import { kindOfFront } from "./kind";
 import { remindOfFront } from "./remind";
+import { seriesOf, type Series } from "./repeat";
 import { scalarOf } from "./scalar";
 import { dueOf, withKeys } from "./task";
 import { instantOf, offsetOf, wallOf } from "./zone";
 
 /**
  * What an event is, off its frontmatter: `start`, `end` when it has one in the same form, and `where`
- * when it says where — an address or a link, trimmed, as written.
+ * when it says where — an address or a link, trimmed, as written. One that repeats has its series'
+ * three lines too (`repeat.ts`, #736): the rule, the day it stops and the days it skips.
  */
-export interface NoteEvent {
+export interface NoteEvent extends Partial<Series> {
   start: string;
   end?: string;
   where?: string;
@@ -148,12 +150,18 @@ export function eventOfFront(front: FrontRead): NoteEvent | undefined {
   const data = front.data;
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
   if (kindOfFront(front) === "task") return undefined;
-  const fields = data as { start?: unknown; end?: unknown; where?: unknown };
+  const fields = data as { start?: unknown; end?: unknown; where?: unknown; repeat?: unknown; until?: unknown; skip?: unknown };
   const start = whenOf(fields.start);
   if (!start) return undefined;
   const end = whenOf(fields.end);
   const where = whereOf(fields.where);
-  return { start, ...(end && isDay(end) === isDay(start) ? { end } : {}), ...(where ? { where } : {}), ...remindOfFront(data) };
+  return {
+    start,
+    ...(end && isDay(end) === isDay(start) ? { end } : {}),
+    ...(where ? { where } : {}),
+    ...seriesOf(fields),
+    ...remindOfFront(data),
+  };
 }
 
 /** The frontmatter lines an event's write sets, in the order a new one is added: the kind first. */

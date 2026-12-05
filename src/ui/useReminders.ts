@@ -45,7 +45,7 @@ const titleOf = (name: string, titles: Readonly<Record<string, string>>) =>
 
 /** What a reminder's notification says: when it starts, in how long, and where. */
 function noteBody(event: NoteEvent, r: Reminder, now: number): string {
-  const when = whenWords(r.start === event.start ? event : { start: r.start });
+  const when = whenWords({ start: r.start, ...(r.end ? { end: r.end } : {}) });
   const parts = [`Starts ${startsIn(r.begins, now)}`, when];
   if (event.where) parts.push(event.where);
   return parts.join(" · ");
@@ -70,9 +70,9 @@ export function useReminders(list: Listing, onOpen: (name: string, start?: strin
   useEffect(() => {
     if (off) return undefined;
     return onDesktopOpen((tag) => {
-      /* A tag is `name@moment`; one shown before a reload is known by its name alone. */
+      /* A tag is `name@date@moment`; one shown before a reload is known by its name alone. */
       const r = byTag.current.get(tag);
-      const name = r?.name ?? tag.slice(0, tag.lastIndexOf("@"));
+      const name = r?.name ?? tag.split("@").slice(0, -2).join("@");
       if (name) open.current(name, r?.start);
     });
   }, [off]);

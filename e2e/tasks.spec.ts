@@ -783,7 +783,7 @@ test("#31 typed into find-and-run is the task carrying it, and Enter opens it", 
   /* A number no task carries says so, and opens nothing. */
   await openBoards(page);
   await box.fill("#999999999");
-  await expect(page.locator("[data-dag-search-task-none]")).toHaveText("no task is #999999999 in this vault");
+  await expect(page.locator("[data-dag-search-task-none]")).toContainText("No task is #999999999");
 });
 
 test("the seven states: each one is in the menu with its key, is written to the file, and reads back", async ({ page }) => {

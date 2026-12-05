@@ -14,12 +14,14 @@ import { setImmediate as yieldNow } from "node:timers/promises";
 
 import type { Context, Hono } from "hono";
 
-import { isDay, eventOf, whereOf, withEvent, type EventChange } from "../../src/note/event";
+import { isDay, eventOf, whereOf, withEvent, type EventChange, type NoteEvent } from "../../src/note/event";
 import { logStamp, withLogEntry } from "../../src/note/log";
 import { remindOf, remindProblem, withRemind } from "../../src/note/remind";
+import { repeatOf, untilOf, withSeries, withSkipped, type SeriesChange } from "../../src/note/repeat";
+import { detachedText, endKept, occurrences } from "../../src/note/series";
 import { projectFolders, projectFor, projectOf, withProject } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
-import { indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
+import { dueOf, indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
 import { projectLogWords, taskLogWords } from "../../src/note/tasklog";
 import { inTemplates } from "../../src/note/template";
 import { resolveWikiRefs, titleOf, type Ref } from "../../src/refs/extract";
@@ -45,6 +47,7 @@ import {
   DeleteBody,
   DraftBody,
   EventBody,
+  OccurrenceBody,
   PatchBody,
   ProjectBody,
   PutBody,
@@ -288,6 +291,129 @@ async function corpusAnswer(c: Context, s: Session): Promise<Response> {
 }
 
 /** The zone a time with no offset is read in: the vault's settings, else the app's, else this machine's. */
+/**
+ * The times an occurrence moved alone is given: what the body sends, read in the vault's zone, else
+ * the occurrence's own — an end left out keeping its length when only the start moved.
+ */
+function occurrenceTimes(
+  body: { start?: unknown; end?: unknown },
+  was: { start: string; end?: string },
+  zone: string,
+): { start: string; end: string | null } {
+  try {
+    const start = typeof body.start === "string" ? placed("start", body.start, zone) : was.start;
+    if ("end" in body)
+      return { start, end: body.end === null || body.end === undefined ? null : placed("end", str(body.end), zone) };
+    return { start, end: start === was.start ? (was.end ?? null) : endKept(was, start, zone) };
+  } catch (e) {
+    throw err(400, (e as Error).message);
+  }
+}
+
+/**
+ * The file one occurrence becomes (`detachedText`): the series without its three lines, at `at`, with
+ * its own place when one is sent, and titled as the series — checked as an event is.
+ */
+function occurrenceText(
+  series: string,
+  name: string,
+  at: { start: string; end: string | null },
+  body: { where?: unknown },
+): string {
+  let text = detachedText(series, at);
+  if ("where" in body) text = withEvent(text, { where: whereOf(body.where) ?? null });
+  const occurrence = eventOf(text);
+  if (!occurrence || (at.end !== null && occurrence.end !== at.end))
+    throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
+  if (endsBeforeItStarts(occurrence))
+    throw err(400, `\`${occurrence.end}\` is before \`${occurrence.start}\`: an event ends after it starts`);
+  return titleOf(text) ? text : withTitle(text, leafOf(name), "note");
+}
+
+/**
+ * The second of *this one*'s two writes: the series with the date skipped, over the sha1 it was read
+ * at. Refused, the first — the file `copy` — is taken back, so a copy is never left beside a date the
+ * series still has; and if even that fails, the answer says which two files to look at.
+ */
+async function skipOrTakeBack(s: Session, read: { name: string; text: string; base: string }, next: string, copy: string) {
+  try {
+    await s.vault.write(read.name, "note", next, read.base);
+  } catch (e) {
+    try {
+      await s.vault.delete(copy, "note");
+    } catch {
+      throw err(
+        500,
+        `made \`${copy}\` but could not skip its date in \`${read.name}\`, nor take \`${copy}\` back: delete one of the two`,
+      );
+    }
+    if (e instanceof Conflict)
+      throw err(409, `\`${read.name}\` changed while its occurrence was being moved; nothing was written, try again`);
+    throw e;
+  }
+}
+
+/** The `start` and `end` an event write asks for, each read in the vault's zone; `null` takes one out. */
+function timesOf(body: { start?: unknown; end?: unknown }, zone: string): EventChange {
+  const change: EventChange = {};
+  for (const key of ["start", "end"] as const) {
+    if (!(key in body)) continue;
+    const raw = body[key];
+    if (raw === null) {
+      change[key] = null;
+      continue;
+    }
+    try {
+      change[key] = placed(key, raw, zone);
+    } catch (e) {
+      throw err(400, (e as Error).message);
+    }
+  }
+  return change;
+}
+
+/** What an event write must leave true of the file it wrote: refused with the reason when it does not. */
+function eventCheck(name: string, event: NoteEvent | undefined, asked: EventChange, series: SeriesChange): void {
+  if ((asked.start || asked.end || asked.where || series.repeat) && !event)
+    throw err(400, `\`${name}\` is not an event: give it a start as well`);
+  /* `until:` and `skip:` belong to a series: on an event that does not repeat they would be lines nobody reads. */
+  if ((series.until || series.skip?.length) && !event?.repeat)
+    throw err(400, `\`${name}\` does not repeat: give it a \`repeat\` as well as \`until\` or \`skip\``);
+  if (!event) return;
+  if (asked.end && event.end !== asked.end)
+    throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
+  if ((asked.start || asked.end) && endsBeforeItStarts(event))
+    throw err(400, `\`${event.end}\` is before \`${event.start}\`: an event ends after it starts — send \`end\` too`);
+}
+
+/**
+ * The series lines a body asks for, each checked: a `repeat` that is one of the words, an `until`
+ * that is a date, a `skip` of dates. `repeat: null` makes it one event again, its `until` and `skip`
+ * going with it.
+ */
+function seriesChangeOf(body: { repeat?: unknown; until?: unknown; skip?: unknown }): SeriesChange {
+  const out: SeriesChange = {};
+  if ("repeat" in body) {
+    if (body.repeat === null) return { repeat: null, until: null, skip: null };
+    const repeat = repeatOf(body.repeat);
+    if (!repeat)
+      throw err(400, `\`${str(body.repeat)}\` is not a repeat: daily, weekdays, weekly, every N weeks, monthly or yearly`);
+    out.repeat = repeat;
+  }
+  if ("until" in body) {
+    const until = body.until === null ? null : untilOf(body.until);
+    if (until === undefined) throw err(400, `\`${str(body.until)}\` is not a date: write \`until\` YYYY-MM-DD`);
+    out.until = until;
+  }
+  if ("skip" in body) {
+    const raw = body.skip === null ? [] : body.skip;
+    if (!Array.isArray(raw) || raw.some((d) => dueOf(d) === undefined))
+      throw err(400, "`skip` is a list of dates, each YYYY-MM-DD");
+    out.skip = raw.length ? (raw as string[]) : null;
+  }
+  return out;
+}
+
 export function zoneOf(s: Session): string {
   return (
     zoneIn(readPrefs(s, "vault")) ?? zoneIn(readPrefs(s, "app")) ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? "UTC"
@@ -740,25 +866,19 @@ export function docRoutes(app: Hono, s: Session): void {
   app.post("/__board/event", async (c) => {
     const body = await bodyAs(c, EventBody);
     const name = str(body.name);
-    const change: EventChange = {};
-    const zone = zoneOf(s);
-    for (const key of ["start", "end"] as const) {
-      if (!(key in body)) continue;
-      const raw = body[key];
-      if (raw === null) change[key] = null;
-      else {
-        try {
-          change[key] = placed(key, raw, zone);
-        } catch (e) {
-          throw err(400, (e as Error).message);
-        }
-      }
-    }
+    const change = timesOf(body, zoneOf(s));
     /* A place is a line, as written: an address, or a link the page opens (#735). A blank one is none. */
     if ("where" in body) change.where = whereOf(body.where) ?? null;
+    const series = seriesChangeOf(body);
     /* A reminder is its own line, written after the event's (`withRemind`, #737). */
     const remind = remindAsked(body);
-    if (!Object.keys(change).length && remind === undefined) throw err(400, "expected `start`, `end`, `where` or `remind`");
+    if (!Object.keys(change).length && !Object.keys(series).length && remind === undefined)
+      throw err(400, "expected `start`, `end`, `where`, `repeat`, `until`, `skip` or `remind`");
+    /* A writer that read the file says so — an agent answering *all* for a series — and a stale read is a 409. */
+    if (body.base != null) {
+      const current = await mustRead(s.vault, name, "note");
+      if (body.base !== current.base) throw new Conflict(current.base, current.text);
+    }
     const text = await recompute(
       s.vault,
       name,
@@ -772,21 +892,43 @@ export function docRoutes(app: Hono, s: Session): void {
         if (asked.start && !("end" in asked) && was?.end !== undefined && isDay(was.end) !== isDay(asked.start)) asked.end = null;
         /* A plain note made an event is written `kind: event` with its start (`eventChangeFor`), and an
            event made a plain note again loses that line with its times — its place stays, unread. */
-        const next = remind === undefined ? withEvent(t, asked) : withRemind(withEvent(t, asked), remind);
-        const event = eventOf(next);
-        if ((asked.start || asked.end || asked.where || remind) && !event)
-          throw err(400, `\`${name}\` is not an event: give it a start as well`);
-        if (event && asked.end && event.end !== asked.end) {
-          throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
-        }
-        if (event && (asked.start || asked.end) && endsBeforeItStarts(event)) {
-          throw err(400, `\`${event.end}\` is before \`${event.start}\`: an event ends after it starts — send \`end\` too`);
-        }
+        const lines = withSeries(withEvent(t, asked), series);
+        const next = remind === undefined ? lines : withRemind(lines, remind);
+        eventCheck(name, eventOf(next), asked, series);
+        if (remind && !eventOf(next)) throw err(400, `\`${name}\` is not an event: give it a start as well`);
         return next;
       },
       "the event",
     );
     return c.json({ name, event: eventOf(text) ?? null });
+  });
+
+  /* One occurrence of a series moved or changed alone — *this one* (#736): two writes, the new file
+     and then the series' `skip:`, and the first taken back when the second is refused, so a copy is
+     never left beside a day the series still has. *All* is the route above, on the series' file. */
+  app.post("/__board/event/occurrence", async (c) => {
+    const body = await bodyAs(c, OccurrenceBody);
+    const name = str(body.name);
+    const date = dueOf(body.date);
+    if (!date) throw err(400, `\`${str(body.date)}\` is not a date: write it YYYY-MM-DD`);
+    const zone = zoneOf(s);
+    const current = await mustRead(s.vault, name, "note");
+    if (body.base != null && body.base !== current.base) throw new Conflict(current.base, current.text);
+    const event = eventOf(current.text);
+    if (!event?.repeat) throw err(400, `\`${name}\` does not repeat: change it with /__board/event`);
+    const was = occurrences(event, date, date, zone).find((o) => o.date === date);
+    if (!was) throw err(400, `\`${name}\` has no occurrence on ${date}`);
+    const text = occurrenceText(current.text, name, occurrenceTimes(body, was, zone), body);
+    /* Named after the series' title, and dated: its title says what it is, its name which day. */
+    const copy = await s.vault.create(titleName(`${titleOf(text) ?? leafOf(name)} ${date}`, folderOf(name)), "note", text);
+    await skipOrTakeBack(s, { name, text: current.text, base: current.base }, withSkipped(current.text, event.skip, date), copy);
+    return c.json({
+      name,
+      event: eventOf((await mustRead(s.vault, name, "note")).text) ?? null,
+      copy,
+      id: await s.vault.peekId(copy, "note"),
+      occurrence: eventOf((await mustRead(s.vault, copy, "note")).text),
+    });
   });
 
   /* -- a table ----------------------------------------------------------------------------- */

@@ -23,6 +23,7 @@ import { byDocument } from "@/search/results";
 import { useSearch } from "@/search/useSearch";
 import type { Found } from "@/search/wire";
 
+import { LoadingLine, StateForm } from "./StateForm";
 import { IconButton } from "./controls";
 import { Dialog } from "./Dialog";
 import { PLACES, type Place, type PlaceId } from "./places";
@@ -49,6 +50,8 @@ interface Props {
   files?: string[];
   /** Every folder on disk, the empty ones included — which is why it is not derived from `boards`. */
   folders: string[];
+  /** Whether the listing has answered: an empty list is a fact only once it has. */
+  loaded?: boolean;
   /** What each file is called, by name: a row says this, and the search looks in it too. */
   titles?: Readonly<Record<string, string>>;
   /** Each document's tags, by name — what a tag chip in the box narrows the list to (#327). */
@@ -169,9 +172,13 @@ function NumberedTask({
           <span className="dag-board__what dag-voice-fact">{`#${number}`}</span>
         </button>
       ) : (
-        <p className="dag-panel__empty" data-dag-search-task-none="">
-          {`no task is #${number} in this vault`}
-        </p>
+        <StateForm
+          heading="h2"
+          title={`No task is #${number}`}
+          sentence="Task numbers are set on a task's own page."
+          data={{ "data-dag-search-task-none": "" }}
+          className="dag-panel__state"
+        />
       )}
     </section>
   );
@@ -206,11 +213,7 @@ function TagOptions({
           <span className="dag-board__what dag-voice-fact">{t.count === 1 ? "1 document" : `${t.count} documents`}</span>
         </button>
       ))}
-      {offered.length === 0 ? (
-        <p className="dag-panel__empty" data-dag-search-tags-empty="">
-          {reading ? "reading the tags…" : `no tag matches “${typed}”`}
-        </p>
-      ) : null}
+      <BrowserTagsState offered={offered.length} reading={reading} typed={typed} />
     </section>
   );
 }
@@ -265,6 +268,7 @@ export function BoardBrowser({
   tables = NO_TABLES,
   files = NO_FILES,
   folders,
+  loaded = true,
   titles = NO_TITLES,
   tags = NO_TAGS,
   tasks = NO_TASKS,
@@ -809,11 +813,14 @@ export function BoardBrowser({
 
         <PlaceHits places={placeHits} onOpen={openPlace} />
 
-        {!picking && entries.length === 0 && terms.length === 0 ? (
-          <p className="dag-panel__empty">
-            {tag ? `nothing is tagged ${tag}` : "nothing here yet: the sidebar makes a board or a note"}
-          </p>
-        ) : null}
+        <BrowserListState
+          picking={picking !== null}
+          entries={entries.length}
+          terms={terms.length}
+          loaded={loaded}
+          tag={tag}
+          onClearTag={() => setTag(null)}
+        />
 
         {lines && lines.length > 0 ? (
           <div
@@ -858,15 +865,17 @@ export function BoardBrowser({
                 </span>
               </button>
             ))}
-            {hits.length === 0 ? (
-              <p className="dag-panel__empty" data-dag-hits-empty="">
-                {!settled
-                  ? "searching the text of every board and note…"
-                  : shown.length === 0 && root.folders.length === 0
-                    ? `nothing matches “${query}”`
-                    : `no text matches “${query}”`}
-              </p>
-            ) : null}
+            <BrowserHitsState
+              hits={hits.length}
+              settled={settled}
+              query={query}
+              shown={shown.length}
+              folders={root.folders.length}
+              onClear={() => {
+                setQuery("");
+                searchRef.current?.focus();
+              }}
+            />
             {miss && sidebar ? (
               <div className="dag-hits__make">
                 {/* The board first: it is what Enter on a miss makes. */}
@@ -926,6 +935,86 @@ const WHAT: Record<string, string> = {
   table: "table",
   equation: "equation",
 };
+
+/** A tag search with no match: the list's state form, or the one quiet line while tags are read. */
+function BrowserTagsState({ offered, reading, typed }: { offered: number; reading: boolean; typed: string }) {
+  if (offered > 0) return null;
+  if (reading) return <LoadingLine label="Reading the tags…" className="dag-panel__loading" />;
+  return (
+    <StateForm
+      heading="h2"
+      title={`No tag matches “${typed}”`}
+      sentence="Tags come from a document's frontmatter."
+      data={{ "data-dag-search-tags-empty": "" }}
+      className="dag-panel__state"
+    />
+  );
+}
+
+/** The file list's own state: read, nothing there, or the line while the vault is listed. */
+function BrowserListState({
+  picking,
+  entries,
+  terms,
+  loaded,
+  tag,
+  onClearTag,
+}: {
+  picking: boolean;
+  entries: number;
+  terms: number;
+  loaded: boolean;
+  tag: string | null;
+  onClearTag(): void;
+}) {
+  if (picking || entries > 0 || terms > 0) return null;
+  if (!loaded) return <LoadingLine label="Reading the vault…" className="dag-panel__loading" />;
+  return (
+    <StateForm
+      heading="h2"
+      title="Nothing here yet"
+      sentence={tag ? `Nothing is tagged ${tag}.` : "The sidebar makes a board or a note."}
+      actions={tag ? [{ label: "Clear the tag", onClick: onClearTag }] : []}
+      data={{ "data-dag-browser-empty": "" }}
+      className="dag-panel__state"
+    />
+  );
+}
+
+/** A text search with no hit: the state form, or the line while the vault's text is searched. */
+function BrowserHitsState({
+  hits,
+  settled,
+  query,
+  shown,
+  folders,
+  onClear,
+}: {
+  hits: number;
+  settled: boolean;
+  query: string;
+  shown: number;
+  folders: number;
+  onClear(): void;
+}) {
+  if (hits > 0) return null;
+  if (!settled) return <LoadingLine label="Searching the text…" className="dag-panel__loading" />;
+  const nothing = shown === 0 && folders === 0;
+  return (
+    <StateForm
+      heading="h2"
+      title={nothing ? `Nothing matches “${query}”` : `No text matches “${query}”`}
+      sentence={
+        nothing
+          ? "No file in this vault has that in its name or text."
+          : "The files above match by name; none has that in its text."
+      }
+      actions={[{ label: "Clear", onClick: onClear }]}
+      data={{ "data-dag-hits-empty": "" }}
+      className="dag-panel__state"
+    />
+  );
+}
 
 /** A diagram's kind as a word in the result line, lower case like the rest of it — "git graph", "C4". */
 function kindWord(what: string): string {

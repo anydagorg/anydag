@@ -157,7 +157,7 @@ test("Escape lets go of the words, then the tag, then the card; the chip's × sa
 
   /* A `#` nothing matches says so, and Enter picks nothing. */
   await box.fill("#nothing-like-this");
-  await expect(page.locator("[data-dag-search-tags-empty]")).toHaveText("no tag matches “nothing-like-this”");
+  await expect(page.locator("[data-dag-search-tags-empty]")).toContainText("No tag matches “nothing-like-this”");
   await box.press("Enter");
   await expect(page.locator("[data-dag-search-tag]")).toHaveCount(0);
   await box.press("Escape");

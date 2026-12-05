@@ -57,13 +57,14 @@ export function remindOfFront(data: unknown): { remind?: string } {
   return remind ? { remind } : {};
 }
 
-/** The lines a reminder's line goes after, the nearest first: an event's own, in its order. */
-const AFTER = ["where", "end", "start"] as const;
+/** The lines a reminder's line goes after, the nearest first: an event's own, a series' last (#736). */
+const AFTER = ["skip", "until", "repeat", "where", "end", "start"] as const;
 
 /**
  * `text` with its frontmatter's `remind:` set to `remind`, or taken out for `null` — one line, and
- * every other byte as it was (`withKeys`). A new line goes after the event's last line (its place, its
- * end, its start), so a file reads in the order the event's page says it. The value is written as
+ * every other byte as it was (`withKeys`). A new line goes after the event's last line (a series'
+ * `skip`, `until` or `repeat`, its place, its end, its start), so a file reads in the order the
+ * event's page says it. The value is written as
  * `remindOf` spells it; a caller checks it first ({@link remindProblem}).
  */
 export function withRemind(text: string, remind: string | null): string {

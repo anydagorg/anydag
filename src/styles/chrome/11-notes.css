@@ -454,6 +454,9 @@ html[data-dag-locked] .dag-connect-handle { display: none; }
 .dag-export__toggle {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  /* A working control holds its width: Export and Exporting… are one box (#665). */
+  min-width: 9em;
   gap: 6px;
   padding: 5px 10px;
   font: inherit;

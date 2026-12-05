@@ -46,8 +46,16 @@ export const Project = named(
 
 export const NoteEvent = named(
   "Event",
-  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, `where` it is — an address, or a link — and `remind`, how long before its start the app reminds (`30m`). An event across days is one event.",
-  z.object({ start: z.string(), end: z.string().optional(), where: z.string().optional(), remind: z.string().optional() }),
+  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`).",
+  z.object({
+    start: z.string(),
+    end: z.string().optional(),
+    where: z.string().optional(),
+    repeat: z.string().optional(),
+    until: z.string().optional(),
+    skip: z.array(z.string()).optional(),
+    remind: z.string().optional(),
+  }),
 );
 
 export const Removed = named(

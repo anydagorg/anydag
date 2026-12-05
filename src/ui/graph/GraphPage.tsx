@@ -5,7 +5,7 @@ import { groupsOf, shown, type Graph, type Shown } from "@/graph/model";
 import { colours } from "@/graph/palette";
 import { GROUP_BY_LINKS, simForces, type GraphView } from "@/graph/view";
 import { useTabActive, useTabKeep } from "@/ui/tabs/keep";
-import { Button } from "@/ui/controls";
+import { LoadingLine, StateForm } from "@/ui/StateForm";
 import { ZoomBar } from "@/ui/ZoomBar";
 import type { Theme } from "@/theme/contract";
 
@@ -55,6 +55,74 @@ const typingIn = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 const forcesKey = (v: GraphView) => JSON.stringify(v.forces);
+
+/**
+ * The graph's failed and empty states, and the one line while it is read (#665). A named function
+ * rather than a chain inside the page, so the page keeps one job and the checker one branch per
+ * condition.
+ */
+function GraphState({
+  failed,
+  problem,
+  graph,
+  empty,
+  view,
+  onChange,
+}: {
+  failed: boolean;
+  problem: "version" | "failed" | null | undefined;
+  graph: Graph | null;
+  empty: "vault" | "filtered" | null;
+  view: GraphView | null;
+  onChange(view: GraphView): void;
+}) {
+  if (failed)
+    return (
+      <div className="dag-graph__empty" role="status" data-dag-graph-problem="webgl">
+        <StateForm
+          heading="h2"
+          title="The graph cannot be drawn"
+          sentence="This browser or this machine cannot give it WebGL 2."
+        />
+      </div>
+    );
+  if (problem === "version")
+    return (
+      <div className="dag-graph__empty" role="status" data-dag-graph-problem="version">
+        <StateForm heading="h2" title="This page is older than the server" sentence="Reload it to draw the graph." />
+      </div>
+    );
+  if (problem === "failed" && !graph)
+    return (
+      <div className="dag-graph__empty" role="status" data-dag-graph-problem="failed">
+        <StateForm heading="h2" title="The vault's links did not come" sentence="Trying again in a moment." />
+      </div>
+    );
+  if (empty === "vault")
+    return (
+      <div className="dag-graph__empty" role="status">
+        <StateForm heading="h2" title="Nothing to draw yet" sentence="This vault has no file." />
+      </div>
+    );
+  if (empty === "filtered" && view)
+    return (
+      <div className="dag-graph__empty" role="status">
+        <StateForm
+          heading="h2"
+          title="The filters leave no file"
+          sentence="No file in this vault matches the filters."
+          actions={[{ label: "Show every file", onClick: () => onChange({ ...view, rules: [], orphans: true }) }]}
+        />
+      </div>
+    );
+  if (!graph)
+    return (
+      <div className="dag-graph__empty">
+        <LoadingLine label="Reading the graph…" />
+      </div>
+    );
+  return null;
+}
 
 export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string): void }) {
   const data = useGraphData();
@@ -277,28 +345,7 @@ export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string):
         {/* The scene puts its own GL canvas in here, and takes it away when it ends. */}
         <div ref={surface} className="dag-graph__surface" role="img" aria-label={label} data-dag-graph-surface="" />
         <canvas ref={labelCanvas} className="dag-graph__labels" aria-hidden="true" />
-        {failed ? (
-          <div className="dag-graph__empty" role="status" data-dag-graph-problem="webgl">
-            <p>The graph needs WebGL 2, which this browser or this machine cannot give it.</p>
-          </div>
-        ) : data.problem === "version" ? (
-          <div className="dag-graph__empty" role="status" data-dag-graph-problem="version">
-            <p>This page is older than the server. Reload it to draw the graph.</p>
-          </div>
-        ) : data.problem === "failed" && !graph ? (
-          <div className="dag-graph__empty" role="status" data-dag-graph-problem="failed">
-            <p>The vault's links did not come. Trying again in a moment.</p>
-          </div>
-        ) : empty === "vault" ? (
-          <div className="dag-graph__empty" role="status">
-            <p>Nothing to draw yet: this vault has no file.</p>
-          </div>
-        ) : empty === "filtered" && view ? (
-          <div className="dag-graph__empty" role="status">
-            <p>The filters leave no file to show.</p>
-            <Button onClick={() => change({ ...view, rules: [], orphans: true })}>Show every file</Button>
-          </div>
-        ) : null}
+        <GraphState failed={failed} problem={data.problem} graph={graph} empty={empty} view={view} onChange={change} />
         {graph && sub && !failed ? <Find ref={find} names={names} byDegree={sub.byDegree} onPick={pick} onOpen={open} /> : null}
         {graph && view && !failed ? (
           <Panel

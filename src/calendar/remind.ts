@@ -6,10 +6,11 @@
  * change to the event list and when its timer rings, so moving an event moves its reminder and
  * trashing one takes it away with nothing to cancel. Held to a fake clock in `test/remind.test.ts`.
  *
- * **Once per occurrence.** A reminder's id is the event's name and the moment it is due, so it fires
- * once; a move or a new `remind:` is another moment and so another reminder. **Written against a
- * list of occurrences** ({@link occurrencesOf}): today the one start, and once an event repeats (#736)
- * its expansion over the range asked, so each occurrence reminds once without this file knowing how.
+ * **Once per occurrence.** A reminder's id is the event's name, the occurrence's date and the moment
+ * it is due, so each occurrence fires once; a move or a new `remind:` is another moment and so another
+ * reminder. **Written against a series' occurrences** ({@link occurrencesOf}, which asks `occurrences`
+ * in `src/note/series.ts`, #736): an event that repeats reminds once per occurrence, each counted from
+ * its own start, and a skipped date or one past `until:` is no occurrence, so it never reminds.
  *
  * **Only while the app is open, and never late**: a reminder is shown from its moment until its event
  * starts (a minute's grace for one that is due at the start), so a page opened a few minutes after a
@@ -18,8 +19,9 @@
  *
  * No React, no DOM: the hook owns the timer, the storage and the notification.
  */
-import { hasOffset, isDay, type NoteEvent } from "../note/event";
+import { dayOf, hasOffset, isDay, type NoteEvent } from "../note/event";
 import { remindMs } from "../note/remind";
+import { type Occurrence, occurrences } from "../note/series";
 import { instantOf } from "../note/zone";
 
 /** How long after its moment a reminder due at its event's start (`remind: 0m`) may still be shown. */
@@ -28,14 +30,24 @@ export const GRACE_MS = 60_000;
 /** The longest wait between two looks: a timer set for days drifts across a sleeping laptop. */
 export const LOOK_MS = 60_000;
 
+/** How far past now one look works reminders out: a day, which every look a minute apart covers again. */
+const AHEAD_MS = 86_400_000;
+
+/** How far ahead a reminder still counts as one to ask the browser's permission for. */
+const YEAR_MS = 366 * AHEAD_MS;
+
 /** One reminder of one occurrence of an event. */
 export interface Reminder {
-  /** `name@moment`: what is kept so it fires once. */
+  /** `name@date@moment`: what is kept so each occurrence fires once. */
   id: string;
   /** The event's note. */
   name: string;
+  /** The occurrence's date, the day its series puts it on (`series.ts`): the start's day for one event. */
+  date: string;
   /** The occurrence's `start:` value, as the file (or its repeat) gives it. */
   start: string;
+  /** Its `end:`, when it has one. */
+  end?: string;
   /** When the occurrence starts, epoch milliseconds, in the zone. */
   begins: number;
   /** When the reminder is due: `begins` less the event's `remind:`. */
@@ -60,28 +72,31 @@ export function beginsAt(start: string, zone: string): number {
 }
 
 /**
- * The starts of an event's occurrences that begin from `from` to `to`, epoch milliseconds, in `zone`.
- * An event happens once, so it is its own start or nothing. **The one place a repeat (#736) plugs in**:
- * its expansion over the range goes here, and every reminder of it follows.
+ * An event's occurrences that begin from `from` to `to`, epoch milliseconds, in `zone`: a series'
+ * from `occurrences` (`src/note/series.ts`, #736) — never a skipped date or one after `until:` — and an
+ * event that happens once, its one start or nothing. `limit` caps how many, earliest first.
  */
-export function occurrencesOf(event: NoteEvent, from: number, to: number, zone: string): string[] {
-  const begins = beginsAt(event.start, zone);
-  return begins >= from && begins <= to ? [event.start] : [];
+export function occurrencesOf(event: NoteEvent, from: number, to: number, zone: string, limit?: number): Occurrence[] {
+  return occurrences(event, dayOf(from, zone), dayOf(to, zone), zone, limit).filter((o) => {
+    const begins = beginsAt(o.start, zone);
+    return begins >= from && begins <= to;
+  });
 }
 
 /**
- * Every reminder of `events` whose occurrence starts from `from` to `to`, by when it is due. An event
- * with no `remind:` has none.
+ * Every reminder of `events` whose occurrence starts from `from` to `to` and its reminder's length on,
+ * by when it is due: each one due up to `to` is among them. An event with no `remind:` has none.
  */
 export function remindersOf(events: Readonly<Record<string, NoteEvent>>, from: number, to: number, zone: string): Reminder[] {
   const out: Reminder[] = [];
   for (const [name, event] of Object.entries(events)) {
     if (!event.remind) continue;
     const before = remindMs(event.remind);
-    for (const start of occurrencesOf(event, from, to + before, zone)) {
+    for (const { date, start, end } of occurrencesOf(event, from, to + before, zone)) {
       const begins = beginsAt(start, zone);
       const at = begins - before;
-      out.push({ id: `${name}@${new Date(at).toISOString()}`, name, start, begins, at });
+      const id = `${name}@${date}@${new Date(at).toISOString()}`;
+      out.push({ id, name, date, start, ...(end ? { end } : {}), begins, at });
     }
   }
   return out.sort((a, b) => a.at - b.at || a.name.localeCompare(b.name));
@@ -108,15 +123,20 @@ export function dueReminders(
 ): Due {
   const due: Reminder[] = [];
   let soonest: number | undefined;
-  /* Every occurrence that has not begun, or began within the grace. */
-  for (const r of remindersOf(events, now - GRACE_MS, Number.MAX_SAFE_INTEGER, zone)) {
+  /* Every occurrence that has not begun, or began within the grace, with its reminder due by a day on. */
+  for (const r of remindersOf(events, now - GRACE_MS, now + AHEAD_MS, zone)) {
     if (fired.has(r.id)) continue;
     if (r.at <= now) {
       if (now < Math.max(r.begins, r.at + GRACE_MS)) due.push(r);
     } else if (soonest === undefined || r.at < soonest) soonest = r.at;
   }
-  const ahead = soonest !== undefined;
-  return { due, next: ahead ? Math.min(soonest!, now + LOOK_MS) : undefined, ahead };
+  const ahead = soonest !== undefined || laterReminder(events, now, zone);
+  return { due, next: ahead ? Math.min(soonest ?? Number.POSITIVE_INFINITY, now + LOOK_MS) : undefined, ahead };
+}
+
+/** Whether any event with a reminder has an occurrence that begins within a year from now. */
+function laterReminder(events: Readonly<Record<string, NoteEvent>>, now: number, zone: string): boolean {
+  return Object.values(events).some((e) => !!e.remind && occurrencesOf(e, now, now + YEAR_MS, zone, 1).length > 0);
 }
 
 /** Fired ids kept, without those whose moment is more than a day gone: nothing old can fire again. */

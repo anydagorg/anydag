@@ -536,15 +536,15 @@ or `days` — `1` for the view this browser used last — with `date=` and `days
 | Where | What it does |
 |---|---|
 | the sidebar | **Calendar** opens the page; **New event** makes `untitled` at the next whole hour, an hour long, and names it in its title; an event's row wears a calendar clock; a row's menu makes a plain note an event, or an event a note |
-| the Calendar page | an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a run of 1–14 days as an all-day row over an hour grid, or the same week as rows — one day to a row with the hours across — with a small month beside it; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
-| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; the top bar's `⋯` has *Not an event*, and a plain note's has *Make it an event* |
+| the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a run of 1–14 days as an all-day row over an hour grid, or the same week as rows — one day to a row with the hours across — with a small month beside it; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
+| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, *Repeats* when it does (words, read-only: the file's `repeat:` line says it), and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; the top bar's `⋯` has *Not an event*, and a plain note's has *Make it an event* |
 | a task's own page | a *Starts* date beside *Due* |
 | a board | a placed event's card says *Event* and when |
 | a project's bar | *Open calendar*, filtered to it |
 | `?view=1`, a snapshot, the PDF | the event's time on a line above the text, in the reader's zone, and its place — a link that opens, or an address as written |
 | Settings | *Weeks start on*, the person's |
 
-Fifteen things are load-bearing:
+Sixteen things are load-bearing:
 
 - **An event is a note that says `kind: event` and has a `start:`** (#735, C2.0). A date is all day
   and a time is a time — there is no `all-day:` key, a second key that could disagree with the first.
@@ -572,6 +572,47 @@ Fifteen things are load-bearing:
 - **An event across days is one event**: one file, one entry in `/__board/list`'s `events` and the
   index, one row in `event_list` — never one a day — and `itemsOf` gives it a first and a last day,
   which the month and the all-day row draw as one bar across them.
+- **An event repeats by three lines, and one file is the series** (#736, C2.1): `repeat:` — `daily`,
+  `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`, read by `repeatOf`, no `rrule:` — `until:`,
+  the last day it can fall on, **included**, and `skip:`, the dates it does not happen, written as a
+  flow list earliest first (`withSeries`, `src/note/repeat.ts`; `until:` and `skip:` are read only on a
+  series). The occurrences are **worked out for a range and never stored**, by one pure function,
+  `occurrences` in `src/note/series.ts` (series + range + zone → occurrences), which the calendar's
+  `itemsOf` (through `occurrencesOf`), `event_list` and the occurrence route all call. Its rules,
+  held by `test/series.test.ts` and `spec/conformance/note/occurrences.json`:
+  - **The start is the first occurrence** and each later one is a step **counted from the start**,
+    never from the one before — so a short month drags no later one back.
+  - **`monthly` on a day the month lacks falls on the month's last day**: 31 January → 28 (29)
+    February → 31 March → 30 April. **`yearly` on 29 February falls on 28 February** in a year
+    without one. `weekdays` is the start, whatever day it is, then each Monday to Friday after it.
+  - **An occurrence keeps the series' wall-clock time in the vault's zone** (*The time zone*): the
+    start's clock reading there, on the occurrence's date, with that day's offset — a weekly nine
+    o'clock is at nine across both Europe's and the United States' changes. A time inside a
+    spring-forward gap is an hour on (`instantOf`'s rule); a time written with no offset stays one.
+    The server reads it in the vault's zone, the page in the viewer's — which is the vault's unless
+    a person chose another.
+  - **It jumps to the range**: `firstStep` is arithmetic — days, weeks, months or years from the
+    start to the range — so a range a year away from a series ten years old costs what the range
+    holds. `weekdays` walks the range's own days. At most `MOST_OCCURRENCES` (1,100) per call.
+  - An occurrence's **date** is what `skip:` names and what `until:` is compared with.
+- **Moving or changing one occurrence asks *this one* or *all*.** On the calendar, an occurrence
+  (`CalItem.occurrence`, its series in `CalItem.series`, `name` the series' file — so a click opens the
+  series) is dragged like any event, and **where it is let go a menu asks** — `ScopeMenu`, the item
+  menu's own control (`MenuCard`): *This one* or *All*, Escape writing nothing. **All** writes the one
+  file: `seriesMoved` carries the occurrence's move back to the series' first — its start and end
+  keeping their clock, and `until:` and `skip:` moved the same days, so every occurrence follows and
+  none falls off the end. **This one** is `POST /__board/event/occurrence`: the server checks the
+  date is an occurrence of the file as it read it, writes **a new file** — the series' text, body
+  and place included, without `repeat:`, `until:` and `skip:` (`detachedText`), at the new times,
+  titled as the series and named `<title> <date>` — and then **the series with the date in its
+  `skip:`, over the sha1 it read**. If that second write is refused the server deletes the copy and
+  answers 409, *nothing was written*; if even that fails it says, in words, which two files to look
+  at. The page shows a refusal in a toast (`data-dag-calendar-refused`). In MCP, `event_set` takes
+  `scope: "this" | "all"` — **required when the event repeats** — and `date` for *this one*;
+  `event_create` takes `repeat` and `until`, and `event_list` reports `repeat` (rule, `until`,
+  `skip`) and, given `since` and `until`, each series' `occurrences` there. An event's own page is
+  its series: what it changes is *all*, and it says how the event repeats, read-only
+  (`data-dag-eventbar-repeat`).
 - **One parser reads it**, `eventOf` from `src/note/event.ts`, which the server imports, held to
   `test/fixtures/events.json` — the moments too (`whenOf`), lenient in spelling only: a space or a `t` for the `T`,
   `+0200` and `+02` for `+02:00`. **They check the form and never the order**: whether an end comes
@@ -674,7 +715,9 @@ Names claimed, grepped first: `dag-calendar*`, `dag-cal-*`, `dag-cal-mini*`, `da
 `dag-eventbar*` (since #735 `dag-eventbar__where*`, `dag-eventbar__open` and `dag-eventbar__place`
 too), `dag-eventline`, `dag-sidebar__event`, `data-dag-calendar*`, `data-dag-cal-*` (`data-dag-cal-place`),
 `data-dag-cal-mini*`, `data-dag-cal-rows`, `data-dag-cal-row`, `data-dag-cal-start`,
-`data-dag-eventbar*` (`data-dag-eventbar-where`, `data-dag-eventbar-open`, `data-dag-eventbar-place`),
+`data-dag-eventbar*` (`data-dag-eventbar-where`, `data-dag-eventbar-open`, `data-dag-eventbar-place`, and since #736
+`data-dag-eventbar-repeat`), `data-dag-eventline-repeat`, `dag-calendar__repeat`, `data-dag-cal-occurrence`,
+`data-dag-cal-scope`, `data-dag-cal-scope-item`, `data-dag-calendar-refused`,
 `data-dag-eventline`, `data-dag-sidebar-calendar`, `data-dag-sidebar-new-event`,
 `data-dag-sidebar-event`, `data-dag-note-make-event`, `data-dag-projectbar-calendar`, and for the
 menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-moving`,
@@ -701,9 +744,10 @@ a task, not the morning.
 - **When it is due is `src/calendar/remind.ts`, pure**: `dueReminders(events, now, zone, fired)` gives
   the reminders to show now and when to look again, and `test/remind.test.ts` holds it to a fake clock.
   **An all-day event's start is the start of its day** in the zone the calendar draws in. **Written
-  against a list of occurrences** (`occurrencesOf`): today an event's one start; a repeat (#736) is
-  its expansion there, and each occurrence reminds once.
-- **Once, and never late.** A reminder's id is the event's name and its moment, kept for the session
+  against a series' occurrences**: `occurrencesOf` asks `occurrences` (`src/note/series.ts`, #736)
+  for the days around now, so a repeating event reminds once per occurrence, counted from that
+  occurrence's start; a skipped date or one after `until:` is no occurrence and never reminds.
+- **Once, and never late.** A reminder's id is the event's name, the occurrence's date and its moment, kept for the session
   and per vault in this browser (`dag:reminders-shown`, a `writeLocal` key, a day's worth), so a reload
   in the same minute or a second tab does not show it again — and a move or a new value is another
   moment, so another reminder. One is shown from its moment until its event starts (a minute's grace
@@ -758,8 +802,8 @@ Names claimed, grepped first: `data-dag-setting-time-zone` and the storage keys 
 `dag:time-zone-seen`.
 
 **Out, and why:** Google Calendar sync; notifications other than an event's reminder (C2.2), and any
-while the app is closed; recurring events (a small
-language of its own, and the first thing that would need a time zone per event rather than an
-offset); attendees (the description holds them; C2.0 left guests out);
+while the app is closed; the calendar standard's
+repeat rules (`rrule:`, rejected at C2.1 — they say *the third Thursday* and nobody writes them by
+hand), and repeating tasks (T2.0); attendees (the description holds them; C2.0 left guests out);
 a colour per event (a project's is the colour); and quizzes and boards on the calendar
 (a board's created date is already in the listing).

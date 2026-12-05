@@ -128,12 +128,11 @@ async function refusePatches(page: Page): Promise<() => number> {
   return () => tried;
 }
 
-test("a nudge the server refuses this page its credential for goes back, says so, and the page says it lost the server", async ({
+test("a nudge the server refuses this page its credential for does not save, and the page says it lost the server", async ({
   page,
 }) => {
   await open(page);
   const tried = await refusePatches(page);
-  const drawn = await item(page).getAttribute("style");
   const before = fs.readFileSync(file, "utf8");
   await expect(page.locator("[data-dag-server-lost]")).toHaveCount(0);
 
@@ -142,13 +141,12 @@ test("a nudge the server refuses this page its credential for goes back, says so
   await page.keyboard.press("ArrowRight");
 
   await expect.poll(tried, { timeout: 5_000 }).toBeGreaterThan(0);
-  await expect(notice(page)).toContainText("no longer lets this page in");
-  await expect(notice(page)).toContainText("not saved");
-  /* The lasting notice: what happened and the way back, there for as long as the page is open. */
+  /* The page state — not a toast — says what happened and that nothing is saved, and takes the
+     page for as long as the server refuses it (#665). The tab and the shell stay. */
   const lost = page.locator("[data-dag-server-lost]");
   await expect(lost).toBeVisible();
-  await expect(lost).toContainText("nothing here is saved");
+  await expect(lost).toContainText("The app lost its server");
+  await expect(lost).toContainText("Nothing here is saved");
   await expect(lost).toHaveAttribute("role", "alert");
-  await expect(item(page)).toHaveAttribute("style", drawn!);
   expect(fs.readFileSync(file, "utf8")).toBe(before);
 });

@@ -18,6 +18,7 @@
  * So nothing here reads a `Date`'s local getters, which only ever know the machine's.
  */
 import { dayOf, EVENT_LENGTH_MS, isDay, momentOf, timeOf, type NoteEvent } from "../note/event";
+import { occurrences } from "../note/series";
 import type { Task } from "../note/task";
 import { inTemplates } from "../note/template";
 import { currentZone, instantOf, utc, wallOf } from "../note/zone";
@@ -54,6 +55,13 @@ export interface CalItem {
   at?: { start: number; end: number };
   task?: Task;
   event?: NoteEvent;
+  /**
+   * One occurrence of an event that repeats (#736): the day its series puts it on. `event` is then
+   * that occurrence's times, `series` the series' own, and `name` the series' file — which is what
+   * opening it opens.
+   */
+  occurrence?: string;
+  series?: NoteEvent;
 }
 
 /** What the calendar reads off `/__board/list` — the page's `BoardTree` and the CLI's listing both have it. */
@@ -220,7 +228,54 @@ export function placeTask(task: Task): Pick<CalItem, "first" | "last"> | undefin
   return { first, last };
 }
 
+/**
+ * Where an event is drawn around `first` to `last`: once, where it is — or, for a series, each
+ * occurrence (#736), as an item of its own: its own times, the series' place, and the date it falls
+ * on. Those are worked out in the viewer's zone a day either side of the range — a time keeps its
+ * offset, so a day here can be the day before in the series' zone — and `itemsOf` keeps what touches
+ * the days.
+ */
+function eventPlaces(
+  series: NoteEvent,
+  first: string,
+  last: string,
+): Pick<CalItem, "first" | "last" | "allDay" | "at" | "event" | "occurrence" | "series">[] {
+  if (!series.repeat) return [{ ...placeEvent(series), event: series }];
+  return occurrences(series, addDays(first, -1), addDays(last, 1), currentZone()).map((o) => {
+    const event: NoteEvent = {
+      start: o.start,
+      ...(o.end ? { end: o.end } : {}),
+      ...(series.where ? { where: series.where } : {}),
+    };
+    return { ...placeEvent(event), event, occurrence: o.date, series };
+  });
+}
+
+/** How a series repeats, in words: `Weekly`, `Every 2 weeks, until Fri, Mar 26, 2027`. */
+export function repeatWords(event: NoteEvent, thisYear?: string): string {
+  if (!event.repeat) return "";
+  const rule = event.repeat === "weekdays" ? "Every weekday" : event.repeat[0]!.toUpperCase() + event.repeat.slice(1);
+  return event.until ? `${rule}, until ${dayWords(event.until, thisYear)}` : rule;
+}
+
 const RANK: Readonly<Record<CalKind, number>> = { event: 0, task: 1, note: 2 };
+
+/** What one note of the listing puts on the calendar around `first` to `last`, of the kinds `show` names. */
+function itemsOfNote(listing: Listing, name: string, show: ReadonlySet<CalKind>, first: string, last: string): CalItem[] {
+  const title = listing.titles?.[name] ?? name.slice(name.lastIndexOf("/") + 1);
+  const task = listing.tasks?.[name];
+  const event = listing.events?.[name];
+  if (task) {
+    const at = show.has("task") ? placeTask(task) : undefined;
+    return at ? [{ kind: "task", name, title, ...at, allDay: true, task }] : [];
+  }
+  if (event)
+    return show.has("event") ? eventPlaces(event, first, last).map((one) => ({ kind: "event", name, title, ...one })) : [];
+  const made = show.has("note") ? listing.created?.[name] : undefined;
+  if (!made) return [];
+  const day = dayOf(new Date(made));
+  return [{ kind: "note", name, title, first: day, last: day, allDay: true }];
+}
 
 /**
  * Everything the listing puts on the calendar, of the kinds `show` names, that touches `first` to
@@ -234,27 +289,11 @@ export function itemsOf(
   last: string,
   keep: (name: string) => boolean = () => true,
 ): CalItem[] {
-  const title = (name: string) => listing.titles?.[name] ?? name.slice(name.lastIndexOf("/") + 1);
   const out: CalItem[] = [];
-  const add = (item: CalItem) => {
-    if (item.last >= first && item.first <= last && keep(item.name)) out.push(item);
-  };
   for (const name of listing.notes) {
     if (inTemplates(name, listing.templates)) continue;
-    const task = listing.tasks?.[name];
-    const event = listing.events?.[name];
-    if (task) {
-      const at = show.has("task") ? placeTask(task) : undefined;
-      if (at) add({ kind: "task", name, title: title(name), ...at, allDay: true, task });
-    } else if (event) {
-      if (show.has("event")) add({ kind: "event", name, title: title(name), ...placeEvent(event), event });
-    } else if (show.has("note")) {
-      const made = listing.created?.[name];
-      if (made) {
-        const day = dayOf(new Date(made));
-        add({ kind: "note", name, title: title(name), first: day, last: day, allDay: true });
-      }
-    }
+    for (const item of itemsOfNote(listing, name, show, first, last))
+      if (item.last >= first && item.first <= last && keep(item.name)) out.push(item);
   }
   return out.sort(
     (a, b) =>
