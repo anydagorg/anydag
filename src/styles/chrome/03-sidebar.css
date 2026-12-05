@@ -28,8 +28,9 @@
      same row (#319). `--sidebar-row` used to live on the tree alone, so a favourite's row fell back
      to `height: auto` — shorter than the 24px tool it holds, which is what made `.dag-sidebar__favs`
      scroll. `Sidebar.tsx` reads it from the tree's computed style to place the rows it has not
-     drawn. The phone's taller row is the sheet's rule below. */
-  --sidebar-row: 30px;
+     drawn — in px, which is why it is registered below. It is the sidebar row (#663), at the
+     person's Text size; the phone's taller row is the sheet's rule below. */
+  --sidebar-row: var(--chrome-row-sidebar);
   height: 100%;
   min-height: 0;
   font-size: var(--chrome-text-md);
@@ -37,6 +38,9 @@
   background: var(--dag-color-paper100);
   border-right: 1px solid var(--dag-color-outline);
 }
+/* Registered as a length so that `getComputedStyle` hands `Sidebar.tsx` the row's px, not the
+   `calc()` the Text size multiplies it by: unregistered, a custom property computes to its text. */
+@property --sidebar-row { syntax: "<length>"; inherits: true; initial-value: 30px; }
 /* `data-sidebar-sized` is React's (a width that is not the default); `data-sidebar-dragging` is the
    grip's, painted for the length of a drag so the column follows the pointer from the first pixel. */
 .dag-shell:is([data-sidebar-sized], [data-sidebar-dragging]) .dag-sidebar { --sidebar-cap: max(232px, 50vw); }
@@ -126,7 +130,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: var(--sidebar-row);
   padding: 0 8px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -172,7 +176,9 @@
   flex: none;
   margin: 12px 8px 4px 16px;
 }
-.dag-sidebar__section h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); text-overflow: ellipsis; white-space: nowrap; }
+/* The heading speaks the label voice (`dag-voice-label`, #663): the section's own 12px margin is the
+   space above it, so the heading's own is taken off. */
+.dag-sidebar__section h2 { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* What the filter holds back, after the heading's word: *Files · tasks hidden*. Regular weight, so
    the section still reads as one heading at a glance. */
 .dag-sidebar__filtered { min-width: 0; overflow: hidden; font-weight: var(--dag-ui-weight-regular); text-overflow: ellipsis; white-space: nowrap; }
@@ -226,7 +232,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  min-height: 30px;
+  min-height: var(--sidebar-row);
   padding: 2px 4px 2px calc(8px + var(--depth, 0) * 16px);
 }
 .dag-sidebar__ask {
@@ -487,6 +493,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   align-items: center;
   gap: 8px;
   width: 100%;
+  min-height: var(--chrome-row-sidebar);
   padding: 6px 8px;
   font: inherit;
   text-align: left;
@@ -509,7 +516,8 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   color: var(--dag-color-ink);
   background: var(--dag-color-accentSoft);
 }
-.dag-sidebar__who-name { font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A sidebar row's words, regular: in the column only the open file is heavy (#663). */
+.dag-sidebar__who-name { font-size: var(--chrome-text-md); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dag-sidebar__menu {
   position: absolute;
   left: 0;
@@ -529,20 +537,9 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar__menu--row { position: fixed; right: auto; bottom: auto; min-width: 184px; }
 .dag-sidebar__menu-danger:hover { color: var(--dag-color-danger); }
 
-/* Deleting a folder with everything in it: the Settings card's shape, over the whole
-   window rather than over the canvas, because it is asked from the sidebar and the sidebar is not
-   in the canvas. The one card here that dims what is behind it — the rest are things somebody
-   opened to look at, and this is a question the page waits on. Names grepped first: `dag-purge*`
-   and `data-dag-purge*` were nobody's, and `data-dag-sidebar-dialog` is what `Shell` counts as
-   inside the column. */
-/* Two classes deep, because it is worn beside `.dag-settings__scrim`, which is declared further down
-   with one class and so won every tie: this card was `absolute` at 20 for as long as it existed,
-   whatever the rule said, and nothing noticed until the Settings modal (50) opened it. */
-.dag-settings__scrim.dag-purge__scrim {
-  position: fixed;
-  z-index: var(--dag-ui-layer-modal);
-  background: color-mix(in srgb, var(--dag-color-ink) 14%, transparent);
-}
+/* A question that destroys something (deleting a tag, going back a release): the Settings card's
+   shape inside the dialog frame, which dims the page behind it. Names grepped first: `dag-purge*`
+   and `data-dag-purge*` were nobody's. */
 .dag-purge { width: 420px; }
 .dag-purge__mark { flex: none; color: var(--dag-color-danger); }
 .dag-purge .dag-settings__head h2 { overflow-wrap: anywhere; }
@@ -613,13 +610,14 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-vault__menu { top: calc(100% + 4px); bottom: auto; left: 8px; right: 8px; z-index: var(--dag-ui-layer-popover); max-height: 70vh; overflow-y: auto; }
 /* Two classes deep: a menu item's every `span` is `flex: 1`, and the mark is a span. */
 .dag-vault__item > .dag-vault__mark { flex: none; }
-.dag-vault__item { height: auto; min-height: 38px; padding: 4px 8px; }
+.dag-vault__item { height: auto; min-height: var(--chrome-row-list); padding: 4px 8px; }
 .dag-vault__item[aria-checked="true"] { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
 .dag-vault__item[aria-checked="true"] .dag-vault__title { font-weight: var(--dag-ui-weight-strong); }
 .dag-vault__item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dag-vault__text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .dag-vault__item .dag-vault__text > span { flex: none; }
-.dag-vault__title { font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+/* Regular: in a list only the current vault is heavy (the `aria-checked` rule above, #663). */
+.dag-vault__title { font-size: var(--chrome-text-md); color: var(--dag-color-ink); }
 .dag-vault__tick { flex: none; color: var(--dag-color-accent); }
 .dag-vault__rule { margin: 4px 0; border: none; border-top: 1px solid var(--dag-color-outlineSoft); }
 .dag-vault__namebox { padding: 2px 0; }
@@ -727,12 +725,13 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   box-shadow: var(--dag-ui-elevation-overlay);
   scrollbar-width: thin;
 }
-.dag-sidebar__filter-head { margin: 2px 6px 4px; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
+/* The label voice (`dag-voice-label`), at the top of its card, so with no space above it. */
+.dag-sidebar__filter-head { margin: 2px 6px 4px; }
 .dag-sidebar__filter-row {
   display: flex;
   align-items: center;
   gap: 7px;
-  min-height: 30px;
+  min-height: var(--chrome-row-sidebar);
   padding: 0 6px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -761,11 +760,11 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 }
 .dag-sidebar__filter-row[aria-checked="true"] .dag-sidebar__filter-tick { background: var(--dag-color-accent); border-color: var(--dag-color-accent); }
 .dag-sidebar__filter-word { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dag-sidebar__filter-count { flex: none; font-size: var(--chrome-text-xs); color: var(--dag-color-slate); font-variant-numeric: tabular-nums; }
+.dag-sidebar__filter-count { flex: none; font-variant-numeric: tabular-nums; }
 .dag-sidebar__filter-all {
   display: flex;
   align-items: center;
-  min-height: 30px;
+  min-height: var(--chrome-row-sidebar);
   padding: 0 6px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -833,7 +832,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   box-shadow: none;
   font-size: var(--chrome-text-lg);
   /* The tree and the favourites are one row height here too. */
-  --sidebar-row: 44px;
+  --sidebar-row: var(--dag-ui-control-touch);
   animation: dag-sheet-in var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
 @keyframes dag-sheet-in { from { transform: translateX(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -841,7 +840,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar[data-sheet] .dag-vault__name { font-size: var(--chrome-text-xl); }
 .dag-sidebar[data-sheet] .dag-sidebar__act,
 .dag-sidebar[data-sheet] .dag-sidebar__row,
-.dag-sidebar[data-sheet] .dag-more__item { height: 44px; font-size: var(--chrome-text-lg); gap: 12px; }
+.dag-sidebar[data-sheet] .dag-more__item { height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); gap: 12px; }
 .dag-sidebar[data-sheet] .dag-sidebar__row { padding-left: calc(10px + var(--depth, 0) * 18px); }
 .dag-sidebar[data-sheet] .dag-sidebar__indent { width: calc(var(--depth, 0) * 18px); left: 10px; }
 .dag-sidebar[data-sheet] .dag-sidebar__section h2,
@@ -850,7 +849,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 /* 44×44 each, even though the ⋯ and the + keep their 14px glyph (#209). */
 .dag-sidebar[data-sheet] .dag-sidebar__tool { width: 44px; height: 44px; }
 .dag-sidebar[data-sheet] .dag-sidebar__filter-row,
-.dag-sidebar[data-sheet] .dag-sidebar__filter-all { min-height: 44px; font-size: var(--chrome-text-lg); }
+.dag-sidebar[data-sheet] .dag-sidebar__filter-all { min-height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); }
 .dag-sidebar[data-sheet] .dag-sidebar__row:has(+ .dag-sidebar__tools) { padding-right: 52px; }
 .dag-sidebar[data-sheet] .dag-sidebar__tool[data-dag-sidebar-add] { display: none; }
 .dag-sidebar[data-sheet] .dag-sidebar__name-input,
@@ -859,7 +858,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar[data-sheet] .dag-sidebar__line--ask { padding-block: 0; }
 .dag-sidebar[data-sheet] .dag-sidebar__menu-switch { min-height: 44px; }
 /* Settings shares the foot with Trash and the two cloud rows; it was the one 28px row left. */
-.dag-sidebar[data-sheet] .dag-sidebar__account { min-height: 44px; }
+.dag-sidebar[data-sheet] .dag-sidebar__account { min-height: var(--dag-ui-control-touch); }
 .dag-sidebar[data-sheet] .dag-sidebar__foot { padding: 8px 12px 16px; }
 .dag-sidebar[data-sheet] .dag-sidebar__tree { padding-bottom: 12px; }
 /* The selection's bar on a phone, begun by a long press: a finger's size, like the rows. */
@@ -995,7 +994,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   .dag-toolbar .dag-backlinks__toggle { justify-content: center; min-width: 44px; height: 44px; padding: 0 8px; border-color: transparent; }
   .dag-pagemore--narrow { display: flex; }
   .dag-pagemore__group--narrow { display: flex; }
-  .dag-pagemore__menu .dag-more__item { height: 44px; font-size: var(--chrome-text-lg); }
+  .dag-pagemore__menu .dag-more__item { height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); }
   .dag-pagemore__menu { min-width: 240px; max-width: calc(100vw - 16px); }
   .dag-export__menu,
   .dag-backlinks__list { max-width: calc(100vw - 16px); }

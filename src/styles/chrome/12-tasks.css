@@ -374,7 +374,7 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 30px;
+  min-height: var(--chrome-row-sidebar);
   padding: 0 8px;
   font-size: var(--chrome-text-md);
   white-space: nowrap;
@@ -394,7 +394,8 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   height: 1px;
   background: var(--dag-color-outlineSoft);
 }
-.dag-tagedit__opt mark { color: inherit; background: none; font-weight: var(--dag-ui-weight-strong); }
+/* What was typed, underlined rather than heavy: in a list only the current row and what needs you are (#663). */
+.dag-tagedit__opt mark { color: inherit; background: none; text-decoration: underline; text-underline-offset: 2px; }
 .dag-tagedit__unused { margin-left: auto; padding-left: 12px; font-size: var(--chrome-text-xs); color: var(--dag-color-slate); }
 .dag-tagedit__hues { padding: 0 4px 4px; }
 .dag-tagedit__why {
@@ -894,16 +895,19 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-tasks__twisty > svg:first-child { color: var(--dag-color-slate); transition: rotate var(--dag-ui-motion-fast) var(--dag-ui-motion-ease); }
 .dag-tasks__twisty[aria-expanded="false"] > svg:first-child { rotate: -90deg; }
 .dag-tasks__twisty:focus-visible { box-shadow: var(--focus-ring-inset); }
-.dag-tasks__n { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
+/* A count is a fact, and regular: in a list only the current row and what needs you are heavy (#663). */
+.dag-tasks__n { color: var(--dag-color-slate); }
 .dag-tasks__rows { display: flex; flex-direction: column; }
 
-/* A row: the mark, the title, the page mark, then its columns, each a fixed width so they line up. */
+/* A row: the mark, the title, the page mark, then its columns, each a fixed width so they line up.
+   A list row (#663), its rule inside its height. */
 .dag-tasks__row {
   position: relative;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 38px;
+  min-height: var(--chrome-row-list);
   padding: 0 16px 0 10px;
   border-bottom: 1px solid var(--dag-color-outlineSoft);
 }
@@ -944,8 +948,6 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-slate);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -955,8 +957,6 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-slate);
   white-space: nowrap;
 }
 .dag-tasks__changed > svg { flex: none; }
@@ -979,7 +979,7 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
   .dag-tasks__cell--project { display: none; }
 }
 @media (max-width: 719px) {
-  .dag-tasks__row { min-height: 44px; padding-inline: 12px 8px; }
+  .dag-tasks__row { min-height: var(--dag-ui-control-touch); padding-inline: 12px 8px; }
   .dag-tasks__title { font-size: var(--chrome-text-lg); }
 }
 
@@ -1014,7 +1014,8 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-more__item.dag-tasks-menu__item > .dag-tasks-menu__label { flex: 1; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .dag-tasks-menu__hint { flex: none; }
 .dag-tasks-menu__tick { flex: none; color: var(--dag-color-accent); }
-.dag-tasks-menu__heading { margin: 6px 8px 2px; font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
+/* The label voice (`dag-voice-label`); the rule before a group is the space above it. */
+.dag-tasks-menu__heading { margin: 6px 8px 2px; }
 .dag-tasks-menu__rule { width: 100%; height: 1px; margin: 4px 0; background: var(--dag-color-outlineSoft); border: none; }
 .dag-tasks-menu__foot { margin: 4px 8px 2px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 .dag-tasks-menu__box { display: inline-flex; flex: none; color: var(--dag-color-slate); }
@@ -1150,7 +1151,7 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 38px;
+  min-height: var(--chrome-row-list);
   padding: 0 16px 0 22px;
 }
 .dag-tasks-new__row:focus-within { box-shadow: var(--focus-ring-inset); }

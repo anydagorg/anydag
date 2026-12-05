@@ -1,0 +1,479 @@
+<title>AnyDag Calendar Interaction</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; every window is drawn to scale in width, at 0.72 of its pixels; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff; --scrim: rgb(0 0 0 / 0.22);
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; --scrim: rgb(0 0 0 / 0.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; --scrim: rgb(0 0 0 / 0.5); color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); }
+::selection { background: var(--fill-3); color: var(--fg); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 21px/1.3 var(--sans); margin: 72px 0 6px; text-wrap: balance; scroll-margin-top: 16px; }
+h3 { font: 600 16px/1.4 var(--sans); margin: 36px 0 4px; }
+h4 { font: 600 13px/1.4 var(--sans); margin: 0 0 6px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; border-radius: 3px; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.meta { color: var(--soft); font-size: 13px; }
+.soft { color: var(--soft); }
+.toc { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; max-width: none; }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); margin-top: 20px; align-items: start; }
+.note { font-size: 14px; min-width: 0; margin-top: 8px; }
+.note p { margin-bottom: 6px; max-width: none; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+th:first-child, td:first-child { white-space: nowrap; font-weight: 600; }
+.scroll { overflow-x: auto; max-width: 100%; }
+.cap { font-size: 13px; color: var(--soft); margin: 6px 0 14px; }
+.rec, .tag { display: inline-block; font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 3px; }
+.tag { border-color: var(--fill-3); color: var(--soft); }
+.ask { border: 1.5px solid var(--strong); border-radius: 10px; padding: 18px; background: var(--surface); margin-top: 28px; }
+.ask ol { margin: 0; padding-left: 20px; } .ask li { margin-bottom: 6px; }
+.pair { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-start; }
+.pair > div { min-width: 0; max-width: 100%; }
+.pair > div:first-child .cap { max-width: 737px; }
+.pair > div:last-child .cap { max-width: 281px; }
+.pair > div:only-child .cap, .pair.same > div .cap { max-width: 737px; }
+
+/* A window */
+.win { box-sizing: border-box; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden;
+  background: var(--surface); font-size: 11.5px; line-height: 1.35; }
+.w1440 { width: 1037px; height: 648px; }
+.w1024 { width: 737px; height: 504px; }
+.w390 { width: 281px; height: 608px; }
+.w1440.sbd { grid-template-columns: 196px minmax(0, 1fr); }
+.w1024.sbd { grid-template-columns: 184px minmax(0, 1fr); }
+.sb { background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 7px; display: flex; flex-direction: column; gap: 1px; min-width: 0; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 5px; white-space: nowrap; min-width: 0; }
+.row .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row.cur { background: var(--fill-2); font-weight: 600; }
+.row.head { font-weight: 600; }
+.row.q, .row .n { color: var(--soft); }
+.row.in { padding-left: 20px; }
+.ic { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--soft); border-radius: 3px; box-sizing: border-box; }
+.ic.big { width: 15px; height: 15px; border-radius: 50%; display: inline-block; margin-right: 8px; }
+.sec { display: flex; justify-content: space-between; font-weight: 600; font-size: 10.5px; color: var(--soft); padding: 10px 6px 2px; }
+.field { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--fill-3); background: var(--surface); border-radius: 5px; padding: 4px 7px; color: var(--soft); margin: 5px 0 6px; white-space: nowrap; }
+.push { flex: 1; }
+.rt { display: grid; grid-template-rows: 29px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.wrow { display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; background: var(--fill-1); border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; }
+.wrow .nav { align-self: center; display: flex; gap: 5px; margin-right: 6px; }
+.wrow.fold { align-items: center; gap: 6px; }
+.tab { padding: 4px 10px 5px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; color: var(--soft); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tab.cur { background: var(--surface); border-color: var(--line); color: var(--fg); font-weight: 600; margin-bottom: -1px; flex: none; }
+.wrow .end { margin-left: auto; align-self: center; display: flex; gap: 4px; padding-left: 8px; }
+.tg { border: 1px solid var(--fill-3); border-radius: 5px; padding: 1px 7px; background: var(--surface); white-space: nowrap; }
+.tg.on { background: var(--strong); color: var(--on-strong); border-color: var(--strong); font-weight: 600; }
+.under { display: grid; grid-template-columns: minmax(0, 1fr) 259px; min-width: 0; min-height: 0; }
+.under.solo { grid-template-columns: minmax(0, 1fr); }
+.pf { display: grid; grid-template-rows: 29px minmax(0, 1fr) 23px; min-width: 0; min-height: 0; }
+.pf.nofoot { grid-template-rows: 29px minmax(0, 1fr); }
+.hd { display: flex; align-items: center; gap: 7px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; overflow: hidden; }
+.g { flex: 1; }
+.bd { min-width: 0; min-height: 0; overflow: hidden; display: grid; }
+.btn { border: 1px solid var(--fill-3); border-radius: 5px; padding: 1px 8px; background: var(--surface); white-space: nowrap; }
+.btn.p { background: var(--strong); color: var(--on-strong); border-color: var(--strong); font-weight: 600; }
+.btn.wide { min-width: 96px; }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.seg { display: inline-flex; border: 1px solid var(--fill-3); border-radius: 5px; overflow: hidden; flex: none; }
+.seg span { padding: 1px 8px; color: var(--soft); }
+.seg span.on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+.chip { border: 1px solid var(--fill-3); border-radius: 999px; padding: 0 7px; white-space: nowrap; font-weight: 400; font-size: 11px; }
+.ft { display: flex; align-items: center; gap: 14px; padding: 0 12px; border-top: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+.ft b { color: var(--fg); font-weight: 600; box-shadow: 0 2px 0 var(--strong); }
+
+/* The side panel */
+.sp { border-left: 1px solid var(--line); background: var(--surface); padding: 12px; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
+.sp .t, .pop .t { font-weight: 600; font-size: 12.5px; }
+.sp .h, .pop .h { font-weight: 600; font-size: 10.5px; color: var(--soft); margin-top: 14px; }
+.kv { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.kv span:first-child { color: var(--soft); white-space: nowrap; }
+.kv span:last-child { text-align: right; min-width: 0; }
+.sp .say { margin-top: 60px; text-align: center; color: var(--soft); }
+.sp .f { border: 1.5px solid var(--strong); border-radius: 6px; padding: 8px; color: var(--soft); }
+
+/* Bodies */
+.cv { position: relative; background: repeating-linear-gradient(135deg, transparent 0 7px, var(--fill-1) 7px 8px); overflow: hidden; }
+.lane { position: absolute; left: 5%; top: 9%; right: 12%; height: 22%; border: 1px dashed var(--fill-3); border-radius: 8px; padding: 2px 8px; color: var(--soft); font-size: 10.5px; }
+.nd { position: absolute; border: 1.5px solid var(--soft); background: var(--surface); border-radius: 6px; padding: 5px 9px; white-space: nowrap; }
+.nd.sel { border: 2px solid var(--strong); font-weight: 600; }
+.nd.md { white-space: normal; width: 44%; max-width: 250px; }
+.fl { position: absolute; display: flex; gap: 6px; align-items: center; padding: 5px 9px; background: var(--surface); border: 1px solid var(--fill-3); border-radius: 8px; white-space: nowrap; box-shadow: 0 3px 10px rgb(0 0 0 / 0.08); }
+.fl .ic { width: 12px; height: 12px; }
+.dock { left: 50%; transform: translateX(-50%); bottom: 12px; }
+.zoom { right: 10px; bottom: 12px; }
+.selbar { left: 36%; top: 26%; }
+.tray { left: 50%; transform: translateX(-50%); bottom: 50px; gap: 10px; max-width: 92%; overflow: hidden; }
+.doc { padding: 30px 22px; overflow: hidden; min-width: 0; }
+.doc.wide { padding: 30px 40px; }
+.col { max-width: 468px; margin: 0 auto; }
+.ti { font: 600 21px/1.25 var(--sans); display: flex; align-items: center; }
+.ti.sm { font-size: 15px; gap: 8px; }
+.sum { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; color: var(--soft); margin: 6px 0 16px; }
+.doc p { margin: 0 0 9px; max-width: none; font-size: 12px; line-height: 1.5; }
+.doc .sh { font-weight: 600; font-size: 13.5px; margin-top: 16px; }
+.doc .quote { color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+.h { font-weight: 600; font-size: 10.5px; color: var(--soft); margin: 18px 0 2px; }
+.li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.li .ic { align-self: center; }
+.li .g { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li .w { color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.li.over .g, .li.over .w, .tr.over .nm, .tr.over .w { font-weight: 600; color: var(--fg); }
+.cols { display: grid; grid-template-columns: minmax(0, 13fr) minmax(0, 10fr); gap: 36px; margin-top: 4px; }
+.bigfield { display: flex; justify-content: space-between; border: 1.5px solid var(--strong); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; color: var(--soft); }
+.list { overflow: hidden; align-content: start; display: grid; }
+.gh { display: flex; gap: 8px; align-items: baseline; padding: 6px 14px; background: var(--fill-1); font-weight: 600; border-bottom: 1px solid var(--line); }
+.gh .soft { font-weight: 400; }
+.tr { display: flex; gap: 8px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; }
+.tr .nm { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tr .w { color: var(--soft); }
+.tr.add { border-bottom: 0; }
+.hit { padding: 6px 14px 6px 32px; border-bottom: 1px solid var(--line); color: var(--soft); }
+.hit b { color: var(--fg); font-weight: 600; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: 22px repeat(5, minmax(0, 1fr)); margin: 10px 12px 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.dow { padding: 3px 7px; font-weight: 600; font-size: 10.5px; color: var(--soft); border-bottom: 1px solid var(--line); }
+.day { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 5px; min-width: 0; overflow: hidden; }
+.day:nth-child(7n) { border-right: 0; }
+.day.out { background: var(--fill-1); color: var(--soft); }
+.dn { font-weight: 600; font-variant-numeric: tabular-nums; height: 17px; }
+.today { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--strong); color: var(--on-strong); }
+.ev { border: 1px solid var(--fill-3); border-radius: 4px; padding: 0 4px; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gr { position: relative; overflow: hidden; display: grid; }
+.gr svg { width: 100%; height: 100%; }
+.pop { position: absolute; top: 6px; right: 10px; width: 216px; background: var(--surface); border: 1.5px solid var(--strong); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 22px rgb(0 0 0 / 0.14); }
+.stg { display: grid; grid-template-columns: 176px minmax(0, 1fr); min-height: 0; overflow: hidden; }
+.snav { border-right: 1px solid var(--line); padding: 10px 8px; overflow: hidden; }
+.sh2 { font-weight: 600; padding: 10px 6px 3px; }
+.sh2:first-child { padding-top: 0; }
+.sh2 span { display: block; font-weight: 400; color: var(--soft); font-size: 10.5px; }
+.pane { padding: 18px 24px; min-width: 0; max-width: 520px; }
+.set { display: flex; gap: 16px; align-items: center; justify-content: space-between; border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; margin-top: 10px; }
+.set div { min-width: 0; }
+.set b { display: block; font-weight: 600; }
+.set div span { color: var(--soft); }
+.first { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.first .col { align-self: center; width: 100%; max-width: 380px; padding: 0 20px; box-sizing: border-box; }
+.first p { margin: 8px 0 0; max-width: none; font-size: 12.5px; }
+.logs { display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line); background: var(--fill-1); white-space: nowrap; overflow: hidden; }
+
+/* Overlays */
+.dim { position: absolute; inset: 0; background: var(--scrim); }
+.pal { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); width: 400px; max-width: 86%; background: var(--surface); border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden; box-shadow: 0 14px 34px rgb(0 0 0 / 0.2); }
+.pal .q { display: flex; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 13px; }
+.pal .s { padding: 8px 12px 2px; font-size: 10.5px; font-weight: 600; color: var(--soft); }
+.pal .r { display: flex; gap: 7px; align-items: flex-start; padding: 4px 12px; }
+.pal .r .ic { margin-top: 3px; }
+.pal .r.cur { background: var(--fill-2); font-weight: 600; }
+.pal small { display: block; color: var(--soft); font-size: 10.5px; font-weight: 400; }
+.pal .more { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); margin-top: 5px; padding: 8px 12px; font-weight: 600; }
+.dlg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 648px; height: 468px; display: grid; grid-template-columns: 176px minmax(0, 1fr); background: var(--surface); border: 1.5px solid var(--strong); border-radius: 12px; overflow: hidden; box-shadow: 0 14px 34px rgb(0 0 0 / 0.2); }
+.dlg .snav { background: var(--fill-1); }
+.dlg .snav .ti { margin-bottom: 8px; padding-left: 6px; }
+
+/* A small frame for an alternative */
+.mini { border: 1.5px solid var(--strong); border-radius: 8px; overflow: hidden; background: var(--surface); font-size: 11.5px; line-height: 1.35; min-height: 150px; }
+.mini .hd { height: 29px; }
+.mini .mb { padding: 14px 14px 10px; }
+.mini .mb.two { display: grid; grid-template-columns: minmax(0, 1fr) 46%; padding: 0; min-height: 121px; }
+.mini .mb.two > div:first-child { padding: 14px 12px; }
+.mini .mb p { margin: 8px 0 0; max-width: none; }
+.mini .sp { padding: 8px 10px; }
+.mini .sum { margin: 6px 0 2px; }
+.w390 .tr .chip { display: none; }
+.w390 .doc { padding: 20px 14px; }
+
+/* The task module, depth T5: what tasks add to depth 4's window. Sizes are 0.72 of the app's. No hue. */
+.st { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.st.in { border-style: dotted; }
+.st.bk { border-style: dashed; }
+.st.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.st.rv { background: conic-gradient(var(--soft) 0 75%, transparent 0); }
+.st.dn { background: var(--soft); }
+.st.cx { background: linear-gradient(45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%); }
+.num { flex: none; width: 24px; font: 400 10.5px var(--mono); color: var(--soft); }
+.tr .nm { flex: 0 1 auto; }
+.tr .sub, .tr .need { font-size: 10.5px; color: var(--soft); }
+.tr .need { color: var(--fg); font-weight: 600; }
+.sl { flex: none; color: var(--soft); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl.pj { width: 62px; }
+.sl.pr { width: 50px; }
+.sl.dt { width: 112px; text-align: right; }
+.sl.cnt { width: 40px; text-align: right; }
+.sl.need { color: var(--fg); font-weight: 600; }
+.tr.fin .nm { color: var(--soft); }
+.tr.sel { background: var(--fill-2); }
+.tr.sel .nm { font-weight: 600; }
+.tr.pull { color: var(--soft); }
+.tr.incol { padding-left: 0; padding-right: 0; }
+.tr.two { align-items: flex-start; }
+.tr.two .st { margin-top: 3px; }
+.tr.two > div { display: grid; gap: 1px; min-width: 0; }
+.gh.fold { background: none; font-weight: 400; color: var(--soft); }
+.bar { flex: none; display: inline-block; width: 80px; height: 4px; border-radius: 2px; background: var(--fill-2); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--strong); }
+.pl .bar { margin-left: 8px; vertical-align: 2px; }
+.w390 .sl.pj, .w390 .sl.pr { display: none; }
+.w390 .sl.dt { width: auto; }
+.w390 .doc { padding: 18px 14px; }
+
+/* The split, and a task */
+.split { display: grid; grid-template-columns: 216px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.split .list { border-right: 1px solid var(--line); }
+.split .list .tr { padding-left: 10px; padding-right: 8px; }
+.split .list .gh { padding-left: 10px; }
+.split .list .sub { display: none; }
+.tn { font: 400 13px var(--mono); color: var(--soft); margin-left: 9px; }
+.pl { color: var(--soft); margin: 5px 0 14px; }
+.pl .st { margin-right: 5px; vertical-align: -1px; }
+.chk { display: flex; align-items: center; gap: 7px; padding: 2px 0; font-size: 12px; }
+.cb { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--soft); border-radius: 3px; box-sizing: border-box; }
+.cb.on { background: var(--soft); }
+.doc .h span, .mb .h span { font-weight: 400; margin-left: 4px; }
+.lg { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 8px; padding: 2px 0; color: var(--soft); }
+.lg.own { color: var(--fg); }
+.lg span { color: var(--soft); }
+.addl { margin-top: 8px; border: 1px solid var(--fill-3); border-radius: 6px; padding: 5px 9px; color: var(--soft); }
+.h.ms { display: flex; gap: 8px; align-items: baseline; border-bottom: 1px solid var(--line); padding-bottom: 4px; margin-top: 16px; }
+.h.ms b { color: var(--fg); font-size: 12px; }
+.h.ms span { font-weight: 400; margin: 0; }
+
+/* The board */
+.kb { display: flex; gap: 8px; padding: 10px 12px; min-width: 0; overflow: hidden; align-items: stretch; }
+.kc { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 7px; border-radius: 8px; background: var(--fill-1); }
+.kc.fold { flex: 0 0 26px; align-items: center; padding: 7px 0; }
+.kh { display: flex; align-items: center; gap: 6px; padding: 1px 2px 4px; white-space: nowrap; }
+.kc.fold .kh { flex-direction: column; gap: 4px; }
+.kv2 { writing-mode: vertical-rl; color: var(--soft); }
+.kd { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+.kd .num { display: block; width: auto; }
+.kf { display: block; color: var(--soft); font-size: 10.5px; margin-top: 2px; }
+.kf b { color: var(--fg); }
+.km { color: var(--soft); padding: 2px 4px; }
+
+/* Small frames */
+.mini .tr { padding-left: 12px; padding-right: 12px; }
+.mini .tr.incol { padding-left: 0; padding-right: 0; }
+.mini .tr .btn { font-size: 10.5px; padding: 0 6px; }
+.mini .mb .pl { margin-bottom: 8px; }
+.mini .sl.dt { width: 96px; }
+.mini.flat { min-height: 0; }
+.mini.flat .tr:last-child { border-bottom: 0; }
+.mini.flat .sl.dt { width: 112px; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--line); }
+.dy { display: grid; gap: 1px; padding: 5px 6px; border-right: 1px solid var(--line); min-width: 0; font-size: 10.5px; }
+.dy:last-child { border-right: 0; }
+.dy span { color: var(--soft); min-height: 14px; white-space: nowrap; overflow: hidden; }
+.dy.now { background: var(--strong); color: var(--on-strong); }
+.dy.now span { color: var(--on-strong); }
+.grid.one { grid-template-columns: minmax(0, 1fr); }
+
+/* The calendar, depth C4: what the calendar adds to depth 4's window and depth T5's task marks. Sizes are 0.72 of the app's. No hue. */
+.cg { display: grid; grid-template-columns: 146px minmax(0, 1fr); min-width: 0; min-height: 0; }
+.cg.day { grid-template-columns: 200px minmax(0, 1fr); }
+
+/* The plan's side, and a row in a column */
+.ln { background: var(--fill-1); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; padding-bottom: 6px; }
+.lh { display: flex; gap: 6px; white-space: nowrap; font-weight: 600; font-size: 10.5px; color: var(--soft); padding: 9px 8px 3px; }
+.lh span { font-weight: 400; }
+.cr { padding: 2.5px 6px; font-size: 11px; line-height: 1.35; overflow-wrap: break-word; min-width: 0; }
+.cr .tm, .eb .tm, .ml .tm { font: 400 10px var(--mono); color: var(--soft); margin-right: 4px; }
+.cr .tm { margin-right: 0; }
+.cr .st, .hc .st { margin-right: 4px; vertical-align: -1px; }
+.cr .st { margin-right: 0; }
+.cr .num { display: inline; }
+.cr .w { display: block; font-weight: 600; font-size: 10.5px; }
+.cr.fin, .cr.past, .cr.nt, .cr.pull { color: var(--soft); }
+.cr.out { color: var(--soft); border-left: 2px dashed var(--fill-3); margin-left: 4px; padding-left: 4px; }
+.cr.mk { margin: 3px 6px; padding: 2px 5px; border: 1px solid var(--fill-3); border-radius: 4px; }
+.cr.mk b, .hc.mk b, .br.mk b { font-size: 10px; margin-right: 4px; }
+.cr.pull { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; padding-top: 6px; }
+.sepr { border-top: 1px solid var(--line); margin: 4px 7px; }
+.nx { border-top: 1px solid var(--line); margin-top: 6px; }
+.nx .tm { display: block; margin: 0; }
+
+/* A week of columns */
+.wkl { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; min-height: 0; }
+.dc { border-left: 1px solid var(--line); min-width: 0; overflow: hidden; padding-bottom: 6px; }
+.dc:first-child { border-left: 0; }
+.dc.now { background: var(--fill-1); }
+.dh { height: 25px; display: flex; align-items: center; gap: 4px; padding: 0 7px; border-bottom: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+.dc .dh { margin-bottom: 3px; }
+.dh b { color: var(--fg); font-weight: 600; }
+.dh.past b { color: var(--soft); font-weight: 400; }
+.dh.now { color: var(--fg); font-weight: 600; }
+.dh.now b, .md.now i, .pm .now i { display: inline-grid; place-items: center; min-width: 17px; height: 17px; border-radius: 999px; background: var(--strong); color: var(--on-strong); font-size: 10.5px; font-weight: 600; }
+.wkl.fold { grid-template-columns: repeat(4, 28px) repeat(3, minmax(0, 1fr)); }
+.dc.fd { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 8px 0; color: var(--soft); font-size: 10.5px; }
+.dc.fd span { writing-mode: vertical-rl; white-space: nowrap; }
+
+/* The hours */
+.hrs { display: grid; grid-auto-rows: auto; align-content: start; min-width: 0; min-height: 0; position: relative; }
+.hrs .hh, .hrs .hs, .hrs .hf, .hrs .hb { display: grid; grid-template-columns: 36px repeat(var(--n), minmax(0, 1fr)); }
+.hrs .hh { border-bottom: 1px solid var(--line); }
+.hrs .hh .dh { border-bottom: 0; border-left: 1px solid var(--line); }
+.hrs .hs { border-bottom: 1px solid var(--fill-3); min-height: 22px; }
+.hrs .hs > div, .hrs .hf > div { border-left: 1px solid var(--line); min-width: 0; padding: 2px 0 3px; }
+.hrs .hf { border-bottom: 1px solid var(--line); min-height: 19px; color: var(--soft); font-size: 10.5px; }
+.hrs .hf > div { padding: 2px 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hrs .vp + .hf { border-bottom: 0; border-top: 1px solid var(--line); }
+.hrs .gt { font-size: 9px; color: var(--soft); position: relative; padding: 4px 4px 0; }
+.hrs .gt span { position: absolute; right: 5px; }
+.hrs .vp { min-width: 0; overflow: hidden; }
+.hrs .hb { background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--px) - 1px), var(--line) calc(var(--px) - 1px) var(--px)); }
+.hrs .hb > div:not(.gt) { border-left: 1px solid var(--line); position: relative; min-width: 0; }
+.hc { display: block; margin: 1px 4px; padding: 0 3px; font-size: 10.5px; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hc.mk { border: 1px solid var(--fill-3); border-radius: 4px; }
+.hc.fin { color: var(--soft); }
+.eb { position: absolute; box-sizing: border-box; left: 2px; right: 3px; border-radius: 4px; background: var(--fill-2); border-left: 2px solid var(--soft); outline: 1px solid var(--surface);
+  padding: 1px 4px; font-size: 10.5px; line-height: 1.25; overflow: hidden; }
+.eb.one { white-space: nowrap; text-overflow: ellipsis; padding-top: 0; }
+.eb.past { background: var(--fill-1); color: var(--soft); border: 1px solid var(--line); border-left: 2px solid var(--fill-3); }
+.eb .fc { color: var(--soft); margin-left: 10px; }
+.eb.out { background: var(--surface); border: 1px dashed var(--fill-3); color: var(--soft); }
+.nowl { position: absolute; left: 0; right: 0; height: 2px; background: var(--fg); z-index: 2; }
+.nowl::before { content: ""; position: absolute; left: -3px; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: var(--fg); }
+.thumb { position: absolute; right: 2px; top: 40%; width: 4px; height: 34%; border-radius: 2px; background: var(--fill-3); }
+
+/* Days down a page, and a day as a list */
+.bands { min-width: 0; min-height: 0; overflow: hidden; }
+.band { display: grid; grid-template-columns: 62px minmax(0, 1fr); padding: 3px 12px 3px 10px; border-bottom: 1px solid var(--line); }
+.band.solo { grid-template-columns: minmax(0, 1fr); }
+.band.now { background: var(--fill-1); }
+.band .bh { padding-top: 5px; color: var(--soft); white-space: nowrap; }
+.band .bh b { color: var(--fg); font-weight: 600; }
+.band .bh span { display: block; font-size: 10.5px; }
+.band.solo .bh span { display: inline; margin-left: 6px; }
+.band.now .bh b { font-weight: 700; }
+.br { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 25px; border-top: 1px solid var(--line); }
+.br:first-child { border-top: 0; }
+.br .tm { font: 400 10.5px var(--mono); color: var(--soft); }
+.br .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.br .num { display: inline; margin-right: 4px; }
+.br .f { color: var(--soft); font-size: 10.5px; white-space: nowrap; }
+.br .f.w { color: var(--fg); font-weight: 600; }
+.br.past, .br.fin, .br.nt, .br.out { color: var(--soft); }
+.br.out { border-left: 2px dashed var(--fill-3); margin-left: -6px; padding-left: 4px; }
+.br.mk { grid-template-columns: auto minmax(0, 1fr) auto; }
+.br.mk b { border: 1px solid var(--fill-3); border-radius: 4px; padding: 0 5px; margin: 0; }
+.br.wkline { padding: 0 10px; border-bottom: 1px solid var(--line); }
+.w390 .band { grid-template-columns: 44px minmax(0, 1fr); padding: 3px 8px; }
+.w390 .band.solo { grid-template-columns: minmax(0, 1fr); }
+.cg .doc { padding: 22px 22px; }
+
+/* A month */
+.mon { display: grid; grid-template-columns: 108px repeat(7, minmax(0, 1fr)); grid-template-rows: 22px repeat(5, minmax(0, 1fr)); min-width: 0; min-height: 0; }
+.mon .mh { display: flex; align-items: center; padding: 0 7px; color: var(--soft); font-size: 10.5px; border-bottom: 1px solid var(--line); }
+.mon .wc { display: grid; align-content: start; gap: 3px; padding: 6px 9px; background: var(--fill-1); border-bottom: 1px solid var(--line); }
+.mon .wc span { color: var(--soft); font-size: 10.5px; }
+.mon .md { display: grid; align-content: start; gap: 1px; padding: 3px 4px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; overflow: hidden; }
+.mon .md i { font-style: normal; font-size: 10.5px; color: var(--soft); padding: 0 2px; justify-self: start; }
+.mon .md.off i { opacity: 0.55; }
+.mon .md.now i { color: var(--on-strong); }
+.ml { font-size: 10.5px; line-height: 1.45; padding: 0 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 3px; }
+.ml.mk { border: 1px solid var(--fill-3); font-weight: 600; }
+.ml.out { color: var(--soft); border-left: 2px dashed var(--fill-3); border-radius: 0; }
+.ml.past, .ml.more { color: var(--soft); }
+.ml.sp { background: var(--fill-2); border-radius: 0; }
+.ml.sp.a { border-radius: 3px 0 0 3px; margin-right: -5px; }
+.ml.sp.b { margin: 0 -5px; }
+.ml.sp.c { border-radius: 0 3px 3px 0; margin-left: -5px; }
+
+/* A month on a phone */
+.pm { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 1px; padding: 5px 6px 7px; border-bottom: 1px solid var(--line); align-content: start; }
+.pm .wd { text-align: center; color: var(--soft); font-size: 10px; padding-bottom: 2px; }
+.pm .c { display: grid; justify-items: center; align-content: start; gap: 2px; min-height: 32px; padding-top: 2px; border-radius: 6px; }
+.pm .c i { font-style: normal; font-size: 10.5px; height: 17px; display: inline-grid; place-items: center; }
+.pm .c.off i { color: var(--soft); opacity: 0.55; }
+.pm .c.sel { background: var(--fill-1); }
+.pm .c u { display: flex; gap: 2px; text-decoration: none; }
+.pm .c u b { width: 4px; height: 4px; border-radius: 50%; background: var(--soft); }
+.pm .c u b.k { border-radius: 1px; background: var(--fg); }
+.w390 .bd { align-content: start; }
+
+/* Small frames */
+.mini .ln { border-right: 0; min-height: 150px; }
+.mini .hrs { font-size: 11px; }
+.mini .kvs .h { font-weight: 600; font-size: 10.5px; color: var(--soft); margin: 8px 0 2px; }
+.mini .kvs .h:first-child { margin-top: 0; }
+.mini .pl { margin: 5px 0 8px; }
+.mini.flat .wkl { min-height: 0; }
+
+/* The task module, depth T6: a key, the find-and-run sketch and a box. No hue. */
+kbd { font: 600 11px var(--mono); border: 1px solid var(--fill-3); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--surface); white-space: nowrap; }
+table.life td:first-child { font-weight: 400; white-space: normal; width: 38%; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.box p { font-size: 14px; margin: 0; }
+.pk { border: 1.5px solid var(--strong); border-radius: 9px; overflow: hidden; background: var(--surface); }
+.pk .q { display: flex; justify-content: space-between; gap: 8px; padding: 8px 11px; border-bottom: 1px solid var(--line); font-weight: 600; font-size: 12.5px; }
+.pk .q .soft { font-weight: 400; }
+.pk .s { padding: 7px 11px 2px; font-size: 10.5px; font-weight: 600; color: var(--soft); }
+.pk .r { display: flex; align-items: center; gap: 6px; padding: 4px 11px; min-width: 0; }
+.pk .r.wrap { flex-wrap: wrap; }
+.pk .r.cur { background: var(--fill-2); font-weight: 600; }
+.pk .r .g { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk .r:last-child { padding-bottom: 8px; }
+.pk kbd, .mini kbd { font-size: 9.5px; }
+.pk .btn, .mini .tr .btn { font-size: 10.5px; padding: 0 6px; }
+.mini .pl b { color: var(--fg); }
+.mini .mb .btns { margin-top: 10px; }
+
+/* The calendar, depth C5: a card where a thing was pressed, a row being typed, and a split. No hue. */
+.wkl.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 236px; }
+.wkl.n1 { grid-template-columns: minmax(0, 1fr); }
+.wkl.rel { position: relative; }
+.cr.sel { background: var(--fill-2); font-weight: 600; }
+.cr.typing { margin: 2px 4px; padding: 2px 4px; border: 1.5px solid var(--strong); border-radius: 4px; background: var(--surface); }
+.cr.typing i { display: inline-block; width: 1px; height: 11px; margin-left: 1px; vertical-align: -1px; background: var(--fg); }
+.pc { position: absolute; left: 35%; top: 118px; width: 62%; box-sizing: border-box; background: var(--surface); border: 1.5px solid var(--strong); border-radius: 8px; padding: 10px 12px;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--fg) 14%, transparent); }
+.pc p { margin: 0; max-width: none; font-size: 11.5px; }
+.pc .pl { margin: 4px 0 8px; }
+.pc.flat { position: static; width: auto; box-shadow: none; }
+.spl { display: grid; grid-template-columns: 34% minmax(0, 1fr); min-height: 236px; }
+.spl.pan { grid-template-columns: minmax(0, 1fr) 58%; }
+.spl > .wkl { border-right: 1px solid var(--line); }
+.spl .mb p { margin: 0; }
+</style>
+
+<div class="wrap">
+<p class="meta">AnyDag design refresh · issue #652 · the calendar, depth C5 · 4 December 2026</p><h1>The calendar, in the hand</h1>
+<p class="lede">How the agreed screens are worked: the keys, what can be dragged where, how a thing is opened without leaving the days, and how an event is made. Motion is depth 6's and is not reopened.</p>
+<h2>An afternoon, by key</h2><p>Six steps, none of which needs the pointer. The calendar ships with no keys of its own (finding 10).</p>
+<div class="scroll"><table class="life"><tr><td><kbd>N</kbd> 13:00 Lunch with Leila <kbd>Enter</kbd></td><td>An event is made on the day in hand, at one o'clock, for an hour.</td></tr><tr><td><kbd>Shift</kbd> <kbd>→</kbd></td><td>It is on Saturday. In Hours, <kbd>Shift</kbd> <kbd>↓</kbd> makes it a quarter of an hour later.</td></tr><tr><td><kbd>Enter</kbd></td><td>Its card: when, where, its text. <kbd>Enter</kbd> again opens it as a page in its own tab.</td></tr><tr><td><kbd>↓</kbd> <kbd>T</kbd></td><td>On a task in the side: it is picked for today, as in Tasks.</td></tr><tr><td><kbd>Ctrl/⌘</kbd> <kbd>Enter</kbd></td><td>The task is done. It stays on today, quiet.</td></tr><tr><td><kbd>3</kbd> <kbd>]</kbd></td><td>The month, then the next one.</td></tr></table></div>
+<h2>Settled with no fork: the keys</h2><p>One day and one row are in hand, as one row is in a list. Bare keys, answered only when nothing is being typed into, and proposals to check against the page's own keys when built, as T6.0's are.</p>
+<div class="scroll"><table class="life"><tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>The day before, the day after. Past the edge of the range, the range follows.</td></tr><tr><td><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>J</kbd> <kbd>K</kbd></td><td>Walk a day's rows. From the first day, <kbd>←</kbd> goes to the side.</td></tr><tr><td><kbd>Enter</kbd></td><td>Open what is in hand. Again: open it as a page in its own tab. On a day's heading: open the day.</td></tr><tr><td><kbd>N</kbd></td><td>A new event on the day in hand, as a row to type in.</td></tr><tr><td><kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd></td><td>Move what is in hand a day earlier or later: an event, a task, a deadline, a milestone.</td></tr><tr><td><kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>In Hours: a quarter of an hour earlier or later. With <kbd>Alt</kbd>: its end.</td></tr><tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Day, Week, Month.</td></tr><tr><td><kbd>H</kbd></td><td>List or Hours.</td></tr><tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>The range before, the range after. <kbd>.</kbd> is today.</td></tr><tr><td><kbd>Esc</kbd></td><td>Close the card, then let go of what is in hand.</td></tr></table></div>
+<p class="cap">On a task, every key of T6.0 means what it means in Tasks: <kbd>T</kbd> picks it for today or puts it back, <kbd>W</kbd> takes it into the week or out, <kbd>S</kbd> its state, <kbd>D</kbd> its due date. That is why the ranges are <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> and today is <kbd>.</kbd>, not letters. Every command is also a row in find and run.</p>
+<h2>Settled with no fork: the pointer</h2>
+<div class="grid three"><div class="box"><h4>A press takes it in hand</h4><p>A press on a row, a block or a mark takes it in hand and opens it (decision 1). A day's heading opens the day. A task's state mark finishes it, as in Tasks.</p></div><div class="box"><h4>A word is its own control</h4><p>In an event's line, <i>when</i> opens the app's date menu with a time to type, in the clock Settings says: one clock everywhere (finding 9). <i>Where</i>, the repeat and the reminder are each a word to press.</p></div><div class="box"><h4>The rest is in the menu</h4><p>An event's menu holds <i>Open in a new tab</i>, <i>Duplicate</i>, <i>Turn into</i>, <i>Copy the link</i> and <i>Move to trash</i>. A task's menu is its own (T6.0). An event from another calendar has <i>Keep in the vault</i> and nothing else.</p></div></div>
+<h3>What can be dragged where</h3><div class="scroll"><table><tr><th>Drag</th><th>Onto</th><th>What happens</th></tr><tr><td>An event</td><td>Another day</td><td>Its date changes and its time stays. In Hours it also takes the hour it is dropped on, to the quarter</td></tr><tr><td>The lower edge of an event, in Hours</td><td>Down or up</td><td>Its end changes</td></tr><tr><td>A task in the side</td><td>A day</td><td>Its day is that day (T6.0)</td></tr><tr><td>A task on a day</td><td>Another day, or the side</td><td>Its day changes, or it has no day again</td></tr><tr><td>A task</td><td><i>Next week</i> in the side, or a week's cell in a month</td><td>It is planned for that week (C3.3)</td></tr><tr><td>A deadline</td><td>Another day</td><td>The task's due date changes</td></tr><tr><td>A milestone or a target</td><td>Another day</td><td>The date in the project's file changes (C2.0)</td></tr><tr><td>A row in Tasks, or a note in the files</td><td>A day</td><td>Its day is that day; a note becomes a task there (T6.0)</td></tr><tr><td>An empty hour, in Hours</td><td>Down</td><td>An event is made over those hours, with its name to type</td></tr></table></div>
+<p class="cap">A task dropped on an hour takes the day and no hour: a thing with an hour is an event (T3.0, C1.1). A repeating event asks <i>this one</i> or <i>all</i> (C2.1). An event from another calendar does not move. Every drag has a key or a menu that does the same, and a move is undone with <kbd>Ctrl/⌘</kbd> <kbd>Z</kbd>, a proposal to check when built.</p>
+<h3>Three smaller things</h3><div class="grid three"><div class="box"><h4>A reminder</h4><p>The notification says the event, how long until it, its time and its place (C2.2). Pressing it opens the calendar on that event's card.</p></div><div class="box"><h4>Another calendar</h4><p><i>Add a calendar</i> in Display asks for a name and an address, or a file. The list of them, with <i>Read again</i> and <i>Remove</i>, is in Settings under This computer, since the address stays on this machine (C2.0).</p></div><div class="box"><h4>A new event's length</h4><p>An event made with a time and no end lasts an hour, a working number. With no time it is all day.</p></div></div>
+<h2>Decision 1: opening a thing from the calendar</h2><p>Finding 6: opening anything leaves the calendar. T4.2 opens a task beside its list; a week of columns has less room to give.</p><div class="grid three">
+<div><h4>A. A card, where it was pressed <span class="rec">Recommended</span></h4><div class="mini"><div class="wkl n3 rel"><div class="dc now"><div class="dh now">Fri <b>4</b></div><div class="cr out past"><span class="tm">09:00</span> Standup</div><div class="cr past"><span class="tm">10:00</span> Customer call, Acme</div><div class="cr past"><span class="tm">10:30</span> Customer call, Globex</div><div class="cr sel"><span class="tm">16:30</span> Dentist</div><div class="cr"><span class="tm">17:30</span> Weekly review</div><div class="sepr"></div><div class="cr"><span class="st ip"></span> <span class="num">#31</span> Interview customers</div><div class="cr"><span class="st td"></span> <span class="num">#33</span> Write the copy</div><div class="cr nt">3 notes made</div></div><div class="dc"><div class="dh">Sat <b>5</b></div><div class="cr out"><span class="tm">11:00</span> Brunch with Leila</div></div><div class="dc"><div class="dh">Sun <b>6</b></div><div class="cr nt">Nothing yet</div></div><div class="pc"><div class="ti sm">Dentist</div><div class="pl">Fri 4 Dec, 16:30 to 17:15 · 12 Rue Tarik Ibn Ziad · Reminder 30 min before</div><p>Bring the X-rays.</p><div class="btns"><span class="btn">Open</span><span class="btn">More</span></div></div></div></div><div class="note"><p>The title, the line of words that are each a control, the start of the text, and <i>Open</i>. <kbd>Enter</kbd> again opens it as a page in its own tab. An event from another calendar already opens this way (C4.0).</p><p class='soft'>Notion Calendar and most calendars. The week keeps its shape. A third way for a thing to open, after the page and the split, and a long note needs the second step.</p></div></div>
+<div><h4>B. Beside the days</h4><div class="mini"><div class="spl"><div class="wkl n1"><div class="dc now"><div class="dh now">Fri <b>4</b></div><div class="cr out past"><span class="tm">09:00</span> Standup</div><div class="cr past"><span class="tm">10:00</span> Customer call, Acme</div><div class="cr past"><span class="tm">10:30</span> Customer call, Globex</div><div class="cr sel"><span class="tm">16:30</span> Dentist</div><div class="cr"><span class="tm">17:30</span> Weekly review</div><div class="sepr"></div><div class="cr"><span class="st ip"></span> <span class="num">#31</span> Interview customers</div><div class="cr"><span class="st td"></span> <span class="num">#33</span> Write the copy</div><div class="cr nt">3 notes made</div></div></div><div class="mb"><div class="ti sm">Dentist</div><div class="pl">Fri 4 Dec, 16:30 to 17:15 · 12 Rue Tarik Ibn Ziad · Reminder 30 min before</div><p>Bring the X-rays.</p></div></div></div><div class="note"><p>The page splits, as Tasks does (T4.2): the days at the left, the event's page at the right.</p><p class='soft'>One rule for the whole app, and the whole text at once. At 1440 px the days no longer fit as columns, so the week becomes a list down the page for as long as a thing is open.</p></div></div>
+<div><h4>C. In Details</h4><div class="mini"><div class="spl pan"><div class="wkl n1"><div class="dc now"><div class="dh now">Fri <b>4</b></div><div class="cr out past"><span class="tm">09:00</span> Standup</div><div class="cr past"><span class="tm">10:00</span> Customer call, Acme</div><div class="cr past"><span class="tm">10:30</span> Customer call, Globex</div><div class="cr sel"><span class="tm">16:30</span> Dentist</div><div class="cr"><span class="tm">17:30</span> Weekly review</div><div class="sepr"></div><div class="cr"><span class="st ip"></span> <span class="num">#31</span> Interview customers</div><div class="cr"><span class="st td"></span> <span class="num">#33</span> Write the copy</div><div class="cr nt">3 notes made</div></div></div><div class="sp"><div class="t">Dentist</div><div class="soft">event</div><div class="kv"><span>Day</span><span>Fri 4 Dec</span></div><div class="kv"><span>From</span><span>16:30</span></div><div class="kv"><span>To</span><span>17:15</span></div><div class="kv"><span>Where</span><span>12 Rue Tarik Ibn Ziad</span></div><div class="kv"><span>Reminder</span><span>30 min before</span></div></div></div></div><div class="note"><p>The side panel shows the facts of what is in hand, as it does everywhere (3.1).</p><p class='soft'>Nothing new. The text is not in Details, the panel takes the Assistant's place, and with it open the week is again a list down the page.</p></div></div>
+</div>
+<h2>Decision 2: making an event</h2><p>Today: a drag over hours, or a card of native fields. In Hours the drag stays (above). This is the other case: the keys, and a week of lists.</p><div class="grid three">
+<div><h4>A. A row to type in <span class="rec">Recommended</span></h4><div class="mini"><div class="wkl n3"><div class="dc"><div class="dh past">Thu <b>3</b></div><div class="cr past"><span class="tm">19:30</span> Dinner with Sam</div><div class="sepr"></div><div class="cr fin"><span class="st dn"></span> <span class="num">#24</span> Book the room</div></div><div class="dc now"><div class="dh now">Fri <b>4</b></div><div class="cr out past"><span class="tm">09:00</span> Standup</div><div class="cr past"><span class="tm">10:00</span> Customer call, Acme</div><div class="cr past"><span class="tm">10:30</span> Customer call, Globex</div><div class="cr typing"><span class="tm">13:00</span> Lunch with Leila<i></i></div><div class="cr"><span class="tm">16:30</span> Dentist</div><div class="cr"><span class="tm">17:30</span> Weekly review</div><div class="sepr"></div><div class="cr"><span class="st ip"></span> <span class="num">#31</span> Interview customers</div><div class="cr"><span class="st td"></span> <span class="num">#33</span> Write the copy</div><div class="cr nt">3 notes made</div></div><div class="dc"><div class="dh">Sat <b>5</b></div><div class="cr out"><span class="tm">11:00</span> Brunch with Leila</div></div></div></div><div class="note"><p><kbd>N</kbd>, or a press on the empty part of a day, makes a row in that day. A time typed first is its time; <kbd>Enter</kbd> makes it. As <kbd>N</kbd> makes a task in a list (T6.0). <i>New event</i> is also a row in find and run, as <i>New task</i> is (T6.1).</p><p class='soft'>Things and Linear make things this way. One rule to learn: the time goes first. Where, repeat and reminder are set after, on its card.</p></div></div>
+<div><h4>B. A card of fields</h4><div class="mini"><div class="mb"><div class="pc flat"><div class="kv"><span>Title</span><span>Lunch with Leila</span></div><div class="kv"><span>Day</span><span>Fri 4 Dec</span></div><div class="kv"><span>From</span><span>13:00</span></div><div class="kv"><span>To</span><span>14:00</span></div><div class="kv"><span>Where</span><span></span></div><div class="kv"><span>Repeats</span><span>No</span></div><div class="kv"><span>Reminder</span><span>None</span></div><div class="btns"><span class="btn p">Make event</span><span class="btn">Cancel</span></div></div></div></div><div class="note"><p>A card asks for the title, the day, the times, the place, the repeat and the reminder.</p><p class='soft'>As it ships, and as most calendars do. Everything can be said at once, so seven fields stand between a thought and its event.</p></div></div>
+<div><h4>C. In words, in find and run</h4><div class="mini"><div class="mb"><div class="pk"><div class="q"><span>Lunch with Leila Friday at 1</span><span class="soft">Ctrl K</span></div><div class="s">Nothing in the vault is called that</div><div class="r cur"><span class="g">New event: Lunch with Leila, Fri 4 Dec, 13:00</span><kbd>Enter</kbd></div><div class="r"><span class="g">New task: Lunch with Leila Friday at 1</span></div><div class="r"><span class="g">Search the vault for it</span></div></div></div></div><div class="note"><p>The field reads a sentence: the day and the time are found in it.</p><p class='soft'>Fantastical and Todoist. The quickest when it is right. A reader of dates to build and to be wrong, in every language the app is used in.</p></div></div>
+</div>
+<div class="ask"><h3 style="margin-top:0">What is asked</h3><ol><li><b>Opening a thing from the calendar.</b> A card where it was pressed; beside the days; or in Details. Recommended: <b>a card</b>.</li><li><b>Making an event.</b> A row to type in; a card of fields; or in words in find and run. Recommended: <b>a row to type in</b>.</li></ol></div>
+</div>

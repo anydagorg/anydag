@@ -10,7 +10,7 @@
  *
  * `dag-panel__*` below is deliberately *not* `dag-browser__*`: the search row, the scrolling list,
  * the group heading, the "nothing here" line and the footer count are shared with the component
- * library, which is a column down the right. They were called `dag-sidebar__*` while the board
+ * library, which is a tray over the dock. They were called `dag-sidebar__*` while the board
  * list was the sidebar, and one of the two surfaces using them is now a modal and the other was
  * never a sidebar — so the name says what they are, which is the parts of a filterable list panel.
  */
@@ -188,9 +188,12 @@
 }
 .dag-folder-row:hover { background: var(--dag-color-paper100); }
 .dag-folder-row > svg { flex: none; }
+/* A picker's row, a sidebar row in height (#663). */
 .dag-board {
   display: block;
+  box-sizing: border-box;
   width: 100%;
+  min-height: var(--chrome-row-sidebar);
   font: inherit;
   /* Inter: the row says a title, which is words, not a string to type. */
   font-family: var(--dag-font-sans);
@@ -217,7 +220,7 @@
 /* A file found by name and in its text: the row is its one entry, and this says the second half. */
 .dag-board__also { font-weight: var(--dag-ui-weight-regular); font-style: italic; }
 /* Under a tag and no words, a row says its kind at its end; a tag offered for `#` says its count. */
-.dag-board__what { float: right; margin-left: 12px; font-size: var(--chrome-text-xs); color: var(--dag-color-slate); }
+.dag-board__what { float: right; margin-left: 12px; }
 /* The tag chip in the search box (#327): a read-only chip with its ×, before the words. */
 .dag-tag--x { padding-right: 0; }
 .dag-panel__search > svg { flex: none; }
@@ -232,12 +235,10 @@
 .dag-hits { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--dag-color-outlineSoft); }
 /* With no name left standing, the matches are the whole list and a rule above them divides nothing. */
 .dag-hits:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+/* The label voice (`dag-voice-label`, #663); the rule above it is the space. */
 .dag-hits__head {
   margin: 0;
   padding: 6px 8px 4px;
-  font-size: var(--chrome-text-sm);
-  font-weight: var(--dag-ui-weight-strong);
-  color: var(--dag-color-slate);
 }
 .dag-hit {
   display: flex;
@@ -245,6 +246,7 @@
   gap: 2px;
   width: 100%;
   min-width: 0;
+  min-height: var(--chrome-row-list);
   padding: 6px 8px;
   font: inherit;
   text-align: left;
@@ -319,7 +321,7 @@
   .dag-panel__search { padding: 8px 12px; }
   .dag-panel__input { min-height: 44px; font-size: var(--chrome-text-lg); }
   .dag-panel__clear { width: 44px; height: 44px; }
-  .dag-board { min-height: 44px; padding: 12px 8px; }
-  .dag-hit { min-height: 44px; padding: 10px 8px; }
+  .dag-board { min-height: var(--dag-ui-control-touch); padding: 12px 8px; }
+  .dag-hit { min-height: var(--dag-ui-control-touch); padding: 10px 8px; }
 }
 
