@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, findFile } from "./boards";
 import { expect, test, type Page } from "./fixture";
 
 /**
@@ -306,8 +306,7 @@ test("opening a board from the list lands on its first page", async ({ page }) =
   await open(page, "&page=three");
   await expect(page.locator('[data-dag-page="three"]')).toHaveAttribute("aria-selected", "true");
 
-  await openBoards(page);
-  await page.locator(`[data-dag-board="${other}"]`).click();
+  await findFile(page, other);
   await expect.poll(() => new URL(page.url()).searchParams.get("board")).toBe(other);
   /* `page=` is cleared with the switch, and what is on the one page over there is drawn — the
      defect was landing on `page-3` of a board that has no such page: a blank canvas. A board of one

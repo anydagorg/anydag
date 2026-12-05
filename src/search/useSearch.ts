@@ -1,5 +1,5 @@
 /**
- * The search card's answer to what is typed: asked of the server, one query at a time.
+ * The Search page's answer to what is typed: asked of the server, one query at a time.
  *
  * **The page never holds the vault's text.** `GET /__board/search` reads, matches, ranks and cuts the
  * snippets (`server/routes/docs.ts`, `src/search/engine.ts`), and this draws what comes back — a few
@@ -28,28 +28,34 @@ import { useEffect, useRef, useState } from "react";
 import { onBoard, onBoards, onNote, onQuiz, onTable } from "@/board/events";
 
 import { asker, type Asker } from "./ask";
-import type { Found } from "./wire";
+import type { Found, FoundDoc } from "./wire";
 
 /** After a change, how long to wait for more before asking again. */
 const SETTLE = 800;
 
 export interface Answer {
   hits: Found[];
+  /** A tag-only answer's documents: no words, so no passage (#327). */
+  docs: FoundDoc[];
   /** Whether `hits` answers the query as it stands now — before it, "no hits" means "not yet". */
   settled: boolean;
 }
 
 const NONE: Found[] = [];
+const NO_DOCS: FoundDoc[] = [];
 
-/** `tag` narrows the hits to the documents carrying it (#327); the words are still what is searched. */
+/**
+ * `tag` narrows the hits to the documents carrying it (#327); the words are still what is searched.
+ * With a tag and no words the server answers the documents themselves, which come back as `docs`.
+ */
 export function useSearch(query: string, tag?: string | null): Answer {
-  const [answer, setAnswer] = useState<{ query: string; tag?: string; hits: Found[] } | null>(null);
+  const [answer, setAnswer] = useState<{ query: string; tag?: string; hits: Found[]; docs: FoundDoc[] } | null>(null);
   /* Bumped by the change feed: the same query, asked again. */
   const [changed, setChanged] = useState(0);
   const asking = useRef<Asker | null>(null);
 
   useEffect(() => {
-    const a = asker((q, hits, t) => setAnswer({ query: q, tag: t, hits }));
+    const a = asker((q, hits, t, docs) => setAnswer({ query: q, tag: t, hits, docs: docs ?? [] }));
     asking.current = a;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const soon = () => {
@@ -70,13 +76,13 @@ export function useSearch(query: string, tag?: string | null): Answer {
   }, []);
 
   useEffect(() => {
-    if (query.trim()) asking.current?.ask(query, tag ?? undefined);
+    if (query.trim() || tag) asking.current?.ask(query, tag ?? undefined);
     else {
       asking.current?.stop();
       setAnswer(null);
     }
   }, [query, tag, changed]);
 
-  if (!answer || !query.trim()) return { hits: NONE, settled: false };
-  return { hits: answer.hits, settled: answer.query === query && answer.tag === (tag ?? undefined) };
+  if (!answer || (!query.trim() && !tag)) return { hits: NONE, docs: NO_DOCS, settled: false };
+  return { hits: answer.hits, docs: answer.docs, settled: answer.query === query && answer.tag === (tag ?? undefined) };
 }

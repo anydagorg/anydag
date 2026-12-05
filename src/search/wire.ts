@@ -1,5 +1,5 @@
 /**
- * One match as `GET /__board/search` answers it — what the search card draws.
+ * One match as `GET /__board/search` answers it — what the Search page draws.
  *
  * The page never holds a document's text: the server matches, ranks and cuts the snippet
  * (`src/search/engine.ts`, over the units `src/search/corpus.ts` makes), and the card draws the
@@ -27,4 +27,15 @@ export interface Found {
   snippet: string;
   /** The same snippet as runs, for a caller that draws its own marks. */
   runs: Run[];
+}
+
+/**
+ * A document carrying a tag, as a tag-only search answers it (#327): the title and kind, and no
+ * passage because there are no words. The Search page draws these under their kind.
+ */
+export interface FoundDoc {
+  id: string | null;
+  name: string;
+  kind: FileKind;
+  title: string | null;
 }

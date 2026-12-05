@@ -102,6 +102,38 @@ test("says what leaves, keeps the draft when a send fails, and shows the issue w
   expect(fs.readFileSync(file, "utf8")).toBe(BOARD);
 });
 
+test("a busy button holds its width and says what it is doing", async ({ page }) => {
+  /* The POST waits on a gate, so the busy state can be read while it is true. */
+  let release: () => void = () => {};
+  const gate = new Promise<void>((r) => (release = r));
+  const answer = async (route: Route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: recorded.get });
+    await gate;
+    return route.fulfill({ status: 201, json: recorded.post });
+  };
+  await page.route("**/api/feedback", answer);
+  await page.route("**/api/feedback?**", answer);
+  await openCard(page);
+  await page.locator("[data-dag-feedback-text]").fill("A busy button.");
+  const send = page.locator("[data-dag-feedback-send]");
+  await expect(send).toBeEnabled();
+  const before = (await send.boundingBox())!;
+
+  await send.click();
+  await expect(send).toContainText("Sending…");
+  await expect(send.locator(".dag-button__label--busy")).toBeVisible();
+  await expect(send.locator(".dag-button__label--idle")).toBeHidden();
+  await expect(send).toHaveAttribute("aria-busy", "true");
+  await expect(send).toBeDisabled();
+  const during = (await send.boundingBox())!;
+  /* The words it will say were already carrying the width before the press. */
+  expect(Math.round(during.width)).toBe(Math.round(before.width));
+  expect(Math.round(during.height)).toBe(Math.round(before.height));
+
+  release();
+  await expect(page.locator("[data-dag-feedback-link]")).toHaveAttribute("href", recorded.post.url);
+});
+
 test("an app with no relay says feedback is not available, and sends nothing", async ({ page }) => {
   const posts = await standIn(page, { ...recorded.get, destination: null }, []);
   await openCard(page);

@@ -5,17 +5,7 @@ import { Switch, TextField } from "@/ui/controls";
 
 import { SETTLE } from "../feedback";
 import { refuseLocked, useLocked } from "../lock";
-import {
-  ATTACHMENTS,
-  TASKS_FOLDER,
-  TEMPLATES,
-  UPDATE_LINKS,
-  readFlag,
-  readPref,
-  resetPrefs,
-  writeFlag,
-  writePref,
-} from "../prefs";
+import { ATTACHMENTS, TASKS_FOLDER, TEMPLATES, UPDATE_LINKS, readFlag, resetPrefs, writeFlag, writePref } from "../prefs";
 import { usePref } from "../usePref";
 import { resetSettingsWithUndo, writeSettings, type PasteSize } from "../store";
 import { useSettings } from "../useSettings";
@@ -51,56 +41,18 @@ function folderIn(draft: string): string | null {
 
 export function FilesPane({ boardName }: { boardName: string | null }) {
   const s = useSettings();
-
-  const stored = readPref(ATTACHMENTS) ?? "";
-  const [draft, setDraft] = useState(stored);
-  const [problem, setProblem] = useState<string | null>(null);
   const [links, setLinks] = useState(() => readFlag(UPDATE_LINKS, true));
-
-  const commit = () => {
-    const v = folderIn(draft);
-    setProblem(v === null ? OUTSIDE : null);
-    if (v === null) return;
-    setDraft(v);
-    if (v !== stored) writePref(ATTACHMENTS, v || null);
-  };
 
   return (
     <>
       <Group title="Attachments">
-        <Field
+        <FolderSetting
+          pref={ATTACHMENTS}
+          hook="attachments"
           label="Attachments folder"
           hint="Where an uploaded file is kept, inside the vault. Files already there stay where they are."
-          save={ATTACHMENTS}
-        >
-          <TextField
-            wide
-            data-dag-setting-attachments=""
-            spellCheck={false}
-            autoComplete="off"
-            placeholder="attachments"
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onBlur={commit}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                commit();
-              } else if (e.key === "Escape" && draft !== stored) {
-                /* The first Escape takes the draft back; the next one closes Settings. */
-                e.preventDefault();
-                e.stopPropagation();
-                setDraft(stored);
-                setProblem(null);
-              }
-            }}
-          />
-        </Field>
-        {problem ? (
-          <p className="dag-settings__problem" role="alert" data-dag-setting-attachments-problem="">
-            {problem}
-          </p>
-        ) : null}
+          placeholder="attachments"
+        />
       </Group>
 
       <Group title="Templates">
@@ -198,13 +150,10 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
         onReset={() => {
           const undoPaste = resetSettingsWithUndo(["paste"]);
           const undoPrefs = resetPrefs([ATTACHMENTS, TEMPLATES, TASKS_FOLDER, UPDATE_LINKS]);
-          setDraft("");
           setLinks(true);
-          setProblem(null);
           return () => {
             undoPaste();
             undoPrefs();
-            setDraft(readPref(ATTACHMENTS) ?? "");
             setLinks(readFlag(UPDATE_LINKS, true));
           };
         }}
@@ -214,13 +163,14 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
 }
 
 /**
- * A folder the vault keeps one kind of thing in: its note templates (empty is `Templates`, used when
- * that folder exists) or its new tasks (empty is `Tasks`, made by the first task, #716). Neither is
- * made by the app on its own: **opening a vault writes nothing**, and a setting that named a folder
- * would be no reason to start.
+ * A folder the vault keeps one kind of thing in: its attachments, its note templates (empty is
+ * `Templates`, used when that folder exists) or its new tasks (empty is `Tasks`, made by the first
+ * task, #716). None is made by the app on its own: **opening a vault writes nothing**, and a
+ * setting that named a folder would be no reason to start.
  *
- * Saved on Enter or when the field is left, as the attachments folder is, and Escape takes the
- * change back. The draft follows the stored value, so a reset and its Undo are drawn.
+ * Saved on Enter or when the field is left; Escape takes a change back before it closes Settings.
+ * The draft follows the stored value, so a reset and its Undo are drawn. A value that leaves the
+ * vault is refused by the field itself, with the reason under it.
  */
 function FolderSetting({
   pref,
@@ -229,7 +179,7 @@ function FolderSetting({
   hint,
   placeholder,
 }: {
-  pref: typeof TEMPLATES | typeof TASKS_FOLDER;
+  pref: string;
   /** What the suite finds the field by: `data-dag-setting-<hook>`. */
   hook: string;
   label: string;
@@ -250,37 +200,31 @@ function FolderSetting({
   };
 
   return (
-    <>
-      <Field label={label} hint={hint} save={pref}>
-        <TextField
-          wide
-          {...{ [`data-dag-setting-${hook}`]: "" }}
-          spellCheck={false}
-          autoComplete="off"
-          placeholder={placeholder}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commit();
-            } else if (e.key === "Escape" && draft !== stored) {
-              /* The first Escape takes the draft back; the next one closes Settings. */
-              e.preventDefault();
-              e.stopPropagation();
-              setDraft(stored);
-              setProblem(null);
-            }
-          }}
-        />
-      </Field>
-      {problem ? (
-        <p className="dag-settings__problem" role="alert" {...{ [`data-dag-setting-${hook}-problem`]: "" }}>
-          {problem}
-        </p>
-      ) : null}
-    </>
+    <Field label={label} hint={hint} save={pref}>
+      <TextField
+        wide
+        {...{ [`data-dag-setting-${hook}`]: "" }}
+        spellCheck={false}
+        autoComplete="off"
+        placeholder={placeholder}
+        value={draft}
+        problem={problem ?? undefined}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          } else if (e.key === "Escape" && draft !== stored) {
+            /* The first Escape takes the draft back; the next one closes Settings. */
+            e.preventDefault();
+            e.stopPropagation();
+            setDraft(stored);
+            setProblem(null);
+          }
+        }}
+      />
+    </Field>
   );
 }
 
@@ -341,7 +285,6 @@ function UnusedImages({ boardName }: { boardName: string | null }) {
     </Field>
   );
 }
-
 type Unused = { file: string; bytes: number };
 
 /**
