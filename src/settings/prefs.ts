@@ -71,6 +71,13 @@ export const SIDEBAR_WIDTH = "dag:sidebar-w";
  */
 export const FAVOURITES = "dag:favourites";
 /**
+ * Which of the sidebar's five places are put away — a comma list of what is away, so a place added
+ * later is shown by default (#674). **The person's, in every vault, and in `PREF_KEYS`**: the
+ * places are the app's rather than a folder's, so putting Tasks away on the laptop puts it away on
+ * the phone too. `src/ui/places.ts` owns the list and the reading; a snapshot reads none of it.
+ */
+export const PLACES_AWAY = "dag:sidebar-places";
+/**
  * Which folders in the sidebar are open — **this browser's, and deliberately not in `PREF_KEYS`.**
  *
  * View state, like a scroll position: a laptop and a phone have no reason to agree on which
@@ -218,6 +225,7 @@ export const PREF_KEYS = [
   ASSISTANT_WIDTH,
   SIDEBAR,
   SIDEBAR_WIDTH,
+  PLACES_AWAY,
   FAVOURITES,
   CALENDAR_HIDE,
   TASKS_DISPLAY,
