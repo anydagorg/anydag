@@ -165,44 +165,105 @@ export function daysFrom(first: string, last: string): string[] {
 
 /* -- views ------------------------------------------------------------------------------------ */
 
-export const VIEWS = ["month", "week", "rows", "days"] as const;
+/**
+ * The three ranges, in the order the switch names them (C3.0): how much time is shown. *Rows* and
+ * *Days*, with its count from 1 to 14, went with #741 — a week turned and a run of days were the week
+ * twice and a day.
+ */
+export const VIEWS = ["day", "week", "month"] as const;
 export type CalView = (typeof VIEWS)[number];
 
-/** How many days a run of days may be — enough for a fortnight, few enough that a column stays readable. */
-export const MAX_DAYS = 14;
+/**
+ * The range an address or this browser's memory names, as one of the three: an old `rows` or `days`,
+ * which were both the week or less, opens the week, and anything else — nothing remembered, a value
+ * this app never wrote — is the week too, where the calendar opens (C3.0).
+ */
+export function viewOf(raw: unknown): CalView {
+  return (VIEWS as readonly unknown[]).includes(raw) ? (raw as CalView) : "week";
+}
+
+/**
+ * How a week and a day can be drawn (C3.2): each will have *List* beside *Hours*, remembered on its
+ * own; a month has one layout and is not listed. Display says each range's layout — as a fact while
+ * there is one, and as a choice once the second is drawn (#742, #743).
+ */
+export const LAYOUTS: Readonly<Record<"week" | "day", readonly string[]>> = { week: ["Hours"], day: ["Hours"] };
+
+/* A range's words are built from parts, day before month: *Fri 4 Dec*, *30 Nov to 6 Dec*. */
+const RANGE_WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" });
+const RANGE_MONTH = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
+const RANGE_MONTH_YEAR = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** A day, day first, with its year when it is not `thisYear`: *4 Dec*, *4 Dec 2031*. */
+function dayMonth(day: string, thisYear: string, year = day.slice(0, 4) !== thisYear): string {
+  const words = `${Number(day.slice(8, 10))} ${RANGE_MONTH.format(calendarDate(day))}`;
+  return year ? `${words} ${day.slice(0, 4)}` : words;
+}
+
+/**
+ * What a range is called at the top of the page (C3.0): *Fri 4 Dec*, *30 Nov to 6 Dec*, *December
+ * 2026* — the year said when the range is not in `thisYear`, and on both ends of a week across two.
+ */
+export function rangeWords(view: CalView, day: string, first: string, last: string, thisYear: string): string {
+  switch (view) {
+    case "month":
+      return RANGE_MONTH_YEAR.format(calendarDate(startOfMonth(day)));
+    case "day":
+      return `${RANGE_WEEKDAY.format(calendarDate(day))} ${dayMonth(day, thisYear)}`;
+    case "week": {
+      if (first.slice(0, 4) !== last.slice(0, 4))
+        return `${dayMonth(first, thisYear, true)} to ${dayMonth(last, thisYear, true)}`;
+      return `${dayMonth(first, thisYear, false)} to ${dayMonth(last, thisYear)}`;
+    }
+    default:
+      return assertNever(view);
+  }
+}
 
 /** The minutes in a day: what a time track's pixels are measured against, on either axis. */
 export const DAY_MINUTES = 1440;
 
-/**
- * The days a view covers around `day`: whole weeks for a month, one week, `count` days from `day`,
- * or the week again with one row to a day (`rows`).
- */
-export function rangeOf(view: CalView, day: string, weekStart: number, count: number): { first: string; last: string } {
-  if (view === "month") {
-    const first = startOfWeek(startOfMonth(day), weekStart);
-    const end = addDays(startOfMonth(addMonths(day, 1)), -1);
-    return { first, last: addDays(startOfWeek(end, weekStart), 6) };
+/** The days a range covers around `day`: the day, its week, or its month's whole weeks. */
+export function rangeOf(view: CalView, day: string, weekStart: number): { first: string; last: string } {
+  switch (view) {
+    case "month": {
+      const first = startOfWeek(startOfMonth(day), weekStart);
+      const end = addDays(startOfMonth(addMonths(day, 1)), -1);
+      return { first, last: addDays(startOfWeek(end, weekStart), 6) };
+    }
+    case "week": {
+      const first = startOfWeek(day, weekStart);
+      return { first, last: addDays(first, 6) };
+    }
+    case "day":
+      return { first: day, last: day };
+    default:
+      return assertNever(view);
   }
-  /* A week and the rows view are the same seven days; only the drawing turns them. */
-  if (view === "week" || view === "rows") {
-    const first = startOfWeek(day, weekStart);
-    return { first, last: addDays(first, 6) };
-  }
-  return { first: day, last: addDays(day, Math.max(1, Math.min(MAX_DAYS, count)) - 1) };
 }
 
 /** The days a month grid draws around `day`: whole weeks, from the week it starts in to the week it ends in. */
 export function monthDays(day: string, weekStart: number): string[] {
-  const { first, last } = rangeOf("month", day, weekStart, 1);
+  const { first, last } = rangeOf("month", day, weekStart);
   return daysFrom(first, last);
 }
 
-/** Where the arrows go from `day`: a month, a week, the run's own length, or the rows' week. */
-export function step(view: CalView, day: string, by: number, count: number): string {
-  if (view === "month") return addMonths(day, by);
-  if (view === "week" || view === "rows") return addDays(day, 7 * by);
-  return addDays(day, Math.max(1, Math.min(MAX_DAYS, count)) * by);
+/** Where the arrows go from `day`: a month, a week or a day. */
+export function step(view: CalView, day: string, by: number): string {
+  switch (view) {
+    case "month":
+      return addMonths(day, by);
+    case "week":
+      return addDays(day, 7 * by);
+    case "day":
+      return addDays(day, by);
+    default:
+      return assertNever(view);
+  }
+}
+
+function assertNever(x: never): never {
+  throw new Error(`not a range: ${String(x)}`);
 }
 
 /* -- the hour track, whichever way it runs ---------------------------------------------------- */

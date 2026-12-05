@@ -700,20 +700,42 @@ items, which are too small for them.
 
 ## The calendar
 
-Tasks, events and notes on one timeline, at `?calendar=month`, `week`, `rows`
-or `days` — `1` for the view this browser used last — with `date=` and `days=` beside it. **Not
-`view=`**, which is the read-only page's key. **The week has two layouts**: down its columns, and
-*rows* — one row per day with the hours of the day across it.
+Tasks, events and notes on one timeline, at `?calendar=day`, `week` or `month` — `1` for the range
+this browser used last — with `date=` beside it. **Not `view=`**, which is the read-only page's key.
 
-**One header, no bar of its own** (#668, decisions 3.0 and 4.0). `CalendarView` is handed a
-`PageHeader` and calls it with, in order: the views as one switch (*Month, Week, Rows, Days*), the
-number of days beside it on *Days* (the header's other view controls, which move into Display when
-the header is short of room), then the range (*December 2026*) with its two steps and *Today*,
-**Display** (what was *Show*: the three kinds, the project, the tag, with how many are held back as a
-number after its word) and **New event**, which opens the card a click on an empty day opens, for
-today when today is in view and otherwise the day the view is on. Under 720px the range, its steps
-and Today take a line of their own under the views. #741 replaces *Rows* and *Days* later
-(decision C3.0); this page keeps every view it had.
+**The frame: three ranges, the range in the header, the plan at the side** (#741, decisions C3.0,
+C4.0 and C4.3; DESIGN.md's *The Calendar's frame*). `CalendarView` is handed a `PageHeader` and
+calls it with, in order:
+
+- `where`, the part that stands in the page name's place: **the range's words** (*Fri 4 Dec*, *30 Nov
+  to 6 Dec*, *December 2026*, `rangeWords` in `model.ts`, the year only when it is not this one),
+  its two arrows and *Today* (`RangePlace` in `src/ui/CalendarFrame.tsx`). The words are a button
+  that opens **a month to jump to** (`JumpMonth`): its own arrows move it alone, the range's days are
+  marked and today ringed, the arrow keys walk the days, and a day takes the page to it with `date=`
+  following. It is the month view's grid, so *Weeks start on* reaches it.
+- the views, **Day, Week and Month** as one switch, and nothing else: `VIEWS` in `model.ts`.
+- `others`: **how the week is going**, *5 of 9 done* and a bar (`WeekGoing`), in a day or a week.
+  The count is the `week` of `calendarRange` — `weekPlan`, the one function *This week* in Tasks
+  calls — over the whole vault, not the project or tag Display narrows to, so the two never disagree.
+- **Display** (the three kinds; each other calendar by name and when it was last read; the project;
+  the tag; *Add a calendar…*, which opens Settings → Other calendars; with how many are held back as a
+  number after its word), and the layout each range has, which is *Hours* until #742 and #743 add
+  the list.
+- **New event**, which opens the card a click on an empty day opens, for today when today is in view
+  and otherwise the day the page is on.
+
+**The plan's side** (`PlanSide`, `dag-calside`) is a 240px column at the left of a day or a week,
+drawn from the same `calendarRange` answer: this week's tasks with a `week:` and no `day:` (those
+Display shows), *Pull from Todo* with how many tasks wait with no week, which opens Tasks, and at
+its foot **next week**, its count of tasks and the marks fixed in it (`next.marks`), which opens
+next week. A month has no side; its weeks say what they hold (#744).
+
+**Under 720px** the views are a `select` (`dag-calendar__range`) on the header's views row, with
+Today and **Plan** (`PlanSheet`), which opens the side as a sheet over the page (`Dialog`, Escape
+gives the focus back). The words and arrows keep the title's place; every control is 44px.
+
+**Rows and Days are gone**, and the small month with them: a `calendar=rows`, `calendar=days`, or a
+remembered `{"view":"rows"}` opens the week (`viewOf`), and `days=` is dropped when the range moves.
 
     ---
     title: Team offsite
@@ -728,7 +750,7 @@ and Today take a line of their own under the views. #741 replaces *Rows* and *Da
 | Where | What it does |
 |---|---|
 | the sidebar | **Calendar** opens the page; **New event** makes `untitled` at the next whole hour, an hour long, and names it in its title; an event's row wears a calendar clock; a row's menu makes a plain note an event, or an event a note |
-| the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a run of 1–14 days as an all-day row over an hour grid, or the same week as rows — one day to a row with the hours across — with a small month beside it; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
+| the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a day as an all-day row over an hour grid, with the plan's side at the left; the range's words, arrows and Today in the header, and a month to jump to from the words; how the week is going; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
 | an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, *Repeats* when it does (words, read-only: the file's `repeat:` line says it), and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; with Details open (#670) the bar steps aside and the same controls are its *Event* lines (`EventDetails`, one hook, `useEventControls`, for both), the zone said under *Ends*; the top bar's `⋯` has *Not an event*, and a plain note's has *Make it an event* |
 | a task's own page | a *Starts* date beside *Due* |
 | a board | a placed event's card says *Event* and when |
@@ -882,36 +904,23 @@ Eighteen things are load-bearing:
 - **The toggles and the week start are the person's**, `dag:calendar-hide` (what is *off*, so a new
   kind is shown) and `dag:week-start` in `PREF_KEYS`, read through `useWeekStart`/`useCalendarHidden`
   (`src/calendar/usePrefs.ts`) — the Calendar page and Settings' Calendar tab both — so either
-  redraws a calendar that is open. Which view a bare `?calendar=1` opens is this browser's
-  (`dag:calendar-view`).
-- **The rows layout is the same week turned on its side.** One row a day, the day and its all-day
-  things at the start of the row, and the hours of the day across the track; an event's minutes
-  (`blocks`' `top` and `length`) are its left edge and width, overlaps take a lane down the row
-  (`col`), and a bar is 24px tall because the row is as tall as its lanes. **The drag and snap
-  arithmetic is the column's** — `minutesAt`, `snapMinute` and `clockOf` in `model.ts` read the
-  pointer down a column or across a row — so `useTimeDraw` and `useGrab` make, move and resize on
-  either axis, and what a drag previews is exactly what it writes. Its all-day cells carry
-  `data-dag-cal-day`, as a month's cells and the week's all-day row do, so a drag across them still
-  makes a multi-day event. The small month follows the week into this layout.
-- **A week, the rows view, or a run of days keeps a small month beside it**, in a 240px side column
-  right of the grid (`.dag-calendar__body`). It is five things: **the view's month**, which it
-  follows when the view moves to another; **its own arrows**, which move the small month alone, so
-  the view and the address stay where they are until a day is picked; **the days the view shows**, in
-  the accent's tint, with today keeping the accent ring and a day of another month quieter; **a
-  click**, which takes the view to that day with `date=` following (the week or the rows view, or the
-  run's first day for a run); and **no events or dots**, which is out of scope. It is the month
-  view's own grid — `monthDays` is `rangeOf("month")` + `daysFrom`, so *Weeks start on* reaches it —
-  and today is the page's `useToday`, which reads `dayOf` in the viewer's zone. Under 720px it is not
-  drawn: a week's seven columns already have the phone's whole width.
+  redraws a calendar that is open. Which range a bare `?calendar=1` opens is this browser's
+  (`dag:calendar-view`, read through `viewOf`), and so are the other calendars turned off in
+  Display (`dag:calendar-outside-off`, `useOutsideOff`): which calendars this machine reads is
+  already this machine's, and turning one off hides its events and nothing else.
+- **The drag and snap arithmetic is axis-free** — `minutesAt`, `snapMinute` and `clockOf` in
+  `model.ts` read the pointer down a column or across a bar — so `useTimeDraw` and `useGrab` make,
+  move and resize the same way in the hour grid, the all-day row and a month's bars, and what a drag
+  previews is exactly what it writes.
 - **The event bar writes through the note's own save**, `changeTask`'s path, and a time is shown and
   written in the chosen zone — so an event written in Paris and moved in New York is written in
   New York's offset, naming the moment the person saw.
 
-Names claimed, grepped first: `dag-calendar*`, `dag-cal-*`, `dag-cal-mini*`, `dag-cal-rows*`,
-`dag-cal-row*`, `dag-app--calendar`,
+Names claimed, grepped first: `dag-calendar*`, `dag-cal-*`, `dag-calside*`, `dag-cal-jump*`,
+`dag-cal-going*`, `dag-app--calendar`, `dag-toolbar__place` (the header's `where`),
 `dag-eventbar*` (since #735 `dag-eventbar__where*`, `dag-eventbar__open` and `dag-eventbar__place`
 too), `dag-eventline`, `dag-sidebar__event`, `data-dag-calendar*`, `data-dag-cal-*` (`data-dag-cal-place`),
-`data-dag-cal-mini*`, `data-dag-cal-rows`, `data-dag-cal-row`, `data-dag-cal-start`,
+`data-dag-cal-side*`, `data-dag-cal-jump*`, `data-dag-cal-going`, `data-dag-cal-plan`, `data-dag-cal-sheet*`,
 `data-dag-eventbar*` (`data-dag-eventbar-where`, `data-dag-eventbar-open`, `data-dag-eventbar-place`, and since #736
 `data-dag-eventbar-repeat`), `data-dag-eventline-repeat`, `dag-calendar__repeat`, `data-dag-cal-occurrence`,
 `data-dag-cal-scope`, `data-dag-cal-scope-item`, `data-dag-calendar-refused`,
@@ -921,8 +930,8 @@ menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-mo
 `data-dag-cal-moving-to`, `data-dag-cal-moving-end`, `dag-cal-ghost--move`,
 `dag-calendar__edge`, `data-dag-cal-edge`, `data-dag-cal-pulling` on the root, and `data-movable` and
 `data-axis` on an item,
-`data-dag-setting-week-start`, the storage keys `dag:calendar-hide`, `dag:week-start` and
-`dag:calendar-view`, and the query keys `calendar`, `date` and `days`.
+`data-dag-setting-week-start`, the storage keys `dag:calendar-hide`, `dag:week-start`,
+`dag:calendar-view` and `dag:calendar-outside-off`, and the query keys `calendar` and `date`.
 
 ### What a range holds (#740)
 

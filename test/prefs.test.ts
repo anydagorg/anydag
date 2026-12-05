@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACCOUNT_PREF_KEYS,
   CALENDAR_HIDE,
+  CALENDAR_OUTSIDE_OFF,
   CALENDAR_VIEW,
   FILE_LIST,
   PREF_KEYS,
@@ -187,6 +188,9 @@ describe("the preference list", () => {
       REMINDERS_SHOWN,
       /* Whether this browser asked to notify, so it asks once (#737): this browser's alone. */
       NOTIFY_ASKED,
+      /* The other calendars turned off in the calendar's Display (#741): which calendars this machine
+         reads is already this machine's, so hiding one is too. */
+      CALENDAR_OUTSIDE_OFF,
     ]);
     const loose = stored.filter((k) => !accounted.has(k));
     expect(loose, "a `dag:` key nothing accounts for — add it to PREF_KEYS, or to the note above").toEqual([]);

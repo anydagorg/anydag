@@ -1,7 +1,17 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { currentZone, localZone, setZone, validZone } from "@/note/zone";
-import { CALENDAR_HIDE, CHANGED, TIME_ZONE, TIME_ZONE_SEEN, WEEK_START, readPref, writePref } from "@/settings/prefs";
+import {
+  CALENDAR_HIDE,
+  CALENDAR_OUTSIDE_OFF,
+  CHANGED,
+  TIME_ZONE,
+  TIME_ZONE_SEEN,
+  WEEK_START,
+  readPref,
+  writeLocal,
+  writePref,
+} from "@/settings/prefs";
 import { usePref } from "@/settings/usePref";
 
 import { CAL_KINDS, type CalKind } from "./model";
@@ -37,6 +47,34 @@ export function useCalendarHidden(): [ReadonlySet<CalKind>, (kind: CalKind, hide
     writePref(CALENDAR_HIDE, next.size ? [...next].sort().join(",") : null, `${CALENDAR_HIDE}:${kind}`);
   }, []);
   return [hidden, set];
+}
+
+/** The ids a stored list of other calendars names: anything else is no list. */
+function idsOf(raw: string | null): Set<string> {
+  try {
+    const got: unknown = JSON.parse(raw ?? "[]");
+    return new Set(Array.isArray(got) ? got.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * The other calendars switched off in Display (#741), this browser's (`CALENDAR_OUTSIDE_OFF`): a
+ * calendar off has its events left out of the page, and nothing else changes.
+ */
+export function useOutsideOff(): [ReadonlySet<string>, (id: string, off: boolean) => void] {
+  const [off, setOff] = useState<ReadonlySet<string>>(() => idsOf(readPref(CALENDAR_OUTSIDE_OFF)));
+  const set = useCallback((id: string, hide: boolean) => {
+    setOff((had) => {
+      const next = new Set(had);
+      if (hide) next.add(id);
+      else next.delete(id);
+      writeLocal(CALENDAR_OUTSIDE_OFF, next.size ? JSON.stringify([...next].sort()) : null);
+      return next;
+    });
+  }, []);
+  return [off, set];
 }
 
 /**

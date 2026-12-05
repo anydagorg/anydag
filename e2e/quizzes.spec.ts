@@ -478,10 +478,33 @@ test("Previous and Next move through a run without answering, and the end offers
   await expect(page.locator(".dag-run__where")).toHaveText("Question 1 of 2");
 });
 
-test("a run shows the quiz's description beside the question, folds it away, and above it when narrow", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+test("a run keeps the quiz's description behind About in the header, and the way out beside it", async ({ page }) => {
   const name = write("pg");
   await page.goto(`/?quiz=${name}&run=1`);
+  await expect(page.locator('[data-dag-run="asking"]')).toBeVisible();
+  /* One question and nothing else: no bar of the run's own, and the description is not beside it. */
+  await expect(page.locator(".dag-run__head")).toHaveCount(0);
+  const about = page.locator("[data-dag-run-about]");
+  await expect(about).toHaveCount(0);
+  const show = page.locator("[data-dag-run-about-show]");
+  await show.click();
+  await expect(about).toContainText("A short drill.");
+  await page.keyboard.press("Escape");
+  await expect(about).toHaveCount(0);
+  await expect(show).toBeFocused();
+  /* The way out, from the keyboard. */
+  const leave = page.locator(".dag-toolbar [data-dag-run-exit]");
+  await leave.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-quiz-question]")).toHaveCount(3);
+});
+
+test("a run with ?view=1 shows the description beside the question, folds it away, and above it when narrow", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const name = write("pg");
+  await page.goto(`/?quiz=${name}&run=1&view=1`);
   const about = page.locator("[data-dag-run-about]");
   await expect(about).toContainText("About this quiz");
   await expect(about).toContainText("A short drill.");
@@ -490,7 +513,7 @@ test("a run shows the quiz's description beside the question, folds it away, and
   const main = (await page.locator(".dag-run__main").boundingBox())!;
   expect((await about.boundingBox())!.x).toBeGreaterThanOrEqual(main.x + main.width);
 
-  /* Folded away, and still folded after a reload, with a way back in the run's header. */
+  /* Folded away, and still folded after a reload, with a way back in the run's head. */
   await page.locator("[data-dag-run-about-hide]").click();
   await expect(about).toHaveCount(0);
   await page.reload();
@@ -575,5 +598,5 @@ test("the sidebar's New quiz makes one and opens it, and Quizzes opens the Quizz
   const box = page.locator("[data-dag-toolbar-name]");
   await expect(box).toHaveValue("Untitled");
   await box.press("Escape");
-  await expect(page.locator("[data-dag-quiz-first]")).toContainText("Add the first question");
+  await expect(page.locator("[data-dag-quiz-first]")).toContainText("No questions yet");
 });

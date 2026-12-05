@@ -573,7 +573,9 @@ or three rows above it depending on the page, and one more from the second tab.
   `App.tsx`) and call it with their parts; while a page's chunk is still coming, `part` in
   `src/ui/chunks.tsx` draws the bare header in its place, so the row is there from the first frame. A
   project's properties stay a line under its title (decision 4.2): they are a file's, not a page's
-  controls.
+  controls. A page whose place is not a name hands `where` (a label and what to
+  draw) instead of the title: the Calendar's range, its arrows and Today (#741), in
+  `dag-toolbar__place`, measured as the title is.
 - **Display is the one name for view options** (decisions 3.0 and 4.0). `DisplayPopover` and Tasks'
   `FilterPopover` are `HeaderPopover` (`src/ui/HeaderPopover.tsx`): a quiet button with its word and
   a number for the options held back, over a non-modal dialog that holds any control. It shuts on
