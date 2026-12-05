@@ -421,6 +421,14 @@
       "mcp": ["task_blocked_by"]
     },
     {
+      "id": "kind.turn",
+      "area": "Tasks",
+      "what": "Turn a note into a note, a task, an event or a project in one step; only the kind changes, and a task made a project takes its sub-tasks",
+      "rest": ["POST /__board/turn"],
+      "cli": {"admin": false},
+      "mcp": ["turn_into"]
+    },
+    {
       "id": "event.list",
       "area": "Events",
       "what": "Every event, with when it starts and ends, where it is, how it repeats and its reminder — a series once, with its occurrences in a range — soonest first; one project or tag",

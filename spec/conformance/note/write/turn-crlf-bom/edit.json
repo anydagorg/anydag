@@ -1,0 +1,9 @@
+{
+  "about": "A CRLF file with a mark is turned by its lines; the store then writes it LF with no mark (#649, #721).",
+  "turn": {
+    "to": "note",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1
+  }
+}

@@ -27,10 +27,10 @@ the task's file, and a sidebar row dropped on the canvas places it.
 - **The kind is its own line** (`src/note/kind.ts`), read before anything else: `task` makes a task,
   `event` an event (#735, *The calendar* below), `project` a project (*Projects*, #719), and any
   other value is the author's. A note becomes a task by gaining
-  the line and a note again by losing it, **and nothing else changes**: *Not a task* takes the kind
-  line alone out, so the state, the number and the rest stay in the file, unread, and *Make it a
-  task* brings the task back as it was (T3.4). A note made a task with no state of its own lands in
-  Inbox, written (`taskChangeFor`).
+  the line and a note again by losing it, **and nothing else changes**: *Turn into a note* takes the
+  kind line alone out, so the state, the number and the rest stay in the file, unread, and *Turn into
+  a task* brings the task back as it was, byte for byte (T3.4, *Turn into* below). A note made a task
+  with no state of its own lands in Inbox, written (`taskChangeFor`).
 - **Seven states, fixed** (T2.2): *Inbox* (captured, not yet decided), *Backlog* (worth doing, not
   now), *Todo* (next), *In progress*, *In review* (the work is back and waits for the person),
   *Done*, *Cancelled*. Done and cancelled are **finished** (`finished` in `src/note/task.ts`): the
@@ -72,6 +72,61 @@ Names claimed, grepped first: `.anydag/tasks.json`, `dag:tasks-folder`, `data-da
 `data-dag-search-task`, `data-dag-search-task-none`, `data-dag-search-numbered`, `data-dag-task-ref`,
 `dag-ref--task`, `data-dag-taskbar-number`, `data-dag-taskbar-who`, `data-dag-taskline-number`, and the
 `task:` URL a `#31` link carries.
+
+### Turn into (#721)
+
+**A note, a task, an event and a project turn into each other in one step**, from any kind to any
+other (T1.0, T3.0): *Turn into a note*, *a task*, *an event*, *a project* — the three a file is not —
+in the page's More menu (`⋯`), in the sidebar row's menu and the Tasks page row's menu, and so in
+find and run, which lists the page's `⋯` rows. The rules are `src/note/turn.ts`, format code the
+server, the page and the CLI share; the spec is *Turning into another kind* in
+[`spec/note.md`](../../spec/note.md).
+
+- **Only the kind changes** (T3.4). The `kind:` line is rewritten where it is, or taken out for a
+  note, and every other line stays, unread while it means nothing. **A task turned into a note and
+  back is the same file, byte for byte, with the same number**: a kind line that comes back goes
+  right above `number:` (where every writer here puts it, since a new `number:` goes under `kind:`).
+  Removing the old kind's lines was rejected at T3.4: converting back would be a fresh start.
+- **`kind: note`** — where taking the line out would leave a `start:` moment, which a note with no
+  kind reads as an event (every event written before #735 is one), the line says `note` instead, and
+  `eventOf` reads no event in it. A task with a `start:` date and every event turned into a note keep
+  their lines this way, and turn back exactly. Whether that reading of a `start:` with no kind stays is
+  the maintainer's (#722, the spec's open question 14); if it goes, `kind: note` is never needed.
+- **What each conversion fills in, only when the file lacks it**: a task gains the vault's next
+  number if it never had one (minted once, outside the retries, as `/__board/task` does) and a state
+  if it has no `state:` line — Inbox, or Todo from an event (the drawing's rule: an event made a task
+  has a day); an event made a task takes the day it starts, in the vault's zone, as `day:` and that
+  day's `week:` (`planChangeFor`); a task made an event starts on its day, else its due date, else
+  today, at the next whole hour, for an hour — unless it has a `start:` on that day already, an event
+  turned into a task and back, which is kept with its end; a note or a project made an event keeps a
+  start it has, else starts today at the next whole hour; a note made a project with no state is
+  Active, as *Make it a project* made one. A project's own state is kept made a task (a task reads
+  `active` as Inbox), and a task's made a project.
+- **A task that grew becomes a project**: every listed task whose `parent:` is its number becomes
+  the project's task — its `parent:` line goes and its `project:` names the project (`adoptedBy`;
+  a milestone of another project goes with it) — and no file moves. A sub-task's own sub-tasks stay
+  under it. A project made a task again leaves its tasks naming it, said under their *Project* row.
+- **`POST /__board/turn {name, to, base?}`** (`server/routes/turn.ts`) and the MCP tool
+  `turn_into {name, to}`. The note's first read is held to `base` when one is sent — a stale one is a
+  409 with the text that won — and a conflict after it is recomputed, `/__board/task`'s way; each
+  sub-task is written under its own sha1, and one that kept changing is answered in `missed`, the
+  tag rename's rule. A project's name another project has is refused (`project-name-taken`). No log
+  line is written: a kind changing is none of the log's (#717), and a line would make the round trip
+  a different file.
+- **Undo is a version of each file** (*Undo* in [`editing.md`](editing.md)). The answer lists every
+  file written with the text it held before (`was`) and the sha1 it holds now (`base`); the notice
+  *Turned into a task: Plan the launch* (`TurnNotice`, `Shell`'s, fed by the `dag:turned` event so
+  every place shares it) has an **Undo** that puts each back with `/__board/put` under that sha1, the
+  last first — the note and all its sub-tasks in one step. A file somebody changed since is not
+  undone over their change: the notice says it changed since. The note's page sends what it is
+  waiting to save first, and adopts the new kind as it adopts any outside write.
+
+Names claimed, grepped first: `POST /__board/turn`, the MCP tool `turn_into`, the event `dag:turned`,
+`data-dag-turn-notice`, `data-dag-turn-undo`, `data-dag-task-menu-turn`, the `⋯` rows
+`turn-note`, `turn-task`, `turn-event`, `turn-project` (`data-dag-page-more-item`, and
+`data-dag-sidebar-menu-item` on a row), and the frontmatter value `kind: note`. The `⋯` rows keep the
+hooks of the rows they replaced: `data-dag-note-make-task`, `data-dag-note-make-event`,
+`data-dag-taskbar-untask`, `data-dag-eventbar-unevent`, `data-dag-projectbar-unproject`.
 
 ### A week, a day, and due is a deadline (#720)
 
@@ -123,11 +178,11 @@ Names claimed, grepped first: `dag-task-plan`, `data-dag-task-plan`, `data-dag-t
 
 | Where | What it does with one |
 |---|---|
-| the sidebar | **Tasks** (with the open count) opens the Tasks page; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: todo` and names it in its title; a task's row wears its state; a row's menu makes a note a task, marks it done or reopens it, or makes it a note again |
+| the sidebar | **Tasks** (with the open count) opens the Tasks page; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: todo` and names it in its title; a task's row wears its state; a row's menu marks it done or reopens it, and *Turn into* a note, an event or a project |
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
 | the Tasks page, `?tasks=1` | one page header (#668): *Tasks*, the tabs — *Open*, *Done*, *All* (All tasks), each with its count — then the count (*13 open, 2 overdue*), **Filter**, **Display**, **New task** and More, over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and on *All* Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
-| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then the file's *Tags* and *Backlinks* — all of it its **Details** in the side panel, one property line each (#670, *Details* below), which the window row's *Details*, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Not a task*, and a plain note's has *Make it a task* |
+| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then the file's *Tags* and *Backlinks* — all of it its **Details** in the side panel, one property line each (#670, *Details* below), which the window row's *Details*, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Turn into a note*, *an event* and *a project*, and a plain note's *Turn into a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the number, state, priority and date on a line above the text |
 
@@ -177,7 +232,7 @@ Twelve things are load-bearing:
   with none shows a blank cell, and the empty bars under the pointer or the focus, which is where
   to press. A menu row's key picks it while the menu is open — `1`–`4`, and `0` for none.
   `POST /__board/task` takes `priority` (`null` takes it out), `task_create` and `task_set` take it
-  (`"none"` takes it out), and `task_list` says it. *Not a task* leaves it in the file, unread.
+  (`"none"` takes it out), and `task_list` says it. *Turn into a note* leaves it in the file, unread.
 - **A new task is one create with every line in it** (#311). The New task row and the dialog both
   build the text with `newTaskText` (`src/ui/NewTask.tsx`) — the title, `kind:`, `state:`,
   `priority:` and `due:` through `withTask`, the description as the body — and send one
@@ -482,7 +537,7 @@ anywhere: a folder means nothing, and moving a file changes no project. The spec
 
 | Where | What it does with one |
 |---|---|
-| the sidebar | a project note wears a briefcase; a note's menu has *Make it a project* (`kind: project`, `state: active`), a project's *Not a project* |
+| the sidebar | a project note wears a briefcase; a note's menu has *Turn into a project* (`kind: project`, and `state: active` when it has no state), a project's *Turn into a note*, *a task* or *an event* (*Turn into*) |
 | the project's own page | a bar under the title: the state as five choices, the target, how far along it is (*3 of 5 done*) and how many tasks are in each state, *Open tasks*, *Open calendar*, and each problem in words (`data-dag-projectbar-problem`). With its Details open (#670) the bar steps aside and the same things are property lines there (`ProjectDetails`): *State* pressed to a menu of the five (`data-dag-projectbar-state-pick`), *Target*, *Tasks*, the problems, the two buttons, then the file's *Tags* and *Backlinks* |
 | a task's own page | the *Project* row writes its `project:` line; a line naming no project, or a milestone its project lacks, is said under it |
 | the Tasks page | the Filter button's *Project* — any number of projects, or none — and one project, or none alone, carried as `project=<id>` or `project=none`; a row names its project with a chip; a task typed in while filtered carries the project's line |
@@ -528,8 +583,9 @@ What is load-bearing:
   note's own save; the sidebar and the CLI through `POST /__board/project {name, kind?, state?,
   target?, milestones?}`, recomputed on a conflict; a task's line through `POST /__board/task
   {name, project?, milestone?}`.
-- **A task and a project are different kinds**: `kind:` is one or the other. *Make it a task* is not
-  offered on a project's page.
+- **A task and a project are different kinds**: `kind:` is one or the other, and *Turn into* changes
+  which (#721): a project's page offers *Turn into a task*, and a task that grew made a project takes
+  its sub-tasks as its tasks.
 
 **Details holds a document's properties (#670).** A note's page draws its Details through
 `NoteDetails` in `NoteView.tsx`: the kind's section first — `TaskPanel`, `ProjectDetails` or
@@ -749,9 +805,9 @@ remembered `{"view":"rows"}` opens the week (`viewOf`), and `days=` is dropped w
 
 | Where | What it does |
 |---|---|
-| the sidebar | **Calendar** opens the page; **New event** makes `untitled` at the next whole hour, an hour long, and names it in its title; an event's row wears a calendar clock; a row's menu makes a plain note an event, or an event a note |
+| the sidebar | **Calendar** opens the page; **New event** makes `untitled` at the next whole hour, an hour long, and names it in its title; an event's row wears a calendar clock; a row's menu has *Turn into* an event, or from one a note, a task or a project |
 | the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a day as an all-day row over an hour grid, with the plan's side at the left; the range's words, arrows and Today in the header, and a month to jump to from the words; how the week is going; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
-| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, *Repeats* when it does (words, read-only: the file's `repeat:` line says it), and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; with Details open (#670) the bar steps aside and the same controls are its *Event* lines (`EventDetails`, one hook, `useEventControls`, for both), the zone said under *Ends*; the top bar's `⋯` has *Not an event*, and a plain note's has *Make it an event* |
+| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, *Repeats* when it does (words, read-only: the file's `repeat:` line says it), and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; with Details open (#670) the bar steps aside and the same controls are its *Event* lines (`EventDetails`, one hook, `useEventControls`, for both), the zone said under *Ends*; the top bar's `⋯` has *Turn into a note*, *a task* and *a project*, and a plain note's *Turn into an event* |
 | a task's own page | a *Starts* date beside *Due* |
 | a board | a placed event's card says *Event* and when |
 | a project's bar | *Open calendar*, filtered to it |
@@ -765,14 +821,14 @@ Eighteen things are load-bearing:
   An all-day `end:` is the last day, inclusive; a timed one the moment it stops; an end in the other
   form is none; with no end an all-day event is a day and a timed one an hour (`EVENT_LENGTH_MS`, a
   working number, which the calendar's `HOUR` is). The kind decides first: a note that says
-  `kind: task` is a task, whose `start:` is its start date, so the page never offers *Make it a task*
-  on an event. `kind: event` with no `start:` is no event: nothing puts it on a day. **A note with a
+  `kind: task` is a task, whose `start:` is its start date; *Turn into a task* on an event keeps the
+  event's lines, unread, and gives the task the day the event starts (#721). `kind: event` with no `start:` is no event: nothing puts it on a day. **A note with a
   `start:` and no kind is still an event** — every event written before #735 is one, and a
   `status:` decides nothing since #716, so a task written before it with a `start:` is one too —
   until #722 converts them; whether one is read after that is the maintainer's to say.
 - **The kind follows the start** (`eventChangeFor`, `taskChangeFor`'s twin, inside `withEvent`): a
-  plain note given a start is written `kind: event` with it — *Make it an event* on the page and in
-  the sidebar, `event_set`, the route — and an event whose start is taken out loses that line with
+  plain note given a start is written `kind: event` with it — `event_set`, the route; *Turn into an
+  event* writes its own (#721) — and an event whose start is taken out loses that line with
   its times, its `where:` left in the file, unread. An event written before #735 that is moved gains
   no kind line: only the lines asked for change. **A new event is written once, by `eventText`** —
   title, kind, start, end, place, body — which the page's `blankEventText` and `event_create` both

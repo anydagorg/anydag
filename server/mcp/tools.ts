@@ -55,6 +55,7 @@ import { matchKept, tieKey, tiesAsked, type KeptRow, type Tie } from "../../src/
 import type { Plan } from "../../src/note/plan";
 import { plusWeeks } from "../../src/note/week";
 import { joinOf, withJoin } from "../../src/note/project";
+import { TURN_KINDS } from "../../src/note/turn";
 import { FetchRefused, fetchFile, type Fetched } from "../fetch";
 import { endsBeforeItStarts, placed, withTitle } from "../frontmatter";
 import { grammar } from "../grammar";
@@ -1425,6 +1426,36 @@ const relationTools: Tool[] = [
   }),
 ];
 
+/** *Turn into* (#721): one tool from any kind to any other. */
+const turnTools: Tool[] = [
+  tool({
+    name: "turn_into",
+    description: withNote(
+      'Turn a note into `"note"`, `"task"`, `"event"` or `"project"` in one step, from any of the four. Only its `kind:` line changes — rewritten where it is, or taken out — and every other line stays, unread while it means nothing, so turning it back restores it exactly: a task turned into a note and back is the same file with the same number. Beside the kind, what the new kind needs and the file lacks is filled in: a task gets the vault\'s next number if it never had one and a state if it has no `state:` line (inbox, or todo from an event); an event made a task takes the day the event starts (and that day\'s week); a task made an event starts on its `day`, else its `due` date, else today, at the next whole hour, for an hour (a start the file already has on that day is kept); a note made a project with no state is active, and its name must be no other project\'s; a task made a project takes its sub-tasks with it — each one\'s `parent:` line becomes the project\'s `project:` line, and no file moves. The answer says what it was (`from`), what it is now, and `files`, every note written.',
+    ),
+    write: true,
+    input: { name: z.string(), to: z.enum(TURN_KINDS), vault },
+    run: async ({ name, to, vault: v }, kit) => {
+      kit.needWrite("change a note's kind");
+      const got = (await kit.api("POST", "/__board/turn", { vault: v, body: { name, to } })) as {
+        from: string;
+        to: string;
+        task: Task | null;
+        files: { name: string }[];
+        missed: string[];
+      };
+      return {
+        name,
+        from: got.from,
+        to: got.to,
+        number: got.task?.number ?? null,
+        files: got.files.map((f) => f.name),
+        missed: got.missed,
+      };
+    },
+  }),
+];
+
 /** A task of a week's plan as a route answers it (`/__board/week`, `/__board/calendar`). */
 interface PlanTaskIn {
   name: string;
@@ -2613,6 +2644,7 @@ export const TOOLS: Tool[] = [
   ...tableTools,
   ...taskTools,
   ...relationTools,
+  ...turnTools,
   ...eventTools,
   ...rangeTools,
   ...projectTools,

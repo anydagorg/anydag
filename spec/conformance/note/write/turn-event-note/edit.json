@@ -1,0 +1,9 @@
+{
+  "about": "An event turned into a note keeps its times and place: its kind is rewritten `kind: note`, since a `start:` with no kind reads as an event (#721).",
+  "turn": {
+    "to": "note",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1
+  }
+}

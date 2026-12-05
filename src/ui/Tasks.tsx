@@ -65,7 +65,8 @@ import type { ProjectFilter } from "./projectFilter";
 import { ProjectChip } from "./ProjectBar";
 import { tagMatches, type TagFilter } from "./tagFilter";
 import { TagChips, TagSelect } from "./tags/TagFilter";
-import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, useProjects } from "./taskMenus";
+import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, turnRows, useProjects } from "./taskMenus";
+import { turnFile } from "./turn";
 import {
   BulkBar,
   displayRows,
@@ -163,6 +164,12 @@ function withPending(tasks: Readonly<Record<string, Task>>, pending: Readonly<Re
 function relationRowsFor(rows: readonly Row[], open: (r: { relation: Relation; row: Row }) => void): MenuRow[] {
   const row = rows[0];
   return row && rows.length === 1 ? relationRows((relation) => open({ relation, row })) : [];
+}
+
+/** *Turn into* (#721), under the relations of one task's menu — and none for several. */
+function turnRowsFor(rows: readonly Row[]): MenuRow[] {
+  const row = rows[0];
+  return row && rows.length === 1 ? turnRows((to) => void turnFile(row.name, to)) : [];
 }
 
 /** *Make a sub-task of…* or *Blocked by…* for one row: the picker, and its write (#718). */
@@ -854,7 +861,7 @@ export function TasksView({
           if (targets.length) void changeAll(targets, { state });
         });
         /* One task's menu also says how it stands to the others (#718). */
-        return [...states, ...relationRowsFor(m.rows, setRelating)];
+        return [...states, ...relationRowsFor(m.rows, setRelating), ...turnRowsFor(m.rows)];
       }
       case "priority": {
         const one = m.rows.length === 1 ? (m.rows[0]!.task.priority ?? null) : undefined;
@@ -1268,7 +1275,7 @@ function TasksEmpty({ loaded, total }: { loaded: boolean; total: number }) {
       sentence={
         <>
           A task is a note with a status: type a title above and press Enter, or press <kbd className="dag-tasks-kbd">C</kbd> for
-          one with a description; any note becomes one with Make it a task on its own page.
+          one with a description; any note becomes one with Turn into a task on its own page.
         </>
       }
       data={{ "data-dag-tasks-empty": "" }}
