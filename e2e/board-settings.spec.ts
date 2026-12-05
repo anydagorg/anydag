@@ -206,7 +206,14 @@ test("a flow number the control may not write is refused in the row, with the ra
   const width = page.locator("[data-dag-board-flow-width]");
   await width.fill("12");
   await width.blur();
-  await expect(page.locator("[data-dag-board-flow-bad]")).toContainText("320");
+  const why = page.locator("[data-dag-textfield-problem]");
+  await expect(why).toContainText("320");
+  await expect(width).toHaveAttribute("aria-invalid", "true");
+  const ids = (await width.getAttribute("aria-describedby"))?.split(/\s+/) ?? [];
+  const id = ids.at(-1);
+  if (!id) throw new Error("the refused field is not described by its reason");
+  const said = await why.innerText();
+  await expect(page.locator(`[id="${id}"]`)).toHaveText(said);
   await expect(width).toHaveValue("12");
   expect(read()).toBe(BOARD);
 });

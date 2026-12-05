@@ -355,12 +355,20 @@ A button with words, and an icon before them if it has one. It has four variants
 | `primary` | Solid `accent`, `paper` text | **The one action a card or dialog is asking for**: Send, Save. At most one per surface. |
 | `secondary` (default) | `card` fill, `outline` border | An ordinary action: Undo, No, Keep mine, Show. |
 | `quiet` | No box, `slate` text, fill on hover | A second action beside a louder one, or words in a row where a box would shout: View trash, What's sent. |
-| `danger` | `dangerText` words, `dangerBorder` | An action that destroys. Confirm it in place, never with a browser `confirm()`. |
+| `danger` | `dangerText` words, `dangerBorder` | An action that destroys. Its **label names the act** (`Empty trash`, `Remove`), and it is only shown **behind a question** — in place or in an alert dialog — before it acts. Never a browser `confirm()`. |
 
 Classes: `dag-button`, `dag-button--<variant>` and `dag-button--<size>`. A bare `dag-button` is
 still drawn as the secondary at `md`, for the screens that have not moved to the component yet.
 `type` is `button` unless the caller says `submit`. When disabled, a button drops to half opacity,
 except `primary`, which keeps its shape on an `accentSoft` tint so it reads as *not yet*.
+
+**Busy holds its width and says what it is doing** (#666, decision 5.0). Pass `busy` and the words
+it says while it works, `busyLabel="Sending…"`; pass `busyLabel` whether or not it is busy. Both
+labels sit in one cell (`dag-button--holds`), the hidden one still laid out, so the box is already
+as wide as the longer label before the press and does not jump when the work starts or ends. While
+busy it says `busyLabel` instead of its label, is `aria-busy`, and is disabled: a second press
+cannot send the same thing twice. The hue of `danger` is depth 7; what tells it now is its words
+and the question before it acts.
 
 ### `IconButton`
 
@@ -382,7 +390,20 @@ tooltip with the native one: use that when a control has to say a sentence rathe
   is a `TextField` that stores one unit and shows another.
 - A choice from a list is a native `<select>` drawn as `dag-select`.
 
+**A control says its state without a hue** (#666, decision 5.0):
+
+| State | Its means |
+|---|---|
+| A switch **off** | An outline track (`dag-switch`) with the knob at the left, in slate. |
+| A switch **on** | A filled track with the knob at the right, in the `card` colour. The input's box stays 32×18: off and on differ in fill and in the knob's place, so either survives greyscale, colour blindness and a printer. |
+| A check **off** | An outline box. |
+| A check **on** | A filled box with a tick. |
+| A field with **focus** | A **heavier border**, 2px of `ink`, in place of the ring — the field is the thing typed in, and the padding gives back the pixel the border takes so the 30px box and its words do not move. |
+| A field **refused** | The same heavy border, and the reason **under** it in heavy `ink` (`dag-textfield__problem`), in the words the hint would have used. The input carries `aria-invalid` and `aria-describedby` pointing at that sentence, and the sentence is `role="alert"`, so a screen reader hears why. Pass it as `problem=`; `TextField` draws the wrapper and the id. |
+| A select with **focus** | The one focus ring, like every other control that is pressed rather than typed into. |
+
 In Settings, under 720px, the switch and the tick box keep their drawn size inside a 44×44 hit area.
+No control's size changes: `sm` is 24, `md` 30, `touch` 44, the switch 32×18 and the check 16×16.
 
 ### What stays a plain `<button>`
 

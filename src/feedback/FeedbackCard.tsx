@@ -337,8 +337,15 @@ export function FeedbackCard({ document: doc, onClose }: { document: FeedbackDoc
             <span className="dag-rewrite-dialog__hint">
               <kbd>ctrl</kbd> <kbd>Enter</kbd> to send
             </span>
-            <Button variant="primary" data-dag-feedback-send="" disabled={!canSend} onClick={() => void send()}>
-              {busy ? "Sending…" : "Send"}
+            <Button
+              variant="primary"
+              data-dag-feedback-send=""
+              busy={busy}
+              busyLabel="Sending…"
+              disabled={!canSend}
+              onClick={() => void send()}
+            >
+              Send
             </Button>
           </>
         )}
