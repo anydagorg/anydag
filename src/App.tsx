@@ -66,7 +66,7 @@ import {
   type PlaceAnswer,
 } from "@/ui/history";
 import { WindowRow } from "@/ui/tabs/WindowRow";
-import { useDetailsPanel, type DetailsPanel } from "@/ui/details";
+import { DetailsSlot, useDetailsPanel, type DetailsPanel } from "@/ui/details";
 import { installTabIntent, newTabWanted, type NewTab } from "@/ui/tabs/intent";
 import {
   forgetTab,
@@ -185,7 +185,7 @@ import { askable, parseQuiz, type Question } from "@/quiz/parse";
 import { stampIds } from "@/quiz/write";
 import { sealId } from "@/board/envelope";
 import type { QuizzesRun } from "@/ui/quiz/Gallery";
-import { toggleAssistant } from "@/assistant/panelState";
+import { closeAssistant, toggleAssistant, usePanel } from "@/assistant/panelState";
 import { answer, flush as flushAnswers, readPractice, usePractice } from "@/ui/quiz/practice";
 import { Runner, Sheet, type RunQuestion } from "@/ui/quiz/Runner";
 import { useQuizFile } from "@/ui/quiz/useQuizFile";
@@ -873,8 +873,7 @@ export function App() {
       openAssistant={openAssistantPage}
       openHome={goHome}
       open={open}
-    >
-      <div className="dag-docs">
+      row={
         <WindowRow
           tabs={tabs}
           active={active}
@@ -886,33 +885,34 @@ export function App() {
           onMove={moveDocTab}
           onNew={newDocTab}
         />
-        {frames}
-        {closedTabs.note ? (
-          <Toast
-            icon={closedTabs.note.trashed ? Trash2 : X}
-            data-dag-doctabs-closed={closedTabs.note.trashed ? "trash" : "gone"}
-            title={closedTabs.note.text}
-            timeout={10_000}
-            onTimeout={closedTabs.dismiss}
-            onDismiss={closedTabs.dismiss}
-            actions={
-              closedTabs.note.trashed ? (
-                <Button
-                  data-dag-doctabs-closed-trash=""
-                  onClick={() => {
-                    closedTabs.dismiss();
-                    openTrash();
-                  }}
-                >
-                  View trash
-                </Button>
-              ) : undefined
-            }
-          >
-            <ToastWords>{closedTabs.note.text}</ToastWords>
-          </Toast>
-        ) : null}
-      </div>
+      }
+    >
+      {frames}
+      {closedTabs.note ? (
+        <Toast
+          icon={closedTabs.note.trashed ? Trash2 : X}
+          data-dag-doctabs-closed={closedTabs.note.trashed ? "trash" : "gone"}
+          title={closedTabs.note.text}
+          timeout={10_000}
+          onTimeout={closedTabs.dismiss}
+          onDismiss={closedTabs.dismiss}
+          actions={
+            closedTabs.note.trashed ? (
+              <Button
+                data-dag-doctabs-closed-trash=""
+                onClick={() => {
+                  closedTabs.dismiss();
+                  openTrash();
+                }}
+              >
+                View trash
+              </Button>
+            ) : undefined
+          }
+        >
+          <ToastWords>{closedTabs.note.text}</ToastWords>
+        </Toast>
+      ) : null}
     </Shell>
   );
 }
@@ -2390,7 +2390,7 @@ function useBoardDetails({
   const editing = Boolean(editingItem);
   const details = useMemo<DetailsPanel | null>(() => {
     if (!shown) return null;
-    if (editing) return { open: true, toggle: close };
+    if (editing) return { open: true, toggle: close, close };
     if (locked) return { open: false, why: "Unlock the board to change an item's details" };
     if (sole) return { open: false, toggle: () => ctl.open(sole) };
     return { open: false, why: "Select an item to see its details" };
@@ -2449,20 +2449,30 @@ function NoteApp({
       return next;
     });
   }, []);
-  /* What the window row's *Details* opens here (#667): a task's properties beside its text. The
-     button carries the attribute the bar's toggle had, with the state it says. */
+  /* What the window row's *Details* opens here (#667): a task's properties, in the side panel beside
+     its text (#669). The button carries the attribute the bar's toggle had, with the state it says.
+     While the Assistant holds the side panel the properties step aside into the line above the text
+     — the one tenant rule — without touching what this browser chose, so they come back when the
+     Assistant is closed; pressing *Details* then is asking for them, and swaps the tenant. */
   const isTask = Boolean(task) && !problem;
+  const assistantHolds = usePanel().open;
+  const showPanel = panel === "open" && panelRoom && !assistantHolds;
+  const detailsToggle = useCallback(() => {
+    if (!assistantHolds) return togglePanel();
+    closeAssistant();
+    if (panel !== "open") togglePanel();
+  }, [assistantHolds, panel, togglePanel]);
   const details = useMemo<DetailsPanel | null>(
     () =>
       isTask
         ? {
-            open: panel === "open" && panelRoom,
-            toggle: panelRoom ? togglePanel : undefined,
+            open: showPanel,
+            toggle: panelRoom ? detailsToggle : undefined,
             why: panelRoom ? undefined : "The window is too narrow for the properties beside the text",
-            hook: { "data-dag-taskpanel-toggle": panel },
+            hook: { "data-dag-taskpanel-toggle": showPanel ? "open" : "folded" },
           }
         : null,
-    [isTask, panel, panelRoom, togglePanel],
+    [isTask, showPanel, panelRoom, detailsToggle],
   );
   useDetailsPanel(details);
   /* The projects a task can be in — every one, a finished one last — and what the listing knows of this one. */
@@ -2753,7 +2763,7 @@ function NoteApp({
         onEvent={setEventState}
         members={members}
         onRenamed={renamed}
-        panel={panel}
+        panel={assistantHolds ? "folded" : panel}
         onPanelRoom={setPanelRoom}
         projects={projectChoices}
         facts={list.tasks[name]}
@@ -3322,7 +3332,7 @@ function BoardApp({
    * React state would re-render every child of `App` — and `Item` is memoised precisely so that
    * does not happen. The names carry no `--dag-` prefix on purpose: that prefix is a *theme token*
    * and `check-theme.mjs` reads it literally, so this would demand a key in every theme for
-   * something no theme has an opinion about. `--inspector-w` is the same argument, already made.
+   * something no theme has an opinion about. `--sidepanel-w` is the same argument, already made.
    */
   useEffect(() => {
     const el = body.current;
@@ -3923,22 +3933,26 @@ function BoardApp({
           <FeedbackCard document={board ? { kind: "board", name: board.name } : null} onClose={feedback.close} />
         ) : null}
 
+        {/* The panel on the item being edited is the board's Details: drawn in the side panel, the
+            window's one column at the right (#669), which it shares with the Assistant. */}
         {editingItem && board ? (
-          <Inspector
-            item={editingItem}
-            editor={editor}
-            boardName={board.name}
-            pages={board.pages}
-            boardLinks={board.links}
-            boardItems={board.items}
-            problems={editingProblems}
-            repairOf={(p) => (repairText === null ? null : planRepair(repairText, board, p))}
-            onRepair={locked || !editor.enabled ? undefined : editor.repair}
-          />
+          <DetailsSlot>
+            <Inspector
+              item={editingItem}
+              editor={editor}
+              boardName={board.name}
+              pages={board.pages}
+              boardLinks={board.links}
+              boardItems={board.items}
+              problems={editingProblems}
+              repairOf={(p) => (repairText === null ? null : planRepair(repairText, board, p))}
+              onRepair={locked || !editor.enabled ? undefined : editor.repair}
+            />
+          </DetailsSlot>
         ) : null}
       </div>
 
-      {/* Under the whole body — the board list and the inspector included — the way a spreadsheet
+      {/* Under the whole body — beside the side panel (#669), not under it — the way a spreadsheet
           puts its sheets. Only once there are two: a foot of one word says nothing, and a one-page
           board makes its second page from the page header's `⋯`. */}
       {!snapshot && board && board.pages.length > 1 ? (

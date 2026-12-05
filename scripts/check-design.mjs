@@ -213,6 +213,30 @@ for (const r of rules)
   if (LIST_ROWS.test(r.selector) && /line-through/.test(r.decls))
     rowNote(`a list row's name is struck through (${r.file}); done is a filled mark and a quiet name`, r.selector);
 
+/* ---- A task's row: three slots that keep their place, and heavy means needs you (#723) ---- */
+
+/*
+ * DESIGN.md's *A task's row*: project, priority and date each sit in a slot of a fixed width, so the
+ * dates line up down a list and an empty slot keeps its room; and in a task's row only what needs the
+ * person — *Overdue*, *Waiting for you* — is heavy. Both are closed enough to hold: each slot's own
+ * rule sets a fixed `width` (a length, not `auto`), and no rule for a part of a task's row sets the strong weight unless its
+ * selector is a needs-you one (`data-needs`, `data-overdue`).
+ */
+const TASK_SLOTS = ["project", "priority", "date"];
+for (const slot of TASK_SLOTS) {
+  const own = rules.filter((r) => r.selector === `.dag-tasks__slot--${slot}`);
+  if (!own.some((r) => /(^|[;\s])width\s*:\s*\d/.test(r.decls)))
+    rowNote("a task row's slot has no width of its own, so the slots do not keep their place", slot);
+}
+const TASK_ROW_PARTS = /\.dag-tasks__(?:row|title|num|sub|slot|pri|waiting|items|page)\b|\.dag-task-due\b/;
+for (const r of rules)
+  if (
+    TASK_ROW_PARTS.test(r.selector) &&
+    /font-weight\s*:\s*var\(--dag-ui-weight-strong\)/.test(r.decls) &&
+    !/\[data-(?:needs|overdue)\]/.test(r.selector)
+  )
+    rowNote(`a part of a task's row is heavy and does not need the person (${r.file})`, r.selector);
+
 /* ---- One reading column (#675, decision 4.0) ---- */
 
 /*
@@ -336,9 +360,10 @@ if (findProblems.length) {
   process.exit(1);
 }
 if (rowProblems.length) {
-  console.error(`${rowProblems.length} list row state(s) told by hue, or struck through:\n`);
+  console.error(`${rowProblems.length} list row problem(s): a state told by hue, a name struck through, a slot or a weight:\n`);
   for (const p of rowProblems) console.error(`  ${p}`);
-  console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*).");
+  console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*), and a");
+  console.error("task's row keeps three fixed slots with only what needs the person heavy (*A task's row*).");
   process.exit(1);
 }
 if (columnProblems.length) {
@@ -356,5 +381,5 @@ if (headerProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you`,
 );
