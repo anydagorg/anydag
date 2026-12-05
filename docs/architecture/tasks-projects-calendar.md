@@ -78,7 +78,7 @@ Names claimed, grepped first: `.anydag/tasks.json`, `dag:tasks-folder`, `data-da
 | the sidebar | **Tasks** (with the open count) opens the Tasks page; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: todo` and names it in its title; a task's row wears its state; a row's menu makes a note a task, marks it done or reopens it, or makes it a note again |
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
-| the Tasks page, `?tasks=1` | tabs in the top bar — *Open*, *Done*, *All*, each with its count — over a list grouped by the seven states (the finished two on *Done* and *All*), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in the Order button's order; a filter line — the words field, a chip for each filter in use, **Filter**, the count (*13 open, 2 overdue*), **Order** and **Display**; the list's keys and a bar for the selected tasks (below); a row is the priority mark (a menu of the four and none), the status mark (the checkbox), the title, a page mark when it has a body, its tags, its check items ticked of all, its project, its due date — bold on the day, bold red and *Overdue, Tue 1 Dec* in words once late, plain when finished — and when it last changed; a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the top bar's primary button) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
+| the Tasks page, `?tasks=1` | tabs in the top bar — *Open*, *Done*, *All* (All tasks), each with its count — over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and on *All* Done and Cancelled folded to a heading that says how many it holds, each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in the Order button's order; a filter line — the words field, a chip for each filter in use, **Filter**, the count (*13 open, 2 overdue*), **Order** and **Display**; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the top bar's primary button) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
 | the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then *Linked from* — which the top bar's panel button, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Not a task*, and a plain note's has *Make it a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the number, state, priority and date on a line above the text |
@@ -153,11 +153,11 @@ Twelve things are load-bearing:
 - **The listing carries three facts that are never a line in the file**: `items`, the check items
   the body ticks of all it has (`- [ ]`, `1. [x]`, as remark's GFM reads one, and none inside a code
   fence); `body`, whether there is any text under the frontmatter; and `changed`, the file's own
-  modified time. `taskFactsOf` counts the first two in `src/note/task.ts`, `indexedTask` puts them
+  modified time, which Order still sorts by. `taskFactsOf` counts the first two in `src/note/task.ts`, `indexedTask` puts them
   beside `taskOf`'s answer, and the server adds `changed` from the stat it already made — in the
   listing, the feed and `/__board/task`'s answer. `withTask` never writes any of them. A `changed` under
   a minute on is no redraw (`sameTask` in `useBoard.ts`): a task typed in every quarter-second would
-  otherwise redraw the list each time for a column that says *now*.
+  otherwise redraw the list each time for an answer that says nothing new.
 - **A card shows its own write at once** and takes what the server wrote when it answers: the index
   is a wait behind the change feed, and a button that sat on the old state for most of a second
   would read as a press that did not land. The Tasks page does the same with `pending`, let go of
@@ -173,9 +173,9 @@ and not the app's — view state, like which folders are open — written with `
 reads what is being worked on first and the board's columns run the way work moves, so the seven
 states come in two orders. The tabs count every task the vault lists, whatever the filter line
 narrows the list to; the board shows every state, so there no tab is pressed and a press goes back
-to the list. *Done* is ordered by what changed last. When the page narrows its columns leave in this
-order — last changed, check items, project — and the due date stays (a container query on
-`.dag-tasks`, so a docked sidebar narrows it too). A filter that matches nothing says what it
+to the list. *Done* is ordered by what changed last. Under 720px of page a row keeps its mark,
+number, title and date, and the project and priority slots go (a container query on `.dag-tasks`, so
+a docked sidebar narrows it too). A filter that matches nothing says what it
 searched and offers *Clear the filter* and, on *Open*, *Look in Done too*. `src/ui/taskModel.ts`
 holds the rules with no drawing in them (`test/task-model.test.ts`), and `TasksMenu` is the page's
 one menu — the calendar's item menu written once.
@@ -192,8 +192,9 @@ no drawing in them (`test/task-view.test.ts`); the menus and the bar are `TasksB
   its columns are its grouping.
 - **Display** groups by state (stored as `status`, the preference's word since #311), priority, due date (*Overdue*, *Today*, *Next 7 days*, *Later*,
   *No date*, and *Earlier* for a done task whose date has passed, which is never overdue), project,
-  or nothing, and switches the priority, check items, project and last-changed columns; the due date
-  is always drawn. The state grouping always has its seven groups and a priority its five, empty or
+  or nothing, and switches the project and priority slots and the check items off — a slot goes from
+  every row, so the dates still line up; the date is always drawn. *Last changed* was a column until
+  the row became three slots (#723); a stored display that hid it is read without it. The state grouping always has its seven groups and a priority its five, empty or
   not, so a `+` is there to make the first one — a `+` makes a task with its group's value (a state, a priority, a
   project, today); a due date and a project show only the groups something is in. Order and Display
   are one preference, `dag:tasks-display`, **in `PREF_KEYS` in the person's half** for
@@ -220,17 +221,40 @@ no drawing in them (`test/task-view.test.ts`); the menus and the bar are `TasksB
   `1`–`4` with `0` for none — `X` selects, and `Escape` lets go of the selection and then of the
   filter. `J` from nowhere goes to the first row. Space is the leader's: nothing here hears it or
   the key after it.
-- **A row is the one list row** (#664, `ListRow` in `src/ui/ListRow.tsx`, and *A list row* in
-  `DESIGN.md`): the priority and status marks are its mark, the title, page mark and tags its name,
-  the check items and project its facts, the date and the last change its end. It draws the states,
-  each by its own means and none by hue alone: selected is a fill, an outline and a tick in the
-  row's 20px gutter; the keyboard's focus on the title is the one ring, around the whole row; a task
-  past its date **needs you** — its name heavy and its date saying *Overdue* in words; done is the
-  mark filled and the name quiet, and so is cancelled, the other finished state, whose filled mark is a
-  cross where done's is a tick. The five open states are rest, told apart by their marks' shapes. `TaskRow` keeps every hook and handler it had on the row's root
-  (`data-dag-task-row`, the Ctrl/Shift-click capture, the context menu), so the keys, the selection
-  and the virtual list's measured height are unchanged. An overdue date is wider than the 88px the
-  due column keeps, and widens its cell.
+- **A row is the one list row** (#664, `ListRow` in `src/ui/ListRow.tsx`, and *A list row* and *A
+  task's row* in `DESIGN.md`), its slots set out by #723 (decisions T5.0 and T5.1): the state mark and
+  the number are its mark; the title, what it holds after it (`dag-tasks__sub`: the check items, and
+  — **the hook for #718** — a parent's count of its sub-tasks, *1 of 2*, which lands there in the same
+  voice), the page mark and the tags its name; **three slots at the right that keep their place,
+  filled or empty** — project and priority as its facts, the date as its end, then the row's `⋯` in
+  a place of its own — each a fixed width, so every date starts at the same x down the list and an
+  empty slot keeps its room. *A run of words* and *two lines* were rejected at T5.1: dates do not
+  line up, or a third fewer tasks are in view. The row draws the states, each by its own means and
+  none by hue alone: selected is a fill, an outline and a tick in the row's 20px gutter; the
+  keyboard's focus on the title is the one ring, around the whole row; done is the mark filled and
+  the name quiet, and so is cancelled, whose mark is struck. **Heavy means needs you, and nothing
+  else in the list is heavy**: a task past its date says *Overdue, Tue 1 Dec*, and a task In review
+  says *Waiting for you* where its date goes (the work came back to the person, T6.2) — those words
+  heavy, the title regular (`needs` weighs the row's end, not its name), and a date that is today ink
+  but regular. `TaskRow` keeps every hook and handler it had on the row's root (`data-dag-task-row`,
+  the Ctrl/Shift-click capture, the context menu), and the priority keeps `data-dag-task-priority`
+  on its slot's button, so the keys, the selection and the virtual list's measured height are
+  unchanged.
+- **The seven marks are told apart by shape** (#723, T5.0): `TaskGlyph` draws one inline SVG in
+  `currentColor` — a ring dotted (Inbox), dashed (Backlog) or whole, with a core filled none (Todo),
+  half (In progress), three quarters (In review) or all (Done), or struck through (Cancelled). The
+  fill grows with the work, so they also read in order. It is the one mark wherever a state is drawn
+  (a row, a card, an embed, the sidebar, a menu, the task's page), and `test/task-marks.test.ts`
+  holds each shape and that nothing in it is a colour; `e2e/tasks.spec.ts` screenshots the seven in
+  one ink with the colour taken out and finds seven different pictures.
+- **All tasks is the list on its *All* tab** (#723): every task grouped by state in
+  `STATE_ORDER`'s order, what needs the person first — In review, In progress, Todo, Inbox, Backlog —
+  with the overdue task first in its state whatever the Order (`groupRows`), then Done and Cancelled
+  (`FOLDED_STATES`) **folded to a quiet heading that says how many it holds**, opened and folded by
+  its twisty from the pointer or the keyboard (`data-dag-tasks-folded`). Inbox, which the drawing
+  leaves to a place of its own (#725), sits between Todo and Backlog, where it was. Filter, Order and
+  Display keep their rules and stay in the Tasks bar under the top bar until #668's page header
+  takes them; the *Open* and *Done* tabs stay until the sidebar's places (#724) replace them.
 - **A long list draws only the rows in view** (#267). A group, or the whole list when it is not
   grouped, of more than 100 rows draws the rows in view of the page's scroller and a margin
   (`TaskRows`, with the sidebar's `virtual.ts`). Every row is one height, measured off a drawn one,
@@ -263,7 +287,7 @@ Names claimed, grepped first: `dag-task-*`, `dag-tasks*`, `dag-taskbar*`, `dag-e
 `data-dag-taskbar-priority-menu`, `data-dag-taskline-priority`, `data-dag-embed-priority`, `data-priority`
 on `.dag-task-priority`, `data-dag-tasks-none`, `data-dag-tasks-clear-filter`,
 `data-dag-tasks-look-done`, `data-today` on a due date, the storage keys `dag:tasks-view` and
-`dag:tasks-tab`, the preference `dag:tasks-display`, `data-dag-tasks-grouped`, `data-hide-*` on `.dag-tasks`, `data-selected` on a row, `data-dag-tasks-chip*`, `data-dag-tasks-clear-all`, `data-dag-tasks-filter-button`, `data-dag-tasks-filter-field`, `data-dag-tasks-filter-value`, `data-dag-tasks-order*`, `data-dag-tasks-then*`, `data-dag-tasks-display-button`, `data-dag-tasks-group-by`, `data-dag-tasks-column-toggle`, `data-dag-tasks-twisty`, `data-dag-tasks-bulk*`, `data-dag-tasks-notice*`, `dag-tasks__chip*`, `dag-tasks__line-button`, `dag-tasks__card-due`, `dag-tasks__bulk*`, the event `dag:place-file` (in `test/prefs.test.ts`'s list), and the query key
+`dag:tasks-tab`, the preference `dag:tasks-display`, `data-dag-tasks-grouped`, `data-hide-*` on `.dag-tasks`, `data-selected` on a row, `data-dag-tasks-chip*`, `data-dag-tasks-clear-all`, `data-dag-tasks-filter-button`, `data-dag-tasks-filter-field`, `data-dag-tasks-filter-value`, `data-dag-tasks-order*`, `data-dag-tasks-then*`, `data-dag-tasks-display-button`, `data-dag-tasks-group-by`, `data-dag-tasks-column-toggle`, `data-dag-tasks-twisty`, `data-dag-tasks-folded`, `data-dag-task-slot`, `data-dag-task-number`, `data-dag-task-waiting`, `data-dag-task-glyph-*`, `dag-tasks__num`, `dag-tasks__sub`, `dag-tasks__slot*`, `dag-tasks__waiting` (#723), `data-dag-tasks-bulk*`, `data-dag-tasks-notice*`, `dag-tasks__chip*`, `dag-tasks__line-button`, `dag-tasks__card-due`, `dag-tasks__bulk*`, the event `dag:place-file` (in `test/prefs.test.ts`'s list), and the query key
 `tasks`.
 
 **Out, and why:** assignees beyond `who:` (one agent a task is handed to, #716 — a person's own

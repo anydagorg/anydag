@@ -350,7 +350,8 @@
  * - selected, as one of several: a fill, a 1px outline inside the row, and a tick in its gutter;
  * - focus: the one ring, inside the row, drawn when its main control (`dag-listrow__main`, the name
  *   that opens it) has the keyboard's focus; the row's other controls keep their own ring;
- * - needs you: the name heavy, and the words the caller puts at the end (*Overdue, Tue 1 Dec*);
+ * - needs you: the words the caller puts at the end heavy (*Overdue, Tue 1 Dec*, *Waiting for you*),
+ *   and the name left regular — heavy means needs you, and it is those words that say it (#723);
  * - done: the name quiet, no line through it; the list fills its own mark;
  * - refused: the mark, name and facts at half strength, and the reason in words, at full strength.
  *
@@ -395,7 +396,7 @@
 /* The ring is the row's: its main control draws none of its own, and the ring covers the outline. */
 .dag-listrow:has(.dag-listrow__main:focus-visible) { box-shadow: var(--focus-ring-inset); }
 .dag-listrow .dag-listrow__main:focus-visible { outline: none; box-shadow: none; }
-.dag-listrow[data-needs] .dag-listrow__name { font-weight: var(--dag-ui-weight-strong); }
+.dag-listrow[data-needs] .dag-listrow__end { font-weight: var(--dag-ui-weight-strong); }
 .dag-listrow[data-done] .dag-listrow__name { color: var(--dag-color-slate); text-decoration: none; }
 .dag-listrow[data-refused] :is(.dag-listrow__mark, .dag-listrow__name, .dag-listrow__facts) { opacity: 0.5; }
 @media (max-width: 719px) {

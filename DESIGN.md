@@ -286,16 +286,40 @@ overdue date); none of them depends on it.
 | Current | `current`, which is `data-current` and `aria-current` | A darker fill, `paper200`, and the heavy weight |
 | Selected, as one of several | `selected` (`data-selected`) | A fill, a 1px outline inside the row, and a tick (`data-dag-listrow-tick`) in the row's gutter |
 | Focus | the row's main control, `dag-listrow__main`, has `:focus-visible` | The one ring (`--focus-ring-inset`), on the row, inside it; the row's other controls keep their own |
-| Needs you | `needs` (`data-needs`) | The name heavy, and **said in words** at the end: *Overdue, Tue 1 Dec* (`DueLabel` with `said`) |
+| Needs you | `needs` (`data-needs`) | **Said in words** at the end, and those words heavy: *Overdue, Tue 1 Dec* (`DueLabel` with `said`), *Waiting for you*. The name stays regular |
 | Done | `done` (`data-done`) | The mark filled and the name quiet (`slate`). **No line through it** |
 | Refused | `refused="…"` (`data-refused`) | The mark, name and facts at half strength, and the reason in words (`data-dag-listrow-refused`, *Read only*) at full strength |
 
 - **Heavy in a row means current or needs you**, as *Type* says. Done and refused are quiet, never
-  heavy.
+  heavy. In a list of tasks it is narrower still (#723, T5.0): **only *Overdue* and *Waiting for
+  you* are heavy** — not a title, not a date that has not passed, not a count, not a folded heading.
 - **A list whose rows can be selected leaves a gutter at the start** for the tick, 20px.
 - `npm run check:design` holds two parts of this: every state is drawn in `src/styles/chrome/` by a
   rule that sets more than a `color`, and no rule for a list row (`dag-listrow`, `dag-tasks__row`,
   `dag-trash__row`) sets a `line-through`. A list row's height is the row size (*Space*).
+
+### A task's row
+
+A task is the list row with its slots set out once (#723, decisions T5.0 and T5.1 of the design
+refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
+
+- **The mark, the number, the title**: the state mark (`TaskGlyph`, the control that finishes the
+  task), its number in mono and `slate` at a width of its own (`dag-tasks__num`), then the title, and
+  after it what the task holds (`dag-tasks__sub`: its check items, and a parent's sub-task count).
+- **Three slots at the right that keep their place, filled or empty**: project, priority, date
+  (`dag-tasks__slot--project`, `dag-tasks__slot--priority`, `dag-tasks__slot--date`, each a fixed
+  width, `data-dag-task-slot`). Every date starts at the same x down a list, and an empty slot keeps
+  its room. The row's `⋯` has a place of its own after them. Never a run of words, never two lines.
+- **Under 720px of page** (a container query on `.dag-tasks`) a row keeps its mark, number, title and
+  date; the project and priority slots go, and what sits after the title.
+- Display switching a slot off takes it from **every** row, so the dates still line up.
+- A list of tasks grouped by state reads **what needs the person first**: In review, In progress,
+  Todo (the overdue task first), Inbox, Backlog, then Done and Cancelled **folded to a quiet heading**
+  that says how many it holds (`data-dag-tasks-folded`, regular and `slate`, no band), opened and
+  folded by its twisty from the pointer or the keyboard.
+- `npm run check:design` holds two parts of this: each of the three slots has a fixed width of its
+  own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
+  (`data-needs`, `data-overdue`).
 
 ## Controls
 
@@ -527,14 +551,16 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
   promoted thing (`dag-icon--accent`), and `dangerText` in a danger control.
 - **An icon-only control is an `IconButton`**, so it has a name and a tooltip. A control that has to
   be understood at first sight gets words (a `Button` with an icon before them).
-- **A task's state is one mark of seven** (`TaskGlyph`, #716), the same everywhere a task is drawn —
-  a row, a card, an embed, the sidebar, the calendar, a menu: a dashed circle with a dot for Inbox, a
-  dashed one for Backlog, an empty one for Todo, a half-filled one for In progress, one with a dot
-  for In review, a ticked one for Done and a crossed one for Cancelled. The shape says the state and the
-  colour only sorts them: `slate` for the waiting three and Cancelled, `warningText` for the two
-  under way, `successText` for Done. Never a colour alone, and never a word in its place where a row
-  has room only for the mark: the state's name is its tooltip and its label. The mark is the task's
-  checkbox; a finished task's row is struck through.
+- **A task's state is one mark of seven** (`TaskGlyph`, #716, drawn by #723), the same everywhere a
+  task is drawn — a row, a card, an embed, the sidebar, the calendar, a menu — and **told apart by
+  shape alone**: a ring **dotted** for Inbox, **dashed** for Backlog, **open** for Todo, filled
+  **half** for In progress, **three quarters** for In review, **full** for Done, and **struck**
+  through for Cancelled. It is one inline SVG in `currentColor`, not a Lucide glyph, and nothing in
+  it has a hue of its own (`test/task-marks.test.ts`; `e2e/tasks.spec.ts` tells the seven apart in
+  greyscale, in one ink). The colour only sorts them: `slate` for the waiting three and Cancelled,
+  `warningText` for the two under way, `successText` for Done. Never a colour alone, and never a word
+  in its place where a row has room only for the mark: the state's name is its tooltip and its
+  label. The mark is the task's checkbox; a finished task's row is quiet, never struck through.
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 
