@@ -122,8 +122,9 @@ import {
 import { VaultSwitcher } from "./Vaults";
 import { drawn, offsetsOf, scrollFor, windowFor, type Window } from "./virtual";
 import { useTextSize } from "./textSize";
-import { statusTone, statusWords } from "@/sync/status";
+import { rowLine } from "@/sync/status";
 import { useSyncStatus } from "@/sync/useSyncStatus";
+import { useSyncWork } from "@/sync/work";
 import { installUpdate, updateWaiting, useUpdates } from "./updates";
 import { LOCK_HINT, lockedAffordance, refuseLocked, useLocked } from "@/settings/lock";
 import { useFeatures } from "@/features";
@@ -150,6 +151,31 @@ export interface PlaceFile {
 /** A row's identity — in the roving focus, in the one question asked at a time, and in a request to name it. */
 export const folderKey = (path: string): string => `folder:${path}`;
 const rowKey = (r: Row): string => (r.type === "folder" ? folderKey(r.path) : keyOf(r.entry));
+
+/**
+ * Inbox, under Tasks in the Places list: the Tasks module's captured tasks, a row of its own with how
+ * many wait there (T4.0, #725). It is not one of the five places and has no menu of its own; #724
+ * turns Tasks into a folder and moves it into that open row.
+ */
+function InboxRow({ current, count, onOpen }: { current: boolean; count: number; onOpen(): void }) {
+  return (
+    <button
+      type="button"
+      className="dag-sidebar__act dag-sidebar__act--sub"
+      data-dag-sidebar-inbox=""
+      aria-current={current ? "page" : undefined}
+      title="Inbox"
+      onClick={onOpen}
+    >
+      <span>Inbox</span>
+      {count ? (
+        <span className="dag-sidebar__badge" data-dag-sidebar-inbox-open={count} aria-label={`${count} to decide`}>
+          {count}
+        </span>
+      ) : null}
+    </button>
+  );
+}
 const whereOf = (r: Row): string => (r.type === "folder" ? r.path : r.entry.name);
 
 const EMPTY: string[] = [];
@@ -445,6 +471,8 @@ export function Sidebar({
   file = null,
   tasksOpen = false,
   onTasks,
+  inboxOpen = false,
+  onInbox,
   calendarOpen = false,
   onCalendar,
   graphOpen = false,
@@ -520,6 +548,9 @@ export function Sidebar({
   tasksOpen?: boolean;
   /** Open the Tasks page. Absent where there is none to open. */
   onTasks?(): void;
+  /** Whether Inbox — the Tasks module's captured tasks — is what is open, and the way there. */
+  inboxOpen?: boolean;
+  onInbox?(): void;
   /** Whether the Calendar page is what is open, and the way there. */
   calendarOpen?: boolean;
   onCalendar?(): void;
@@ -652,8 +683,9 @@ export function Sidebar({
      longer answer on its own: a folder whose every file is hidden is not an empty folder. */
   const vacant = useMemo(() => emptyFolders(all), [all]);
   const visible = useMemo(() => filterByKind(all, hiddenKinds, kinds, currentKey), [all, hiddenKinds, kinds, currentKey]);
-  /* How many listed tasks are not finished — the count beside Tasks. */
+  /* How many listed tasks are not finished — the count beside Tasks — and how many wait in Inbox. */
   const openTasks = useMemo(() => notes.filter((n) => tasks[n] && !finished(tasks[n]!.state)).length, [notes, tasks]);
+  const inboxTasks = useMemo(() => notes.filter((n) => tasks[n]?.state === "inbox").length, [notes, tasks]);
   const lines = useMemo(() => rowsOf(visible, openFolders, 0, [], vacant), [visible, openFolders, vacant]);
   /* The rows' keys in the order they are drawn, and where each is: what the keyboard, a selection and
      the reveal ask of a row that may not be in the DOM, answered from the list and never from the page. */
@@ -1386,6 +1418,7 @@ export function Sidebar({
     !table &&
     !file &&
     !tasksOpen &&
+    !inboxOpen &&
     !calendarOpen &&
     !graphOpen &&
     !quizzesOpen &&
@@ -1477,34 +1510,49 @@ export function Sidebar({
           </div>
           <div className="dag-sidebar__places" role="group" aria-labelledby="dag-sidebar-places">
             {places.map((p) => (
-              <PlaceRow
-                key={p.id}
-                place={p}
-                current={currentPlace[p.id]}
-                sheet={sheet}
-                aside={
-                  p.id === "tasks" && openTasks ? (
-                    <span className="dag-sidebar__badge" data-dag-sidebar-tasks-open={openTasks} aria-label={`${openTasks} open`}>
-                      {openTasks}
-                    </span>
-                  ) : p.id === "quizzes" && mistakes ? (
-                    <span
-                      className="dag-sidebar__badge"
-                      data-dag-sidebar-quizzes-open={mistakes}
-                      aria-label={`${mistakes} in Mistakes`}
-                    >
-                      {mistakes}
-                    </span>
-                  ) : null
-                }
-                onOpen={() => {
-                  placeOpen[p.id]?.();
-                  /* A peek or a sheet is a way in, not a place to stay: the page it opens gets the
-                     window. A docked column keeps its place. */
-                  if (sheet || place === "overlay") onDismiss();
-                }}
-                onAway={awayPlace}
-              />
+              <Fragment key={p.id}>
+                <PlaceRow
+                  place={p}
+                  current={currentPlace[p.id]}
+                  sheet={sheet}
+                  aside={
+                    p.id === "tasks" && openTasks ? (
+                      <span
+                        className="dag-sidebar__badge"
+                        data-dag-sidebar-tasks-open={openTasks}
+                        aria-label={`${openTasks} open`}
+                      >
+                        {openTasks}
+                      </span>
+                    ) : p.id === "quizzes" && mistakes ? (
+                      <span
+                        className="dag-sidebar__badge"
+                        data-dag-sidebar-quizzes-open={mistakes}
+                        aria-label={`${mistakes} in Mistakes`}
+                      >
+                        {mistakes}
+                      </span>
+                    ) : null
+                  }
+                  onOpen={() => {
+                    placeOpen[p.id]?.();
+                    /* A peek or a sheet is a way in, not a place to stay: the page it opens gets the
+                       window. A docked column keeps its place. */
+                    if (sheet || place === "overlay") onDismiss();
+                  }}
+                  onAway={awayPlace}
+                />
+                {p.id === "tasks" && onInbox ? (
+                  <InboxRow
+                    current={inboxOpen}
+                    count={inboxTasks}
+                    onOpen={() => {
+                      onInbox();
+                      if (sheet || place === "overlay") onDismiss();
+                    }}
+                  />
+                ) : null}
+              </Fragment>
             ))}
           </div>
         </>
@@ -3123,26 +3171,29 @@ function NameBox({
  */
 /* The foot's three rows — sync, feedback, Settings — are the column's rows, as its places at the
    top are (`dag-sidebar__act`), not `Button`s. */
-/** A linked vault's sync status, one quiet row; nothing at all when it is not linked. */
+/** A linked vault's sync status, one quiet row — and a link in flight (`rowLine` in `sync/status.ts`). */
 function SyncRow({ onOpen }: { onOpen(): void }) {
   const status = useSyncStatus();
-  if (!status?.linked) return null;
-  const Mark = status.state === "syncing" ? RefreshCw : status.state === "idle" && !status.conflicts.length ? Cloud : CloudAlert;
-  const words = statusWords(status);
+  const line = rowLine(status, useSyncWork());
+  if (!line) return null;
+  const Mark = SYNC_MARK[line.mark];
   return (
     <button
       type="button"
       className="dag-sidebar__act dag-sync-row"
-      data-dag-sync-row={status.state}
-      data-tone={statusTone(status)}
-      title={`Sync: ${words}`}
+      data-dag-sync-row={line.state}
+      data-dag-sync-work={line.work}
+      data-tone={line.tone}
+      title={`Sync: ${line.words}`}
       onClick={onOpen}
     >
       <Mark {...ICON} aria-hidden="true" />
-      <span>{words}</span>
+      <span>{line.words}</span>
     </button>
   );
 }
+
+const SYNC_MARK = { busy: RefreshCw, cloud: Cloud, alert: CloudAlert } as const;
 
 /** Send feedback, above Settings: the card is the page's to draw (`feedback/FeedbackCard.tsx`). */
 function FeedbackRow({ onFeedback }: { onFeedback(): void }) {

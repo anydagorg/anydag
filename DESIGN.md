@@ -330,6 +330,29 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
   own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
   (`data-needs`, `data-overdue`).
 
+### Inbox
+
+Inbox is a place of its own (#725, decisions T4.0 and T5.0), not a band on the Tasks page: the tasks
+in state Inbox, the one changed last first, with the page header's title *Inbox*, its count (*2 to
+decide*) and *New task* — and no views switch, Filter or Display.
+
+- **The row in hand offers four answers** — *This week*, *Todo*, *Backlog* and *Cancel* — where the
+  project and priority slots are, the date giving way when they show, under the pointer or the
+  keyboard (`dag-tasks__answers`, `data-dag-task-answers`, each a quiet `Button` with
+  `data-dag-task-answer`). Under 720px of page they show always, on a second line and a finger's
+  height, since a finger has no hover. No hue, no weight, and the keyboard's ring is the control's.
+- **An answer is one click, or the row's own key**: `W` is *This week*; `S` opens the state menu,
+  whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*. Inbox adds no keys of its own
+  (T6.0). A state picked there that is not one of the four (*In progress*, *In review*, *Done*) keeps
+  the week.
+- **An answer is one write**: the state and the week go through `POST /__board/task/plan` together,
+  and the log takes one line for the click. The row stays where it was until its toast goes, and the
+  toast's Undo puts the state and the week back in one write; a refused write puts the row back.
+- **Empty, it is the one form for an empty state** (#665): a heading, one sentence, one action —
+  *Inbox is empty*, *A task caught from anywhere waits here until you decide what it is.*, *New
+  task* (`data-dag-inbox-empty`, `data-dag-inbox-new`), a secondary action under the header's one
+  filled *New task*.
+
 ### This week
 
 Where the Tasks module opens (#726, decisions T3.x, T5.0, T5.4 and T6.3 of the design refresh), in
@@ -688,11 +711,74 @@ has no tab for one file (the board's *Layout* left it for here).
   (`/__board/put`). Each write carries the file's sha1 `base`, and a 409 is answered as that writer
   answers it — the board's ops are put on the new text, a note's change is merged with `merge3` —
   so another writer's change is kept.
-- **A note's Details takes over the bars under its title** while it is open: each control is on the
-  page once. Shut, or where the window has no room for the panel, the bars come back.
+- **Details holds every property; the property line under a note's title holds the key few**, and
+  stays while Details is open (*The property line*, below): the two open the same menus and write
+  through the same writer.
 
 `scripts/check-design.mjs` holds it: every part of Details is drawn as `PropLine`s, the line reads
 `--chrome-row-prop`, and Settings has no tab for one document's properties.
+
+## The property line
+
+**A file's key properties are one line of quiet words under its title** (#679, decisions 4.2 and
+5.3), so the page says what it is at a glance, at every width: `FileLine` in `src/ui/FileLine.tsx`,
+`dag-fileline`. A task's line is its status with the state mark in front, its priority, its project
+and its due date; a project's its state, its target date and how far along it is; an event's when,
+where and how it repeats; then the file's tags, each a word. *To do · High · Launch · Due Fri 4 Dec
+· writing*. Details holds the rest, and the line is drawn whether Details is open or not.
+
+- **Words at 12px, a dot between them** (`dag-fileline__item`; the dot is the style's `::after`, only
+  between two words, so a wrapped line ends on a dot and the next begins with a word). It is one line
+  in the reading column and **wraps like a sentence** where there is less room. No chips and no
+  label-and-value table (both rejected at 5.3): a pill means a tag elsewhere, and a table repeats
+  Details.
+- **Each word is a control** (`LineWord`, `dag-fileline__word`, a `<button>`): `ink`, the lightest
+  fill under the pointer and while its menu is open, the one focus ring, and Enter or Space opens it.
+  A property chosen from a list opens the menu Details opens for it (`TasksMenu`, from
+  `src/ui/taskMenus.tsx`); one that is typed — an event's time and place, a file's tags — opens a
+  card under its word (`LineCard`, `dag-fileline__card`) holding the very controls Details draws.
+  Escape gives the focus back to the word, and so does a pick made from the keyboard.
+- **A property not set is its name, quiet** (`data-unset`, `slate`: *Priority*, *Due date*, *Add
+  tag*), so it can be set from the line. **A property that needs the person is heavy** (`data-needs`):
+  *Overdue, Tue 1 Dec*, *Waiting for you*. Nothing else on the line is. A word nothing on the page
+  changes is a fact (`dag-fileline__fact`: how an event repeats).
+- **Under 720px every word is 44px tall** (`--dag-ui-control-touch`), and a card is the column's
+  width.
+- **No new way to write**: a word hands its change to the note's one save — the frontmatter's line for
+  that property, through the one-span writer Details uses, with the file's sha1 `base` and the merge a
+  409 gets. Nothing else in the file changes (`test/file-line.test.ts`, a CRLF file too).
+
+`npm run check:design` holds it: a note's page draws a `FileLine` whatever Details does, and none of
+the bars or the line of pills it had; a word has a fill under the pointer and the focus ring, no
+border, and the strong weight only where it needs the person; the dot is the style's; and under
+720px a word is 44px.
+
+## Settings
+
+**Settings is one door** (#678, decisions 2.3, 4.3 and 5.0): one dialog, `Settings` in
+`src/settings/Settings.tsx`, in the `Dialog` frame (*Dialog* below). The sidebar's row, `ctrl+,`,
+find and run, the vault's menu and a board's `space ?` all open it. It is 900×680, the window less
+24px a side where that is narrower, and the whole window under 720px, where the list of tabs and one
+tab take turns.
+
+- **Three groups, by where a setting is kept**, and nothing outside them: *You* — Appearance, AI,
+  Calendar, Quizzes, Keyboard shortcuts; *This computer* — Providers, Other calendars, Privacy,
+  About; *This vault* — General, Files, Tags, Export, Sync, Agent access. The order is `GROUPS` in
+  `src/settings/tabs.ts`, and each pane's badge says its group.
+- **The vault's menu opens it at *This vault*** (*Vault settings…*, on General).
+- **The keyboard shortcuts exist once.** `ShortcutList` in `src/edit/Shortcuts.tsx` is drawn by the
+  *Keyboard shortcuts* tab and nowhere else; whatever else offers them opens that tab. There is no
+  sheet of them over a board.
+- **No document's properties** (*Details* above).
+- **A moment of work holds the dialog.** Saving a key, pairing a device, *Sync now*, revoking one:
+  the pane that asked stays, and its button says what it is doing.
+- **Long work lets go of it.** Linking a vault — upload, download, merge — belongs to
+  `src/sync/work.ts`, not to the Sync pane, so closing Settings does not stop it. While the pane is
+  open it shows the steps in words with a count and a bar (`data-dag-sync-working`), and says that
+  Settings can be closed; the sidebar's sync row says the same count (`data-dag-sync-row`); and when
+  it ends or fails with no pane watching, a toast says so (`data-dag-sync-ended`), a failure in the
+  danger tone, with a way back to the pane. Work that may outlast a person's patience is built this
+  way: its state outside the dialog, a place that shows it, a notice at its end.
 
 ## A document's pages, at the foot
 
@@ -789,7 +875,19 @@ for a narrow window and no second column for a wide one.
   fills without the app writing anything — another folder, and an agent. There are no example files
   and no checklist, and nothing is written until the person makes something.
 - `npm run check:design` holds the column: no rule in the chrome types `650px` but `--chrome-column`'s
-  own, and every page named here and under *Quizzes, a quiz and a practice run* reads it.
+  own, and every page named here, under *Quizzes, a quiz and a practice run* and under *A note's
+  page* reads it.
+
+## A note's page
+
+**A note, a task, a project and an event read the reading column** (#679, decision 4.0): they are one
+page, a note's (`NoteView`), and its column is `dag-note-view__page`, `--chrome-column` wide and
+centred in what the page has, at 1440, 1024 and 390px alike. **The column is the text's measure**:
+the title, the property line and the words of the text start and end on its edges. The gutter the
+editor keeps beside its blocks for their handles (54px, 20px under 720px, `--chrome-note-gutter`) is
+outside it, as the page's padding, so the page's box is `content-box`. The read-only page (`?view=1`,
+`?snapshot=1`) is the same column: its title and its lines (`dag-note-title--read`,
+`dag-taskbar--read`) and the article under them. None of them sets a text width of its own.
 
 ## Quizzes, a quiz and a practice run
 
@@ -864,9 +962,9 @@ toast stack. A dialog's corner is `--dag-ui-radius-dialog` and its shadow
 `Button`s with at most one `primary`. Feedback and the logs question are built this way. Settings
 still draws its own head buttons with a bare `dag-icon` (#186).
 
-Three surfaces predate the frame. The flashcards dialog has its own scrim, painted in
-`color.scrim`. The shortcuts sheet (`dag-shortcuts__scrim`) and the rewrite dialog
-(`data-dag-rewrite-dialog`) each lay a sheet that takes the press outside and dims nothing.
+Two surfaces predate the frame. The flashcards dialog has its own scrim, painted in
+`color.scrim`. The rewrite dialog (`data-dag-rewrite-dialog`) lays a sheet that takes the press
+outside and dims nothing.
 
 ### Find and run
 
@@ -935,9 +1033,8 @@ board's dock (#673). It is not a side panel and not a popover:
   `space L`. A press on the board does not close it.
 - **It steps aside for a drag that leaves it** (`data-dag-library-aside`), so what lies under it
   takes the drop.
-- **One Escape, one thing**: the dock's `⋯`, Settings or the shortcut sheet; then the words in the
-  search; then the tray; then what is selected on the board — the window's one order
-  (*The keys every page shares*).
+- **One Escape, one thing**: the dock's `⋯` or Settings; then the words in the search; then the
+  tray; then what is selected on the board — the window's one order (*The keys every page shares*).
 - **Focus**: a tray a person asked for puts the caret in its search, except under a coarse pointer;
   one remembered from the last visit, or shown by a save, takes nothing. Closing it gives the focus
   back to what opened it, and a placement gives it to the board.
@@ -1012,19 +1109,36 @@ sheet. A chord is never typed into a label.
 
 ## Motion
 
-- **Durations**: `--dag-ui-motion-fast` (120ms) for a hover, a fade or a small move;
-  `--dag-ui-motion-base` (160ms) for something arriving, such as a toast rising or a panel opening.
-  There is one easing, `--dag-ui-motion-ease` (`cubic-bezier(0.2, 0, 0, 1)`).
-- Motion says that something **arrived or answered**: a toast rises, the sidebar slides in, the
-  *Read only* pill shakes once when a write is refused. Nothing loops except a spinner while work is
-  in flight.
+- **Two durations and one easing.** `--dag-ui-motion-fast` (120ms) is a fill under the pointer, a
+  fade, a menu or a tooltip appearing. `--dag-ui-motion-base` (160ms) is something arriving from
+  outside the page: the side panel (`dag-sidepanel`), a drawer, a sheet, the dock's tray
+  (`dag-library`) and a toast (`dag-toast`). `--dag-ui-motion-ease` (`cubic-bezier(0.2, 0, 0, 1)`)
+  is the one easing. **An arrival leaves at once**: the frame hides and the tray and toast unmount
+  with their state in the same frame, so this refresh has no exit motion; animated exits are a
+  follow-up, not a third duration.
+- **What the person did to their own content is instant.** Changing tab, page or view, selecting,
+  typing, and a list after a sort have no transition. The motion says something arrived; nothing
+  stands between a press and its result. A fill under the pointer fades at the fast duration, but
+  the transition belongs to the hover state and never to the element, so becoming the front tab,
+  the current page or a selected row is instant both ways.
+- **The page under a panel is redrawn once at its new width, never animated.** The panel takes its
+  width in the layout at once and only its `transform` and opacity move, so a board is laid out once
+  when the side panel opens and not on every frame (`e2e/side-panel.spec.ts` counts the canvas's
+  published width). **A page arriving is not a press**: a tab brought forward with its Details open
+  un-hides the panel without the entrance, which is only for the tenant being opened on the page
+  already in front.
+- **A loading line waits one beat.** `LOADING_BEAT_MS` (400ms, `src/ui/tooltipPlace.ts`) is the only
+  delay: the frame draws at once, and only a wait that outlasts the beat says a line. It is the
+  tooltip's delay too, so a fast local read shows nothing at all.
+- **Nothing loops except work in flight.** The three spinners and the *Saved* tick's fade have a
+  period rather than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a
+  new task row's highlight (`dag-tasks__row`) are one answer each. Those five values are the
+  chrome-local `--motion-*` names in `23-motion.css`, so **every transition and animation reads a
+  name and no rule types a time**; `check:literals` fails a sixth.
 - **Reduced motion turns movement off.** One `prefers-reduced-motion` block, the last rule in
   `chrome.css`, zeroes both duration tokens and stops the three spinners (#206), so everything that
-  reads the tokens stops with it; the toast's rise, the shake and the saved tick keep their own rule.
-  `e2e/motion.spec.ts` reads the computed durations both ways.
-- **What ships.** Every `transition` reads the tokens since #206's motion step. Five rules still
-  type a time, each a period rather than a duration: the three spinners (0.9 to 1.2s), the saved
-  tick's fade (1.5s) and the *Read only* pill's shake (0.32s).
+  reads them is still. `e2e/motion.spec.ts` reads the computed durations of the new arrivals both
+  ways.
 
 ## Icons
 

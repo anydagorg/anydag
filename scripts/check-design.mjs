@@ -256,6 +256,9 @@ const COLUMN_READERS = [
   /* an attachment and the Assistant's turns. */
   ".dag-file__head, .dag-file__body",
   ".dag-assistant .dag-chat-turns",
+  /* A note, a task, a project and an event (#679), which are one page, a note's, and its read-only title and lines. */
+  ".dag-note-view__page",
+  ".dag-note-view > .dag-note-title--read, .dag-note-view > .dag-taskbar--read",
 ];
 const columnProblems = [];
 for (const r of rules) {
@@ -268,6 +271,62 @@ if (!rules.some((r) => r.selector === ":root" && /--chrome-column\s*:/.test(r.de
 for (const reader of COLUMN_READERS)
   if (!rules.some((r) => r.selector === reader && /max-width\s*:\s*var\(--chrome-column\)/.test(r.decls)))
     columnProblems.push(`${reader} does not read the reading column (max-width: var(--chrome-column))`);
+
+/* ---- The property line: quiet words under a file's title (#679) ---- */
+
+/*
+ * DESIGN.md's *The property line*: a note's page draws its key properties as one `FileLine` of words
+ * under its title, whether Details is open or not, and none of the bars and the line of pills it had;
+ * a word is a control with a fill under the pointer and the focus ring, heavy only where it needs the
+ * person, never a chip (no border); the dot between two words is the style's; and under 720px a word
+ * is a finger's 44px.
+ */
+const LINE_PARTS = [
+  {
+    what: "a fill under the pointer",
+    selector: '.dag-fileline__word:hover:not(:disabled), .dag-fileline__word[aria-expanded="true"]',
+    decl: /background\s*:/,
+  },
+  { what: "the focus ring", selector: ".dag-fileline__word:focus-visible", decl: /box-shadow\s*:\s*var\(--focus-ring\)/ },
+  {
+    what: "heavy where it needs you",
+    selector: ".dag-fileline__word[data-needs]",
+    decl: /font-weight\s*:\s*var\(--dag-ui-weight-strong\)/,
+  },
+  { what: "no outline round a word (it is not a chip)", selector: ".dag-fileline__word", decl: /border\s*:\s*0/ },
+  { what: "the dot between two words", selector: ".dag-fileline__item:has(~ .dag-fileline__item)::after", decl: /content\s*:/ },
+];
+const lineProblems = [];
+for (const part of LINE_PARTS)
+  if (!rules.some((r) => r.selector === part.selector && part.decl.test(r.decls)))
+    lineProblems.push(`the property line has no rule for ${part.what} (${part.selector})`);
+for (const r of rules)
+  if (
+    /^\.dag-fileline__word/.test(r.selector) &&
+    !/data-needs/.test(r.selector) &&
+    /font-weight\s*:\s*var\(--dag-ui-weight-strong\)/.test(r.decls)
+  )
+    lineProblems.push(`${r.selector} (${r.file}) makes a word heavy that does not need the person`);
+{
+  const css = fs.readFileSync(at("src/styles/chrome/22-details.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const phone = [...css.matchAll(/@media \(max-width: 719px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("\n");
+  if (!/\.dag-fileline__word[^{]*\{[^}]*min-height\s*:\s*var\(--dag-ui-control-touch\)/.test(phone))
+    lineProblems.push("under 720px a word on the property line is not 44px tall (--dag-ui-control-touch)");
+  const note = fs.readFileSync(at("src/ui/NoteView.tsx"), "utf8");
+  if (!/<FileLine\b/.test(note)) lineProblems.push("a note's page (src/ui/NoteView.tsx) draws no property line (FileLine)");
+  if (/sidePanel \? null : \(\s*<UnderTitle/.test(note))
+    lineProblems.push(
+      "a note's property line gives way to Details (src/ui/NoteView.tsx): it is drawn whether Details is open or not",
+    );
+  for (const [file, gone] of [
+    ["src/ui/TaskPanel.tsx", /\bTaskPropsLine\b|dag-taskline-pills/],
+    ["src/ui/ProjectBar.tsx", /\bexport function ProjectBar\b/],
+    ["src/ui/EventBar.tsx", /\bexport function EventBar\b/],
+    ["src/ui/NoteView.tsx", /dag-tagbar/],
+  ])
+    if (gone.test(fs.readFileSync(at(file), "utf8")))
+      lineProblems.push(`${file} still draws a bar or a line of pills under the title; the property line replaced them`);
+}
 
 /* ---- Every place on the page header, and Display the one name for view options (#668) ---- */
 
@@ -655,12 +714,63 @@ for (const { what, file } of DETAILS_PARTS) {
     detailsProblems.push("Settings has a tab for one document's properties (src/settings/tabs.ts): they are in its Details");
 }
 
+/*
+ * DESIGN.md's *Settings*: one door (#678). Three groups by where a setting is kept, the vault's menu
+ * opening at This vault, the keyboard shortcuts drawn in one place, and a link started from the Sync
+ * pane belonging to the work outside it, so closing the dialog does not stop it.
+ */
+const SETTINGS_GROUPS = [
+  ["you", "appearance ai calendar quizzes shortcuts"],
+  ["computer", "providers calendars privacy about"],
+  ["vault", "vault-general vault-files tags export sync agent-access"],
+];
+const settingsProblems = [];
+{
+  const read = (file) => fs.readFileSync(at(file), "utf8");
+  const list = read("src/settings/tabs.ts").match(/export const GROUPS[^=]*=\s*\[([\s\S]*?)\n\];/)?.[1] ?? "";
+  const drawn = [...list.matchAll(/group:\s*"([^"]+)",\s*tabs:\s*\[([^\]]*)\]/g)].map((m) => [
+    m[1],
+    [...m[2].matchAll(/"([^"]+)"/g)].map((t) => t[1]).join(" "),
+  ]);
+  if (JSON.stringify(drawn) !== JSON.stringify(SETTINGS_GROUPS))
+    settingsProblems.push(
+      `the tabs are not in the three groups DESIGN.md lists (GROUPS in src/settings/tabs.ts): ${JSON.stringify(drawn)}`,
+    );
+  if (!/<VaultSwitcher onSettings=\{\(\) => ask\("settings", "vault-general"\)\}/.test(read("src/ui/Sidebar.tsx")))
+    settingsProblems.push("the vault's menu does not open Settings at This vault (src/ui/Sidebar.tsx)");
+  const lists = fs
+    .readdirSync(at("src"), { recursive: true })
+    .map(String)
+    .filter((f) => f.endsWith(".tsx") && /<ShortcutList\b/.test(read(path.join("src", f))));
+  if (lists.join() !== path.join("settings", "Settings.tsx"))
+    settingsProblems.push(`the keyboard shortcuts are drawn outside their one home, Settings: ${lists.join(", ") || "nowhere"}`);
+  if (classes.has("dag-shortcuts__scrim"))
+    settingsProblems.push("a second sheet of keyboard shortcuts is back (dag-shortcuts__scrim)");
+  const pane = read("src/settings/panes/Sync.tsx");
+  if (/\bsyncLink\b/.test(pane) || !/\bstartLink\(/.test(pane))
+    settingsProblems.push("the Sync pane links by itself: a link is long work and goes through startLink (src/sync/work.ts)");
+  if (!/<SyncWorkNotice\b/.test(read("src/ui/Shell.tsx")))
+    settingsProblems.push("nothing says how a link ended once Settings is closed (SyncWorkNotice in src/ui/Shell.tsx)");
+}
+
+if (settingsProblems.length) {
+  console.error(`${settingsProblems.length} Settings problem(s):\n`);
+  for (const p of settingsProblems) console.error(`  ${p}`);
+  console.error("\nSettings is one door, and long work lets go of it (DESIGN.md, *Settings*).");
+  process.exit(1);
+}
 if (headerProblems.length) {
   console.error(`${headerProblems.length} page(s) not on the one page header, or a view option not called Display:\n`);
   for (const p of headerProblems) console.error(`  ${p}`);
   console.error(
     "\nEvery page hands its controls to the page header, and its view options are Display (DESIGN.md, *Every place on the page header*).",
   );
+  process.exit(1);
+}
+if (lineProblems.length) {
+  console.error(`${lineProblems.length} property line problem(s):\n`);
+  for (const p of lineProblems) console.error(`  ${p}`);
+  console.error("\nA file's key properties are one line of quiet words under its title (DESIGN.md, *The property line*).");
   process.exit(1);
 }
 if (detailsProblems.length) {
@@ -692,5 +802,5 @@ if (monthProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it`,
 );

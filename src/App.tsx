@@ -44,7 +44,6 @@ import { Rename } from "@/edit/Rename";
 import { RewriteDialog } from "@/edit/RewriteDialog";
 import { proposedItem } from "@/edit/rewrite";
 import { SelectionBar, type RewriteRun } from "@/edit/SelectionBar";
-import { Shortcuts } from "@/edit/Shortcuts";
 import { WhichKey } from "@/edit/WhichKey";
 import { useSettingsOpen } from "@/settings/open";
 import type { LlmReason } from "@/settings/llmReason";
@@ -133,6 +132,7 @@ import {
   SearchPage,
   Settings,
   TablePage,
+  InboxView,
   TasksView,
   ThisWeekView,
   TrashView,
@@ -658,6 +658,7 @@ export function App() {
   );
   /* The Tasks module opens on This week (#726, T4.0). */
   const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.week }), [visit]);
+  const openInbox = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.inbox }), [visit]);
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
   /* An event's reminder, while the app is open (#737): its notification opens the calendar on the
      occurrence's day, and the event there takes the focus. */
@@ -874,8 +875,10 @@ export function App() {
         quiz={quiz}
         table={table}
         file={file}
-        tasksOpen={tasks}
+        tasksOpen={tasks && tasksPlaceOf(query) !== "inbox"}
         openTasks={openTasks}
+        inboxOpen={tasksPlaceOf(query) === "inbox"}
+        openInbox={openInbox}
         calendarOpen={calendar}
         openCalendar={openCalendar}
         graphOpen={graph}
@@ -1530,7 +1533,7 @@ function TasksApp({
   const locked = useLocked() && !snapshot;
   const [layout, setLayout] = useState<TasksLayout>(readLayout);
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, place === "week" ? "This week" : "Tasks", openBrowser);
+  const header = usePageHeader(snapshot, place === "week" ? "This week" : place === "inbox" ? "Inbox" : "Tasks", openBrowser);
 
   const chooseLayout = useCallback((next: TasksLayout) => {
     setLayout(next);
@@ -1560,6 +1563,8 @@ function TasksApp({
     <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
       {place === "week" ? (
         <ThisWeekView {...both} onOpen={openTask} />
+      ) : place === "inbox" ? (
+        <InboxView {...both} onOpen={openTask} />
       ) : (
         <TasksView
           {...both}
@@ -3038,16 +3043,18 @@ function BoardApp({
     },
     [showLibrary],
   );
-  const closeLibrary = useCallback(() => showLibrary(false), [showLibrary]);
+  const closeLibrary = useCallback(() => {
+    libraryAsked.current = false;
+    showLibrary(false);
+  }, [showLibrary]);
   const toggleLibrary = useCallback(() => setLibrary((v) => ((libraryAsked.current = !v), writeFlag(LIBRARY, !v), !v)), []);
-
-  const [help, setHelp] = useState(false);
-  const toggleHelp = useCallback(() => setHelp((v) => !v), []);
-  const closeHelp = useCallback(() => setHelp(false), []);
 
   /* What the app does, as opposed to what a board says. Not in the query string: a preference is
      not part of what a shared `?board=…` link means, which is the same argument the theme makes. */
   const settings = useSettingsOpen();
+  /* The keys have one home (#678): `space ?` and the dock's *Shortcuts* are a way to it. */
+  const showSettings = settings.show;
+  const showShortcuts = useCallback(() => showSettings("shortcuts"), [showSettings]);
 
   /* Sending feedback. Plain state beside Settings, for the same reason. The draft is not a
      preference and not part of a board: the card holds it in memory, past a close or a failed send. */
@@ -3098,7 +3105,7 @@ function BoardApp({
     onLibrary: toggleLibrary,
     onLibraryOpen: () => showLibrary(true),
     onTrayEscape: () => trayEscape.current?.() ?? false,
-    onHelp: toggleHelp,
+    onHelp: showShortcuts,
     onBoards: toggleField,
     onSettings: settings.toggle,
     onOpenBoard: openImported,
@@ -3971,7 +3978,7 @@ function BoardApp({
                     },
                     onTidy,
                     onKeep,
-                    onHelp: toggleHelp,
+                    onHelp: showShortcuts,
                     onImport: (files) => {
                       focusBoard();
                       void editor.importFiles(files);
@@ -4003,7 +4010,6 @@ function BoardApp({
             onRepair={locked || !editor.enabled ? undefined : editor.repair}
           />
         ) : null}
-        {help && !snapshot ? <Shortcuts onClose={closeHelp} /> : null}
         {editor.chord && !snapshot ? <WhichKey /> : null}
         {field && !snapshot ? (
           <FindRun
