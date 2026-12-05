@@ -1,0 +1,15 @@
+{
+  "about": "A note that says `kind: event` but has no `start:` moment is no event: there is nothing to put on a day.",
+  "bom": false,
+  "frontmatter": "kind: event\nwhere: Room 4",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}
