@@ -5,7 +5,6 @@ import {
   Circle,
   CornerDownRight,
   FileText,
-  History,
   List,
   ListChecks,
   MoreHorizontal,
@@ -35,6 +34,7 @@ import { createNote, deleteBoard, setTask, setTaskRelation, type BoardTree, type
 import type { Spot } from "@/calendar/menu";
 import { folderOf, memberOf, withJoin, type Project } from "@/note/project";
 import {
+  numberText,
   overdue,
   PRIORITY_LABEL,
   STATE_LABEL,
@@ -45,7 +45,6 @@ import {
   today,
   toggledState,
   finished,
-  numberText,
   type Priority,
   type Task,
   type TaskChange,
@@ -81,7 +80,7 @@ import {
 } from "./TasksBar";
 import { DueLabel, PriorityMark, StatusButton, TaskGlyph } from "./TaskGlyph";
 import { PlanMark, usePlanNow } from "./TaskPlan";
-import { countLine, onTab, rememberOrder, sinceText, TAB_LABEL, TABS, type Counted, type TaskTab } from "./taskModel";
+import { countLine, onTab, rememberOrder, TAB_LABEL, TABS, type Counted, type TaskTab } from "./taskModel";
 import { TaskPicker } from "./TaskPicker";
 import { restoreFromTrash } from "./trashApi";
 import {
@@ -89,6 +88,7 @@ import {
   displayOf,
   displayText,
   FILTER_LABEL,
+  FOLDED_STATES,
   filtersInUse,
   groupRows,
   NO_FILTERS,
@@ -420,7 +420,7 @@ export function TasksView({
   /* The selected tasks, by name, and the one a Shift-click runs from. */
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const anchor = useRef<string | null>(null);
-  /* Which groups are folded against their default: Done starts shut, the rest open. */
+  /* Which groups are folded against their default: Done and Cancelled start shut, the rest open. */
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(() => new Set());
   /* The task the New task row is making, and the one just made, tinted where it landed. */
   const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft(scope.kind === "project" ? scope.name : null));
@@ -534,7 +534,9 @@ export function TasksView({
   /* One group with nothing to tell it from another — no grouping, or the Done tab by status — has no heading. */
   const flat = display.group === "none" || (display.group === "status" && tab === "done");
   const groupId = (key: string) => `${display.group}:${key}`;
-  const isOpen = (key: string) => (display.group === "status" && key === "done" && !flat) === flipped.has(groupId(key));
+  /* All tasks folds the finished two to a heading that says how many they hold (#723, T5.0). */
+  const foldsFirst = (key: string) => display.group === "status" && !flat && FOLDED_STATES.includes(key as TaskState);
+  const isOpen = (key: string) => foldsFirst(key) === flipped.has(groupId(key));
   /* The rows the keys walk: the open groups', in the order they are drawn. */
   const walk = useMemo(
     () => groups.filter((g) => flat || isOpen(g.key)).flatMap((g) => g.rows.map((p) => p.row.name)),
@@ -1299,13 +1301,72 @@ function NoMatch({ words, tab, onClear, onAll }: { words: string; tab: TaskTab; 
   );
 }
 
+/** The work came back and waits for the person (T6.2): said in words, where the date goes. */
+const waitingOn = (task: Task): boolean => task.state === "in-review" && !overdue(task);
+/** What makes a row need the person (#723): a date that has passed, or work that came back. */
+const needsYou = (task: Task): boolean => overdue(task) || waitingOn(task);
+
+/** The date slot: *Waiting for you* for work that came back, else the date, *Overdue* in words once late. */
+function DateSlot({ task }: { task: Task }) {
+  return (
+    <span className="dag-tasks__slot dag-tasks__slot--date" data-dag-task-slot="date">
+      {waitingOn(task) ? (
+        <span className="dag-tasks__waiting" data-dag-task-waiting="">
+          Waiting for you
+        </span>
+      ) : (
+        <DueLabel task={task} said />
+      )}
+    </span>
+  );
+}
+
 /**
- * One task on the list: its status mark (the checkbox), its title (which opens it), a page mark when
- * it has a body, then its columns — check items, project, due date and when it last changed — each
- * in a column of its own so they line up down the list. The last column gives way to the row's menu
- * under the pointer or the keyboard. A narrow window drops the columns in that order, last changed
- * first; the due date stays (`chrome.css`, the container query on `.dag-tasks`), and the Display
- * menu can switch any of them but the date off.
+ * The priority slot: the priority's menu, its four bars and its word, or the empty bars only under
+ * the pointer when it has none; read-only while the app is locked (`onMenu` absent).
+ */
+function PrioritySlot({ row: r, onMenu }: { row: Row; onMenu?(row: Row, at: Spot, of?: "status" | "priority"): void }) {
+  const priority = r.task.priority;
+  const words = priority ? PRIORITY_LABEL[priority] : null;
+  return (
+    <span className="dag-tasks__slot dag-tasks__slot--priority" data-dag-task-slot="priority">
+      {onMenu ? (
+        <button
+          type="button"
+          className="dag-tasks__pri"
+          data-dag-task-priority={priority ?? "none"}
+          aria-label={`${r.title}: priority, ${words ? words.toLowerCase() : "none"}`}
+          aria-haspopup="menu"
+          title={words ? `Priority: ${words}` : "Set a priority"}
+          onClick={(e) => onMenu(r, under(e.currentTarget), "priority")}
+        >
+          <PriorityMark priority={priority} size={14} />
+          {words ? <span>{words}</span> : null}
+        </button>
+      ) : priority ? (
+        <span className="dag-tasks__pri" data-dag-task-priority={priority} title={`Priority: ${words}`}>
+          <PriorityMark priority={priority} size={14} />
+          <span>{words}</span>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * One task on the list (#723, decisions T5.0 and T5.1 of the design refresh): its **state mark** (the
+ * control that finishes it), its **number**, its **title** (which opens it) with what it holds after
+ * it — a parent's count of its sub-tasks and *Blocked by #29* (#718), the check items ticked, its tags
+ * and what its week and day say (#720) — then
+ * **three slots at the right that keep their place, filled or empty**: project, priority, date. Each
+ * slot is a fixed width, so every date starts at the same x down the list, and an empty one leaves
+ * its room. Under 720px a row keeps its mark, number, title and date (`chrome/12-tasks.css`, the
+ * container query on `.dag-tasks`); Display can switch the project and priority slots off, which
+ * takes the slot from every row.
+ *
+ * **Heavy means needs you**: an overdue task says *Overdue, Tue 1 Dec*, and a task In review says
+ * *Waiting for you*, in its date slot, and nothing else in the row is heavy (`needs`, which weighs
+ * the row's end and not its name).
  */
 function TaskRow({
   style,
@@ -1337,7 +1398,6 @@ function TaskRow({
     if (fresh) ref.current?.scrollIntoView({ block: "nearest" });
   }, [fresh]);
   const items = r.task.items;
-  const changed = r.task.changed;
   const now = usePlanNow();
   return (
     <ListRow
@@ -1348,7 +1408,7 @@ function TaskRow({
       data-dag-task-row={r.name}
       data-fresh={fresh ? "" : undefined}
       selected={selected}
-      needs={overdue(r.task)}
+      needs={needsYou(r.task)}
       done={finished(r.task.state)}
       onClickCapture={(e: ReactMouseEvent) => {
         if (!onPick || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
@@ -1363,28 +1423,11 @@ function TaskRow({
       }}
       mark={
         <>
-          {onCheck ? (
-            <button
-              type="button"
-              className="dag-task-pri dag-tasks__pri"
-              data-dag-task-priority={r.task.priority ?? "none"}
-              aria-label={`${r.title}: priority, ${r.task.priority ? PRIORITY_LABEL[r.task.priority].toLowerCase() : "none"}`}
-              aria-haspopup="menu"
-              title={r.task.priority ? `Priority: ${PRIORITY_LABEL[r.task.priority]}` : "Set a priority"}
-              onClick={(e) => onMenu(r, under(e.currentTarget), "priority")}
-            >
-              <PriorityMark priority={r.task.priority} />
-            </button>
-          ) : (
-            <span
-              className="dag-task-pri dag-tasks__pri"
-              data-dag-task-priority={r.task.priority ?? "none"}
-              title={r.task.priority ? `Priority: ${PRIORITY_LABEL[r.task.priority]}` : undefined}
-            >
-              <PriorityMark priority={r.task.priority} />
-            </span>
-          )}
           <StatusButton state={r.task.state} label={r.title} onState={onCheck ? (next) => onCheck(r, next) : undefined} />
+          {/* The number has its own width, filled or not, so the titles start together. */}
+          <span className="dag-tasks__num" data-dag-task-number={r.task.number ?? ""}>
+            {r.task.number ? numberText(r.task.number) : null}
+          </span>
         </>
       }
       name={
@@ -1399,6 +1442,18 @@ function TaskRow({
           >
             {r.title}
           </button>
+          {/* What the other tasks say of it, right after its title (#718): a parent's count of its
+              sub-tasks (*1 of 2*) and *Blocked by #29*; then its check items ticked of all. */}
+          <RelationWords related={r.related} />
+          {items ? (
+            <span
+              className="dag-tasks__sub dag-tasks__items dag-voice-fact"
+              data-dag-task-items={`${items.done}/${items.total}`}
+              title={`${items.done} of ${items.total} check items ticked`}
+            >
+              {items.done}/{items.total}
+            </span>
+          ) : null}
           {r.task.body ? (
             <span className="dag-tasks__page" data-dag-task-page="" title="Has a description">
               <FileText size={14} strokeWidth={2} aria-hidden="true" />
@@ -1406,58 +1461,30 @@ function TaskRow({
           ) : null}
           <TagChips tags={r.tags} />
           <PlanMark task={r.task} now={now} />
-          <RelationWords related={r.related} />
         </>
       }
       facts={
         <>
-          <span className="dag-tasks__cell dag-tasks__cell--items">
-            {items ? (
-              <span
-                className="dag-tasks__items"
-                data-dag-task-items={`${items.done}/${items.total}`}
-                title={`${items.done} of ${items.total} check items ticked`}
-              >
-                <span className="dag-tasks__bar-track" aria-hidden="true">
-                  <span className="dag-tasks__bar-fill" style={{ width: `${(items.done / items.total) * 100}%` }} />
-                </span>
-                {items.done}/{items.total}
-              </span>
-            ) : null}
-          </span>
-          <span className="dag-tasks__cell dag-tasks__cell--project">
+          <span className="dag-tasks__slot dag-tasks__slot--project" data-dag-task-slot="project">
             {chip ? <ProjectChip project={chip.project} title={chip.title} /> : null}
           </span>
+          <PrioritySlot row={r} onMenu={onCheck ? onMenu : undefined} />
         </>
       }
       end={
         <>
-          <span className="dag-tasks__cell dag-tasks__cell--due">
-            <DueLabel task={r.task} said />
-          </span>
-          <span className="dag-tasks__cell dag-tasks__cell--changed">
-            {changed ? (
-              <span
-                className="dag-tasks__changed dag-voice-fact"
-                data-dag-task-changed=""
-                title={`Changed ${new Date(changed).toLocaleString()}`}
-              >
-                <History size={12} strokeWidth={2} aria-hidden="true" />
-                {sinceText(changed)}
-              </span>
-            ) : null}
+          <DateSlot task={r.task} />
+          <span className="dag-tasks__more">
             {onCheck ? (
-              <span className="dag-tasks__more">
-                <IconButton
-                  size="sm"
-                  aria-label={`${r.title}: more`}
-                  tip="Status"
-                  data-dag-task-more={r.name}
-                  onClick={(e) => onMenu(r, under(e.currentTarget))}
-                >
-                  <MoreHorizontal size={14} strokeWidth={2} aria-hidden="true" />
-                </IconButton>
-              </span>
+              <IconButton
+                size="sm"
+                aria-label={`${r.title}: more`}
+                tip="Status"
+                data-dag-task-more={r.name}
+                onClick={(e) => onMenu(r, under(e.currentTarget))}
+              >
+                <MoreHorizontal size={14} strokeWidth={2} aria-hidden="true" />
+              </IconButton>
             ) : null}
           </span>
         </>
@@ -1585,8 +1612,10 @@ function TaskRows({
 
 /**
  * One group of the list, under a heading of what it is grouped by: a status, a priority, a due
- * date, a project. Done starts shut — it only grows, and it is what nobody is looking for — and a
- * heading's `+` makes a task with the group's value, where the group has one.
+ * date, a project. Done and Cancelled start shut (#723) — they only grow, and they are what nobody is
+ * looking for — folded to a quiet heading that says how many they hold, and opened or folded by
+ * its twisty, a button, so by the pointer and the keyboard alike. A heading's `+` makes a task with
+ * the group's value, where the group has one.
  */
 function Group({
   id,
@@ -1609,7 +1638,7 @@ function Group({
   children: ReactNode;
 }) {
   return (
-    <section className="dag-tasks__group" data-dag-tasks-group={id}>
+    <section className="dag-tasks__group" data-dag-tasks-group={id} data-dag-tasks-folded={open ? undefined : ""}>
       <h2 className="dag-tasks__head">
         <button type="button" className="dag-tasks__twisty" aria-expanded={open} onClick={onToggle} data-dag-tasks-twisty={id}>
           <ChevronDown size={14} strokeWidth={2} aria-hidden="true" />

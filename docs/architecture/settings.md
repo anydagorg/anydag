@@ -171,7 +171,10 @@ linked). `settings-ai-<theme>.png` holds the look in all four themes.
 
 **The words name the control.** Every `Field` row gives its name and hint ids and puts them on the
 control as `aria-labelledby`/`aria-describedby`, because a `plain` row is a `<div>` and the visible
-words named nothing (#189). The modal's head is a `<div>`, not a second `<header>`: the page already
+words named nothing (#189). A refused field says why under it, in the words its hint already used,
+through `TextField`'s `problem=`; the input carries `aria-invalid` and its `aria-describedby` gains
+the reason's id, so the sentence a sighted person reads is the sentence a screen reader hears
+(#666). The modal's head is a `<div>`, not a second `<header>`: the page already
 has a banner. The Agent access command wraps in full rather than scrolling sideways where a keyboard
 cannot reach it, and is plain selectable text; the Read only switch is the server's `--read-only`,
 never a flag invented for the page.
@@ -284,13 +287,13 @@ access `dag-settings__client*` (`data-dag-agent-client`, `data-dag-agent-clients
 `data-dag-setting-agent-readonly`). The Layout tab added `dag-settings__preview*`,
 `dag-settings__defaults` and `data-dag-board-flow-*`; its two numbers are `--board-flow-width` and
 `--board-flow-gap`, which are not theme tokens — no theme has an opinion about a board's flow — the
-same argument `--inspector-w` makes.
+same argument `--sidepanel-w` makes.
 The phone layout added `dag-settings__feature*` (`data-dag-setting-ai-feature`,
 `data-dag-setting-ai-summary`, `data-dag-setting-ai-back`) and `dag-settings__featureBack`.
 The text size added the control's hook `data-dag-setting-text-size`, the root attribute
 `data-dag-text-size`, the storage key `dag:text-size`, and in `chrome.css` the scale `--text-scale`
 and the two families it multiplies: `--chrome-text-*` for the chrome and `--chrome-note-*` for a
-note. Those are not theme tokens, like `--board-flow-*` and `--inspector-w`: no theme has an opinion
+note. Those are not theme tokens, like `--board-flow-*` and `--sidepanel-w`: no theme has an opinion
 about how big one person reads.
 The places added one switch per place, `data-dag-setting-place`, over the storage key
 `dag:sidebar-places` (#674).
@@ -344,8 +347,8 @@ missing or junk value reads as on.
   no page, and the layout closes up: the dock's prompt card button and *Describe a diagram* on an
   empty board; the library's *Generate* entry; the selection bar's sparkle and its model chip, and a
   rewrite in flight is cancelled and its dialog shut; the quiz editor's *Generate flashcards* and its
-  panel; the sidebar's Assistant row, the window row's *Assistant* and the side panel, which is shut, not
-  only hidden. `?chat=` with the Assistant off names no page, and home is drawn.
+  panel; the window row's *Assistant* and the Assistant's tenancy of the side panel, which is shut, not
+  only hidden (it has had no sidebar row since #669). `?chat=` with the Assistant off names no page, and home is drawn.
 - **The chords go with their feature.** `AI_COMMAND` in `src/edit/bindings.ts` names the commands
   that belong to one (`prompt`, `assistant`); `bindingFor` answers nothing for them while it is off,
   and the which-key overlay and the shortcut sheet drop their rows.

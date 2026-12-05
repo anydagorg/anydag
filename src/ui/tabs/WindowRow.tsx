@@ -155,9 +155,11 @@ function TabsFold({ tabs, active, titles, onSwitch, onNew }: Pick<Props, "tabs" 
 }
 
 /**
- * *Details*: the page in front's panel — a board's on the selected item, a task's properties beside
- * its text (`ui/details.ts`). Drawn on every page so it never moves, and refused, with the reason as
- * its tooltip, where there is nothing to open it on.
+ * *Details*: the page in front's Details — a board's panel on the selected item, a task's properties —
+ * in the side panel (`ui/SidePanel.tsx`, #669). Drawn on every page so it never moves, and refused,
+ * with the reason as its tooltip, where there is nothing to open it on. Pressed while the Assistant
+ * holds the side panel, it swaps the tenant (`ui/sidePanelRule.ts`); pressed while Details is open, it
+ * closes the panel.
  */
 function DetailsButton() {
   const details = useDetails();
@@ -182,7 +184,11 @@ function DetailsButton() {
   );
 }
 
-/** *Assistant*: the chat beside the page. Not drawn when the Assistant is switched off in Settings. */
+/**
+ * *Assistant*: the chat beside the page, the side panel's other tenant (#669): pressed while Details
+ * is open it swaps the tenant, pressed while it is open it closes the panel. Not drawn when the
+ * Assistant is switched off in Settings.
+ */
 function AssistantButton() {
   const { open } = usePanel();
   const on = useAi().assistant;

@@ -666,6 +666,7 @@ describe("other calendars (#738)", () => {
     expect(both.data.outside).toEqual([
       {
         calendar: "Work",
+        uid: "standup@work",
         title: "Stand-up",
         start: "2026-12-01T09:00:00Z",
         end: "2026-12-01T09:15:00Z",
@@ -674,6 +675,7 @@ describe("other calendars (#738)", () => {
       },
       {
         calendar: "Work",
+        uid: "standup@work",
         title: "Stand-up",
         start: "2026-12-08T09:00:00Z",
         end: "2026-12-08T09:15:00Z",
@@ -688,6 +690,6 @@ describe("other calendars (#738)", () => {
   it("offers no tool that adds, reads or removes a calendar", async () => {
     const c = await connect();
     const names = (await c.listTools()).tools.map((t) => t.name);
-    expect(names.filter((n) => n.startsWith("calendar"))).toEqual(["calendar_list"]);
+    expect(names.filter((n) => n.startsWith("calendar"))).toEqual(["calendar_list", "calendar_range"]);
   });
 });

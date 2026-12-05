@@ -65,6 +65,36 @@ describe("Button", () => {
     expect(t).toContain('disabled=""');
     expect(markup).toContain(">Open</button>");
   });
+
+  it("holds its width and says what it is doing while busy", () => {
+    const markup = render(createElement(Button, { variant: "primary", busy: true, busyLabel: "Sending…" }, "Send"));
+    const t = tag(markup);
+    expect(t).toContain("dag-button--holds");
+    expect(t).toContain("dag-button--busy");
+    expect(t).toContain('aria-busy="true"');
+    expect(t).toContain('disabled=""');
+    /* The idle label stays laid out but leaves the accessibility tree; the busy words are the name. */
+    expect(markup).toContain('<span class="dag-button__label dag-button__label--idle" aria-hidden="true">Send</span>');
+    expect(markup).toContain("Sending…");
+  });
+
+  it("reserves the busy words' width before it is busy, and is not disabled yet", () => {
+    const markup = render(createElement(Button, { busyLabel: "Sending…" }, "Send"));
+    const t = tag(markup);
+    expect(t).toContain("dag-button--holds");
+    expect(t).not.toContain("dag-button--busy");
+    expect(t).not.toContain("aria-busy");
+    expect(t).not.toContain("disabled");
+    expect(markup).toContain(
+      '<span class="dag-button__label dag-button__label--busy dag-button__label--hidden" aria-hidden="true">Sending…</span>',
+    );
+  });
+
+  it("without a busy label it draws only the words it was given", () => {
+    const markup = render(createElement(Button, { busy: false }, "Send"));
+    expect(markup).toContain(">Send</button>");
+    expect(markup).not.toContain("dag-button--holds");
+  });
 });
 
 describe("IconButton", () => {

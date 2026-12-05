@@ -67,7 +67,7 @@ const dayOfMonth = (y: number, m: number, d: number): string => `${pad(y, 4)}-${
 /** The moment a time names; a floating one is read as if in UTC, which only its arithmetic sees. */
 const instant = (t: IcsTime): number => instantOf(t.wall, t.zone ?? "UTC");
 const dayOfTime = (t: IcsTime): string => dayOfMonth(t.wall.year, t.wall.month, t.wall.day);
-const dayOfWhen = (w: IcsWhen): string => (isIcsDay(w) ? w.day : dayOfTime(w));
+export const dayOfWhen = (w: IcsWhen): string => (isIcsDay(w) ? w.day : dayOfTime(w));
 
 /** A moment as the vault writes it: `Z` for a zoned one, no offset for a floating one. */
 function spell(ms: number, zone: string | null): string {

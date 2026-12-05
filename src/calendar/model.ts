@@ -19,11 +19,12 @@
  * So nothing here reads a `Date`'s local getters, which only ever know the machine's.
  */
 import { dayOf, EVENT_LENGTH_MS, isDay, momentOf, timeOf, type NoteEvent } from "../note/event";
-import { occurrences } from "../note/series";
 import type { Task } from "../note/task";
 import { inTemplates } from "../note/template";
 import { currentZone, instantOf, utc, wallOf } from "../note/zone";
 import { collation } from "../locale";
+import type { KeptRow } from "./kept";
+import { eventPlaces, type OutsideIn, outsideKey, placed } from "./range";
 
 /** The three things a calendar holds, in the order the toggles read. */
 export const CAL_KINDS = ["task", "event", "note"] as const;
@@ -66,7 +67,7 @@ export interface CalItem {
    * An event from another calendar (#738): not a file, so `name` is only a key, and it is never
    * opened, moved or renamed here. It says which calendar it is from and when that was read.
    */
-  outside?: OutsideFrom;
+  outside?: OutsideFrom & Pick<OutsideItem, "id" | "uid">;
   /**
    * One occurrence of an event that repeats (#736): the day its series puts it on. `event` is then
    * that occurrence's times, `series` the series' own, and `name` the series' file — which is what
@@ -74,6 +75,12 @@ export interface CalItem {
    */
   occurrence?: string;
   series?: NoteEvent;
+  /**
+   * A file kept from another calendar's event, when that event is there (#739): one row for the two.
+   * `moved` draws it at the outside event's time now, and the file keeps its own until the person
+   * takes the offer; `gone` says the event is gone from its calendar. Absent for any other event.
+   */
+  kept?: KeptRow;
 }
 
 /** Where an outside event is from: its calendar's name and when its copy was read. */
@@ -82,19 +89,11 @@ interface OutsideFrom {
   read: string | null;
 }
 
-/** An occurrence of an event from another calendar, as the calendar places it. */
-export interface OutsideItem extends OutsideFrom {
-  /** Where it is, as its calendar says: put on its event, as a vault event's place is (#735). */
-  where?: string;
-  /** Its calendar's id and the event's own, which with its start make a key no file can have. */
-  id: string;
-  uid: string;
-  title: string;
-  event: NoteEvent;
-}
-
-/** The key an outside event is drawn under: `name` for an item that has no file. */
-const outsideKey = (o: Pick<OutsideItem, "id" | "uid" | "event">): string => `outside:${o.id}:${o.uid}:${o.event.start}`;
+/**
+ * An occurrence of an event from another calendar, as the calendar places it: the range answer's
+ * (`range.ts`), which is where its key, `outsideKey`, is said once.
+ */
+export type OutsideItem = OutsideIn;
 
 /** What the calendar reads off `/__board/list` — the page's `BoardTree` and the CLI's listing both have it. */
 export interface Listing {
@@ -237,21 +236,9 @@ export function clockOf(minute: number): string {
 
 /* -- items ------------------------------------------------------------------------------------ */
 
-/** Where an event sits: its days, and — timed — its moments. An end before the start is none. */
+/** Where an event sits, here: its days, and — timed — its moments (`placed`, in the zone the page shows). */
 export function placeEvent(event: NoteEvent): Pick<CalItem, "first" | "last" | "allDay" | "at"> {
-  if (isDay(event.start)) {
-    const last = event.end && isDay(event.end) && event.end >= event.start ? event.end : event.start;
-    return { first: event.start, last, allDay: true };
-  }
-  const start = momentOf(event.start).getTime();
-  const said = event.end ? momentOf(event.end).getTime() : Number.NaN;
-  const end = said > start ? said : start + HOUR;
-  return {
-    first: dayOf(new Date(start)),
-    last: dayOf(new Date(end - 1)),
-    allDay: end - start >= DAY,
-    at: { start, end },
-  };
+  return placed(event, currentZone());
 }
 
 /** Where a task sits: from its start to its due date, or on whichever of the two it has. */
@@ -276,29 +263,6 @@ function taskItems(name: string, title: string, task: Task, show: ReadonlySet<Ca
   return out;
 }
 
-/**
- * Where an event is drawn around `first` to `last`: once, where it is — or, for a series, each
- * occurrence (#736), as an item of its own: its own times, the series' place, and the date it falls
- * on. Those are worked out in the viewer's zone a day either side of the range — a time keeps its
- * offset, so a day here can be the day before in the series' zone — and `itemsOf` keeps what touches
- * the days.
- */
-function eventPlaces(
-  series: NoteEvent,
-  first: string,
-  last: string,
-): Pick<CalItem, "first" | "last" | "allDay" | "at" | "event" | "occurrence" | "series">[] {
-  if (!series.repeat) return [{ ...placeEvent(series), event: series }];
-  return occurrences(series, addDays(first, -1), addDays(last, 1), currentZone()).map((o) => {
-    const event: NoteEvent = {
-      start: o.start,
-      ...(o.end ? { end: o.end } : {}),
-      ...(series.where ? { where: series.where } : {}),
-    };
-    return { ...placeEvent(event), event, occurrence: o.date, series };
-  });
-}
-
 /** How a series repeats, in words: `Weekly`, `Every 2 weeks, until Fri, Mar 26, 2027`. */
 export function repeatWords(event: NoteEvent, thisYear?: string): string {
   if (!event.repeat) return "";
@@ -312,7 +276,7 @@ const RANK: Readonly<Record<CalKind, number>> = { event: 0, task: 1, note: 2 };
 function outsideItem(o: OutsideItem): CalItem {
   /* Its place is the event's, as a vault event's is (#735), so it is said and drawn the same way. */
   const event = o.where ? { ...o.event, where: o.where } : o.event;
-  const outside: OutsideFrom = { calendar: o.calendar, read: o.read };
+  const outside = { calendar: o.calendar, read: o.read, id: o.id, uid: o.uid };
   return { kind: "event", name: outsideKey(o), title: o.title, ...placeEvent(event), event, outside };
 }
 
@@ -323,7 +287,11 @@ function itemsOfNote(listing: Listing, name: string, show: ReadonlySet<CalKind>,
   const event = listing.events?.[name];
   if (task) return taskItems(name, title, task, show);
   if (event)
-    return show.has("event") ? eventPlaces(event, first, last).map((one) => ({ kind: "event", name, title, ...one })) : [];
+    /* Each occurrence of a series (#736) is an item of its own — its own times, the series' place and
+       the date it falls on — worked out a day either side of the days, in the zone the page shows. */
+    return show.has("event")
+      ? eventPlaces(name, title, event, first, last, currentZone()).map((one) => ({ kind: "event" as const, ...one }))
+      : [];
   const made = show.has("note") ? listing.created?.[name] : undefined;
   if (!made) return [];
   const day = dayOf(new Date(made));
@@ -349,16 +317,21 @@ export function itemsOf(
      through `keep`. Its own calendar's repeats were worked out by the server (#738): `eventPlaces`
      expands only a vault file's series (#736), and an outside event never carries a `repeat`. */
   if (show.has("event")) out.push(...(listing.outside ?? []).map(outsideItem));
-  return out
-    .filter((item) => item.last >= first && item.first <= last && keep(item.name))
-    .sort(
-      (a, b) =>
-        a.first.localeCompare(b.first) ||
-        daysBetween(b.first, b.last) - daysBetween(a.first, a.last) ||
-        RANK[a.kind] - RANK[b.kind] ||
-        (a.at?.start ?? 0) - (b.at?.start ?? 0) ||
-        collation({ numeric: true }).compare(a.title, b.title),
-    );
+  return out.filter((item) => item.last >= first && item.first <= last && keep(item.name)).sort(calOrder);
+}
+
+/**
+ * The order a day reads its items in: what starts earlier, then what lasts longer, then events before
+ * tasks before notes, then by time, then by title. `itemsOf`'s, and the range answer's bridge's.
+ */
+export function calOrder(a: CalItem, b: CalItem): number {
+  return (
+    a.first.localeCompare(b.first) ||
+    daysBetween(b.first, b.last) - daysBetween(a.first, a.last) ||
+    RANK[a.kind] - RANK[b.kind] ||
+    (a.at?.start ?? 0) - (b.at?.start ?? 0) ||
+    collation({ numeric: true }).compare(a.title, b.title)
+  );
 }
 
 /* -- lanes: bars across a run of days --------------------------------------------------------- */

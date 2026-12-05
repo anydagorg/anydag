@@ -47,7 +47,6 @@ import {
   RefreshCw,
   Search,
   Settings2,
-  Sparkles,
   SquareCheckBig,
   Star,
   StarOff,
@@ -408,14 +407,15 @@ export type Thing = { kind: FileKind; name: string } | { folder: string };
  * The column down the left: the files as a tree, the ways to make more, and the way to the
  * app's settings. `Shell` owns its state; this draws it.
  *
- * **Its rows are not the search's rows.** The search keeps `data-dag-board` and `.dag-board`, which
- * every spec that finds a board in the list already reads. A second element answering to either would be the namespace
+ * **Its rows are not the search's rows.** The Search page keeps `data-dag-board` on a file that
+ * matched by name, which many specs that find a board in a list already read. A second element
+ * answering to it would be the namespace
  * hazard `docs/architecture/things-that-will-bite.md` records, so these are `data-dag-sidebar-file` and `.dag-sidebar__row`.
  *
  * Every row is a button, so `typing()` in `useEditor` stands the canvas's keys aside while focus is
  * anywhere in here — which is right, and which means the tree owns its own keys, Escape included.
  *
- * **Every file operation lives here, and only here.** The search dialog carried rename, move,
+ * **Every file operation lives here, and only here.** The search card carried rename, move,
  * duplicate and delete on four hover icons per row; a control in two places is two places to keep
  * in step, so the search is a search now and the row's `⋯` is where those four went.
  */
@@ -453,7 +453,6 @@ export function Sidebar({
   onQuizzes,
   onPracticeFolder,
   assistantOpen = false,
-  onAssistant,
   trashOpen = false,
   onTrash,
   onHome,
@@ -531,9 +530,10 @@ export function Sidebar({
   onQuizzes?(): void;
   /** Every quiz under a folder as one run: the folder's menu offers it when it holds one. */
   onPracticeFolder?(folder: string): void;
-  /** Whether the Assistant page is what is open, and the way there. */
+  /** Whether the Assistant page is what is open, so Home is not marked current under it. The
+      Assistant has no row here (#669, decision 2.4): it is a tool beside the page, opened from the
+      window row's *Assistant*, and its full page from a control inside that panel. */
   assistantOpen?: boolean;
-  onAssistant?(): void;
   /** Whether the Trash page is what is open, and the way there. */
   trashOpen?: boolean;
   onTrash?(): void;
@@ -2199,19 +2199,6 @@ export function Sidebar({
           <Plus {...ICON} aria-hidden="true" />
           <span>New</span>
         </button>
-        {onAssistant ? (
-          <button
-            type="button"
-            className="dag-sidebar__act"
-            data-dag-sidebar-assistant=""
-            aria-current={assistantOpen ? "page" : undefined}
-            title="Ask your AI about this vault, or have it make a change"
-            onClick={onAssistant}
-          >
-            <Sparkles {...ICON} aria-hidden="true" />
-            <span>Assistant</span>
-          </button>
-        ) : null}
         <input
           ref={picker}
           type="file"

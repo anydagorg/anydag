@@ -266,6 +266,12 @@ an edge says had to be typed into a fence. A **pick** is that missing thing: `pi
   double-click moved it; the pick is now, and with the box gone (#145) nothing else feeds it. A
   control that makes a statement hands its line to `pickFromLine`, with the panel's **draft**,
   because what a person is looking at may be a quarter of a second ahead of the file.
+- **The panel is the board's Details** (#669): drawn in the side panel, the window's one right-hand
+  column, which it shares with the Assistant one at a time (*The side panel* in
+  [`sidebar.md`](sidebar.md)). `App` renders it inside `DetailsSlot`, a portal, so it keeps the board's
+  React tree and editor while its DOM is beside the page rather than inside `.dag-body`. Opening the
+  Assistant closes it (`editor.close`, which flushes the draft as unmounting always has); its width is
+  the side panel's, and it has no grip of its own.
 - **The panel is controls, with no Source tab** (#145, decided on #132: removed, not hidden behind
   a setting). It was Properties and Source for a diagram, with the half showing kept as a
   preference, `dag:inspector-mode`; the tab, the preference, the `mode` and `reveal` the editor kept

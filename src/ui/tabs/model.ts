@@ -37,6 +37,7 @@ export const PAGE_KEYS = [
   "trash",
   "chat",
   "graph",
+  "search",
 ] as const;
 
 /**
@@ -91,7 +92,7 @@ export function addressOf(place: string, address: URLSearchParams | string): URL
 }
 
 /** What a tab shows: a file of one of the five kinds, one of the listing pages, or Home. */
-export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "home";
+export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "search" | "home";
 
 /**
  * The page a place draws, by the rule `App` reads the address with: a listing page before a file,
@@ -106,6 +107,7 @@ export function kindOf(place: string): TabKind {
   if (q.get("quizzes") === "1") return "quizzes";
   if (q.get("trash") === "1") return "trash";
   if (q.get("chat")) return "assistant";
+  if (q.has("search")) return "search";
   for (const kind of ["quiz", "table", "file", "note", "board"] as const) if (q.get(kind)) return kind;
   return "home";
 }
@@ -134,6 +136,10 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
       return "Trash";
     case "assistant":
       return "Assistant";
+    case "search": {
+      const query = new URLSearchParams(place).get("search") ?? "";
+      return query ? `Search: ${query}` : "Search";
+    }
     case "home":
       return "Home";
     default:
@@ -171,6 +177,8 @@ export function identity(place: string): string | null {
     case "trash":
     case "assistant":
       return kind;
+    case "search":
+      return "search";
     case "home":
       return null;
     default:

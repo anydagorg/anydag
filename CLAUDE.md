@@ -57,6 +57,7 @@ the app's home).
   of the api server or the local server (`check:openapi` fails until you do; *The OpenAPI document* in
   `api.md`, *The local OpenAPI document* in `server.md`).
 - `node scripts/snapshot.mjs <board>` — render a board and print its diagnostics.
+- `npm run site:pictures` — redraw the landing page's pictures from the showcase vaults, in the Playwright image (`site/README.md`).
 - `node scripts/bench.mjs [--quick]` — measure memory, CPU and timings on synthetic vaults (`docs/architecture/limits.md`).
 - `node scripts/release-report.mjs <version>` — write and print a stable release's development health report (`docs/metrics/README.md`).
 - `node scripts/visual-review.mjs <pr>` / `--all` — the local, agent-driven visual review of a pull request's chrome, or
