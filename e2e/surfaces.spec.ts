@@ -248,6 +248,17 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* The library's tray, risen from the dock over the board (#673), with the caret in its search. */
+    name: "library-tray",
+    open: async (page, theme) => {
+      await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
+      await boardReady(page);
+      await withSidebar(page);
+      await page.locator("[data-dag-library-toggle]").click();
+      await expect(page.locator("[data-dag-library-search]")).toBeFocused();
+    },
+  },
+  {
     name: "home",
     open: async (page, theme) => {
       await go(page, theme, "");

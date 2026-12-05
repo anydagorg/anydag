@@ -6,8 +6,9 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
  * Both float at the foot of the canvas inside `.dag-body`: the dock is centred on the drawing
  * (`--canvas-mid`) and the cluster is pinned to its right edge (`--canvas-right`). Neither rule
  * looks at the other bar, so their boxes are free to intersect — and they do as soon as the canvas
- * is narrower than the two of them together, which is a 800×700 window with the library open, and a
- * 295px drawing with the board list docked too (#395). The cluster comes later in the DOM on the
+ * is narrower than the two of them together, which is a 800×700 window with a 272px panel beside the
+ * drawing, and a 295px drawing with the board list docked too (#395, found with the library, which
+ * was that panel until it became a tray, #673). The cluster comes later in the DOM on the
  * same layer, so where they intersect it takes every press meant for the dock's last controls: the
  * QA pass found `elementFromPoint` answering with the cluster at the centre of all nine of them.
  *
@@ -17,6 +18,9 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
  * DOM so it can be tested as arithmetic the way `tooltipPlace` is. Which bar moves is not arbitrary:
  * zoom is navigation, one small cluster in the corner, while the dock is the board's tools at its
  * middle, and lifting the smaller thing costs the fewer pixels of the drawing.
+ *
+ * The library's tray rises above both (#673), so how far up the higher bar reaches is published too,
+ * as `--bars-top`: a lifted cluster pushes the tray up with it.
  */
 
 /** The clear space the two bars keep between them, in px — the gap a floating bar keeps from a neighbour it is not part of. */
@@ -27,6 +31,9 @@ const LIFTED = "data-dag-zoombar-lifted";
 
 /** The custom property that carries how far up it goes, in px (`--zoom-lift` in `chrome.css`). */
 const LIFT = "--zoom-lift";
+
+/** How far above the body's foot the higher of the two bars reaches, in px (`--bars-top`). */
+const TOP = "--bars-top";
 
 /** The two numbers each bar contributes: where it is horizontally, and how tall it is. */
 export interface BarBox {
@@ -92,13 +99,15 @@ export function useBottomBars(body: RefObject<HTMLElement | null>): void {
     const el = body.current;
     const { dock, zoom } = seen.current;
     if (!el) return;
-    if (!dock || !zoom) {
-      zoom?.removeAttribute(LIFTED);
-      return;
-    }
-    const at = placeBottomBars(dock.getBoundingClientRect(), zoom.getBoundingClientRect());
-    zoom.toggleAttribute(LIFTED, at.lifted);
-    el.style.setProperty(LIFT, `${at.lift}px`);
+    if (dock && zoom) {
+      const at = placeBottomBars(dock.getBoundingClientRect(), zoom.getBoundingClientRect());
+      zoom.toggleAttribute(LIFTED, at.lifted);
+      el.style.setProperty(LIFT, `${at.lift}px`);
+    } else zoom?.removeAttribute(LIFTED);
+    /* Read back after the lift, which moves the cluster. */
+    const tops = [dock, zoom].flatMap((bar) => (bar ? [bar.getBoundingClientRect().top] : []));
+    if (tops.length) el.style.setProperty(TOP, `${Math.round(el.getBoundingClientRect().bottom - Math.min(...tops))}px`);
+    else el.style.removeProperty(TOP);
   }, [body]);
 
   const observe = useCallback(
