@@ -94,7 +94,7 @@ text in a picture is the app's own size (L4.0). Every picture is at a device sca
 | `erd` | the `erd` *Data model* of *Documents and sign-in* (engineering) | the item at 1:1 | 358 wide |
 | `quiz` | *Memory basics*, question 2, answered, with its explanation | 720 × 520 | 358 × 640 |
 | `tasks` | the engineering vault's tasks as a board, all seven columns | 1200 × 640 | 358 × 600 |
-| `week` | the week of 9 to 15 November 2026 | 900 × 640 | 358 × 560 |
+| `week` | the week of 9 to 15 November 2026; on a phone, Days at three (11 to 13 November), since seven columns at 358 px run their headings together | 900 × 640 | 358 × 560 |
 | `sequence` | the `sequence` *Sign-in* of *Documents and sign-in* | the item at 1:1 | 358 wide |
 
 Files are named `<picture>-<theme>-<crop>.webp` (`note-paper-dark-phone.webp`). The two diagrams
