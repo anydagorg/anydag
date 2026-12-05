@@ -87,7 +87,7 @@ test("a note's menu makes it a project; its bar writes the state and counts the 
 
   const row = page.locator(`[data-dag-sidebar-file="${project}"]`);
   await row.click({ button: "right" });
-  await page.locator('[data-dag-sidebar-menu-item="make-project"]').click();
+  await page.locator('[data-dag-sidebar-menu-item="turn-project"]').click();
   await expect.poll(() => read("launch")).toMatch(/\nkind: project\nstate: active\n(id: [0-9a-z]{10}\n)?---\n/);
 
   /* Three name it; the cancelled one is not counted toward how far along it is. */
@@ -103,8 +103,11 @@ test("a note's menu makes it a project; its bar writes the state and counts the 
   /* Not a byte of a task changed, and none moved. */
   expect(read("far/away/ask")).toContain(`\nproject: ${called}\n`);
 
-  /* The top bar does not offer to make a project a task. */
-  await expect(page.locator("[data-dag-note-make-task]")).toHaveCount(0);
+  /* The top bar's `⋯` turns a project into any other kind (#721). */
+  await page.locator("[data-dag-page-more]").click();
+  await expect(page.locator('[data-dag-page-more-item="turn-task"]')).toBeVisible();
+  await expect(page.locator('[data-dag-page-more-item="turn-project"]')).toHaveCount(0);
+  await page.keyboard.press("Escape");
 });
 
 test("a task's page writes its project line, and says what is wrong with it in words; so does the project", async ({ page }) => {
@@ -184,7 +187,7 @@ test("Open tasks shows the tasks that name the project, wherever they are, and o
   await expect(page.locator(`[data-dag-task-row="${beside}"] [data-dag-project-chip]`)).toHaveCount(0);
 });
 
-test("Not a project takes the kind line out, and nothing else", async ({ page }) => {
+test("Turn into a note takes a project's kind line out, and nothing else", async ({ page }) => {
   const project = write("launch", called, ["kind: project", "state: done"], "Why.\n");
   await page.goto(`/?note=${project}`);
   await ready(page);
@@ -192,7 +195,7 @@ test("Not a project takes the kind line out, and nothing else", async ({ page })
   await expect(page.locator("[data-dag-projectbar]")).toHaveAttribute("data-dag-projectbar", "done");
 
   await page.locator(`[data-dag-sidebar-file="${project}"]`).click({ button: "right" });
-  await page.locator('[data-dag-sidebar-menu-item="unmake-project"]').click();
+  await page.locator('[data-dag-sidebar-menu-item="turn-note"]').click();
   await expect.poll(() => read("launch")).toBe(`---\ntitle: ${JSON.stringify(called)}\nstate: done\n---\nWhy.\n`);
   await expect(page.locator("[data-dag-projectbar]")).toHaveCount(0);
 });

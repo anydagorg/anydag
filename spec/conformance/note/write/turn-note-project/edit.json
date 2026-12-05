@@ -1,0 +1,9 @@
+{
+  "about": "A note made a project with no `state:` line is active (#721).",
+  "turn": {
+    "to": "project",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1
+  }
+}
