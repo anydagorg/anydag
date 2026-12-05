@@ -44,7 +44,7 @@ is not also in the document Claude reads. `src/edit/useEditor.ts` turns gestures
 | a diagram's two side handles | `aspect=` — the shape ELK folds to — and `w=` removed |
 | the item view's Advanced → Wrapping, on a laid-out diagram | `aspect=` set to a ratio, to `0` (never wrap), or taken off (the theme's shape) — the one way to take it back off |
 | the item view's Frame colour, on a diagram | `hue=` on the fence line — the tint of the frame's hairline and its title band |
-| the top bar's `⋯` → Board settings, which opens Settings → This board → Layout | `flow:` in the frontmatter, through a `MetaOp` — only what differs from the default is written |
+| the board's Details with nothing selected, or the top bar's `⋯` → Layout, which opens it | `flow:` in the frontmatter, through a `MetaOp` — only what differs from the default is written |
 | the problems dock's repair, under a row for the settings block, an unknown fence, a bad `layout=` or `aspect=` | the readable settings kept and the rest dropped · the fence's label changed · that one attribute taken off — each one write, so one ctrl+Z |
 | a second click on a card, once its diagram is selected | nothing: a pick is not an edit |
 | a click on an edge's line inside a diagram | nothing, likewise |
@@ -274,6 +274,18 @@ an edge says had to be typed into a fence. A **pick** is that missing thing: `pi
   React tree and editor while its DOM is beside the page rather than inside `.dag-body`. Opening the
   Assistant closes it (`editor.close`, which flushes the draft as unmounting always has); its width is
   the side panel's, and it has no grip of its own.
+- **The board's own properties are under the item's** (#670, *Details* in `DESIGN.md`).
+  `BoardDetailsPanel` in `App.tsx` draws one `DetailsColumn`: the item panel when an item is being
+  edited, then `BoardDetails` (`src/ui/BoardDetails.tsx`) — the layout and what links here — under
+  the board's title. Two ways in, kept apart by `useBoardDetails`: a double-click, Enter or `space A`
+  opens the **item** as before (`editor.ctl.open`), and the panel shuts when the selection leaves it;
+  the window row's *Details* opens the **file** (`fileOpen`), which stays open while the selection
+  changes and opens on whatever single item is selected — an effect keyed on the selection alone, so
+  Escape on an item leaves the file's section rather than reopening it. Details is never refused on a
+  drawn board: with nothing selected it is the file's. Locked, the item cannot be opened and the
+  file's values are words. The item panel's text and number fields are property lines (`LineInput`
+  in `Props.tsx`); its swatches, icons and selects keep their controls, on a row at least the
+  property line's 32px.
 - **The panel is controls, with no Source tab** (#145, decided on #132: removed, not hidden behind
   a setting). It was Properties and Source for a diagram, with the half showing kept as a
   preference, `dag:inspector-mode`; the tab, the preference, the `mode` and `reveal` the editor kept
@@ -634,12 +646,15 @@ Four things a person could only change by typing, each now a control (`feat(canv
   pseudo-element to freeze. **A bare frame has no band to tint** and keeps the hairline (and the
   group radius it otherwise drops). The two swatch rows in a lone-node diagram's panel are told apart
   by hook and label: `data-dag-prop-hue` is the node's, `data-dag-frame-hue` the frame's.
-- **The board's frontmatter** — `flow: {width, gap}` — is *Settings → This board → Layout*,
-  which the top bar's `⋯` opens (`src/settings/panes/BoardLayout.tsx`), written through
-  `Editor.setMeta`, one `MetaOp` and one undo entry, as the page foot writes `pages:`. Only what
+- **The board's frontmatter** — `flow: {width, gap}` — is the board's section of Details (it was
+  *Settings → This board → Layout* until #670), which the top bar's `⋯` → *Layout* also opens
+  (`src/ui/BoardDetails.tsx`), written through `Editor.setMeta`, one `MetaOp` with the file's `base`
+  and one undo entry, as the page foot writes `pages:`; a stale base is the editor's 409 and rebase,
+  like any op. Only what
   differs from `FLOW_DEFAULT` is written and `flow:` leaves the file when both are the default, so a
-  board nobody changed stays as short as it was; a number outside `FLOW_RANGE` is not written, stays
-  in the box and its row says the range. **There is no theme row**: a theme is the reader's, never
+  board nobody changed stays as short as it was, and *Use the default layout* is drawn only when the
+  board is not at the defaults; a number outside `FLOW_RANGE` is not written, stays in the field,
+  and its line says the range (`refused`, `aria-describedby` on the field). **There is no theme row**: a theme is the reader's, never
   the board's (#162), so a `theme:` in the frontmatter is left in the file and read by nothing
   (`design-and-layout.md`).
 - **A file that would not parse far enough to have a control** gets a repair in words, under its

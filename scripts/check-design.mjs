@@ -365,6 +365,22 @@ const calendarProblems = [];
         calendarProblems.push(`${path.relative(root, p)} still draws the small month; the range's words open the month`);
     },
   );
+  /* *Hours* (#743): offered beside *List*, never less than 09:00 to 18:00, drawn, and never scrolled. */
+  if (!/const CAL_LAYOUTS = \["list", "hours"\] as const/.test(model))
+    calendarProblems.push("a week's and a day's layouts are not List and Hours");
+  if (!/LAYOUTS: [^\n]*= \{ week: CAL_LAYOUTS, day: CAL_LAYOUTS \}/.test(model))
+    calendarProblems.push("a week and a day do not each offer List and Hours");
+  const hours = fs.readFileSync(at("src", "calendar", "hours.ts"), "utf8");
+  if (!/HOURS_AT_LEAST = \{ from: 9, to: 18 \} as const/.test(hours))
+    calendarProblems.push("the hours drawn are not never less than 09:00 to 18:00");
+  if (!page.includes("<CalendarHours")) calendarProblems.push("the Calendar does not draw CalendarHours");
+  const sheet = fs.readFileSync(at("src", "styles", "chrome", "14-calendar.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const [, selector, body] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+    if (
+      /\.dag-cal-hrs(?:__body|__column|__gutter)?(?![\w-])/.test(selector) &&
+      /overflow(?:-[xy])?:\s*(?:auto|scroll)/.test(body)
+    )
+      calendarProblems.push(`the Hours grid scrolls (${selector.trim()}); it is fitted to the window`);
 }
 
 /* ---- Find and run is one field, in three groups (#676) ---- */
@@ -509,6 +525,37 @@ if (columnProblems.length) {
   console.error("\nText pages share one column, written once as --chrome-column (DESIGN.md, *Home*).");
   process.exit(1);
 }
+/*
+ * DESIGN.md's *Details*: the one home for a thing's properties (#670). Every part Details draws is made
+ * of the one property line, so a page cannot grow a grid of labels of its own beside it; the line's
+ * height is the row size; and Settings has no tab for one document's properties.
+ */
+const DETAILS_PARTS = [
+  { what: "a board's own properties", file: "src/ui/BoardDetails.tsx" },
+  { what: "a task's", file: "src/ui/TaskPanel.tsx" },
+  { what: "a project's", file: "src/ui/ProjectBar.tsx" },
+  { what: "an event's", file: "src/ui/EventBar.tsx" },
+  { what: "a note's", file: "src/ui/NoteView.tsx" },
+  { what: "what links here", file: "src/refs/Backlinks.tsx" },
+  { what: "a board item's fields", file: "src/edit/Props.tsx" },
+];
+const detailsProblems = [];
+for (const { what, file } of DETAILS_PARTS) {
+  const text = fs.readFileSync(at(file), "utf8");
+  if (!/<PropLine\b/.test(text)) detailsProblems.push(`${what} (${file}) is not drawn as property lines (PropLine)`);
+  if (/dag-taskpanel__(?:grid|label|value)\b/.test(text))
+    detailsProblems.push(`${what} (${file}) draws the old grid of labels instead of property lines`);
+}
+{
+  const css = fs.readFileSync(at("src/styles/chrome/22-details.css"), "utf8");
+  const rule = css.match(/\.dag-propline\s*\{([^}]*)\}/);
+  if (!rule || !/min-height:\s*var\(--chrome-row-prop\)/.test(rule[1]))
+    detailsProblems.push("a property line (.dag-propline) does not read the row size, --chrome-row-prop");
+  const tabs = fs.readFileSync(at("src/settings/tabs.ts"), "utf8");
+  if (/"board-layout"|board: "This board"/.test(tabs))
+    detailsProblems.push("Settings has a tab for one document's properties (src/settings/tabs.ts): they are in its Details");
+}
+
 if (headerProblems.length) {
   console.error(`${headerProblems.length} page(s) not on the one page header, or a view option not called Display:\n`);
   for (const p of headerProblems) console.error(`  ${p}`);
@@ -517,14 +564,20 @@ if (headerProblems.length) {
   );
   process.exit(1);
 }
+if (detailsProblems.length) {
+  console.error(`${detailsProblems.length} Details problem(s):\n`);
+  for (const p of detailsProblems) console.error(`  ${p}`);
+  console.error("\nDetails is the one home for properties, each one property line (DESIGN.md, *Details*).");
+  process.exit(1);
+}
 if (calendarProblems.length) {
   console.error(`${calendarProblems.length} calendar frame problem(s):\n`);
   for (const p of calendarProblems) console.error(`  ${p}`);
   console.error(
-    "\nThe Calendar is Day, Week and Month, its range in the header, and the plan at the side (DESIGN.md, *The Calendar's frame*).",
+    "\nThe Calendar is Day, Week and Month, its range in the header, and the plan at the side; Hours is fitted to the window (DESIGN.md, *The Calendar's frame* and *Hours*).",
   );
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side; the keys every page shares, F6's regions and Escape's order are DESIGN.md's`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, and its Hours are fitted to the window and never scroll; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's`,
 );

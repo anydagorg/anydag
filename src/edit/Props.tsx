@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState, type InputHTMLAttributes } from "react";
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -96,6 +96,7 @@ import {
 import { ARROWS, tokenize } from "@/dsl/tokenizer";
 
 import { ASPECT_START, aspectAttr, aspectChoice } from "@/board/settings";
+import { PropLine } from "@/ui/PropLine";
 
 import { convertPseudo, detachable, freshNodeId, hasPseudo, LEGACY_PSEUDO, loneNode, wrapPlan, type Pseudo } from "./build";
 import { layered } from "./drag";
@@ -429,18 +430,44 @@ function Field({
   onSet(next: string): void;
 }) {
   return (
-    <label className="dag-field">
-      <span>{label}</span>
+    <LineInput
+      label={label}
+      hook={hook}
+      value={value}
+      wide
+      mono={mono}
+      placeholder={placeholder ?? "Empty"}
+      onBlur={(e) => e.target.value !== value && onSet(e.target.value)}
+    />
+  );
+}
+
+/**
+ * A field in a property line (#670): the item's name on the left, and a field on the right that reads
+ * as text until it is pressed. Uncontrolled, keyed on the value, and left on Enter, which writes it.
+ */
+function LineInput({
+  label,
+  hook,
+  value,
+  wide,
+  mono,
+  ...rest
+}: { label: string; hook: string; value: string; wide?: boolean; mono?: boolean } & InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  const cls = ["dag-propline__field", wide ? "dag-propline__field--wide" : "", mono ? "dag-input--mono" : ""].filter(Boolean);
+  return (
+    <PropLine name={label} hook={hook.replace(/^data-dag-/, "")} htmlFor={id}>
       <input
-        className={mono ? "dag-input dag-input--mono" : "dag-input"}
+        id={id}
+        className={cls.join(" ")}
         {...{ [hook]: "" }}
         defaultValue={value}
         key={`${hook}:${value}`}
-        placeholder={placeholder}
-        onBlur={(e) => e.target.value !== value && onSet(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        {...rest}
       />
-    </label>
+    </PropLine>
   );
 }
 
@@ -466,29 +493,24 @@ function NumberField({
   onSet(next: number | null): void;
 }) {
   return (
-    <label className="dag-field dag-field--row">
-      <span>{label}</span>
-      <input
-        className="dag-input"
-        {...{ [hook]: "" }}
-        inputMode="decimal"
-        placeholder="auto"
-        defaultValue={value}
-        key={`${hook}:${value}`}
-        onBlur={(e) => {
-          const text = e.target.value.trim();
-          if (text === value) return;
-          if (text === "") {
-            onSet(null);
-            return;
-          }
-          const n = Number(text);
-          if (Number.isFinite(n) && (min === undefined || n >= min)) onSet(n);
-          else e.target.value = value;
-        }}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      />
-    </label>
+    <LineInput
+      label={label}
+      hook={hook}
+      value={value}
+      inputMode="decimal"
+      placeholder="auto"
+      onBlur={(e) => {
+        const text = e.target.value.trim();
+        if (text === value) return;
+        if (text === "") {
+          onSet(null);
+          return;
+        }
+        const n = Number(text);
+        if (Number.isFinite(n) && (min === undefined || n >= min)) onSet(n);
+        else e.target.value = value;
+      }}
+    />
   );
 }
 

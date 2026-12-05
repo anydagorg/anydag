@@ -688,9 +688,11 @@ interface ThemeUi {
    * menu, which are the same row. Both carry `text.md`. The chrome multiplies them by the person's
    * Text size (`--chrome-row-*`); under 720px a row is `control.touch` instead. `bar` is the window
    * row's and the page header's height (#667, decisions 3.2 and 5.0): the two rows above every page.
-   * It is not scaled, because the macOS window's traffic lights are centred on it.
+   * It is not scaled, because the macOS window's traffic lights are centred on it. `prop` is a
+   * property line in Details (#670, decision 5.0): a name on the left and its value on the right,
+   * scaled with the Text size as the list rows are.
    */
-  row: { list: number; sidebar: number; bar: number };
+  row: { list: number; sidebar: number; bar: number; prop: number };
   /** The focus ring: its width and its gap from the control, px. */
   focus: { width: number; offset: number };
   /** Spacing steps, px, on `metric.grid`'s rhythm. */

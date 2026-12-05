@@ -8,7 +8,6 @@ import {
   Info,
   KeyRound,
   Keyboard,
-  LayoutDashboard,
   PackageOpen,
   Plug,
   RefreshCw,
@@ -22,7 +21,6 @@ import {
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import { assertNever, type BoardTree } from "@/board/useBoard";
-import type { Board } from "@/board/types";
 import { useFeatures } from "@/features";
 import { ShortcutList } from "@/edit/Shortcuts";
 import { Dialog } from "@/ui/Dialog";
@@ -32,7 +30,6 @@ import { useVaults } from "@/vault/useVaults";
 import { AboutPane } from "./panes/About";
 import { AgentAccessPane } from "./panes/AgentAccess";
 import { AiPane } from "./panes/Ai";
-import { BoardLayoutPane } from "./panes/BoardLayout";
 import { AppearancePane } from "./panes/Appearance";
 import { CalendarPane } from "./panes/Calendar";
 import { ICON } from "./panes/common";
@@ -79,7 +76,6 @@ const TAB_ICON: Record<SettingsTab, LucideIcon> = {
   export: PackageOpen,
   sync: RefreshCw,
   "agent-access": Plug,
-  "board-layout": LayoutDashboard,
   privacy: ShieldCheck,
   shortcuts: Keyboard,
   about: Info,
@@ -88,9 +84,9 @@ const TAB_ICON: Record<SettingsTab, LucideIcon> = {
 /**
  * What the *app* does, as opposed to what a board says — a modal whose tabs are grouped by **where
  * each setting is kept**: the person's (*You*), this machine's (*This computer*), the vault's
- * (*This vault*), and the open board's own file (*This board*). The reference pages sit at the foot
- * as quieter links, outside the groups. The board group is drawn only while a board is open and
- * editable, so a remembered `board-layout` tab falls back to the first on any other page.
+ * (*This vault*). The reference pages sit at the foot as quieter links, outside the groups. A
+ * document's own properties are not settings (#670, decision 2.3): a board's layout is in the
+ * board's Details.
  *
  * It replaced a single card that had grown a section per milestone until the theme, the export
  * scale, the model a prompt card asks and the quiz threshold were one scroll apart. The split is
@@ -124,9 +120,6 @@ export function Settings({
   themeName,
   onTheme,
   boardName,
-  board = null,
-  onMeta,
-  editable = false,
   tab: asked,
   onClose,
 }: {
@@ -135,20 +128,13 @@ export function Settings({
   onTheme(name: string): void;
   /** Whose unused images the Files and images tab offers to remove — never the whole vault's. */
   boardName: string | null;
-  /** The board Settings is over. Its Layout tab is drawn only when this is set and editable. */
-  board?: Pick<Board, "name" | "flow"> | null;
-  /** `Editor.setMeta`: the Layout tab's one write path — one `MetaOp`, one undo entry. */
-  onMeta?(meta: Record<string, unknown>): Promise<boolean>;
-  /** False on a locked vault, where the board may be read but not written. */
-  editable?: boolean;
   /** The listing the sidebar draws; the Files and images tab no longer reads it. */
   list?: BoardTree;
   /** The tab a request named; otherwise the last one opened. */
   tab?: SettingsTab;
   onClose(): void;
 }) {
-  const boardOpen = board !== null && editable;
-  const [tab, setTabState] = useState<SettingsTab>(() => asked ?? lastTab(boardOpen));
+  const [tab, setTabState] = useState<SettingsTab>(() => asked ?? lastTab());
   /* What the server says this build may show (`src/features.ts`): Sync is its tab. Privacy is drawn
      in every build (#326) — off, its toggle records the choice in this browser and one line says
      logs are not sent from this version yet. A person reads no sign a server exists on a build
@@ -158,7 +144,7 @@ export function Settings({
   /* With every AI feature off (#296) there is nothing for a provider to answer, so its tab goes. */
   const settings = useSettings();
   const ai = anyAiOn(settings);
-  const sections = useMemo(() => drawnSections(SECTIONS, { cloud, board: boardOpen, ai }), [cloud, boardOpen, ai]);
+  const sections = useMemo(() => drawnSections(SECTIONS, { cloud, ai }), [cloud, ai]);
   const groups = useMemo(() => sections.filter((s): s is TabGroup<SettingsGroup> => s.group !== "foot"), [sections]);
   const foot = useMemo(() => sections.find((s) => s.group === "foot")?.tabs ?? [], [sections]);
   const walked = useMemo(() => sections.flatMap((s) => s.tabs), [sections]);
@@ -170,8 +156,7 @@ export function Settings({
     current.current = t;
     setTabState(t);
   }, []);
-  /* A stored tab this page cannot draw — one of the gated ones with the server's switch off, or the
-     board's with no editable board open — moves to the first tab it does draw, once the answer is
+  /* A stored tab this page cannot draw — one of the gated ones with the server's switch off — moves to the first tab it does draw, once the answer is
      known rather than while it is on its way, so a Sync tab asked for at boot is not lost. */
   const known = features !== null;
   useEffect(() => {
@@ -232,8 +217,6 @@ export function Settings({
         return "Only on this machine.";
       case "vault":
         return `Saved with ${vault.name}. Another vault has its own.`;
-      case "board":
-        return "Saved in this board's file. Another board has its own.";
       default:
         return assertNever(group);
     }
@@ -306,8 +289,6 @@ export function Settings({
         return <SyncPane />;
       case "agent-access":
         return <AgentAccessPane />;
-      case "board-layout":
-        return board && editable && onMeta ? <BoardLayoutPane board={board} onMeta={onMeta} /> : null;
       case "privacy":
         return <PrivacyPane />;
       case "shortcuts":

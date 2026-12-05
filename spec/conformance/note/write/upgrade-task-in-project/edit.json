@@ -1,0 +1,7 @@
+{
+  "about": "A task in an old project\u2019s folder gains its `project:` line too; a done task stays done (#722).",
+  "upgrade": {
+    "number": 12,
+    "project": "Pricing: relaunch"
+  }
+}
