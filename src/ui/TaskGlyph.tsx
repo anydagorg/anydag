@@ -187,8 +187,12 @@ export function dueText(due: string, now: string = today()): string {
  * The due date: bold in the danger text when it has passed and the task is not done, bold ink when
  * it is today and not done, and plain otherwise — a done task's date says when and nothing more.
  * Nothing when there is none.
+ *
+ * `said` makes a date that has passed **say so in words** (*Overdue, Tue 1 Dec*), so it is not told
+ * by its hue alone (#664): a list row, where the date stands by itself at the row's end. A line that
+ * already says *due* before the date (`TaskLine`) leaves it off.
  */
-export function DueLabel({ task }: { task: Task }) {
+export function DueLabel({ task, said = false }: { task: Task; said?: boolean }) {
   if (!task.due) return null;
   const now = today();
   const late = overdue(task, now);
@@ -201,19 +205,15 @@ export function DueLabel({ task }: { task: Task }) {
       data-today={soon ? "" : undefined}
       title={late ? `Overdue: due ${task.due}` : `Due ${task.due}`}
     >
-      {late ? overdueText(task.due, now) : dueText(task.due, now)}
+      {late && said ? overdueText(task.due, now) : dueText(task.due, now)}
     </span>
   );
 }
 
-/**
- * A deadline that has passed, in words, with its date (#720, T3.0): *Overdue, Tue 1 Dec* — the
- * weekday and the day, and the year when it is not this one. Said in words because a date in red
- * alone is a colour somebody has to know the meaning of.
- */
-function overdueText(due: string, now: string = today()): string {
-  const at = new Date(Date.UTC(Number(due.slice(0, 4)), Number(due.slice(5, 7)) - 1, Number(due.slice(8, 10))));
-  return `Overdue, ${format(due.slice(0, 4) === now.slice(0, 4) ? "week" : "year").format(at)}`;
+/** A date that has passed, in words: *Overdue, Tue 1 Dec*, *Overdue, yesterday*. */
+export function overdueText(due: string, now: string = today()): string {
+  const when = dueText(due, now);
+  return `Overdue, ${when === "Yesterday" ? "yesterday" : when}`;
 }
 
 /**

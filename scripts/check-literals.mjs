@@ -295,7 +295,8 @@ const CHROME_ROWS = [
   ".dag-calendar__show-menu .dag-calendar__kind",
   ".dag-modelpicker__option",
   ".dag-board",
-  /* List rows: a task, a result, a file on Home, a line in the Trash. */
+  /* List rows: a task, a result, a file on Home, a line in the Trash, and the one they are (#664). */
+  ".dag-listrow",
   ".dag-tasks__row",
   ".dag-tasks-new__row",
   ".dag-welcome__row",

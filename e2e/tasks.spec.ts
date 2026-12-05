@@ -106,6 +106,9 @@ test("a note of kind task is on the Tasks page, in its group, and one click on i
   await expect(row).toContainText("Send the invoice");
   /* Past its date and not done, so its date says so; today's is marked too. */
   await expect(row.locator("[data-dag-task-due]")).toHaveAttribute("data-overdue", "");
+  /* And says it in words, not only in its hue (#664): the row needs the person. */
+  await expect(row.locator("[data-dag-task-due]")).toHaveText(/^Overdue, /);
+  await expect(row).toHaveAttribute("data-needs", "");
   await expect(page.locator(`[data-dag-task-row="${soon}"] [data-dag-task-due]`)).toHaveAttribute("data-today", "");
   /* The count line says how many the filter leaves of the open ones, and how many of those are late
      (the vault holds the other tests' tasks too, so the total is whatever it is). */
@@ -127,7 +130,7 @@ test("a note of kind task is on the Tasks page, in its group, and one click on i
         `^---\\ntitle: "Send the invoice"\\nkind: task\\nnumber: \\d+\\nstate: done\\ndue: ${day(-2)}\\n---\\nWhat it is about\\.\\n$`,
       ),
     );
-  /* The row stays where it was, struck through, until the toast goes — so Undo is where it happened. */
+  /* The row stays where it was, done, until the toast goes — so Undo is where it happened. */
   await expect(row).toHaveAttribute("data-done", "");
   const toast = page.locator(`[data-dag-task-toast="${late}"]`);
   await expect(toast).toContainText("Send the invoice");
@@ -621,6 +624,58 @@ test("the list's Order, Display and Filter, the keys, and the bar that changes e
   await expect.poll(() => fs.existsSync(noteFile("a"))).toBe(false);
   await page.locator("[data-dag-tasks-notice-undo]").click();
   await expect.poll(() => fs.existsSync(noteFile("a"))).toBe(true);
+});
+
+test("a row's states are each told by their own means, not by hue: a tick, an outline, a ring, words, a quiet name", async ({
+  page,
+}) => {
+  const a = write("states-a", "Plan the offsite", ["kind: task", "state: todo", `due: ${day(4)}`]);
+  const b = write("states-b", "Pay the venue", ["kind: task", "state: todo", `due: ${day(-3)}`]);
+  const c = write("states-c", "Book the train", ["kind: task", "state: todo"]);
+  const d = write("states-d", "Hire a band", ["kind: task", "state: cancelled"]);
+  await tasksPage(page, a);
+  const row = (name: string) => page.locator(`[data-dag-task-row="${name}"]`);
+  const look = (name: string) =>
+    row(name).evaluate((el) => {
+      const s = getComputedStyle(el);
+      const title = getComputedStyle(el.querySelector("[data-dag-task-open]")!);
+      return { shadow: s.boxShadow, fill: s.backgroundColor, weight: title.fontWeight, line: title.textDecorationLine };
+    });
+  const rest = await look(a);
+
+  /* Needs you: the words, and the heavy weight; nothing else in the list is heavy. */
+  await expect(row(b).locator("[data-dag-task-due]")).toHaveText(/^Overdue, /);
+  expect(Number((await look(b)).weight)).toBeGreaterThan(Number(rest.weight));
+
+  /* Selected as one of several: a tick, a fill and an outline, with nothing else changed. */
+  await page.locator(`[data-dag-task-open="${a}"]`).click({ modifiers: ["Control"] });
+  await expect(row(a).locator("[data-dag-listrow-tick]")).toBeVisible();
+  const picked = await look(a);
+  expect(picked.shadow).not.toBe("none");
+  expect(picked.fill).not.toBe(rest.fill);
+
+  /* Focus from the keyboard: the one ring, on the row, inside it — and the selection still shows. */
+  /* Ordered by due date, the overdue one is the row above. */
+  await page.locator(`[data-dag-task-open="${a}"]`).focus();
+  await page.keyboard.press("k");
+  await expect(page.locator(`[data-dag-task-open="${b}"]`)).toBeFocused();
+  const ringed = await look(b);
+  expect(ringed.shadow).toContain("inset");
+  expect(ringed.shadow).not.toBe(picked.shadow);
+  await expect(row(a).locator("[data-dag-listrow-tick]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(row(a)).not.toHaveAttribute("data-selected", "");
+
+  /* Done: the name quiet, with no line through it. */
+  await row(c).locator("[data-dag-task-status]").click();
+  await expect(row(c)).toHaveAttribute("data-done", "");
+  expect((await look(c)).line).toBe("none");
+
+  /* Cancelled (#716) is finished as done is: quiet, no line through it, and its own mark (a cross). */
+  await page.locator('[data-dag-tasks-tab="all"]').click();
+  await expect(row(d)).toHaveAttribute("data-done", "");
+  await expect(row(d).locator("[data-dag-task-status]")).toHaveAttribute("data-dag-task-status", "cancelled");
+  expect((await look(d)).line).toBe("none");
 });
 
 test("the read-only view draws a task's state, date and who, and nothing to change them with", async ({ page }) => {
