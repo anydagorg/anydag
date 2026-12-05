@@ -25,9 +25,9 @@ and a link cell holds a URL or a `dag:` reference.
 | Where | What it does with one |
 |---|---|
 | the sidebar | **New** → *Table* makes `untitled` with one tab, two text columns and three rows, and names it in the top bar; a table's row wears a grid; a folder's `+` makes one in the folder |
-| its page, `?table=` | the grid of one tab; the tab's bar — Sort, Filter, how many rows show of how many, how many problems the file has, undo and redo; the tabs along the bottom; Import CSV and Export in the top bar. **No Source**: the file's problems are said where they apply (below) |
+| its page, `?table=` | the grid of one tab; the tab's bar — Sort, Filter, how many rows show of how many, how many problems the file has, undo and redo; the tabs in the page foot when there are two; Import CSV and Export in the top bar. **No Source**: the file's problems are said where they apply (below) |
 | a board, or a note, embedding one | a card: its mark, title, tab and row count, then the tab's first rows as the tab shows them — ten on a board, twenty in a note; `#<tab>` picks the tab; Open, or a double-click, opens the table on it |
-| `?view=1` | the grid read-only, the tabs in the strip |
+| `?view=1` | the grid read-only, the tabs in the foot when there are two |
 | a snapshot | every tab, one after another, each under its name |
 | the search | a row is a result, `part` `<tab>/<row>`; it opens the table on that tab with the row marked |
 
@@ -89,8 +89,8 @@ Ten things are load-bearing:
   tab) in a list above the grid; a **column's** (a shared id, a word that is not a type) on a mark in
   its header; a **row's** (a shared id, too many cells) and its **cells'** (`WT_CELL`, also the cell's
   `title`) on a mark in its gutter. The bar's status says how many in the whole file and its button goes
-  to the first, switching tab, and a tab with problems carries their count on its tab in the strip
-  (`PageBar`'s `flags`, from `countByTab`; the file's own belong to no tab), so one on a tab nobody is
+  to the first, switching tab, and a tab with problems carries their count beside its word in the foot
+  (`PageFoot`'s `flags`, from `countByTab`; the file's own belong to no tab), so one on a tab nobody is
   looking at shows. `WT_NO_ID` and `WT_EMPTY` are not shown: an id is the file's business
   and the empty state has its own button. A row has no `WT_UNKNOWN_ATTR` — its braces are attributes
   only when they hold nothing but an id and a height. Each fix is one `repair` in `problems.ts` over

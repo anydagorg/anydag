@@ -32,7 +32,7 @@ import { hueVars } from "@/render/hue";
 import { parseTable, type Column, type ColumnType, type Tab } from "@/table/parse";
 import { optionsOf, readCell, readLink, viewRows } from "@/table/values";
 import { useTheme } from "@/theme/useTheme";
-import { PageBar } from "@/ui/PageBar";
+import { PageFoot } from "@/ui/PageFoot";
 import { locale } from "@/locale";
 
 /** Each type's mark, on a column's header and in the type menu. */
@@ -293,7 +293,7 @@ export function TableFrame({ name, text, bar }: { name: string; text: string | n
         ) : null}
       </main>
       {!snapshot && tabs.length > 1 && current ? (
-        <PageBar
+        <PageFoot
           pages={tabs.map((t, i) => ({ id: keys[i]!, name: t.name }))}
           page={keys[tabs.indexOf(current)]!}
           onPage={setTab}
