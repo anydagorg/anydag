@@ -272,6 +272,7 @@
 .dag-find__row .dag-listrow__facts { flex: 0 1 auto; min-width: 0; color: var(--dag-color-slate); }
 .dag-find__keys { display: inline-flex; gap: 3px; }
 .dag-find__typed { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
+.dag-find__say { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* A passage: its document, then its words around the match, on the one line. */
 .dag-find__row--hit .dag-listrow__name { flex: 0 1 auto; max-width: 45%; }
 .dag-find__row--hit .dag-listrow__facts { flex: 1 1 0; }

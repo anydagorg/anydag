@@ -1,12 +1,14 @@
 import { useCallback, useDeferredValue, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Search, TerminalSquare, X } from "lucide-react";
+import { ListTodo, Search, TerminalSquare, X } from "lucide-react";
 
 import type { FileKind } from "@/board/useBoard";
 import type { TaskState } from "@/note/task";
 import { byDocument } from "@/search/results";
 import { useSearch } from "@/search/useSearch";
 import type { Found } from "@/search/wire";
+import { refuseLocked, useLocked } from "@/settings/lock";
 
+import { chordCaps, chordName, isAppChord } from "./appKeys";
 import { commandsNow, type RunCommand } from "./commands";
 import { Dialog } from "./Dialog";
 import { useFieldList } from "./fieldList";
@@ -64,6 +66,7 @@ type Row =
   | { type: "place"; place: Place }
   | { type: "command"; command: RunCommand }
   | { type: "hit"; hit: Found }
+  | { type: "task" }
   | { type: "search" };
 
 /** What the names matched, group by group. */
@@ -96,6 +99,9 @@ function firstOf(now: Named, passage: Found | undefined, recent: Entry | undefin
  * - **Files, places and commands are matched in the page's memory** (`findMatch.ts`) against a
  *   deferred copy of what is typed, so a 10,000-file vault never holds a key back; **passages are
  *   the server's** (`useSearch`: debounced, aborted when a newer query replaces it).
+ * - **The field does two jobs, told apart by the key that ends it** (#730, T6.1): Enter opens what
+ *   is listed, and `Ctrl/⌘+Enter` — or the *New task* row — makes a task in Inbox out of what is
+ *   typed and closes the field (`capture.tsx`).
  * - **The rows are real buttons**, walked by the arrows and pressed by Enter, each a `ListRow` whose
  *   name is the button (`dag-listrow__main`), so the one ring is the list row's. A letter typed
  *   while a row has the focus goes back to the field.
@@ -177,6 +183,17 @@ export function FindRun({
   );
 
   const current = board ?? note ?? quiz ?? table ?? file;
+  const words = query.trim();
+  const locked = useLocked();
+
+  /* The words become a task in Inbox (#730) and the field goes: nothing is opened. With nothing
+     typed there is nothing to make; locked, the lock's notice answers and the words stay. */
+  const makeTask = useCallback(() => {
+    if (!words || !sidebar) return;
+    if (locked) return void refuseLocked();
+    onClose();
+    sidebar.capture(words);
+  }, [words, sidebar, locked, onClose]);
 
   const run = useCallback(
     (row: Row) => {
@@ -193,6 +210,8 @@ export function FindRun({
              board — is not under it. */
           onClose();
           return row.command.run();
+        case "task":
+          return makeTask();
         case "hit":
           if (onOpenAt) onOpenAt(row.hit.kind, row.hit.name, row.hit.part ?? undefined);
           else onOpen(row.hit.kind, row.hit.name);
@@ -201,10 +220,10 @@ export function FindRun({
           /* The field goes first, so the page it opens is not under it, and Back returns to it
              with the words in its own box (#677). */
           onClose();
-          return onSearch(query.trim());
+          return onSearch(words);
       }
     },
-    [onOpen, onOpenAt, onClose, onSearch, sidebar, query],
+    [onOpen, onOpenAt, onClose, onSearch, sidebar, words, makeTask],
   );
 
   /**
@@ -229,6 +248,15 @@ export function FindRun({
       /* The key lands in the field: the focus moves before the browser types it. */
       input.current?.focus();
     } else onRow(e);
+  };
+
+  /* `Ctrl/⌘+Enter` anywhere in the field — the input or a row — before either takes it as an
+     Enter (#730): the shared keys' chord (`appKeys.ts`). A key held down makes one task. */
+  const onChord = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.nativeEvent.isComposing || !isAppChord(e, "newTask")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!e.repeat) makeTask();
   };
 
   /* One Escape, the innermost thing first: what is typed, then the field. */
@@ -284,6 +312,23 @@ export function FindRun({
     />
   );
 
+  /* A row that says what it does with the words typed: one run of text inside the button, which is a
+     flex box, so the space before the words is kept and a long run ends in an ellipsis. */
+  const saying = (what: string, typed: ReactNode) => (
+    <span className="dag-find__say">
+      {what} <span className="dag-find__typed">{typed}</span>
+    </span>
+  );
+
+  /* A row's chord, as keycaps at its end. */
+  const keycaps = (said: string, caps: readonly string[]) => (
+    <span className="dag-find__keys" aria-label={`Shortcut: ${said}`}>
+      {caps.map((k) => (
+        <kbd key={k}>{k}</kbd>
+      ))}
+    </span>
+  );
+
   const commandRow = (command: RunCommand) => {
     const Mark = command.icon ?? TerminalSquare;
     return (
@@ -294,15 +339,7 @@ export function FindRun({
         refused={command.refused}
         mark={<Mark {...ICON} aria-hidden="true" />}
         name={go({ type: "command", command }, command.label, { "data-dag-find-command": command.id })}
-        end={
-          command.keys ? (
-            <span className="dag-find__keys" aria-label={`Shortcut: ${command.keys}`}>
-              {command.keys.split(" ").map((k) => (
-                <kbd key={k}>{k}</kbd>
-              ))}
-            </span>
-          ) : null
-        }
+        end={command.keys ? keycaps(command.keys, command.keys.split(" ")) : null}
       />
     );
   };
@@ -326,7 +363,19 @@ export function FindRun({
     />
   );
 
-  const words = query.trim();
+  /* *New task*, from what is typed: in the last group, before Search, and never what Enter in the
+     field takes (`firstOf`). */
+  const taskRow = (
+    <ListRow
+      as="li"
+      className="dag-find__row"
+      refused={locked ? "Read only" : undefined}
+      mark={<ListTodo {...ICON} aria-hidden="true" />}
+      name={go({ type: "task" }, saying("New task:", words), { "data-dag-find-new-task": "" })}
+      end={keycaps(chordName("newTask"), chordCaps("newTask"))}
+    />
+  );
+
   const section = (id: string, label: string, children: ReactNode) => (
     <section className="dag-find__group" aria-labelledby={`dag-find-${id}`} data-dag-find-group={id}>
       <h2 id={`dag-find-${id}`} className="dag-find__label dag-voice-label">
@@ -340,7 +389,14 @@ export function FindRun({
   const searching = typed && passages.length === 0 && !settled;
 
   return (
-    <Dialog scrim={{ "data-dag-find": "" }} onClose={onClose} className="dag-find" aria-label="Find and run" onKeyDown={onEscape}>
+    <Dialog
+      scrim={{ "data-dag-find": "" }}
+      onClose={onClose}
+      className="dag-find"
+      aria-label="Find and run"
+      onKeyDownCapture={onChord}
+      onKeyDown={onEscape}
+    >
       <div className="dag-panel__search">
         <Search {...ICON} aria-hidden="true" />
         <input
@@ -381,21 +437,14 @@ export function FindRun({
         {typed && passages.length > 0 ? section("text", "In the text", passages.map(hitRow)) : null}
         {searching ? <LoadingLine label="Searching the text…" className="dag-panel__loading dag-find__loading" /> : null}
         <ul className="dag-find__rows dag-find__last">
+          {words && sidebar ? taskRow : null}
           <ListRow
             as="li"
             className="dag-find__row"
             mark={<Search {...ICON} aria-hidden="true" />}
-            name={go(
-              { type: "search" },
-              words ? (
-                <>
-                  Search the vault for <span className="dag-find__typed">“{words}”</span>
-                </>
-              ) : (
-                "Search the vault"
-              ),
-              { "data-dag-find-search": "" },
-            )}
+            name={go({ type: "search" }, words ? saying("Search the vault for", `“${words}”`) : "Search the vault", {
+              "data-dag-find-search": "",
+            })}
           />
         </ul>
       </div>
