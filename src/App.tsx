@@ -651,6 +651,7 @@ export function App() {
     [setQuery, visit, query],
   );
   const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: "1" }), [visit]);
+  const openInbox = useCallback(() => visit({ ...pageQuery("board", null), inbox: "1" }), [visit]);
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
   /* An event's reminder, while the app is open (#737): its notification opens the calendar on the
      occurrence's day, and the event there takes the focus. */
@@ -867,8 +868,10 @@ export function App() {
         quiz={quiz}
         table={table}
         file={file}
-        tasksOpen={tasks || inbox}
+        tasksOpen={tasks}
         openTasks={openTasks}
+        inboxOpen={inbox}
+        openInbox={openInbox}
         calendarOpen={calendar}
         openCalendar={openCalendar}
         graphOpen={graph}

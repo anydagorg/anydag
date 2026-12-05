@@ -15,6 +15,7 @@ import type { Board } from "./types";
 import { eventText, type EventChange, type NoteEvent } from "../note/event";
 import type { SeriesChange } from "../note/repeat";
 import { UNTITLED } from "../note/format";
+import type { PlanChange } from "../note/plan";
 import type { JoinChange, Joined, Project, ProjectChange } from "../note/project";
 import type { Task, TaskChange, TaskState } from "../note/task";
 import { landingOf } from "../note/task";
@@ -1146,17 +1147,14 @@ export const setTask = async (name: string, change: TaskChange & JoinChange): Pr
 };
 
 /**
- * Plan a task for a week or a day, or take either off (#720), through `POST /__board/task/plan`: the
- * `week:` and `day:` lines and nothing else, recomputed over the text that beat it as `setTask` is.
- * A day picks its week too; a week moved away from the day takes the day off. Resolves to the task as
- * it is now, or `undefined` when the write was refused.
+ * Set or clear a task's week and day, through `POST /__board/task/plan` (#720): a day picks its week,
+ * a week moved away from the day takes it off, and the log takes a line for a change of week. A
+ * `state` sent with them is written in the same write (#726). Resolves to the task as it is now, or
+ * `undefined` when the write was refused.
  */
-export const setTaskPlan = async (
-  name: string,
-  change: { week?: string | null; day?: string | null },
-): Promise<Task | null | undefined> => {
+export const planTask = async (name: string, change: PlanChange & { state?: TaskState }): Promise<Task | undefined> => {
   const done = await boardCall<{ task?: Task | null }>("task/plan", { name, ...change });
-  return done.ok ? (done.data.task ?? null) : undefined;
+  return done.ok ? (done.data.task ?? undefined) : undefined;
 };
 
 /**

@@ -42,7 +42,8 @@ export function weekRoutes(app: Hono, s: Session): void {
       await taskWrite(s, name, (t, was) => {
         if (!was) throw err(400, `\`${name}\` is not a task: give it a state first`);
         try {
-          return withTask(t, planChangeFor(was, asked, weekStart));
+          /* A state sent with them is written with them: one write, and one answer in the log (#726). */
+          return withTask(t, { ...planChangeFor(was, asked, weekStart), ...(body.state ? { state: body.state } : {}) });
         } catch (e) {
           throw err(400, (e as Error).message);
         }

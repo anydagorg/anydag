@@ -933,24 +933,25 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
    place of its date. They show under the pointer or the keyboard, so the row at rest keeps its
    date; under 720px of page they always show, on a second line, since a finger has no hover. */
 .dag-tasks[data-dag-tasks="inbox"] .dag-tasks__answers { display: none; flex: none; align-items: center; gap: var(--dag-ui-space-1); white-space: nowrap; }
-.dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:hover .dag-tasks__answers,
-.dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:focus-within .dag-tasks__answers { display: flex; }
-.dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:hover .dag-tasks__slot--date,
-.dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:focus-within .dag-tasks__slot--date { display: none; }
+/* A row with answers — not a locked one, which has none and keeps its date. */
+.dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:has(.dag-tasks__answers):hover .dag-tasks__answers,
+.dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:has(.dag-tasks__answers):focus-within .dag-tasks__answers { display: flex; }
+.dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:has(.dag-tasks__answers):hover .dag-tasks__slot--date,
+.dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:has(.dag-tasks__answers):focus-within .dag-tasks__slot--date { display: none; }
 @container dag-tasks (max-width: 719px) {
-  .dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row {
+  .dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:has(.dag-tasks__answers) {
     flex-wrap: wrap;
     row-gap: var(--dag-ui-space-1);
     padding-block: var(--dag-ui-space-1);
   }
-  .dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row .dag-listrow__end {
+  .dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:has(.dag-tasks__answers) .dag-listrow__end {
     flex: 1 0 100%;
     order: 1;
     justify-content: flex-start;
     padding-inline-start: calc(var(--dag-ui-control-sm) + var(--dag-ui-space-2));
   }
   .dag-tasks[data-dag-tasks="inbox"] .dag-tasks__answers { display: flex; }
-  .dag-tasks[data-dag-tasks="inbox"] .dag-tasks__slot--date { display: none; }
+  .dag-tasks[data-dag-tasks="inbox"] .dag-tasks__row:has(.dag-tasks__answers) .dag-tasks__slot--date { display: none; }
   .dag-tasks[data-dag-tasks="inbox"] .dag-tasks__answers .dag-button { min-height: var(--dag-ui-control-touch); }
 }
 .dag-tasks__items { display: inline-flex; align-items: center; gap: 6px; }

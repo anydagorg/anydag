@@ -32,15 +32,7 @@ import {
   type SetStateAction,
 } from "react";
 
-import {
-  createNote,
-  deleteBoard,
-  setTask,
-  setTaskPlan,
-  setTaskRelation,
-  type BoardTree,
-  type TrashEntry,
-} from "@/board/useBoard";
+import { createNote, deleteBoard, planTask, setTask, setTaskRelation, type BoardTree, type TrashEntry } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
 import { folderOf, memberOf, withJoin, type Project } from "@/note/project";
 import {
@@ -419,6 +411,8 @@ interface Settling {
   to: TaskState;
   /** What the toast says it became: *This week* for a task sent there, else the state's name. */
   said?: string;
+  /** The answer wrote the state and the week in one plan write, so its Undo puts both back in one. */
+  planned?: true;
 }
 
 /** What a menu on the page is for: one property of some tasks, the filter, or how the list is drawn. */
@@ -1304,7 +1298,6 @@ function TaskListView({
  * lands here; the page header says *Inbox*, how many there are, and *New task*.
  */
 function InboxView({ header, list, onOpen, locked = false, asking = false, onAsk }: TasksViewProps) {
-  const [notice, setNotice] = useState<Notice | null>(null);
   const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft());
   const [fresh, setFresh] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ row: Row; at: Spot } | null>(null);
@@ -1312,7 +1305,7 @@ function InboxView({ header, list, onOpen, locked = false, asking = false, onAsk
   const planNow = usePlanNow();
   const { choices: projects } = useProjects(list.projects, list.titles);
   const { setPending, settling, setSettling, rows, byName } = useInboxRows(list);
-  const { change, answer, answerState } = useInboxWrite({ setPending, setSettling, setNotice, now: planNow });
+  const { change, leave, answer } = useInboxWrite({ setPending, setSettling, now: planNow });
 
   /* The mark's click: done, or to do again, and the row stays until the toast goes. */
   const check = useCallback(
@@ -1328,9 +1321,18 @@ function InboxView({ header, list, onOpen, locked = false, asking = false, onAsk
     if (!settling) return;
     const row = rows.find((r) => r.name === settling.name);
     const was = settling.was;
+    const planned = settling.planned === true;
     setSettling(null);
-    if (row) await restoreTask(row, was, change, setPending);
-  }, [settling, rows, change, setPending, setSettling]);
+    if (row) await undoInbox(row, was, planned, planNow.weekStart, change, setPending);
+  }, [settling, rows, change, planNow.weekStart, setPending, setSettling]);
+  /* A state from the row's menu: the three that unplan take the week off; the others keep it. */
+  const answerState = useCallback(
+    (row: Row, state: TaskState) => {
+      if (state === "todo" || state === "backlog" || state === "cancelled") void leave(row, state, { week: null });
+      else check(row, state);
+    },
+    [leave, check],
+  );
   const ask = useCallback(() => {
     if (locked) return void refuseLocked();
     onAsk?.(true);
@@ -1348,10 +1350,12 @@ function InboxView({ header, list, onOpen, locked = false, asking = false, onAsk
 
   const live = locked ? undefined : check;
   const answerLive = locked ? undefined : answer;
+  /* A row that was just answered keeps its place for its Undo, but it is no longer to decide. */
+  const toDecide = rows.filter((r) => r.task.state === "inbox").length;
   const count =
-    list.loaded && rows.length ? (
+    list.loaded && toDecide ? (
       <span className="dag-tasks__count dag-tasks__count--inbox" data-dag-tasks-count="" aria-live="polite">
-        {`${rows.length} to decide`}
+        {`${toDecide} to decide`}
       </span>
     ) : null;
   const openStatus = (row: Row, at: Spot) => {
@@ -1389,8 +1393,6 @@ function InboxView({ header, list, onOpen, locked = false, asking = false, onAsk
         settling={settling}
         setSettling={setSettling}
         undo={() => void undo()}
-        notice={notice}
-        setNotice={setNotice}
         onListKey={onListKey}
         ask={ask}
       />
@@ -1445,12 +1447,10 @@ function answerParams(
 function useInboxWrite({
   setPending,
   setSettling,
-  setNotice,
   now,
 }: {
   setPending: Dispatch<SetStateAction<Record<string, Task>>>;
   setSettling: Dispatch<SetStateAction<Settling | null>>;
-  setNotice: Dispatch<SetStateAction<Notice | null>>;
   now: { today: string; weekStart: number };
 }) {
   /* One state write, shown at once and taken from the server when it answers, as the list's is. */
@@ -1465,18 +1465,23 @@ function useInboxWrite({
   );
   const leave = useCallback(
     async (row: Row, to: TaskState, plan: { week: string | null }, said?: string) => {
-      setSettling({ name: row.name, title: row.title, was: row.task, to, ...(said ? { said } : {}) });
-      const got = await change(row, to);
-      if (!got) {
-        setSettling((had) => (had?.name === row.name ? null : had));
-        return;
+      setSettling({ name: row.name, title: row.title, was: row.task, to, planned: true, ...(said ? { said } : {}) });
+      /* One write: the state and the week, one log line, and one Undo that puts both back. */
+      const want: Task = { ...row.task, state: to };
+      if (plan.week === null) {
+        delete want.week;
+        delete want.day;
+      } else {
+        want.week = plan.week;
+        delete want.day;
       }
-      if (plan.week === null && row.task.week === undefined && row.task.day === undefined) return;
-      const planned = await setTaskPlan(row.name, plan);
-      if (planned) setPending((had) => ({ ...had, [row.name]: planned }));
-      else setNotice({ text: `The state changed, but ${row.title}'s week did not save. Try again.` });
+      setPending((had) => ({ ...had, [row.name]: want }));
+      const got = await planTask(row.name, { state: to, week: plan.week });
+      settlePending(setPending, row.name, got);
+      if (!got) setSettling((had) => (had?.name === row.name ? null : had));
+      return got;
     },
-    [change, setPending, setSettling, setNotice],
+    [setPending, setSettling],
   );
   const answer = useCallback(
     (row: Row, which: InboxAnswer) => {
@@ -1485,8 +1490,7 @@ function useInboxWrite({
     },
     [leave, now.today, now.weekStart],
   );
-  const answerState = useCallback((row: Row, state: TaskState) => void leave(row, state, { week: null }), [leave]);
-  return { change, answer, answerState };
+  return { change, leave, answer };
 }
 
 /** Inbox's keys, the row's own and the page's: J/K walk, W is This week, S the status menu, Ctrl+Enter checks. */
@@ -1632,8 +1636,6 @@ function InboxMain({
   settling,
   setSettling,
   undo,
-  notice,
-  setNotice,
   onListKey,
   ask,
 }: {
@@ -1658,8 +1660,6 @@ function InboxMain({
   settling: Settling | null;
   setSettling: Dispatch<SetStateAction<Settling | null>>;
   undo(): void;
-  notice: Notice | null;
-  setNotice: Dispatch<SetStateAction<Notice | null>>;
   onListKey(e: KeyboardEvent<HTMLDivElement>): void;
   ask(): void;
 }) {
@@ -1699,21 +1699,29 @@ function InboxMain({
       ) : null}
       {settling ? (
         <SettledToast settling={settling} undo={undo} onTimeout={() => setSettling(null)} onDismiss={() => setSettling(null)} />
-      ) : notice ? (
-        <Toast
-          icon={CircleAlert}
-          timeout={SETTLE_MS}
-          renew={notice}
-          onTimeout={() => setNotice(null)}
-          onDismiss={() => setNotice(null)}
-          title={notice.text}
-          data-dag-tasks-notice=""
-        >
-          <ToastWords>{notice.text}</ToastWords>
-        </Toast>
       ) : null}
     </main>
   );
+}
+
+/** Undo an Inbox answer: the plan write's state, week and day back in one, or a plain check's state. */
+async function undoInbox(
+  row: Row,
+  was: Task,
+  planned: boolean,
+  weekStart: number,
+  change: (row: Row, state: TaskState) => Promise<Task | null | undefined>,
+  setPending: Dispatch<SetStateAction<Record<string, Task>>>,
+): Promise<void> {
+  if (!planned) {
+    await change(row, was.state);
+    return;
+  }
+  /* The state, the week and the day it had, in one plan write — the answer's own, reversed. */
+  const day = was.day && (!was.week || weekHolding(was.day, weekStart) === was.week) ? was.day : undefined;
+  const week = was.week ?? (day ? undefined : null);
+  const got = await planTask(row.name, { state: was.state, ...(week === undefined ? {} : { week }), ...(day ? { day } : {}) });
+  if (got) settlePending(setPending, row.name, got);
 }
 
 /** The status menu of an Inbox row: its five waiting and under-way states, and the two finished. */
@@ -1729,19 +1737,6 @@ function InboxStatusMenu({ row, at, onPick, onClose }: { row: Row; at: Spot; onP
       })}
     />
   );
-}
-
-/** Put a row's state, week and pick back as they were, the two writers the answer used. */
-async function restoreTask(
-  row: Row,
-  was: Task,
-  change: (row: Row, state: TaskState) => Promise<Task | null | undefined>,
-  setPending: Dispatch<SetStateAction<Record<string, Task>>>,
-): Promise<void> {
-  if (row.task.state !== was.state && !(await change(row, was.state))) return;
-  if ((row.task.week ?? null) === (was.week ?? null) && (row.task.day ?? null) === (was.day ?? null)) return;
-  const planned = await setTaskPlan(row.name, was.week ? { week: was.week, day: was.day ?? null } : { week: null });
-  if (planned) setPending((had) => ({ ...had, [row.name]: planned }));
 }
 
 /** The page header's one filled button, on the Tasks page and in Inbox: a task where it lands. */
@@ -1845,6 +1840,7 @@ function InboxEmpty({ loaded, empty, locked, onNew }: { loaded: boolean; empty: 
       actions={[
         {
           label: "New task",
+          variant: "secondary",
           onClick: () => (locked ? refuseLocked() : onNew()),
           data: { "data-dag-inbox-new": "" },
         },

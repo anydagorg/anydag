@@ -136,6 +136,9 @@ const FILES: Record<string, string> = {
 /* ── The vault ──────────────────────────────────────────────────────────────────────────────── */
 
 let ws = "";
+let vaultPath = "";
+/** The one Inbox task the row surfaces put in the vault, and take out again after their picture. */
+const INBOX_ROW = "Inbox row.note.md";
 let parent = "";
 
 test.beforeAll(async ({ request }) => {
@@ -144,6 +147,7 @@ test.beforeAll(async ({ request }) => {
   expect(r.ok(), await r.text()).toBe(true);
   const v = ((await r.json()) as { vault: { id: string; path: string } }).vault;
   ws = v.id;
+  vaultPath = v.path;
   /* Written a week before the pinned *now*: the Tasks page says how old each one is. */
   const written = new Date(NOW.getTime() - 7 * 24 * 3600_000);
   for (const [file, text] of Object.entries(FILES)) {
@@ -171,6 +175,7 @@ test.beforeEach(({ page }) => {
 });
 
 test.afterEach(() => {
+  if (vaultPath) fs.rmSync(path.join(vaultPath, INBOX_ROW), { force: true });
   expect(problems, "page errors").toEqual([]);
 });
 
@@ -207,6 +212,9 @@ async function boardReady(page: Page): Promise<void> {
 async function withSidebar(page: Page): Promise<void> {
   await openSidebar(page);
   await expect(page.locator('[data-dag-sidebar-file="Launch plan"]')).toBeVisible({ timeout: 15_000 });
+  /* The window row's Assistant arrives with the app's answer; a surface caught before it is a
+     surface missing a button. */
+  await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible({ timeout: 15_000 });
 }
 
 /** Takes focus off whatever has it, so a focus ring is not part of a page's picture. */
@@ -350,6 +358,39 @@ const PAGES: PageSurface[] = [
          surface missing a button. */
       await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible({ timeout: 15_000 });
       await blur(page);
+    },
+  },
+  {
+    /* Inbox with a row in hand (#725): the four answers, at the desktop's width. */
+    name: "inbox-row",
+    open: async (page, theme) => {
+      fs.writeFileSync(
+        path.join(vaultPath, INBOX_ROW),
+        '---\ntitle: "Ask Sara about the venue"\nkind: task\nstate: inbox\n---\n',
+      );
+      await go(page, theme, "inbox=1");
+      const row = page.locator('[data-dag-task-row="Inbox row"]');
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await row.locator("[data-dag-task-open]").focus();
+      await expect(row.locator("[data-dag-task-answers]")).toBeVisible();
+      await withSidebar(page);
+      await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible({ timeout: 15_000 });
+    },
+  },
+  {
+    /* The same row at a phone's width: the answers on a second line, without a hover. */
+    name: "inbox-row-phone",
+    open: async (page, theme) => {
+      fs.writeFileSync(
+        path.join(vaultPath, INBOX_ROW),
+        '---\ntitle: "Ask Sara about the venue"\nkind: task\nstate: inbox\n---\n',
+      );
+      await page.setViewportSize({ width: 390, height: 800 });
+      await go(page, theme, "inbox=1");
+      const row = page.locator('[data-dag-task-row="Inbox row"]');
+      await expect(row).toBeVisible({ timeout: 15_000 });
+      await expect(row.locator("[data-dag-task-answers]")).toBeVisible();
+      await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible({ timeout: 15_000 });
     },
   },
   {
