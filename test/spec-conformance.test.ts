@@ -31,7 +31,7 @@ import { splitNote } from "../src/note/format";
 import { frontBlock, readFront } from "../src/note/front";
 import { isDisplay, remarkMath } from "../src/note/math";
 import { type EventChange, eventOf, withEvent } from "../src/note/event";
-import { projectOf } from "../src/note/project";
+import { type JoinChange, joinOf, type ProjectChange, projectOf, withJoin, withProject } from "../src/note/project";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
@@ -207,6 +207,8 @@ function readNote(text: string): Obj {
     kind: kindOfFront(readFront(text)) ?? null,
     task: taskOf(text) ?? null,
     project: projectOf(text) ?? null,
+    /* The project a note is in (#719): only when it names one, so the cases before it stand. */
+    joins: joinOf(text),
     event: eventOf(text) ?? null,
     tags: tagsOf(text),
     refs: refList(refsInMarkdown(text.slice(front?.[0].length ?? 0))),
@@ -220,6 +222,8 @@ interface NoteEdit {
   event?: EventChange;
   tags?: TagChange;
   title?: string;
+  project?: ProjectChange;
+  join?: JoinChange;
 }
 
 function writeNote(text: string, edit: NoteEdit): string | null {
@@ -229,6 +233,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   /* The event writer: the page's, the server's and every agent's, with making an event's kind (#735). */
   if (edit.event) return withEvent(text, edit.event);
   if (edit.tags) return withTags(text, edit.tags);
+  if (edit.project) return withProject(text, edit.project);
+  if (edit.join) return withJoin(text, edit.join);
   if (edit.title !== undefined) return withTitle(text, edit.title, "note");
   return null;
 }

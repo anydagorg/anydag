@@ -65,7 +65,6 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/retitle`](#op-retitle) | Set a document's title |
 | `POST` | [`/__board/task`](#op-task) | Set a task's state, dates, priority or who, or make a note a task |
 | `POST` | [`/__board/task/number`](#op-tasknumber) | Mint the vault's next task number |
-| `POST` | [`/__board/project`](#op-project) | Set a project's status or colour |
 | `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, and where it is |
 | `GET` | [`/__board/table`](#op-table) | A table, read |
 | `POST` | [`/__board/table`](#op-edittable) | Edit a table |
@@ -73,6 +72,10 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `GET` | [`/__board/diagnostics`](#op-diagnostics) | What the grammar says about a document |
 | `POST` | [`/__board/diagnostics`](#op-diagnosedraft) | What the grammar says about a draft |
 | `GET` | [`/__board/fences`](#op-fences) | A board's fences |
+| `GET` | [`/__board/project`](#op-readproject) | Read a project, its progress and its tasks |
+| `POST` | [`/__board/project`](#op-project) | Set a project's state, target or milestones, or make a note a project |
+| `POST` | [`/__board/project/create`](#op-createproject) | Make a project |
+| `POST` | [`/__board/project/rename`](#op-renameproject) | Rename a project, and the line in each of its tasks |
 | `POST` | [`/__board/mkdir`](#op-mkdir) | Make a folder |
 | `POST` | [`/__board/rmdir`](#op-rmdir) | Move a folder to the trash |
 | `POST` | [`/__board/mvdir`](#op-mvdir) | Move or rename a folder |
@@ -576,7 +579,7 @@ Body (`application/json`): [`RetitleBody`](#schema-retitlebody).
 
 | Status | Body | Description |
 |---|---|---|
-| 200 | { name: string; id: string, or `null`; title: string; relinked: [`Relinked`](#schema-relinked) } | Where it settled, its id and title, and the links kept. |
+| 200 | { name: string; id: string, or `null`; title: string; relinked: [`Relinked`](#schema-relinked); rejoined: [`Rejoined`](#schema-rejoined), or `null` } | Where it settled, its id and title, and the links kept. |
 | 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. No title, or a name the vault refuses. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
@@ -596,7 +599,7 @@ Body (`application/json`): [`TaskBody`](#schema-taskbody).
 
 | Status | Body | Description |
 |---|---|---|
-| 200 | { name: string; task: [`Task`](#schema-task), or `null` } | The task as it is now; `null` when the note is no task. |
+| 200 | { name: string; task: [`Task`](#schema-task), or `null`; joins: [`Joined`](#schema-joined), or `null` } | The task as it is now, `null` when the note is no task, and the project it says it is in. |
 | 400 | [`Refusal`](#schema-refusal) | A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
@@ -621,26 +624,6 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 | 409 | [`Refusal`](#schema-refusal) | The vault's count kept changing underneath; try again. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
-<a id="op-project"></a>
-
-### `POST /__board/project`
-
-**Set a project's status or colour.**
-
-Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `project`.
-
-Body (`application/json`): [`ProjectBody`](#schema-projectbody).
-
-| Status | Body | Description |
-|---|---|---|
-| 200 | { name: string; project: [`Project`](#schema-project), or `null` } | The project as it is now; `null` when the note is no project. |
-| 400 | [`Refusal`](#schema-refusal) | A value that is not a project status or a hue; none sent; or a colour for a note with no status. |
-| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
-| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
-| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
-| 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
-| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
-
 <a id="op-event"></a>
 
 ### `POST /__board/event`
@@ -654,7 +637,7 @@ Body (`application/json`): [`EventBody`](#schema-eventbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; event: [`Event`](#schema-event), or `null` } | The event as it is now; `null` when the note is no event. |
-| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start. |
+| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -787,6 +770,87 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
 | 404 | [`Refusal`](#schema-refusal) | No such board. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-readproject"></a>
+
+### `GET /__board/project`
+
+**Read a project, its progress and its tasks.** Its tasks are every task whose `project:` names it, wherever its file is. A cancelled task is not counted toward its progress.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `readProject`.
+
+| Parameter | In | Type | Required | Description |
+|---|---|---|---|---|
+| `name` | query | string | yes | The project's note, or its name. |
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | [`ProjectRead`](#schema-projectread) | The project. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
+| 404 | [`Refusal`](#schema-refusal) | No project by that note or that name. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-project"></a>
+
+### `POST /__board/project`
+
+**Set a project's state, target or milestones, or make a note a project.** Recomputed over the text that beat it on a conflict, rather than refused: a line or two nobody else is likely to be writing.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `project`.
+
+Body (`application/json`): [`ProjectBody`](#schema-projectbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; project: [`Project`](#schema-project), or `null` } | The project as it is now; `null` when the note is no project. |
+| 400 | [`Refusal`](#schema-refusal) | A value that is not a state, a date or a milestone; none sent; a target or milestones for a note that is not a project. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-createproject"></a>
+
+### `POST /__board/project/create`
+
+**Make a project.**
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `createProject`.
+
+Body (`application/json`): [`NewProjectBody`](#schema-newprojectbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; id: string, or `null`; project: [`Project`](#schema-project) } | Where it was filed, its id and the project. |
+| 400 | [`Refusal`](#schema-refusal) | No title, a value that is not one, or a name the vault refuses. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-renameproject"></a>
+
+### `POST /__board/project/rename`
+
+**Rename a project, and the line in each of its tasks.** Each task is an ordinary write under its sha1, recomputed from the text that beat it: a task changed meanwhile keeps its change. One that kept changing is in `missed`, nothing is rolled back, and it still names the old name: setting its `project` through `/__board/task` finishes it.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `renameProject`.
+
+Body (`application/json`): [`RenameProjectBody`](#schema-renameprojectbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; title: string; rejoined: [`Rejoined`](#schema-rejoined) } | Where the note settled, and the tasks renamed and missed. |
+| 400 | [`Refusal`](#schema-refusal) | No name. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No project by that note or that name. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
@@ -2577,6 +2641,7 @@ Every document in the vault, by kind, with what the listing knows of each — ke
 | `titles` | object | yes |  |
 | `tasks` | object | yes |  |
 | `projects` | object | yes |  |
+| `joins` | object | yes | The project each note says it is in, by name (#719). |
 | `events` | object | yes |  |
 | `tags` | object | yes |  |
 | `templates` | string, or `null` | yes | The templates folder, `null` when there is none. |
@@ -2612,20 +2677,35 @@ A note that is a task — its frontmatter says `kind: task` — with what the li
 
 ### `Project`
 
-A note that is a project: its status, and its colour when it has one.
+A note that is a project — its frontmatter says `kind: project` — with its state, its target date and its milestones (#719).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `status` | `"active"` or `"paused"` or `"done"` | yes |  |
-| `hue` | [`Hue`](#schema-hue) | no |  |
+| `state` | `"planned"` or `"active"` or `"paused"` or `"done"` or `"cancelled"` | yes |  |
+| `target` | string | no |  |
+| `milestones` | list of [`Milestone`](#schema-milestone) | no |  |
 
-<a id="schema-hue"></a>
+<a id="schema-milestone"></a>
 
-### `Hue`
+### `Milestone`
 
-One of the ten hues a tag or a project is drawn in.
+One of a project's milestones: its name, and the day it falls on when it has one.
 
-`"indigo"` or `"teal"` or `"coral"` or `"spruce"` or `"ochre"` or `"violet"` or `"magenta"` or `"moss"` or `"crimson"` or `"bronze"`
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes |  |
+| `date` | string | no |  |
+
+<a id="schema-joined"></a>
+
+### `Joined`
+
+The project a note says it is in — its `project:` line — and the milestone its `milestone:` names.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `project` | string | yes |  |
+| `milestone` | string | no |  |
 
 <a id="schema-event"></a>
 
@@ -2668,7 +2748,7 @@ Every document with what it says about itself and its references, each `[[wikili
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `docs` | list of { id, name, kind, title, task, project, event, tags, questions, refs } or { id, name, kind, title, bytes, refs } | yes |  |
+| `docs` | list of { id, name, kind, title, task, project, joins, event, tags, questions, refs } or { id, name, kind, title, bytes, refs } | yes |  |
 
 <a id="schema-ref"></a>
 
@@ -2892,13 +2972,14 @@ A document and the name it is to have.
 
 ### `Renamed`
 
-The name the document settled on and its id; a rename also says which links it kept (`relinked`), a copy does not.
+The name the document settled on and its id; a rename also says which links it kept (`relinked`) and, for a project, which of its tasks it renamed it in (`rejoined`); a copy says neither.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes |  |
 | `id` | string, or `null` | yes |  |
 | `relinked` | [`Relinked`](#schema-relinked) | no |  |
+| `rejoined` | [`Rejoined`](#schema-rejoined), or `null` | no |  |
 
 <a id="schema-relinked"></a>
 
@@ -2926,6 +3007,23 @@ A document, by its name and kind.
 |---|---|---|---|
 | `name` | string | yes |  |
 | `kind` | [`TextKind`](#schema-textkind) | yes |  |
+
+<a id="schema-rejoined"></a>
+
+### `Rejoined`
+
+A project renamed in its members: the `project:` lines rewritten (`files`) and those that kept changing (`missed`), which still name the old name until their line is set (`/__board/task`).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `from` | string | yes |  |
+| `to` | string | yes |  |
+| `files` | list of { name, kind } | yes |  |
+| `files[].name` | string | yes |  |
+| `files[].kind` | `"note"` | yes |  |
+| `missed` | list of { name, kind } | yes |  |
+| `missed[].name` | string | yes |  |
+| `missed[].kind` | `"note"` | yes |  |
 
 <a id="schema-deletebody"></a>
 
@@ -2998,18 +3096,8 @@ What to change of a note that is a task. A field left out stays as it is; `null`
 | `due` | string, or `null` | no | `due`: `YYYY-MM-DD`, or `null` to take it out. |
 | `start` | string, or `null` | no | `start`: `YYYY-MM-DD`, or `null` to take it out. |
 | `priority` | `"urgent"` or `"high"` or `"medium"` or `"low"`, or `null` | no | The priority, or `null` for none. |
-
-<a id="schema-projectbody"></a>
-
-### `ProjectBody`
-
-What to change of a note that is a project. A field left out stays as it is; `null` takes its line out. At least one is sent.
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `name` | string | yes | The note's name. |
-| `status` | `"active"` or `"paused"` or `"done"`, or `null` | no | The project's status; `null` makes the note no project. |
-| `hue` | `"indigo"` or `"teal"` or `"coral"` or `"spruce"` or `"ochre"` or `"violet"` or `"magenta"` or `"moss"` or `"crimson"` or `"bronze"`, or `null` | no | Its colour, or `null` for none. |
+| `project` | string, or `null` | no | The project the task is in, by its name (#719): its `project:` line. `null` takes it out of any, and its milestone with it. |
+| `milestone` | string, or `null` | no | The milestone of its project the task names, or `null` for none. |
 
 <a id="schema-eventbody"></a>
 
@@ -3166,6 +3254,78 @@ A board's fences as the format reads them (`src/board/fences.ts`): each one's in
 |---|---|---|---|
 | `fences` | list of {  } | yes |  |
 
+<a id="schema-projectread"></a>
+
+### `ProjectRead`
+
+A project: its note, its name, what its file says, its progress, its tasks and what is wrong with it, in words.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `project` | [`Project`](#schema-project) | yes |  |
+| `progress` | [`Progress`](#schema-progress) | yes |  |
+| `tasks` | list of { name, title, number, state, milestone } | yes |  |
+| `tasks[].name` | string | yes |  |
+| `tasks[].title` | string | yes |  |
+| `tasks[].number` | integer, or `null` | yes |  |
+| `tasks[].state` | string | yes |  |
+| `tasks[].milestone` | string, or `null` | yes | The milestone it names, `null` for none. |
+| `problems` | list of string | yes | Another project with its name, and each milestone a task names that it does not have. |
+
+<a id="schema-progress"></a>
+
+### `Progress`
+
+How far along a project is, off its tasks: how many are in each state, and — a cancelled one not counted — how many there are and how many are done.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `counts` | object | yes |  |
+| `total` | integer | yes |  |
+| `done` | integer | yes |  |
+
+<a id="schema-projectbody"></a>
+
+### `ProjectBody`
+
+What to change of a note that is a project. A field left out stays as it is; `null` takes its line out. At least one is sent.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The note's name. |
+| `kind` | `"project"`, or `null` | no | `project` makes a note a project (planned unless `state` says otherwise); `null` makes it a note again, taking the `kind:` line out and keeping every other. |
+| `state` | `"planned"` or `"active"` or `"paused"` or `"done"` or `"cancelled"`, or `null` | no | One of the five states; `null` takes the line out, which reads as planned. |
+| `target` | string, or `null` | no | The target date, `YYYY-MM-DD`, or `null` to take it out. |
+| `milestones` | list of string or { name, date }, or `null` | no | Every milestone, in order — `Name, YYYY-MM-DD` or `{name, date?}` each — replacing the list; `null` or `[]` takes it out. |
+
+<a id="schema-newprojectbody"></a>
+
+### `NewProjectBody`
+
+A project to make: a note titled `title` that says `kind: project`, in `folder` or else the vault's tasks folder.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `title` | string | yes | What the project is called: its name, which no other project may have. |
+| `folder` | string | no | The folder its file goes in; left out, the vault's tasks folder. Where it is means nothing. |
+| `state` | `"planned"` or `"active"` or `"paused"` or `"done"` or `"cancelled"`, or `null` | no | One of the five states; `null` takes the line out, which reads as planned. |
+| `target` | string, or `null` | no | The target date, `YYYY-MM-DD`, or `null` to take it out. |
+| `milestones` | list of string or { name, date }, or `null` | no | Every milestone, in order — `Name, YYYY-MM-DD` or `{name, date?}` each — replacing the list; `null` or `[]` takes it out. |
+| `goal` | string | no | The goal in words: the note's body. |
+
+<a id="schema-renameprojectbody"></a>
+
+### `RenameProjectBody`
+
+A project renamed: its title, its file when the file is called it, and the `project:` line of each of its tasks.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The project's note, or its name. |
+| `to` | string | yes | What it is called now: a name no other project has. |
+
 <a id="schema-mkdirbody"></a>
 
 ### `MkdirBody`
@@ -3260,6 +3420,14 @@ A tag: its spelling, its hue, whether the tag list holds it, how many documents 
 | `registered` | boolean | yes |  |
 | `count` | integer | yes |  |
 | `kinds` | list of [`TextKind`](#schema-textkind) | yes |  |
+
+<a id="schema-hue"></a>
+
+### `Hue`
+
+One of the ten hues a tag or a project is drawn in.
+
+`"indigo"` or `"teal"` or `"coral"` or `"spruce"` or `"ochre"` or `"violet"` or `"magenta"` or `"moss"` or `"crimson"` or `"bronze"`
 
 <a id="schema-applytagsbody"></a>
 

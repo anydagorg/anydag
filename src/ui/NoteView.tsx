@@ -1,10 +1,10 @@
 import { AlertCircle, GitMerge, Tag, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 
 import { useBlockEditor, type NoteEditor } from "@/blocks";
 import { concerns, onNote } from "@/board/events";
 import { openDoc } from "@/board/prefetch";
-import { mintTaskNumber, moveBoard, retitleFile, type LoadProblem } from "@/board/useBoard";
+import { mintTaskNumber, retitleFile, type LoadProblem } from "@/board/useBoard";
 import { joinNote, pageTitle, splitNote } from "@/note/format";
 import { blockAt, load, plan, saved, settle, type Loaded, type NoteBlock } from "@/note/markdown";
 import { anchorsOf } from "@/note/anchors";
@@ -12,7 +12,18 @@ import { eventOf, withEvent, type EventChange, type NoteEvent } from "@/note/eve
 import { clearTarget, useTarget } from "@/refs/target";
 import { useTabActive } from "@/ui/tabs/keep";
 import { merge3 } from "@/note/merge";
-import { folderOf, projectFolders, projectFor, projectOf, withProject, type Project, type ProjectChange } from "@/note/project";
+import {
+  joinOf,
+  joinProblem,
+  memberOf,
+  projectNames,
+  projectOf,
+  withJoin,
+  withProject,
+  type Joined,
+  type Project,
+  type ProjectChange,
+} from "@/note/project";
 import { taskChangeFor, taskOf, withTask, type Task, type TaskChange, type TaskFacts } from "@/note/task";
 import { tagsOf, withTags, type TagChange } from "@/note/tags";
 import type { Hue } from "@/dsl/ir";
@@ -319,9 +330,13 @@ export function NoteView({
   /* And its tags, off the same frontmatter for the same reason — the same list kept while they do not
      change, so the row is not drawn again for every keystroke's save. */
   const [tags, setTags] = useState<string[]>(NO_TAGS);
+  /* And the project it says it is in (#719), read with the tags off every frontmatter the page holds. */
+  const [join, setJoin] = useState<Joined | undefined>(undefined);
   const tellTags = useCallback((front: string) => {
     const next = tagsOf(front);
     setTags((was) => (was.length === next.length && was.every((t, i) => t === next[i]) ? was : next));
+    const joined = joinOf(front);
+    setJoin((was) => (was?.project === joined?.project && was?.milestone === joined?.milestone ? was : joined));
   }, []);
   /* The title the file has, for the field at the top of the page and for the toolbar. */
   const [title, setTitleState] = useState<string | undefined>(undefined);
@@ -606,41 +621,33 @@ export function NoteView({
     [flush, serial, adopt, named, tell, tellProject, tellEvent, tellTags],
   );
 
-  /**
-   * Put the task in another project (#311): a project is the folder its note is in, so this is a
-   * move of the file — into that project's folder, or out to the top level for none. `retitle`'s
-   * path: what is waiting to be saved goes first, the move waits its turn, and the page follows the
-   * file to its new name without remounting the editor, since not a byte of the text changed.
+  /*
+   * The task's project (#719): the project its `project:` line names, among those the listing has, and
+   * what is wrong with that line, in words. Choosing another writes the line, through the note's own
+   * save as every other property does — the file stays where it is.
    */
-  const [moveFailed, setMoveFailed] = useState<string | null>(null);
-  const moveTo = useCallback(
-    async (folder: string) => {
+  const projectIndex = useMemo(() => {
+    const kinds = Object.fromEntries(projects.map((p) => [p.name, p.project]));
+    return { kinds, names: projectNames(kinds, Object.fromEntries(projects.map((p) => [p.name, p.title]))) };
+  }, [projects]);
+  const current = task ? memberOf(join, projectIndex.names) : undefined;
+  const projectProblem = task ? joinProblem(join, projectIndex.names, projectIndex.kinds) : undefined;
+  const changeJoin = useCallback(
+    (to: string | null) => {
       if (lockedRef.current) return void refuseLocked();
-      await flush(false);
-      await serial(async () => {
-        const from = nameRef.current;
-        if (!held.current) return;
-        movingFrom.current = from;
-        try {
-          const to = await moveBoard(from, folder, "note");
-          if (!to) {
-            setMoveFailed("The task could not be moved into that project. A file there may have its name.");
-            return;
-          }
-          setMoveFailed(null);
-          nameRef.current = to;
-          if (to !== from) onRenamedRef.current?.(from, to);
-        } finally {
-          movingFrom.current = null;
-        }
-      });
+      const h = held.current;
+      if (!h) return;
+      const title = to ? projects.find((p) => p.name === to)?.title : undefined;
+      if (to && !title) return;
+      /* Another project's milestones are not this one's: a milestone goes with the project it was of. */
+      const front = withJoin(h.front, title ? { project: title, milestone: null } : { project: null });
+      if (front === h.front) return;
+      held.current = { ...h, front };
+      tellTags(front);
+      void flush(false);
     },
-    [flush, serial],
+    [flush, projects, tellTags],
   );
-  const current = task
-    ? projectFor(name, projectFolders(Object.fromEntries(projects.map((p) => [p.name, p.project]))))
-    : undefined;
-  const onProjectPick = useCallback((to: string | null) => void moveTo(to ? folderOf(to) : ""), [moveTo]);
 
   /* Whether there is room for the panel beside the text: a narrow window folds it by itself. */
   const view = useRef<HTMLElement>(null);
@@ -693,7 +700,7 @@ export function NoteView({
     [flush, tell, tellEvent],
   );
 
-  /** A project's lines changed from this page: `changeTask`'s path, for `project:` and `hue:`. */
+  /** A project's lines changed from this page: `changeTask`'s path, for `kind:`, `state:`, `target:` and `milestones:`. */
   const changeProject = useCallback(
     (change: ProjectChange) => {
       if (lockedRef.current) return void refuseLocked();
@@ -912,7 +919,8 @@ export function NoteView({
         onChange: changeTask,
         projects,
         project: current ?? null,
-        onProject: onProjectPick,
+        onProject: changeJoin,
+        problem: projectProblem,
         facts,
         id: noteId,
       }
@@ -1106,11 +1114,6 @@ export function NoteView({
             <div className="dag-taskbar dag-facts dag-tagbar" data-dag-tagbar="">
               {tagRow}
             </div>
-          ) : null}
-          {moveFailed ? (
-            <p className="dag-taskpanel__problem" role="alert" data-dag-taskbar-move-problem="">
-              {moveFailed}
-            </p>
           ) : null}
           {event ? (
             <EventBar event={event} onChange={changeEvent} editable={!locked && ready && status.kind !== "conflict"}>

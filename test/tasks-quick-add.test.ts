@@ -20,6 +20,7 @@ const EMPTY: BoardTree = {
   titles: {},
   tasks: {},
   projects: {},
+  joins: {},
   events: {},
   tags: {},
   created: {},

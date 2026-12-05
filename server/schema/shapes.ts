@@ -8,7 +8,7 @@
 import { z } from "zod";
 
 import { HUE_ORDER } from "../../src/dsl/ir";
-import { PROJECT_STATUSES } from "../../src/note/project";
+import { PROJECT_STATES } from "../../src/note/project";
 import { PRIORITIES, STATES } from "../../src/note/task";
 import { KINDS, TEXT_KINDS } from "../names";
 import { about, named } from "./fields";
@@ -38,10 +38,22 @@ export const Task = named(
   }),
 );
 
+export const Milestone = named(
+  "Milestone",
+  "One of a project's milestones: its name, and the day it falls on when it has one.",
+  z.object({ name: z.string(), date: z.string().optional() }),
+);
+
 export const Project = named(
   "Project",
-  "A note that is a project: its status, and its colour when it has one.",
-  z.object({ status: z.enum(PROJECT_STATUSES), hue: Hue.optional() }),
+  "A note that is a project — its frontmatter says `kind: project` — with its state, its target date and its milestones (#719).",
+  z.object({ state: z.enum(PROJECT_STATES), target: z.string().optional(), milestones: z.array(Milestone).optional() }),
+);
+
+export const Joined = named(
+  "Joined",
+  "The project a note says it is in — its `project:` line — and the milestone its `milestone:` names.",
+  z.object({ project: z.string(), milestone: z.string().optional() }),
 );
 
 export const NoteEvent = named(

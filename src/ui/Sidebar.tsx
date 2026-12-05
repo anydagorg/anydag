@@ -70,9 +70,8 @@ import { downloadName, fileWhat } from "@/files/types";
 import { draggedFiles, fileUrl } from "@/files/upload";
 import { Said } from "@/files/Said";
 import { nextHourEvent, type EventChange, type NoteEvent } from "@/note/event";
-import { projectFolders, type Project, type ProjectChange } from "@/note/project";
+import type { Project, ProjectChange } from "@/note/project";
 import { finished, type Task, type TaskChange } from "@/note/task";
-import { hueVars } from "@/render/hue";
 import { chordFor } from "@/edit/bindings";
 import { middle, type NewTab } from "./tabs/intent";
 import type { SettingsTab } from "@/settings/tabs";
@@ -190,7 +189,7 @@ const FILTER_ICON = {
 /**
  * A file's mark: a board's, a note's, a quiz's — or, for a note that is a task, its status
  * *, which is the one thing about a task worth seeing without opening it. A project's note
- * wears a briefcase in the project's colour, before a status it may also carry, and an
+ * wears a briefcase — a project has no colour (T7.2) — and an
  * event a calendar with a clock on it.
  *
  * `group` comes from `shownKind`, which is the same rule the filter uses, so the row that hides a
@@ -210,8 +209,7 @@ const TASK_MENU: Readonly<Record<string, TaskChange>> = {
 function FileIcon({ entry, group, task, project }: { entry: Entry; group: ShownKind; task?: Task; project?: Project }) {
   /* An attachment wears its type's — a PDF, a spreadsheet, a video. */
   if (entry.kind === "file") return <AttachmentIcon name={entry.name} {...SMALL} />;
-  if (group === "project" && project)
-    return <Briefcase {...SMALL} className="dag-sidebar__project" style={hueVars(project.hue)} aria-hidden="true" />;
+  if (group === "project" && project) return <Briefcase {...SMALL} className="dag-sidebar__project" aria-hidden="true" />;
   if (group === "task" && task) return <TaskGlyph state={task.state} />;
   if (group === "event") return <CalendarClock {...SMALL} className="dag-sidebar__event" aria-hidden="true" />;
   const Icon = KIND_ICON[entry.kind];
@@ -345,12 +343,10 @@ export interface SidebarFiles {
   /** Move an event, make a note one, or make it a plain note again. */
   event(name: string, change: EventChange): void;
   /**
-   * Make a folder a project: its project note, titled after the folder, made in it and
-   * opened with the title ready to type — New note's way. Resolves `null` or why it was not made.
+   * Change a project's state, target or milestones, make a note one, or make it a plain note again.
+   * Resolves `null`, or why it was refused — a name another project has.
    */
-  makeProject(folder: string): Promise<string | null>;
-  /** Change a project's status or colour, or make its note a plain note again. */
-  project(name: string, change: ProjectChange): void;
+  project(name: string, change: ProjectChange): Promise<string | null>;
   /** Make a folder in `parent` (`""` is the top level), then name it in its row. Resolves like `newFile`. */
   newFolder(parent: string): Promise<string | null>;
   /**
@@ -655,8 +651,6 @@ export function Sidebar({
      the reveal ask of a row that may not be in the DOM, answered from the list and never from the page. */
   const order = useMemo(() => lines.map(rowKey), [lines]);
   const rowIndex = useMemo(() => new Map(order.map((k, i) => [k, i])), [order]);
-  /* Which folders are projects, and whose note makes each one. */
-  const owners = useMemo(() => projectFolders(projects), [projects]);
   /* Every folder that exists, the ones only a file's name implies included — what a folder's
      rename or move is checked against before it is sent, so an ordinary slip is answered in the row
      rather than by a 409 the server has to be asked for. */
@@ -1872,10 +1866,7 @@ export function Sidebar({
             );
 
             if (line.type === "folder") {
-              /* A folder that is a project wears a kanban folder in its colour; its name is
-               still the folder's, because that is what moving and renaming it change. */
-              const owner = owners.get(line.path);
-              const proj = owner ? projects[owner] : undefined;
+              /* A folder is only a folder: a project is a note, and a folder means no membership (#719). */
               return (
                 <div key={key} className="dag-sidebar__line" style={at} {...treeItem} aria-expanded={line.open}>
                   <button
@@ -1884,10 +1875,9 @@ export function Sidebar({
                     data-dag-sidebar-folder={line.path}
                     data-dag-sidebar-drop={line.path}
                     data-dag-sidebar-shut={line.open ? undefined : line.path}
-                    data-dag-sidebar-project={proj?.status}
                     data-dag-sidebar-store={line.path === store ? "" : undefined}
                     aria-expanded={line.open}
-                    title={proj && owner ? `${line.path} — the project ${titles[owner] ?? leaf(owner)}` : line.path}
+                    title={line.path}
                     onClick={(e) => {
                       if (held.current) return void (held.current = false);
                       if (dragged.current || select(e, key)) return;
@@ -1897,13 +1887,7 @@ export function Sidebar({
                   >
                     <span className="dag-sidebar__indent" aria-hidden="true" />
                     <ChevronRight {...SMALL} className="dag-sidebar__chev" aria-hidden="true" />
-                    {proj ? (
-                      <FolderKanban {...SMALL} className="dag-sidebar__project" style={hueVars(proj.hue)} aria-hidden="true" />
-                    ) : line.open ? (
-                      <FolderOpen {...SMALL} aria-hidden="true" />
-                    ) : (
-                      <FolderIcon {...SMALL} aria-hidden="true" />
-                    )}
+                    {line.open ? <FolderOpen {...SMALL} aria-hidden="true" /> : <FolderIcon {...SMALL} aria-hidden="true" />}
                     <span className="dag-sidebar__name" title={line.path}>
                       {line.name}
                     </span>
@@ -2061,7 +2045,15 @@ export function Sidebar({
               ? (events[menuLine.entry.name] ?? null)
               : undefined
           }
-          project={menuLine.type === "folder" ? (owners.get(menuLine.path) ?? null) : undefined}
+          project={
+            menuLine.type === "file" && menuLine.entry.kind === "note"
+              ? projects[menuLine.entry.name]
+                ? true
+                : tasks[menuLine.entry.name] || events[menuLine.entry.name]
+                  ? undefined
+                  : false
+              : undefined
+          }
           practise={menuLine.type === "folder" && !!onPracticeFolder && quizzes.some((q) => q.startsWith(`${menuLine.path}/`))}
           elsewhere={elsewhere.length > 0}
           locked={locked}
@@ -2128,15 +2120,9 @@ export function Sidebar({
             else if (what === "make-event") files.event(where, nextHourEvent());
             else if (what === "unmake-event") files.event(where, { start: null, end: null });
             else if (what === "new-folder") reportMake(files.newFolder(where));
-            else if (what === "make-project") reportMake(files.makeProject(where));
+            else if (what === "make-project") reportMake(files.project(where, { kind: "project", state: "active" }));
+            else if (what === "unmake-project") reportMake(files.project(where, { kind: null }));
             else if (what === "practise" && menuLine.type === "folder") onPracticeFolder?.(where);
-            else if (what === "open-project" && menuLine.type === "folder") {
-              const owner = owners.get(where);
-              if (owner) onOpen("note", owner);
-            } else if (what === "unmake-project" && menuLine.type === "folder") {
-              const owner = owners.get(where);
-              if (owner) files.project(owner, { project: null, hue: null });
-            }
           }}
         />
       ) : null}
@@ -2642,7 +2628,6 @@ const READ_PICKS: ReadonlySet<Pick> = new Set<Pick>([
   "unfavourite",
   "copy-link",
   "download",
-  "open-project",
   "practise",
 ]);
 
@@ -2668,7 +2653,6 @@ type Pick =
   | "make-event"
   | "unmake-event"
   | "make-project"
-  | "open-project"
   | "unmake-project"
   | "practise"
   | "favourite"
@@ -2711,8 +2695,8 @@ function RowMenu({
   task?: Task | null;
   /** A note's event, `null` for a plain note that could be one, `undefined` for anything else. */
   event?: NoteEvent | null;
-  /** A folder's project note, `null` for a folder that is not a project, `undefined` for a file. */
-  project?: string | null;
+  /** A note's: `true` for a project, `false` for a plain note that could be one, `undefined` for anything else. */
+  project?: boolean;
   /** A folder with a quiz under it: every one of them can be practised as one run. */
   practise?: boolean;
   /** Whether there is another vault to move this to. */
@@ -2810,16 +2794,11 @@ function RowMenu({
               ? item("unfavourite", "Remove from favourites", <StarOff {...ICON} aria-hidden="true" />)
               : item("favourite", "Add to favourites", <Star {...ICON} aria-hidden="true" />)
             : null}
-          {/* A folder becomes a project by gaining a project note, and stops by its note losing the
-              line. The note is where the rest of a project is changed. */}
           {practise ? item("practise", "Practice the quizzes", <GraduationCap {...ICON} aria-hidden="true" />) : null}
-          {project === null ? item("make-project", "Make it a project", <FolderKanban {...ICON} aria-hidden="true" />) : null}
-          {project ? (
-            <>
-              {item("open-project", "Open project", <Briefcase {...ICON} aria-hidden="true" />)}
-              {item("unmake-project", "Not a project", <CircleSlash {...ICON} aria-hidden="true" />)}
-            </>
-          ) : null}
+          {/* A note becomes a project by gaining `kind: project`, and stops by losing it (#719); its
+              page is where the rest of a project is changed. */}
+          {project === false ? item("make-project", "Make it a project", <FolderKanban {...ICON} aria-hidden="true" />) : null}
+          {project === true ? item("unmake-project", "Not a project", <CircleSlash {...ICON} aria-hidden="true" />) : null}
           {/* A note's status, from the row, as the Tasks page sets it. */}
           {/* Not on an event, as on the note's own page: a status would make its `start:` a task's, and
               its `end:` a line nothing reads, which "Not a task" then leaves behind. */}

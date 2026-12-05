@@ -18,7 +18,17 @@ import { z } from "zod";
 import { HUE_ORDER, type Hue } from "../../src/dsl/ir";
 import { eventOf, isDay } from "../../src/note/event";
 import { cleanTitle } from "../../src/note/format";
-import { PROJECT_STATUSES, hueOf, projectFolders, projectFor, withProject, type Project } from "../../src/note/project";
+import {
+  PROJECT_STATES,
+  joinProblem,
+  memberOf,
+  nameKey,
+  progressOf,
+  projectNames,
+  projectProblems,
+  type Joined,
+  type Project,
+} from "../../src/note/project";
 import { tagKey, tagsOf } from "../../src/note/tags";
 import {
   PRIORITIES,
@@ -35,6 +45,7 @@ import {
   withTask,
 } from "../../src/note/task";
 import { eventText } from "../../src/note/event";
+import { joinOf, withJoin } from "../../src/note/project";
 import { FetchRefused, fetchFile, type Fetched } from "../fetch";
 import { endsBeforeItStarts, placed, withTitle } from "../frontmatter";
 import { grammar } from "../grammar";
@@ -207,7 +218,14 @@ const asked = (task: Task, state: TaskState | undefined, number: number | undefi
   (!state || task.state === state) && (number === undefined || task.number === number);
 
 /** One row of `task_list`'s answer: every field there, `null` for one the task has none of. */
-const taskRow = (name: string, task: Task, title: string | null, project: string | null, tags: readonly string[]) => ({
+const taskRow = (
+  name: string,
+  task: Task,
+  title: string | null,
+  project: string | null,
+  milestone: string | null,
+  tags: readonly string[],
+) => ({
   name,
   number: task.number ?? null,
   title,
@@ -217,6 +235,7 @@ const taskRow = (name: string, task: Task, title: string | null, project: string
   start: task.start ?? null,
   who: task.who ?? null,
   project,
+  milestone,
   tags,
 });
 
@@ -228,17 +247,54 @@ function numberArg(number: number | string | undefined): number | undefined {
   return n;
 }
 
-/** A project's folder, named by its folder or by its note; `undefined` when it names none. */
-function projectArg(project: string, listed: { projects: Record<string, Project> }): { only: string | null; none: boolean } {
+/** The vault's projects as a listing has them: each name's notes (`projectNames`) and what each project is. */
+interface Listed {
+  projects: Record<string, Project>;
+  titles: Record<string, string>;
+  joins?: Record<string, Joined>;
+}
+
+/** The project note a listed document is in, by its `project:` line (#719), or `null`. */
+const homeOf = (got: Listed, names: ReadonlyMap<string, readonly string[]>, name: string): string | null =>
+  memberOf(got.joins?.[name], names) ?? null;
+
+/**
+ * A project named by its name or its note: the note, or `null` with `none` for `"none"` — the
+ * documents in no project. A name no project has is refused, saying where to look.
+ */
+function projectArg(project: string, got: Listed): { only: string | null; none: boolean } {
   if (project === "none") return { only: null, none: true };
-  const folders = projectFolders(listed.projects);
-  const only = folders.has(project)
-    ? project
-    : project in listed.projects
-      ? project.slice(0, project.lastIndexOf("/"))
-      : undefined;
-  if (only === undefined || !only) throw new ToolError(`no project \`${project}\` — \`project_list\` says which there are`);
+  const only = project in got.projects ? project : projectNames(got.projects, got.titles).get(nameKey(project))?.[0];
+  if (!only) throw new ToolError(`no project \`${project}\` — \`project_list\` says which there are`);
   return { only, none: false };
+}
+
+/** Whether a document in the project note `home` (`null` for none) passes a `project` filter: any when none is asked. */
+function projectFilter(project: string | undefined, got: Listed): (home: string | null) => boolean {
+  if (!project) return () => true;
+  const { only, none } = projectArg(project, got);
+  return none ? (home) => home === null : (home) => home === only;
+}
+
+/** A task's project and milestone in a `/__board/task` body: each by its name, `"none"` taking it out. */
+async function joinFields(
+  project: string | undefined,
+  milestone: string | undefined,
+  listed: () => Promise<Listed>,
+): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  if (project !== undefined) out.project = project === "none" ? null : projectLine(project, await listed());
+  if (milestone !== undefined) out.milestone = milestone === "none" ? null : milestone;
+  return out;
+}
+
+/** A task's project and milestone, as `task_create` and `task_set` take them: each by its name. */
+const JOIN_INPUT = { project: z.string().optional(), milestone: z.string().optional() };
+
+/** What a project named by its name or its note is called — its own spelling — for a `project:` line. */
+function projectLine(project: string, got: Listed): string {
+  const { only } = projectArg(project, got);
+  return got.titles[only!] ?? leafOf(only!);
 }
 
 function pictureOf(data: Uint8Array, mime: string, path: string): Picture {
@@ -1000,9 +1056,9 @@ const taskTools: Tool[] = [
   tool({
     name: "task_list",
     description: withNote(
-      "Every task — a note whose frontmatter says `kind: task` — with its `number` (`#31`, the vault's count; null until one is minted), title, `state`, priority (`urgent`, `high`, `medium`, `low`, or null for none), due date, start date, `who` (the agent it is handed to; null for the person's own) and the project it is in, in the Tasks page's order: in progress, in review, todo, inbox, backlog, done, cancelled, each by due date then title. A task with a start and a due date spans the days between on the calendar. A note with only a `status:` line is not a task.\n\n" +
+      "Every task — a note whose frontmatter says `kind: task` — with its `number` (`#31`, the vault's count; null until one is minted), title, `state`, priority (`urgent`, `high`, `medium`, `low`, or null for none), due date, start date, `who` (the agent it is handed to; null for the person's own) and the project it is in (its name, off the task's `project:` line) and the milestone it names, in the Tasks page's order: in progress, in review, todo, inbox, backlog, done, cancelled, each by due date then title. A task with a start and a due date spans the days between on the calendar. A note with only a `status:` line is not a task.\n\n" +
         "The seven states: `inbox` (captured, not yet decided), `backlog` (worth doing, not now), `todo` (next), `in-progress`, `in-review` (the work is back and waits for the person), `done`, `cancelled`.\n\n" +
-        "`number` finds one task by its number (`31` or `#31`). `project` narrows to one project, named by its folder or its note, subfolders included — or `none` for the tasks in no project. `state` narrows to one state. `tag` narrows to the tasks carrying one tag, ignoring case — or `none` for those carrying none.",
+        "`number` finds one task by its number (`31` or `#31`). `project` narrows to one project, named by its name or its note — wherever a task's file is — or `none` for the tasks in no project. `state` narrows to one state. `tag` narrows to the tasks carrying one tag, ignoring case — or `none` for those carrying none.",
     ),
     write: false,
     input: {
@@ -1014,16 +1070,17 @@ const taskTools: Tool[] = [
     },
     run: async ({ number, project, state, tag, vault: v }, kit) => {
       const got = await kit.api("GET", "/__board/list", { vault: v });
-      const folders = projectFolders(got.projects);
-      const want = project ? projectArg(project, got) : null;
+      const names = projectNames(got.projects, got.titles);
+      const inProject = projectFilter(project, got);
       const only = numberArg(number);
       const tasks = [];
       for (const [name, task] of Object.entries<any>(got.tasks)) {
-        const home = projectFor(name, folders) ?? null;
-        if (want?.only && !name.startsWith(`${want.only}/`)) continue;
-        if (want?.none && home !== null) continue;
-        if (!asked(task, state, only) || !tagged(tag, got.tags?.[name])) continue;
-        tasks.push(taskRow(name, task, got.titles[name] ?? null, home, got.tags?.[name] ?? []));
+        const home = homeOf(got, names, name);
+        if (!inProject(home) || !asked(task, state, only) || !tagged(tag, got.tags?.[name])) continue;
+        const called = home === null ? null : (got.titles[home] ?? leafOf(home));
+        tasks.push(
+          taskRow(name, task, got.titles[name] ?? null, called, got.joins?.[name]?.milestone ?? null, got.tags?.[name] ?? []),
+        );
       }
       tasks.sort(
         (a, b) =>
@@ -1037,7 +1094,7 @@ const taskTools: Tool[] = [
   tool({
     name: "task_create",
     description: withNote(
-      "Make a task: a note titled `title` that says `kind: task`, with the vault's next `number`, a `state` (`todo` unless given) and, if given, a `priority` (`urgent`, `high`, `medium` or `low`), a `due` date and a `start` date (`YYYY-MM-DD` each) and `who`, the agent it is handed to (left out, it is the person's). Its file is named after the title, in `folder` if given — a project's folder puts it in that project — else in the vault's tasks folder (`Tasks` unless Settings names another). Its description is the note's body: write it with `note_write`. The answer says the number it was given.",
+      "Make a task: a note titled `title` that says `kind: task`, with the vault's next `number`, a `state` (`todo` unless given) and, if given, a `priority` (`urgent`, `high`, `medium` or `low`), a `due` date and a `start` date (`YYYY-MM-DD` each) and `who`, the agent it is handed to (left out, it is the person's). Its file is named after the title, in `folder` if given, else in the vault's tasks folder (`Tasks` unless Settings names another); where it is means nothing. `project` puts it in a project, by its name — a `project:` line — and `milestone` names one of that project's milestones. Its description is the note's body: write it with `note_write`. The answer says the number it was given, and `problem` says in words what is wrong with its project or milestone, if anything.",
     ),
     write: true,
     input: {
@@ -1048,11 +1105,14 @@ const taskTools: Tool[] = [
       due: z.string().optional(),
       start: z.string().optional(),
       who: z.string().optional(),
+      ...JOIN_INPUT,
       tags: tagsInput,
       vault,
     },
-    run: async ({ title, folder, state, priority, due, start, who, tags, vault: v }, kit) => {
+    run: async ({ title, folder, state, priority, due, start, who, project, milestone, tags, vault: v }, kit) => {
       kit.needWrite("make a task");
+      if (milestone !== undefined && project === undefined)
+        throw new ToolError("`milestone` is one of a project's: send `project` too");
       for (const day of [due, start])
         if (day !== undefined && dueOf(day) === undefined) throw new ToolError(`\`${day}\` is not a date: write it YYYY-MM-DD`);
       if (who !== undefined && whoOf(who) === undefined)
@@ -1065,20 +1125,30 @@ const taskTools: Tool[] = [
         ...(start ? { start } : {}),
         ...(who ? { who: whoOf(who)! } : {}),
       };
-      const text = withTask(withTitle("", cleanTitle(title) ?? title, "note"), lines);
-      const into = folder ?? ((await kit.api("GET", "/__board/list", { vault: v })).taskFolder as string | undefined) ?? "Tasks";
+      const listed = await kit.api("GET", "/__board/list", { vault: v });
+      let text = withTask(withTitle("", cleanTitle(title) ?? title, "note"), lines);
+      if (project !== undefined) text = withJoin(text, { project: projectLine(project, listed), milestone: milestone ?? null });
+      const into = folder ?? (listed.taskFolder as string | undefined) ?? "Tasks";
       const name = inFolder(into, titleStem(title) || "untitled");
       const got = await kit.api("POST", "/__board/create", { vault: v, body: { name, text, kind: "note" } });
       const tagged = await tagNew(kit, got.name, "note", tags, v);
       const made = taskOf(got.text as string);
-      return { name: got.name, id: got.id, task: made ?? null, tags: tagged, url: await kit.url(got.name, "note", v) };
+      const problem = joinProblem(joinOf(got.text as string), projectNames(listed.projects, listed.titles), listed.projects);
+      return {
+        name: got.name,
+        id: got.id,
+        task: made ?? null,
+        tags: tagged,
+        problem: problem ?? null,
+        url: await kit.url(got.name, "note", v),
+      };
     },
   }),
   tool({
     name: "task_set",
     description: withNote(
       "Change a task's state, priority, due date, start date or who — or make a plain note a task by giving it a `state` (it is given the vault's next number). A task with no number yet is given one by any change.\n\n" +
-        '`state` is one of `inbox`, `backlog`, `todo`, `in-progress`, `in-review`, `done`, `cancelled`. `task: false` makes it a plain note again, taking only the `kind:` line out: its state and the rest stay in the file, unread, so `task: true` brings it back as it was. `priority` is `urgent`, `high`, `medium` or `low`, or `"none"` to take it off. `due` and `start` are `YYYY-MM-DD`, or `"none"` to take that date off. `who` names the agent it is handed to, or `"none"` gives it back to the person. Only those lines of the note change.',
+        '`state` is one of `inbox`, `backlog`, `todo`, `in-progress`, `in-review`, `done`, `cancelled`. `task: false` makes it a plain note again, taking only the `kind:` line out: its state and the rest stay in the file, unread, so `task: true` brings it back as it was. `priority` is `urgent`, `high`, `medium` or `low`, or `"none"` to take it off. `due` and `start` are `YYYY-MM-DD`, or `"none"` to take that date off. `who` names the agent it is handed to, or `"none"` gives it back to the person. `project` puts it in a project by its name — a `project:` line; the file stays where it is — or `"none"` takes it out of any, and its milestone with it; `milestone` names one of the milestones of its project, or `"none"`. Only those lines of the note change.',
     ),
     write: true,
     input: {
@@ -1089,13 +1159,14 @@ const taskTools: Tool[] = [
       due: z.string().optional(),
       start: z.string().optional(),
       who: z.string().optional(),
+      ...JOIN_INPUT,
       vault,
     },
-    run: ({ name, task, state, priority, due, start, who, vault: v }, kit) => {
+    run: async ({ name, task, state, priority, due, start, who, project, milestone, vault: v }, kit) => {
       kit.needWrite("change a task");
       const body: Record<string, unknown> = { name };
       if (task === false) {
-        if (state !== undefined || priority !== undefined || due !== undefined || start !== undefined || who !== undefined)
+        if ([state, priority, due, start, who, project, milestone].some((x) => x !== undefined))
           throw new ToolError("`task: false` makes it a plain note: send nothing else with it");
         body.kind = null;
       } else if (task === true) body.kind = "task";
@@ -1104,9 +1175,10 @@ const taskTools: Tool[] = [
       if (start !== undefined) body.start = start === "none" ? null : start;
       if (priority !== undefined) body.priority = priority === "none" ? null : priority;
       if (who !== undefined) body.who = who === "none" ? null : who;
+      Object.assign(body, await joinFields(project, milestone, () => kit.api("GET", "/__board/list", { vault: v })));
       if (Object.keys(body).length === 1)
         throw new ToolError(
-          "say what to change: a `state`, a `priority`, a `due` date, a `start` date, `who`, `task`, or more than one",
+          "say what to change: a `state`, a `priority`, a `due` date, a `start` date, `who`, a `project`, a `milestone`, `task`, or more than one",
         );
       return kit.api("POST", "/__board/task", { vault: v, body });
     },
@@ -1117,8 +1189,8 @@ const eventTools: Tool[] = [
   tool({
     name: "event_list",
     description: withNote(
-      "Every event — a note that says `kind: event`, or has a `start:` and is not a task — soonest first, with its title, `start`, `end`, whether it is `all_day`, `where` it is, and the project it is in. An event across days is one entry.\n\n" +
-        "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops — with none, it lasts an hour. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its folder or its note, or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.",
+      "Every event — a note that says `kind: event`, or has a `start:` and is no task or project — soonest first, with its title, `start`, `end`, whether it is `all_day`, `where` it is, and the project it is in. An event across days is one entry.\n\n" +
+        "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops — with none, it lasts an hour. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its name or its note — an event is in one when its `project:` line names it — or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.",
     ),
     write: false,
     input: {
@@ -1132,21 +1204,19 @@ const eventTools: Tool[] = [
       for (const day of [since, until])
         if (day !== undefined && dueOf(day) === undefined) throw new ToolError(`\`${day}\` is not a date: write it YYYY-MM-DD`);
       const got = await kit.api("GET", "/__board/list", { vault: v });
-      const folders = projectFolders(got.projects);
-      const want = project ? projectArg(project, got) : null;
+      const names = projectNames(got.projects, got.titles);
+      const inProject = projectFilter(project, got);
       const events = [];
       for (const [name, event] of Object.entries<any>(got.events)) {
-        const home = projectFor(name, folders) ?? null;
-        if (want?.only && !name.startsWith(`${want.only}/`)) continue;
-        if (want?.none && home !== null) continue;
-        if (!tagged(tag, got.tags?.[name])) continue;
+        const home = homeOf(got, names, name);
+        if (!inProject(home) || !tagged(tag, got.tags?.[name])) continue;
         const [first, last] = eventDays(event);
         if ((since && last < since) || (until && first > until)) continue;
         events.push({
           name,
           title: got.titles[name] ?? null,
           ...eventFields(event),
-          project: home,
+          project: home === null ? null : (got.titles[home] ?? leafOf(home)),
           tags: got.tags?.[name] ?? [],
           url: await kit.url(name, "note", v),
         });
@@ -1164,7 +1234,7 @@ const eventTools: Tool[] = [
     name: "event_create",
     description: withNote(
       "Make an event: a note titled `title` that says `kind: event`, with a `start:`, an `end:` and, if given, `where:` it is.\n\n" +
-        "All day is a date — `start: 2026-10-12`, `end: 2026-10-14` is three days, one event across them. A time is `2026-10-03T09:00`, **read in the vault's time zone** (`whoami` says which) — so write the wall-clock time they asked for and no offset; one with an offset, `+02:00` or `Z`, is the moment it names. Its `end` is the moment it stops; a time with no `end` is given one an hour on, and a date with none is that one day. `where` is an address, kept as written, or a link (`https://…`), which the page opens. Its file is named after the title, in `folder` if given — a project's folder puts it in that project. Its description is the note's body: write it with `note_write`. The file is byte for byte what the page's New event writes for the same title, times and place.",
+        "All day is a date — `start: 2026-10-12`, `end: 2026-10-14` is three days, one event across them. A time is `2026-10-03T09:00`, **read in the vault's time zone** (`whoami` says which) — so write the wall-clock time they asked for and no offset; one with an offset, `+02:00` or `Z`, is the moment it names. Its `end` is the moment it stops; a time with no `end` is given one an hour on, and a date with none is that one day. `where` is an address, kept as written, or a link (`https://…`), which the page opens. Its file is named after the title, in `folder` if given; `project` puts it in a project, by its name — a `project:` line, wherever the file is. Its description is the note's body: write it with `note_write`. Without a `project`, the file is byte for byte what the page's New event writes for the same title, times and place.",
     ),
     write: true,
     input: {
@@ -1173,10 +1243,11 @@ const eventTools: Tool[] = [
       end: z.string().optional(),
       where: z.string().optional(),
       folder: z.string().optional(),
+      project: z.string().optional(),
       tags: tagsInput,
       vault,
     },
-    run: async ({ title, start, end, where, folder, tags, vault: v }, kit) => {
+    run: async ({ title, start, end, where, folder, project, tags, vault: v }, kit) => {
       kit.needWrite("make an event");
       const zone = await zoneOf(kit, v);
       const change: { start: string; end?: string } = { start: "" };
@@ -1190,7 +1261,9 @@ const eventTools: Tool[] = [
         throw new ToolError("an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
       }
       /* The page's writer (`eventText`), with the vault's zone for the hour an end-less time is given. */
-      const text = eventText({ title, start: change.start, end: change.end, where }, "", zone);
+      let text = eventText({ title, start: change.start, end: change.end, where }, "", zone);
+      if (project !== undefined)
+        text = withJoin(text, { project: projectLine(project, await kit.api("GET", "/__board/list", { vault: v })) });
       const event = eventOf(text)!;
       if (endsBeforeItStarts(event))
         throw new ToolError(`\`${change.end}\` is before \`${change.start}\`: an event ends after it starts`);
@@ -1232,81 +1305,114 @@ const projectTools: Tool[] = [
   tool({
     name: "project_list",
     description: withNote(
-      "Every project — a folder holding a note with a `project:` in its frontmatter — with its status, colour, title, and how many of its tasks are in each of the seven states. Everything under the folder, subfolders included, is in the project.",
+      "Every project — a note whose frontmatter says `kind: project` — with its note (`name`), what it is called (`title`, its name: a task joins it by a `project:` line naming it), its `state` (`planned`, `active`, `paused`, `done`, `cancelled`), its `target` date, its `milestones`, its progress off its tasks' states (`done` of `total`; a cancelled task is not counted), and what is wrong with it in words (`problems`). Read one with its tasks with `project_read`.",
     ),
     write: false,
     input: { vault },
     run: async ({ vault: v }, kit) => {
       const got = await kit.api("GET", "/__board/list", { vault: v });
+      const names = projectNames(got.projects, got.titles);
+      const states = new Map<string, TaskState[]>();
+      const taskJoins: Record<string, Joined> = {};
+      for (const [name, task] of Object.entries<any>(got.tasks)) {
+        const join = got.joins?.[name] as Joined | undefined;
+        const home = memberOf(join, names);
+        if (!home) continue;
+        taskJoins[name] = join!;
+        states.set(home, [...(states.get(home) ?? []), task.state]);
+      }
       const out = [];
-      for (const [folder, note] of [...projectFolders(got.projects)].sort((a, b) => a[0].localeCompare(b[0]))) {
-        const counts: Record<string, number> = Object.fromEntries(STATES.map((s) => [s, 0]));
-        for (const [name, task] of Object.entries<any>(got.tasks))
-          if (name.startsWith(`${folder}/`) && task.state in counts) counts[task.state]!++;
+      for (const name of Object.keys(got.projects).sort()) {
+        const p = got.projects[name] as Project;
+        const { total, done } = progressOf(states.get(name) ?? []);
         out.push({
-          folder,
-          note,
-          title: got.titles[note] ?? null,
-          ...got.projects[note],
-          tasks: counts,
-          url: await kit.url(note, "note", v),
+          name,
+          title: got.titles[name] ?? leafOf(name),
+          state: p.state,
+          target: p.target ?? null,
+          milestones: p.milestones ?? [],
+          progress: { done, total },
+          problems: projectProblems(name, names, got.projects, got.titles, taskJoins),
+          url: await kit.url(name, "note", v),
         });
       }
       return { projects: out };
     },
   }),
   tool({
+    name: "project_read",
+    description: withNote(
+      "One project, named by its name or its note: what its file says, its progress (how many of its tasks are in each state, and `done` of `total`, a cancelled task not counted), every task whose `project:` line names it — wherever its file is — with the milestone each names, and what is wrong with it in words: another project with its name, a milestone a task names that it does not have. Its goal is the note's body: read it with `note_read`.",
+    ),
+    write: false,
+    input: { project: z.string(), vault },
+    run: ({ project, vault: v }, kit) => kit.api("GET", "/__board/project", { vault: v, query: { name: project } }),
+  }),
+  tool({
     name: "project_create",
     description: withNote(
-      "Make a folder a project: write its project note, titled `title` (the folder's name in words by default). The folder is made if it is not there, and everything in it, now or later, is in the project. `hue` is one of the ten colours. The note's body is the project's description: write it with `note_write`.",
+      "Make a project: a note titled `title` that says `kind: project`, with a `state` (`planned` unless given), a `target` date (`YYYY-MM-DD`) and `milestones` (each `Name, YYYY-MM-DD` or a name), and `goal`, its goal in words, as the body. Its file goes in `folder`, else the vault's tasks folder; where it is means nothing. Its name is its title, and no other project may have it. A task joins it with `task_set`'s `project`.",
     ),
     write: true,
     input: {
-      folder: z.string(),
-      title: z.string().optional(),
-      status: z.enum(PROJECT_STATUSES).default("active"),
-      hue: z.string().optional(),
+      title: z.string(),
+      state: z.enum(PROJECT_STATES).optional(),
+      target: z.string().optional(),
+      milestones: z.array(z.string()).optional(),
+      goal: z.string().optional(),
+      folder: z.string().optional(),
       vault,
     },
-    run: async ({ folder, title, status, hue, vault: v }, kit) => {
+    run: async ({ title, state, target, milestones, goal, folder, vault: v }, kit) => {
       kit.needWrite("make a project");
-      const dir = folder.replace(/^\/+|\/+$/g, "");
-      if (!dir) throw new ToolError("a project is a folder: name one — the top level cannot be a project");
-      const got = await kit.api("GET", "/__board/list", { vault: v });
-      const had = projectFolders(got.projects).get(dir);
-      if (had) throw new ToolError(`\`${dir}\` is a project already: its note is \`${had}\``);
-      const tint = hue === undefined ? undefined : hueOf(hue);
-      if (hue !== undefined && !tint) throw new ToolError(`\`${hue}\` is not a hue: ${HUE_ORDER.join(", ")}`);
-      const leaf = leafOf(dir).replace(/[-_]/g, " ").trim();
-      const named = title ?? (leaf ? leaf[0]!.toUpperCase() + leaf.slice(1) : "Project");
-      const change: Record<string, string | null> = { project: status, ...(tint ? { hue: tint } : {}) };
-      const text = withProject(withTitle("", named, "note"), change);
-      const made = await kit.api("POST", "/__board/create", {
-        vault: v,
-        body: { name: `${dir}/${titleStem(named) || "project"}`, text, kind: "note" },
-      });
-      return { folder: dir, name: made.name, id: made.id, project: change, url: await kit.url(made.name, "note", v) };
+      const body: Record<string, unknown> = { title };
+      for (const [k, x] of Object.entries({ state, target, milestones, goal, folder })) if (x !== undefined) body[k] = x;
+      const made = await kit.api("POST", "/__board/project/create", { vault: v, body });
+      return { ...made, url: await kit.url(made.name, "note", v) };
     },
   }),
   tool({
     name: "project_set",
     description: withNote(
-      'Change a project\'s status or colour. Name it by its folder or its note.\n\n`status: "none"` makes the folder a plain folder again — the note stays, as a plain note. `hue` is one of the ten colours, or `"none"` to take it off.',
+      'Change a project\'s state, target date or milestones, named by its name or its note — or make a plain note a project by giving it a `state`.\n\n`state` is `planned`, `active`, `paused`, `done` or `cancelled`; `"none"` makes it a plain note again, taking only the `kind:` line out. `target` is `YYYY-MM-DD`, or `"none"`. `milestones` replaces the list, each `Name, YYYY-MM-DD` or a name; `[]` takes it out. Only those lines change. To rename a project, use `project_rename`.',
     ),
     write: true,
-    input: { project: z.string(), status: z.enum([...PROJECT_STATUSES, "none"]).optional(), hue: z.string().optional(), vault },
-    run: async ({ project, status, hue, vault: v }, kit) => {
+    input: {
+      project: z.string(),
+      state: z.enum([...PROJECT_STATES, "none"]).optional(),
+      target: z.string().optional(),
+      milestones: z.array(z.string()).optional(),
+      vault,
+    },
+    run: async ({ project, state, target, milestones, vault: v }, kit) => {
       kit.needWrite("change a project");
       const got = await kit.api("GET", "/__board/list", { vault: v });
       // A plain note being made a project is named as itself: the route decides whether it can be.
       const note =
-        project in got.projects ? project : (projectFolders(got.projects).get(project.replace(/^\/+|\/+$/g, "")) ?? project);
+        project in got.projects ? project : (projectNames(got.projects, got.titles).get(nameKey(project))?.[0] ?? project);
       const body: Record<string, unknown> = { name: note };
-      if (status === "none") Object.assign(body, { status: null, hue: null });
-      else if (status !== undefined) body.status = status;
-      if (hue !== undefined && status !== "none") body.hue = hue === "none" ? null : hue;
-      if (Object.keys(body).length === 1) throw new ToolError("say what to change: a `status`, a `hue`, or both");
+      if (state === "none") {
+        if (target !== undefined || milestones !== undefined)
+          throw new ToolError('`state: "none"` makes it a plain note: send nothing else with it');
+        body.kind = null;
+      } else if (state !== undefined) body.state = state;
+      if (target !== undefined) body.target = target === "none" ? null : target;
+      if (milestones !== undefined) body.milestones = milestones;
+      if (Object.keys(body).length === 1)
+        throw new ToolError("say what to change: a `state`, a `target`, `milestones`, or more than one");
       return kit.api("POST", "/__board/project", { vault: v, body });
+    },
+  }),
+  tool({
+    name: "project_rename",
+    description: withNote(
+      "Rename a project, named by its name or its note, to `to` — a name no other project has: its title, its file when the file is called it, and the `project:` line in every task that names it, wherever the task is. Each task is written under its own sha1, so one changed meanwhile keeps its change; `rejoined.missed` lists any that kept changing, which still name the old name: `task_set` with `project` finishes each.",
+    ),
+    write: true,
+    input: { project: z.string(), to: z.string(), vault },
+    run: ({ project, to, vault: v }, kit) => {
+      kit.needWrite("rename a project");
+      return kit.api("POST", "/__board/project/rename", { vault: v, body: { name: project, to } });
     },
   }),
 ];

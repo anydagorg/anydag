@@ -240,6 +240,70 @@ describe("documents", () => {
   });
 });
 
+describe("projects (#719)", () => {
+  it("project_create, project_set, project_list and project_read: a kind with a state, a target and milestones", async () => {
+    const c = await connect();
+    const made = (await call(c, "project_create", { title: "Launch", target: "2026-12-01", goal: "Ship it." })).data;
+    expect(made.name).toBe("Tasks/Launch");
+    expect(made.project).toEqual({ state: "planned", target: "2026-12-01" });
+    expect((await call(c, "project_create", { title: "launch" })).error).toContain("A project is called launch already");
+    await call(c, "project_set", { project: "launch", state: "active", milestones: ["Beta, 2026-10-01"] });
+    const listed = (await call(c, "project_list")).data.projects;
+    expect(listed).toEqual([
+      expect.objectContaining({
+        name: "Tasks/Launch",
+        title: "Launch",
+        state: "active",
+        target: "2026-12-01",
+        milestones: [{ name: "Beta", date: "2026-10-01" }],
+        progress: { done: 0, total: 0 },
+        problems: [],
+      }),
+    ]);
+    expect((await call(c, "project_set", { project: "Launch" })).error).toBeDefined();
+  });
+
+  it("a task joins by its line, wherever it is, and the progress counts no cancelled task", async () => {
+    const c = await connect();
+    await call(c, "project_create", { title: "Launch", milestones: ["Beta"] });
+    const a = (await call(c, "task_create", { title: "One", project: "launch", milestone: "Beta" })).data;
+    expect(a.problem).toBeNull();
+    const b = (await call(c, "task_create", { title: "Two", folder: "far/away", project: "Launch", milestone: "Gamma" })).data;
+    expect(b.problem).toBe("Launch has no milestone called Gamma.");
+    const d = (await call(c, "task_create", { title: "Three", state: "done" })).data;
+    await call(c, "task_set", { name: d.name, project: "Launch" });
+    const e = (await call(c, "task_create", { title: "Four", state: "cancelled", project: "Launch" })).data;
+    expect((await call(c, "task_create", { title: "Five", project: "Nothing" })).error).toContain("no project `Nothing`");
+
+    const read = (await call(c, "project_read", { project: "Launch" })).data;
+    expect(read.tasks.map((t: any) => t.name).sort()).toEqual([a.name, b.name, d.name, e.name].sort());
+    expect(read.progress).toMatchObject({ total: 3, done: 1 });
+    expect(read.problems).toEqual(["A task names the milestone Gamma, which Launch does not have."]);
+    expect((await call(c, "project_list")).data.projects[0].progress).toEqual({ done: 1, total: 3 });
+    expect((await call(c, "task_list", { project: "launch" })).data.tasks.map((t: any) => t.name).sort()).toEqual(
+      [a.name, b.name, d.name, e.name].sort(),
+    );
+    await call(c, "task_set", { name: d.name, project: "none" });
+    expect((await call(c, "project_read", { project: "Launch" })).data.progress).toMatchObject({ total: 2, done: 0 });
+  });
+
+  it("project_rename rewrites the line in each task, and refuses a name another has", async () => {
+    const c = await connect();
+    await call(c, "project_create", { title: "Launch" });
+    await call(c, "project_create", { title: "Other" });
+    const a = (await call(c, "task_create", { title: "One", folder: "x/y", project: "Launch" })).data;
+    expect((await call(c, "project_rename", { project: "Launch", to: "other" })).error).toContain(
+      "A project is called other already",
+    );
+    const renamed = (await call(c, "project_rename", { project: "Launch", to: "Liftoff" })).data;
+    expect(renamed.rejoined).toMatchObject({ from: "Launch", to: "Liftoff", missed: [] });
+    expect(renamed.rejoined.files).toEqual([{ name: a.name, kind: "note" }]);
+    const note = (await call(c, "note_read", { name: a.name })).data;
+    expect(note.text).toContain("project: Liftoff\n");
+    expect((await call(c, "project_read", { project: "Liftoff" })).data.tasks.map((t: any) => t.name)).toEqual([a.name]);
+  });
+});
+
 describe("templates", () => {
   it("template_list, template_starters and note_from_template go through the routes", async () => {
     const c = await connect();

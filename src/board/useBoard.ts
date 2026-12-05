@@ -14,7 +14,7 @@ import { rebaseOps } from "./rebase";
 import type { Board } from "./types";
 import { eventText, type EventChange, type NoteEvent } from "../note/event";
 import { UNTITLED } from "../note/format";
-import type { Project, ProjectChange } from "../note/project";
+import type { JoinChange, Joined, Project, ProjectChange } from "../note/project";
 import type { Task, TaskChange, TaskState } from "../note/task";
 import { blankTable } from "../table/write";
 
@@ -507,11 +507,16 @@ export interface BoardTree {
    */
   tasks: Readonly<Record<string, Task>>;
   /**
-   * Which notes are projects, by name, and their status and colour — a project is a note
-   * whose frontmatter has a `project:`, and the folder it is in is the project. `projectFolders`
-   * turns this into which folder is whose.
+   * Which notes are projects, by name, and their state, target and milestones — a project is a
+   * note whose frontmatter says `kind: project` (#719). `projectNames` turns this into which name is
+   * whose.
    */
   projects: Readonly<Record<string, Project>>;
+  /**
+   * The project each note says it is in, by name — its `project:` line, and its `milestone:` — any
+   * note but a project. Where its file is means nothing (#719).
+   */
+  joins: Readonly<Record<string, Joined>>;
   /**
    * Which notes are events, by name, and when — an event is a note whose frontmatter has a
    * `start:` and no `status:`. What the sidebar's glyph and the calendar draw.
@@ -564,6 +569,7 @@ const NO_BOARDS: BoardTree = {
   titles: {},
   tasks: {},
   projects: {},
+  joins: {},
   events: {},
   tags: {},
   templates: null,
@@ -620,7 +626,27 @@ const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
 const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean => a?.start === b?.start && a?.end === b?.end;
 const sameTags = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
   (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((t, i) => t === b?.[i]);
-const sameProject = (a: Project | undefined, b: Project | undefined): boolean => a?.status === b?.status && a?.hue === b?.hue;
+const sameProject = (a: Project | undefined, b: Project | undefined): boolean =>
+  a?.state === b?.state && a?.target === b?.target && JSON.stringify(a?.milestones) === JSON.stringify(b?.milestones);
+const sameJoin = (a: Joined | undefined, b: Joined | undefined): boolean =>
+  a?.project === b?.project && a?.milestone === b?.milestone;
+
+/**
+ * What a note's change says of the project it is in (#719): `undefined` for none, and `false` when
+ * the server did not say, which is a cue to ask for the list.
+ */
+const joinedOf = (kind: FileKind, change: BoardChange): Joined | undefined | false => {
+  if (kind !== "note") return undefined;
+  return change.joins === undefined ? false : (change.joins ?? undefined);
+};
+
+/** `map` with `name` set to `value`, or taken out when it is `undefined`: a copy, as React's state wants. */
+function put<T>(map: Readonly<Record<string, T>>, name: string, value: T | undefined): Record<string, T> {
+  const out = { ...map };
+  if (value === undefined) delete out[name];
+  else out[name] = value;
+  return out;
+}
 
 /** A listing as the server sent it, or as this browser kept it, with every field it lacks made empty. */
 function treeOf(d: Partial<BoardTree>, fresh: boolean): BoardTree {
@@ -633,6 +659,7 @@ function treeOf(d: Partial<BoardTree>, fresh: boolean): BoardTree {
     titles: d.titles ?? {},
     tasks: d.tasks ?? {},
     projects: d.projects ?? {},
+    joins: d.joins ?? {},
     events: d.events ?? {},
     tags: d.tags ?? {},
     templates: d.templates ?? null,
@@ -778,7 +805,9 @@ export function useBoardList(who: string | null = null): BoardList {
       if (change.resume) return;
       const t = held.current;
       const listed = namesOf(t, kind).includes(change.name);
-      if (change.sha1 === null || !listed || change.title === undefined) return load();
+      /* Which project a note is in, which a server that does not say is one to ask, as below (#719). */
+      const joined = joinedOf(kind, change);
+      if (change.sha1 === null || !listed || change.title === undefined || joined === false) return load();
       /* A note's change says whether it is a task, and a server that does not say is one to ask. */
       if (kind === "note" && change.task === undefined) return load();
       /* And whether it is a project, for the same reason. */
@@ -799,6 +828,7 @@ export function useBoardList(who: string | null = null): BoardList {
         t.titles[change.name] === title &&
         sameTask(t.tasks[change.name], task) &&
         sameProject(t.projects[change.name], project) &&
+        sameJoin(t.joins[change.name], joined) &&
         sameEvent(t.events[change.name], event) &&
         t.questions[change.name] === asks &&
         sameTags(t.tags[change.name], tags)
@@ -814,6 +844,7 @@ export function useBoardList(who: string | null = null): BoardList {
         const projects = { ...was.projects };
         if (project === undefined) delete projects[change.name];
         else projects[change.name] = project;
+        const joins = put(was.joins, change.name, joined);
         const events = { ...was.events };
         if (event === undefined) delete events[change.name];
         else events[change.name] = event;
@@ -823,7 +854,7 @@ export function useBoardList(who: string | null = null): BoardList {
         const tagged = { ...was.tags };
         if (tags === undefined) delete tagged[change.name];
         else tagged[change.name] = tags;
-        return { ...was, titles, tasks, projects, events, questions, tags: tagged };
+        return { ...was, titles, tasks, projects, joins, events, questions, tags: tagged };
       });
       /* A list already on its way was asked before this change, and would put the old title back. */
       lister.stale();
@@ -1094,7 +1125,7 @@ export const retitleFile = (name: string, title: string, kind: FileKind = "board
  * is and `null` takes it out. Resolves to the task the note is now — `null` for a plain note — or
  * `undefined` when the write was refused.
  */
-export const setTask = async (name: string, change: TaskChange): Promise<Task | null | undefined> => {
+export const setTask = async (name: string, change: TaskChange & JoinChange): Promise<Task | null | undefined> => {
   const done = await boardCall<{ task?: Task | null }>("task", { name, ...change });
   return done.ok ? (done.data.task ?? null) : undefined;
 };
@@ -1119,16 +1150,17 @@ export const setEvent = async (name: string, change: EventChange): Promise<NoteE
 };
 
 /**
- * Change a project's status or colour, or make its note a plain note again: the
- * `project:` and `hue:` lines and nothing else, through `POST /__board/project` — `setTask`'s shape.
- * The route names the status `status`, the page's `Project` does too, and the file says `project:`.
+ * Change a project's state, target or milestones, or make its note a plain note again (`kind: null`,
+ * the kind line alone): those lines and nothing else, through `POST /__board/project` — `setTask`'s
+ * shape (#719).
  */
-export const setProject = async (name: string, change: ProjectChange): Promise<Project | null | undefined> => {
-  const body: Record<string, unknown> = { name };
-  if ("project" in change) body.status = change.project ?? null;
-  if ("hue" in change) body.hue = change.hue ?? null;
-  const done = await boardCall<{ project?: Project | null }>("project", body);
-  return done.ok ? (done.data.project ?? null) : undefined;
+/**
+ * Set a project's lines, or make a note one or a note again (`POST /__board/project`): `null` when it
+ * landed, or the refusal in the server's words — another project with its name, say.
+ */
+export const projectCall = async (name: string, change: ProjectChange): Promise<string | null> => {
+  const done = await boardCall("project", { name, ...change });
+  return done.ok ? null : done.error;
 };
 
 export const duplicateBoard = (name: string, to?: string, kind: FileKind = "board"): Promise<string | null> =>
