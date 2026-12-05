@@ -34,6 +34,7 @@ function eventItem(e: RangeEvent): CalItem {
     event: e.event,
     ...(e.occurrence ? { occurrence: e.occurrence, series: e.series } : {}),
     ...(e.outside ? { outside: e.outside } : {}),
+    ...(e.kept ? { kept: e.kept } : {}),
   };
 }
 

@@ -228,8 +228,43 @@ describe("a day's marks", () => {
       expect.objectContaining({
         name: "outside:abc:u1:2026-12-01T09:30Z",
         title: "Standup",
-        outside: { calendar: "Work", read: "2026-12-01T08:00:00Z" },
+        outside: { calendar: "Work", read: "2026-12-01T08:00:00Z", id: "abc", uid: "u1" },
       }),
+    ]);
+  });
+
+  it("a file kept from an outside event is one row with it, and drawn at its time now when it moved (#739)", () => {
+    const standup = {
+      id: "abc",
+      uid: "u1",
+      title: "Standup",
+      calendar: "Work",
+      read: "2026-12-01T08:00:00Z",
+      event: { start: "2026-12-01T10:00Z", end: "2026-12-01T10:15Z" },
+    };
+    const index = indexOf({
+      events: { standup: { start: "2026-12-01T09:30Z", end: "2026-12-01T09:45Z", from: "Work", uid: "u1" } },
+      outside: [standup],
+    });
+    const tie = { state: "here" as const, event: { title: "Standup", start: "2026-12-01T10:00Z", end: "2026-12-01T10:15Z" } };
+    const got = calendarRange(
+      { ...index, ties: new Map([[JSON.stringify(["Work", "u1"]), tie]]) },
+      { range: "day", date: "2026-12-01" },
+      at("2026-12-01"),
+    );
+    const now = { start: "2026-12-01T10:00Z", end: "2026-12-01T10:15Z" };
+    expect(got.days[0]!.events).toEqual([
+      expect.objectContaining({
+        name: "standup",
+        event: expect.objectContaining(now),
+        kept: { state: "moved", calendar: "Work", now },
+      }),
+    ]);
+    /* With no tie answered, the file is a plain event at its own time, and the outside one is drawn too. */
+    const plain = calendarRange(index, { range: "day", date: "2026-12-01" }, at("2026-12-01"));
+    expect(plain.days[0]!.events.map((e) => [e.name, e.event.start, e.kept])).toEqual([
+      ["standup", "2026-12-01T09:30Z", undefined],
+      ["outside:abc:u1:2026-12-01T10:00Z", "2026-12-01T10:00Z", undefined],
     ]);
   });
 });

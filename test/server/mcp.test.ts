@@ -642,6 +642,7 @@ describe("other calendars (#738)", () => {
     expect(both.data.outside).toEqual([
       {
         calendar: "Work",
+        uid: "standup@work",
         title: "Stand-up",
         start: "2026-12-01T09:00:00Z",
         end: "2026-12-01T09:15:00Z",
@@ -650,6 +651,7 @@ describe("other calendars (#738)", () => {
       },
       {
         calendar: "Work",
+        uid: "standup@work",
         title: "Stand-up",
         start: "2026-12-08T09:00:00Z",
         end: "2026-12-08T09:15:00Z",

@@ -58,6 +58,7 @@ the app's home).
   `api.md`, *The local OpenAPI document* in `server.md`).
 - `node scripts/snapshot.mjs <board>` — render a board and print its diagnostics.
 - `npm run site:pictures` — redraw the landing page's pictures from the showcase vaults, in the Playwright image (`site/README.md`).
+- `npm run site:colours` — write the landing page's colours from the two Paper themes (`check:site-colours` holds them); `npm run site:check` — the page in a browser, by hand (`site/README.md`).
 - `node scripts/bench.mjs [--quick]` — measure memory, CPU and timings on synthetic vaults (`docs/architecture/limits.md`).
 - `node scripts/release-report.mjs <version>` — write and print a stable release's development health report (`docs/metrics/README.md`).
 - `node scripts/visual-review.mjs <pr>` / `--all` — the local, agent-driven visual review of a pull request's chrome, or
@@ -200,7 +201,7 @@ card's system prompt), `docs/parity.json` and `docs/PARITY.md`, `skills/anydag/`
 
 The pre-commit hook first runs `scripts/secrets.sh` (gitleaks over the staged change; CI's `secrets`
 job and the nightly run it too). `npm run checks` is the fast tier (Biome lint and format check, knip, typecheck of all three tsconfigs, `check:version`,
-`check:case`, `check:theme`, `check:literals`, `check:icons`, `check:skill`, `check:design`, `check:openapi`,
+`check:case`, `check:theme`, `check:literals`, `check:icons`, `check:skill`, `check:design`, `check:site-colours`, `check:openapi`,
 `check:duplication`, `check:complexity`, `test/parity.test.ts`, vitest). It needs no browser and is the pre-commit hook. Pre-push runs `npm run lint:promises` and the
 store's contracts over a watched vault (about 30 s, the two checks only CI used to run). The
 Playwright suite is the slow tier and runs in the pinned Docker image, locally (`npm run e2e:docker`)

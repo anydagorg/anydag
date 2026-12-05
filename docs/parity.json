@@ -501,6 +501,30 @@
       "mcp": {"refused": "Adding and removing a calendar are the person's, in Settings, like the address itself (#738)."}
     },
     {
+      "id": "calendars.kept",
+      "area": "Events",
+      "what": "How the outside events kept files name stand in their calendars' last copies: there and when, gone, a series, or no such calendar here — reading only, never writing",
+      "rest": ["POST /api/calendars/kept"],
+      "cli": {"admin": false},
+      "mcp": {"via": ["event_list"], "why": "event_list says each kept event's `kept` state and leaves out the outside entry a kept file stands for (#739)."}
+    },
+    {
+      "id": "event.keep",
+      "area": "Events",
+      "what": "Keep an outside event in the vault: a note of its own with from: (the calendar's name) and uid:, drawn as one row with it",
+      "rest": ["POST /__board/event/keep"],
+      "cli": {"admin": false},
+      "mcp": ["event_keep"]
+    },
+    {
+      "id": "event.follow",
+      "area": "Events",
+      "what": "Take the offer a kept event makes when its outside event moved: its start and end set to the outside event's, with the base it was read at",
+      "rest": ["POST /__board/event/kept"],
+      "cli": {"admin": false},
+      "mcp": ["event_follow"]
+    },
+    {
       "id": "project.list",
       "area": "Projects",
       "what": "Every project — a note that says `kind: project` — with its state, target, milestones, progress off its tasks and what is wrong with it",

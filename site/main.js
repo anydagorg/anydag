@@ -1,10 +1,13 @@
 /* AnyDag.com — what this page's script does: switch the theme, put the visitor's system first among
-   the download buttons, and open a screenshot over the page. No analytics, no cookies, no
-   third-party requests. */
+   the download buttons, and play the Graph coming to rest once. Without it the page is whole: the
+   system's theme, three plain download links per group, and the Graph's still. No analytics, no
+   cookies, and no request to another host. */
 
 (() => {
   const root = document.documentElement;
   const toggle = document.querySelector(".theme");
+
+  /* ------------------------------------------------------------- the theme */
 
   function store(theme) {
     try {
@@ -24,15 +27,18 @@
 
   paint(root.dataset.theme === "dark" ? "dark" : "light");
 
-  toggle?.addEventListener("click", () => {
-    const theme = root.dataset.theme === "dark" ? "light" : "dark";
-    paint(theme);
-    store(theme);
-  });
+  /* The switch is hidden in the page as written, since it does nothing without this script. */
+  if (toggle) {
+    toggle.hidden = false;
+    toggle.addEventListener("click", () => {
+      const theme = root.dataset.theme === "dark" ? "light" : "dark";
+      paint(theme);
+      store(theme);
+    });
+  }
 
   /* Follow the system while the visitor has not made a choice of their own. */
-  const system = matchMedia("(prefers-color-scheme: dark)");
-  system.addEventListener("change", (event) => {
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (event) => {
     let chosen = null;
     try {
       chosen = localStorage.getItem("anydag-site-theme");
@@ -42,9 +48,11 @@
     if (chosen !== "light" && chosen !== "dark") paint(event.matches ? "dark" : "light");
   });
 
-  /* The downloads. The page ships three plain links to the files; this puts the visitor's system
-     first, spelt out, and makes the other two smaller. A phone, which the app does not run on, is
-     offered the downloads section. `anydagSystem` is detect.js. */
+  /* ---------------------------------------------------------- the downloads */
+
+  /* The page ships three plain links to the files in each group; this puts the visitor's system
+     first, spelt out, and makes the other two quiet. A phone, which the app does not run on, is
+     offered the download section instead. `anydagSystem` is detect.js. */
   const narrow = matchMedia("(max-width: 480px)");
 
   const visitor = () =>
@@ -59,7 +67,7 @@
   function paintGroup(group, system) {
     const links = ["linux", "windows", "mac"].map((name) => group.querySelector(`[data-system="${name}"]`));
     const first = links.find((link) => link.dataset.system === system);
-    /* The downloads section has no phone button: it is where that button goes. */
+    /* The download section has no phone button: it is where that button goes. */
     const phone = group.querySelector(".downloads__phone");
     const onPhone = system === "phone" && phone !== null;
     if (phone) phone.hidden = !onPhone;
@@ -75,11 +83,6 @@
   function paintDownloads() {
     const system = visitor();
     for (const group of document.querySelectorAll(".downloads")) paintGroup(group, system);
-    for (const card of document.querySelectorAll(".platform")) {
-      const here = card.dataset.platform === system;
-      card.classList.toggle("is-detected", here);
-      card.querySelector(".platform__tag").hidden = !here;
-    }
   }
 
   paintDownloads();
@@ -94,70 +97,51 @@
       for (const link of document.querySelectorAll('.downloads [data-system="mac"]')) {
         link.href = link.href.replace("-arm64.dmg", "-x64.dmg");
       }
-      for (const chip of document.querySelectorAll("[data-chip]")) chip.textContent = "The macOS download is for Intel Macs.";
     })
     .catch(() => {
       /* A browser that refuses the question gets Apple Silicon. */
     });
 
-  /* A screenshot opens in a dialog over the page instead of navigating away. The link is still a
-     link: with JavaScript off it opens the image itself, as it did before. */
-  const lightbox = document.getElementById("lightbox");
-  if (lightbox && typeof lightbox.showModal === "function") {
-    const image = lightbox.querySelector(".lightbox__image");
-    const caption = lightbox.querySelector(".lightbox__caption");
-    const close = lightbox.querySelector("[data-lightbox-close]");
-    let opener = null;
+  /* -------------------------------------------------------------- the Graph */
 
-    const open = (link) => {
-      const thumb = link.querySelector("img");
-      if (!thumb) return;
-      const figure = link.closest("figure");
-      const text = figure?.querySelector("figcaption");
-      opener = link;
-      image.src = link.href;
-      image.alt = thumb.alt || "";
-      caption.innerHTML = text ? text.innerHTML : image.alt;
-      lightbox.showModal();
-      document.documentElement.classList.add("lightbox-open");
-    };
+  /* When the Graph comes into view it plays a few seconds of itself coming to rest, once, and then
+     the still takes its place for good (L5.2). Not with reduced motion, not on the phone crop (the
+     recording is the desktop crop), and never in a loop. Any failure leaves the still. */
+  const graph = document.querySelector("[data-graph]");
+  const still = matchMedia("(prefers-reduced-motion: reduce), (max-width: 759px)");
+  if (!graph || still.matches || !("IntersectionObserver" in globalThis)) return;
 
-    for (const link of document.querySelectorAll(".shot__link")) {
-      link.addEventListener("click", (event) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-        event.preventDefault();
-        open(link);
-      });
-    }
+  const video = document.createElement("video");
+  video.muted = true;
+  video.playsInline = true;
+  video.preload = "none";
+  video.setAttribute("aria-hidden", "true");
+  video.setAttribute("tabindex", "-1");
 
-    close?.addEventListener("click", () => lightbox.close());
+  let done = false;
+  const rest = () => {
+    if (done) return;
+    done = true;
+    graph.classList.remove("graph--waiting");
+    video.remove();
+  };
 
-    /* The dialog has one control. Keep Tab on it rather than letting focus fall to the page behind. */
-    lightbox.addEventListener("keydown", (event) => {
-      if (event.key !== "Tab") return;
-      const focusable = [
-        ...lightbox.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])"),
-      ];
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    });
+  graph.classList.add("graph--waiting");
+  video.addEventListener("ended", rest);
+  video.addEventListener("error", rest);
+  still.addEventListener("change", () => {
+    if (still.matches) rest();
+  });
 
-    lightbox.addEventListener("click", (event) => {
-      if (event.target === lightbox) lightbox.close();
-    });
-
-    lightbox.addEventListener("close", () => {
-      document.documentElement.classList.remove("lightbox-open");
-      image.removeAttribute("src");
-      opener?.focus();
-    });
-  }
+  const watch = new IntersectionObserver(
+    (entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      watch.disconnect();
+      video.src = "assets/pictures/graph-settling.webm";
+      graph.append(video);
+      video.play().catch(rest);
+    },
+    { threshold: 0.4 },
+  );
+  watch.observe(graph);
 })();

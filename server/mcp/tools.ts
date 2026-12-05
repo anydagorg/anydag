@@ -51,6 +51,7 @@ import { repeatOf, untilOf, withSeries } from "../../src/note/repeat";
 import { occurrences } from "../../src/note/series";
 import type { DayHolds, Mark, RangeAnswer, RangeEvent } from "../../src/calendar/range";
 import { remindProblem, withRemind } from "../../src/note/remind";
+import { matchKept, tieKey, tiesAsked, type KeptRow, type Tie } from "../../src/calendar/kept";
 import type { Plan } from "../../src/note/plan";
 import { plusWeeks } from "../../src/note/week";
 import { joinOf, withJoin } from "../../src/note/project";
@@ -276,7 +277,7 @@ async function outsideEvents(kit: Kit, since: string, until: string) {
   const got = await kit.api("GET", `/api/calendars/events?from=${since}&to=${until}`);
   const names = new Map<string, string>((got.calendars as { id: string; name: string }[]).map((c) => [c.id, c.name]));
   return (
-    (got.events as { calendar: string; title: string; start: string; end?: string; where?: string }[])
+    (got.events as { calendar: string; uid: string; title: string; start: string; end?: string; where?: string }[])
       .filter((e) => {
         const [first, last] = eventDays(e);
         return last >= since && first <= until;
@@ -284,6 +285,7 @@ async function outsideEvents(kit: Kit, since: string, until: string) {
       /* Not `eventFields`: an occurrence of another calendar's repeat is no series here, and has no `repeat` to say (#736). */
       .map((e) => ({
         calendar: names.get(e.calendar) ?? null,
+        uid: e.uid,
         title: e.title,
         start: e.start,
         end: e.end ?? null,
@@ -291,6 +293,47 @@ async function outsideEvents(kit: Kit, since: string, until: string) {
         where: e.where ?? null,
       }))
   );
+}
+
+/** How the outside event a kept event names stands (#739), as `event_list` says it: `null` for an event not kept from one. */
+type KeptSaid = {
+  calendar: string;
+  uid: string;
+  state: KeptRow["state"] | "absent" | "repeats";
+  now: { start: string; end: string | null } | null;
+} | null;
+
+/**
+ * Each kept event's tie (#739) and the outside entries a kept file stands for — one entry, not two:
+ * `matchKept`, the calendar's own rule, over the ties `/api/calendars/kept` answers. It reads the copies
+ * the app has and writes nothing.
+ */
+async function keptFor(
+  kit: Kit,
+  events: Record<string, any>,
+  outside: readonly { calendar: string | null; uid: string; start: string; end: string | null }[],
+): Promise<{ said(name: string): KeptSaid; hidden: Set<number> }> {
+  const asked = tiesAsked(events);
+  const answered: ({ from: string; uid: string } & Tie)[] = asked.length
+    ? (await kit.api("POST", "/api/calendars/kept", { body: { kept: asked } })).kept
+    : [];
+  const ties = new Map(answered.map((t) => [tieKey(t), t as Tie]));
+  const ones = outside.flatMap((o, i) =>
+    o.calendar === null
+      ? []
+      : [{ calendar: o.calendar, uid: o.uid, start: o.start, ...(o.end ? { end: o.end } : {}), key: String(i) }],
+  );
+  const { rows, hidden } = matchKept(events, ones, ties);
+  const said = (name: string): KeptSaid => {
+    const e = events[name];
+    if (!e?.from || !e.uid) return null;
+    const row = rows.get(name);
+    const tie = ties.get(tieKey({ from: e.from, uid: e.uid }));
+    const state = row?.state ?? (tie?.state === "repeats" ? "repeats" : "absent");
+    const now = row?.state === "moved" ? { start: row.now.start, end: row.now.end ?? null } : null;
+    return { calendar: e.from, uid: e.uid, state, now };
+  };
+  return { said, hidden: new Set([...hidden].map(Number)) };
 }
 
 function eventDays(event: { start: string; end?: string }): [string, string] {
@@ -1414,6 +1457,14 @@ const rangeEventOut = (e: RangeEvent) => ({
   where: e.event.where ?? null,
   from: e.outside ? e.outside.calendar : "vault",
   occurrence: e.occurrence ?? null,
+  kept: e.kept ? keptRowOut(e.kept) : null,
+});
+
+/** A kept event's row (#739) as `calendar_range` reports it: its calendar, how it stands, and a moved one's time now — the time it is listed at. */
+const keptRowOut = (k: KeptRow) => ({
+  calendar: k.calendar,
+  state: k.state,
+  now: k.state === "moved" ? { start: k.now.start, end: k.now.end ?? null } : null,
 });
 
 /** A mark of `/__board/calendar`'s answer as `calendar_range` reports it. */
@@ -1486,7 +1537,7 @@ const rangeTools: Tool[] = [
     name: "calendar_range",
     description: withNote(
       "What a day, a week or a month holds — the calendar's own answer (#740), the same the Calendar page and the week's plan read. `range` is `day`, `week` (the default) or `month`; `date` is a day in it (`YYYY-MM-DD`, or left out for today); `week_start` is the day weeks start on (`0` Sunday to `6` Saturday; left out, the person's *Weeks start on*).\n\n" +
-        "Each day lists, in this order: its `marks` — what is fixed: a task's `deadline` (its `due`, `overdue` once passed and not finished, spanning from the task's start when it has one), a task's `start` with no due date, a project's `milestone` or `target` (with the `project`'s name), and an `event` that lasts all day; a mark across several days is listed on each with its `first` and `last` — then its `events` by the time they start, each saying where it is `from` (`vault`, or another calendar's name; one from another calendar has no `name` and cannot be changed), an occurrence of a series with its `occurrence` date; then the `tasks` picked for it (a finished one stays on its day; one not finished leaves its day once the day has passed, for the week's `no_day`); and `notes`, how many notes were made on it (`count`) and their `list`. A note is never one of the plans.\n\n" +
+        "Each day lists, in this order: its `marks` — what is fixed: a task's `deadline` (its `due`, `overdue` once passed and not finished, spanning from the task's start when it has one), a task's `start` with no due date, a project's `milestone` or `target` (with the `project`'s name), and an `event` that lasts all day; a mark across several days is listed on each with its `first` and `last` — then its `events` by the time they start, each saying where it is `from` (`vault`, or another calendar's name; one from another calendar has no `name` and cannot be changed), an occurrence of a series with its `occurrence` date, and `kept` for an event kept from another calendar (#739) whose calendar is here — `same`, `moved` (listed at the outside event's time `now`, the file keeping its own until `event_follow`) or `gone`; the outside entry it was kept from is not listed again; then the `tasks` picked for it (a finished one stays on its day; one not finished leaves its day once the day has passed, for the week's `no_day`); and `notes`, how many notes were made on it (`count`) and their `list`. A note is never one of the plans.\n\n" +
         "A day and a week add `week`, the week's side: its tasks with no day yet (`no_day`: no pick, carried in from a week that ended, or a pick already past and not finished), how many of its tasks are `planned` (all but cancelled) and `done`, and how many tasks wait in Todo for a week (`waiting_in_todo`); and `next_week`: how many tasks are planned for it and its marks. A month's days hold only marks, events and notes — never a picked task — and `weeks` says each week's count (`planned`, and `done` for this week and past ones; `when` is `past`, `this` or `coming`). Every day is read in the vault's time zone (`time_zone`); nothing is written.",
     ),
     write: false,
@@ -1515,7 +1566,8 @@ const eventTools: Tool[] = [
       "Every event — a note that says `kind: event`, or has a `start:` and is no task or project — soonest first, with its title, `start`, `end`, whether it is `all_day`, `where` it is, how it `repeat`s, how long before it the app reminds (`remind`), and the project it is in. An event across days is one entry, and so is an event that repeats: one file is the series.\n\n" +
         "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops — with none, it lasts an hour. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its name or its note — an event is in one when its `project:` line names it — or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.\n\n" +
         "`repeat` is `null`, or the series: its `rule` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included, `null` for never), and the days it `skip`s. Its first occurrence is `start`, and every occurrence keeps that wall-clock time in the vault's time zone; `monthly` on a day a month lacks falls on the month's last day, and `yearly` on 29 February on 28 February. A series is listed when one of its occurrences touches `since`–`until`, and with both given its `occurrences` there are listed too (at most 1,100), each with its `date` — the day to name in `event_set`'s `date`.\n\n" +
-        "With both `since` and `until`, `outside` lists the events of the person's other calendars on those days too (`calendar_list` names them), each occurrence of its own repeats on its own — worked out from its calendar's rule, never a series here: `{calendar, title, start, end, all_day, where}`. They are not files and cannot be changed here: read from the last copy the app has, which may be a few minutes old. They are in no project and carry no tags, so `project` or `tag` (but `none`) leaves them out.",
+        "With both `since` and `until`, `outside` lists the events of the person's other calendars on those days too (`calendar_list` names them), each occurrence of its own repeats on its own — worked out from its calendar's rule, never a series here: `{calendar, uid, title, start, end, all_day, where}`. They are not files and cannot be changed here: read from the last copy the app has, which may be a few minutes old. They are in no project and carry no tags, so `project` or `tag` (but `none`) leaves them out. `event_keep` keeps one in the vault.\n\n" +
+        "`kept` is `null`, or — an event kept from another calendar (`from:` and `uid:` lines) — how that outside event stands: `{calendar, uid, state, now}`. `state` is `same`; `moved`, with `now` its new `{start, end}` (the file keeps its own time until `event_follow` moves it); `gone` from its calendar (the file stays); `absent`, no calendar of that name added on this machine (the file is a plain event); or `repeats`. An outside entry a kept event stands for is left out of `outside`: one entry, not two.",
     ),
     write: false,
     input: {
@@ -1563,7 +1615,13 @@ const eventTools: Tool[] = [
           soonest(a).start.localeCompare(soonest(b).start) ||
           (a.title ?? a.name).localeCompare(b.title ?? b.name),
       );
-      return { events, ...(await outsideFor(kit, { since, until, project, tag })), time_zone: zone };
+      /* A kept event says how its outside event stands, and an outside entry a kept file stands for is
+         left out: one entry, not two (#739). */
+      const near = await outsideFor(kit, { since, until, project, tag });
+      const kept = await keptFor(kit, got.events, near.outside ?? []);
+      const tied = events.map((e) => ({ ...e, kept: kept.said(e.name) }));
+      const outside = near.outside?.filter((_, i) => !kept.hidden.has(i));
+      return { events: tied, ...(outside ? { outside } : {}), time_zone: zone };
     },
   }),
   tool({
@@ -1690,6 +1748,46 @@ const eventTools: Tool[] = [
         );
       const { name: _, ...change } = body;
       return kit.api("POST", "/__board/event/occurrence", { vault: v, body: { name, date, ...change, base: read.base } });
+    },
+  }),
+  tool({
+    name: "event_keep",
+    description: withNote(
+      "Keep an event of another calendar in the vault (#739): a note of its own, `kind: event`, at the outside event's time and place, with `from:` — the calendar's name, never its address — and `uid:`, the outside event's id. Notes on it go in its body (`note_write`). The calendar and `event_list` show one entry for the two.\n\n" +
+        "`calendar` is its name or id (`calendar_list`) and `uid` the event's (`event_list`'s `outside`). For an event that repeats, `start` says which occurrence, as `outside` lists it. The note is named after the event's title, in `folder` if given. Kept already, the note that keeps it is answered with `made: false` and nothing is written. When the outside event moves later, the note keeps its time until `event_follow`; a refresh of the calendar never writes to the vault.",
+    ),
+    write: true,
+    input: {
+      calendar: z.string(),
+      uid: z.string(),
+      start: z.string().optional(),
+      folder: z.string().optional(),
+      vault,
+    },
+    run: async ({ calendar, uid, start, folder, vault: v }, kit) => {
+      kit.needWrite("keep an event");
+      const listed = (await kit.api("GET", "/api/calendars")).calendars as { id: string; name: string }[];
+      const found = listed.find((c) => c.id === calendar) ?? listed.find((c) => c.name === calendar);
+      if (!found)
+        throw new ToolError(`no calendar called \`${calendar}\` is added on this machine: \`calendar_list\` names them`);
+      const got = await kit.api("POST", "/__board/event/keep", {
+        vault: v,
+        body: { calendar: found.id, uid, ...(start !== undefined ? { start } : {}), ...(folder !== undefined ? { folder } : {}) },
+      });
+      return { ...got, url: await kit.url(got.name, "note", v) };
+    },
+  }),
+  tool({
+    name: "event_follow",
+    description: withNote(
+      "Move a kept event to its outside event's new time — the offer the calendar makes when `event_list` says `kept.state` is `moved` (#739). Its `start:` and `end:` become the outside event's, written in the vault's time zone, and nothing else changes. `base` is the sha1 `note_read` gave; left out, the note is read now. A stale one is refused and nothing is written. Refused when the outside event is gone, repeats, or its calendar is not added here; `changed: false` when the times already agree.",
+    ),
+    write: true,
+    input: { name: z.string(), base: z.string().optional(), vault },
+    run: async ({ name, base, vault: v }, kit) => {
+      kit.needWrite("move a kept event");
+      const at = base ?? (await kit.api("GET", "/__board/get", { vault: v, query: { name, kind: "note" } })).base;
+      return kit.api("POST", "/__board/event/kept", { vault: v, body: { name, base: at } });
     },
   }),
 ];

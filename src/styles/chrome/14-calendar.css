@@ -162,6 +162,9 @@
 .dag-cal-column > .dag-calendar__item .dag-calendar__place { flex-basis: 100%; white-space: nowrap; }
 .dag-cal-column > .dag-calendar__item .dag-calendar__place::before { content: none; }
 .dag-calendar__item[data-kind="event"] .dag-calendar__mark { color: var(--dag-color-accent); }
+/* A kept event whose outside event moved or is gone (#739): said after its title in words, in the
+   quieter ink, never a hue. `dag-calendar__kept` and `data-dag-cal-kept*` were nobody's. */
+.dag-calendar__kept { flex: none; color: var(--dag-color-slate); font-style: italic; }
 
 /* An item's menu: the sidebar's menu control, placed at the pointer (or under the item, from the
    keyboard) and kept inside the window by `menuWithin`. Names grepped first: `dag-cal-menu*` and

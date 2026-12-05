@@ -32,6 +32,7 @@ import { failure } from "./http";
 import { scoped } from "./scope";
 import { chatGuard, chatRoutes } from "./routes/chat";
 import { calendarRoutes } from "./routes/calendars";
+import { keptRoutes } from "./routes/kept";
 import { docRoutes } from "./routes/docs";
 import { eventRoutes } from "./routes/events";
 import { feedbackRoutes } from "./routes/feedback";
@@ -346,6 +347,7 @@ export function routes(opts: ServerOptions, passed: WeakSet<Request>): Hono {
   relationRoutes(app, s);
   tagRoutes(app, s);
   calendarRoutes(app, s);
+  keptRoutes(app, s);
   if (cloud) {
     syncRoutes(app, s);
     telemetryRoutes(app, s);
