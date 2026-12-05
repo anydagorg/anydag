@@ -98,9 +98,9 @@ above must say so. The one switch today is `cloud`, and no release build says it
 
 | Feature | REST | CLI | MCP |
 |---|---|---|---|
-| Every event, with when it starts and ends, where it is and how it repeats — a series once, with its occurrences in a range — soonest first; one project or tag | `GET /__board/list` | · | `event_list` |
-| Make an event: a note that says kind: event, with a start, an end, a place, and how it repeats | `POST /__board/create` | · | `event_create` |
-| Move an event, say where it is, make it repeat (`repeat`, `until`, `skip`), or make a note an event and back | `POST /__board/event` | · | `event_set` |
+| Every event, with when it starts and ends, where it is, how it repeats and its reminder — a series once, with its occurrences in a range — soonest first; one project or tag | `GET /__board/list` | · | `event_list` |
+| Make an event: a note that says kind: event, with a start, an end, a place, how it repeats and a reminder | `POST /__board/create` | · | `event_create` |
+| Move an event, say where it is, make it repeat (`repeat`, `until`, `skip`), say when it reminds, or make a note an event and back | `POST /__board/event` | · | `event_set` |
 | Move or change one occurrence of an event that repeats alone (this one): a file of its own, and the date in the series' skip | `POST /__board/event/occurrence` | · | `event_set` |
 | What a day, a week or a month holds: each day's marks, events, picked tasks and count of notes; the week's tasks with no day yet and what next week holds; a month's count for each week — worked out from the index, never written | `GET /__board/calendar` | · | `calendar_range` |
 | The person's other calendars, by name and when each was last read — never an address | `GET /api/calendars` | · | `calendar_list` |

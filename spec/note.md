@@ -70,6 +70,7 @@ none of them.
 | `project` `milestone` | the project a note is **in** (below), unless the note is a project |
 | `start` `end` `where` | an **event** (below), unless the note is a task or a project |
 | `repeat` `until` `skip` | a **series**: an event that repeats (below) |
+| `remind` | an event's **reminder** (below) |
 | `tags` | the **tags** (below) |
 
 A `status:` line is not one of them. It is the author's, like any key the table does not name.
@@ -351,6 +352,20 @@ first back.
 Cases: `event-repeats`, `event-repeat-unread`, `event-repeat-unknown`, `event-repeat-word`, and
 the occurrences, `occurrences.json`.
 
+#### Reminder
+
+`remind` is how long before its start an app reminds of an event (v0.2, #737): a whole number of up to
+four digits, then `m` (minutes), `h` (hours) or `d` (days), as in `30m`, `1h`, `1d`. It is read lenient
+in spelling only: the value is trimmed, one space may come before the unit, and the unit may be in
+either case. It is reported **normalised**, `30m`: the number with no leading zeros, the unit in lower
+case. Anything else, a number alone, another unit or a value that is not a string, is no reminder, the
+event is read without one, and its line is left as it is. An all-day event's start, for a reminder, is
+the start of its day in the vault's time zone, and a series' reminder is counted from each
+occurrence's start, so each occurrence has one. A reminder is part of an event only: on a note that is
+no event it means nothing. When an app shows it, and whether it shows one missed, is the app's.
+
+Cases: `event-remind`, `event-remind-spelling`, `event-remind-invalid`.
+
 #### Tags
 
 Tags are read **from the lines of the frontmatter, not from YAML**, so a block YAML cannot read can
@@ -520,6 +535,16 @@ Cases: `project-make`, `project-milestones`, `project-unmake`.
 An edit is `{"join": {"project"?, "milestone"?}}`. Each is set by *Setting keys*, written as the tags
 writer writes an entry. A new `milestone:` goes right after the `project:` line's lines. Leaving a
 project (`"project": null`) takes the `milestone:` line out too. Cases: `join-set`, `join-leave`.
+
+### A reminder
+
+An edit is `{"remind": "…" | null}`. A value is written as it is reported (normalised, `30m`), and
+`null` takes its line out. The line is set by *Setting keys*; a new one goes right after the event's
+last line, the first present of `skip`, `until`, `repeat`, `where`, `end` and
+`start`, and at the end of the block when the note
+has none of them. A writer checks the value first and refuses one that is no reminder, saying why.
+
+Cases: `event-remind`, `event-remind-remove`, `event-remind-series`.
 
 ### Tags
 
