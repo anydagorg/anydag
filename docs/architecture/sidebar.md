@@ -39,7 +39,8 @@ and `dag:sidebar` remembers, with the person's preferences; while it is away a h
 the page; and a window under 720px never docks it — a phone, where it is a sheet over the whole
 window, which a tap on the toggle brings up. The sheet carries a **Home** row at the top,
 because the page header has no logo and the sheet's head has no mark:
-without it, a file open on a phone had no way back to Home. From 720px it docks, and its
+without it, a file open on a phone had no way back to Home. From 720px it docks when the page
+keeps its floor of 560px beside it (*What gives way*, below), and its
 default width of 272px gives way to a quarter of the window, never under 232px, which is what a
 929px laptop window had room for and could not keep. A width somebody dragged is theirs up to half
 the window and 640px: under the quarter rule the grip on that same window moved nothing at all, and
@@ -625,8 +626,55 @@ each a column of their own, added side by side: with all of them open a 1440px w
 - **A task's room** for its properties beside the text is measured on `.dag-docs__under` (the page and
   the panel together), never on the page alone, which narrows when the panel opens and would fold the
   panel it had just made room for.
-- **Under 720px** the panel is a sheet over the window, as the Assistant's was. How it gives way
-  between 720px and a laptop is its own issue.
+- **Under 720px** the panel is a sheet over the window, as the Assistant's was, and Escape closes it;
+  between there and the width that docks it, it is a drawer over the page (*What gives way*, below).
+  **Docked, Escape never closes it** (#681): its button, `Ctrl/⌘+Shift+\` (Details) or `Ctrl/⌘+J`
+  (the Assistant) does (*The keys every page shares* in `getting-around.md`).
+
+### What gives way
+
+**The page has a floor of 560px** (#671, decision 3.4). Before it, the shell had one breakpoint at
+720px, and between there and a laptop the page took what was left: two panels on a 1024px window
+left the canvas 96px. Now the regions give way in a fixed order and come back in the reverse order:
+
+1. **The sidebar steps aside** (under 1192px with the panel open at the working sizes, under 792px
+   alone). It is drawn as a column put away is: the toggle and a hover show it over the page, and the
+   window row keeps the toggle's slot. A press on the toggle pins it there or puts it back; it never
+   docks it, which would take the page under its floor.
+2. **The side panel becomes a drawer** (under 920px): the same frame, `data-dag-sidepanel-at="drawer"`,
+   positioned over the right of `.dag-docs__under`, so the page keeps the whole width. Escape from
+   inside it, or a press on the page (a `click` in `.dag-docs__pages`, captured), gives the panel up the way its tenant's button would — `closeAssistant()`, or Details'
+   `close` (its `toggle` on a task, which has none) — and Escape hands the focus to that button.
+   The press is the `click` and not the `pointerdown` because the drawer going moves the floating
+   bars: shut on the way down, the dock's control moved from under the pointer and the press never
+   landed (`dock.spec.ts` found it). `App` takes the drawer's overlap off `--canvas-w`, so the dock,
+   the zoom cluster and the rest stand in the part of the canvas the drawer leaves in view; the
+   canvas and the board's layout keep the whole width.
+3. **Under 720px both are sheets**, as before.
+
+Load-bearing:
+
+- **The rule is one pure function**, `giveWay` in `src/ui/giveWay.ts`: from the window's width, whether
+  the sidebar is wanted docked and how wide it is, and whether the panel is open and how wide it is,
+  to where each is and how wide the page is. `test/give-way.test.ts` sweeps every width from 320 to
+  1920px with every combination and asserts the floor, the order and that nothing closes. The widths
+  are the regions' **as drawn** — `sidebarDrawn` mirrors `.dag-sidebar`'s `--sidebar-cap`, `panelDrawn`
+  the panel's `max-width: 50vw` — so a dragged width moves the steps. Change one, change the other.
+- **`Shell` reads the answer and nothing else asks the width.** `useRoom` subscribes to `resize` with
+  the answer's steps as the store's value, so dragging a window re-renders the shell once per step, not
+  once per frame; the page follows the window through the flex row as it always did, and a board's
+  `--canvas-w` moves once when a region steps aside or comes back. `check:design` refuses a
+  `matchMedia` in the shell and a width media query other than the phone's.
+- **Stepping aside writes nothing.** `dag:sidebar` stays as the person left it, and the panel's
+  tenant is not touched: a column that stepped aside docks again by itself when the window widens or
+  the panel shuts. A float pinned while it was aside is dropped when it docks.
+- **The panel's width moved up into `Shell`** (`storedWidth` at mount, `rememberWidth` on settle),
+  because the rule is measured with it; `SidePanel` draws the width it is handed.
+- **A grip stops at the floor.** The sidebar's drag, and the docked panel's drag and arrow keys, stop
+  where the page keeps 560px beside the other docked region (`dragRoom`), so letting go never makes
+  something step aside. A drawer's edge is over the page and keeps only the half-window cap.
+
+Names claimed, grepped first: `data-dag-sidepanel-at`.
 
 Names claimed, grepped first: `dag-windowrow*`, `data-dag-windowrow*`, `data-dag-details-toggle`,
 `data-dag-doctabs-fold*`, `data-dag-doctabs-alone`, `data-dag-pageheader`, `data-dag-fold`,
