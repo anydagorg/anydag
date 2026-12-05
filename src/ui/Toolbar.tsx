@@ -2,7 +2,6 @@ import { Link as LinkMark, Lock, Pencil, Tags } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { FileKind } from "@/board/useBoard";
-import { chordFor } from "@/edit/bindings";
 import { appLink } from "@/refs/link";
 import { LOCK_KEYS, toggleLock, useLocked } from "@/settings/lock";
 
@@ -86,8 +85,8 @@ export type PageHeader = (parts: PageHeaderParts) => ReactNode;
  * header carries how far it folded as `data-dag-fold`. Under 720px every step is taken, the views
  * take a row of their own, and the rest folds into the `⋯` (Export, as before).
  *
- * **The title is also where a board, a quiz or a table is named**. A press on it opens the
- * search — a reader looking for "what else is there" looks at the name — and
+ * **The title is also where a board, a quiz or a table is named**. A press on it opens Search —
+ * a reader looking for "what else is there" looks at the name — and
  * a double-click, *Rename* in the `⋯`, or a file just made puts the title into a box right where it is
  * drawn. It used to be asked in the file's sidebar row, which meant bringing the column over the page
  * on a narrow window to ask it, and a new note asked it twice.
@@ -118,7 +117,6 @@ export function Toolbar({
   kind?: FileKind;
   onBoards(): void;
 } & PageHeaderParts) {
-  const chord = chordFor("boards");
   const sidebar = useSidebar();
   const crumbs = boardName ? ancestors(boardName) : [];
   /* With nothing open there is no title to show: the welcome card says what to do, and a title
@@ -227,7 +225,6 @@ export function Toolbar({
         ) : shown !== null ? (
           <TitleButton
             shown={shown}
-            chord={chord}
             onBoards={onBoards}
             onRename={renameable && !locked ? () => setRenaming(shown) : undefined}
           />
@@ -258,17 +255,7 @@ export function Toolbar({
 }
 
 /** The page's name, which opens search, and a double-click renames when the file can be. */
-function TitleButton({
-  shown,
-  chord,
-  onBoards,
-  onRename,
-}: {
-  shown: string;
-  chord: string | null | undefined;
-  onBoards(): void;
-  onRename: (() => void) | undefined;
-}) {
+function TitleButton({ shown, onBoards, onRename }: { shown: string; onBoards(): void; onRename: (() => void) | undefined }) {
   return (
     <button
       type="button"
@@ -277,7 +264,7 @@ function TitleButton({
       /* The name *and* what pressing it does, because the two are not the same sentence and a
          screen reader gets only this one. */
       aria-label={`${shown}: search everything`}
-      title={onRename ? `Search (${chord ?? "Space O"}). Double-click to rename` : chord ? `Search (${chord})` : "Search"}
+      title={onRename ? "Search. Double-click to rename" : "Search"}
       onClick={onBoards}
       onDoubleClick={onRename}
     >

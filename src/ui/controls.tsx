@@ -1,4 +1,4 @@
-import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
+import { useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type Ref } from "react";
 
 import { Tooltip } from "@/ui/Tooltip";
 
@@ -18,6 +18,8 @@ import { Tooltip } from "@/ui/Tooltip";
 
 type Data = Record<`data-${string}`, string | number | undefined>;
 
+const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
+
 /** An on/off setting: a checkbox that says `role="switch"`, drawn as a track and a knob. */
 export function Switch({ className, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & Data) {
   return <input type="checkbox" role="switch" className={className ? `dag-switch ${className}` : "dag-switch"} {...rest} />;
@@ -31,17 +33,35 @@ export function Check({ className, ...rest }: Omit<InputHTMLAttributes<HTMLInput
 /**
  * A text or number field with its unit inside the box, where it reads as part of the value
  * ("32 px") rather than a word floating beside it.
+ *
+ * **A refused value says why under the field**, in the words a hint would have used, and the input
+ * says it is refused: `aria-invalid` plus `aria-describedby` pointing at the reason, which is
+ * announced as it appears. The reason is heavy ink, not a hue (#666): the state is the heavier
+ * border and the sentence, and a greyscale reader loses nothing.
  */
 export function TextField({
   suffix,
   className,
   wide,
+  problem,
   ...rest
-}: InputHTMLAttributes<HTMLInputElement> & Data & { suffix?: ReactNode; wide?: boolean }) {
-  return (
-    <span className={`dag-textfield${wide ? " dag-textfield--wide" : ""}${className ? ` ${className}` : ""}`}>
-      <input {...rest} />
+}: InputHTMLAttributes<HTMLInputElement> & Data & { suffix?: ReactNode; wide?: boolean; problem?: ReactNode }) {
+  const problemId = `${useId()}-problem`;
+  const refused = problem !== undefined && problem !== null && problem !== "";
+  const describedBy = [rest["aria-describedby"], refused ? problemId : undefined].filter(Boolean).join(" ") || undefined;
+  const box = (
+    <span className={join("dag-textfield", wide && "dag-textfield--wide", refused && "dag-textfield--refused", className)}>
+      <input {...rest} aria-invalid={rest["aria-invalid"] ?? (refused ? true : undefined)} aria-describedby={describedBy} />
       {suffix ? <span className="dag-textfield__suffix">{suffix}</span> : null}
+    </span>
+  );
+  if (!refused) return box;
+  return (
+    <span className="dag-textfield-wrap">
+      {box}
+      <span className="dag-textfield__problem" id={problemId} role="alert" data-dag-textfield-problem="">
+        {problem}
+      </span>
     </span>
   );
 }
@@ -100,23 +120,67 @@ export type ButtonSize = "sm" | "md" | "touch";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & Data & { ref?: Ref<HTMLButtonElement> };
 
-const join = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");
-
 /**
  * A button with words on it, and an icon before them if it has one. `type` is `button` unless the
  * caller says `submit`: a button in a form that submits by accident is the default HTML gives you.
  * Every other attribute — `data-dag-*`, `aria-*`, `title`, `disabled` — passes through untouched,
  * because the end-to-end suite finds controls by them.
+ *
+ * **`busy` holds the button's width and says what it is doing** (#666): pass `busy` with the words
+ * it says while it works (`busyLabel="Sending…"`). Both labels are drawn in one cell, the hidden one
+ * still occupying its width, so the button is already as wide as its longest label before the work
+ * starts and never grows or shrinks around it. While busy it is `aria-busy` and disabled: a second
+ * press cannot send the same thing twice.
  */
 export function Button({
   variant = "secondary",
   size = "md",
   className,
   type = "button",
+  busy = false,
+  busyLabel,
+  disabled,
+  children,
   ...rest
-}: ButtonProps & { variant?: ButtonVariant; size?: ButtonSize }) {
+}: ButtonProps & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  busy?: boolean;
+  /** The words it says while busy. Pass it always, not only when busy, so the width is reserved. */
+  busyLabel?: ReactNode;
+}) {
+  const working = busy === true;
   return (
-    <button type={type} className={join("dag-button", `dag-button--${variant}`, `dag-button--${size}`, className)} {...rest} />
+    <button
+      type={type}
+      className={join(
+        "dag-button",
+        `dag-button--${variant}`,
+        `dag-button--${size}`,
+        busyLabel !== undefined && "dag-button--holds",
+        working && "dag-button--busy",
+        className,
+      )}
+      {...rest}
+      aria-busy={working || rest["aria-busy"] || undefined}
+      disabled={disabled || working}
+    >
+      {busyLabel === undefined ? (
+        children
+      ) : (
+        <>
+          <span className={join("dag-button__label", working && "dag-button__label--idle")} aria-hidden={working || undefined}>
+            {children}
+          </span>
+          <span
+            className={join("dag-button__label", "dag-button__label--busy", !working && "dag-button__label--hidden")}
+            aria-hidden={!working || undefined}
+          >
+            {busyLabel}
+          </span>
+        </>
+      )}
+    </button>
   );
 }
 
