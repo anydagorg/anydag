@@ -11,7 +11,7 @@
  */
 import { covers, type Graph, type Field } from "./model";
 import { paletteOf, type Palette } from "./palette";
-import { NONE, type GraphRule, type GraphView } from "./view";
+import { DEFAULT_VIEW, NONE, type GraphRule, type GraphView } from "./view";
 
 /** One line of the legend. `key` is `NONE` for the documents with no value. */
 export interface LegendRow {
@@ -158,6 +158,27 @@ export function chipsOf(graph: Graph, view: GraphView): Chip[] {
     out.push({ field: r.field, label: got.f.label, shown, total: got.every.length });
   }
   return out;
+}
+
+/**
+ * How many filters the view holds that are not the default's: each field whose rules leave out a
+ * value this vault has and are not the rules the default starts with, and the files with no links
+ * while they are hidden. The page header's *Display* says this number (#668): its card is out of
+ * sight, so the button tells that something in it is keeping files off the drawing. The default's
+ * hidden attachments are the view at rest, and count nothing.
+ */
+export function heldOf(graph: Graph, view: GraphView): number {
+  let held = view.orphans ? 0 : 1;
+  for (const field of new Set(view.rules.map((r) => r.field))) {
+    const got = fieldAndKeys(graph, field);
+    if (!got) continue;
+    const rules = rulesOn(view, field);
+    if (got.every.every((k) => lets(got.f, rules, k))) continue;
+    const start = DEFAULT_VIEW.rules.filter((r) => r.field === field);
+    if (JSON.stringify(rules) === JSON.stringify(start)) continue;
+    held++;
+  }
+  return held;
 }
 
 /** How many of the vault's documents have no link at all: what *Files with no links* counts. */

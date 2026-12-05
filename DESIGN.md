@@ -399,6 +399,35 @@ window's traffic lights are centred on it.
   their marks and drop their words, the page's views take a row of their own, and the rest of the
   header folds into More.
 
+### Every place on the page header
+
+No page draws a bar of its own under the header (#668, decisions 3.0 and 4.0). Tasks, the Calendar,
+the Graph, Quizzes and the Trash hand their controls to the one header through `PageHeader`
+(`src/ui/Toolbar.tsx`): the page is given a function and calls it with its parts, so its controls
+keep living in its own state and are still drawn in the one row.
+
+- **Display is the one name for view options, on every page.** No page names them *Show*, *Colour*
+  or a bare mark. Display is a quiet `sm` `Button` with its mark and its word (`data-dag-display`,
+  `DisplayPopover` in `src/ui/HeaderPopover.tsx`), and a card under it holds the options of any kind:
+  a switch, a select, a slider. Tasks' Display is its menu (`TasksMenu`), whose rows are all choices;
+  Escape there gives the focus back to Display too.
+- **Options held back are said on the button, as a number** (`dag-headerpop__held`): what the card
+  holds is out of sight, so the button says it is doing something. A number and the `ink` word, never
+  a hue or a dot.
+- **A popover is a non-modal dialog** (`dag-headerpop__card`, `role="dialog"`): opening it puts the
+  focus on its first control, Escape shuts it and gives the focus back to its button once nothing
+  inside has taken the key, and a press outside shuts it. A menu opened from inside the card does not.
+  It hangs from its button, right-aligned; under 720px it hangs from the whole header inside the
+  16px gutters, since a button in the middle of a phone's line would put half of it off the screen.
+- **A field the page filters by is the header's own control** (the Graph's *Find a file*, the
+  Trash's and Quizzes' filters), except on Tasks, where the field, the tag and the fields in use are
+  behind **Filter** (`FilterPopover`, `data-dag-tasks-filters`): decision 3.2's accepted cost.
+- **A page's other actions keep their place in the order**, before Display: the Calendar's range,
+  its two steps and Today; the Trash's *Empty trash*; Quizzes' folder and *Practice the folder*.
+
+`npm run check:design` holds the names: no control in `src/` is worded *Show*, *Colour by* or
+*Colour and filter*, and every page above passes its header a `PageHeader`.
+
 ## The side panel
 
 **One side panel, one tenant at a time** (#669, decisions 3.1 and 2.4): `dag-sidepanel`

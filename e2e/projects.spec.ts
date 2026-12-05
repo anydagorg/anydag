@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks, openTaskFilter } from "./header";
 import { openSidebar } from "./sidebar";
 
 /**
@@ -172,9 +173,10 @@ test("Open tasks shows the tasks that name the project, wherever they are, and o
   await expect(page.locator(`[data-dag-task-row="Tasks/${title}"]`)).toBeVisible();
 
   /* Every project: a row names its project with a chip, and one in none has none. */
+  await openTaskFilter(page);
   await page.locator('[data-dag-tasks-chip-clear="project"]').click();
   await expect(page).not.toHaveURL(/project=/);
-  await page.locator("[data-dag-tasks-filter]").fill(folder);
+  await filterTasks(page, folder);
   await expect(page.locator(`[data-dag-task-row="${far}"] [data-dag-project-chip]`)).toHaveAttribute(
     "data-dag-project-chip",
     called,

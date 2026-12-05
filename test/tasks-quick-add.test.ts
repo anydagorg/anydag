@@ -63,7 +63,9 @@ describe("the New task box", () => {
   });
 
   it("leaves the empty state under the New task row, pointing at it", () => {
-    const html = renderToStaticMarkup(createElement(TasksView, { list: EMPTY, layout: "list", onOpen: () => {} }));
+    const html = renderToStaticMarkup(
+      createElement(TasksView, { header: () => null, list: EMPTY, layout: "list", onLayout: () => {}, onOpen: () => {} }),
+    );
     /* The row comes first, so what the sentence points up at is there. */
     expect(html.indexOf("data-dag-task-new")).toBeGreaterThan(-1);
     const empty = html.indexOf("data-dag-tasks-empty");

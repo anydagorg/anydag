@@ -661,9 +661,20 @@ or three rows above it depending on the page, and one more from the second tab.
   Assistant is off.
 - **The page header** is `Toolbar` (`src/ui/Toolbar.tsx`; the class stays `dag-toolbar`, which
   `pages.spec.ts` measures): where you are, the page's views (`views`), the page's own controls
-  (`children`), Display, the main action (`action`, with its verb) and More. Every page draws it; a
-  board and a note have nothing else above them. Tasks, a project and the calendar still add a bar of
-  their own under it until #668 moves them on.
+  (`children`), Display, the main action (`action`, with its verb) and More. Every page draws it, and
+  **no page has anything else above it** (#668). Tasks, the Calendar, the Graph, Quizzes and the
+  Trash, whose controls live in their own state, are handed a `PageHeader` (`usePageHeader` in
+  `App.tsx`) and call it with their parts; while a page's chunk is still coming, `part` in
+  `src/ui/chunks.tsx` draws the bare header in its place, so the row is there from the first frame. A
+  project's properties stay a line under its title (decision 4.2): they are a file's, not a page's
+  controls.
+- **Display is the one name for view options** (decisions 3.0 and 4.0). `DisplayPopover` and Tasks'
+  `FilterPopover` are `HeaderPopover` (`src/ui/HeaderPopover.tsx`): a quiet button with its word and
+  a number for the options held back, over a non-modal dialog that holds any control. It shuts on
+  Escape (once a control inside has not taken the key) and on a press outside, but not on a press in
+  a menu opened from inside it. `folded` is where the header's other view controls land at its second
+  fold step. Tasks' Display is its `TasksMenu`. Under 720px a popover keeps its mark and number and
+  drops its word.
 - **A header never wraps; it folds.** `foldHeader` (`src/ui/headerFold.ts`, tested in
   `test/header-fold.test.ts`) takes the widths of the header's parts and returns how many of three
   steps it needs, in order: the main action shortens to its verb, the other view controls move into
@@ -712,7 +723,9 @@ each a column of their own, added side by side: with all of them open a 1440px w
 Names claimed, grepped first: `dag-windowrow*`, `data-dag-windowrow*`, `data-dag-details-toggle`,
 `data-dag-doctabs-fold*`, `data-dag-doctabs-alone`, `data-dag-pageheader`, `data-dag-fold`,
 `data-dag-part`, `data-dag-action-verb`, `dag-toolbar__views`, `dag-toolbar__others`, `dag-toolbar__own`,
-`dag-toolbar__display`, `dag-toolbar__action` and `dag-toolbar__more`; the diagram owns none of them.
+`dag-toolbar__display`, `dag-toolbar__action` and `dag-toolbar__more`, and for #668 `dag-headerpop*`,
+`data-dag-display`, `data-dag-tasks-filters*`, `data-dag-graph-display` and `data-dag-calendar-make`;
+the diagram owns none of them.
 
 ## The document tabs
 

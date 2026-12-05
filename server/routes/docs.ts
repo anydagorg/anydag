@@ -20,7 +20,7 @@ import { repeatOf, untilOf, withSeries, withSkipped, type SeriesChange } from ".
 import { detachedText, endKept, occurrences } from "../../src/note/series";
 import { joinOf, projectNames, projectOf, withJoin, type JoinChange } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
-import { dueOf, indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
+import { dueOf, indexedTask, taskChangeFor, taskOf, withTask, type Task, type TaskChange } from "../../src/note/task";
 import { placeOf, projectLogWords, taskLogWords } from "../../src/note/tasklog";
 import { inTemplates } from "../../src/note/template";
 import { resolveWikiRefs, titleOf, type Ref } from "../../src/refs/extract";
@@ -449,6 +449,32 @@ function keepTaskCounted(s: Session, numbers: readonly number[]): void {
 /** `text` with an entry for each of `words` at the end of its log, stamped `at` (`src/note/log.ts`, #717). */
 function logged(text: string, words: readonly string[], at: string): string {
   return words.reduce((t, w) => withLogEntry(t, { at, text: w }) ?? t, text);
+}
+
+/**
+ * A change to the task note `name`, recomputed over the text that beat it, with the log's lines for
+ * what it changed — the state, the week, the owner (#717, `src/note/tasklog.ts`) — in the same write,
+ * so a line somebody added meanwhile stays above them. `edit` is given the text and the task it holds
+ * (none for a plain note) and gives the text changed. Answers the task as the routes do.
+ */
+export async function taskWrite(
+  s: Session,
+  name: string,
+  edit: (text: string, was: Task | undefined) => string,
+): Promise<{ name: string; task: ReturnType<typeof indexedTask> | null }> {
+  const stamp = logStamp(Date.now(), zoneOf(s));
+  const text = await recompute(
+    s.vault,
+    name,
+    "note",
+    (t) => {
+      const was = taskOf(t);
+      const next = edit(t, was);
+      return logged(next, taskLogWords(was, taskOf(next)), stamp);
+    },
+    "the task",
+  );
+  return { name, task: indexedTask(text, Date.now()) ?? null };
 }
 
 /**

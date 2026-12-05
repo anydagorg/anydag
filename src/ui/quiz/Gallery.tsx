@@ -5,6 +5,8 @@ import type { BoardTree } from "@/board/useBoard";
 import { folderQuizzes } from "@/quiz/folder";
 import { PageLoading, StateForm } from "@/ui/StateForm";
 
+import type { PageHeader } from "@/ui/Toolbar";
+
 import type { Practice } from "./practice";
 import { collation } from "@/locale";
 
@@ -35,6 +37,8 @@ const leaf = (name: string) => name.slice(name.lastIndexOf("/") + 1);
 const folderOf = (name: string) => (name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "");
 
 interface Props {
+  /** The page header, which the gallery hands its field, its folder and *Practice the folder* (#668). */
+  header: PageHeader;
   list: BoardTree;
   practice: Practice | null;
   onOpen(name: string): void;
@@ -46,7 +50,7 @@ interface Props {
   onCreate?(title: string): void;
 }
 
-export function QuizzesView({ list, practice, onOpen, onPractice, onMistakes, onPracticeFolder, onCreate }: Props) {
+export function QuizzesView({ header, list, practice, onOpen, onPractice, onMistakes, onPracticeFolder, onCreate }: Props) {
   const [filter, setFilter] = useState("");
   const [folder, setFolder] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -92,125 +96,136 @@ export function QuizzesView({ list, practice, onOpen, onPractice, onMistakes, on
   };
 
   return (
-    <div className="dag-quizzes" data-dag-quizzes="">
-      <div className="dag-quizzes__bar">
-        <input
-          type="search"
-          className="dag-quizzes__filter"
-          placeholder="Filter quizzes"
-          aria-label="Filter quizzes"
-          value={filter}
-          data-dag-quizzes-filter=""
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        {folders.length > 1 || (folders.length === 1 && folders[0] !== "") ? (
-          <select
-            className="dag-select dag-quizzes__folder"
-            aria-label="Folder"
-            value={folder ?? "\u0000"}
-            data-dag-quizzes-folder=""
-            onChange={(e) => setFolder(e.target.value === "\u0000" ? null : e.target.value)}
-          >
-            <option value={"\u0000"}>Every folder</option>
-            {folders.map((f) => (
-              <option key={f} value={f}>
-                {f || "Top level"}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        {folder && onPracticeFolder && inFolder.length ? (
-          <button
-            type="button"
-            className="dag-quizzes__practice dag-quizzes__practice-folder"
-            data-dag-quizzes-practice-folder={folder}
-            disabled={folderQuestions === 0}
-            title={`Every question of the ${inFolder.length} ${inFolder.length === 1 ? "quiz" : "quizzes"} in ${folder}, subfolders included, as one run`}
-            onClick={() => onPracticeFolder(folder)}
-          >
-            <Play size={14} strokeWidth={2} aria-hidden="true" />
-            Practice the folder
-            <span className="dag-quizzes__count">
-              {folderQuestions} {folderQuestions === 1 ? "question" : "questions"}
-            </span>
-          </button>
-        ) : null}
-      </div>
-      <QuizzesBody loaded={list.loaded}>
-        <div className="dag-quizzes__grid">
-          <section className="dag-quizzes__card dag-quizzes__card--mistakes" data-dag-quizzes-mistakes={inMistakes}>
-            <h2 className="dag-quizzes__title">
-              <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
-              Mistakes
-            </h2>
-            <p className="dag-quizzes__meta">
-              {inMistakes ? `${inMistakes} ${inMistakes === 1 ? "question" : "questions"} to practice` : "Nothing to practice"}
-            </p>
-            <p className="dag-quizzes__about">
-              A question you get wrong comes here, and leaves once you get it right {practice?.graduate ?? 2}{" "}
-              {(practice?.graduate ?? 2) === 1 ? "time" : "times in a row"} here.
-            </p>
-            {/* Nothing to practice is said in words above; a greyed button would say it twice. */}
-            {inMistakes ? (
-              <button type="button" className="dag-quizzes__practice" data-dag-quizzes-practice-mistakes="" onClick={onMistakes}>
-                <Play size={14} strokeWidth={2} aria-hidden="true" />
-                Practice
-              </button>
+    <>
+      {header({
+        children: (
+          <>
+            <input
+              type="search"
+              className="dag-quizzes__filter"
+              placeholder="Filter quizzes"
+              aria-label="Filter quizzes"
+              value={filter}
+              data-dag-quizzes-filter=""
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            {folders.length > 1 || (folders.length === 1 && folders[0] !== "") ? (
+              <select
+                className="dag-select dag-quizzes__folder"
+                aria-label="Folder"
+                value={folder ?? "\u0000"}
+                data-dag-quizzes-folder=""
+                onChange={(e) => setFolder(e.target.value === "\u0000" ? null : e.target.value)}
+              >
+                <option value={"\u0000"}>Every folder</option>
+                {folders.map((f) => (
+                  <option key={f} value={f}>
+                    {f || "Top level"}
+                  </option>
+                ))}
+              </select>
             ) : null}
-          </section>
-          {shown.map((c) => (
-            <section key={c.name} className="dag-quizzes__card" data-dag-quizzes-card={c.name}>
-              <button type="button" className="dag-quizzes__open" onClick={() => onOpen(c.name)} title={c.name}>
-                <h2 className="dag-quizzes__title">
-                  <GraduationCap size={16} strokeWidth={2} aria-hidden="true" />
-                  {c.title}
-                </h2>
-                {c.folder ? <span className="dag-quizzes__where">{c.folder}</span> : null}
-              </button>
-              <p className="dag-quizzes__meta">
-                {c.questions} {c.questions === 1 ? "question" : "questions"}
-                {c.mistakes ? <span className="dag-quizzes__mistakes"> · {c.mistakes} in Mistakes</span> : null}
-              </p>
+            {folder && onPracticeFolder && inFolder.length ? (
               <button
                 type="button"
-                className="dag-quizzes__practice"
-                data-dag-quizzes-practice={c.name}
-                disabled={c.questions === 0}
-                onClick={() => onPractice(c.name)}
+                className="dag-quizzes__practice dag-quizzes__practice-folder"
+                data-dag-quizzes-practice-folder={folder}
+                disabled={folderQuestions === 0}
+                title={`Every question of the ${inFolder.length} ${inFolder.length === 1 ? "quiz" : "quizzes"} in ${folder}, subfolders included, as one run`}
+                onClick={() => onPracticeFolder(folder)}
               >
                 <Play size={14} strokeWidth={2} aria-hidden="true" />
-                Practice
+                Practice the folder
+                <span className="dag-quizzes__count">
+                  {folderQuestions} {folderQuestions === 1 ? "question" : "questions"}
+                </span>
               </button>
+            ) : null}
+          </>
+        ),
+      })}
+      <div className="dag-quizzes" data-dag-quizzes="">
+        <QuizzesBody loaded={list.loaded}>
+          <div className="dag-quizzes__grid">
+            <section className="dag-quizzes__card dag-quizzes__card--mistakes" data-dag-quizzes-mistakes={inMistakes}>
+              <h2 className="dag-quizzes__title">
+                <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
+                Mistakes
+              </h2>
+              <p className="dag-quizzes__meta">
+                {inMistakes ? `${inMistakes} ${inMistakes === 1 ? "question" : "questions"} to practice` : "Nothing to practice"}
+              </p>
+              <p className="dag-quizzes__about">
+                A question you get wrong comes here, and leaves once you get it right {practice?.graduate ?? 2}{" "}
+                {(practice?.graduate ?? 2) === 1 ? "time" : "times in a row"} here.
+              </p>
+              {/* Nothing to practice is said in words above; a greyed button would say it twice. */}
+              {inMistakes ? (
+                <button
+                  type="button"
+                  className="dag-quizzes__practice"
+                  data-dag-quizzes-practice-mistakes=""
+                  onClick={onMistakes}
+                >
+                  <Play size={14} strokeWidth={2} aria-hidden="true" />
+                  Practice
+                </button>
+              ) : null}
             </section>
-          ))}
-          {onCreate ? (
-            <section className="dag-quizzes__card dag-quizzes__card--new">
-              <label className="dag-quizzes__new">
-                <Plus size={16} strokeWidth={2} aria-hidden="true" />
-                <input
-                  type="text"
-                  placeholder="New quiz"
-                  aria-label="New quiz title"
-                  value={draft}
-                  data-dag-quizzes-new=""
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={onDraftKey}
-                />
-              </label>
-            </section>
-          ) : null}
-        </div>
-      </QuizzesBody>
-      <QuizNoMatch
-        cards={cards.length}
-        shown={shown.length}
-        filter={filter}
-        onClear={() => {
-          setFilter("");
-          setFolder(null);
-        }}
-      />
-    </div>
+            {shown.map((c) => (
+              <section key={c.name} className="dag-quizzes__card" data-dag-quizzes-card={c.name}>
+                <button type="button" className="dag-quizzes__open" onClick={() => onOpen(c.name)} title={c.name}>
+                  <h2 className="dag-quizzes__title">
+                    <GraduationCap size={16} strokeWidth={2} aria-hidden="true" />
+                    {c.title}
+                  </h2>
+                  {c.folder ? <span className="dag-quizzes__where">{c.folder}</span> : null}
+                </button>
+                <p className="dag-quizzes__meta">
+                  {c.questions} {c.questions === 1 ? "question" : "questions"}
+                  {c.mistakes ? <span className="dag-quizzes__mistakes"> · {c.mistakes} in Mistakes</span> : null}
+                </p>
+                <button
+                  type="button"
+                  className="dag-quizzes__practice"
+                  data-dag-quizzes-practice={c.name}
+                  disabled={c.questions === 0}
+                  onClick={() => onPractice(c.name)}
+                >
+                  <Play size={14} strokeWidth={2} aria-hidden="true" />
+                  Practice
+                </button>
+              </section>
+            ))}
+            {onCreate ? (
+              <section className="dag-quizzes__card dag-quizzes__card--new">
+                <label className="dag-quizzes__new">
+                  <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                  <input
+                    type="text"
+                    placeholder="New quiz"
+                    aria-label="New quiz title"
+                    value={draft}
+                    data-dag-quizzes-new=""
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={onDraftKey}
+                  />
+                </label>
+              </section>
+            ) : null}
+          </div>
+        </QuizzesBody>
+        <QuizNoMatch
+          cards={cards.length}
+          shown={shown.length}
+          filter={filter}
+          onClear={() => {
+            setFilter("");
+            setFolder(null);
+          }}
+        />
+      </div>
+    </>
   );
 }
 

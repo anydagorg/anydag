@@ -1,7 +1,8 @@
 /**
  * What the calendar shows, and where.
  *
- * Tasks, events and notes on one timeline: a task from its start date to its due date, an event from
+ * Tasks, events and notes on one timeline: a task on the day it is picked for and from its start date
+ * to its due date — its deadline — (#720), an event from
  * its start to its end, a note on the day it was made. This file turns the listing into those spans
  * and lays them out — the days a view covers, the lanes a run of days packs its bars into, the
  * columns an hour grid splits overlapping events across — and draws nothing. The page
@@ -55,6 +56,12 @@ export interface CalItem {
   at?: { start: number; end: number };
   task?: Task;
   event?: NoteEvent;
+  /**
+   * Which of a task's two entries this is (#720): `day`, its pick for a day (`day:`), or `deadline`,
+   * its due date (from its start when it has one). Absent for an event, a note, and a task's span
+   * with a start and no due date.
+   */
+  as?: "day" | "deadline";
   /**
    * An event from another calendar (#738): not a file, so `name` is only a key, and it is never
    * opened, moved or renamed here. It says which calendar it is from and when that was read.
@@ -256,6 +263,20 @@ export function placeTask(task: Task): Pick<CalItem, "first" | "last"> | undefin
 }
 
 /**
+ * A task's entries (#720): on the day it is picked for, and from its start to its due date — its
+ * deadline — or on whichever of the two it has. Each on its own date, so up to two; none while
+ * tasks are not shown.
+ */
+function taskItems(name: string, title: string, task: Task, show: ReadonlySet<CalKind>): CalItem[] {
+  const out: CalItem[] = [];
+  if (!show.has("task")) return out;
+  if (task.day) out.push({ kind: "task", name, title, first: task.day, last: task.day, allDay: true, task, as: "day" });
+  const at = placeTask(task);
+  if (at) out.push({ kind: "task", name, title, ...at, allDay: true, task, ...(task.due ? { as: "deadline" as const } : {}) });
+  return out;
+}
+
+/**
  * Where an event is drawn around `first` to `last`: once, where it is — or, for a series, each
  * occurrence (#736), as an item of its own: its own times, the series' place, and the date it falls
  * on. Those are worked out in the viewer's zone a day either side of the range — a time keeps its
@@ -300,10 +321,7 @@ function itemsOfNote(listing: Listing, name: string, show: ReadonlySet<CalKind>,
   const title = listing.titles?.[name] ?? name.slice(name.lastIndexOf("/") + 1);
   const task = listing.tasks?.[name];
   const event = listing.events?.[name];
-  if (task) {
-    const at = show.has("task") ? placeTask(task) : undefined;
-    return at ? [{ kind: "task", name, title, ...at, allDay: true, task }] : [];
-  }
+  if (task) return taskItems(name, title, task, show);
   if (event)
     return show.has("event") ? eventPlaces(event, first, last).map((one) => ({ kind: "event", name, title, ...one })) : [];
   const made = show.has("note") ? listing.created?.[name] : undefined;

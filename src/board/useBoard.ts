@@ -620,6 +620,8 @@ const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
   a?.priority === b?.priority &&
   a?.due === b?.due &&
   a?.start === b?.start &&
+  a?.week === b?.week &&
+  a?.day === b?.day &&
   a?.parent === b?.parent &&
   a?.blockedBy === b?.blockedBy &&
   a?.body === b?.body &&
