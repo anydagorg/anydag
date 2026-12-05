@@ -937,7 +937,7 @@ drawn from the same `calendarRange` answer: this week's tasks with a `week:` and
 Display shows), *Pull from Todo* with how many tasks wait with no week, which opens Tasks on *This
 week* (#726), where Todo is pulled, and at its foot **next week**, its count of tasks and the marks
 fixed in it (`next.marks`), which opens next week. A month has no side; its weeks say what they hold
-(#744). In a day drawn in *Hours* the side begins with **what was picked for the day** (below).
+(*The month*, below). In a day drawn in *Hours* the side begins with **what was picked for the day** (below).
 
 **Under 720px** the views are a `select` (`dag-calendar__range`) on the header's views row, with
 Today and **Plan** (`PlanSheet`), which opens the side as a sheet over the page (`Dialog`, Escape
@@ -991,7 +991,7 @@ by a drag yet (#746, #747). *New event* is the header's.
 |---|---|
 | the sidebar | **Calendar** opens the page; **New event** makes `untitled` at the next whole hour, an hour long, and names it in its title; an event's row wears a calendar clock; a row's menu has *Turn into* an event, or from one a note, a task or a project |
 | the Calendar page, in Hours | the hours the range needs fitted to the window, a strip of marks and picked tasks above, overlapping events one over the other, the line of now on today; a day's side adds what was picked for it |
-| the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a day as an all-day row over an hour grid, with the plan's side at the left; the range's words, arrows and Today in the header, and a month to jump to from the words; how the week is going; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
+| the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title, in the hour grid on a line of its own; a month of week rows, each beginning with the week and what it holds, whose days hold marks and events and whose bands span days (on a phone, dots and the chosen day's list), or a week or a day as an all-day row over an hour grid, with the plan's side at the left; the range's words, arrows and Today in the header, and a month to jump to from the words; how the week is going; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
 | an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, *Repeats* when it does (words, read-only: the file's `repeat:` line says it), and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; with Details open (#670) the bar steps aside and the same controls are its *Event* lines (`EventDetails`, one hook, `useEventControls`, for both), the zone said under *Ends*; the top bar's `⋯` has *Turn into a note*, *a task* and *a project*, and a plain note's *Turn into an event* |
 | a task's own page | a *Starts* date beside *Due* |
 | a board | a placed event's card says *Event* and when |
@@ -1027,7 +1027,7 @@ Eighteen things are load-bearing:
   already a link to the note. It is written by `scalarOf`, the tags writer's rule.
 - **An event across days is one event**: one file, one entry in `/__board/list`'s `events` and the
   index, one row in `event_list` — never one a day — and `itemsOf` gives it a first and a last day,
-  which the month and the all-day row draw as one bar across them.
+  which the month draws as one band and the all-day row as one bar across them.
 - **An event repeats by three lines, and one file is the series** (#736, C2.1): `repeat:` — `daily`,
   `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`, read by `repeatOf`, no `rrule:` — `until:`,
   the last day it can fall on, **included**, and `skip:`, the dates it does not happen, written as a
@@ -1092,9 +1092,9 @@ Eighteen things are load-bearing:
   `withStart` (which keeps an event's length), `withEnd` and `withAllDay` are what the event bar and
   the creation card write.
 - **A timed event of a day or more goes in the all-day row**, as every calendar draws a trip; shorter,
-  it is in the hour grid, cut at midnight into each day it touches. A month caps a week at four lanes
-  and says how many more a day holds, which opens that day on its own. **A day's number is a 24px
-  button in its 30px header, and an all-day bar is 24px tall**; a timed block in the hour grid keeps
+  it is in the hour grid, cut at midnight into each day it touches. A month draws three lines of a
+  day and says how many more it holds, which opens that day on its own (*The month*). **A day's number
+  is a 24px button in its 30px header, and an all-day bar is 24px tall**; a timed block in the hour grid keeps
   its event's own height, because that height is the duration — the one deliberate exception to the
   24px floor `e2e/touch-targets.spec.ts` holds.
 - **A drag on empty time makes an event, and a drag on an event or a task moves it**. A
@@ -1179,6 +1179,44 @@ menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-mo
 the storage keys `dag:calendar-hide`, `dag:week-start`, `dag:calendar-view`, `dag:calendar-week-layout`,
 `dag:calendar-day-layout` and `dag:calendar-outside-off`, and the query keys `calendar` and `date`.
 
+### The month
+
+**In a month, days hold what is fixed and a week says what it holds** (#744, decisions C3.3 and
+C4.0; DESIGN.md's *The month*). The reason is the task model (T3): a task has a day only inside the
+week being worked, so a month that drew every task on its day would crowd this week and show every
+other one empty.
+
+| Where | What it does |
+|---|---|
+| `src/calendar/month.ts` | what is drawn and where, no DOM and no clock: `monthThings` (the items but the notes and the picks, `as: "day"`, plus the projects' milestones and targets read off the range answer's days), `placeWeek` (one week's bands and lines), `thingsOn` and `daySigns` (a phone's day), `dateWord`, `isOver`, `weekHolds` (a week in words) |
+| `src/calendar/range.ts` | `monthWeek`, a week's plan as a month says it: `calendarRange`'s month and the page's cells are both this, over `weekPlan` — one count, no second copy |
+| `src/ui/CalendarMonth.tsx` | `MonthGrid` and `DotMonth`; the page hands them its item links, menu and drags as `draw` |
+
+- **A day's order** is the marks — a milestone, a target, an event that lasts all day, a deadline, a
+  start — then the events by their times. **A thing of more than one day is a band**, placed before
+  the day's own things (the earlier start, then the longer, on top) so it keeps one line across its
+  days; it is cut at a week's end and goes on in the next row. A band past the third line is not drawn
+  and each day it covers counts it, which can leave a day with a free line and *1 more*.
+- **A month holds no picked task on any day**, the page's and the route's alike. A task's **deadline**
+  is the mark the range answer gives — from its `start:` to its `due:` — so its drag and its ends are
+  as they were; the pick is set where the week is planned.
+- **A project's marks** are links to its note, kept while Display's project and tag let that note
+  through. They are dates in the project's file, so they are not dragged here and have no item menu
+  (#747 owns that drag).
+- **The week's cell** counts the whole vault, as the header does, not the project or tag Display
+  narrows to. It is a button, which opens the week; dropping a task on it is #747.
+- **Notes are not lines of a month.** On a phone the chosen day says how many were made on it, and the
+  count opens their list (a `details`); the desktop grid draws none, and Display's *Notes* changes
+  nothing there.
+- **Keyboard order** is the DOM's: a week's cell, then day by day its number, what starts on it and
+  *N more*; the CSS grid places each.
+
+Names claimed, grepped first: `dag-cal-weekof*`, `dag-cal-week__cell`, `dag-cal-day__num`,
+`dag-cal-day__month`, `dag-cal-month__word`, `dag-cal-dots__head`, `dag-cal-dots__open`,
+`dag-cal-dots__notes`, `dag-cal-dots__week`, `data-dag-cal-week`, `data-dag-cal-word`,
+`data-dag-cal-project-mark`, `data-dag-cal-dots-notes`, and on a thing `data-mark`, `data-over`,
+`data-all-day` and a sign's `data-sign`.
+
 ### What a range holds (#740)
 
 **One answer for what a day, a week or a month holds** (decisions C1.1, C2.0, C2.3, C3.3 and C4.3):
@@ -1190,7 +1228,7 @@ Calendar page all call `src/calendar/range.ts` over the same listing, so the cal
 |---|---|
 | `src/calendar/range.ts` | the arithmetic, no drawing: `calendarDays` (each day from a first to a last, and the plan of each week that holds one), `calendarRange` (shaped into a day, a week or a month), `weekPlan` (one week's plan), `rangeDays` (the days a range holds). (index, range, zone, week start) → the answer; no clock is read, today is passed in |
 | `server/routes/calendar.ts` · `server/schema/range.ts` | the route, over `Vault.tree()` — the index — with the vault's zone (`zoneOf`), the week start sent or else the person's (`planNow`), and the other calendars' copies over the days and next week |
-| `src/calendar/bridge.ts` | today's calendar drawn from the answer: `itemsOfDays` turns it back into the `CalItem`s the views have always drawn |
+| `src/calendar/bridge.ts` | the page's items drawn from the answer: `itemsOfDays` turns it back into the `CalItem`s the views have always drawn |
 | MCP | `calendar_range {range?, date?, week_start?}`, read only, in the agent's words (`from`, `no_day`, `waiting_in_todo`, `next_week`) |
 
 The rules, held by `test/calendar-range.test.ts` (a fixed today, every rule below) and
@@ -1232,12 +1270,14 @@ The rules, held by `test/calendar-range.test.ts` (a fixed today, every rule belo
   listing kept between answers, and the other calendars' kept copies; it reads no file and writes
   no byte. A month on the bench's largest vault: `vault.50000.calendar.month` in
   `scripts/bench.mjs` (*Resource use and limits*).
-- **Today's calendar reads the answer**, so nothing is lost before wave 2 redraws it: the page runs
+- **The page reads the answer**, so nothing is lost while wave 2 redraws it: the page runs
   `calendarDays` over the listing it already holds live — with what it moved and has not heard back
   about (`pending`) — and `itemsOfDays` draws it exactly as `itemsOf` drew the listing
   (`test/calendar-range.test.ts` holds the two equal over a week, a run of days and a month): a
   deadline is its bar from start to due, a pick gone back to the side is still on its day, and each
-  note made on a day is still a row. A project's marks, the side and next week are wave 2's (#741).
+  note made on a day is still a row. A week and a day draw those items; a month leaves out the picks
+  and the notes and adds the projects' marks (*The month*). The side and next week are the frame's
+  (#741).
   The page computes rather than asks, because a drag's change is drawn before the server has it and a
   fetched answer would put it back for the length of a round trip.
 

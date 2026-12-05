@@ -244,7 +244,9 @@ an edge says had to be typed into a fence. A **pick** is that missing thing: `pi
   thing would put a `typeof` in every place that reads it. It clears on every change to `selected`
   that no longer contains its item, which is one rule covering the paper, another item, a marquee, a
   page and a board at once. Escape lets go of the pick first and the selection second: innermost
-  thing held, first thing let go.
+  thing held, first thing let go. Anything over the board — a menu, a dialog, the tray, a drawer —
+  is let go before either, in the window's one order (*Escape, one thing at a time* in
+  `getting-around.md`), and the editor panel is not in the chain: docked, Escape leaves it open.
 - **A node pick remembers the id; an edge pick remembers the line.** An author's id survives an edit
   above it and `declaredAt` finds the line again on demand; `e3` is the *parser's*, renumbered by
   anything that adds an edge before it, so an edge carries its line — and its `seg`, because every

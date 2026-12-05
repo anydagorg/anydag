@@ -5,12 +5,12 @@ import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 
 /**
- * Today's calendar reads the range answer (#740), and still shows what it showed: the page works out
- * `calendarDays` over its listing and draws it as it always has, and `GET /__board/calendar` — the
- * same function on the server — says the same of the same days. As in `calendar.spec.ts`, each test
- * works inside a project of its own and opens the calendar filtered to it. Its dates are in October
- * 2026, a past month whenever this runs, so a pick there is behind today: the answer moves an
- * unfinished one to its week's side, and the drawing must still show it on its day.
+ * The calendar reads the range answer (#740): the page works out `calendarDays` over its listing and
+ * draws it, and `GET /__board/calendar` — the same function on the server — says the same of the same
+ * days. As in `calendar.spec.ts`, each test works inside a project of its own and opens the calendar
+ * filtered to it. Its dates are in October 2026, a past month whenever this runs, so a pick there is
+ * behind today: the answer moves an unfinished one to its week's side, a week still draws it on its
+ * day, and a month draws no pick at all (#744).
  */
 
 let folder = "";
@@ -64,7 +64,7 @@ async function answerOf(page: Page, query: string): Promise<any> {
   return res.json();
 }
 
-test("today's calendar draws the range answer as it drew the listing, and the route says the same", async ({ page }) => {
+test("the calendar draws the range answer, and the route says the same", async ({ page }) => {
   const left = note("left", "Left behind", ["kind: task", "state: todo", "week: 2026-W41", "day: 2026-10-06"]);
   const done = note("done", "Finished", ["kind: task", "state: done", "week: 2026-W41", "day: 2026-10-07"]);
   const ship = note("ship", "Ship it", ["kind: task", "state: todo", "start: 2026-10-12", "due: 2026-10-14"]);
@@ -78,16 +78,21 @@ test("today's calendar draws the range answer as it drew the listing, and the ro
   const trip = note("trip", "Trip", ["kind: event", "start: 2026-10-20", "end: 2026-10-22"]);
   const id = await idOf(page, note("project", called, ["kind: project", "state: active"], false));
 
-  await page.goto(`/?project=${id}&calendar=month&date=2026-10-15`);
-  await expect(page.locator(`[data-dag-cal-item="${trip}"]`)).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator("[data-dag-calendar]")).toHaveAttribute("data-dag-calendar-first", "2026-09-28");
-
-  /* A pick behind today stays on its day here, finished or not. */
+  await page.goto(`/?project=${id}&calendar=week&date=2026-10-07`);
+  /* A pick behind today stays on its day in a week, finished or not. */
   await expect(page.locator(`[data-dag-cal-item="${left}"][data-dag-cal-as="day"]`)).toHaveAttribute(
     "title",
     /Picked for 2026-10-06/,
+    { timeout: 15_000 },
   );
   await expect(page.locator(`[data-dag-cal-item="${done}"][data-dag-cal-as="day"]`)).toHaveAttribute("data-done", "");
+
+  await page.goto(`/?project=${id}&calendar=month&date=2026-10-15`);
+  await expect(page.locator(`[data-dag-cal-item="${trip}"]`)).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-calendar]")).toHaveAttribute("data-dag-calendar-first", "2026-09-28");
+  /* A month draws no pick on its day (#744, C3.3). */
+  await expect(page.locator(`[data-dag-cal-item="${left}"]`)).toHaveCount(0);
+  await expect(page.locator(`[data-dag-cal-item="${done}"]`)).toHaveCount(0);
   /* A deadline is one bar from the task's start to its due date; an event across days one bar. */
   await expect(page.locator(`[data-dag-cal-item="${ship}"][data-dag-cal-as="deadline"]`)).toHaveCSS("grid-column-end", "span 3");
   await expect(page.locator(`[data-dag-cal-item="${trip}"]`)).toHaveCSS("grid-column-end", "span 3");

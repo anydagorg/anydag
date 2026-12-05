@@ -52,6 +52,7 @@ import { desktop } from "./vault/desktop";
 import { setLocale } from "./locale";
 import { settleVault, watchVault } from "./vault/current";
 import { takeSecret } from "./vault/secret";
+import { installEscape } from "./ui/escape";
 import { installHistory } from "./ui/history";
 import { openSavedTabs } from "./ui/tabs/saved";
 import { watchTextSize } from "./ui/textSize";
@@ -216,6 +217,9 @@ async function start(): Promise<void> {
      the desktop's keys are the first listener the window has. A read-only view is not the app's
      history and draws no arrows. */
   if (id && new URLSearchParams(location.search).get("view") !== "1") installHistory();
+  /* Escape's order (`src/ui/escape.ts`): the first Escape handler the window has, so every press is
+     read before anything it closes has gone. */
+  installEscape();
 
   createRoot(document.getElementById("root")!).render(
     <StrictMode>

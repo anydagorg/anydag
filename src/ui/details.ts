@@ -53,6 +53,9 @@ const subscribe = (cb: () => void) => {
 /** The page in front's panel, or `null` on a page that has none. */
 export const useDetails = (): DetailsPanel | null => useSyncExternalStore(subscribe, () => current);
 
+/** The page in front's panel as it is now, for a key handler that reads it at the press (`ui/useAppKeys.ts`). */
+export const detailsNow = (): DetailsPanel | null => current;
+
 /** The page that said what Details is now — read beside {@link useDetails}, never alone. */
 export const detailsOwner = (): object | null => owner;
 

@@ -20,6 +20,7 @@ import { weekHolding } from "@/note/week";
 import { refuseLocked } from "@/settings/lock";
 
 import { Button } from "./controls";
+import { escapeFor } from "./escape";
 import { NewTaskDialog, type NewTaskDraft } from "./NewTask";
 import { tagMatches, type TagFilter } from "./tagFilter";
 import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, turnRows, useProjects } from "./taskMenus";
@@ -479,7 +480,8 @@ function check(k: ListKeys, at: string | null) {
 /** Escape, S, P, D, M and X, bare. */
 function bareKey(k: ListKeys, e: KeyboardEvent, key: string, at: string | null) {
   if (key === "Escape") {
-    if (k.letGo()) e.preventDefault();
+    /* Only when the press is for the selection: a tooltip, a dialog or a drawer has it first (`ui/escape.ts`). */
+    if (escapeFor(e, "selection") && k.letGo()) e.preventDefault();
     return;
   }
   const of = MENU_KEY[key];
@@ -543,7 +545,7 @@ function pageKey(p: PageKeys, e: globalThis.KeyboardEvent) {
   } else if (loose && (key === "j" || key === "k") && p.first) {
     e.preventDefault();
     p.first();
-  } else if (loose && key === "escape" && p.letGo()) {
+  } else if (loose && key === "escape" && escapeFor(e, "selection") && p.letGo()) {
     e.preventDefault();
   }
 }
