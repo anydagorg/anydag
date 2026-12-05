@@ -113,6 +113,22 @@ async function recordPrint(page: Page): Promise<void> {
 
 const printed = (page: Page) => page.evaluate(() => (window as unknown as { __printed: Printed[] }).__printed);
 
+test("a PDF from Neutral Dark prints in the light Neutral", async ({ page }) => {
+  const name = `${stem}-note-neutral-dark`;
+  write(name, "note", NOTE);
+  await ready(page, `note=${name}&theme=neutral-dark`);
+  await expect(page.locator(".dag-toolbar [data-dag-export]")).toBeVisible({ timeout: 15_000 });
+
+  await recordPrint(page);
+  await page.emulateMedia({ media: "print" });
+  await exportAs(page, "pdf");
+  await expect.poll(async () => (await printed(page)).length).toBe(1);
+  const [got] = await printed(page);
+  expect(got!.screen).toBe("neutral-dark");
+  /* A dark theme prints in its own light twin, so the sheet keeps Neutral's system face and metrics. */
+  expect(got!.sheet).toBe("neutral");
+});
+
 test("a note saves as its own file, and as a PDF in the light theme, under its title", { tag: "@smoke" }, async ({ page }) => {
   const name = `${stem}-note`;
   const file = write(name, "note", NOTE);

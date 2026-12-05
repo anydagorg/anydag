@@ -6,15 +6,16 @@
  * everything else stay — a task turned into a note keeps its state, unread, and turning it back
  * restores it (T3.4).
  *
- * `task` is read here and now. `event` and `project` are **reserved**: known words, read as the
- * kind, and nothing more yet — an event is still a note with a `start:` and a project a note with a
- * `project:` until #735 and #719 build on this key. Any other value is the author's, kept and unread.
+ * `task` makes a task (`task.ts`) and `event` an event (`event.ts`, #735) — a note with a `start:`
+ * and no kind, written before #735, is still read as an event there. `project` is **reserved**: a
+ * known word, read as the kind, and nothing more yet — a project is a note with a `project:` until
+ * #719 builds on this key. Any other value is the author's, kept and unread.
  *
  * No browser, no React, no `@/` aliases: the server and the CLI bundle this.
  */
 import type { FrontRead } from "./front";
 
-/** The kinds a note may say it is: a task, and the two reserved for the issues that build on it. */
+/** The kinds a note may say it is: a task, an event, and the one reserved for the issue that builds on it. */
 const KINDS = ["task", "event", "project"] as const;
 export type Kind = (typeof KINDS)[number];
 

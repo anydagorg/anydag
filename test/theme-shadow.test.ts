@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Theme } from "@/theme/contract";
+import neutralDark from "../themes/neutral-dark/theme.json";
 import dark from "../themes/paper-dark/theme.json";
 import neutral from "../themes/neutral/theme.json";
 import paper from "../themes/paper/theme.json";
@@ -16,7 +17,7 @@ import paper from "../themes/paper/theme.json";
  * claims hold it.
  */
 
-const THEMES = [paper, neutral, dark] as unknown as Theme[];
+const THEMES = [paper, neutral, neutralDark, dark] as unknown as Theme[];
 
 interface Rgba {
   r: number;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Theme } from "@/theme/contract";
+import neutralDark from "../themes/neutral-dark/theme.json";
 import dark from "../themes/paper-dark/theme.json";
 import neutral from "../themes/neutral/theme.json";
 import paper from "../themes/paper/theme.json";
@@ -14,10 +15,11 @@ import paper from "../themes/paper/theme.json";
  * the weaker of the two in the light themes.
  *
  * And #684: #2A63E0 was still 4.27:1 on `paper200`, the sidebar's row under the pointer. Paper's
- * accent is #235EDF, so every theme's accent now reads on every ground it is drawn on.
+ * accent is #235EDF, so every theme's accent now reads on every ground it is drawn on. In the two
+ * Neutrals the accent is ink (#708), so every pair has far more room than the floor.
  */
 
-const THEMES = [paper, neutral, dark] as unknown as Theme[];
+const THEMES = [paper, neutral, neutralDark, dark] as unknown as Theme[];
 const AA = 4.5;
 
 function luminance(hex: string): number {

@@ -63,10 +63,10 @@ none of them.
 |---|---|
 | `title` | the note's title, when it is a string that is not blank, trimmed. Otherwise there is none, and an app may show the file's name. |
 | `id` | the document id ([`vault.md`](vault.md), *Document ids*) |
-| `kind` | what the note is: `task` (below); `event` and `project` are reserved |
+| `kind` | what the note is: `task` or `event` (below); `project` is reserved |
 | `number` `state` `due` `start` `priority` `who` | a **task** (below), when `kind` is `task` |
 | `project` `hue` | a **project** (below) |
-| `start` `end` | an **event** (below), unless the note is a task |
+| `start` `end` `where` | an **event** (below), unless the note is a task |
 | `tags` | the **tags** (below) |
 
 A `status:` line is not one of them. It is the author's, like any key the table does not name.
@@ -78,9 +78,10 @@ of `task`, `event` and `project`. Anything else, another word or a value that is
 kind, and the line is the author's. A reader reports the kind, or none.
 
 - `task` makes the note a task (below).
-- `event` and `project` are **reserved**. A reader reports them as the kind and reads nothing more
-  from them yet: an event is still a note with a `start:` moment and a project a note with a
-  `project:`, whatever their kind says. A writer must not give either word another meaning.
+- `event` makes the note an event when it has a `start:` moment (below).
+- `project` is **reserved**. A reader reports it as the kind and reads nothing more from it yet: a
+  project is still a note with a `project:`, whatever its kind says. A writer must not give the word
+  another meaning.
 
 Cases: `kind-reserved`, `kind-unknown`.
 
@@ -120,7 +121,9 @@ any case), or absent. A project's folder holds its tasks, which is the app's bus
 #### Event
 
 A note is an event when it is **not a task** (its `kind` is not `task`) and `start` is a *moment*. A
-moment is one of:
+note that says `kind: event` is how every writer makes one (v0.2, #735); a note with a `start:` moment
+and no `kind`, as every event was written before, is read as one too. A note that says `kind: event`
+with no `start:` moment is no event: it has nothing to put on a day. A moment is one of:
 
 - a date, `YYYY-MM-DD`, as for a task: an all-day event;
 - a time, `YYYY-MM-DD` then `T`, `t` or a space, `HH:MM`, optional `:SS`, and an optional zone, which
@@ -129,9 +132,19 @@ moment is one of:
   as `Z` or `±HH:MM`. A time with no zone is a wall-clock time in the vault's time zone.
 
 `end` is read the same way, and it is kept only when it is the same kind (date or time) as `start`. An
-end before the start is the app's to flag and does not change the reading. Cases: `event-all-day`,
-`event-timed`, `event-mismatched-end`, `task-wins-over-event`, `status-start-is-event`,
-`kind-reserved`.
+all-day `end` is the last day, inclusive, and a timed one the moment it stops. With no `end`, an
+all-day event lasts its one day and a timed one **an hour**. An end before the start is the app's to
+flag and does not change the reading. **An event across days is one event**: one file, which an app
+draws on each day it touches, and never one a day.
+
+`where` is where the event is: a string that is not blank, trimmed, reported as written. Anything
+else is no place, and its line is left as it is. A place is an **address**, shown as written, or a
+**link**, which an app may open: one absolute URL whose scheme is `http` or `https`, with no white
+space in it. No other scheme is a link, so a file cannot make an app follow `javascript:` or `file:`.
+
+Cases: `event-all-day`, `event-timed`, `event-mismatched-end`, `event-kind`, `event-kind-no-start`,
+`event-across-days`, `event-where-link`, `event-where-blank`, `task-wins-over-event`,
+`status-start-is-event`, `kind-reserved`.
 
 #### Tags
 
@@ -210,6 +223,30 @@ name holding `: `. That is the tags writer's rule (below). A writer never writes
 
 Cases: `task-make`, `task-unmake`, `task-remake`, `task-number`, `task-state`, `task-who`,
 `task-status-kept`.
+
+### An event
+
+An edit is `{"event": {"kind"?, "start"?, "end"?, "where"?}}`. A field left out stays as it is, and
+`null` takes its line out. The lines are set by *Setting keys*, in the order `kind`, `start`, `end`,
+`where`, with the kind following the start when the edit does not name it:
+
+- **Giving a note a start makes it an event**: when the note is no event yet and its `kind` is not
+  `task`, `kind: event` is written too. Its lines go at the end of the block, the kind first.
+- **Taking an event's start out makes it a note**: when its `kind` is `event`, that line goes too.
+  Its `where:` stays, unread.
+- **An event with no `kind`**, written before v0.2, that is moved gains no kind line: only the
+  lines the edit names change.
+
+`start` and `end` are written as moments are reported, and a writer writes a time with its offset.
+A `where` is written by the tags writer's rule: bare when every YAML reads it back as the same
+string, and otherwise as a JSON string.
+
+**A new event** is its title, `kind: event`, its `start`, its `end` and its `where`, in that order,
+then its body. One made with a time and no end is given an `end` an hour on, written with the
+offset of the vault's time zone at that moment. One made with a date and no end is given none: it is
+that one day.
+
+Cases: `event-make`, `event-unmake`, `event-where`, `event-move-unkinded`.
 
 ### Tags
 

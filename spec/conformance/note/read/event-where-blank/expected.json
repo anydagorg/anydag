@@ -1,0 +1,17 @@
+{
+  "about": "A `where:` that is not a string, or is blank, is no place, and its line is left as it is.",
+  "bom": false,
+  "frontmatter": "kind: event\nstart: 2026-12-04\nwhere: 12",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-04"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}
