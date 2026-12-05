@@ -41,6 +41,14 @@ const withBacklog = (before: Task, after: Task): boolean =>
   before.state !== after.state && ((after.state === "backlog" && !after.week) || (before.state === "backlog" && !before.week));
 
 /**
+ * Any write that moves a task between Inbox and another state while it sets or clears the week
+ * (#725): *Inbox to Todo* is the answer, and *Planned for …* would be a second line for the same
+ * click, and again for its Undo. This covers every such write, not only Inbox's own answers.
+ */
+const inboxAnswer = (before: Task, after: Task): boolean =>
+  before.state !== after.state && (before.state === "inbox" || after.state === "inbox");
+
+/**
  * The entries a change from `before` to `after` gives, in the order they are written: the state,
  * the week, then the owner. Nothing when either is no task, or when nothing the log follows changed.
  */
@@ -49,7 +57,7 @@ export function taskLogWords(before: Task | undefined, after: Task | undefined):
   const out: string[] = [];
   if (before.state !== after.state) out.push(`${STATE_LABEL[before.state]} to ${STATE_LABEL[after.state]}`);
   const week = weekLogWords(before.week, after.week);
-  if (week && !withBacklog(before, after)) out.push(week);
+  if (week && !withBacklog(before, after) && !inboxAnswer(before, after)) out.push(week);
   if (before.who !== after.who) out.push(after.who ? `Handed to ${after.who}` : `Back from ${before.who}`);
   return out;
 }
