@@ -2,7 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { openDisplay } from "./header";
 import { openSettings } from "./sidebar";
 
 /**
@@ -147,4 +149,50 @@ test("a calendar file dropped on the calendar is added, read once", async ({ pag
   await page.dispatchEvent("[data-dag-calendar]", "drop", { dataTransfer: dropped });
   await expect(page.locator("[data-dag-cal-dropped]")).toContainText(`Added ${name}, read once from the file.`);
   await expect(mine(page, "Weekly sync")).toHaveCount(4);
+});
+
+test("Display lists each other calendar by name, and turning one off hides its events and nothing else", async ({
+  page,
+}, info) => {
+  /* A note of the vault's own on the same Tuesday, so what stays is seen to stay. */
+  const folder = `e2e-calsoff-${info.testId}`;
+  const dir = path.join(BOARDS, folder);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "kept.note.md"), '---\ntitle: "Kept here"\nkind: event\nstart: 2033-03-01\n---\n');
+  try {
+    await march(page);
+    const dropped = await page.evaluateHandle((text) => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([text], "team.ics", { type: "text/calendar" }));
+      return dt;
+    }, ics(name));
+    await page.dispatchEvent("[data-dag-calendar]", "dragover", { dataTransfer: dropped });
+    await page.dispatchEvent("[data-dag-calendar]", "drop", { dataTransfer: dropped });
+    await expect(mine(page, "Weekly sync")).toHaveCount(4);
+    const kept = page.locator(`[data-dag-cal-item="${folder}/kept"]`);
+    await expect(kept).toBeVisible({ timeout: 15_000 });
+    const listed = (await (await page.request.get("/api/calendars")).json()) as { calendars: { id: string; name: string }[] };
+    const id = listed.calendars.find((c) => c.name === name)!.id;
+
+    await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");
+    const row = page.locator(`[data-dag-calendar-outside="${id}"]`);
+    await expect(row).toContainText(name);
+    await expect(row).toContainText("Read ");
+    await expect(row).toHaveAttribute("aria-pressed", "true");
+    await row.click();
+    await expect(row).toHaveAttribute("aria-pressed", "false");
+    await expect(mine(page, "Weekly sync")).toHaveCount(0);
+    await expect(mine(page, "Offsite")).toHaveCount(0);
+    await expect(kept).toBeVisible();
+    /* Kept in this browser, and said on Display as a number. */
+    await page.reload();
+    await expect(kept).toBeVisible({ timeout: 15_000 });
+    await expect(mine(page, "Weekly sync")).toHaveCount(0);
+    await expect(page.locator("[data-dag-calendar-show]")).toHaveAccessibleName("Display, 1 on");
+    await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");
+    await page.locator(`[data-dag-calendar-outside="${id}"]`).click();
+    await expect(mine(page, "Weekly sync")).toHaveCount(4);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

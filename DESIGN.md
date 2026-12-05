@@ -245,7 +245,7 @@ preference is the browser's and the app's home's, never a file in the folder.
   - **The list row**, `ui.row.list`, 36px: a line of a page's list — a task, a result, a file on
     Home, a line in the Trash. Its rule, where it has one, is inside its height.
   - **The sidebar row**, `ui.row.sidebar`, 30px: a row of the sidebar, and a menu's row, which is
-    the same row on a raised card (`dag-more__item`, the tag picker's, the calendar's *Show*).
+    the same row on a raised card (`dag-more__item`, the tag picker's, the calendar's *Display*).
 
   The chrome reads them as `--chrome-row-list` and `--chrome-row-sidebar`, the tokens multiplied by
   the person's **Text size** exactly as `--chrome-text-*` are, so a row at *Large* is as roomy
@@ -499,11 +499,43 @@ keep living in its own state and are still drawn in the one row.
   Trash's and Quizzes' filters), except on Tasks, where the field, the tag and the fields in use are
   behind **Filter** (`FilterPopover`, `data-dag-tasks-filters`): decision 3.2's accepted cost.
 - **A page's other actions keep their place in the order**, before Display: the Calendar's range,
-  its two steps and Today; the Trash's *Empty trash*; a run's count, *About* and way out.
+  its two steps and Today (in the title's place, *The Calendar's frame*); the Trash's *Empty trash*; a run's count, *About* and way out.
 
 `npm run check:design` holds the names: no control in `src/` is worded *Show*, *Colour by* or
 *Colour and filter*, every page above passes its header a `PageHeader`, none of them (a quiz's form
 among them) draws the bar it had, and every run in the app is handed the header.
+
+### The Calendar's frame
+
+The Calendar is the one page whose title is not a name but **the range it shows** (#741, decisions
+C3.0, C4.0 and C4.3). Its frame is the header, the plan's side and Display; what a day, a week or a
+month draws inside it is each range's own.
+
+- **Three ranges, Day, Week and Month, and nothing else** (`VIEWS` in `src/calendar/model.ts`). There
+  is no row view and no count of days. The calendar opens on this week; the range last used is this
+  browser's, and an older Rows or Days it remembered opens the week (`viewOf`).
+- **The range stands where a page's name stands**: the Calendar hands the header `where`, not a
+  title, and the words are the range (*Fri 4 Dec*, *30 Nov to 6 Dec*, *December 2026*, the year said
+  only when it is not this one), then its two arrows and Today (`RangePlace` in
+  `src/ui/CalendarFrame.tsx`). The words open **a month to jump to** (`dag-cal-jump`), a non-modal
+  dialog like a popover: the range's days marked, today ringed, the arrow keys walk the days and Enter
+  takes the page there. There is no small month anywhere else.
+- **How the week is going** comes after the switch (`dag-cal-going`): *5 of 9 done* in words, and a
+  bar that only repeats them. The count is `weekPlan`'s, the one *This week* in Tasks counts, so the
+  two never disagree. It is the header's `others` part, so it folds into Display before New event goes.
+- **The plan's side** (`dag-calside`, 240px, at the left of a day or a week, none beside a month): this
+  week's tasks with a week and no day yet, then *Pull from Todo* with how many wait, then **next week**
+  at its foot, with its count of tasks and what is fixed in it, which opens next week. Its rows are
+  `paper` and take the focus ring inside their edge.
+- **Display holds the range's layout and what is shown**: the kinds, then **each other calendar by
+  name with when it was last read**, the project and the tag, and *Add a calendar…*. Turning an other
+  calendar off hides its events and nothing else, and is this browser's choice.
+- **Under 720px the range is a menu** (`dag-calendar__range`, a `select`) and **the side is a sheet**
+  opened from the header's *Plan* button (`dag-calside--sheet`); every control there is 44px.
+
+`npm run check:design` holds the closed parts: the ranges are exactly Day, Week and Month, the
+Calendar hands the header `where` and draws the side and its sheet, and no small month is left in
+`src/`.
 
 ## The side panel
 

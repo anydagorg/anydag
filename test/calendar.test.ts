@@ -27,12 +27,15 @@ import {
   placeEvent,
   placeTask,
   rangeOf,
+  rangeWords,
   startOfWeek,
   step,
   weekday,
   whenWords,
   CAL_KINDS,
   HOUR,
+  VIEWS,
+  viewOf,
   type CalItem,
 } from "@/calendar/model";
 import { timeOf } from "@/note/event";
@@ -76,29 +79,45 @@ describe("days", () => {
   });
 });
 
-describe("views", () => {
-  it("covers whole weeks for a month, one week, or a run of days", () => {
+describe("ranges", () => {
+  it("is Day, Week and Month, in that order, and nothing else (C3.0)", () => {
+    expect(VIEWS).toEqual(["day", "week", "month"]);
+  });
+
+  it("covers whole weeks for a month, one week, or one day", () => {
     /* October 2026 begins on a Thursday and ends on a Saturday. */
-    expect(rangeOf("month", "2026-10-15", 1, 3)).toEqual({ first: "2026-09-28", last: "2026-11-01" });
-    expect(rangeOf("month", "2026-10-15", 0, 3)).toEqual({ first: "2026-09-27", last: "2026-10-31" });
-    expect(rangeOf("week", "2026-10-15", 1, 3)).toEqual({ first: "2026-10-12", last: "2026-10-18" });
-    expect(rangeOf("days", "2026-10-15", 1, 3)).toEqual({ first: "2026-10-15", last: "2026-10-17" });
-    /* A run is one day to a fortnight, whatever is asked. */
-    expect(rangeOf("days", "2026-10-15", 1, 0).last).toBe("2026-10-15");
-    expect(rangeOf("days", "2026-10-15", 1, 99).last).toBe("2026-10-28");
+    expect(rangeOf("month", "2026-10-15", 1)).toEqual({ first: "2026-09-28", last: "2026-11-01" });
+    expect(rangeOf("month", "2026-10-15", 0)).toEqual({ first: "2026-09-27", last: "2026-10-31" });
+    expect(rangeOf("week", "2026-10-15", 1)).toEqual({ first: "2026-10-12", last: "2026-10-18" });
+    expect(rangeOf("week", "2026-10-15", 0)).toEqual({ first: "2026-10-11", last: "2026-10-17" });
+    expect(rangeOf("day", "2026-10-15", 1)).toEqual({ first: "2026-10-15", last: "2026-10-15" });
   });
 
-  it("steps a month, a week, or the run's own length", () => {
-    expect(step("month", "2026-10-31", 1, 3)).toBe("2026-11-30");
-    expect(step("week", "2026-10-15", -1, 3)).toBe("2026-10-08");
-    expect(step("days", "2026-10-15", 1, 5)).toBe("2026-10-20");
+  it("steps a month, a week, or a day", () => {
+    expect(step("month", "2026-10-31", 1)).toBe("2026-11-30");
+    expect(step("week", "2026-10-15", -1)).toBe("2026-10-08");
+    expect(step("day", "2026-10-31", 1)).toBe("2026-11-01");
+    expect(step("day", "2026-10-15", -1)).toBe("2026-10-14");
   });
 
-  it("turns the week into rows without changing which seven days it covers", () => {
-    expect(rangeOf("rows", "2026-10-15", 1, 3)).toEqual({ first: "2026-10-12", last: "2026-10-18" });
-    expect(rangeOf("rows", "2026-10-15", 0, 3)).toEqual({ first: "2026-10-11", last: "2026-10-17" });
-    expect(step("rows", "2026-10-15", 1, 3)).toBe("2026-10-22");
-    expect(step("rows", "2026-10-15", -1, 3)).toBe("2026-10-08");
+  it("opens the week when nothing, or an old Rows or Days, is remembered", () => {
+    expect(viewOf("day")).toBe("day");
+    expect(viewOf("month")).toBe("month");
+    expect(viewOf("week")).toBe("week");
+    expect(viewOf("rows")).toBe("week");
+    expect(viewOf("days")).toBe("week");
+    expect(viewOf(undefined)).toBe("week");
+    expect(viewOf(3)).toBe("week");
+  });
+
+  it("names a range as the header says it, the year only when it is not this one", () => {
+    expect(rangeWords("day", "2026-12-04", "2026-12-04", "2026-12-04", "2026")).toBe("Fri 4 Dec");
+    expect(rangeWords("day", "2031-03-12", "2031-03-12", "2031-03-12", "2026")).toBe("Wed 12 Mar 2031");
+    expect(rangeWords("week", "2026-12-04", "2026-11-30", "2026-12-06", "2026")).toBe("30 Nov to 6 Dec");
+    expect(rangeWords("week", "2031-03-12", "2031-03-10", "2031-03-16", "2026")).toBe("10 Mar to 16 Mar 2031");
+    /* A week across the new year says both years. */
+    expect(rangeWords("week", "2026-12-30", "2026-12-28", "2027-01-03", "2026")).toBe("28 Dec 2026 to 3 Jan 2027");
+    expect(rangeWords("month", "2026-12-04", "2026-11-30", "2027-01-03", "2026")).toBe("December 2026");
   });
 
   it("draws a month as whole weeks, from the week it starts in to the week it ends in", () => {
