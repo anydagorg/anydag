@@ -242,7 +242,8 @@ test("sub-tasks are rows: a mark finishes one, its title opens it, and Add a sub
   expect(child, "the sub-task's file").toBeTruthy();
   const text = fs.readFileSync(child!, "utf8");
   expect(text).toContain("\nkind: task\n");
-  expect(text).toContain("\nstate: todo\n");
+  /* It lands where a task made here lands (T4.0): its parent is in no project, so in Inbox. */
+  expect(text).toContain("\nstate: inbox\n");
   expect(text).toContain("\nparent: 31\n");
 
   /* Its title opens it beside the list, in this one's place. */

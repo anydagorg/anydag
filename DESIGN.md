@@ -48,17 +48,17 @@ text sits somewhere new.
 | Job | Token | Notes |
 |---|---|---|
 | The page behind everything | `--dag-color-paper` | The board's ground, and the chrome's ground too. |
-| A raised surface: a card, a menu, a dialog, a toast, an input | `--dag-color-card` | White in the light themes. |
-| A recessed strip: the sidebar, a settings nav, a hover fill | `--dag-color-paper100` | The surface container: the sidebar's rows sit on it. |
-| A pressed or selected fill one step deeper; hover on `paper100` | `--dag-color-paper200` | `dag-icon--on` and a sidebar row's hover. |
+| A raised surface: a card, a menu, a dialog, a toast, an input | `--dag-color-card` | White in the light themes. The current row on a strip comes forward to it. |
+| A recessed strip: the sidebar, a settings nav, a hover fill | `--dag-color-paper100` | The surface container: the sidebar's rows sit on it, and a row under the pointer on the page wears it. |
+| A pressed or selected fill one step deeper; hover on `paper100` | `--dag-color-paper200` | `dag-icon--on`, a row under the pointer on a strip, and the chosen view of a segmented switch (`dag-tasks__layout-choice`, `dag-tasks__tab`). |
 | Text you must read | `--dag-color-ink` | Titles, values, a selected row. |
 | Secondary text, and every icon at rest | `--dag-color-slate` | Hints, descriptions, a button's glyph, quiet buttons. |
 | Never text: a disabled control, a separator, a decorative glyph | `--dag-color-muted` | **Below 4.5:1 everywhere**, see below. `check:literals` refuses it as text in `chrome.css`; what keeps it is listed with its reason in `scripts/chrome-muted-allowlist.json` (#202). |
 | Borders of controls and surfaces | `--dag-color-outline` | A secondary button, a field, a card. |
 | Dividers inside a surface | `--dag-color-outlineSoft` | Between rows and sections. |
 | A border on hover | `--dag-color-mutedBorder` | A field or secondary button under the pointer. |
-| The one accent: primary action, focus, current item, a link | `--dag-color-accent` | Text, a fill, a focus ring, a selected border. |
-| The accent's tint: the current row, a drop target | `--dag-color-accentSoft` | **Never put `accent` text on it.** Put `ink` on it. |
+| The one accent: the primary action, the focus ring, a selection, a drop target, a link | `--dag-color-accent` | Text, a fill, a focus ring, a selected row's outline and tick. |
+| The accent's tint: a selected row, a drop target | `--dag-color-accentSoft` | **Never put `accent` text on it.** Put `ink` on it. |
 | Danger: a destructive action, a failure | `--dag-color-dangerText` (words), `--dag-color-danger` (fill), `--dag-color-dangerSoft` (ground), `--dag-color-dangerBorder` | `dag-button--danger`, a toast with `tone="danger"`. |
 | Warning | `--dag-color-warningText`, `--dag-color-warning`, `--dag-color-warningSoft` | |
 | Success | `--dag-color-successText`, `--dag-color-success`, `--dag-color-successSoft`, `--dag-color-successBorder` | |
@@ -69,11 +69,18 @@ Rules that follow from these roles:
 
 - **Words in a role colour use its `…Text` token**, not the bare one: `dangerText`, not `danger`.
   The bare token is for fills, borders and glyphs.
+- **The accent has one job: what can be acted on and what the keyboard is on** (#683, decisions 7.0
+  and 7.1). It is on the primary action, the focus ring, a selected row's outline, tick and tint, a
+  drop target and a link, and nowhere else. **Where you are is grey and weight**: the current row on
+  a strip is `card` with the heavy weight, the current tab is `paper` so it joins the page, and the
+  chosen view of a segmented switch is `paper200`. **Current is grey and weight; selected is
+  accent.** The map from
+  each surface to its role is [below](#the-map-from-each-surface-to-its-role).
 - **`accent` on `accentSoft` is forbidden.** It measured 4.0:1 in Paper before #204. It clears the
   floor since #684 (4.83 in Paper, 5.27 in Paper Dark, 14.50 in Neutral and 12.04 in Neutral Dark),
-  and the rule stands: the current sidebar row is `ink` on `accentSoft` (`.dag-sidebar__row--on`).
-  In the two Neutrals the accent is ink, so the pair is ink on a grey and passes; the rule is kept
-  rather than relied on.
+  and the rule stands: a selected row is `ink` on `accentSoft` (`.dag-listrow[data-selected]`,
+  `.dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row`). In the two Neutrals the accent is
+  ink, so the pair is ink on a grey and passes; the rule is kept rather than relied on.
 - **`muted` is never used for text in the chrome** (#202). Counts, timestamps, hints and
   placeholders are `slate`; Settings paints its placeholders and units in `slate` too (`[data-dag-settings] .dag-textfield`), and
   `e2e/settings-contrast.spec.ts` measures every text node in every Settings tab in every theme
@@ -89,6 +96,24 @@ Rules that follow from these roles:
   dark, with `card` text; the focus ring, a selected row's outline and tick, and a link's underline
   are ink. Danger, warning and success keep their colours and are the only hues in the window, and a
   diagram's kind is told by shade, size and label rather than by colour.
+
+### The map from each surface to its role
+
+The four surfaces #683 names, and what each of their states wears. A hue is added to a state's
+words, weight, outline or tick and never replaces them, so every one still reads in greyscale and
+Neutral reads as Paper.
+
+| Surface | Current | Under the pointer | Selected |
+|---|---|---|---|
+| A list row on the page (`dag-listrow`) | `paper200` and the heavy weight on its name | `paper100` | `accentSoft`, a 1px `accent` outline inside the row, and an `accent` tick in its gutter |
+| A row on a strip, the sidebar (`dag-sidebar__row`, a place's `dag-sidebar__act`) | `card` and the heavy weight | `paper200` | `accentSoft` with a 1px `accent` hairline (`.dag-sidebar__line`) |
+| A tab on the window row (`dag-doctabs__tab`) | `paper`, joined to the page, and the heavy weight | `paper200` | — |
+| The chosen view in a segmented switch (`dag-tasks__layout-choice`, `dag-tasks__tab`) | `paper200` and `ink` words | — | — |
+
+`npm run check:design` holds the map: no rule for a current row, a current tab or a segmented
+switch's choice reads `--dag-color-accent`, a row under the pointer on a strip is `paper200` and on
+the page `paper100`, and a selected list row draws its outline and its tick in the accent. A
+`dag-switch` toggle is a setting, not this segmented choice: its on track keeps #666's accent fill.
 
 ### Contrast, measured
 
@@ -135,7 +160,7 @@ The `accent` pairs are given to two decimals, since several sit close to the flo
 | `dangerBorder` | 1.8 | 1.8 | 1.8 | 2.2 |
 | `outline` (a control's border) | 1.4 | 1.4 | 1.4 | 1.4 |
 | `mutedBorder` | 1.4 | 1.3 | 1.4 | 1.6 |
-| `accentSoft` (the current row's tint) | 1.2 | 1.0 | 1.3 | 1.2 |
+| `accentSoft` (a selected row's tint) | 1.2 | 1.0 | 1.3 | 1.2 |
 | `paper100` (a recessed strip) | 1.1 | 1.2 | 1.1 | 1.2 |
 
 What the numbers say:
@@ -290,7 +315,7 @@ overdue date); none of them depends on it.
 |---|---|---|
 | Under the pointer | `:hover` | The lightest fill, `paper100` |
 | Current | `current`, which is `data-current` and `aria-current` | A darker fill, `paper200`, and the heavy weight |
-| Selected, as one of several | `selected` (`data-selected`) | A fill, a 1px outline inside the row, and a tick (`data-dag-listrow-tick`) in the row's gutter |
+| Selected, as one of several | `selected` (`data-selected`) | An `accentSoft` fill, a 1px `accent` outline inside the row, and an `accent` tick (`data-dag-listrow-tick`) in the row's gutter |
 | Focus | the row's main control, `dag-listrow__main`, has `:focus-visible` | The one ring (`--focus-ring-inset`), on the row, inside it; the row's other controls keep their own |
 | Needs you | `needs` (`data-needs`) | **Said in words** at the end, and those words heavy: *Overdue, Tue 1 Dec* (`DueLabel` with `said`), *Waiting for you*. The name stays regular |
 | Done | `done` (`data-done`) | The mark filled and the name quiet (`slate`). **No line through it** |
@@ -330,6 +355,29 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
   own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
   (`data-needs`, `data-overdue`).
 
+### Inbox
+
+Inbox is a place of its own (#725, decisions T4.0 and T5.0), not a band on the Tasks page: the tasks
+in state Inbox, the one changed last first, with the page header's title *Inbox*, its count (*2 to
+decide*) and *New task* — and no views switch, Filter or Display.
+
+- **The row in hand offers four answers** — *This week*, *Todo*, *Backlog* and *Cancel* — where the
+  project and priority slots are, the date giving way when they show, under the pointer or the
+  keyboard (`dag-tasks__answers`, `data-dag-task-answers`, each a quiet `Button` with
+  `data-dag-task-answer`). Under 720px of page they show always, on a second line and a finger's
+  height, since a finger has no hover. No hue, no weight, and the keyboard's ring is the control's.
+- **An answer is one click, or the row's own key**: `W` is *This week*; `S` opens the state menu,
+  whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*. Inbox adds no keys of its own
+  (T6.0). A state picked there that is not one of the four (*In progress*, *In review*, *Done*) keeps
+  the week.
+- **An answer is one write**: the state and the week go through `POST /__board/task/plan` together,
+  and the log takes one line for the click. The row stays where it was until its toast goes, and the
+  toast's Undo puts the state and the week back in one write; a refused write puts the row back.
+- **Empty, it is the one form for an empty state** (#665): a heading, one sentence, one action —
+  *Inbox is empty*, *A task caught from anywhere waits here until you decide what it is.*, *New
+  task* (`data-dag-inbox-empty`, `data-dag-inbox-new`), a secondary action under the header's one
+  filled *New task*.
+
 ### This week
 
 Where the Tasks module opens (#726, decisions T3.x, T5.0, T5.4 and T6.3 of the design refresh), in
@@ -361,13 +409,14 @@ strip of days.
 ### A task beside the list, and its page
 
 **A task opens beside the list, and the page splits** (#727, decisions T4.2, T5.0 and T5.2 of the
-design refresh): every page that lists tasks — Tasks and This week — draws its list inside
+design refresh): every page that lists tasks — Tasks, This week and Inbox — draws its list inside
 `TaskSplit` (`src/ui/TaskBeside.tsx`, `dag-tasks-split`). The split is inside the page, so the side
 panel stays Details or the Assistant.
 
 - **The list narrows to the mark, the number and the title** (`data-dag-tasks-split`): its facts, its
   three slots, its `⋯` and the New task row's pills go, and the task open is the row's `current`
-  state. The task takes the rest of the page (`TaskBeside`, `dag-tasks-split__task`) at the reading
+  state; Inbox's four answers go with the facts, and the task's status word answers instead. The
+  task takes the rest of the page (`TaskBeside`, `dag-tasks-split__task`) at the reading
   column, with two buttons at its corner (`dag-tasks-split__acts`): *Open as a page*
   (`data-dag-taskbeside-page`) and *Close* (`data-dag-taskbeside-close`).
 - **J and K walk the list and the task follows**, the focus staying in the list: they are the list's
@@ -388,7 +437,7 @@ panel stays Details or the Assistant.
   line is added by the server's one append (`POST /__board/task/log`), and lands as the file's last.
 - **A field is the one outlined control, with the focus ring on the field** while its input has the
   focus; under 720px it and a sub-task's row are 44px tall.
-- `npm run check:design` holds four parts of this: both pages that list tasks draw the split; the
+- `npm run check:design` holds four parts of this: every page that lists tasks draws the split; the
   narrow list hides its facts and its end; the width is one number, the one named here; and
   the task's page hands the editor the cut and adds a log line through the route, never by writing
   the log itself.
@@ -460,7 +509,7 @@ tooltip with the native one: use that when a control has to say a sentence rathe
 | State | Its means |
 |---|---|
 | A switch **off** | An outline track (`dag-switch`) with the knob at the left, in slate. |
-| A switch **on** | A filled track with the knob at the right, in the `card` colour. The input's box stays 32×18: off and on differ in fill and in the knob's place, so either survives greyscale, colour blindness and a printer. |
+| A switch **on** | A filled `accent` track with the knob at the right, in the `card` colour. The input's box stays 32×18: off and on differ in fill and in the knob's place, so either survives greyscale, colour blindness and a printer. |
 | A check **off** | An outline box. |
 | A check **on** | A filled box with a tick. |
 | A field with **focus** | A **heavier border**, 2px of `ink`, in place of the ring — the field is the thing typed in, and the padding gives back the pixel the border takes so the 30px box and its words do not move. |
@@ -1121,19 +1170,36 @@ sheet. A chord is never typed into a label.
 
 ## Motion
 
-- **Durations**: `--dag-ui-motion-fast` (120ms) for a hover, a fade or a small move;
-  `--dag-ui-motion-base` (160ms) for something arriving, such as a toast rising or a panel opening.
-  There is one easing, `--dag-ui-motion-ease` (`cubic-bezier(0.2, 0, 0, 1)`).
-- Motion says that something **arrived or answered**: a toast rises, the sidebar slides in, the
-  *Read only* pill shakes once when a write is refused. Nothing loops except a spinner while work is
-  in flight.
+- **Two durations and one easing.** `--dag-ui-motion-fast` (120ms) is a fill under the pointer, a
+  fade, a menu or a tooltip appearing. `--dag-ui-motion-base` (160ms) is something arriving from
+  outside the page: the side panel (`dag-sidepanel`), a drawer, a sheet, the dock's tray
+  (`dag-library`) and a toast (`dag-toast`). `--dag-ui-motion-ease` (`cubic-bezier(0.2, 0, 0, 1)`)
+  is the one easing. **An arrival leaves at once**: the frame hides and the tray and toast unmount
+  with their state in the same frame, so this refresh has no exit motion; animated exits are a
+  follow-up, not a third duration.
+- **What the person did to their own content is instant.** Changing tab, page or view, selecting,
+  typing, and a list after a sort have no transition. The motion says something arrived; nothing
+  stands between a press and its result. A fill under the pointer fades at the fast duration, but
+  the transition belongs to the hover state and never to the element, so becoming the front tab,
+  the current page or a selected row is instant both ways.
+- **The page under a panel is redrawn once at its new width, never animated.** The panel takes its
+  width in the layout at once and only its `transform` and opacity move, so a board is laid out once
+  when the side panel opens and not on every frame (`e2e/side-panel.spec.ts` counts the canvas's
+  published width). **A page arriving is not a press**: a tab brought forward with its Details open
+  un-hides the panel without the entrance, which is only for the tenant being opened on the page
+  already in front.
+- **A loading line waits one beat.** `LOADING_BEAT_MS` (400ms, `src/ui/tooltipPlace.ts`) is the only
+  delay: the frame draws at once, and only a wait that outlasts the beat says a line. It is the
+  tooltip's delay too, so a fast local read shows nothing at all.
+- **Nothing loops except work in flight.** The three spinners and the *Saved* tick's fade have a
+  period rather than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a
+  new task row's highlight (`dag-tasks__row`) are one answer each. Those five values are the
+  chrome-local `--motion-*` names in `23-motion.css`, so **every transition and animation reads a
+  name and no rule types a time**; `check:literals` fails a sixth.
 - **Reduced motion turns movement off.** One `prefers-reduced-motion` block, the last rule in
   `chrome.css`, zeroes both duration tokens and stops the three spinners (#206), so everything that
-  reads the tokens stops with it; the toast's rise, the shake and the saved tick keep their own rule.
-  `e2e/motion.spec.ts` reads the computed durations both ways.
-- **What ships.** Every `transition` reads the tokens since #206's motion step. Five rules still
-  type a time, each a period rather than a duration: the three spinners (0.9 to 1.2s), the saved
-  tick's fade (1.5s) and the *Read only* pill's shake (0.32s).
+  reads them is still. `e2e/motion.spec.ts` reads the computed durations of the new arrivals both
+  ways.
 
 ## Icons
 
@@ -1143,8 +1209,9 @@ sheet. A chord is never typed into a label.
   - 12px inside a chip.
 - A glyph is `aria-hidden`. Its name is on the control (`IconButton`'s `aria-label`), never on the
   `<svg>`.
-- At rest a glyph is `slate`. It takes `ink` on hover, `accent` when it marks the current or
-  promoted thing (`dag-icon--accent`), and `dangerText` in a danger control.
+- At rest a glyph is `slate`. It takes `ink` on hover, `accent` when it marks an action the person
+  can take (`dag-icon--accent`: the dock's sparkle, Generate, Rewrite), and `dangerText` in a
+  danger control.
 - **An icon-only control is an `IconButton`**, so it has a name and a tooltip. A control that has to
   be understood at first sight gets words (a `Button` with an icon before them).
 - **A task's state is one mark of seven** (`TaskGlyph`, #716, drawn by #723), the same everywhere a

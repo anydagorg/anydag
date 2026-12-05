@@ -246,10 +246,10 @@ test("the New task row: N puts the caret in it, Enter makes the task and tints i
 }) => {
   const anchor = write("anchor", "Something to wait for", ["kind: task", "state: todo"]);
   await tasksPage(page, anchor);
-  const row = page.locator('[data-dag-task-add-row="todo"]');
-  const box = page.locator('[data-dag-task-add="todo"]');
+  const row = page.locator('[data-dag-task-add-row="inbox"]');
+  const box = page.locator('[data-dag-task-add="inbox"]');
   await expect(box).toHaveAttribute("placeholder", "New task");
-  await expect(box).toHaveAttribute("aria-label", "New task: type a title and press Enter");
+  await expect(box).toHaveAttribute("aria-label", "New task in Inbox: type a title and press Enter");
 
   /* The `+` is inside the row's label, so pressing it focuses the box it belongs to. */
   await row.locator("svg").click();
@@ -274,10 +274,10 @@ test("the New task row: N puts the caret in it, Enter makes the task and tints i
   await box.press("Enter");
   await expect
     .poll(() => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""))
-    .toMatch(/^---\nkind: task\nnumber: \d+\nstate: todo\nid: [0-9a-z]{10}\n---\n$/);
+    .toMatch(/^---\nkind: task\nnumber: \d+\nstate: inbox\nid: [0-9a-z]{10}\n---\n$/);
   await expect(box).toHaveValue("");
   await expect(box).toBeFocused();
-  await expect(page.locator(`[data-dag-tasks-group="todo"] [data-dag-task-row="Tasks/${leaf}"]`)).toBeVisible();
+  await expect(page.locator(`[data-dag-tasks-group="inbox"] [data-dag-task-row="Tasks/${leaf}"]`)).toBeVisible();
 
   /* Escape clears what is in the box and makes nothing. */
   const escaped = `escaped-${Date.now()}`;
@@ -316,7 +316,7 @@ test("the New task dialog makes a task with a description, keeps itself open for
         : "",
     )
     .toMatch(
-      /^---\nkind: task\nnumber: \d+\nstate: todo\npriority: high\nid: [0-9a-z]{10}\n---\nWhy it matters\.\n\n- \[ \] one step\n$/,
+      /^---\nkind: task\nnumber: \d+\nstate: inbox\npriority: high\nid: [0-9a-z]{10}\n---\nWhy it matters\.\n\n- \[ \] one step\n$/,
     );
   /* Kept open: the title and description are clean, the pills as they were. */
   await expect(title).toHaveValue("");
@@ -341,7 +341,7 @@ test("a refused create keeps the title, and the lock's pill is what says why", a
   const file = path.join(BOARDS, "Tasks", `${leaf}.md`);
   await lockFirst(page);
   await tasksPage(page, anchor);
-  const box = page.locator('[data-dag-task-add="todo"]');
+  const box = page.locator('[data-dag-task-add="inbox"]');
   await box.fill(leaf);
   await box.press("Enter");
 
@@ -358,7 +358,7 @@ test("a refused create keeps the title, and the lock's pill is what says why", a
   made.push(file);
   await box.focus();
   await box.press("Enter");
-  await expect.poll(() => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "")).toMatch(/\nstate: todo\n/);
+  await expect.poll(() => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "")).toMatch(/\nstate: inbox\n/);
   await expect(box).toHaveValue("");
 
   /* A server refusal says the server's reason, and the title stays to be changed and retried. */
@@ -372,7 +372,7 @@ test("a refused create keeps the title, and the lock's pill is what says why", a
   expected.push(/status of 400/);
   await box.fill("A refused title");
   await box.press("Enter");
-  const problem = page.locator('[data-dag-task-add-problem="todo"]');
+  const problem = page.locator('[data-dag-task-add-problem="inbox"]');
   await expect(problem).toContainText("The vault is read only.");
   await expect(box).toHaveValue("A refused title");
   await page.unroute(/\/__board\/create(?:\?|$)/);
@@ -681,12 +681,14 @@ test("a row's states are each told by their own means, not by hue: a tick, an ou
       const s = getComputedStyle(el);
       const title = getComputedStyle(el.querySelector("[data-dag-task-open]")!);
       const date = el.querySelector("[data-dag-task-slot=date] > *");
+      const tick = el.querySelector("[data-dag-listrow-tick]");
       return {
         shadow: s.boxShadow,
         fill: s.backgroundColor,
         weight: title.fontWeight,
         dateWeight: date ? getComputedStyle(date).fontWeight : "",
         line: title.textDecorationLine,
+        tick: tick ? getComputedStyle(tick).color : "",
       };
     });
   const rest = await look(a);
@@ -698,11 +700,22 @@ test("a row's states are each told by their own means, not by hue: a tick, an ou
   expect(Number(late.dateWeight)).toBeGreaterThan(Number(rest.dateWeight));
   expect(late.weight).toBe(rest.weight);
 
-  /* Selected as one of several: a tick, a fill and an outline, with nothing else changed. */
+  /* Selected as one of several: a tick, a fill and an outline, with nothing else changed. Current
+     is grey and weight; selected is the accent (#683), so the outline and the tick wear it. */
+  const accent = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--dag-color-accent)";
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  });
   await page.locator(`[data-dag-task-open="${a}"]`).click({ modifiers: ["Control"] });
   await expect(row(a).locator("[data-dag-listrow-tick]")).toBeVisible();
   const picked = await look(a);
   expect(picked.shadow).not.toBe("none");
+  expect(picked.shadow).toContain(accent);
+  expect(picked.tick).toBe(accent);
   expect(picked.fill).not.toBe(rest.fill);
 
   /* Focus from the keyboard: the one ring, on the row, inside it — and the selection still shows. */

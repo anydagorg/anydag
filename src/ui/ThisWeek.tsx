@@ -356,7 +356,7 @@ export function ThisWeekView({
   const pickers = useTaskPickers(writes);
 
   /* A task made here lands in Todo and in this week. */
-  const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft());
+  const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft(null, "todo"));
   const making = { ...draft, folder: list.taskFolder, week };
   const [fresh, setFresh] = useState<string | null>(null);
   useEffect(() => {

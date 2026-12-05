@@ -40,6 +40,7 @@ import {
   titleStem,
   today,
   finished,
+  landingOf,
   type Priority,
   type Task,
   type TaskChange,
@@ -394,7 +395,15 @@ export function TasksView({
   );
   /* A project filter on one project is where a new task goes, until the person picks another. */
   const scopedProject = filters.project.length === 1 && filters.project[0] ? filters.project[0] : null;
-  useEffect(() => setDraft((d) => ({ ...d, project: scopedProject })), [scopedProject]);
+  useEffect(
+    () =>
+      setDraft((d) => ({
+        ...d,
+        project: scopedProject,
+        state: landingOf(scopedProject ? { project: scopedProject } : {}).state,
+      })),
+    [scopedProject],
+  );
   /* So is a tag filter: a task made while one tag is showing carries it, and stays in view. */
   const shownTag = tagFilter.kind === "tag" ? tagFilter.name : null;
   useEffect(() => setDraft((d) => ({ ...d, tags: shownTag ? [shownTag] : undefined })), [shownTag]);

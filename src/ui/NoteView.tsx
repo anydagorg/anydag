@@ -915,9 +915,11 @@ export function NoteView({
         if (number === undefined) return "This task could not be given a number, so nothing can name it as a parent.";
         changeTask({ number });
       }
-      const draft = { ...blankDraft(), title, folder: taskFolder };
-      let text = withRelations(newTaskText(draft), { parent: number });
+      /* It lands where a task made here lands (T4.0, `landingOf`): in its parent's project's
+         Backlog, or in Inbox; and it is in the parent's project. */
       const joined = joinOf(h.front);
+      const draft = { ...blankDraft(joined?.project ?? null), project: null, title, folder: taskFolder };
+      let text = withRelations(newTaskText(draft), { parent: number });
       if (joined) text = withJoin(text, { project: joined.project });
       const made = await createNote(newTaskName(draft), text);
       return "error" in made ? made.error : null;

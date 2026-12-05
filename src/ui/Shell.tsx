@@ -75,7 +75,7 @@ import { chordName } from "./appKeys";
 import { detailsOwner, useDetails, type DetailsPanel } from "./details";
 import { giveWay, type Asked, type Room } from "./giveWay";
 import { SidePanel } from "./SidePanel";
-import { tenantOf, yieldOf, type Tenant, type Wants } from "./sidePanelRule";
+import { isArrival, tenantOf, yieldOf, type Tenant, type Wants } from "./sidePanelRule";
 import { storedWidth } from "./sidePanelWidth";
 import { useAppKeys } from "./useAppKeys";
 import { useFeatures } from "@/features";
@@ -329,6 +329,8 @@ export function Shell({
   file,
   tasksOpen,
   openTasks,
+  inboxOpen = false,
+  openInbox,
   calendarOpen,
   openCalendar,
   graphOpen,
@@ -385,6 +387,9 @@ export function Shell({
   /** Whether the Tasks page is open, and the way to it — a page, not a file, so not `open`. */
   tasksOpen: boolean;
   openTasks(): void;
+  /** Whether Inbox, the Tasks module's place, is open, and the way to it. */
+  inboxOpen?: boolean;
+  openInbox?(): void;
   /** The same for the Calendar page. */
   calendarOpen: boolean;
   openCalendar(): void;
@@ -427,10 +432,13 @@ export function Shell({
   const wants: Wants = {
     details: details?.open ?? false,
     assistant: panel.open && assistantOn && !assistantOpen,
+    assistantPage: assistantOpen,
     page: detailsOwner(),
   };
-  const tenant = tenantOf(wants);
   const seen = useRef<Wants>(wants);
+  const tenant = tenantOf(wants);
+  /* Only a press on the page already in front is an arrival; a tab brought forward is not (#682). */
+  const arriving = isArrival(seen.current, wants);
   useLayoutEffect(() => {
     const was = seen.current;
     seen.current = wants;
@@ -1180,6 +1188,11 @@ export function Shell({
                 openTasks();
                 dismiss();
               }}
+              inboxOpen={inboxOpen}
+              onInbox={() => {
+                openInbox?.();
+                dismiss();
+              }}
               calendarOpen={calendarOpen}
               onCalendar={() => {
                 openCalendar();
@@ -1240,6 +1253,7 @@ export function Shell({
               <div className="dag-docs__pages">{children}</div>
               <SidePanel
                 tenant={tenant}
+                arriving={arriving}
                 assistant={<AssistantPanel onOpen={open} onPage={openAssistant} beside={panelDocument} />}
                 at={room.panel}
                 width={panelW}

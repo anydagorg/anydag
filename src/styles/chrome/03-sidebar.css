@@ -59,7 +59,7 @@
   border-left: none;
   border-radius: 0 var(--dag-ui-radius-surface) var(--dag-ui-radius-surface) 0;
   box-shadow: var(--dag-ui-elevation-overlay);
-  animation: dag-sidebar-in var(--dag-ui-motion-fast) var(--dag-ui-motion-ease);
+  animation: dag-sidebar-in var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
 @keyframes dag-sidebar-in { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -150,6 +150,11 @@
   cursor: pointer;
 }
 .dag-sidebar__act > svg { flex: none; }
+/* Inbox sits under Tasks, a child of the five places (T4.0, #725) — the text starts where a place's
+   label does, past its icon. */
+.dag-sidebar__act--sub { padding-left: 32px; }
+/* A badge keeps its width: the row's label takes the room, not the count. */
+.dag-sidebar__act > .dag-sidebar__badge { flex: none; }
 .dag-sidebar__act span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The search chord as two keycaps, Space then O: one string in 10px mono read as "space 0". */
 .dag-sidebar__act .dag-sidebar__keys { flex: none; display: inline-flex; gap: 3px; }
@@ -227,7 +232,10 @@
 }
 .dag-sidebar__line:hover > .dag-sidebar__tools,
 .dag-sidebar__line:focus-within > .dag-sidebar__tools { display: flex; }
-.dag-sidebar__line--on > .dag-sidebar__tools { display: flex; background: var(--dag-color-accentSoft); }
+.dag-sidebar__line--on > .dag-sidebar__tools { display: flex; background: var(--dag-color-card); }
+/* A selected row's ground is the accent's tint, and its tools sit on that ground — not on the card
+   the current row's tools wear when one row is both. */
+.dag-sidebar__line[aria-selected="true"] > .dag-sidebar__tools { background: var(--dag-color-accentSoft); }
 /* A place leaves the room its own ⋯ takes under a pointer, so the name ends in an ellipsis before
    the tool rather than under it — the file row's rule, for the same reason. */
 .dag-sidebar__line--place > .dag-sidebar__act { padding-right: 32px; }
@@ -301,8 +309,8 @@
 
 /*
  * A selection: a row picked with ctrl, ⌘ or shift wears the accent's tint and a hairline of
- * the accent — the open file's tint without its cap, so the two read apart when they are one row — and
- * the bar under the tree says how many and what can be done to them.
+ * the accent — apart from the current row's `card` and heavy weight, so the two read apart when
+ * they are one row — and the bar under the tree says how many and what can be done to them.
  */
 .dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row,
 .dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row:hover { color: var(--dag-color-ink); background: var(--dag-color-accentSoft); box-shadow: inset 0 0 0 1px var(--dag-color-accent); }
@@ -416,10 +424,12 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   cursor: pointer;
 }
 .dag-sidebar__row > svg { flex: none; }
-/* The active item on the accent tint, and nothing else: a bar as well as a tint was saying it twice.
-   Ink rather than accent text, because accent on its own tint is the pair DESIGN.md forbids. */
-.dag-sidebar__row--on { color: var(--dag-color-ink); background: var(--dag-color-accentSoft); font-weight: var(--dag-ui-weight-strong); }
-.dag-sidebar__row--on:hover { background: var(--dag-color-accentSoft); }
+/* The open file comes forward to the raised surface (`card`, one step above the strip's
+   `paper100`) and the heavy weight: where you are is grey and weight, never the accent (#683,
+   decisions 7.0 and 7.1). It keeps its card ground under the pointer, so the current row is not
+   mistaken for one being hovered. */
+.dag-sidebar__row--on { color: var(--dag-color-ink); background: var(--dag-color-card); font-weight: var(--dag-ui-weight-strong); }
+.dag-sidebar__row--on:hover { background: var(--dag-color-card); }
 /* The open file's ⋯ is always shown, so its title ends in an ellipsis before it rather than under it.
    A favourite's star sits beside it, and the open row keeps room for both. */
 .dag-sidebar__line--on > .dag-sidebar__row { padding-right: 32px; }
@@ -868,7 +878,8 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   --sidebar-row: var(--dag-ui-control-touch);
   animation: dag-sheet-in var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
-@keyframes dag-sheet-in { from { transform: translateX(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* A sheet comes from the foot, not from the column's edge: it is the window, and it rises into it. */
+@keyframes dag-sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .dag-sidebar[data-sheet] .dag-vault__button { height: 44px; }
 .dag-sidebar[data-sheet] .dag-vault__name { font-size: var(--chrome-text-xl); }
 .dag-sidebar[data-sheet] .dag-sidebar__act,
