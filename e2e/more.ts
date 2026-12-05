@@ -3,7 +3,7 @@ import { expect, type Page } from "@playwright/test";
 /**
  * Open the dock's `⋯`, so the rare half is reachable.
  *
- * The rare half sits behind one button: Links, Keep, Import and the shortcut sheet are the
+ * The rare half sits behind one button: Links, Keep, Import and Shortcuts are the
  * controls reached for least, while Select, Hand, Pen, Undo and Redo stay up. The file `<input>`
  * is still a file input, so `setInputFiles` drives it exactly as before. What changed is that
  * they now have to be *visible* first, and the locator's methods check for that.
