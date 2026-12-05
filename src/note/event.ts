@@ -27,7 +27,7 @@
  * machine's — unless it is handed a zone, as the server does with the vault's.
  *
  * **The task decides first.** A note that says `kind: task` is a task, and a `start:` on it is the
- * task's start date (`taskOf`); it is never also an event.
+ * task's start date (`taskOf`); it is never also an event. Nor is a project (#719): its kind decides.
  *
  * **One parser reads an event**, this one, imported by the page, the server and the CLI, and held to
  * `test/fixtures/events.json`. It checks the *form* of a value and never the order of two: whether `09:00+02:00` is before `04:00-05:00` is arithmetic the
@@ -145,11 +145,15 @@ export function eventOf(text: string): NoteEvent | undefined {
   return eventOfFront(readFront(text));
 }
 
+/** The kinds whose `start:` is not an event's: a note that says one is never an event. */
+const OTHER_KINDS: ReadonlySet<string | undefined> = new Set(["task", "project"]);
+
 /** {@link eventOf} over a frontmatter read once (`readFront`). */
 export function eventOfFront(front: FrontRead): NoteEvent | undefined {
   const data = front.data;
   if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
-  if (kindOfFront(front) === "task") return undefined;
+  /* A task's or a project's `start:` is its own (#719): a note of another kind is never an event. */
+  if (OTHER_KINDS.has(kindOfFront(front))) return undefined;
   const fields = data as { start?: unknown; end?: unknown; where?: unknown; repeat?: unknown; until?: unknown; skip?: unknown };
   const start = whenOf(fields.start);
   if (!start) return undefined;
@@ -178,7 +182,7 @@ function eventChangeFor(text: string, change: EventChange): EventChange {
   if ("kind" in change) return change;
   const front = readFront(text);
   const kind = kindOfFront(front);
-  if (typeof change.start === "string" && kind !== "task" && kind !== "event" && !eventOfFront(front))
+  if (typeof change.start === "string" && !OTHER_KINDS.has(kind) && kind !== "event" && !eventOfFront(front))
     return { kind: "event", ...change };
   if (change.start === null && kind === "event") return { kind: null, ...change };
   return change;

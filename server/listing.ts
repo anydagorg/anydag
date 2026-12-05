@@ -24,7 +24,7 @@ import { Worker } from "node:worker_threads";
 
 import { eventOfFront, type NoteEvent } from "../src/note/event";
 import { readFront } from "../src/note/front";
-import { projectOfFront, type Project } from "../src/note/project";
+import { joinOfFront, projectOfFront, type Joined, type Project } from "../src/note/project";
 import { tagsOfFront } from "../src/note/tags";
 import { indexedTaskOfFront, type Task } from "../src/note/task";
 import { parseQuiz } from "../src/quiz/parse";
@@ -59,6 +59,8 @@ export interface Front {
   title: string | undefined;
   task: Task | undefined;
   project: Project | undefined;
+  /** The project a note says it is in (`project:`, #719), any note but a project; `undefined` for none. */
+  joins?: Joined | undefined;
   event: NoteEvent | undefined;
   /** The frontmatter's `tags:`, every kind; `undefined` for none, which is most texts. */
   tags: string[] | undefined;
@@ -77,6 +79,26 @@ export interface Listing extends Walked {
   /** One per doc, in `docs`' order. */
   found: Found[];
 }
+
+/**
+ * What a document's frontmatter gives the listing's maps, by the map each goes under — the tree's and
+ * the kept listing's (`server/kept.ts`) alike. A template gives none of them.
+ */
+export const FRONT_KEYS = [
+  ["task", "tasks"],
+  ["project", "projects"],
+  ["joins", "joins"],
+  ["event", "events"],
+  ["tags", "tags"],
+] as const;
+
+/** What a note's change in the feed says it is, and the project it is in — all `null` for a template. */
+export const noteChange = (f: Front, own: boolean) => ({
+  task: (own && f.task) || null,
+  project: (own && f.project) || null,
+  joins: (own && f.joins) || null,
+  event: (own && f.event) || null,
+});
 
 /**
  * What one text's frontmatter says. `changed` is the file's modified time, in ms, when the caller
@@ -102,6 +124,7 @@ export function frontOf(kind: TextKind, text: string, stamp: string, changed: nu
     title: titleOfFront(front),
     task: kind === "note" ? indexedTaskOfFront(text, front, changed) : undefined,
     project: kind === "note" ? projectOfFront(front) : undefined,
+    joins: kind === "note" ? joinOfFront(front) : undefined,
     event: kind === "note" ? eventOfFront(front) : undefined,
     tags: tags.length ? tags : undefined,
     asks,

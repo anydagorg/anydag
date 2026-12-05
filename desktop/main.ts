@@ -416,11 +416,11 @@ function createWindow(vaultId: string, search: string): BrowserWindow {
     show: false,
     backgroundColor: "#fbfbfa",
     /* On macOS the window has no title bar of its own (#78): the traffic lights sit in the page's top
-       row, centred on its 48px, and the page's header and the sidebar's head are where the window is
-       dragged from (`-webkit-app-region` in `chrome.css`). The page clears room for the lights while
+       row, centred on its 40px (`ui.row.bar`, #667), and the window row and the sidebar's head are
+       where the window is dragged from (`-webkit-app-region` in `chrome.css`). The page clears room for the lights while
        `data-dag-window="inset"` is on its root (`src/ui/windowInset.ts`), which full screen takes
        off — the lights are not drawn there. Linux and Windows keep the system's frame. */
-    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 18, y: 17 } } : {}),
+    ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 18, y: 14 } } : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,

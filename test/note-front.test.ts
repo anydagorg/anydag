@@ -80,7 +80,7 @@ describe("a note whose body opens with a rule (#397)", () => {
     const writes = [
       withTask(RULED, { kind: "task", state: "todo" }),
       withEvent(RULED, { start: "2026-11-17" }),
-      withProject(RULED, { project: "active" }),
+      withProject(RULED, { kind: "project", state: "active" }),
       withTags(RULED, { add: ["pricing"] }),
       withTitle(RULED, "Plan", "note"),
       withId(RULED, "0123456789"),

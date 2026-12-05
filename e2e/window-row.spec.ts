@@ -1,0 +1,286 @@
+import fs from "node:fs";
+import path from "node:path";
+
+import { BOARDS } from "./boards";
+import { expect, test, type Page } from "./fixture";
+import { suiteVault } from "./vault";
+
+/**
+ * The two rows above every page (#667, decisions 3.2 and 5.0): the window row — Back, Forward, the
+ * tabs, *Details* and *Assistant* — and the page header — where you are, the page's views, its
+ * controls, More. 40px each; a header never wraps, and gives things up in `foldHeader`'s order.
+ *
+ * Every file lives in a folder of this check's own, cleaned up by name (`history.spec.ts`). The
+ * board's title is long on purpose: it is what a narrower window has to make room for.
+ */
+
+let folder = "";
+const LONG = "Candidates, jobs and the tenant they live in, as the schema has them";
+const name = (file: string) => `${folder}/${file}`;
+
+test.beforeEach(async ({ page }, info) => {
+  folder = `e2e-windowrow-${info.testId.toLowerCase().replace(/[^a-z0-9]+/g, "")}`;
+  fs.mkdirSync(path.join(BOARDS, folder), { recursive: true });
+  fs.writeFileSync(
+    path.join(BOARDS, folder, "a.board.md"),
+    `---\ntitle: ${LONG}\n---\n\n\`\`\`md {#a x=0 y=0 w=320}\nA\n\`\`\`\n`,
+  );
+  fs.writeFileSync(path.join(BOARDS, folder, "b.board.md"), "---\ntitle: B\n---\n\n```md {#b x=0 y=0 w=320}\nB\n```\n");
+  fs.writeFileSync(path.join(BOARDS, folder, "idea.note.md"), "---\ntitle: Idea\n---\n# Idea\n\nStart.\n");
+  const vault = await suiteVault(page.request);
+  await expect
+    .poll(
+      async () => {
+        const body = (await (await page.request.get("/__board/list", { params: { vault } })).json()) as {
+          boards: string[];
+          notes: string[];
+        };
+        return body.boards.includes(name("a")) && body.boards.includes(name("b")) && body.notes.includes(name("idea"));
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+});
+test.afterEach(() => {
+  if (folder) fs.rmSync(path.join(BOARDS, folder), { recursive: true, force: true });
+  folder = "";
+});
+
+const row = (page: Page) => page.locator("[data-dag-windowrow]");
+const header = (page: Page) => page.locator("[data-dag-pageheader]");
+const item = (page: Page, id: string) => page.locator(`[data-dag-item="${id}"]`);
+
+/** The rows between the window's top and the page's first pixel: each bar's box, top to bottom. */
+async function rowsAbove(page: Page): Promise<{ top: number; height: number }[]> {
+  return page.evaluate(() => {
+    const docs = document.querySelector(".dag-docs");
+    const frame = document.querySelector(".dag-docs__page:not([data-dag-docs-away])");
+    const app = frame?.querySelector(".dag-app");
+    const bars = [
+      ...(docs ? Array.from(docs.children).filter((el) => el.matches("[data-dag-windowrow]")) : []),
+      ...(app ? Array.from(app.children).filter((el) => el.matches("header")) : []),
+    ];
+    return bars.map((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: Math.round(r.top), height: Math.round(r.height) };
+    });
+  });
+}
+
+const PAGES = [
+  {
+    what: "a board",
+    url: () => `/?board=${name("a")}`,
+    here: (page: Page) => expect(item(page, "a")).toBeVisible({ timeout: 10_000 }),
+  },
+  {
+    what: "a note",
+    url: () => `/?note=${name("idea")}`,
+    here: (page: Page) => expect(page.locator(".dag-note-view")).toBeVisible({ timeout: 10_000 }),
+  },
+];
+
+for (const { what, url, here } of PAGES) {
+  test(`${what} has exactly two 40px rows above it at every width from 720px, and its header never wraps`, async ({ page }) => {
+    await page.goto(url());
+    await here(page);
+    for (const width of [1440, 1280, 1024, 900, 800, 720]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect
+        .poll(() => rowsAbove(page), { message: `${width}px` })
+        .toEqual([
+          { top: 0, height: 40 },
+          { top: 40, height: 40 },
+        ]);
+      /* One line: everything in the header sits inside its 40px, and nothing spills past its end. */
+      const spill = await header(page).evaluate((bar) => {
+        const box = bar.getBoundingClientRect();
+        return Array.from(bar.querySelectorAll<HTMLElement>("button, nav, input"))
+          .filter((el) => el.offsetParent !== null)
+          .some((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5 || r.right > box.right + 0.5;
+          });
+      });
+      expect(spill, `${width}px`).toBe(false);
+    }
+  });
+}
+
+test("the header gives up the folders before the title is cut, and takes them back as it widens", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto(`/?board=${name("a")}`);
+  await expect(item(page, "a")).toBeVisible({ timeout: 10_000 });
+  const crumbs = header(page).locator("[data-dag-crumb]");
+  await expect(header(page)).toHaveAttribute("data-dag-fold", "0");
+  await expect(crumbs).toHaveCount(1);
+
+  /* A board has no main action and no other view controls: the folders are the first thing to go. */
+  await page.setViewportSize({ width: 720, height: 800 });
+  await expect(header(page)).toHaveAttribute("data-dag-fold", "3");
+  await expect(crumbs).toHaveCount(0);
+  await expect(header(page).locator(".dag-toolbar__title")).toHaveText(LONG);
+
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await expect(header(page)).toHaveAttribute("data-dag-fold", "0");
+  await expect(crumbs).toHaveCount(1);
+});
+
+test("Back and Forward are in the window row, and walk across tabs", async ({ page }) => {
+  await page.goto(`/?board=${name("a")}`);
+  await expect(item(page, "a")).toBeVisible({ timeout: 10_000 });
+  const back = row(page).locator("[data-dag-history-back]");
+  const forward = row(page).locator("[data-dag-history-forward]");
+  await expect(header(page).locator("[data-dag-history-back]")).toHaveCount(0);
+
+  /* A second tab, made from the row's `+`, and the first brought back: two entries, across two tabs. */
+  await row(page).locator("[data-dag-doctab-new]").click();
+  await expect(page.locator("[data-dag-welcome]")).toBeVisible();
+  await expect(page.locator("[data-dag-doctab]")).toHaveCount(2);
+  await back.click();
+  await expect(item(page, "a")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[data-dag-doctab][aria-selected="true"]')).toHaveText(LONG);
+  await expect(forward).toBeEnabled();
+  await forward.click();
+  await expect(page.locator("[data-dag-welcome]")).toBeVisible();
+  await expect(forward).toBeDisabled();
+});
+
+test("Details opens the panel on the item selected, from the pointer and the keyboard", async ({ page }) => {
+  await page.goto(`/?board=${name("a")}`);
+  await expect(item(page, "a")).toBeVisible({ timeout: 10_000 });
+  const details = row(page).locator("[data-dag-details-toggle]");
+  const panel = page.locator(".dag-inspector");
+
+  /* Nothing selected: drawn, in its place, and refused. */
+  await expect(details).toBeVisible();
+  await expect(details).toBeDisabled();
+
+  await item(page, "a").click();
+  await expect(details).toBeEnabled();
+  await expect(details).toHaveAttribute("aria-pressed", "false");
+  await details.click();
+  await expect(panel).toBeVisible();
+  await expect(details).toHaveAttribute("aria-pressed", "true");
+
+  /* The keyboard reaches it, its ring shows, and Enter shuts the panel again. */
+  await details.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(details).toBeFocused();
+  const ring = await details.evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(ring).not.toBe("none");
+  await page.keyboard.press("Enter");
+  await expect(panel).toHaveCount(0);
+  await expect(details).toHaveAttribute("aria-pressed", "false");
+});
+
+test("under 720px the tabs fold into the title and a count, and the count lists them", async ({ page }) => {
+  await page.goto(`/?board=${name("a")}`);
+  await expect(item(page, "a")).toBeVisible({ timeout: 10_000 });
+  await row(page).locator("[data-dag-doctab-new]").click();
+  await expect(page.locator("[data-dag-doctab]")).toHaveCount(2);
+  await page.locator("[data-dag-doctab]").first().click();
+  await expect(item(page, "a")).toBeVisible({ timeout: 10_000 });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fold = row(page).locator("[data-dag-doctabs-fold]");
+  await expect(row(page).locator("[data-dag-doctabs]")).toBeHidden();
+  await expect(fold).toBeVisible();
+  await expect(fold).toContainText("2 open");
+  await expect(fold).toHaveAttribute("aria-label", `${LONG}: 2 open tabs`);
+  /* Still two rows above the page: the window row and the header, a finger's height each. */
+  await expect
+    .poll(() => rowsAbove(page))
+    .toEqual([
+      { top: 0, height: 52 },
+      { top: 52, height: 52 },
+    ]);
+
+  await fold.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.locator("[data-dag-doctabs-fold-menu]");
+  await expect(menu).toBeVisible();
+  await expect(menu.locator("[data-dag-doctabs-fold-item]")).toHaveCount(3);
+  await expect(menu.getByRole("menuitemradio", { name: LONG })).toHaveAttribute("aria-checked", "true");
+  await menu.getByRole("menuitemradio", { name: "Home" }).click();
+  await expect(page.locator("[data-dag-welcome]")).toBeVisible();
+  await expect(fold).toHaveAttribute("aria-label", "Home: 2 open tabs");
+});
+
+/**
+ * Every place on the page header (#668): Tasks, the calendar, the Graph, Quizzes and the trash draw
+ * their controls on the one header — no bar of their own under it, nothing floating over the page —
+ * so above each there are the same two 40px rows. Their view options are one button called
+ * *Display*, never *Show* or *Colour*, reached by the keyboard as by the pointer, ringed when focused.
+ */
+const PLACES = [
+  { what: "Tasks", url: "/?tasks=1", here: "[data-dag-tasks]", display: "[data-dag-tasks-display-button]" },
+  {
+    what: "the calendar",
+    url: "/?calendar=month&date=2031-03-15",
+    here: "[data-dag-calendar]",
+    display: "[data-dag-calendar-show]",
+  },
+  { what: "the Graph", url: "/?graph=1", here: "[data-dag-graph-page]", display: "[data-dag-graph-display]" },
+  { what: "Quizzes", url: "/?quizzes=1", here: "[data-dag-quizzes]", display: null },
+  { what: "the trash", url: "/?trash=1", here: "[data-dag-trash]", display: null },
+];
+
+/** The focused element's ring: a `box-shadow` in the accent, as `chrome.css` draws it. */
+function ringed(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--dag-color-accent)";
+    document.body.append(probe);
+    const accent = getComputedStyle(probe).color;
+    probe.remove();
+    const el = document.activeElement as HTMLElement | null;
+    return !!el && el.matches(":focus-visible") && getComputedStyle(el).boxShadow.includes(accent);
+  });
+}
+
+for (const { what, url, here, display } of PLACES) {
+  test(`${what} is on the page header: two 40px rows above it at 1440 and 1024px, and Display by the keyboard`, async ({
+    page,
+  }) => {
+    await page.goto(url);
+    await expect(page.locator(here)).toBeVisible({ timeout: 15_000 });
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect
+        .poll(() => rowsAbove(page), { message: `${width}px` })
+        .toEqual([
+          { top: 0, height: 40 },
+          { top: 40, height: 40 },
+        ]);
+      const spill = await header(page).evaluate((bar) => {
+        const box = bar.getBoundingClientRect();
+        return Array.from(bar.querySelectorAll<HTMLElement>("button, nav, input, select"))
+          .filter((el) => el.offsetParent !== null)
+          .some((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5 || r.right > box.right + 0.5;
+          });
+      });
+      expect(spill, `${width}px`).toBe(false);
+    }
+    /* No view option goes by another name. */
+    await expect(header(page).getByRole("button", { name: /^(Show|Colour)\b/ })).toHaveCount(0);
+    if (!display) return;
+
+    /* Display: focused from the keyboard it wears the ring, Enter opens it, Escape shuts it. */
+    const button = header(page).locator(display);
+    await expect(button).toHaveAccessibleName(/^Display\b/);
+    await button.focus();
+    await expect.poll(() => ringed(page)).toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    /* The card or the menu took the focus, so its first option is the next key away. */
+    await expect(button).not.toBeFocused();
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[role='dialog'], [role='menu']"))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(button).toBeFocused();
+  });
+}

@@ -292,7 +292,7 @@ const CHROME_ROWS = [
   ".dag-vault__item",
   ".dag-more__item",
   ".dag-tagedit__opt",
-  ".dag-calendar__show-menu .dag-calendar__kind",
+  ".dag-calendar__display .dag-calendar__kind",
   ".dag-modelpicker__option",
   ".dag-board",
   /* List rows: a task, a result, a file on Home, a line in the Trash, and the one they are (#664). */
@@ -302,6 +302,8 @@ const CHROME_ROWS = [
   ".dag-welcome__row",
   ".dag-trash__row",
   ".dag-hit",
+  /* Find and run's rows (#676): list rows, laid out by the field. */
+  ".dag-find__row",
 ];
 /** A selector with its attribute and pseudo-class parts taken off, which do not change which box it is. */
 const bare = (selector) =>

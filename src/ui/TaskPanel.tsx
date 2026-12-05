@@ -1,4 +1,4 @@
-import { Calendar, CalendarDays, ChevronDown, Folder, X } from "lucide-react";
+import { Calendar, CalendarCheck, CalendarDays, CalendarRange, ChevronDown, Folder, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import type { Spot } from "@/calendar/menu";
@@ -10,14 +10,16 @@ import { dueText, PriorityMark, TaskGlyph, WhoMark } from "./TaskGlyph";
 import { dueRows, priorityRows, projectRows, showDatePicker, statusRows, type ProjectChoice } from "./taskMenus";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
 import { changedWords, dueDistance } from "./taskModel";
+import { dayRows, PlanMark, usePlanNow, weekRows, weekSpan, weekWords } from "./TaskPlan";
+import { planChangeFor, type PlanChange, type PlanNow } from "@/note/plan";
 
 /**
  * A task's properties on its own page (#311), two ways: **a panel beside the text** — status,
  * priority, project, the two dates, then what the listing knows (check items, when it changed),
  * then what links here — or, folded by the top bar's panel button or by a window too narrow for it,
  * **one line of pills above the text**, the New task dialog's. Both write through the note's own
- * save (`changeTask` in `NoteView`), except the project: choosing another moves the file into that
- * project's folder, which is all being in a project is.
+ * save (`changeTask` in `NoteView`), the project too: choosing one writes the task's `project:` line,
+ * and the file stays where it is (#719).
  */
 
 export interface TaskProps {
@@ -28,19 +30,51 @@ export interface TaskProps {
   projects: readonly ProjectChoice[];
   project: string | null;
   onProject(name: string | null): void;
+  /** What is wrong with the task's project line, in words: no project by that name, or a milestone it lacks. */
+  problem?: string;
   /** What the listing knows beside the frontmatter: check items, when the file changed. */
   facts?: TaskFacts;
   /** The note's id, for what links here. */
   id?: string | null;
   /** The Tags row's editor (#327), the last of the panel's properties; absent, no row. */
   tags?: ReactNode;
+  /** The task it is a sub-task of (#718), from the listing: its title, or `null` when it is gone. */
+  parent?: ParentLine;
 }
 
-type Field = "status" | "priority" | "project" | "due" | "start";
+/** A sub-task's parent as its page names it: the number its `parent:` line says, and that task's title — `null` once it is gone. */
+export interface ParentLine {
+  number: number;
+  title: string | null;
+}
+
+/**
+ * A sub-task's parent, in words (#718): *#31 Ship the pricing page*, or — when no task in the vault
+ * carries that number any more, trashed or never there — a sentence saying so. Not an error: the
+ * sub-task is a task of its own, and the line stays in its file until someone changes it.
+ */
+function ParentWords({ parent }: { parent: ParentLine }) {
+  if (parent.title === null)
+    return (
+      <span className="dag-taskpanel__muted" data-dag-taskbar-parent="gone">
+        Its parent, {numberText(parent.number)}, is gone: it was moved to the trash or is not in this vault.
+      </span>
+    );
+  return (
+    <span data-dag-taskbar-parent={parent.number}>
+      Sub-task of {numberText(parent.number)} {parent.title}
+    </span>
+  );
+}
+
+type Field = "status" | "priority" | "project" | "due" | "start" | "week" | "day";
 
 /** The menu a property opens, and the date inputs *Pick a date…* opens the browser's picker on. */
 function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
   const [menu, setMenu] = useState<{ field: Field; at: Spot } | null>(null);
+  const now = usePlanNow();
+  /* A week and a day are written together, under the rule that keeps the day inside its week (#720). */
+  const plan = (change: PlanChange) => onChange(planChangeFor(task, change, now.weekStart));
   const dates = { due: useRef<HTMLInputElement>(null), start: useRef<HTMLInputElement>(null) };
   const rows = (field: Field): MenuRow[] => {
     switch (field) {
@@ -62,13 +96,27 @@ function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
           (start) => onChange({ start }),
           () => showDatePicker(dates.start.current),
         );
+      case "week":
+        return weekRows(task, now, plan);
+      case "day":
+        return dayRows(task, now, plan);
     }
   };
   const open = (field: Field) => (e: { currentTarget: Element }) => setMenu({ field, at: under(e.currentTarget) });
   const element = menu ? (
     <TasksMenu
       at={menu.at}
-      label={{ status: "Status", priority: "Priority", project: "Project", due: "Due date", start: "Start date" }[menu.field]}
+      label={
+        {
+          status: "Status",
+          priority: "Priority",
+          project: "Project",
+          due: "Due date",
+          start: "Start date",
+          week: "Week",
+          day: "Day",
+        }[menu.field]
+      }
       data={{ "data-dag-taskbar-menu": menu.field }}
       onClose={() => setMenu(null)}
       rows={rows(menu.field)}
@@ -87,13 +135,13 @@ function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
       onChange={(e) => onChange({ [f]: e.target.value || null })}
     />
   ));
-  return { open, element, pickers };
+  return { open, element, pickers, now };
 }
 
 /** The panel beside a task's text. */
 export function TaskPanel(props: TaskProps) {
-  const { task, editable, onChange, projects, project, facts, id, tags } = props;
-  const { open, element } = useMenus(props);
+  const { task, editable, onChange, projects, project, facts, id, tags, parent } = props;
+  const { open, element, now } = useMenus(props);
   const chosen = project ? projects.find((p) => p.name === project) : undefined;
   const late = overdue(task);
   const pick = (field: Field, value: string, children: ReactNode, label: string) => (
@@ -119,6 +167,14 @@ export function TaskPanel(props: TaskProps) {
             <span className="dag-taskpanel__label">Number</span>
             <span className="dag-taskpanel__value" data-dag-taskbar-number={task.number}>
               {numberText(task.number)}
+            </span>
+          </>
+        ) : null}
+        {parent ? (
+          <>
+            <span className="dag-taskpanel__label">Parent</span>
+            <span className="dag-taskpanel__value">
+              <ParentWords parent={parent} />
             </span>
           </>
         ) : null}
@@ -158,6 +214,11 @@ export function TaskPanel(props: TaskProps) {
             ),
             `Project: ${chosen ? chosen.title : "none"}`,
           )}
+          {props.problem ? (
+            <span className="dag-taskpanel__said" data-dag-taskbar-project-problem="" role="note">
+              {props.problem}
+            </span>
+          ) : null}
         </span>
         {task.who ? (
           <>
@@ -167,6 +228,7 @@ export function TaskPanel(props: TaskProps) {
             </span>
           </>
         ) : null}
+        <PlanRows task={task} now={now} pick={pick} />
         <span className="dag-taskpanel__label">Starts</span>
         <span className="dag-taskpanel__value dag-facts__value">
           <DateField
@@ -257,7 +319,7 @@ export function TaskPanel(props: TaskProps) {
 /** The same properties folded into one line of pills above the text. */
 export function TaskPropsLine(props: TaskProps) {
   const { task, editable, projects, project } = props;
-  const { open, element, pickers } = useMenus(props);
+  const { open, element, pickers, now } = useMenus(props);
   const chosen = project ? projects.find((p) => p.name === project) : undefined;
   const late = overdue(task);
   const pill = (field: Field, value: string, isSet: boolean, children: ReactNode, label: string, extra?: object) => (
@@ -278,6 +340,7 @@ export function TaskPropsLine(props: TaskProps) {
   return (
     <div className="dag-taskline-pills dag-tasks-pills" data-dag-taskbar={task.state}>
       {task.number ? <span data-dag-taskbar-number={task.number}>{numberText(task.number)}</span> : null}
+      {props.parent ? <ParentWords parent={props.parent} /> : null}
       {pill(
         "status",
         task.state,
@@ -309,6 +372,12 @@ export function TaskPropsLine(props: TaskProps) {
         </>,
         `Project: ${chosen ? chosen.title : "none"}`,
       )}
+      <PlanPills task={task} now={now} pill={pill} />
+      {props.problem ? (
+        <span className="dag-taskpanel__said" data-dag-taskbar-project-problem="" role="note">
+          {props.problem}
+        </span>
+      ) : null}
       {task.start
         ? pill(
             "start",
@@ -339,6 +408,67 @@ export function TaskPropsLine(props: TaskProps) {
       {pickers}
       {element}
     </div>
+  );
+}
+
+type PickFn = (field: Field, value: string, children: ReactNode, label: string) => ReactNode;
+type PillFn = (field: Field, value: string, isSet: boolean, children: ReactNode, label: string) => ReactNode;
+
+/** None, quiet, where a property has no value. */
+const none = <span className="dag-taskpanel__none">None</span>;
+
+/** The panel's *Week* and *Day* rows (#720), and what the plan says today beside the week. */
+function PlanRows({ task, now, pick }: { task: Task; now: PlanNow; pick: PickFn }) {
+  const week = task.week ? (
+    <span title={`${task.week}, ${weekSpan(task.week, now.weekStart)}`}>{weekWords(task.week, now)}</span>
+  ) : (
+    none
+  );
+  const day = task.day ? <span>{dueText(task.day, now.today)}</span> : none;
+  return (
+    <>
+      <span className="dag-taskpanel__label">Week</span>
+      <span className="dag-taskpanel__value">
+        {pick("week", task.week ?? "", week, `Week: ${task.week ?? "none"}`)}
+        <PlanMark task={task} now={now} hook="data-dag-taskbar-plan" />
+      </span>
+      <span className="dag-taskpanel__label">Day</span>
+      <span className="dag-taskpanel__value">{pick("day", task.day ?? "", day, `Day: ${task.day ?? "none"}`)}</span>
+    </>
+  );
+}
+
+/** The week and the day as pills on the folded line (#720): the day's once there is a week to pick it in. */
+function PlanPills({ task, now, pill }: { task: Task; now: PlanNow; pill: PillFn }) {
+  const week = pill(
+    "week",
+    task.week ?? "",
+    !!task.week,
+    <>
+      <CalendarRange size={14} strokeWidth={2} aria-hidden="true" />
+      <span>{task.week ? weekWords(task.week, now) : "Week"}</span>
+    </>,
+    `Week: ${task.week ?? "none"}`,
+  );
+  const day =
+    task.week || task.day
+      ? pill(
+          "day",
+          task.day ?? "",
+          !!task.day,
+          <>
+            <CalendarCheck size={14} strokeWidth={2} aria-hidden="true" />
+            <span>{task.day ? dueText(task.day, now.today) : "Day"}</span>
+          </>,
+          `Day: ${task.day ?? "none"}`,
+        )
+      : null;
+  return (
+    <>
+      {week}
+      {day}
+      <PlanMark task={task} now={now} hook="data-dag-taskbar-plan" />
+    </>
   );
 }
 

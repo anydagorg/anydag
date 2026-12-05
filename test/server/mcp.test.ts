@@ -13,7 +13,8 @@ import { Session } from "../../server/context";
 import { inProcess } from "../../server/mcp/backend";
 import { buildMcp } from "../../server/mcp/server";
 import { TOOLS } from "../../server/mcp/tools";
-import { BOARD, makeEnv, sweepTemps, type Env } from "./helpers";
+import { writePrefs } from "../../server/routes/prefs";
+import { BOARD, makeEnv, sweepTemps, write, type Env } from "./helpers";
 
 let env: Env;
 let session: Session;
@@ -207,6 +208,36 @@ describe("documents", () => {
     expect((await call(c, "task_set", { name: t.name, task: false, state: "todo" })).error).toBeDefined();
   });
 
+  it("task_parent and task_blocked_by set and clear the two lines, and task_list works them out (#718)", async () => {
+    const c = await connect();
+    const parent = (await call(c, "task_create", { title: "Interview customers" })).data;
+    const a = (await call(c, "task_create", { title: "Book the calls" })).data;
+    const b = (await call(c, "task_create", { title: "Write up what was heard" })).data;
+    await call(c, "task_parent", { name: a.name, parent: 1 });
+    expect((await call(c, "task_parent", { name: b.name, parent: "#1" })).data.task).toMatchObject({ number: 3, parent: 1 });
+    expect((await call(c, "task_blocked_by", { name: b.name, by: 2 })).data.task).toMatchObject({ blockedBy: 2 });
+    const row = async (name: string) => (await call(c, "task_list")).data.tasks.find((t: any) => t.name === name);
+    expect(await row(parent.name)).toMatchObject({
+      parent: null,
+      blocked_by: null,
+      subtasks: { done: 0, total: 2 },
+      blocked: false,
+    });
+    expect(await row(b.name)).toMatchObject({ parent: 1, blocked_by: 2, blocked: true });
+    await call(c, "task_set", { name: a.name, state: "done" });
+    expect(await row(parent.name)).toMatchObject({ subtasks: { done: 1, total: 2 } });
+    expect(await row(b.name)).toMatchObject({ blocked_by: 2, blocked: false });
+    /* A loop is refused in words that name it. */
+    expect((await call(c, "task_parent", { name: parent.name, parent: 3 })).error).toContain(
+      "#1 cannot be a sub-task of #3: #3 is a sub-task of #1.",
+    );
+    expect((await call(c, "task_blocked_by", { name: b.name, by: "soon" })).error).toBeDefined();
+    await call(c, "task_parent", { name: b.name, parent: "none" });
+    await call(c, "task_blocked_by", { name: b.name, by: "none" });
+    const text = (await call(c, "note_read", { name: b.name })).data.text as string;
+    expect(text).not.toMatch(/parent:|blocked-by:/);
+  });
+
   it("makes a plain note a task with the next number, and never gives one twice", async () => {
     const c = await connect();
     await call(c, "task_create", { title: "First" });
@@ -214,6 +245,27 @@ describe("documents", () => {
     await call(c, "task_set", { name: note.name, state: "todo" });
     const rows = (await call(c, "task_list")).data.tasks;
     expect(rows.map((r: any) => r.number).sort()).toEqual([1, 2]);
+  });
+
+  it("task_plan sets and clears a week and a day, task_week lists the week, task_list says both (#720)", async () => {
+    writePrefs(session, "app", { "dag:time-zone": "UTC" });
+    const c = await connect();
+    const t = (await call(c, "task_create", { title: "Plan it" })).data;
+    const now = (await call(c, "task_week")).data;
+    expect(now.week).toBe(now.this_week);
+    const planned = (await call(c, "task_plan", { name: t.name, day: "today" })).data;
+    expect(planned.task).toMatchObject({ week: now.this_week, day: now.today });
+    expect((await call(c, "task_week")).data.tasks).toEqual([
+      expect.objectContaining({ name: t.name, number: 1, day: now.today, today: true, carried: null }),
+    ]);
+    expect((await call(c, "task_list")).data.tasks[0]).toMatchObject({ week: now.this_week, day: now.today });
+    const next = (await call(c, "task_plan", { name: t.name, week: "next" })).data.task;
+    expect(next.day).toBeUndefined();
+    expect((await call(c, "task_week", { week: "next" })).data.tasks.map((x: any) => x.name)).toEqual([t.name]);
+    const off = (await call(c, "task_plan", { name: t.name, week: "none" })).data.task;
+    expect(off.week).toBeUndefined();
+    expect((await call(c, "task_plan", { name: t.name })).error).toBeDefined();
+    expect((await call(c, "task_plan", { name: t.name, week: "soon" })).error).toBeDefined();
   });
 
   it("task_log adds the agent's line as the file's last, exactly as a person's would be (#717)", async () => {
@@ -257,6 +309,70 @@ describe("documents", () => {
     await call(c, "task_set", { name: t.name, task: false });
     expect(await text()).not.toMatch(/kind:/);
     expect(await text()).toContain("\npriority: high\n");
+  });
+});
+
+describe("projects (#719)", () => {
+  it("project_create, project_set, project_list and project_read: a kind with a state, a target and milestones", async () => {
+    const c = await connect();
+    const made = (await call(c, "project_create", { title: "Launch", target: "2026-12-01", goal: "Ship it." })).data;
+    expect(made.name).toBe("Tasks/Launch");
+    expect(made.project).toEqual({ state: "planned", target: "2026-12-01" });
+    expect((await call(c, "project_create", { title: "launch" })).error).toContain("A project is called launch already");
+    await call(c, "project_set", { project: "launch", state: "active", milestones: ["Beta, 2026-10-01"] });
+    const listed = (await call(c, "project_list")).data.projects;
+    expect(listed).toEqual([
+      expect.objectContaining({
+        name: "Tasks/Launch",
+        title: "Launch",
+        state: "active",
+        target: "2026-12-01",
+        milestones: [{ name: "Beta", date: "2026-10-01" }],
+        progress: { done: 0, total: 0 },
+        problems: [],
+      }),
+    ]);
+    expect((await call(c, "project_set", { project: "Launch" })).error).toBeDefined();
+  });
+
+  it("a task joins by its line, wherever it is, and the progress counts no cancelled task", async () => {
+    const c = await connect();
+    await call(c, "project_create", { title: "Launch", milestones: ["Beta"] });
+    const a = (await call(c, "task_create", { title: "One", project: "launch", milestone: "Beta" })).data;
+    expect(a.problem).toBeNull();
+    const b = (await call(c, "task_create", { title: "Two", folder: "far/away", project: "Launch", milestone: "Gamma" })).data;
+    expect(b.problem).toBe("Launch has no milestone called Gamma.");
+    const d = (await call(c, "task_create", { title: "Three", state: "done" })).data;
+    await call(c, "task_set", { name: d.name, project: "Launch" });
+    const e = (await call(c, "task_create", { title: "Four", state: "cancelled", project: "Launch" })).data;
+    expect((await call(c, "task_create", { title: "Five", project: "Nothing" })).error).toContain("no project `Nothing`");
+
+    const read = (await call(c, "project_read", { project: "Launch" })).data;
+    expect(read.tasks.map((t: any) => t.name).sort()).toEqual([a.name, b.name, d.name, e.name].sort());
+    expect(read.progress).toMatchObject({ total: 3, done: 1 });
+    expect(read.problems).toEqual(["A task names the milestone Gamma, which Launch does not have."]);
+    expect((await call(c, "project_list")).data.projects[0].progress).toEqual({ done: 1, total: 3 });
+    expect((await call(c, "task_list", { project: "launch" })).data.tasks.map((t: any) => t.name).sort()).toEqual(
+      [a.name, b.name, d.name, e.name].sort(),
+    );
+    await call(c, "task_set", { name: d.name, project: "none" });
+    expect((await call(c, "project_read", { project: "Launch" })).data.progress).toMatchObject({ total: 2, done: 0 });
+  });
+
+  it("project_rename rewrites the line in each task, and refuses a name another has", async () => {
+    const c = await connect();
+    await call(c, "project_create", { title: "Launch" });
+    await call(c, "project_create", { title: "Other" });
+    const a = (await call(c, "task_create", { title: "One", folder: "x/y", project: "Launch" })).data;
+    expect((await call(c, "project_rename", { project: "Launch", to: "other" })).error).toContain(
+      "A project is called other already",
+    );
+    const renamed = (await call(c, "project_rename", { project: "Launch", to: "Liftoff" })).data;
+    expect(renamed.rejoined).toMatchObject({ from: "Launch", to: "Liftoff", missed: [] });
+    expect(renamed.rejoined.files).toEqual([{ name: a.name, kind: "note" }]);
+    const note = (await call(c, "note_read", { name: a.name })).data;
+    expect(note.text).toContain("project: Liftoff\n");
+    expect((await call(c, "project_read", { project: "Liftoff" })).data.tasks.map((t: any) => t.name)).toEqual([a.name]);
   });
 });
 
@@ -490,5 +606,64 @@ describe("changing tags over MCP (#327)", () => {
   it("refuses every tag write when read only", async () => {
     const c = await connect(true);
     expect((await call(c, "tag_color", { tag: "x", hue: "coral" })).error).toMatch(/read-only/);
+  });
+});
+
+describe("other calendars (#738)", () => {
+  const ICS = [
+    "BEGIN:VCALENDAR",
+    "X-WR-CALNAME:Work",
+    "BEGIN:VEVENT",
+    "UID:standup@work",
+    "SUMMARY:Stand-up",
+    "DTSTART:20261201T090000Z",
+    "DTEND:20261201T091500Z",
+    "RRULE:FREQ=WEEKLY;COUNT=3",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+
+  it("calendar_list names them and answers no address; event_list adds their events as `outside`", async () => {
+    session.calendars.addFile("Work", ICS);
+    /* As if added by address: an address in the home that no tool may answer. */
+    const file = path.join(env.homeDir, "calendars.json");
+    const kept = JSON.parse(fs.readFileSync(file, "utf8"));
+    kept.calendars[0].address = "https://cal.example/private/s3cr3t/basic.ics";
+    fs.writeFileSync(file, JSON.stringify(kept));
+    const c = await connect();
+    const listed = await call(c, "calendar_list");
+    expect(listed.data.calendars).toEqual([expect.objectContaining({ name: "Work", from: "address" })]);
+    expect(JSON.stringify(listed)).not.toContain("s3cr3t");
+    expect(JSON.stringify(listed)).not.toContain("cal.example");
+
+    write(env.root, "review.md", "---\nstart: 2026-12-08T10:00:00Z\n---\n");
+    const both = await call(c, "event_list", { since: "2026-12-01", until: "2026-12-10" });
+    expect(both.data.events.map((e: any) => e.name)).toEqual(["review"]);
+    expect(both.data.outside).toEqual([
+      {
+        calendar: "Work",
+        title: "Stand-up",
+        start: "2026-12-01T09:00:00Z",
+        end: "2026-12-01T09:15:00Z",
+        all_day: false,
+        where: null,
+      },
+      {
+        calendar: "Work",
+        title: "Stand-up",
+        start: "2026-12-08T09:00:00Z",
+        end: "2026-12-08T09:15:00Z",
+        all_day: false,
+        where: null,
+      },
+    ]);
+    expect((await call(c, "event_list", {})).data.outside).toBeUndefined();
+    expect((await call(c, "event_list", { since: "2026-12-01", until: "2026-12-10", tag: "x" })).data.outside).toBeUndefined();
+  });
+
+  it("offers no tool that adds, reads or removes a calendar", async () => {
+    const c = await connect();
+    const names = (await c.listTools()).tools.map((t) => t.name);
+    expect(names.filter((n) => n.startsWith("calendar"))).toEqual(["calendar_list"]);
   });
 });

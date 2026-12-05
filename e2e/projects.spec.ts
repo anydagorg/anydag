@@ -3,24 +3,30 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks, openTaskFilter } from "./header";
 import { openSidebar } from "./sidebar";
 
 /**
- * Projects. A project is a folder holding a note with a `project:`,
- * and every check here reads the **file**, because the whole of the feature is which lines of that
- * note change and which folder a task sits in.
+ * Projects (#719). A project is a note that says `kind: project`, and a task is in it when its
+ * `project:` line names it — wherever either file is. Every check here reads the **file**, because
+ * the whole of the feature is which lines of a note change, and that no file moves.
  *
  * Each test works in a folder named for its test id, for `tasks.spec.ts`'s reason: the suite runs
- * eight wide over one `boards/`, and the Tasks page and the sidebar list the whole account.
+ * eight wide over one `boards/`, and the Tasks page and the sidebar list the whole account. A
+ * project's name is the vault's to hold once, so each test's project is called by its test id too.
  */
 
 let folder = "";
 let dir = "";
+let called = "";
 let problems: string[] = [];
+/* Files a test made outside its folder — a task typed in goes in the vault's tasks folder. */
+const made: string[] = [];
 
 test.beforeEach(({ page }, info) => {
   folder = `e2e-project-${info.testId}`;
   dir = path.join(BOARDS, folder);
+  called = `Launch ${info.testId}`;
   fs.mkdirSync(dir, { recursive: true });
   problems = [];
   page.on("console", (msg) => {
@@ -32,6 +38,7 @@ test.beforeEach(({ page }, info) => {
 test.afterEach(() => {
   /* Only the folder this test made, and only when it knows which (`CLAUDE.md`, *Things that will bite*). */
   if (folder) fs.rmSync(dir, { recursive: true, force: true });
+  for (const f of made.splice(0)) fs.rmSync(f, { force: true });
   folder = "";
   expect(problems, "console output").toEqual([]);
 });
@@ -64,47 +71,84 @@ async function idOf(page: Page, name: string): Promise<string> {
   return id!;
 }
 
-test("a folder's menu makes it a project, and the project's bar writes its status and colour", async ({ page }) => {
-  const anchor = write("copy", "Write the launch copy", ["kind: task", "state: todo"]);
-  write("research/ask", "Interview five customers", ["kind: task", "state: in-progress"]);
-  await page.goto(`/?note=${anchor}`);
+test("a note's menu makes it a project; its bar writes the state and counts the tasks that name it, wherever they are", async ({
+  page,
+}) => {
+  const project = write("launch", called);
+  write("copy", "Write the launch copy", ["kind: task", "state: done", `project: ${called}`]);
+  write("far/away/ask", "Interview five customers", ["kind: task", "state: in-progress", `project: ${called}`]);
+  write("dropped", "Print flyers", ["kind: task", "state: cancelled", `project: ${called}`]);
+  /* Beside the project's note and in no project: a folder means nothing. */
+  write("beside", "Something unrelated", ["kind: task", "state: todo"]);
+  await page.goto(`/?note=${project}`);
   await ready(page);
   await openSidebar(page);
+  await expect(page.locator("[data-dag-projectbar]")).toHaveCount(0);
 
-  const row = page.locator(`[data-dag-sidebar-folder="${folder}"]`);
-  await expect(row).not.toHaveAttribute("data-dag-sidebar-project", /.+/);
+  const row = page.locator(`[data-dag-sidebar-file="${project}"]`);
   await row.click({ button: "right" });
   await page.locator('[data-dag-sidebar-menu-item="make-project"]').click();
+  await expect.poll(() => read("launch")).toMatch(/\nkind: project\nstate: active\n(id: [0-9a-z]{10}\n)?---\n/);
 
-  /* The folder's project note, titled after the folder, made in it and opened. */
-  /* Called its title, verbatim (decision 14) — so there is no `title:` line to read. */
-  await expect(page).toHaveURL(new RegExp(`note=${encodeURIComponent(`${folder}/`)}E2e`));
-  const stem = new URL(page.url()).searchParams.get("note")!.slice(folder.length + 1);
-  await expect.poll(() => read(stem)).toMatch(/^---\nproject: active\nid: [0-9a-z]{10}\n---\n$/);
-  await expect(row).toHaveAttribute("data-dag-sidebar-project", "active");
-
-  /* The bar counts every task under the folder, a subfolder's included. */
+  /* Three name it; the cancelled one is not counted toward how far along it is. */
   const bar = page.locator("[data-dag-projectbar]");
   await expect(bar).toHaveAttribute("data-dag-projectbar", "active");
-  await expect(bar.locator("[data-dag-projectbar-counts]")).toHaveAttribute("data-dag-projectbar-counts", "2");
+  await expect(bar.locator("[data-dag-projectbar-counts]")).toHaveAttribute("data-dag-projectbar-counts", "3");
+  await expect(bar.locator("[data-dag-projectbar-progress]")).toHaveAttribute("data-dag-projectbar-progress", "1/2");
+  await expect(bar.locator("[data-dag-projectbar-progress]")).toContainText("1 of 2 done");
 
-  await bar.locator('[data-dag-projectbar-status="paused"]').click();
-  await expect.poll(() => read(stem)).toContain("\nproject: paused\n");
-  await bar.locator("[data-dag-projectbar-colour]").click();
-  await bar.locator('[data-dag-projectbar-hue="coral"]').click();
-  await expect.poll(() => read(stem)).toMatch(/\nproject: paused\n(id: [0-9a-z]{10}\n)?hue: coral\n/);
-  await expect(row).toHaveAttribute("data-dag-sidebar-project", "paused");
+  await bar.locator('[data-dag-projectbar-state="paused"]').click();
+  await expect.poll(() => read("launch")).toContain("\nkind: project\nstate: paused\n");
+  await expect(bar).toHaveAttribute("data-dag-projectbar", "paused");
+  /* Not a byte of a task changed, and none moved. */
+  expect(read("far/away/ask")).toContain(`\nproject: ${called}\n`);
 
   /* The top bar does not offer to make a project a task. */
   await expect(page.locator("[data-dag-note-make-task]")).toHaveCount(0);
 });
 
-test("Open tasks shows only the project's tasks, and one typed in there is made in its folder", async ({ page }, info) => {
-  /* The project is a folder inside this test's own, so a task beside it is outside the project. */
-  const project = write("proj/launch", "Launch", ["project: active", "hue: teal"]);
-  const inside = write("proj/copy", "Write the launch copy", ["kind: task", "state: todo"]);
-  const deeper = write("proj/research/ask", "Interview five customers", ["kind: task", "state: in-progress"]);
-  const outside = write("other", "Something unrelated", ["kind: task", "state: todo"]);
+test("a task's page writes its project line, and says what is wrong with it in words; so does the project", async ({ page }) => {
+  const project = write("launch", called, ["kind: project", "state: active", "milestones:", "  - Beta, 2026-10-01"]);
+  const task = write("deep/in/here/copy", "Write the launch copy", ["kind: task", "state: todo"]);
+  await page.goto(`/?note=${task}`);
+  await ready(page);
+
+  await page.locator("[data-dag-taskbar-project]").click();
+  await page.locator(`[data-dag-task-menu-project="${project}"]`).click();
+  await expect.poll(() => read("deep/in/here/copy")).toContain(`\nstate: todo\nproject: ${called}\n`);
+  await expect(page.locator("[data-dag-taskbar-project]")).toHaveAttribute("data-dag-taskbar-project", project);
+  /* The file stayed where it was. */
+  expect(fs.existsSync(file("deep/in/here/copy"))).toBe(true);
+  await expect(page.locator("[data-dag-taskbar-project-problem]")).toHaveCount(0);
+
+  /* A milestone its project lacks, written by hand: said on the task, and on the project. */
+  fs.writeFileSync(
+    file("deep/in/here/copy"),
+    read("deep/in/here/copy").replace(`project: ${called}\n`, `project: ${called}\nmilestone: Gamma\n`),
+  );
+  await expect(page.locator("[data-dag-taskbar-project-problem]")).toHaveText(`${called} has no milestone called Gamma.`);
+  await page.goto(`/?note=${project}`);
+  await ready(page);
+  await expect(page.locator("[data-dag-projectbar-problem]")).toHaveText(
+    `A task names the milestone Gamma, which ${called} does not have.`,
+  );
+
+  /* No project takes the line out, and its milestone with it. */
+  await page.goto(`/?note=${task}`);
+  await ready(page);
+  await page.locator("[data-dag-taskbar-project]").click();
+  await page.locator('[data-dag-task-menu-project=""]').click();
+  await expect.poll(() => read("deep/in/here/copy")).not.toContain("project:");
+  expect(read("deep/in/here/copy")).not.toContain("milestone:");
+});
+
+test("Open tasks shows the tasks that name the project, wherever they are, and one typed in there carries its line", async ({
+  page,
+}, info) => {
+  const project = write("proj/launch", called, ["kind: project", "state: active"]);
+  const inside = write("proj/copy", "Write the launch copy", ["kind: task", "state: todo", `project: ${called}`]);
+  const far = write("elsewhere/ask", "Interview five customers", ["kind: task", "state: in-progress", `project: ${called}`]);
+  const beside = write("proj/other", "Something unrelated", ["kind: task", "state: todo"]);
   const id = await idOf(page, project);
 
   await page.goto(`/?note=${project}`);
@@ -112,45 +156,49 @@ test("Open tasks shows only the project's tasks, and one typed in there is made 
   await page.locator("[data-dag-projectbar-tasks]").click();
   await expect(page).toHaveURL(new RegExp(`tasks=1&project=${id}`));
   await expect(page.locator(`[data-dag-task-row="${inside}"]`)).toBeVisible();
-  await expect(page.locator(`[data-dag-task-row="${deeper}"]`)).toBeVisible();
-  await expect(page.locator(`[data-dag-task-row="${outside}"]`)).toHaveCount(0);
+  await expect(page.locator(`[data-dag-task-row="${far}"]`)).toBeVisible();
+  await expect(page.locator(`[data-dag-task-row="${beside}"]`)).toHaveCount(0);
   /* Filtered to it, a row need not name the project it is in. */
   await expect(page.locator(`[data-dag-task-row="${inside}"] [data-dag-project-chip]`)).toHaveCount(0);
 
+  /* Typed in, it goes where every task goes, carrying the project's line. */
   const title = `Book ${info.testId}`;
+  made.push(path.join(BOARDS, "Tasks", `${title}.md`));
   const box = page.locator('[data-dag-task-add="todo"]');
   await box.fill(title);
   await box.press("Enter");
-  await expect.poll(() => read(`proj/${title}`)).toMatch(/^---\nkind: task\nnumber: \d+\nstate: todo\nid: [0-9a-z]{10}\n---\n$/);
+  await expect
+    .poll(() => (fs.existsSync(made[0]!) ? fs.readFileSync(made[0]!, "utf8") : ""))
+    .toMatch(new RegExp(`^---\\nkind: task\\nnumber: \\d+\\nstate: todo\\nproject: ${called}\\n(id: [0-9a-z]{10}\\n)?---\\n$`));
+  await expect(page.locator(`[data-dag-task-row="Tasks/${title}"]`)).toBeVisible();
 
-  /* Every project: a row names its project with a chip, and one outside every project has none. */
+  /* Every project: a row names its project with a chip, and one in none has none. */
+  await openTaskFilter(page);
   await page.locator('[data-dag-tasks-chip-clear="project"]').click();
   await expect(page).not.toHaveURL(/project=/);
-  await page.locator("[data-dag-tasks-filter]").fill(folder);
-  await expect(page.locator(`[data-dag-task-row="${inside}"] [data-dag-project-chip]`)).toHaveAttribute(
+  await filterTasks(page, folder);
+  await expect(page.locator(`[data-dag-task-row="${far}"] [data-dag-project-chip]`)).toHaveAttribute(
     "data-dag-project-chip",
-    "Launch",
+    called,
   );
-  await expect(page.locator(`[data-dag-task-row="${outside}"] [data-dag-project-chip]`)).toHaveCount(0);
+  await expect(page.locator(`[data-dag-task-row="${beside}"] [data-dag-project-chip]`)).toHaveCount(0);
 });
 
-test("Not a project takes the two lines out, and the folder is a plain folder again", async ({ page }) => {
-  const project = write("launch", "Launch", ["project: done", "hue: moss"], "Why.\n");
+test("Not a project takes the kind line out, and nothing else", async ({ page }) => {
+  const project = write("launch", called, ["kind: project", "state: done"], "Why.\n");
   await page.goto(`/?note=${project}`);
   await ready(page);
   await openSidebar(page);
-  const row = page.locator(`[data-dag-sidebar-folder="${folder}"]`);
-  await expect(row).toHaveAttribute("data-dag-sidebar-project", "done");
+  await expect(page.locator("[data-dag-projectbar]")).toHaveAttribute("data-dag-projectbar", "done");
 
-  await row.click({ button: "right" });
+  await page.locator(`[data-dag-sidebar-file="${project}"]`).click({ button: "right" });
   await page.locator('[data-dag-sidebar-menu-item="unmake-project"]').click();
-  await expect.poll(() => read("launch")).toBe('---\ntitle: "Launch"\n---\nWhy.\n');
-  await expect(row).not.toHaveAttribute("data-dag-sidebar-project", /.+/);
+  await expect.poll(() => read("launch")).toBe(`---\ntitle: ${JSON.stringify(called)}\nstate: done\n---\nWhy.\n`);
   await expect(page.locator("[data-dag-projectbar]")).toHaveCount(0);
 });
 
-test("a project's card on a board says so, and its read-only page draws its status", async ({ page }) => {
-  const project = write("launch", "Launch", ["project: paused"]);
+test("a project's card on a board says so, and its read-only page draws its state", async ({ page }) => {
+  const project = write("launch", called, ["kind: project", "state: paused", "target: 2026-12-01"]);
   const id = await idOf(page, project);
   fs.writeFileSync(
     path.join(dir, "board.board.md"),
@@ -163,6 +211,6 @@ test("a project's card on a board says so, and its read-only page draws its stat
 
   await page.goto(`/?view=1&note=${project}`);
   await ready(page);
-  await expect(page.locator('[data-dag-projectline="paused"]')).toBeVisible();
-  await expect(page.locator("[data-dag-projectbar-status]")).toHaveCount(0);
+  await expect(page.locator('[data-dag-projectline="paused"]')).toContainText("Target 2026-12-01");
+  await expect(page.locator("[data-dag-projectbar-state]")).toHaveCount(0);
 });

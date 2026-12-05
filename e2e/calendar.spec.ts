@@ -3,33 +3,35 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { openDisplay } from "./header";
 import { pageMore } from "./more";
 import { newFile, openSettings, openSidebar } from "./sidebar";
 
-/** Open the calendar's Show menu — the kinds and the project — unless it is open. */
+/** Open the calendar's Display card — the kinds, the project and the tag — unless it is open. */
 async function showMenu(page: import("@playwright/test").Page): Promise<void> {
-  if (await page.locator("[data-dag-calendar-show-menu]").isVisible()) return;
-  await page.locator("[data-dag-calendar-show]").click();
-  await expect(page.locator("[data-dag-calendar-show-menu]")).toBeVisible();
+  await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");
 }
 
 /**
  * The calendar. Tasks, events and notes on one timeline, and an event
  * is a note with a `start:`: so every check that makes or changes one reads the **file**.
  *
- * Each test works inside a project of its own — a folder with a project note in it — and opens the
- * calendar filtered to that project. The suite runs eight wide over one `boards/`, and every note any
- * other test makes lands on today as a note: the filter is what lets a test see only its own. The
- * events and tasks sit in March 2031, far from anybody else's today.
+ * Each test works inside a project of its own — a `kind: project` note called by the test's id, and
+ * every note the test writes naming it in a `project:` line (#719) — and opens the calendar filtered
+ * to that project. The suite runs eight wide over one `boards/`, and every note any other test makes
+ * lands on today as a note: the filter is what lets a test see only its own. The events and tasks sit
+ * in March 2031, far from anybody else's today.
  */
 
 let folder = "";
 let dir = "";
+let called = "";
 let problems: string[] = [];
 
 test.beforeEach(({ page }, info) => {
   folder = `e2e-cal-${info.testId}`;
   dir = path.join(BOARDS, folder);
+  called = `Calendar check ${info.testId}`;
   fs.mkdirSync(dir, { recursive: true });
   problems = [];
   page.on("console", (msg) => {
@@ -52,10 +54,23 @@ const read = (leaf: string) => {
   return "";
 };
 
+/** A note in this test's project: its `project:` line names it, as a note anywhere may. */
 function write(leaf: string, title: string, lines: string[] = [], body = "What it is about.\n"): string {
+  return plain(leaf, title, [`project: ${called}`, ...lines], body);
+}
+
+/** A note as given, in no project. */
+function plain(leaf: string, title: string, lines: string[] = [], body = "What it is about.\n"): string {
   fs.writeFileSync(file(leaf), `---\ntitle: ${JSON.stringify(title)}\n${lines.map((l) => `${l}\n`).join("")}---\n${body}`);
   return `${folder}/${leaf}`;
 }
+
+/** This test's project: a note that says `kind: project`, called by the test's id. */
+const project = () => plain("project", called, ["kind: project", "state: active"]);
+
+/** A file the calendar made in this test's project, whole: its `lines`, the project's, an id, then `body`. */
+const joined = (lines: string, body = ""): RegExp =>
+  new RegExp(`^---\\n${lines}project: ${called}\\nid: [0-9a-z]{10}\\n---\\n${body}$`);
 
 /** Today here, as a `start:` or a `due:` is written. */
 const today = (): string => {
@@ -74,10 +89,9 @@ async function idOf(page: Page, name: string): Promise<string> {
   return id!;
 }
 
-/** Make this test's folder a project and open the calendar filtered to it. */
+/** Make this test's project and open the calendar filtered to it. */
 async function calendar(page: Page, query: string, expectItem?: string) {
-  const project = write("project", "Calendar check", ["project: active"]);
-  const id = await idOf(page, project);
+  const id = await idOf(page, project());
   await page.goto(`/?project=${id}&${query}`);
   /* The page's first paint waits for its fonts, so a cold dev server on a loaded machine can take
      longer than Playwright's five seconds — the items below already allow fifteen. */
@@ -118,7 +132,7 @@ test("a note is on the day it was made, and each kind switches off at once and s
   await expect(page.locator(`[data-dag-cal-item="${idea}"]`)).toHaveAttribute("data-kind", "note");
   await expect(page.locator(`[data-dag-cal-item="${event}"]`)).toBeVisible();
 
-  /* The three kinds are behind Show, with the project, in the one cluster at the right. */
+  /* The three kinds are behind Display, with the project and the tag, on the page header (#668). */
   await showMenu(page);
   await page.locator('[data-dag-calendar-kind="note"]').click();
   await expect(page.locator('[data-dag-calendar-kind="note"]')).toHaveAttribute("aria-pressed", "false");
@@ -129,8 +143,8 @@ test("a note is on the day it was made, and each kind switches off at once and s
   await page.reload();
   await expect(page.locator(`[data-dag-cal-item="${event}"]`)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(`[data-dag-cal-item="${idea}"]`)).toHaveCount(0);
-  /* And Show says that something is held back. */
-  await expect(page.locator("[data-dag-calendar-show] .dag-calendar__held")).toBeVisible();
+  /* And Display says, as a number, what it holds back: the kind, and the project the test is in. */
+  await expect(page.locator("[data-dag-calendar-show]")).toHaveAccessibleName("Display, 2 on");
   await showMenu(page);
   await page.locator('[data-dag-calendar-kind="note"]').click();
   await expect(page.locator(`[data-dag-cal-item="${idea}"]`)).toBeVisible();
@@ -333,7 +347,7 @@ test("a run of days is as long as it is asked, and the arrows move by that many"
   await expect(page).toHaveURL(/days=3/);
 });
 
-test("a drag in the hour grid makes an event with that start and end, in the project's folder", async ({ page }) => {
+test("a drag in the hour grid makes an event with that start and end, beside the project, naming it", async ({ page }) => {
   write("anchor", "Anchor", ["start: 2031-03-12"]);
   await calendar(page, "calendar=week&date=2031-03-12", `${folder}/anchor`);
   /* From 10:00 to 11:30. The grid opens scrolled to the working day, so both are on screen, and the
@@ -357,9 +371,7 @@ test("a drag in the hour grid makes an event with that start and end, in the pro
 
   await expect
     .poll(() => read("Planning"))
-    .toMatch(
-      /^---\nkind: event\nstart: 2031-03-12T10:00[+-]\d{2}:\d{2}\nend: 2031-03-12T11:30[+-]\d{2}:\d{2}\nid: [0-9a-z]{10}\n---\n$/,
-    );
+    .toMatch(joined("kind: event\\nstart: 2031-03-12T10:00[+-]\\d{2}:\\d{2}\\nend: 2031-03-12T11:30[+-]\\d{2}:\\d{2}\\n"));
   await expect(page.locator(`[data-dag-cal-item="${folder}/Planning"]`)).toBeVisible();
 });
 
@@ -405,7 +417,10 @@ test("the card's times are the drag's, and editing them changes the event it mak
   await expect
     .poll(() => read("Planning"))
     .toMatch(
-      /^---\nkind: event\nstart: 2031-03-12T14:15[+-]\d{2}:\d{2}\nend: 2031-03-13T09:45[+-]\d{2}:\d{2}\nid: [0-9a-z]{10}\n---\nBring the roadmap\.\n$/,
+      joined(
+        "kind: event\\nstart: 2031-03-12T14:15[+-]\\d{2}:\\d{2}\\nend: 2031-03-13T09:45[+-]\\d{2}:\\d{2}\\n",
+        "Bring the roadmap\\.\\n",
+      ),
     );
   await expect(page.locator(`[data-dag-cal-column="2031-03-12"] [data-dag-cal-item="${folder}/Planning"]`)).toBeVisible();
   await expect(page.locator(`[data-dag-cal-column="2031-03-13"] [data-dag-cal-item="${folder}/Planning"]`)).toBeVisible();
@@ -435,7 +450,7 @@ test("the all-day switch takes the new event to the all-day row", async ({ page 
   await card.locator("[data-dag-calendar-new-make]").click();
   await expect(card).toHaveCount(0);
 
-  await expect.poll(() => read("Offsite")).toMatch(/^---\nkind: event\nstart: 2031-03-12\nid: [0-9a-z]{10}\n---\n$/);
+  await expect.poll(() => read("Offsite")).toMatch(joined("kind: event\\nstart: 2031-03-12\\n"));
   await expect(page.locator(`[data-dag-cal-allday] [data-dag-cal-item="${folder}/Offsite"]`)).toBeVisible();
   await expect(page.locator(`.dag-cal-column [data-dag-cal-item="${folder}/Offsite"]`)).toHaveCount(0);
 });
@@ -459,10 +474,25 @@ test("a click on a month's day asks for an all-day event on it, and Escape leave
   await page.mouse.up();
   await card.locator("[data-dag-calendar-new-title]").fill("Retreat");
   await card.locator("[data-dag-calendar-new-make]").click();
-  await expect
-    .poll(() => read("Retreat"))
-    .toMatch(/^---\nkind: event\nstart: 2031-03-19\nend: 2031-03-21\nid: [0-9a-z]{10}\n---\n$/);
+  await expect.poll(() => read("Retreat")).toMatch(joined("kind: event\\nstart: 2031-03-19\\nend: 2031-03-21\\n"));
   expect(fs.readdirSync(dir).sort()).toEqual(["Retreat.md", "anchor.note.md", "project.note.md"]);
+});
+
+test("the header's New event asks for an all-day event on the day in view, from the keyboard too", async ({ page }) => {
+  write("anchor", "Anchor", ["start: 2031-03-03"]);
+  await calendar(page, "calendar=month&date=2031-03-15", `${folder}/anchor`);
+  /* The page header's main action (#668): today is not in view, so it is the day the view is on. */
+  const make = page.locator("[data-dag-pageheader] [data-dag-calendar-make]");
+  await expect(make).toHaveAccessibleName(/New( event)?/);
+  await make.focus();
+  await page.keyboard.press("Enter");
+  const card = page.locator("[data-dag-calendar-new]");
+  await expect(card.locator("[data-dag-calendar-new-when]")).toContainText("Sat, Mar 15, 2031");
+  await expect(card.locator("[data-dag-calendar-new-title]")).toBeFocused();
+  await card.locator("[data-dag-calendar-new-title]").fill("Kickoff");
+  await card.locator("[data-dag-calendar-new-title]").press("Enter");
+  await expect(card).toHaveCount(0);
+  await expect.poll(() => read("Kickoff")).toMatch(joined("kind: event\\nstart: 2031-03-15\\n"));
 });
 
 test("an event made with a title shows it on its page, and editing starts from it", async ({ page }) => {
@@ -534,10 +564,10 @@ test("New event makes one at the next hour, and its bar moves it and makes it al
 });
 
 test("a plain note is made an event from its row, and the row says so", async ({ page }) => {
-  const plain = write("plain", "Meeting notes");
-  await page.goto(`/?note=${encodeURIComponent(plain)}`);
+  const note = plain("plain", "Meeting notes");
+  await page.goto(`/?note=${encodeURIComponent(note)}`);
   await openSidebar(page);
-  const row = page.locator(`[data-dag-sidebar-file="${plain}"]`);
+  const row = page.locator(`[data-dag-sidebar-file="${note}"]`);
   await expect(row).toBeVisible({ timeout: 15_000 });
   await row.click({ button: "right" });
   await page.locator('[data-dag-sidebar-menu-item="make-event"]').click();
@@ -551,16 +581,16 @@ test("a plain note is made an event from its row, and the row says so", async ({
 });
 
 test("a project's bar opens its calendar, and an event placed on a board or viewed read-only says when", async ({ page }) => {
-  const project = write("project", "Calendar check", ["project: active"]);
+  const home = project();
   const trip = write("trip", "Conference", ["start: 2031-03-12", "end: 2031-03-14"]);
-  const pid = await idOf(page, project);
+  const pid = await idOf(page, home);
   const tid = await idOf(page, trip);
-  await page.goto(`/?note=${encodeURIComponent(project)}`);
+  await page.goto(`/?note=${encodeURIComponent(home)}`);
   await page.locator("[data-dag-projectbar-calendar]").click();
   await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe(pid);
   await expect(page.locator("[data-dag-calendar]")).toBeVisible();
   await showMenu(page);
-  await expect(page.locator("[data-dag-calendar-project]")).toHaveValue(project);
+  await expect(page.locator("[data-dag-calendar-project]")).toHaveValue(home);
 
   fs.writeFileSync(
     path.join(dir, "board.board.md"),
@@ -586,6 +616,25 @@ async function drag(page: Page, from: { x: number; y: number }, dx: number, dy: 
   if (mid) await mid();
   await page.mouse.up();
 }
+
+test("a task is drawn on the day it is picked for, and its deadline on its due date", async ({ page }) => {
+  const ship = write("ship", "Ship it", ["kind: task", "state: todo", "week: 2031-W11", "day: 2031-03-12", "due: 2031-03-14"]);
+  await calendar(page, "calendar=month&date=2031-03-15", ship);
+  const items = page.locator(`[data-dag-cal-item="${ship}"]`);
+  await expect(items).toHaveCount(2);
+  const onDay = page.locator(`[data-dag-cal-item="${ship}"][data-dag-cal-as="day"]`);
+  const deadline = page.locator(`[data-dag-cal-item="${ship}"][data-dag-cal-as="deadline"]`);
+  await expect(onDay).toHaveAttribute("title", /Picked for 2031-03-12/);
+  await expect(deadline).toHaveAttribute("title", /Due 2031-03-14/);
+  /* The day sits in Wednesday's column, the deadline in Friday's: two columns apart. */
+  const a = (await onDay.boundingBox())!;
+  const b = (await deadline.boundingBox())!;
+  const cell = async (d: string) => (await page.locator(`.dag-cal-month [data-dag-cal-day="${d}"]`).boundingBox())!;
+  expect(Math.round(b.x - a.x)).toBe(Math.round((await cell("2031-03-14")).x - (await cell("2031-03-12")).x));
+  /* A pick is set where the week is planned, not dragged; the deadline moves as a task's dates do. */
+  await expect(onDay).not.toHaveAttribute("data-movable", "");
+  await expect(deadline).toHaveAttribute("data-movable", "");
+});
 
 test("a drag moves an event along the days, and a task with both its dates", async ({ page }) => {
   const trip = write("trip", "Conference", ["start: 2031-03-12", "end: 2031-03-14"]);
@@ -983,9 +1032,7 @@ test("a drag on a row's empty hours makes an event with that start and end", asy
 
   await expect
     .poll(() => read("Planning"))
-    .toMatch(
-      /^---\nkind: event\nstart: 2031-03-12T10:00[+-]\d{2}:\d{2}\nend: 2031-03-12T11:30[+-]\d{2}:\d{2}\nid: [0-9a-z]{10}\n---\n$/,
-    );
+    .toMatch(joined("kind: event\\nstart: 2031-03-12T10:00[+-]\\d{2}:\\d{2}\\nend: 2031-03-12T11:30[+-]\\d{2}:\\d{2}\\n"));
   await expect(page.locator(`[data-dag-cal-row="2031-03-12"] [data-dag-cal-item="${folder}/Planning"]`)).toBeVisible();
 });
 
@@ -1088,7 +1135,12 @@ test("moving one occurrence asks this one or all; this one is a file of its own,
 
   await expect
     .poll(() => read("Review 2031-03-14"))
-    .toMatch(/^---\ntitle: "Review"\nkind: event\nstart: 2031-03-15\nid: [0-9a-z]{10}\n---\nWhat it is about\.\n$/);
+    .toMatch(
+      /* The series' lines but its own day, its `project:` line with them: it is still in the project (#719). */
+      new RegExp(
+        `^---\\ntitle: "Review"\\nproject: ${called}\\nkind: event\\nstart: 2031-03-15\\nid: [0-9a-z]{10}\\n---\\nWhat it is about\\.\\n$`,
+      ),
+    );
   await expect.poll(() => read("review")).toContain("skip: [2031-03-14, 2031-03-21]\n");
   expect(read("review")).toContain("start: 2031-03-07\nrepeat: weekly\nuntil: 2031-03-28\n");
   /* The others did not move, and the one moved is its own file now, on the 15th. */

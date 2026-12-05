@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks } from "./header";
 
 /**
  * A long Tasks list draws the rows in view and a margin, not every task (#267): two thousand tasks
@@ -55,7 +56,7 @@ const focused = (page: Page) =>
 
 async function openList(page: Page): Promise<void> {
   await page.goto("/?tasks=1");
-  await page.locator("[data-dag-tasks-filter]").fill(word);
+  await filterTasks(page, word);
   await expect(row(page, 0)).toBeVisible({ timeout: 30_000 });
 }
 

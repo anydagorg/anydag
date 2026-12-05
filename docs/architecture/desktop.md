@@ -213,16 +213,17 @@ Nineteen things are load-bearing:
   one restarts the server like a key does. An address is `http(s)://` only, because it is where the
   server will send the key.
 - **On macOS the window has no title bar** (`titleBarStyle: "hiddenInset"`, #78): the traffic
-  lights sit in the page's top row, centred on its 48px. The page learns it from the bridge
+  lights sit in the page's top row, centred on its 40px (`ui.row.bar`, #667). The page learns it from the bridge
   (`platform`, `isFullScreen`, `onFullScreen`) and `src/ui/windowInset.ts` puts
   `data-dag-window="inset"` on the root, which `chrome.css` reads twice: `--window-inset` pushes
-  whatever is at the window's left edge in that row (the sidebar's toggle and head, or the toolbar
-  while the column is away, `data-dag-toolbar-edge`) clear of the lights, and the toolbar and the
+  whatever is at the window's left edge in that row (the sidebar's toggle and head, or the window row
+  while the column is away, `data-dag-windowrow-edge`) clear of the lights, and the window row and the
   sidebar's head become the drag region with every control cut out of it (`no-drag`) — and the
-  no-vault page, which has neither, a 48px strip of its own. Full screen
+  no-vault page, which has neither, a 40px strip of its own. The page header, the second row, is
+  the page's and does not drag. Full screen
   hides the lights, so the main process pushes `window:full-screen` and the attribute comes off.
   Linux and Windows keep the system frame, and the browser has no bridge, so none of it applies.
-  **Electron's drag region ignores what is drawn over it**: a scrim or a menu over the top 48px
+  **Electron's drag region ignores what is drawn over it**: a scrim or a menu over the top 40px
   drags the window rather than taking the press, unless it is itself `no-drag`.
 - **Dates, times and sorting follow the system, not `navigator.language`** (#304). Chromium takes
   the page's default locale from the locale pack it loads, and the app ships only the packs of the

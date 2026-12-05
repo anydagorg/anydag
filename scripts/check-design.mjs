@@ -213,11 +213,89 @@ for (const r of rules)
   if (LIST_ROWS.test(r.selector) && /line-through/.test(r.decls))
     rowNote(`a list row's name is struck through (${r.file}); done is a filled mark and a quiet name`, r.selector);
 
+/* ---- Every place on the page header, and Display the one name for view options (#668) ---- */
+
+/*
+ * DESIGN.md's *Every place on the page header*: the five pages that had a bar of their own hand their
+ * controls to the one header, and view options are called Display everywhere. Two parts of that are
+ * closed enough to hold: each page is given a `PageHeader` and calls it, and draws no bar of its own;
+ * and no control in `src/` is worded with the names the view options had before.
+ */
+const HEADER_PAGES = [
+  { page: "Tasks", file: "src/ui/Tasks.tsx", bar: "dag-tasks__bar" },
+  { page: "the Calendar", file: "src/ui/Calendar.tsx", bar: "dag-calendar__bar" },
+  { page: "the Graph", file: "src/ui/graph/GraphPage.tsx", bar: "dag-graph__hint" },
+  { page: "Quizzes", file: "src/ui/quiz/Gallery.tsx", bar: "dag-quizzes__bar" },
+  { page: "the Trash", file: "src/ui/Trash.tsx", bar: "dag-trash__bar" },
+];
+/** The words a view option was called before Display, as a control's whole label. */
+const OLD_NAMES = /(?:>\s*|aria-label="|label: ")(Show|Colour|Colour by|Colour and filter)\s*(?:<|")/;
+const headerProblems = [];
+for (const { page, file, bar } of HEADER_PAGES) {
+  const text = fs.readFileSync(at(file), "utf8");
+  if (!/header: PageHeader/.test(text) || !/\{header\(\{/.test(text))
+    headerProblems.push(`${page} (${file}) does not hand its controls to the page header through a PageHeader`);
+  if (text.includes(`className="${bar}"`))
+    headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
+}
+(function walk(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walk(p);
+    else if (e.name.endsWith(".tsx")) {
+      const lines = fs.readFileSync(p, "utf8").split("\n");
+      lines.forEach((line, i) => {
+        const m = OLD_NAMES.exec(line);
+        if (m)
+          headerProblems.push(
+            `${path.relative(root, p)}:${i + 1} names a view option "${m[1]}"; view options are Display on every page`,
+          );
+      });
+    }
+  }
+})(at("src"));
+
+/* ---- Find and run is one field, in three groups (#676) ---- */
+
+/*
+ * DESIGN.md's *Find and run*: three groups under label-voice labels, in a fixed order, then the last
+ * row that opens Search; and every row a `ListRow`, so the field draws no row of its own. Read off the
+ * component's source, which is where the order is written.
+ */
+const findProblems = [];
+{
+  const file = at("src", "ui", "FindRun.tsx");
+  const src = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (!src) findProblems.push("src/ui/FindRun.tsx is missing");
+  else {
+    const labels = ['"Files and places"', '"Commands"', '"In the text"'];
+    const where = labels.map((l) => src.search(new RegExp(`section\\("[a-z]+", ${l}`)));
+    if (where.some((i) => i < 0))
+      findProblems.push(`a group's label is not drawn by section(): ${labels.filter((_, i) => where[i] < 0).join(", ")}`);
+    else if (!where.every((i, k) => k === 0 || where[k - 1] < i))
+      findProblems.push("the groups are not in the order Files and places, Commands, In the text");
+    const last = src.indexOf('"data-dag-find-search"');
+    if (last < 0 || last < Math.max(...where))
+      findProblems.push("the last row (data-dag-find-search) is not drawn after the three groups");
+    if (!/className="dag-find__label dag-voice-label"/.test(src))
+      findProblems.push("a group's label is not in the label voice (dag-voice-label)");
+    if (!/<ListRow\b/.test(src)) findProblems.push("the field's rows are not ListRow");
+    for (const other of ["dag-board", "dag-hit", "dag-board-row"])
+      if (new RegExp(`className=["{][^>]*\\b${other}\\b(?![-_])`).test(src))
+        findProblems.push(`the field draws a row of its own: ${other}`);
+  }
+}
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
   console.error("\nRename them in DESIGN.md to what the code calls them now, or add the name to PROPOSED in");
   console.error("scripts/check-design.mjs if DESIGN.md is proposing it.");
+  process.exit(1);
+}
+if (findProblems.length) {
+  console.error(`find and run is not drawn as DESIGN.md says (*Find and run*):\n`);
+  for (const p of findProblems) console.error(`  ${p}`);
   process.exit(1);
 }
 if (rowProblems.length) {
@@ -226,6 +304,14 @@ if (rowProblems.length) {
   console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*).");
   process.exit(1);
 }
+if (headerProblems.length) {
+  console.error(`${headerProblems.length} page(s) not on the one page header, or a view option not called Display:\n`);
+  for (const p of headerProblems) console.error(`  ${p}`);
+  console.error(
+    "\nEvery page hands its controls to the page header, and its view options are Display (DESIGN.md, *Every place on the page header*).",
+  );
+  process.exit(1);
+}
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display`,
 );

@@ -1,6 +1,6 @@
 /**
  * A task's log on the local server (#717, T2.3): the app's line on a change of state, owner and
- * project, `POST /__board/task/log` for a person's or an agent's, one line at the end of the file and
+ * project (its `project:` line, #719), `POST /__board/task/log` for a person's or an agent's, one line at the end of the file and
  * no other byte changed, two lines at the same moment both landing, and opening a vault writing none.
  */
 import "./sqlite-shim";
@@ -91,23 +91,47 @@ describe("the app's line", () => {
     expect(bytes("Plain")).not.toContain("## Log");
   });
 
-  it("a move into another project says so; a move inside one does not", async () => {
-    write(env.root, "launch/launch.md", "---\ntitle: Launch\nproject: active\n---\n");
-    write(env.root, "site/site.md", "---\ntitle: Site\nproject: active\n---\n");
+  /** The words of the log's entries, with their stamps taken off. */
+  const entries = (name: string): string[] => {
+    const log = bytes(name).split("## Log\n")[1];
+    return log
+      ? log
+          .trim()
+          .split("\n")
+          .map((l) => l.replace(new RegExp(`^- ${STAMP} {2}`), ""))
+      : [];
+  };
+
+  it("a change of the project line says so, once each; a milestone or a moved file does not (#719)", async () => {
+    write(env.root, "launch/launch.md", "---\ntitle: Launch\nkind: project\nstate: active\nmilestones:\n  - Beta\n---\n");
+    write(env.root, "elsewhere/site.md", "---\ntitle: Site\nkind: project\nstate: active\n---\n");
     write(env.root, "Tasks/Interview.md", TASK);
-    await json("/__board/rename", { name: "Tasks/Interview", kind: "note", to: "launch/Interview" });
-    await json("/__board/rename", { name: "launch/Interview", kind: "note", to: "launch/calls/Interview" });
-    await json("/__board/rename", { name: "launch/calls/Interview", kind: "note", to: "site/Interview" });
-    await json("/__board/rename", { name: "site/Interview", kind: "note", to: "Interview" });
-    const text = bytes("Interview");
-    expect(text.startsWith(TASK)).toBe(true);
-    const lines = text.slice(TASK.length).split("\n");
-    expect(lines.slice(0, 2)).toEqual(["", "## Log"]);
-    expect(lines.slice(2, -1).map((l) => l.replace(new RegExp(`^- ${STAMP} {2}`), ""))).toEqual([
-      "Moved to Launch",
-      "Moved to Site",
-      "Moved out of Site",
-    ]);
+    await json("/__board/task", { name: "Tasks/Interview", project: "Launch" });
+    await json("/__board/task", { name: "Tasks/Interview", project: "launch", milestone: "Beta" });
+    /* The file moved into the other project's folder: a folder means nothing. */
+    await json("/__board/rename", { name: "Tasks/Interview", kind: "note", to: "elsewhere/Interview" });
+    await json("/__board/task", { name: "elsewhere/Interview", project: "Site" });
+    await json("/__board/task", { name: "elsewhere/Interview", project: null });
+    expect(bytes("elsewhere/Interview").startsWith(TASK)).toBe(true);
+    expect(entries("elsewhere/Interview")).toEqual(["Moved to Launch", "Moved to Site", "Moved out of Site"]);
+  });
+
+  it("a project renamed is the same project: its tasks' lines are rewritten, and no log says a move", async () => {
+    write(env.root, "launch.md", "---\ntitle: Launch\nkind: project\nstate: active\n---\n");
+    write(env.root, "Interview.md", TASK);
+    await json("/__board/task", { name: "Interview", project: "Launch" });
+    expect(entries("Interview")).toEqual(["Moved to Launch"]);
+    const renamed = await json("/__board/project/rename", { name: "launch", to: "Liftoff" });
+    expect(renamed.rejoined.files.map((f: { name: string }) => f.name)).toEqual(["Interview"]);
+    expect(bytes("Interview")).toContain("\nproject: Liftoff\n");
+    expect(entries("Interview")).toEqual(["Moved to Launch"]);
+  });
+
+  it("a state and a project changed in one write give one line each, the state's first", async () => {
+    write(env.root, "launch.md", "---\ntitle: Launch\nkind: project\n---\n");
+    write(env.root, "Interview.md", TASK);
+    await json("/__board/task", { name: "Interview", state: "in-progress", project: "Launch" });
+    expect(entries("Interview")).toEqual(["Todo to In progress", "Moved to Launch"]);
   });
 });
 

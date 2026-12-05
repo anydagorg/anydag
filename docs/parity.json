@@ -351,7 +351,7 @@
     {
       "id": "task.list",
       "area": "Tasks",
-      "what": "Every task, with its number, state, priority, due date, who, project and tags; one number, project, state or tag",
+      "what": "Every task, with its number, state, priority, due date, who, project, milestone, tags, parent, blocker and sub-task count; one number, project, state or tag",
       "rest": ["GET /__board/list"],
       "cli": {"admin": false},
       "mcp": ["task_list"]
@@ -359,7 +359,7 @@
     {
       "id": "task.create",
       "area": "Tasks",
-      "what": "Make a task, with the vault's next number, in the vault's tasks folder or a project's",
+      "what": "Make a task, with the vault's next number, in the vault's tasks folder, in a project by its `project:` line",
       "rest": ["POST /__board/create"],
       "cli": {"admin": false},
       "mcp": ["task_create"]
@@ -367,7 +367,7 @@
     {
       "id": "task.set",
       "area": "Tasks",
-      "what": "Change a task's state (one of seven), priority, due date, start date or who, or make a note a task and back",
+      "what": "Change a task's state (one of seven), priority, due date, start date, who, project or milestone, or make a note a task and back",
       "rest": ["POST /__board/task"],
       "cli": {"admin": false},
       "mcp": ["task_set"]
@@ -387,6 +387,38 @@
       "rest": ["POST /__board/task/number"],
       "cli": {"admin": false},
       "mcp": {"via": ["task_create", "task_set"], "why": "An agent never asks for a number on its own: making a task, or making a note one, is what mints it, in the same write."}
+    },
+    {
+      "id": "task.plan",
+      "area": "Tasks",
+      "what": "Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week",
+      "rest": ["POST /__board/task/plan"],
+      "cli": {"admin": false},
+      "mcp": ["task_plan"]
+    },
+    {
+      "id": "task.week",
+      "area": "Tasks",
+      "what": "A week's tasks, with what is carried into this week from a week that ended, left this week, picked for today or overdue — worked out, never written",
+      "rest": ["GET /__board/week"],
+      "cli": {"admin": false},
+      "mcp": ["task_week"]
+    },
+    {
+      "id": "task.parent",
+      "area": "Tasks",
+      "what": "Make a task a sub-task of another by its number, or of none; a loop through any chain is refused in words",
+      "rest": ["POST /__board/task/parent"],
+      "cli": {"admin": false},
+      "mcp": ["task_parent"]
+    },
+    {
+      "id": "task.blocked-by",
+      "area": "Tasks",
+      "what": "Say which task a task waits on by its number, or none; a loop through any chain is refused in words",
+      "rest": ["POST /__board/task/blocked-by"],
+      "cli": {"admin": false},
+      "mcp": ["task_blocked_by"]
     },
     {
       "id": "event.list",
@@ -421,28 +453,84 @@
       "mcp": ["event_set"]
     },
     {
+      "id": "calendars.list",
+      "area": "Events",
+      "what": "The person's other calendars, by name and when each was last read — never an address",
+      "rest": ["GET /api/calendars"],
+      "cli": {"admin": false},
+      "mcp": ["calendar_list"]
+    },
+    {
+      "id": "calendars.events",
+      "area": "Events",
+      "what": "The other calendars' events between two days, repeats worked out, from the last copy of each",
+      "rest": ["GET /api/calendars/events"],
+      "cli": {"admin": false},
+      "mcp": {"via": ["event_list"], "why": "event_list answers them as `outside` beside the vault's own events when it is given `since` and `until`."}
+    },
+    {
+      "id": "calendars.add",
+      "area": "Events",
+      "what": "Add another calendar by the address it publishes, or from a calendar file",
+      "rest": ["POST /api/calendars/add"],
+      "cli": {"admin": false},
+      "mcp": {"refused": "The address is the person's secret — whoever holds it reads the calendar — and adding one makes this machine fetch from a host somebody else runs. It is the person's to type, in Settings; no tool takes one or answers one (#738)."}
+    },
+    {
+      "id": "calendars.read",
+      "area": "Events",
+      "what": "Read the other calendars again: the stale ones when the calendar opens, one at once on asking",
+      "rest": ["POST /api/calendars/read"],
+      "cli": {"admin": false},
+      "mcp": {"refused": "Each read is a request to a host somebody else runs, at an address the person gave: it is made when the person opens the calendar or asks in Settings, never by an agent (#738). event_list reads the last copy."}
+    },
+    {
+      "id": "calendars.remove",
+      "area": "Events",
+      "what": "Forget another calendar: its address and its copy",
+      "rest": ["POST /api/calendars/remove"],
+      "cli": {"admin": false},
+      "mcp": {"refused": "Adding and removing a calendar are the person's, in Settings, like the address itself (#738)."}
+    },
+    {
       "id": "project.list",
       "area": "Projects",
-      "what": "Every project, with its status, colour and task counts",
+      "what": "Every project — a note that says `kind: project` — with its state, target, milestones, progress off its tasks and what is wrong with it",
       "rest": ["GET /__board/list"],
       "cli": {"admin": false},
       "mcp": ["project_list"]
     },
     {
+      "id": "project.read",
+      "area": "Projects",
+      "what": "One project: its progress (a cancelled task not counted), every task whose `project:` line names it, and what is wrong with it in words",
+      "rest": ["GET /__board/project"],
+      "cli": {"admin": false},
+      "mcp": ["project_read"]
+    },
+    {
       "id": "project.create",
       "area": "Projects",
-      "what": "Make a folder a project",
-      "rest": ["GET /__board/list", "POST /__board/create"],
+      "what": "Make a project: a goal, a state, a target date and milestones, under a name no other project has",
+      "rest": ["POST /__board/project/create"],
       "cli": {"admin": false},
       "mcp": ["project_create"]
     },
     {
       "id": "project.set",
       "area": "Projects",
-      "what": "Change a project's status or colour, or make it a plain folder",
+      "what": "Change a project's state, target date or milestones, or make a note a project and back",
       "rest": ["POST /__board/project"],
       "cli": {"admin": false},
       "mcp": ["project_set"]
+    },
+    {
+      "id": "project.rename",
+      "area": "Projects",
+      "what": "Rename a project, and the `project:` line in each of its tasks, each under its own sha1; the ones that kept changing are answered",
+      "rest": ["POST /__board/project/rename"],
+      "cli": {"admin": false},
+      "mcp": ["project_rename"]
     },
     {
       "id": "tag.list",

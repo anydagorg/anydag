@@ -29,6 +29,7 @@ below.
 | | Calendar | the time zone times are shown and written in, where a week starts, and which kinds the calendar shows — the Calendar page's own switches, through one hook |
 | | Quizzes | the quiz practice threshold, kept with the practice records in the app's home and written through `/api/practice` |
 | This computer | AI providers | every provider in its own row, with its logo, a status pill (Ready, Needs a key, Not signed in, Not installed, Needs an address…) and what it takes to set it up: in the desktop app a key field, and for OpenAI-compatible its address and model too; in a browser, the variable the server reads. *Save and test* stores, waits for the server, then makes one short call. *Check again* asks afresh. The tab carries a dot when a provider in use cannot answer |
+| | Other calendars | the person's other calendars (#738): each by its name and how its last read went, with *Read again* and *Remove…*; under them a name and an address to add one, or *Choose a file…* to read a calendar file once. The address is a password field, sent once and never shown again: it is kept in the app's home on this machine (`<home>/calendars.json`), never in a vault, never synced, never in the settings bundle. See *Other calendars* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md). #678 moves it into the redesigned *This computer* |
 | This vault | General | the vault's name, location and facts, "When a board has an error", the trash's retention, and Close vault — never deleting the folder |
 | | Files and images | the attachments folder, the **templates folder** (`dag:templates`, empty is `Templates` when that exists — see *Note templates* in [`notes.md`](notes.md)), the **tasks folder** (`dag:tasks-folder`, empty is `Tasks`, made by the first task — *Tasks* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md)), whether a rename updates the `[[wikilinks]]` to it, how a pasted image lands, and the open board's unused images |
 | | Tags | the vault's tags (#327): each with its colour (the dot opens the swatches), its name, how many documents carry it or *Unused*, and a quiet `⋯` to rename — onto an existing tag, a merge — or delete. No *New tag*: a tag is created where it is used. Kept in `.anydag/tags.json`, written through the tag routes and never through `PUT /api/vault/settings`; see *Tags* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
@@ -343,7 +344,7 @@ missing or junk value reads as on.
   no page, and the layout closes up: the dock's prompt card button and *Describe a diagram* on an
   empty board; the library's *Generate* entry; the selection bar's sparkle and its model chip, and a
   rewrite in flight is cancelled and its dialog shut; the quiz editor's *Generate flashcards* and its
-  panel; the sidebar's Assistant row, the top bar's sparkle and the side panel, which is shut, not
+  panel; the sidebar's Assistant row, the window row's *Assistant* and the side panel, which is shut, not
   only hidden. `?chat=` with the Assistant off names no page, and home is drawn.
 - **The chords go with their feature.** `AI_COMMAND` in `src/edit/bindings.ts` names the commands
   that belong to one (`prompt`, `assistant`); `bindingFor` answers nothing for them while it is off,

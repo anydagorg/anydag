@@ -31,13 +31,15 @@ import { splitNote } from "../src/note/format";
 import { frontBlock, readFront } from "../src/note/front";
 import { isDisplay, remarkMath } from "../src/note/math";
 import { type EventChange, eventOf, type NoteEvent, withEvent } from "../src/note/event";
+import { type JoinChange, joinOf, type ProjectChange, projectOf, withJoin, withProject } from "../src/note/project";
 import { type SeriesChange, withSeries } from "../src/note/repeat";
 import { occurrences } from "../src/note/series";
 import { withRemind } from "../src/note/remind";
-import { projectOf } from "../src/note/project";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
+import { type RelationChange, withRelations } from "../src/note/relations";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
+import { weekDays, weekHolding, weekOf } from "../src/note/week";
 import { logOf, withLogEntry } from "../src/note/log";
 import { applyQuizOps } from "../src/quiz/ops";
 import { parseQuiz, pinned } from "../src/quiz/parse";
@@ -213,6 +215,8 @@ function readNote(text: string): Obj {
     /* A task's log (#717): left out when the note is no task or has no section. */
     log: taskOf(text) ? logOf(text) : undefined,
     project: projectOf(text) ?? null,
+    /* The project a note is in (#719): only when it names one, so the cases before it stand. */
+    joins: joinOf(text),
     event: eventOf(text) ?? null,
     tags: tagsOf(text),
     refs: refList(refsInMarkdown(text.slice(front?.[0].length ?? 0))),
@@ -223,11 +227,14 @@ function readNote(text: string): Obj {
 interface NoteEdit {
   frontmatter?: Record<string, string | null>;
   task?: TaskChange;
+  relations?: RelationChange;
   event?: EventChange;
   series?: SeriesChange;
   remind?: string | null;
   tags?: TagChange;
   title?: string;
+  project?: ProjectChange;
+  join?: JoinChange;
   log?: { at: string; text: string };
 }
 
@@ -235,6 +242,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.frontmatter) return withKeys(text, edit.frontmatter, Object.keys(edit.frontmatter));
   /* The task writer: the page's, the server's and every agent's, with making a task's Inbox (#716). */
   if (edit.task) return withTask(text, taskChangeFor(text, edit.task));
+  /* A task's `parent:` and `blocked-by:` (#718). */
+  if (edit.relations) return withRelations(text, edit.relations);
   /* The event writer: the page's, the server's and every agent's, with making an event's kind (#735). */
   if (edit.event) return withEvent(text, edit.event);
   /* A series' three lines (#736). */
@@ -242,6 +251,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   /* The reminder's writer, its own line after the event's (#737). */
   if (edit.remind !== undefined) return withRemind(text, edit.remind);
   if (edit.tags) return withTags(text, edit.tags);
+  if (edit.project) return withProject(text, edit.project);
+  if (edit.join) return withJoin(text, edit.join);
   if (edit.title !== undefined) return withTitle(text, edit.title, "note");
   /* One line at the end of a task's log (#717): only a task keeps one, and an empty line is none. */
   if (edit.log) return taskOf(text) ? (withLogEntry(text, edit.log) ?? null) : null;
@@ -428,6 +439,14 @@ describe("spec conformance: vault", () => {
   it("refuses names", () => jsonCases("vault/names.json", "cases", (c) => refusal(c.name as string) !== null));
   it("reads document ids", () => jsonCases("vault/ids.json", "front", (c) => frontId(c.text as string)));
   it("checks id shapes", () => jsonCases("vault/ids.json", "valid", (c) => validId(c.value)));
+});
+
+describe("spec conformance: a task's week (#720)", () => {
+  it("reads week labels", () => jsonCases("note/weeks.json", "labels", (c) => weekOf(c.value) ?? null));
+  it("says the days a week holds", () =>
+    jsonCases("note/weeks.json", "days", (c) => weekDays(c.week as string, c.weekStart as number)));
+  it("finds the week that holds a day", () =>
+    jsonCases("note/weeks.json", "holding", (c) => weekHolding(c.day as string, c.weekStart as number)));
 });
 
 describe("spec conformance: a series' occurrences", () => {

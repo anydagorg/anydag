@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks } from "./header";
 import { lead } from "./keys";
 import { newFile, openSettings } from "./sidebar";
 
@@ -139,7 +140,7 @@ test("a template of kind task makes a task with a number of its own, and the tem
   );
 
   await page.goto("/?tasks=1");
-  await page.locator("[data-dag-tasks-filter]").fill(folder);
+  await filterTasks(page, folder);
   await expect(page.locator(`[data-dag-task-row="${folder}/Ship it"]`)).toBeVisible();
   /* The template says it is a task too, and is not a row. */
   await expect(page.locator(`[data-dag-task-row="${tpl}/Chore"]`)).toHaveCount(0);

@@ -7,10 +7,8 @@ import {
   SquareCheckBig,
   CircleSlash,
   CalendarX2,
-  Plus,
   ChevronUp,
   ChevronDown,
-  PanelRight,
   Trash2,
   X,
 } from "lucide-react";
@@ -68,7 +66,8 @@ import {
   type HistoryPlace,
   type PlaceAnswer,
 } from "@/ui/history";
-import { DocTabs } from "@/ui/tabs/DocTabs";
+import { WindowRow } from "@/ui/tabs/WindowRow";
+import { useDetailsPanel, type DetailsPanel } from "@/ui/details";
 import { installTabIntent, newTabWanted, type NewTab } from "@/ui/tabs/intent";
 import {
   forgetTab,
@@ -110,7 +109,7 @@ import {
 } from "@/ui/tabs/model";
 import { changeTabs, tabsNow, useTabs } from "@/ui/tabs/store";
 import { useSettings } from "@/settings/useSettings";
-import { typing, useEditor, type EditorKeep } from "@/edit/useEditor";
+import { typing, useEditor, type Editor, type EditorKeep } from "@/edit/useEditor";
 import { Item } from "@/render/Item";
 import { DEFAULT_THEME, THEMES, THEME_NAMES, paperTheme, useTheme } from "@/theme/useTheme";
 import { ExportButton, NOTE_EXPORTS, QUIZ_EXPORTS, boardExports, exportRows } from "@/ui/Export";
@@ -120,14 +119,14 @@ import { PageLoading } from "@/ui/StateForm";
 import { Button, IconButton } from "@/ui/controls";
 import { stepOrder } from "@/ui/taskModel";
 import { Shell, useSidebar } from "@/ui/Shell";
+import type { Finding } from "@/ui/FindRun";
+import { useLeaderCommands } from "@/ui/commands";
 import {
   AssistantView,
-  BoardBrowser,
+  Finder,
   CalendarView,
   FeedbackCard,
   GraphPage,
-  LayoutToggle,
-  TaskTabs,
   QuizEditor,
   QuizzesView,
   Settings,
@@ -163,13 +162,13 @@ import { MAX_DAYS, VIEWS, type CalView } from "@/calendar/model";
 import { useCalendarHidden, useWeekStart } from "@/calendar/usePrefs";
 import { dayOf, eventOf, momentOf, nextHourEvent, type NoteEvent } from "@/note/event";
 import { Dock } from "@/ui/Dock";
-import { PageBar } from "@/ui/PageBar";
+import { PageFoot } from "@/ui/PageFoot";
 import { ZoomBar } from "@/ui/ZoomBar";
 import { useBottomBars } from "@/ui/bottomBars";
 import { planRepair } from "@/edit/repair";
 import { listProblems, type Problem } from "@/ui/problemList";
 import { Problems } from "@/ui/Problems";
-import { Toolbar } from "@/ui/Toolbar";
+import { Toolbar, type PageHeader, type PageHeaderParts } from "@/ui/Toolbar";
 import type { MoreItem } from "@/ui/PageMore";
 import { useGroups, useMeasures, usePublishReady, useSolo } from "@/view/drawing";
 import { usePublishDrawn } from "@/view/drawn";
@@ -177,9 +176,9 @@ import { Backlinks } from "@/refs/Backlinks";
 import { fileStem, saveFile } from "@/export/save";
 import { printAs } from "@/export/print";
 import { splitNote } from "@/note/format";
-import { folderOf, projectFolders, projectOf, within, type Project } from "@/note/project";
-import { collation } from "@/locale";
-import { compareTasks, finished, STATES, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
+import { memberOf, progressOf, projectNames, projectOf, projectProblems, type Joined, type Project } from "@/note/project";
+import { compareTasks, finished, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
+import { tasksByNumber } from "@/note/relations";
 import { tagsOf } from "@/note/tags";
 import { folderLabel, folderOfRun, folderQuizzes } from "@/quiz/folder";
 import { askable, parseQuiz, type Question } from "@/quiz/parse";
@@ -208,6 +207,7 @@ import { aiOn } from "@/settings/aiSwitch";
 import { useAi } from "@/settings/useAi";
 import { isLocked, refuseLocked, useLocked } from "@/settings/lock";
 import { openTemplates } from "@/ui/templates";
+import { projectChoices as choicesOf } from "@/ui/taskMenus";
 import { track } from "@/telemetry/client";
 
 /* The library's open state lives in `settings/prefs.ts`, which is the one place that knows what
@@ -875,7 +875,7 @@ export function App() {
       open={open}
     >
       <div className="dag-docs">
-        <DocTabs
+        <WindowRow
           tabs={tabs}
           active={active}
           titles={list.titles}
@@ -1217,6 +1217,35 @@ function useChromeRequests(on: { search(): void; settings(tab?: SettingsTab): vo
 }
 
 /**
+ * Which door to finding is open on a page (#676): find and run — the sidebar's Search, `space O`,
+ * which the same chord puts away again on a board — or Search itself, from the top bar's name or a
+ * file that could not be opened. Plain state: a dialog open for the moment it takes is no preference.
+ */
+function useFinding() {
+  const [browsing, setBrowsing] = useState<Finding | null>(null);
+  return {
+    browsing,
+    openBrowser: useCallback(() => setBrowsing("search"), []),
+    openField: useCallback(() => setBrowsing("field"), []),
+    closeBrowser: useCallback(() => setBrowsing(null), []),
+    toggleField: useCallback(() => setBrowsing((v) => (v ? null : "field")), []),
+  };
+}
+
+/**
+ * The cards a page without a canvas draws when the chrome asks — find and run, Search, Settings and
+ * Send feedback — and the two keys it answers (`usePageKeys`). A board has its own keys (`useEditor`).
+ */
+function usePageDoors(snapshot: boolean) {
+  const finding = useFinding();
+  const settings = useSettingsOpen();
+  const feedback = useFeedbackOpen();
+  useChromeRequests({ search: finding.openField, settings: settings.show, feedback: feedback.show });
+  usePageKeys(snapshot, { settings: settings.toggle, search: finding.openField });
+  return { ...finding, settings, feedback };
+}
+
+/**
  * Whether the feedback card is up. The draft is the card's own and outlives it
  * (`feedback/FeedbackCard.tsx`); this is only open or shut.
  */
@@ -1316,11 +1345,7 @@ function usePageChrome({
 }): { themeName: string; scheme: "light" | "dark"; openBrowser(): void; cards: ReactNode } {
   const snapshot = query.get("snapshot") === "1";
   const { theme, name: themeName, setName: setTheme } = useTheme(query.get("theme") ?? undefined, snapshot);
-  const [browsing, setBrowsing] = useState(false);
-  const settings = useSettingsOpen();
-  const feedback = useFeedbackOpen();
-  useChromeRequests({ search: () => setBrowsing(true), settings: settings.show, feedback: feedback.show });
-  usePageKeys(snapshot, { settings: settings.toggle, search: () => setBrowsing(true) });
+  const { browsing, openBrowser, closeBrowser, settings, feedback } = usePageDoors(snapshot);
   const chooseTheme = useCallback(
     (n: string) => {
       setTheme(n);
@@ -1331,7 +1356,9 @@ function usePageChrome({
   const cards = snapshot ? null : (
     <>
       {browsing ? (
-        <BoardBrowser
+        <Finder
+          key={browsing}
+          opens={browsing}
           boards={list.boards}
           notes={list.notes}
           quizzes={list.quizzes}
@@ -1353,7 +1380,7 @@ function usePageChrome({
             aimAt(part);
             open(kind, target);
           }}
-          onClose={() => setBrowsing(false)}
+          onClose={closeBrowser}
         />
       ) : null}
       {settings.open ? (
@@ -1370,7 +1397,33 @@ function usePageChrome({
       {feedback.open ? <FeedbackCard document={null} onClose={feedback.close} /> : null}
     </>
   );
-  return { themeName, scheme: theme.color.scheme === "dark" ? "dark" : "light", openBrowser: () => setBrowsing(true), cards };
+  return { themeName, scheme: theme.color.scheme === "dark" ? "dark" : "light", openBrowser, cards };
+}
+
+/**
+ * The page header of a page that hands it its own controls (#668): Tasks, the Calendar, the Graph,
+ * Quizzes and the Trash. The page calls it with its parts; a snapshot draws none.
+ */
+function usePageHeader(snapshot: boolean, title: string, onBoards: () => void): PageHeader {
+  return useCallback(
+    (parts: PageHeaderParts) => (snapshot ? null : <Toolbar boardName={null} title={title} onBoards={onBoards} {...parts} />),
+    [snapshot, title, onBoards],
+  );
+}
+
+/** What every page of the app is handed. */
+interface PageProps {
+  query: URLSearchParams;
+  setQuery: SetQuery;
+  list: BoardTree;
+  open: OpenFile;
+}
+
+/** A page with nothing but its header and the cards every page carries: the Graph, the Trash. */
+function useHeaderPage(props: PageProps, title: string) {
+  const snapshot = props.query.get("snapshot") === "1";
+  const chrome = usePageChrome(props);
+  return { snapshot, header: usePageHeader(snapshot, title, chrome.openBrowser), ...chrome };
 }
 
 /**
@@ -1396,6 +1449,7 @@ function TasksApp({
   const locked = useLocked() && !snapshot;
   const [layout, setLayout] = useState<TasksLayout>(readLayout);
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const header = usePageHeader(snapshot, "Tasks", openBrowser);
 
   const chooseLayout = useCallback((next: TasksLayout) => {
     setLayout(next);
@@ -1434,33 +1488,11 @@ function TasksApp({
 
   return (
     <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && (
-        <Toolbar
-          boardName={null}
-          title="Tasks"
-          onBoards={openBrowser}
-          lead={<TaskTabs tab={tab} list={list} board={layout === "board"} onTab={chooseTab} />}
-        >
-          <Button
-            variant="primary"
-            size="sm"
-            className="dag-tasks__new"
-            data-dag-tasks-new=""
-            title={locked ? undefined : "New task (C)"}
-            onClick={() => (locked ? refuseLocked() : setAsking(true))}
-          >
-            <Plus size={14} strokeWidth={2} aria-hidden="true" />
-            New task
-            <kbd className="dag-tasks-kbd" aria-hidden="true">
-              C
-            </kbd>
-          </Button>
-          <LayoutToggle layout={layout} onLayout={chooseLayout} />
-        </Toolbar>
-      )}
       <TasksView
+        header={header}
         list={list}
         layout={layout}
+        onLayout={chooseLayout}
         onOpen={(name) => open("note", name)}
         scope={scope}
         onScope={chooseScope}
@@ -1484,25 +1516,13 @@ function TasksApp({
  * its own (`ui/chunks.tsx`), and so is its worker, made only while it is open. A file is opened by
  * following its id (`follow`), as a reference is, so Back comes back here with the graph as it was.
  */
-function GraphApp({
-  query,
-  setQuery,
-  list,
-  open,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-}) {
-  const snapshot = query.get("snapshot") === "1";
-  const { themeName, openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+function GraphApp(props: PageProps) {
+  const { snapshot, themeName, header, cards } = useHeaderPage(props, "Graph");
   const theme = THEMES[themeName] ?? THEMES[DEFAULT_THEME]!;
   const onOpen = useCallback((id: string) => followRef(hrefFor(id)), []);
   return (
     <div className="dag-app dag-app--graph" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Graph" onBoards={openBrowser} />}
-      <GraphPage theme={theme} onOpen={onOpen} />
+      <GraphPage header={header} theme={theme} onOpen={onOpen} />
       {cards}
     </div>
   );
@@ -1513,23 +1533,11 @@ function GraphApp({
  * without a canvas, for the Tasks page's reason; restoring a file puts it back in the sidebar, and
  * "Open it" opens it.
  */
-function TrashApp({
-  query,
-  setQuery,
-  list,
-  open,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-}) {
-  const snapshot = query.get("snapshot") === "1";
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+function TrashApp(props: PageProps) {
+  const { snapshot, header, cards } = useHeaderPage(props, "Trash");
   return (
     <div className="dag-app dag-app--trash" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Trash" onBoards={openBrowser} />}
-      <TrashView onOpen={open} />
+      <TrashView header={header} onOpen={props.open} />
       {cards}
     </div>
   );
@@ -1601,6 +1609,7 @@ function CalendarApp({
   const locked = useLocked() && !snapshot;
   const sidebar = useSidebar();
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const header = usePageHeader(snapshot, "Calendar", openBrowser);
   const [last] = useState(readCalendarView);
   const rawView = query.get("calendar");
   const view: CalView = (VIEWS as readonly string[]).includes(rawView ?? "") ? (rawView as CalView) : last.view;
@@ -1646,8 +1655,8 @@ function CalendarApp({
 
   return (
     <div className="dag-app dag-app--calendar" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Calendar" onBoards={openBrowser} />}
       <CalendarView
+        header={header}
         list={list}
         view={view}
         day={day}
@@ -1694,6 +1703,7 @@ function QuizzesApp({
   const running = query.get("run") === "mistakes";
   const folder = folderOfRun(query.get("run"));
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const header = usePageHeader(snapshot, running ? "Mistakes" : folder !== null ? folderLabel(folder) : "Quizzes", openBrowser);
   const practice = usePractice(!snapshot);
   const locked = useLocked() && !snapshot;
   const create = useCallback(
@@ -1705,13 +1715,8 @@ function QuizzesApp({
   );
   return (
     <div className="dag-app dag-app--quizzes" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && (
-        <Toolbar
-          boardName={null}
-          title={running ? "Mistakes" : folder !== null ? folderLabel(folder) : "Quizzes"}
-          onBoards={openBrowser}
-        />
-      )}
+      {/* A run's header has nothing of the gallery's: the gallery hands its own its field and folder. */}
+      {running || folder !== null ? header({}) : null}
       {running ? (
         <MistakesRun list={list} onExit={() => openQuizzes()} />
       ) : folder !== null ? (
@@ -1725,6 +1730,7 @@ function QuizzesApp({
         />
       ) : (
         <QuizzesView
+          header={header}
           list={list}
           practice={practice}
           onOpen={(name) => open("quiz", name)}
@@ -2239,6 +2245,39 @@ function TableApp({
 }
 
 /**
+ * What the window row's *Details* opens on a board (#667): the panel on the item selected. One item,
+ * as a double-click opens it; the lock takes the panel with everything else that writes.
+ */
+function useBoardDetails({
+  snapshot,
+  board,
+  editingItem,
+  locked,
+  selected,
+  editor,
+}: {
+  snapshot: boolean;
+  board: unknown;
+  editingItem: unknown;
+  locked: boolean;
+  selected: ReadonlySet<string>;
+  editor: Pick<Editor, "close" | "ctl">;
+}): void {
+  const sole = selected.size === 1 ? ([...selected][0] ?? null) : null;
+  const { close, ctl } = editor;
+  const shown = !snapshot && Boolean(board);
+  const editing = Boolean(editingItem);
+  const details = useMemo<DetailsPanel | null>(() => {
+    if (!shown) return null;
+    if (editing) return { open: true, toggle: close };
+    if (locked) return { open: false, why: "Unlock the board to change an item's details" };
+    if (sole) return { open: false, toggle: () => ctl.open(sole) };
+    return { open: false, why: "Select an item to see its details" };
+  }, [shown, editing, close, locked, sole, ctl]);
+  useDetailsPanel(details);
+}
+
+/**
  * The note page: the toolbar, the note, and the board list.
  *
  * `space O` opens the list here too — while the caret is not in the text, where a space is a space.
@@ -2289,14 +2328,24 @@ function NoteApp({
       return next;
     });
   }, []);
-  /* The projects a task can be moved into, and what the listing knows of this one. */
-  const projectChoices = useMemo(
+  /* What the window row's *Details* opens here (#667): a task's properties beside its text. The
+     button carries the attribute the bar's toggle had, with the state it says. */
+  const isTask = Boolean(task) && !problem;
+  const details = useMemo<DetailsPanel | null>(
     () =>
-      [...projectFolders(list.projects).values()]
-        .map((n) => ({ name: n, project: list.projects[n]!, title: list.titles[n] ?? leaf(n) }))
-        .sort((a, b) => collation({ numeric: true }).compare(a.title, b.title)),
-    [list.projects, list.titles],
+      isTask
+        ? {
+            open: panel === "open" && panelRoom,
+            toggle: panelRoom ? togglePanel : undefined,
+            why: panelRoom ? undefined : "The window is too narrow for the properties beside the text",
+            hook: { "data-dag-taskpanel-toggle": panel },
+          }
+        : null,
+    [isTask, panel, panelRoom, togglePanel],
   );
+  useDetailsPanel(details);
+  /* The projects a task can be in — every one, a finished one last — and what the listing knows of this one. */
+  const projectChoices = useMemo(() => choicesOf(list.projects, list.titles), [list.projects, list.titles]);
   /* The task before and after this one, in the order the Tasks page last drew — or, opened from
      anywhere else, the open tasks in the page's default order. */
   const steps = useMemo(() => {
@@ -2308,26 +2357,42 @@ function NoteApp({
     });
   }, [task, name, list.tasks, list.titles]);
   const stepAt = steps.indexOf(name);
+  /* The task this one is a sub-task of (#718), resolved off the listing: gone when none carries its number. */
+  const parentNumber = task?.parent;
+  const parentLine = useMemo(() => {
+    if (parentNumber === undefined) return undefined;
+    const at = tasksByNumber(list.tasks).get(parentNumber);
+    return { number: parentNumber, title: at === undefined ? null : (list.titles[at] ?? leaf(at)) };
+  }, [parentNumber, list.tasks, list.titles]);
   /*
-   * What the project holds, off the listing: every task under its folder, nested projects' too.
-   * The listing is one round trip behind the page, so a note made a project a moment ago may not
-   * be in `projects` yet — it is taken to own its folder unless another note already does.
+   * What the project holds, off the listing: every task whose `project:` line names it, wherever its
+   * file is (#719) — counted by state, its progress with a cancelled task left out, and what is wrong
+   * with it in words. The listing is one round trip behind the page, so a note made a project a moment
+   * ago may not be in `projects` yet; it is counted as itself until it is.
    */
   const members = useMemo<ProjectMembers | undefined>(() => {
     if (!project) return undefined;
-    const counts = Object.fromEntries(STATES.map((s) => [s, 0])) as Record<TaskState, number>;
-    const folder = folderOf(name);
-    if (!folder) return { counts, why: "A project is the folder its note is in. Move this note into a folder to make it one." };
-    const owner = projectFolders(list.projects).get(folder);
-    if (owner && owner !== name) return { counts, why: `${list.titles[owner] ?? leaf(owner)} is this folder's project already.` };
-    for (const [n, t] of Object.entries(list.tasks)) if (within(n, folder)) counts[t.state]++;
+    const projects = list.projects[name] ? list.projects : { ...list.projects, [name]: project };
+    const names = projectNames(projects, list.titles);
+    const states: TaskState[] = [];
+    const joins: Record<string, Joined> = {};
+    for (const [n, t] of Object.entries(list.tasks)) {
+      const join = list.joins[n];
+      if (!join || memberOf(join, names) !== name) continue;
+      joins[n] = join;
+      states.push(t.state);
+    }
+    const { counts, done, total } = progressOf(states);
     const id = list.ids[name];
     return {
       counts,
+      done,
+      total,
+      problems: projectProblems(name, names, projects, list.titles, joins),
       onTasks: id ? () => goSet({ ...pageQuery("board", null), tasks: "1", project: id }) : undefined,
       onCalendar: id ? () => goSet({ ...pageQuery("board", null), calendar: "1", project: id }) : undefined,
     };
-  }, [project, name, list.projects, list.titles, list.tasks, list.ids, goSet]);
+  }, [project, name, list.projects, list.titles, list.tasks, list.joins, list.ids, goSet]);
   const sidebar = useSidebar();
 
   /*
@@ -2351,14 +2416,9 @@ function NoteApp({
     },
     [sidebar, setQuery],
   );
-  const [browsing, setBrowsing] = useState(false);
-  const openBrowser = useCallback(() => setBrowsing(true), []);
-  const closeBrowser = useCallback(() => setBrowsing(false), []);
-  /* Settings and Send feedback, which a note could not reach until the sidebar: the note
-     page has no dock, and the dock's `⋯` was the only door to either. */
-  const settings = useSettingsOpen();
-  const feedback = useFeedbackOpen();
-  useChromeRequests({ search: openBrowser, settings: settings.show, feedback: feedback.show });
+  /* Find and run, Search, Settings and Send feedback, which a note could not reach until the sidebar:
+     the note page has no dock, and the dock's `⋯` was the only door to either. */
+  const { browsing, openBrowser, closeBrowser, settings, feedback } = usePageDoors(snapshot);
 
   /*
    * Export. The note's text comes from the page showing it, which knows what is
@@ -2450,7 +2510,6 @@ function NoteApp({
     [setTheme, query, setQuery],
   );
 
-  usePageKeys(snapshot, { settings: settings.toggle, search: () => setBrowsing(true) });
   const locked = useLocked() && !snapshot;
   /* A row that changes the file is greyed while locked, rather than gone: the menu still
      says what unlocking gives back. */
@@ -2525,7 +2584,7 @@ function NoteApp({
                           icon: CircleSlash,
                           hook: "data-dag-projectbar-unproject",
                           split: true,
-                          onSelect: () => noteHandle.current?.project({ project: null, hue: null }),
+                          onSelect: () => noteHandle.current?.project({ kind: null }),
                         }),
                       ]
                     : []),
@@ -2557,18 +2616,6 @@ function NoteApp({
               </IconButton>
             </span>
           ) : null}
-          {task && !problem ? (
-            <IconButton
-              aria-label={panel === "open" ? "Fold the properties into a line" : "Show the properties beside the text"}
-              tip={panelRoom ? undefined : "The window is too narrow for the properties beside the text"}
-              aria-pressed={panel === "open" && panelRoom}
-              disabled={!panelRoom}
-              data-dag-taskpanel-toggle={panel}
-              onClick={togglePanel}
-            >
-              <PanelRight size={16} strokeWidth={2} aria-hidden="true" />
-            </IconButton>
-          ) : null}
           <Backlinks id={noteId} />
           {noteId ? <ExportButton key={name} what="note" options={NOTE_EXPORTS} onExport={exportNote} /> : null}
         </Toolbar>
@@ -2589,6 +2636,7 @@ function NoteApp({
         onPanelRoom={setPanelRoom}
         projects={projectChoices}
         facts={list.tasks[name]}
+        parent={parentLine}
         noteId={noteId}
         onProblem={setProblem}
         onSearch={openBrowser}
@@ -2610,7 +2658,9 @@ function NoteApp({
         />
       ) : null}
       {browsing && !snapshot ? (
-        <BoardBrowser
+        <Finder
+          key={browsing}
+          opens={browsing}
           boards={boards}
           notes={notes}
           folders={folders}
@@ -2755,10 +2805,7 @@ function BoardApp({
   /* Whether the board browser is up. Plain state and nothing more: a dialog somebody opened for
      the two seconds it takes to switch boards is not a preference, which is exactly what `SIDEBAR`
      was and why that key went with the column it remembered. */
-  const [browsing, setBrowsing] = useState(false);
-  const openBrowser = useCallback(() => setBrowsing(true), []);
-  const closeBrowser = useCallback(() => setBrowsing(false), []);
-  const toggleBrowser = useCallback(() => setBrowsing((v) => !v), []);
+  const { browsing, openBrowser, openField, closeBrowser, toggleField } = useFinding();
 
   /* The library too. Closed until asked for: a board is read more often than it is built. A tray a
      person asks for takes the caret into its search; one remembered from the last visit, or shown by
@@ -2791,7 +2838,7 @@ function BoardApp({
   /* Sending feedback. Plain state beside Settings, for the same reason. The draft is not a
      preference and not part of a board: the card holds it in memory, past a close or a failed send. */
   const feedback = useFeedbackOpen();
-  useChromeRequests({ search: openBrowser, settings: settings.show, feedback: feedback.show });
+  useChromeRequests({ search: openField, settings: settings.show, feedback: feedback.show });
 
   /* Choosing a theme now is choosing: a `?theme=` in the URL outranks the stored preference, so a
      pick made while one is present would be recorded and then ignored. */
@@ -2838,7 +2885,7 @@ function BoardApp({
     onLibraryOpen: () => showLibrary(true),
     onTrayEscape: () => trayEscape.current?.() ?? false,
     onHelp: toggleHelp,
-    onBoards: toggleBrowser,
+    onBoards: toggleField,
     onSettings: settings.toggle,
     onOpenBoard: openImported,
     onOpenPage: (p) => goSet("page", p),
@@ -2919,6 +2966,8 @@ function BoardApp({
   const [asking, setAsking] = useState(false);
   /* Which AI features this board draws (#296): one that is off leaves no control behind. */
   const ai = useAi();
+  /* The leader's chords are this board's commands in find and run (#676), while it is the tab in front. */
+  useLeaderCommands(ai, editor.run, editor.enabled, snapshot);
   const [askFor, setAskFor] = useState<string | null>(null);
   const [askText, setAskText] = useState("");
   const rewriteCtl = useRef<AbortController | null>(null);
@@ -3230,6 +3279,8 @@ function BoardApp({
   const editingItem = editing && !snapshot && !locked ? (board?.items.find((it) => it.id === editing) ?? null) : null;
   const writingItem =
     editor.writing && !snapshot && !locked ? (board?.items.find((it) => it.id === editor.writing) ?? null) : null;
+
+  useBoardDetails({ snapshot, board, editingItem, locked, selected, editor });
 
   /*
    * What is wrong with the board that a person can act on, for the dock at the bottom, the panel
@@ -3673,7 +3724,7 @@ function BoardApp({
         {/* The chrome that used to be the toolbar. Siblings of the viewport rather than anything
             wrapping it, which is what keeps `.dag-viewport`'s `flex: 1; min-width: 0` contract —
             and what `SelectionBar` above does too. Both are inside `.dag-body`, so the
-            page tabs underneath it are cleared without either of them knowing PageBar exists. */}
+            foot underneath it is cleared without either of them knowing PageFoot exists. */}
         {!snapshot && (
           <Dock
             locked={locked}
@@ -3732,7 +3783,9 @@ function BoardApp({
         {help && !snapshot ? <Shortcuts onClose={closeHelp} /> : null}
         {editor.chord && !snapshot ? <WhichKey /> : null}
         {browsing && !snapshot ? (
-          <BoardBrowser
+          <Finder
+            key={browsing}
+            opens={browsing}
             boards={boards}
             notes={notes}
             folders={folders}
@@ -3807,10 +3860,10 @@ function BoardApp({
       </div>
 
       {/* Under the whole body — the board list and the inspector included — the way a spreadsheet
-          puts its sheet tabs. Only once there are two: a strip holding one tab says nothing, and a
-          one-page board makes its second page from the top bar's `⋯`. */}
+          puts its sheets. Only once there are two: a foot of one word says nothing, and a one-page
+          board makes its second page from the page header's `⋯`. */}
       {!snapshot && board && board.pages.length > 1 ? (
-        <PageBar
+        <PageFoot
           pages={board.pages}
           page={page}
           onPage={(p) => setQuery("page", p)}

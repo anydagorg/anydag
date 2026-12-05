@@ -7,7 +7,7 @@
  * same in every vault: the theme, which model each AI feature uses (#191), the calendar's zone and
  * week start, and the quiz practice threshold, which is kept with the practice records in the app's
  * home. *This computer* is this machine's alone: the API keys the desktop app keeps in the system
- * keyring. *This vault* is stored with the vault and switches when it does: its name and facts, the
+ * keyring, and the addresses of the person's other calendars, kept in the app's home (#738). *This vault* is stored with the vault and switches when it does: its name and facts, the
  * vault's half of the settings object (problems, pasted images, export) and its sync link. *This board* is the open board's own file:
  * its flow, which is drawn only while that board is open and writable.
  *
@@ -27,6 +27,7 @@ export type SettingsTab =
   | "calendar"
   | "quizzes"
   | "providers"
+  | "calendars"
   | "vault-general"
   | "vault-files"
   | "tags"
@@ -55,7 +56,7 @@ export const BOARD_TABS: readonly SettingsTab[] = ["board-layout"];
 /** The tabs in the order they are drawn, which is also the order the arrow keys walk. */
 export const GROUPS: readonly TabGroup[] = [
   { group: "you", tabs: ["appearance", "ai", "calendar", "quizzes"] },
-  { group: "computer", tabs: ["providers"] },
+  { group: "computer", tabs: ["providers", "calendars"] },
   { group: "vault", tabs: ["vault-general", "vault-files", "tags", "export", "sync", "agent-access"] },
   { group: "board", tabs: BOARD_TABS },
 ];
@@ -86,6 +87,7 @@ const SCOPE_OF: Readonly<Record<SettingsTab, SettingsGroup>> = {
   calendar: "you",
   quizzes: "you",
   providers: "computer",
+  calendars: "computer",
   "vault-general": "vault",
   "vault-files": "vault",
   tags: "vault",
@@ -158,6 +160,7 @@ export const TAB_LABEL: Readonly<Record<SettingsTab, string>> = {
   calendar: "Calendar",
   quizzes: "Quizzes",
   providers: "AI providers",
+  calendars: "Other calendars",
   "vault-general": "General",
   "vault-files": "Files and images",
   tags: "Tags",

@@ -52,9 +52,9 @@ import {
 } from "./taskView";
 
 /**
- * The Tasks page's filter line and its menus (#311): the Filter button and a chip for each field
- * in use, the Order button and the Display button — one quiet 24px button each — and the bar that
- * floats over the list while tasks are selected. The rules they change are `taskView.ts`'s; the
+ * The Tasks page's filter and display controls and their menus (#311): the Filter card's chips and its
+ * *Add a filter* button, the header's Display button and its menu (List or Board, the order, the groups
+ * and the columns; #668), and the bar that floats over the list while tasks are selected. The rules they change are `taskView.ts`'s; the
  * menu they open is `TasksMenu`, and every field and value in it carries its icon.
  */
 
@@ -217,6 +217,20 @@ export function orderRows(
   ];
 }
 
+/**
+ * The Display menu's way into Order (#668): a row that says the order in force and opens the Order
+ * menu in its place, as a filter field opens its values. Order was a button of its own on the filter
+ * line; under the one header it is a view option like the rest, so it is under Display.
+ */
+export const orderRow = (order: OrderSpec, open: () => void): MenuRow => ({
+  key: "order",
+  label: `Order: ${ORDER_LABEL[order.by]}, ${DIRECTION_LABEL[order.by][order.dir]}`,
+  icon: icon(ArrowUpDown),
+  data: { "data-dag-tasks-order-button": "" },
+  onPick: open,
+  stay: true,
+});
+
 const GROUP_ICON: Readonly<Record<GroupKey, ReactNode>> = {
   status: <TaskGlyph state="in-progress" />,
   priority: <PriorityMark priority="high" size={14} />,
@@ -277,11 +291,14 @@ export function LineButton({
   label,
   onOpen,
   pressed,
+  expanded,
 }: {
   kind: "filter" | "order" | "display";
   label: string;
   onOpen(el: HTMLElement): void;
   pressed?: boolean;
+  /** Whether the menu it opens is open: said to a screen reader, as every header toggle says it. */
+  expanded?: boolean;
 }) {
   const Icon = kind === "filter" ? ListFilter : kind === "order" ? ArrowUpDown : SlidersHorizontal;
   return (
@@ -290,12 +307,15 @@ export function LineButton({
       size="sm"
       className="dag-tasks__line-button"
       aria-haspopup="menu"
+      aria-expanded={expanded ?? false}
+      aria-label={label}
       data-on={pressed ? "" : undefined}
       {...{ [`data-dag-tasks-${kind}-button`]: "" }}
+      data-dag-display={kind === "display" ? "" : undefined}
       onClick={(e) => onOpen(e.currentTarget)}
     >
       <Icon size={14} strokeWidth={2} aria-hidden="true" />
-      {label}
+      <span className="dag-tasks__line-word">{label}</span>
     </Button>
   );
 }

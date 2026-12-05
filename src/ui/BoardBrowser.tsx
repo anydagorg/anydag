@@ -15,6 +15,7 @@ import {
 
 import { itemName } from "@/board/types";
 import type { FileKind } from "@/board/useBoard";
+import type { TaskState } from "@/note/task";
 import { FileIcon } from "@/files/FileIcon";
 import { collation } from "@/locale";
 import { tagKey } from "@/note/tags";
@@ -31,11 +32,24 @@ import { useSidebar } from "./Shell";
 import { tagMatches } from "./tagFilter";
 import { hueOfTag, type TagInfo, useTagList } from "./tags/tagStore";
 import { openTemplates } from "./templates";
-import { cardLines, flatten, keyOf, labelOf, leaf, parentOf, prune, tokens, tree, type CardLine, type Entry } from "./tree";
+import {
+  cardLines,
+  entriesOf,
+  flatten,
+  keyOf,
+  labelOf,
+  leaf,
+  parentOf,
+  prune,
+  tokens,
+  tree,
+  type CardLine,
+  type Entry,
+} from "./tree";
 import { middle } from "./tabs/intent";
 import { drawn, offsetsOf, scrollFor, windowFor, type Window } from "./virtual";
 
-interface Props {
+export interface BrowserProps {
   boards: string[];
   /**
    * Every note: a second kind of file, listed and foldered with the boards and opened full-window
@@ -57,7 +71,7 @@ interface Props {
   /** Each document's tags, by name — what a tag chip in the box narrows the list to (#327). */
   tags?: Readonly<Record<string, readonly string[]>>;
   /** Which notes are tasks and which are events: what a row under a tag says it is, and the number `#31` opens. */
-  tasks?: Readonly<Record<string, { number?: number }>>;
+  tasks?: Readonly<Record<string, { number?: number; state?: TaskState }>>;
   events?: Readonly<Record<string, unknown>>;
   board: string | null;
   /** The note that is open, if a note is what is open. */
@@ -76,6 +90,11 @@ interface Props {
    */
   onOpenAt?(kind: FileKind, name: string, part?: string): void;
   onClose(): void;
+  /**
+   * What is in the box when it opens: what was typed into find and run, whose last row opens this
+   * (#676). Absent is nothing.
+   */
+  initialQuery?: string;
 }
 
 /** Lucide at one size and weight, stated once — the same rule the dock follows. */
@@ -281,8 +300,9 @@ export function BoardBrowser({
   onOpen,
   onOpenAt,
   onClose,
-}: Props) {
-  const [query, setQuery] = useState("");
+  initialQuery = "",
+}: BrowserProps) {
+  const [query, setQuery] = useState(initialQuery);
   /* A tag chip in the box (#327): only the documents carrying it, names and text alike. */
   const [tag, setTag] = useState<string | null>(null);
   const known = useTagList();
@@ -313,14 +333,8 @@ export function BoardBrowser({
   useEffect(() => searchRef.current?.focus(), []);
 
   /* The whole tree, before the search narrows it — and before a tag does: an attachment carries none. */
-  const every = useMemo<Entry[]>(
-    () => [
-      ...boards.map((name) => ({ kind: "board" as const, name, title: titles[name] })),
-      ...notes.map((name) => ({ kind: "note" as const, name, title: titles[name] })),
-      ...quizzes.map((name) => ({ kind: "quiz" as const, name, title: titles[name] })),
-      ...tables.map((name) => ({ kind: "table" as const, name, title: titles[name] })),
-      ...files.map((name) => ({ kind: "file" as const, name, title: titles[name] })),
-    ],
+  const every = useMemo(
+    () => entriesOf({ boards, notes, quizzes, tables, files }, titles),
     [boards, notes, quizzes, tables, files, titles],
   );
   const entries = useMemo(

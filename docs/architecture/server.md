@@ -18,6 +18,7 @@ rather than a service on another port (`server/grammar.ts`, `server/handle.ts`).
 | `server/core.ts` | the Rust core's binding found and loaded, or not, and `ANYDAG_CORE`: the walk and the listing's stats and reads run in Rust when it is there ([`core.md`](core.md)) |
 | `server/kept.ts` | the listing kept between answers while the vault is watched, and the tree it makes, changed only where something moved |
 | `server/home.ts` | the app's home — `ANYDAG_HOME`, else the platform's data folder — and its `node:sqlite` index |
+| `server/calendars.ts` | the person's other calendars (#738): their addresses in `<home>/calendars.json`, the copy last read of each, and reading them under `server/fetch.ts`'s guard — see the gate below and *Other calendars* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | `server/grammar.ts` · `grammar-worker.ts` | the grammar as function calls, its parse caches, and the worker the whole-vault parses run on: a process, ended when idle |
 | `server/parsing.ts` · `pace.ts` | the texts of `/index` and `/corpus` read, parsed and kept where the grammar runs · a whole-vault loop in slices |
 | `server/parse-farm.ts` | a big cold read's parsing spread over helper processes the worker starts, ended when the read is done (#657) |
@@ -68,6 +69,20 @@ Nine things are load-bearing:
   A write that carries the token only as the cookie must also come from the page's own origin
   (#336). The page and its assets at `/` need no credential: they hold no data
   (`test/server/gate.test.ts`, `e2e/credential.spec.ts`).
+  **What the gate does not cover: the one request the server makes on its own** (#738). Every other
+  request this process makes leaves because the person or an agent asked for that one thing (a
+  model, a sync server, a URL `file_upload` was handed). The other calendars are read on their own,
+  when the calendar opens: `server/calendars.ts` fetches each address the person added in Settings
+  through `server/fetch.ts`'s guard — `https:` only, every resolved address public and the connection
+  pinned to it, checked again at each of at most five redirects, 5 MB and 15 s — so the server is
+  never a way to reach this machine's own services or its network, a calendar on the person's own
+  network included. **The address is a secret held like the token**: `<home>/calendars.json`, mode
+  `0600`, never in a vault (so never synced), never in `settings.json` (which is the page's), never
+  in an answer once saved — the routes and `calendar_list` know a calendar by id and name — never in
+  a log, and never in an error, whose sentence is one of `PROBLEMS` and names nothing of it. Adding,
+  reading again and removing are page-only (`docs/parity.json`), and a chat's guard refuses each
+  write, as it refuses every route outside its list. The copy last read is `<home>/calendars/<id>.ics`,
+  rebuildable; `test/server/calendars.test.ts` holds each refusal and each place the address must not be.
 - **One server, several vaults.** Each vault has its own change feed, and `/__board/transfer` moves
   a document or a folder between two open vaults with its id and created date.
 - **Nothing the store may do may block sync**: no single shared index file in
