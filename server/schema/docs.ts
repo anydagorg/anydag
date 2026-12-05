@@ -820,6 +820,21 @@ export const DOC_ROUTES = [
     },
   }),
   route({
+    method: "get",
+    path: "/__board/task/number",
+    operationId: "nextTaskNumber",
+    summary: "Read the vault's task count, and the number a new task would get",
+    description:
+      "Writes nothing and reserves nothing: another writer may take `next` first. For showing what a conversion of old task files would do (`anydag tasks convert --dry-run`).",
+    tag: TAG,
+    answers: {
+      200: json(
+        "`last` is what `.anydag/tasks.json` holds, `0` with none; `next` is above it and above every task's number.",
+        z.object({ last: z.int(), next: z.int() }),
+      ),
+    },
+  }),
+  route({
     method: "post",
     path: "/__board/task/number",
     operationId: "taskNumber",

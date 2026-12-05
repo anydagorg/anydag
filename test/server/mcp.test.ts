@@ -288,6 +288,14 @@ describe("documents", () => {
     expect((await call(c, "task_week", { week: "next" })).data.tasks.map((x: any) => x.name)).toEqual([t.name]);
     const off = (await call(c, "task_plan", { name: t.name, week: "none" })).data.task;
     expect(off.week).toBeUndefined();
+    /* A state sent with the week is the same write (#726). */
+    await call(c, "task_plan", { name: t.name, week: "this" });
+    const parked = (await call(c, "task_plan", { name: t.name, week: "none", state: "backlog" })).data.task;
+    expect(parked).toMatchObject({ state: "backlog" });
+    expect(parked.week).toBeUndefined();
+    expect((await call(c, "note_read", { name: t.name })).data.text).toMatch(
+      /Planned for the week of [^\n]+\n- [^\n]+ {2}Todo to Backlog\n$/,
+    );
     expect((await call(c, "task_plan", { name: t.name })).error).toBeDefined();
     expect((await call(c, "task_plan", { name: t.name, week: "soon" })).error).toBeDefined();
   });

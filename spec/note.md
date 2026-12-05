@@ -116,7 +116,7 @@ that no other task has it. A task with no `number:` line has none until a writer
 
 Before v0.2 (#716) a note was a task when it had a `status:` of `todo`, `in-progress` or `done`. Such
 a note is a plain note now, or an event when its `start:` is a moment. No reader or writer changes
-it on its own.
+it on its own; a person converts it (*Converting the lines written before v0.2*, below).
 
 Cases: `task`, `task-no-state`, `task-invalid-values`, `not-a-task`, `status-start-is-event`.
 
@@ -146,12 +146,15 @@ against the other.
 
 **What they say today is worked out, never written.** "Today" is a day in the vault's time zone.
 
-- A task that is not finished and planned for a week before this one is **carried over**, by the
+- A task that is not finished, not in `backlog`, and planned for a week before this one is **carried over**, by the
   number of weeks between the two. Nothing is written to its file until the person keeps it in this
   week, sends it to Backlog or cancels it.
 - A task that is not finished whose `day` is an earlier day of this week is **left this week**.
 - A task that is not finished whose `due` is before today is **overdue**, and an app says so in
   words, with the date.
+- **This week** holds the tasks planned for it, the ones carried into it, and one planned for an
+  earlier week that was finished during it. The day a task was finished is read off its log
+  (*The log*, below).
 
 Cases: `task-week-day`, `task-week-invalid`, and `weeks.json` (the labels, the days a week holds,
 and the week that holds a day, for each start).
@@ -178,8 +181,12 @@ entry, oldest first.
 - What an entry says is the writer's: the app writes `Todo to In progress` for a change of state,
   `Handed to <who>` and `Back from <who>` for a change of `who`, `Planned for the week of 7 Dec 2026`,
   `Moved to the week of 7 Dec 2026` or `Taken out of the week of 7 Dec 2026` for a change of `week`
-  (said by the ISO Monday that names it), and `Moved to <project>` or `Moved out of <project>` when
-  its `project:` line comes to name another project, or goes (#719). A reader does not interpret them.
+  (said by the ISO Monday that names it; a write that moves a task into `backlog` and takes its week off,
+  or out of `backlog` and gives it one, writes the change of state alone), and `Moved to <project>` or `Moved out of <project>` when
+  its `project:` line comes to name another project, or goes (#719). A reader does not interpret them,
+  with one exception a reader may make: the day a `done` task was **finished** is the date of the last
+  entry that is a change of state in the app's own words, when that change is to `Done`. A log that
+  has no such entry says no day.
 
 Cases: `task-log`, `task-log-not-last`, `task-log-in-fence`, `log-not-a-task`.
 
@@ -600,6 +607,47 @@ A writer writes each file under its own check that nothing changed since it was 
 Cases: `turn-task-note`, `turn-task-note-back`, `turn-note-task`, `turn-note-task-number-kept`,
 `turn-start-note`, `turn-task-event`, `turn-task-event-due`, `turn-event-task`, `turn-event-note`,
 `turn-task-project`, `turn-note-project`, `turn-same`, `turn-crlf-bom`, `adopt-subtask`.
+
+### Converting the lines written before v0.2
+
+A vault written before v0.2 marks a task by a `status:`, a project by a `project:` that is a state and
+an event by a `start:` alone. **A person converts it; nothing converts it on opening, reading or
+writing** (v0.2, #722; AnyDag's is `anydag tasks convert`). An edit of one note is `{"upgrade":
+{"number"?, "project"?, "projects"?}}`: `number` is the number an old task is given (from the vault's
+count, [`vault.md`](vault.md), *Task numbers*), `project` the name of the project it is put in, and
+`projects` the names of the projects the vault already has as `kind: project`. A writer that has
+nothing to write refuses.
+
+A note whose `kind` is one of the four is converted already. Otherwise it is read in this order, the
+words compared as the old readers compared them:
+
+| The note has | It becomes | Its lines |
+|---|---|---|
+| a `project:` of `active`, `paused` or `done` (trimmed, any case) that names none of `projects` (as *In a project* compares names) | a **project** | the `project:` line is replaced by `kind: project` and `state:` of the same word, and `hue:` is taken out; a `status:` or `start:` stays, unread |
+| a `status:` of `todo`, `in-progress` or `done` (spelled as a `state` is) | a **task** | the `status:` line is replaced by `kind: task`, `number:` and `state:` of the same word |
+| a `start:` that is a moment | an **event** | `kind: event` is written right above `start:` |
+
+- **No line of the author's is overwritten.** A note whose `kind:` says anything else, a project or a
+  task with a `state:` that says another word, and a task with a `number:` of its own are left as they
+  are. A `kind:`, `state:` or `number:` line with no value counts as none, and goes.
+- A `state:` line that already says the same word stays where it is, and no other is written.
+- A frontmatter a line writer cannot change without changing another key (a flow mapping, a quoted
+  key, YAML that cannot be read) is left.
+- A task, converted by this edit or already `kind: task`, that is given a `project` and has no
+  `project:` line gains one by *A note's project*; one that has a line keeps it.
+- A `due:`, `start:`, `priority:` and every other line stay as they are, and the file is written in the
+  canonical form.
+
+Over a whole vault, **a project was a folder**: of the project notes directly in a folder, the first by
+file name named it, and every document under it, the innermost such folder winning, was in it. The
+conversion gives that project's name to the **tasks** in the folder, old and new, and to nothing else;
+a second project of a name another has (*Project*) is left, and its tasks gain no line. Numbers are
+given to the oldest task first. No file is moved or renamed. A note in the templates folder is
+converted with no `number` and no `project`.
+
+Cases: `upgrade-task`, `upgrade-task-in-project`, `upgrade-member`, `upgrade-project`,
+`upgrade-project-word-taken`, `upgrade-event`, `upgrade-crlf-bom`, `upgrade-twice`,
+`upgrade-not-a-status`, `upgrade-state-in-the-way`.
 
 ### A reminder
 

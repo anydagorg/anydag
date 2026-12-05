@@ -91,6 +91,24 @@ export function addressOf(place: string, address: URLSearchParams | string): URL
   return next;
 }
 
+/**
+ * The places of the Tasks module an address names: `tasks=week` is **This week** (#726), where the
+ * module opens, and `tasks=1` is All tasks, which a link to one project's or one tag's tasks lands
+ * on. Anything else is no place of it. Each place is a page of its own, so each has its own tab
+ * ({@link identity}).
+ */
+export type TasksPlace = "week" | "all";
+
+/** The value of `tasks=` that names each place. */
+export const TASKS_QUERY: Readonly<Record<TasksPlace, string>> = { week: "week", all: "1" };
+
+/** The place of the Tasks module `query` names, or `null` when it names none. */
+export function tasksPlaceOf(query: URLSearchParams | string): TasksPlace | null {
+  const q = typeof query === "string" ? new URLSearchParams(query) : query;
+  const asked = q.get("tasks");
+  return asked === TASKS_QUERY.week ? "week" : asked === TASKS_QUERY.all ? "all" : null;
+}
+
 /** What a tab shows: a file of one of the five kinds, one of the listing pages, or Home. */
 export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "search" | "home";
 
@@ -101,7 +119,7 @@ export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "t
  */
 export function kindOf(place: string): TabKind {
   const q = new URLSearchParams(place);
-  if (q.get("tasks") === "1") return "tasks";
+  if (tasksPlaceOf(q)) return "tasks";
   if (q.get("calendar")) return "calendar";
   if (q.get("graph") === "1") return "graph";
   if (q.get("quizzes") === "1") return "quizzes";
@@ -125,7 +143,7 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
       return titles[name] ?? leaf(name);
     }
     case "tasks":
-      return "Tasks";
+      return tasksPlaceOf(place) === "week" ? "This week" : "Tasks";
     case "calendar":
       return "Calendar";
     case "graph":
@@ -158,7 +176,8 @@ export function fileOf(place: string): { kind: FileKind; name: string } | null {
 const isFileKind = (kind: TabKind): kind is FileKind => (FILE_KINDS as readonly string[]).includes(kind);
 
 /**
- * What makes two places one tab: the same file, or the same listing page. Home is never shared — a
+ * What makes two places one tab: the same file, or the same listing page — the Tasks module's places
+ * are each a page. Home is never shared — a
  * new tab is a Home of its own, which is what Ctrl/Cmd+T is for.
  */
 export function identity(place: string): string | null {
@@ -171,6 +190,7 @@ export function identity(place: string): string | null {
     case "file":
       return `${kind}:${new URLSearchParams(place).get(kind)}`;
     case "tasks":
+      return tasksPlaceOf(place) === "week" ? "tasks:week" : kind;
     case "calendar":
     case "graph":
     case "quizzes":

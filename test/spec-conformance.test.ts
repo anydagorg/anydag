@@ -31,7 +31,8 @@ import { splitNote } from "../src/note/format";
 import { frontBlock, readFront } from "../src/note/front";
 import { isDisplay, remarkMath } from "../src/note/math";
 import { type EventChange, eventOf, type NoteEvent, withEvent } from "../src/note/event";
-import { type JoinChange, joinOf, type ProjectChange, projectOf, withJoin, withProject } from "../src/note/project";
+import { convertNote } from "../src/note/convert";
+import { type JoinChange, joinOf, nameKey, type ProjectChange, projectOf, withJoin, withProject } from "../src/note/project";
 import { type SeriesChange, withSeries } from "../src/note/repeat";
 import { occurrences } from "../src/note/series";
 import { withRemind } from "../src/note/remind";
@@ -241,6 +242,7 @@ interface NoteEdit {
   log?: { at: string; text: string };
   turn?: TurnEdit | TurnEdit[];
   adopt?: { project: string };
+  upgrade?: { number?: number; project?: string; projects?: string[] };
 }
 
 /** *Turning into another kind* (#721): the kind, and what the writer reads beside the text. */
@@ -281,6 +283,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.log) return taskOf(text) ? (withLogEntry(text, edit.log) ?? null) : null;
   if (edit.turn) return turned(text, edit.turn);
   if (edit.adopt) return adoptedBy(text, edit.adopt.project);
+  /* The lines written before v0.2, made the new ones (#722): refused when there is nothing to write. */
+  if (edit.upgrade) return convertNote(text, { ...edit.upgrade, projects: new Set((edit.upgrade.projects ?? []).map(nameKey)) });
   return null;
 }
 

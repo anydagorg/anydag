@@ -14,7 +14,7 @@ task's status, search, the library, the Assistant — is the page's and MCP's, a
 `vault ls|open|create|close|transfer`; `ls`; for `board`, `note`, `quiz` and `table` `new|cat|write|mv|rm`;
 `board diagnose`, `quiz check`, `table check`; `folder new|mv|rm`; `file upload|ls|get|mv|rm`; `trash`;
 `sync`; `snapshot`, `tidy`, `board export`, `note export` (the things only a laid-out page can answer,
-which MCP cannot); `telemetry`; `settings`. The `sync` group and `telemetry` are behind the build's
+which MCP cannot); `tasks convert` (#722, below); `telemetry`; `settings`. The `sync` group and `telemetry` are behind the build's
 `cloud` switch (`server/features.ts` — see *Feature switches* in [`server.md`](server.md)): a build
 without them leaves them out of every help table and answers both with one line, because the server
 they reach says the switch is off.
@@ -25,7 +25,8 @@ they reach says the switch is off.
 | `cli/main.ts` · `cli/args.ts` | which command the words name, and a parser that reads `-40` as a number |
 | `cli/api.ts` · `server/connect.ts` | the one door to the server — a failure becomes an exit code — and finding it: the running app's `server.json`, or the server in-process on `--vault` |
 | `cli/board.ts` | the four kinds, how a kind goes on the wire, and a board's diagnostics printed one per line |
-| `cli/commands/` | one file per group (`docs`, `files`, `trash`, `sync`, `vault`, `picture`, `app`), each command declaring the routes it reaches |
+| `cli/commands/` | one file per group (`docs`, `files`, `trash`, `tasks`, `sync`, `vault`, `picture`, `app`), each command declaring the routes it reaches |
+| `cli/convert.ts` | what `tasks convert` does to a vault, decided from the routes' answers with nothing sent; a note's own lines are `src/note/convert.ts` |
 
 Six things are load-bearing:
 
@@ -66,6 +67,16 @@ no server · `7` no vault. Names claimed, grepped first: the `dag:export` event,
 after the CLI was written: the route was already reached, so the closed set was satisfied while `folder
 rm` went on saying *never recursive* about a thing the app did. It is `folder rm -r`. Read the diff of
 `server/routes/` when rebasing over a change to it.
+
+**`anydag tasks convert [--dry-run]` is the one command that rewrites many documents** (#722): a
+person's one-off upgrade of a vault written before `kind:` lines, the rules in *Converting the old
+lines* ([`tasks-projects-calendar.md`](tasks-projects-calendar.md)). It is an op list over routes like
+any other: `/__board/list`, a `/__board/get` for each note, `/__board/task/number` (read for the dry
+run, which sends nothing else; minted for each task), and one `/__board/put` for each file under the
+`base` it read. A 409 is a file skipped and named, exit 3, never a retry; any other failure stops the
+run after printing how far it got. `--json` is the command's own report (`files` with the lines before
+and after, `count`, `leftAlone`, `skipped`), since no one route answers it. It has no MCP tool
+(refused in `docs/parity.json`) and no confirmation: `--dry-run` is the check.
 
 **`anydag mcp --vault <folder>`** is the MCP server (`server/mcp/`) over stdio, on the same door: the
 running app's server through `server.json`, or one in this process. It speaks on stdout, so it takes no
