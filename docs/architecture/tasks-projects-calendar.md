@@ -645,7 +645,7 @@ and Today take a line of their own under the views. #741 replaces *Rows* and *Da
 | a board | a placed event's card says *Event* and when |
 | a project's bar | *Open calendar*, filtered to it |
 | `?view=1`, a snapshot, the PDF | the event's time on a line above the text, in the reader's zone, and its place — a link that opens, or an address as written |
-| Settings | *Weeks start on*, the person's |
+| Settings | *Weeks start on*, the person's; *This computer → Other calendars*, the calendars read by address |
 
 Sixteen things are load-bearing:
 
@@ -832,6 +832,86 @@ menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-mo
 `data-dag-setting-week-start`, the storage keys `dag:calendar-hide`, `dag:week-start` and
 `dag:calendar-view`, and the query keys `calendar`, `date` and `days`.
 
+### Other calendars
+
+A calendar the person already has is added by the address it publishes, or from a file, and its
+events are drawn among the vault's (#738, decisions C1.2, C2.0 and C5.0). Settings → This computer →
+Other calendars lists them, reads one again and removes one; the calendar reads them when it opens.
+
+| Where | What it does |
+|---|---|
+| `server/calendars.ts` | the list and the addresses in `<home>/calendars.json` (mode `0600`), the copy last read of each in `<home>/calendars/<id>.ics`, reading them, and their occurrences over a range |
+| `server/routes/calendars.ts` | `GET /api/calendars`, `POST /api/calendars/add` · `/read` · `/remove`, `GET /api/calendars/events?from&to`: about no vault, so answered with none open |
+| `src/calendar/ics.ts` · `repeat.ts` | the calendar file read defensively into events · a series' days over a range, its repeats worked out (bundled into the server, so no browser API and no `@/`) |
+| `src/calendar/outside.ts` · `useOutside.ts` | the page's half: the routes, and the events over the days a calendar shows |
+| `src/ui/Calendar.tsx` | `OutsideLink`: an outside event drawn where a vault event is, and `Stale`, the line that says a calendar could not be read |
+| `src/settings/panes/Calendars.tsx` | the Settings tab |
+| MCP | `calendar_list` names them; `event_list` with `since` and `until` adds their events as `outside` |
+
+Nine things are load-bearing:
+
+- **The address is a secret** — it usually carries a token that reads the whole calendar — **and it is
+  kept like the launch's token**: in the app's home on this machine, never in a vault (so no sync tool
+  and no `server/sync/` link carries it), never in `<home>/settings.json` (the page's bundle), never in
+  a route's or a tool's answer once saved, never in a log or the anonymous logs, never in an error.
+  The page sends it once in the body of `add` and from then on knows a calendar by its id and name.
+  `test/server/calendars.test.ts` holds each of those places.
+- **The app asks another host for something only here, and only at addresses the person added.** The
+  fetch is `server/fetch.ts`'s guard with the limits in `server/calendars.ts`, each a named constant:
+  `https:` only (`webcal:` read as `https:`), no name or password in the address, every address the
+  host resolves to public and the connection made to the one checked, every redirect checked the same
+  way and five at most, 5 MB (`MAX_BYTES`), 15 s (`READ_TIMEOUT_MS`), and an answer that is a calendar.
+  **A calendar on this machine or the person's own network is refused**: those are the addresses a
+  forged request would aim at. `SECURITY.md` says what is refused; the maintainer has not settled the
+  limits, so each is one line to change.
+- **Adding reads at once, and what cannot be read is not kept**: a secret nobody can use is not one to
+  hold. A refusal is one of `PROBLEMS`, a code and a sentence written in `server/calendars.ts` that
+  names nothing of the address: what `server/fetch.ts` would say names the URL, so it is dropped.
+- **It is read when the calendar opens and on asking, never on a timer.** Opening the calendar asks
+  `POST /api/calendars/read` with no id, which reads every calendar not tried in the last five
+  minutes (`FRESH_MS`); Settings' *Read again* reads one now. One read per calendar at a time.
+- **Offline, the last copy is drawn and says when it was read.** A read that fails keeps the copy and
+  records its `problem`; the calendar draws a line under its header for each such calendar
+  (`data-dag-cal-stale`), and every outside event's words end with its calendar and when it was read.
+  Removing a calendar removes its copy. A calendar from a file has no address and is read once.
+- **An outside event is not a file.** It is a `CalItem` of kind `event` with `outside` set, keyed by
+  its calendar, its `UID` and its start, so no file's name can be it. It is not a link, is never picked
+  up or pulled (`movable`), has no menu (*Keep in the vault* is #739), and is in no project and carries
+  no tag, so either filter leaves it out. **It is told apart by its shape, not a hue**: `paper`, a
+  dashed `outline`, `slate` words (C6.0, C6.1, `DESIGN.md`).
+- **What a calendar file says is untrusted.** `ics.ts` keeps only the id, the title, the place, the
+  times, the repeats and the cancellations; every value is unescaped, its control and direction
+  characters taken out, and cut to 500 characters; a line that does not parse is skipped, never
+  thrown; at most 20,000 events are read. The page draws the words as React text, so nothing in them is
+  run or loaded.
+- **Repeats are read whatever their rule**, at least the rules the common calendars publish: daily,
+  weekly, monthly and yearly, every so many, a count or an end, named weekdays, the nth weekday
+  (`3TH`, `-1FR`), named days and months, `BYSETPOS`, `EXDATE`, `RDATE` and an occurrence moved or
+  cancelled on its own (`RECURRENCE-ID`). A repeat keeps its wall clock in its own zone across a clock
+  change. A rule with a part not read (`BYWEEKNO`, `BYHOUR`, hourly) is drawn on its first day. It is
+  bounded: 50,000 periods stepped for one event, 5,000 occurrences for one range, 400 days a question.
+- **An outside repeat is not a series** (#736): its calendar's `RRULE` is worked out in the server by
+  `src/calendar/repeat.ts`, and the page gets each occurrence as an event of its own, with no
+  `repeat:`. A vault's series (`repeat:`, `until:`, `skip:`) is worked out by `src/note/series.ts` in
+  `eventPlaces`. Neither reads the other's rule, and an outside occurrence is never asked *this one or
+  all*: it does not move.
+- **A time is read in its `TZID`**: an IANA name, a Windows name Outlook publishes (`WINDOWS` in
+  `ics.ts`), else the file's own `VTIMEZONE` standard offset; a floating time is read in the calendar's
+  `X-WR-TIMEZONE`, else in the viewer's zone. The server answers each occurrence in the vault's own
+  spelling — a date, or a time ending in `Z` — so `placeEvent` places it like any event, and the range
+  it answers is a day wider on each side for the viewer's zone to cut.
+
+**Out, and why:** an agent adding, reading again or removing a calendar (page-only in
+`docs/parity.json`: the address is the person's to type, and each read is a request to another host);
+writing to another calendar, and signing in to Google or Microsoft (rejected at C1.2); reading on a
+timer; a colour per calendar (C6.1); and *Keep in the vault* (#739). **A calendar file dropped on the
+calendar page** is added as one read from a file (`useCalendarDrop`), named what it calls itself or
+after the file; any other drop there is left alone.
+
+Names claimed, grepped first: `data-dag-cal-stale`, `data-dag-cal-stale-calendar`, `data-dag-cal-dropped`, `data-outside` on a
+calendar item, `dag-calendar__stale`, `data-dag-setting-calendars`, `data-dag-calendars-*`, the
+Settings tab id `calendars`, the event `dag:calendars`, and the routes under `/api/calendars`.
+
 ### The time zone
 
 A time carries its offset, and **an offset is a fact about the day, not a constant**: Casablanca's
@@ -863,8 +943,10 @@ gets that date's offset.
 Names claimed, grepped first: `data-dag-setting-time-zone` and the storage keys `dag:time-zone` and
 `dag:time-zone-seen`.
 
-**Out, and why:** Google Calendar sync, reminders and notifications; the calendar standard's
-repeat rules (`rrule:`, rejected at C2.1 — they say *the third Thursday* and nobody writes them by
-hand), and repeating tasks (T2.0); attendees (the description holds them; C2.0 left guests out);
+**Out, and why:** writing to Google Calendar or any other (other calendars are read, above), reminders
+and notifications; the calendar standard's repeat rules in a vault's file (`rrule:`, rejected at C2.1 —
+they say *the third Thursday* and nobody writes them by hand; an outside calendar's own rules are read,
+above, and drawn as its occurrences, never written or turned into a `repeat:`), and repeating tasks
+(T2.0); attendees (the description holds them; C2.0 left guests out);
 a colour per event (a project's is the colour); and quizzes and boards on the calendar
 (a board's created date is already in the listing).

@@ -96,6 +96,21 @@ something they should not:
   the vault.
 - **Logs.** Anything that makes the opt-in logs carry more than their documented vocabulary, or send
   without a yes.
+- **Other calendars** (#738). The one place the local server asks a host somebody else runs for
+  something on its own: it reads the calendar addresses a person adds in Settings → This computer →
+  Other calendars, when the calendar opens and when they ask, never on a timer. In scope: an address
+  that leaks (into a vault, what sync sends, a log or the anonymous logs, an error, any answer of a
+  route or an MCP tool after it is saved, or a file in the app's home readable by another user — it
+  is kept in `<home>/calendars.json`, mode `0600`); an agent or a page other than Settings adding,
+  reading or removing one; a fetch that gets past what it refuses; and a calendar file whose content
+  runs or loads anything on the page. **What the fetch refuses** (`server/calendars.ts`,
+  `server/fetch.ts`, each limit a named constant): any scheme but `https:` (`webcal:` is read as
+  `https:`); a name or a password in the address; an address whose host resolves to anything but a
+  public address — this machine, its own network, link-local, and every other reserved range — checked
+  again at every redirect (five at most), with the connection made to the address that was checked;
+  more than 5 MB; more than 15 seconds for all of it; and an answer that is not a calendar. **So a
+  calendar served on the person's own network is not read**, by design for now. What comes back is
+  read as untrusted text: every value is cut to a length, kept as text and drawn as text.
 
 Out of scope:
 

@@ -1,6 +1,6 @@
 # The sidebar and choosing a board
 
-> The shell, the file tree and its operations, selection, the search dialog, folders and the page tabs.
+> The shell, the file tree and its operations, selection, the search dialog, folders and the page foot.
 
 ## The sidebar
 
@@ -270,10 +270,10 @@ default.
 
 **A phone's shell is finger-sized.** Under 720px the sheet's acts, its rows, the Settings row and each
 row's `⋯` are 44×44; the `⋯` keeps its 14px glyph inside a 44px box, because a phone has no
-right-click and that button is the only way to rename, move or delete. The page tabs' close and the
-search card's field and rows follow the same floor. At every width nothing in the shell, the search,
-a quiz's answer ticks or a table's strip is under 24×24 — `e2e/touch-targets.spec.ts` holds both
-floors, at 390×844 and 1440×900.
+right-click and that button is the only way to rename, move or delete. The page foot's words and
+*Add page* follow the same floor. At every width nothing in the shell, the search, a quiz's answer
+ticks or a table's strip is under 24×24 — `e2e/touch-targets.spec.ts` holds both floors, at
+390×844 and 1440×900.
 
 Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, `data-dag-crumb`,
 `dag-toolbar__crumb*`, `data-dag-sidebar-sheet-home`, the storage keys
@@ -588,29 +588,44 @@ as it follows a rename. The gesture is a drag, and the keyboard's way in — and
 like every other question. Both live in the sidebar, where a drop target is a row's
 `data-dag-sidebar-drop` rather than a section, and a folder moves too — see *The sidebar*.
 
-## The page tabs
+## The page foot
 
-`src/ui/PageBar.tsx`, along the bottom of the page, rendered by `App` as the **last child of
-`.dag-app`** — a sibling of `.dag-body`, so the strip spans the page under the inspector. It
-stops at the sidebar, which runs the full height of the window beside `.dag-app`: the
-tabs are the board's, and the column is the app's. That is where a spreadsheet puts its sheets and where Excalidraw puts its scenes,
-and it is not only convention: in the toolbar the tabs shared a row with the tools, so a page called
-"What the office actually produces" came out **wrapped onto three lines inside a box with no
-border**, and a reader could not tell one tab from the next. Wrapping the viewport instead was
-rejected — that puts an element between `.dag-body` and `.dag-viewport`, whose `flex: 1; min-width: 0`
-contract every selector in `canvas.css` is written against, for a cosmetic gain.
+`src/ui/PageFoot.tsx`, along the bottom of the page, rendered by `App` as the **last child of
+`.dag-app`** — a sibling of `.dag-body`, so the foot spans the page under the inspector. It stops
+at the sidebar, which runs the full height of the window beside `.dag-app`: the pages are the
+document's, and the column is the app's. That is where a spreadsheet puts its sheets and where
+Excalidraw puts its scenes, and it is not only convention: in the toolbar the pages shared a row
+with the tools, so a page called "What the office actually produces" came out **wrapped onto three
+lines inside a box no one could read**. Wrapping the viewport instead was rejected — that puts an
+element between `.dag-body` and `.dag-viewport`, whose `flex: 1; min-width: 0` contract every
+selector in `canvas.css` is written against, for a cosmetic gain.
 
-**It is drawn only once a board has two pages**: a strip of one tab says
-nothing and costs a row of canvas on every board, so a one-page board makes its second page from the
-top bar's `⋯` — *Add a page*, wearing the strip's own `data-dag-page-add` — and the strip's `+` does
-it after that. Removing the second page takes the strip away again.
+**It is a 32px foot of plain words** (#672, decision 3.3 of the design refresh). The current page
+is the heavy one with a 2px rule under it, the others are regular and quiet, and *Add page* is a
+word at the end. Nothing around a word — no box, border or fill — because the window row's tabs are
+boxes and a second strip of boxes read as the same thing (the audit's F4). Weight and the rule
+carry the mark in greyscale. `DESIGN.md`, *A document's pages, at the foot*, is the rule; the
+classes are `dag-pagefoot`, `dag-pagefoot__word`, `--on` for the current one, `__flag` for a page's
+problem count and `__add` for *Add page*.
 
-Four things about it:
+**It is drawn only once a document has two pages**: one word says nothing and costs 32px of canvas
+or grid on every document, so a one-page board makes its second page from the page header's `⋯` —
+*Add a page*, wearing the foot's own `data-dag-page-add` — a one-tab table makes its second tab
+from *Add a tab* there, and once there are two the foot's own *Add page* does it. Removing the
+second takes the foot away and the canvas or grid gains the height.
 
-- **A tab has a minimum width, a maximum, and one line.** Truncated with an ellipsis, the whole
-  name in the `title`; the strip scrolls sideways rather than letting the tabs shrink, because a
-  squeezed tab is what the complaint was. The active one is lifted onto the surface the board is
-  drawn on and capped with the accent — a background change alone did not read as *the* page.
+**A page is renamed and removed from its own menu** — `data-dag-page-menu`, opened by a
+right-click, Shift+F10 or the context-menu key on its word — so no `×` sits in the foot. The menu's
+rows are `data-dag-page-menu-item="rename"` (F2 also starts it in place, and a double-click) and
+`data-dag-page-remove`; a table's menu says its rows go with the tab. A document's pages are its
+parts; ways of looking at it are the header's switch, never the foot.
+
+Four things about the gestures:
+
+- **A word has a minimum width, a maximum, and one line.** Truncated with an ellipsis, the whole
+  name in the `title`; the foot scrolls sideways rather than letting the words shrink, because a
+  squeezed page is what the complaint was. The current one is heavy with the rule under it — never
+  a fill, which is what made the old strip read as the window's tabs.
 - **A reorder is one `MetaOp` and one undo entry.** `reorderPages` in `src/board/pages.ts` is the
   meaning with no pointer in it, and it returns **the same array** when the drop asks for the
   order the board already has, so `pages.reorder` skips the write rather than landing an undo
@@ -621,7 +636,8 @@ Four things about it:
   mark the document, listen on the window, tear down however it ended. Pointer events, never HTML
   drag-and-drop, for the reason the library's drag already gives.
 - **Shift and an arrow reorder from the keyboard**, and a plain arrow roves the tablist. That is
-  the WAI pattern, and the only way this is reachable without a pointer.
+  the WAI pattern, and the only way this is reachable without a pointer. F2 renames;
+  Shift+F10 opens the menu. Under 720px each word and *Add page* is 44px.
 
 ## The window row and the page header
 
@@ -682,7 +698,7 @@ not a tab**: it stays the dialog it was, over whichever tab is in front. Which p
 label and its mark are each a `switch` ending in `assertNever` (`kindOf`, `tabLabel`, `identity` in
 `model.ts`).
 
-**Not the page tabs.** A board's pages are `PageBar` along the bottom and own `dag-tab*` and
+**Not the page foot.** A board's pages are `PageFoot` along the bottom and own `dag-pagefoot*` and
 `data-dag-page*`. These are `dag-doctabs*`, `data-dag-doctab*` and `dag-docs` (the column the strip
 and the page share), grepped first; the diagram owns none of them.
 

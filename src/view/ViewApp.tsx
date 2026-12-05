@@ -19,7 +19,7 @@ import { TaskLine } from "@/ui/TaskGlyph";
 import { TagLine } from "@/ui/tags/TagChip";
 import { useTheme } from "@/theme/useTheme";
 import { Lockup } from "@/ui/Logo";
-import { PageBar } from "@/ui/PageBar";
+import { PageFoot } from "@/ui/PageFoot";
 import { ZoomBar } from "@/ui/ZoomBar";
 
 import { Backlinks } from "@/refs/Backlinks";
@@ -182,7 +182,7 @@ function BoardFrame({ board, bar }: { board: Board | null; bar: ReactNode }) {
           onActual={() => viewport.current?.actual()}
         />
       </div>
-      {board && board.pages.length > 1 ? <PageBar pages={board.pages} page={shown} onPage={setPage} /> : null}
+      {board && board.pages.length > 1 ? <PageFoot pages={board.pages} page={shown} onPage={setPage} /> : null}
     </div>
   );
 }

@@ -78,6 +78,10 @@ Rules that follow from these roles:
   placeholders are `slate`; Settings paints its placeholders and units in `slate` too (`[data-dag-settings] .dag-textfield`), and
   `e2e/settings-contrast.spec.ts` measures every text node in every Settings tab in every theme
   against 4.5:1.
+- **Where a thing comes from is a shape, not a hue** (#738, decision C6.1). An event from another
+  calendar is `paper` with a dashed `outline` border and `slate` words, in every layout of the
+  calendar (`.dag-calendar__item[data-outside]`): it is told from the vault's own events by its edge,
+  and no calendar is given a colour of its own.
 - **A fill in the accent or danger colour carries `card` text.** `dag-button--primary` moved from
   `paper` to `card` with #204, like `dag-purge__go` and the other filled controls.
 - **In the two Neutrals the accent is ink, the ten hues are greys, and status is the only hue**
@@ -424,6 +428,27 @@ keep living in its own state and are still drawn in the one row.
 `npm run check:design` holds the names: no control in `src/` is worded *Show*, *Colour by* or
 *Colour and filter*, and every page above passes its header a `PageHeader`.
 
+## A document's pages, at the foot
+
+A document's own pages — a board's pages, a table's tabs — are a **32px foot** at the bottom of the
+page (#672, decision 3.3 of the design refresh): `dag-pagefoot`, `src/ui/PageFoot.tsx`. They are
+**plain words, never tabs**: the current page is the heavy one with a 2px rule under it, the others
+are regular and quiet (`slate`), and *Add page* is a word at the end. Nothing around a word — no
+box, no border, no fill — because the window row's tabs are boxes, and a second strip of boxes read
+as the same thing (F4). Weight and the rule carry the mark with the colour taken out; that is the
+test, not the hue.
+
+**A document with one page draws no foot**, and its canvas or grid gains the 32px. Its second page
+is made from the page header's More — *Add a page*, or a table's *Add a tab* — and once there are
+two the foot's own *Add page* does it. **Parts of a document are at the foot; ways of looking at
+one are a switch in the header** (Open, Done, All; Month, Week), never the foot.
+
+**A page is renamed and removed from its own menu** — a right-click, Shift+F10 or the context-menu
+key on its word — so no `×` sits in the foot. Double-click or F2 starts its name in place, and a
+drag or Shift and an arrow reorders the pages, one write and one undo entry. Under 720px the foot is
+45px: 44 for a finger's target plus its rule. The page's problem count stays a badge beside its
+name, the one filled mark in the foot.
+
 ## States
 
 **One form says every state** (#665, decisions 5.0 and 5.4): a heading that says the state, one
@@ -568,7 +593,7 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
 - **A field's border also turns `accent`** under the ring (`dag-select`, `dag-textfield`,
   `dag-button`), so the box and the ring say the same thing.
 - **A control added to the shell gets the ring without asking**: one `:where()` rule at no
-  specificity gives every button, link and field in the toolbar, sidebar, page bar, dock, zoom bar
+  specificity gives every button, link and field in the toolbar, sidebar, page foot, dock, zoom bar
   and the dock's tray the ring, so none arrives wearing the browser's own outline. `e2e/focus-ring.spec.ts` tabs
   through the shell and fails on a stop with no ring.
 - **Shell toggles do not take the focus on a press** (`onMouseDown` is `preventDefault`), so the

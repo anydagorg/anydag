@@ -22,14 +22,39 @@
  * is (`uploads.ts`): this only fetches.
  */
 import dns from "node:dns";
+import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 
 const TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 5;
 
+/**
+ * Why a fetch was refused or failed, as a word a caller can say again in its own sentence: the
+ * message names the URL, and a caller whose URL is a secret (another calendar's address, #738)
+ * says the code's sentence instead.
+ */
+export type FetchCode =
+  | "url"
+  | "scheme"
+  | "credentials"
+  | "resolve"
+  | "private"
+  | "redirects"
+  | "status"
+  | "too-large"
+  | "timeout"
+  | "network";
+
 /** A URL the server will not fetch, or a fetch that failed — said in words for whoever asked. */
-export class FetchRefused extends Error {}
+export class FetchRefused extends Error {
+  constructor(
+    message: string,
+    readonly code: FetchCode,
+  ) {
+    super(message);
+  }
+}
 
 export interface Fetched {
   data: Buffer;
@@ -112,58 +137,93 @@ function filenameOf(pathname: string): string {
   }
 }
 
+export interface FetchOptions {
+  maxBytes: number;
+  resolver?: Resolver;
+  /** How long all of it may take, redirects included; ten seconds unless said. */
+  timeoutMs?: number;
+  /** What the request says it takes. */
+  accept?: string;
+  /**
+   * **For the tests alone**, which serve from this machine without a certificate: which addresses
+   * may be reached (the public ones unless said), and whether an `https:` URL is asked over plain
+   * HTTP. Every rule about the URL itself still holds.
+   */
+  testing?: { allow: (address: string) => boolean; plain: true };
+}
+
+/** A URL the fetch may ask, and its host: `https:`, with no name or password in it. */
+function checkedUrl(current: string): { parts: URL; host: string } {
+  let parts: URL;
+  try {
+    parts = new URL(current);
+  } catch {
+    throw new FetchRefused(`\`${current}\` is not a URL`, "url");
+  }
+  if (parts.protocol !== "https:") throw new FetchRefused("only an https:// URL is fetched", "scheme");
+  if (parts.username || parts.password)
+    throw new FetchRefused("a URL with a name or a password in it is not fetched", "credentials");
+  const host = parts.hostname.replace(/^\[|\]$/g, "");
+  if (!host) throw new FetchRefused(`\`${current}\` names no host`, "url");
+  return { parts, host };
+}
+
+/** The one address to connect to for `host`, every address it resolves to having passed `allowed`. */
+async function pinnedOf(host: string, resolver: Resolver, allowed: (address: string) => boolean) {
+  let addresses: { address: string; family: number }[];
+  if (net.isIP(host)) addresses = [{ address: host, family: net.isIP(host) }];
+  else {
+    try {
+      addresses = await resolver(host);
+    } catch {
+      throw new FetchRefused(`\`${host}\` does not resolve`, "resolve");
+    }
+  }
+  if (addresses.length === 0) throw new FetchRefused(`\`${host}\` does not resolve`, "resolve");
+  if (!addresses.every((a) => allowed(a.address))) {
+    throw new FetchRefused(`\`${host}\` is not an address on the public internet, so it is not fetched from here`, "private");
+  }
+  // IPv4 first where there is one: a machine may have no route out over IPv6.
+  return addresses.find((a) => a.family === 4) ?? addresses[0]!;
+}
+
+/** The options with their defaults. */
+const settled = (opts: FetchOptions) => ({
+  resolver: opts.resolver ?? defaultResolver,
+  timeout: opts.timeoutMs ?? TIMEOUT_MS,
+  allowed: opts.testing?.allow ?? isPublic,
+  accept: opts.accept ?? "*/*",
+  plain: !!opts.testing?.plain,
+});
+
 /** The file at `url`, at most `maxBytes` of it. Throws `FetchRefused` with why. */
-export async function fetchFile(url: string, opts: { maxBytes: number; resolver?: Resolver }): Promise<Fetched> {
-  const resolver = opts.resolver ?? defaultResolver;
-  const signal = AbortSignal.timeout(TIMEOUT_MS);
+export async function fetchFile(url: string, opts: FetchOptions): Promise<Fetched> {
+  const { resolver, timeout, allowed, accept, plain } = settled(opts);
+  const signal = AbortSignal.timeout(timeout);
   let current = url;
   let first: string | null = null;
   try {
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      let parts: URL;
-      try {
-        parts = new URL(current);
-      } catch {
-        throw new FetchRefused(`\`${current}\` is not a URL`);
-      }
-      if (parts.protocol !== "https:") throw new FetchRefused("only an https:// URL is fetched");
-      if (parts.username || parts.password) throw new FetchRefused("a URL with a name or a password in it is not fetched");
-      const host = parts.hostname.replace(/^\[|\]$/g, "");
-      if (!host) throw new FetchRefused(`\`${current}\` names no host`);
+      const { parts, host } = checkedUrl(current);
       first ??= filenameOf(parts.pathname);
+      const pinned = await pinnedOf(host, resolver, allowed);
 
-      let addresses: { address: string; family: number }[];
-      if (net.isIP(host)) addresses = [{ address: host, family: net.isIP(host) }];
-      else {
-        try {
-          addresses = await resolver(host);
-        } catch {
-          throw new FetchRefused(`\`${host}\` does not resolve`);
-        }
-      }
-      if (addresses.length === 0) throw new FetchRefused(`\`${host}\` does not resolve`);
-      if (!addresses.every((a) => isPublic(a.address))) {
-        throw new FetchRefused(`\`${host}\` is not an address on the public internet, so it is not fetched from here`);
-      }
-      // IPv4 first where there is one: a machine may have no route out over IPv6.
-      const pinned = addresses.find((a) => a.family === 4) ?? addresses[0]!;
-
-      const answer = await get(parts, host, pinned, signal);
+      const answer = await get(parts, host, pinned, signal, accept, plain);
       if (answer.status >= 300 && answer.status < 400) {
         answer.res.resume();
         const location = answer.res.headers.location;
-        if (!location) throw new FetchRefused(`\`${current}\` redirects nowhere`);
+        if (!location) throw new FetchRefused(`\`${current}\` redirects nowhere`, "redirects");
         current = new URL(location, current).href;
         continue;
       }
       if (answer.status >= 400) {
         answer.res.resume();
-        throw new FetchRefused(`\`${current}\` answered ${answer.status}`);
+        throw new FetchRefused(`\`${current}\` answered ${answer.status}`, "status");
       }
       const length = Number(answer.res.headers["content-length"]);
       if (Number.isFinite(length) && length > opts.maxBytes) {
         answer.res.destroy();
-        throw new FetchRefused(`the file is ${length} bytes, over the limit of ${opts.maxBytes}`);
+        throw new FetchRefused(`the file is ${length} bytes, over the limit of ${opts.maxBytes}`, "too-large");
       }
       const chunks: Buffer[] = [];
       let total = 0;
@@ -171,7 +231,7 @@ export async function fetchFile(url: string, opts: { maxBytes: number; resolver?
         total += chunk.length;
         if (total > opts.maxBytes) {
           answer.res.destroy();
-          throw new FetchRefused(`the file is over the limit of ${opts.maxBytes} bytes`);
+          throw new FetchRefused(`the file is over the limit of ${opts.maxBytes} bytes`, "too-large");
         }
         chunks.push(chunk);
       }
@@ -181,26 +241,33 @@ export async function fetchFile(url: string, opts: { maxBytes: number; resolver?
         .toLowerCase();
       return { data: Buffer.concat(chunks), filename: first ?? "", contentType: type };
     }
-    throw new FetchRefused(`\`${url}\` redirects more than ${MAX_REDIRECTS} times`);
+    throw new FetchRefused(`\`${url}\` redirects more than ${MAX_REDIRECTS} times`, "redirects");
   } catch (e) {
     if (e instanceof FetchRefused) throw e;
-    if (signal.aborted) throw new FetchRefused(`\`${url}\` did not answer within ${TIMEOUT_MS / 1000} seconds`);
-    throw new FetchRefused(`\`${current}\` could not be fetched: ${(e as Error).message}`);
+    if (signal.aborted) throw new FetchRefused(`\`${url}\` did not answer within ${timeout / 1000} seconds`, "timeout");
+    throw new FetchRefused(`\`${current}\` could not be fetched: ${(e as Error).message}`, "network");
   }
 }
 
 /** One GET, to `pinned` and never to whatever the name resolves to next. */
-function get(url: URL, host: string, pinned: { address: string; family: number }, signal: AbortSignal) {
-  return new Promise<{ status: number; res: import("node:http").IncomingMessage }>((resolve, reject) => {
-    const req = https.request(
+function get(
+  url: URL,
+  host: string,
+  pinned: { address: string; family: number },
+  signal: AbortSignal,
+  accept: string,
+  plain: boolean,
+) {
+  return new Promise<{ status: number; res: http.IncomingMessage }>((resolve, reject) => {
+    const req = (plain ? http : https).request(
       {
-        protocol: "https:",
+        protocol: plain ? "http:" : "https:",
         hostname: host,
         port: url.port ? Number(url.port) : 443,
         path: `${url.pathname}${url.search}`,
         method: "GET",
         servername: net.isIP(host) ? undefined : host,
-        headers: { "User-Agent": "AnyDag", Accept: "*/*" },
+        headers: { "User-Agent": "AnyDag", Accept: accept },
         signal,
         // The address that was checked, whatever the name says now.
         lookup: (_name, options, cb) => {
