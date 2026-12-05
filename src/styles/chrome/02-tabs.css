@@ -148,28 +148,53 @@
 }
 
 /*
- * The document tabs (#264): the window's open documents, across the top of the page, as a browser's
- * tabs are. Not the page tabs above, which are a board's pages along the bottom and own `dag-tab*`;
- * every name here is `dag-doctabs*`, grepped first. The strip is drawn once there are two tabs, so
- * a window with one document looks exactly as it did.
+ * The window row (#667, decisions 3.0 and 3.2): the first of the two rows above every page, and the
+ * window's alone — Back and Forward, the tabs, then the two side-panel buttons at its end, which
+ * never move. 40px (`ui.row.bar`), drawn at any number of tabs, so nothing moves when a second one
+ * opens. On macOS it is the window's title bar (`chrome/01-base.css`); while the column is away it is
+ * the window's top-left corner, and keeps the sidebar toggle's slot and the traffic lights' room.
+ * Names grepped first: `dag-windowrow*` and `data-dag-windowrow*` were nobody's.
  */
-.dag-doctabs {
+.dag-windowrow {
   flex: none;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: var(--dag-ui-space-1);
-  height: 40px;
-  padding: 0 var(--dag-ui-space-2) 0 var(--dag-ui-space-3);
+  height: var(--dag-ui-row-bar);
+  padding: 0 var(--dag-ui-space-2);
+  box-sizing: border-box;
   background: var(--dag-color-paper100);
   border-bottom: 1px solid var(--dag-color-outline);
   font-size: var(--chrome-text-sm);
 }
-/* At the window's left edge — the column away — it keeps clear of the toggle and the traffic lights,
-   and the page's own bar under it no longer has to. */
-.dag-doctabs[data-dag-doctabs-edge] { padding-left: calc(var(--dag-ui-space-3) + var(--window-inset)); }
-.dag-doctabs > .dag-sidebar-toggle-slot { align-self: center; margin-right: var(--dag-ui-space-1); }
-.dag-docs:has(> .dag-doctabs) .dag-toolbar > .dag-sidebar-toggle-slot { display: none; }
-.dag-docs:has(> .dag-doctabs) .dag-toolbar[data-dag-toolbar-edge] { padding-left: 16px; }
+.dag-windowrow[data-dag-windowrow-edge] { padding-left: calc(16px + var(--window-inset)); }
+.dag-windowrow > .dag-sidebar-toggle-slot { margin-right: var(--dag-ui-space-1); }
+/* The two arrows that walk the window's history, across its tabs: a group, so a screen reader hears what they are. */
+.dag-windowrow__history { display: flex; align-items: center; gap: 2px; flex: none; }
+/* What is left of the row, between the tabs and the panel buttons: on macOS, where the window is dragged from. */
+.dag-windowrow__room { flex: 1 1 0; align-self: stretch; min-width: var(--dag-ui-space-3); }
+.dag-windowrow__panels { display: flex; align-items: center; gap: var(--dag-ui-space-1); flex: none; }
+/* Pressed is a fill and the ink, as a pressed `IconButton` is (`dag-icon--on`): never a hue. */
+.dag-windowrow__panel[aria-pressed="true"] { color: var(--dag-color-ink); background: var(--dag-color-paper200); }
+.dag-windowrow__panel:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.dag-windowrow__panel:disabled { opacity: 0.5; cursor: default; }
+/* The tabs folded into the title and a count: drawn under 720px only. */
+.dag-windowrow__fold { display: none; }
+
+/*
+ * The document tabs (#264): the window's open documents, in the window row, as a browser's tabs
+ * are. Not the page tabs above, which are a board's pages along the bottom and own `dag-tab*`;
+ * every name here is `dag-doctabs*`, grepped first. Drawn from one tab (#667).
+ */
+.dag-doctabs {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  flex: 0 1 auto;
+  gap: var(--dag-ui-space-1);
+  min-width: 0;
+  font-size: var(--chrome-text-sm);
+}
 .dag-doctabs__scroll {
   display: flex;
   align-items: flex-end;
@@ -203,6 +228,8 @@
 .dag-doctabs__tab:hover { color: var(--dag-color-ink); background: var(--dag-color-paper200); }
 .dag-doctabs__tab > svg { flex: none; }
 .dag-doctabs__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* The one tab has no close, so no room is kept for one. */
+.dag-doctabs[data-dag-doctabs-alone] .dag-doctabs__tab { padding-right: 10px; }
 /* The tab in front is lifted onto the page it opens, joined to it, with the accent as its cap — a
    change of fill alone did not read as *the* document on the page strip either. */
 .dag-doctabs__wrap--on .dag-doctabs__tab {
@@ -248,17 +275,40 @@
 }
 .dag-doctabs__wrap[data-dag-doctab-drop="before"]::after { left: -2px; }
 .dag-doctabs__wrap[data-dag-doctab-drop="after"]::after { right: -2px; }
-[data-dag-window] .dag-doctabs { -webkit-app-region: drag; }
-[data-dag-window] .dag-doctabs :is(button, [role]) { -webkit-app-region: no-drag; }
-/* A finger's strip: a tab, its close and the new-tab button are 44px on a phone. */
+/*
+ * The window row on a phone: the tabs fold into the tab in front's title and a count, the panel
+ * buttons keep their marks and drop their words, and every control is a finger's 44px.
+ */
 @media (max-width: 719px) {
-  .dag-doctabs { height: 52px; padding-left: var(--dag-ui-space-1); }
-  .dag-doctabs[data-dag-doctabs-edge] { padding-left: calc(var(--dag-ui-space-1) + var(--window-inset)); }
-  .dag-doctabs > .dag-sidebar-toggle-slot { width: 44px; height: 44px; }
-  .dag-doctabs__wrap { height: 44px; }
-  .dag-doctabs__tab { padding-right: 48px; }
-  .dag-doctabs__close { right: 2px; width: 44px; height: 44px; }
-  .dag-docs:has(> .dag-doctabs) .dag-toolbar[data-dag-toolbar-edge] { padding-left: 4px; }
+  .dag-windowrow { height: 52px; padding: 0 var(--dag-ui-space-1); gap: 0; }
+  .dag-windowrow[data-dag-windowrow-edge] { padding-left: calc(var(--dag-ui-space-1) + var(--window-inset)); }
+  .dag-windowrow > .dag-sidebar-toggle-slot { width: 44px; height: 44px; margin-right: 0; }
+  .dag-windowrow .dag-doctabs { display: none; }
+  .dag-windowrow__fold {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 1 auto;
+    min-width: 0;
+    height: var(--dag-ui-control-touch);
+    padding: 0 8px;
+    font: inherit;
+    font-size: var(--chrome-text-lg);
+    color: var(--dag-color-ink);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--dag-ui-radius-control);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .dag-windowrow__fold:hover { background: var(--dag-color-paper200); }
+  .dag-windowrow__fold:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+  .dag-windowrow__fold > svg { flex: none; }
+  .dag-windowrow__fold-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--dag-ui-weight-strong); }
+  .dag-windowrow__fold-count { flex: none; }
+  .dag-windowrow__panels { gap: 0; }
+  .dag-windowrow__panel { justify-content: center; width: var(--dag-ui-control-touch); height: var(--dag-ui-control-touch); padding: 0; }
+  .dag-windowrow__word { display: none; }
 }
 
 .dag-icon {

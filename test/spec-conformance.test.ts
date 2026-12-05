@@ -36,6 +36,7 @@ import { type SeriesChange, withSeries } from "../src/note/repeat";
 import { occurrences } from "../src/note/series";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
+import { type RelationChange, withRelations } from "../src/note/relations";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
 import { logOf, withLogEntry } from "../src/note/log";
 import { applyQuizOps } from "../src/quiz/ops";
@@ -224,6 +225,7 @@ function readNote(text: string): Obj {
 interface NoteEdit {
   frontmatter?: Record<string, string | null>;
   task?: TaskChange;
+  relations?: RelationChange;
   event?: EventChange;
   series?: SeriesChange;
   tags?: TagChange;
@@ -237,6 +239,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.frontmatter) return withKeys(text, edit.frontmatter, Object.keys(edit.frontmatter));
   /* The task writer: the page's, the server's and every agent's, with making a task's Inbox (#716). */
   if (edit.task) return withTask(text, taskChangeFor(text, edit.task));
+  /* A task's `parent:` and `blocked-by:` (#718). */
+  if (edit.relations) return withRelations(text, edit.relations);
   /* The event writer: the page's, the server's and every agent's, with making an event's kind (#735). */
   if (edit.event) return withEvent(text, edit.event);
   /* A series' three lines (#736). */

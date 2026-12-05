@@ -6648,6 +6648,222 @@
         }
       }
     },
+    "/__board/task/parent": {
+      "post": {
+        "operationId": "taskParent",
+        "summary": "Make a task a sub-task of another, or of none",
+        "description": "Writes the task's `parent:` line, the other task's number, and nothing else. The parent's count (*2 of 3*) is worked out from its sub-tasks' states and never written.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskParentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "task": {
+                      "$ref": "#/components/schemas/Task"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "task"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a number; a note that is not a task; no task carrying the number (`{code: \"no-task\"}`); or a parent that would make the task its own, directly or through a chain — the sentence names the chain (`{code: \"cycle\"}`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note kept changing underneath the edit, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/task/blocked-by": {
+      "post": {
+        "operationId": "taskBlockedBy",
+        "summary": "Say which task a task waits on, or none",
+        "description": "Writes the task's `blocked-by:` line, the other task's number, and nothing else. The task reads as blocked while that one is listed and not finished; nothing is written when it finishes.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskBlockedByBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "task": {
+                      "$ref": "#/components/schemas/Task"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "task"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a number; a note that is not a task; no task carrying the number (`{code: \"no-task\"}`); or a blocker that would make the task its own, directly or through a chain — the sentence names the chain (`{code: \"cycle\"}`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note kept changing underneath the edit, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
     "/__board/mkdir": {
       "post": {
         "operationId": "mkdir",
@@ -12935,6 +13151,18 @@
               "low"
             ]
           },
+          "parent": {
+            "description": "The number of the task it is a sub-task of (`parent:`).",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "blockedBy": {
+            "description": "The number of the task it waits on (`blocked-by:`).",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "items": {
             "description": "Its check items: how many are ticked, of how many.",
             "type": "object",
@@ -15162,6 +15390,76 @@
         "required": [
           "name",
           "to"
+        ]
+      },
+      "TaskParentBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The task's note's name."
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task it becomes a sub-task of, by its number (`31` or `\"#31\"`); `null` takes the line out."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Make a task a sub-task of another, or take it out from under one. The task is given the vault's next number in the same write when it has none.",
+        "required": [
+          "name",
+          "parent"
+        ]
+      },
+      "TaskBlockedByBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The task's note's name."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task it waits on, by its number (`31` or `\"#31\"`); `null` takes the line out."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Say which task a task waits on, or that it waits on none. The task is given the vault's next number in the same write when it has none.",
+        "required": [
+          "name",
+          "by"
         ]
       },
       "MkdirBody": {

@@ -427,7 +427,7 @@ export async function mint(s: Session): Promise<number> {
 }
 
 /** {@link mint} with the highest number in the vault already read: one synchronous compare-and-set. */
-function mintSync(s: Session, highest: number): number {
+export function mintSync(s: Session, highest: number): number {
   try {
     return mintNumber(s.vault, highest);
   } catch (e) {

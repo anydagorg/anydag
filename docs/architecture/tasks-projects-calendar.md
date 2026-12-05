@@ -79,7 +79,7 @@ Names claimed, grepped first: `.anydag/tasks.json`, `dag:tasks-folder`, `data-da
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
 | the Tasks page, `?tasks=1` | tabs in the top bar — *Open*, *Done*, *All*, each with its count — over a list grouped by the seven states (the finished two on *Done* and *All*), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in the Order button's order; a filter line — the words field, a chip for each filter in use, **Filter**, the count (*13 open, 2 overdue*), **Order** and **Display**; the list's keys and a bar for the selected tasks (below); a row is the priority mark (a menu of the four and none), the status mark (the checkbox), the title, a page mark when it has a body, its tags, its check items ticked of all, its project, its due date — bold on the day, bold red and *Overdue, Tue 1 Dec* in words once late, plain when finished — and when it last changed; a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the top bar's primary button) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
-| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then *Linked from* — which the top bar's panel button, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Not a task*, and a plain note's has *Make it a task* |
+| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then *Linked from* — which the window row's *Details*, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Not a task*, and a plain note's has *Make it a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the number, state, priority and date on a line above the text |
 
@@ -273,9 +273,10 @@ maintainer decided that a task list a person runs alone still has to say what co
 fixed words are what both the menu and the parser can be held to, as the seven states are; labels
 of a task's own (a task carries tags as every document does, *Tags* below, and a tag says what it is
 about, never who does it or how urgent it is); a state set of a person's own (seven fixed words are what the
-columns are and what both parsers can be held to); sub-tasks as files (a check item in the
-description is one); and a manual order within a column (nothing stores one). Tasks are reached
-over MCP too: `task_list`, `task_create`, `task_set`, `task_log`.
+columns are and what both parsers can be held to); any relation beside a parent and a blocker
+(*related* is a link in the text, *duplicates* and *blocks* are not kept, #718); and a manual order
+within a column (nothing stores one). Tasks are reached over MCP too: `task_list`, `task_create`,
+`task_set`, `task_log`, `task_parent`, `task_blocked_by`.
 
 ### The log (#717)
 
@@ -321,6 +322,60 @@ line for each entry, a local date and time with no zone in the vault's time zone
   is drawn on the task's page, and its *Add a line* field, are #727's.
 
 Names claimed, grepped first: `POST /__board/task/log`, the MCP tool `task_log`, and the `## Log` heading.
+
+### Sub-tasks and blocked by (#718)
+
+A sub-task is a task with a **`parent:` line**, so it has its own number, state and dates; a task
+waits on another with a **`blocked-by:` line**. **Both name the other task by its number**
+(`parent: 31`, `blocked-by: 29`), because a number never changes and a name does on every move. Check
+items stay for steps too small to track; *related* stays a link in the text (T2.4).
+
+    ---
+    title: Write up what was heard
+    kind: task
+    number: 38
+    state: todo
+    parent: 31
+    blocked-by: 37
+    ---
+
+- **One module reads and writes them**, `src/note/relations.ts`, beside `task.ts` and read by it:
+  `relationsOf` for the two lines (each as `numberOf` reads a `number:`), `withRelations` for the
+  write (`withKeys`, one line each), so `Task` carries `parent` and `blockedBy` through the listing,
+  the feed and the index with no other change. On a note that is not a task neither line is read.
+- **What they mean together is worked out, never written** (`relationFacts`, the Tasks page and
+  `task_list` both): a parent's count is its `done` sub-tasks of those that are **not cancelled** — a
+  cancelled sub-task counts in neither, so *2 of 3* ignores it, and a parent whose sub-tasks are all
+  cancelled has no count; a row says *Blocked by #29* while #29 is listed and not finished, and stops
+  when #29 is done, cancelled or trashed, **with no write to the blocked file**. A number resolves as
+  a `#31` in text does: the shortest name of two that carry it, then the lesser (`tasksByNumber`).
+- **A loop is refused, in words.** `POST /__board/task/parent {name, parent}` and
+  `POST /__board/task/blocked-by {name, by}` (`server/routes/relations.ts`; `null` takes the line
+  out) walk the chain from the other task through the listing (`cycleThrough`, one pure function) and
+  refuse, `{code: "cycle"}`, when it comes back to the task — itself, two steps, or any length — with
+  a sentence naming it: *#31 cannot be a sub-task of #33: #33 is a sub-task of #32, which is a
+  sub-task of #31.* A number no task carries is `{code: "no-task"}`. A task with no number is given
+  one in the same write, since only a numbered task can be named back. A loop already written by hand
+  is read as written and refuses only a write that passes through it.
+- **A parent or blocker that is trashed leaves the line where it is.** The sub-task stays a task,
+  and its page says so in a sentence in the *Parent* property (*Its parent, #31, is gone: it was
+  moved to the trash or is not in this vault*) — not an error; the blocked row just stops saying
+  *Blocked by*.
+- **Where a person sees them, today:** on the Tasks page, a parent's row says its count (*2 of 3*,
+  `data-dag-task-subtasks`) and a blocked row *Blocked by #29* (`data-dag-task-blocked`), beside its
+  tags; one row's menu (right-click, its `⋯`, `shift+F10`) has *Make a sub-task of…* and *Blocked
+  by…* under the seven states, each opening the task picker (`TaskPicker`, the board browser's shape
+  as the template picker is): a field that finds a task by its number (`31`, `#31`) or the words of
+  its title, the list in the page's order, a *No parent* / *Not blocked* row once one is set, and the
+  server's refusal under the list. The task's own page names its parent in the panel and the line
+  (`data-dag-taskbar-parent`). Sub-tasks drawn as rows on a task's page are #727's; the drag that
+  makes one is #729's.
+- **Over MCP:** `task_parent {name, parent}` and `task_blocked_by {name, by}`, a number or `"none"`;
+  `task_list` says `parent`, `blocked_by`, `subtasks` (`{done, total}` or null) and `blocked`.
+
+Names claimed, grepped first: `dag-tasks__subtasks`, `dag-tasks__blocked`, `dag-taskpick*`,
+`data-dag-taskpick*`, `data-dag-task-menu-relation`, `data-dag-task-subtasks`,
+`data-dag-task-blocked`, `data-dag-taskbar-parent`.
 
 ## Projects
 

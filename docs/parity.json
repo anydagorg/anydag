@@ -351,7 +351,7 @@
     {
       "id": "task.list",
       "area": "Tasks",
-      "what": "Every task, with its number, state, priority, due date, who, project, milestone and tags; one number, project, state or tag",
+      "what": "Every task, with its number, state, priority, due date, who, project, milestone, tags, parent, blocker and sub-task count; one number, project, state or tag",
       "rest": ["GET /__board/list"],
       "cli": {"admin": false},
       "mcp": ["task_list"]
@@ -387,6 +387,22 @@
       "rest": ["POST /__board/task/number"],
       "cli": {"admin": false},
       "mcp": {"via": ["task_create", "task_set"], "why": "An agent never asks for a number on its own: making a task, or making a note one, is what mints it, in the same write."}
+    },
+    {
+      "id": "task.parent",
+      "area": "Tasks",
+      "what": "Make a task a sub-task of another by its number, or of none; a loop through any chain is refused in words",
+      "rest": ["POST /__board/task/parent"],
+      "cli": {"admin": false},
+      "mcp": ["task_parent"]
+    },
+    {
+      "id": "task.blocked-by",
+      "area": "Tasks",
+      "what": "Say which task a task waits on by its number, or none; a loop through any chain is refused in words",
+      "rest": ["POST /__board/task/blocked-by"],
+      "cli": {"admin": false},
+      "mcp": ["task_blocked_by"]
     },
     {
       "id": "event.list",

@@ -46,7 +46,7 @@ import { registerPendingWrites } from "./pendingWrites";
 import { ProjectBar, ProjectLine, type ProjectMembers } from "./ProjectBar";
 import { StatusButton, TaskLine } from "./TaskGlyph";
 import type { ProjectChoice } from "./taskMenus";
-import { TaskPanel, TaskPropsLine, type TaskProps } from "./TaskPanel";
+import { TaskPanel, TaskPropsLine, type ParentLine, type TaskProps } from "./TaskPanel";
 import { Toast } from "./Toast";
 import { TagLine } from "./tags/TagChip";
 import { TagEditor } from "./tags/TagEditor";
@@ -247,6 +247,7 @@ export function NoteView({
   onPanelRoom,
   projects = [],
   facts,
+  parent,
   noteId,
 }: {
   name: string;
@@ -287,6 +288,8 @@ export function NoteView({
   projects?: readonly ProjectChoice[];
   /** What the listing knows of this task beside its frontmatter. */
   facts?: TaskFacts;
+  /** The task this one is a sub-task of, as the listing resolves its `parent:` (#718). */
+  parent?: ParentLine;
   noteId?: string | null;
 }) {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
@@ -945,6 +948,7 @@ export function NoteView({
         problem: projectProblem,
         facts,
         id: noteId,
+        parent,
       }
     : null;
 

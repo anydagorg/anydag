@@ -36,6 +36,33 @@ export interface TaskProps {
   id?: string | null;
   /** The Tags row's editor (#327), the last of the panel's properties; absent, no row. */
   tags?: ReactNode;
+  /** The task it is a sub-task of (#718), from the listing: its title, or `null` when it is gone. */
+  parent?: ParentLine;
+}
+
+/** A sub-task's parent as its page names it: the number its `parent:` line says, and that task's title — `null` once it is gone. */
+export interface ParentLine {
+  number: number;
+  title: string | null;
+}
+
+/**
+ * A sub-task's parent, in words (#718): *#31 Ship the pricing page*, or — when no task in the vault
+ * carries that number any more, trashed or never there — a sentence saying so. Not an error: the
+ * sub-task is a task of its own, and the line stays in its file until someone changes it.
+ */
+function ParentWords({ parent }: { parent: ParentLine }) {
+  if (parent.title === null)
+    return (
+      <span className="dag-taskpanel__muted" data-dag-taskbar-parent="gone">
+        Its parent, {numberText(parent.number)}, is gone: it was moved to the trash or is not in this vault.
+      </span>
+    );
+  return (
+    <span data-dag-taskbar-parent={parent.number}>
+      Sub-task of {numberText(parent.number)} {parent.title}
+    </span>
+  );
 }
 
 type Field = "status" | "priority" | "project" | "due" | "start";
@@ -94,7 +121,7 @@ function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
 
 /** The panel beside a task's text. */
 export function TaskPanel(props: TaskProps) {
-  const { task, editable, onChange, projects, project, facts, id, tags } = props;
+  const { task, editable, onChange, projects, project, facts, id, tags, parent } = props;
   const { open, element } = useMenus(props);
   const chosen = project ? projects.find((p) => p.name === project) : undefined;
   const late = overdue(task);
@@ -121,6 +148,14 @@ export function TaskPanel(props: TaskProps) {
             <span className="dag-taskpanel__label">Number</span>
             <span className="dag-taskpanel__value" data-dag-taskbar-number={task.number}>
               {numberText(task.number)}
+            </span>
+          </>
+        ) : null}
+        {parent ? (
+          <>
+            <span className="dag-taskpanel__label">Parent</span>
+            <span className="dag-taskpanel__value">
+              <ParentWords parent={parent} />
             </span>
           </>
         ) : null}
@@ -285,6 +320,7 @@ export function TaskPropsLine(props: TaskProps) {
   return (
     <div className="dag-taskline-pills dag-tasks-pills" data-dag-taskbar={task.state}>
       {task.number ? <span data-dag-taskbar-number={task.number}>{numberText(task.number)}</span> : null}
+      {props.parent ? <ParentWords parent={props.parent} /> : null}
       {pill(
         "status",
         task.state,

@@ -3,6 +3,7 @@ import {
   CircleAlert,
   CircleCheck,
   Circle,
+  CornerDownRight,
   FileText,
   History,
   List,
@@ -30,7 +31,7 @@ import {
   type RefObject,
 } from "react";
 
-import { createNote, deleteBoard, setTask, type BoardTree, type TrashEntry } from "@/board/useBoard";
+import { createNote, deleteBoard, setTask, setTaskRelation, type BoardTree, type TrashEntry } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
 import { folderOf, memberOf, withJoin, type Project } from "@/note/project";
 import {
@@ -44,11 +45,13 @@ import {
   today,
   toggledState,
   finished,
+  numberText,
   type Priority,
   type Task,
   type TaskChange,
   type TaskState,
 } from "@/note/task";
+import { relationFacts, type Relation, type RelationFacts } from "@/note/relations";
 import { withTags } from "@/note/tags";
 import { LOCK_HINT, refuseLocked } from "@/settings/lock";
 import { TASKS_DISPLAY, writePref } from "@/settings/prefs";
@@ -62,7 +65,7 @@ import type { ProjectFilter } from "./projectFilter";
 import { ProjectChip } from "./ProjectBar";
 import { tagMatches, type TagFilter } from "./tagFilter";
 import { TagChips, TagSelect } from "./tags/TagFilter";
-import { dueRows, priorityRows, projectRows, showDatePicker, statusRows, useProjects } from "./taskMenus";
+import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, useProjects } from "./taskMenus";
 import {
   BulkBar,
   displayRows,
@@ -75,6 +78,7 @@ import {
 } from "./TasksBar";
 import { DueLabel, PriorityMark, StatusButton, TaskGlyph } from "./TaskGlyph";
 import { countLine, onTab, rememberOrder, sinceText, TAB_LABEL, TABS, type Counted, type TaskTab } from "./taskModel";
+import { TaskPicker } from "./TaskPicker";
 import { restoreFromTrash } from "./trashApi";
 import {
   compareRows,
@@ -136,6 +140,56 @@ interface Row {
   project?: { name: string; project: Project; title: string };
   /** Its frontmatter's tags, drawn as chips. */
   tags: readonly string[];
+  /** What the other tasks say of it (#718): its sub-tasks' count, the task it waits on. Never in its file. */
+  related: RelationFacts;
+}
+
+const NO_RELATIONS: RelationFacts = {};
+
+/** The listing's tasks with what this page has asked for and the list does not say yet. */
+function withPending(tasks: Readonly<Record<string, Task>>, pending: Readonly<Record<string, Task>>): Record<string, Task> {
+  const now: Record<string, Task> = { ...tasks };
+  for (const [name, task] of Object.entries(pending)) if (now[name]) now[name] = { ...now[name], ...task };
+  return now;
+}
+
+/** The two relation rows (#718), under the states of one task's menu — and none for several. */
+function relationRowsFor(rows: readonly Row[], open: (r: { relation: Relation; row: Row }) => void): MenuRow[] {
+  const row = rows[0];
+  return row && rows.length === 1 ? relationRows((relation) => open({ relation, row })) : [];
+}
+
+/** *Make a sub-task of…* or *Blocked by…* for one row: the picker, and its write (#718). */
+function RelationPicker({
+  relating: { relation, row },
+  list,
+  onTask,
+  onClose,
+}: {
+  relating: { relation: Relation; row: Row };
+  list: BoardTree;
+  onTask(name: string, task: Task): void;
+  onClose(): void;
+}) {
+  const choices = useMemo(
+    () => Object.entries(list.tasks).map(([name, task]) => ({ name, task, title: list.titles[name] ?? leaf(name) })),
+    [list.tasks, list.titles],
+  );
+  return (
+    <TaskPicker
+      relation={relation}
+      of={row}
+      now={row.task[relation] ?? null}
+      choices={choices}
+      onPick={async (other) => {
+        const got = await setTaskRelation(row.name, relation, other);
+        if ("error" in got) return got.error;
+        onTask(row.name, got.task);
+        return null;
+      }}
+      onClose={onClose}
+    />
+  );
 }
 
 const leaf = (name: string) => name.slice(name.lastIndexOf("/") + 1);
@@ -150,7 +204,11 @@ interface Into {
   project?: string;
 }
 const same = (a: Task | undefined, b: Task | undefined) =>
-  a?.state === b?.state && a?.due === b?.due && a?.priority === b?.priority;
+  a?.state === b?.state &&
+  a?.due === b?.due &&
+  a?.priority === b?.priority &&
+  a?.parent === b?.parent &&
+  a?.blockedBy === b?.blockedBy;
 
 /** List or board, at the end of the top bar: a radiogroup of two, because it is one choice. */
 export function LayoutToggle({ layout, onLayout }: { layout: TasksLayout; onLayout(next: TasksLayout): void }) {
@@ -338,6 +396,8 @@ export function TasksView({
   /* *Pick a date…* for several tasks: the browser's own picker, and the tasks it is for. */
   const picker = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState<Row[]>([]);
+  /* *Make a sub-task of…* or *Blocked by…*, and the row it is for (#718). */
+  const [relating, setRelating] = useState<{ relation: Relation; row: Row } | null>(null);
   const display = displayOf(usePref(TASKS_DISPLAY));
   const setDisplay = useCallback((next: TaskDisplay) => writePref(TASKS_DISPLAY, displayText(next)), []);
 
@@ -380,6 +440,9 @@ export function TasksView({
   const taskNames = useMemo(() => Object.keys(list.tasks), [list.tasks]);
 
   const words = useMemo(() => words_.trim().toLowerCase().split(/\s+/).filter(Boolean), [words_]);
+  /* The parents' counts and the blocked rows, from every task as this page has it — what it asked
+     for included — whatever the filters show. */
+  const related = useMemo(() => relationFacts(withPending(list.tasks, pending)), [list.tasks, pending]);
   /* Every task the tag filter keeps, before the tab, the filter and the words: what the counts count from. */
   const allRows = useMemo(() => {
     const listed = new Set(list.notes);
@@ -395,9 +458,10 @@ export function TasksView({
             : undefined;
         const place = settling?.name === name ? settling.was : task;
         const tags = list.tags[name] ?? NO_TAGS;
-        return { name, task, place, title: list.titles[name] ?? leaf(name), folder: folderOf(name), project, tags };
+        const title = list.titles[name] ?? leaf(name);
+        return { name, task, place, title, folder: folderOf(name), project, tags, related: related.get(name) ?? NO_RELATIONS };
       });
-  }, [list.notes, list.tasks, list.titles, list.projects, list.joins, list.tags, owners, tagFilter, pending, settling]);
+  }, [list.notes, list.tasks, list.titles, list.projects, list.joins, list.tags, owners, tagFilter, pending, settling, related]);
   const matches = useCallback(
     (r: Row) => words.every((w) => `${r.title} ${r.folder} ${r.project?.title ?? ""}`.toLowerCase().includes(w)),
     [words],
@@ -750,10 +814,12 @@ export function TasksView({
     switch (m.of) {
       case "status": {
         const one = m.rows.length === 1 ? m.rows[0]!.task.state : null;
-        return statusRows(one, (state) => {
+        const states = statusRows(one, (state) => {
           const targets = m.rows.filter((r) => r.task.state !== state);
           if (targets.length) void changeAll(targets, { state });
         });
+        /* One task's menu also says how it stands to the others (#718). */
+        return [...states, ...relationRowsFor(m.rows, setRelating)];
       }
       case "priority": {
         const one = m.rows.length === 1 ? (m.rows[0]!.task.priority ?? null) : undefined;
@@ -1023,6 +1089,14 @@ export function TasksView({
           rows={menuRows(menu)}
         />
       ) : null}
+      {relating ? (
+        <RelationPicker
+          relating={relating}
+          list={list}
+          onTask={(name, task) => setPending((had) => ({ ...had, [name]: task }))}
+          onClose={() => setRelating(null)}
+        />
+      ) : null}
       <input
         ref={picker}
         type="date"
@@ -1243,6 +1317,7 @@ function TaskRow({
             </span>
           ) : null}
           <TagChips tags={r.tags} />
+          <RelationWords related={r.related} />
         </>
       }
       facts={
@@ -1299,6 +1374,34 @@ function TaskRow({
         </>
       }
     />
+  );
+}
+
+/**
+ * What the other tasks say of a row (#718), in words: a parent's count of its sub-tasks — done of
+ * all, a cancelled one counted in neither — and *Blocked by #29* while #29 is not finished. Both
+ * worked out from the listing (`relationFacts`), never written to this task's file.
+ */
+function RelationWords({ related }: { related: RelationFacts }) {
+  const { subtasks, blockedBy } = related;
+  return (
+    <>
+      {subtasks ? (
+        <span
+          className="dag-tasks__subtasks dag-voice-fact"
+          data-dag-task-subtasks={`${subtasks.done}/${subtasks.total}`}
+          title={`${subtasks.done} of ${subtasks.total} sub-tasks done`}
+        >
+          <CornerDownRight size={12} strokeWidth={2} aria-hidden="true" />
+          {subtasks.done} of {subtasks.total}
+        </span>
+      ) : null}
+      {blockedBy !== undefined ? (
+        <span className="dag-tasks__blocked dag-voice-fact" data-dag-task-blocked={blockedBy}>
+          Blocked by {numberText(blockedBy)}
+        </span>
+      ) : null}
+    </>
   );
 }
 
