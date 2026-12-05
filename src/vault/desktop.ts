@@ -69,6 +69,12 @@ export interface DesktopBridge {
   tabs?: {
     onClose(listener: () => void): () => void;
   };
+  /** The system's notification, for an event's reminder (#737): `show` says whether one was shown,
+   *  and `onOpen` hears the `tag` of one that was pressed, after the shell brought its window forward. */
+  notify?: {
+    show(note: { tag: string; title: string; body: string }): Promise<boolean>;
+    onOpen(listener: (tag: string) => void): () => void;
+  };
   /** `process.platform` of the shell: `"darwin"` is the one whose window has no title bar. */
   platform?: string;
   /** Whether the window is in full screen now. */

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { clusters, numbered } from "@/graph/clusters";
+import { heldOf } from "@/graph/legend";
 import { groupsOf, shown, type Graph, type Shown } from "@/graph/model";
 import { colours } from "@/graph/palette";
 import { GROUP_BY_LINKS, simForces, type GraphView } from "@/graph/view";
 import { useTabActive, useTabKeep } from "@/ui/tabs/keep";
+import { DisplayPopover } from "@/ui/HeaderPopover";
 import { LoadingLine, StateForm } from "@/ui/StateForm";
+import type { PageHeader } from "@/ui/Toolbar";
 import { ZoomBar } from "@/ui/ZoomBar";
 import type { Theme } from "@/theme/contract";
 
@@ -55,6 +58,7 @@ const typingIn = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 const forcesKey = (v: GraphView) => JSON.stringify(v.forces);
+const count = (n: number) => n.toLocaleString("en-GB");
 
 /**
  * The graph's failed and empty states, and the one line while it is read (#665). A named function
@@ -124,7 +128,16 @@ function GraphState({
   return null;
 }
 
-export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string): void }) {
+export function GraphPage({
+  header,
+  theme,
+  onOpen,
+}: {
+  /** The page header, which the graph hands its counts, *Find a file* and Display (#668). */
+  header: PageHeader;
+  theme: Theme;
+  onOpen(id: string): void;
+}) {
   const data = useGraphData();
   const [view, setView] = useState<GraphView | null>(null);
   useEffect(() => {
@@ -164,7 +177,6 @@ export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string):
   const stage = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const labelCanvas = useRef<HTMLCanvasElement>(null);
-  const panel = useRef<HTMLElement>(null);
   const find = useRef<FindHandle>(null);
   const scene = useRef<GraphScene | null>(null);
   const [made, setMade] = useState(0);
@@ -193,7 +205,8 @@ export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string):
             if (g && v && i < v.n) go(g.ids[v.from[i]!]!);
           },
           zoom: (z) => document.dispatchEvent(new CustomEvent("dag:zoom", { detail: z })),
-          inset: () => (panel.current ? panel.current.offsetWidth + 16 : 0),
+          /* Nothing floats over the paper's top any more: the panel is Display, a popover from the header (#668). */
+          inset: () => 0,
         },
         tab?.kept ?? null,
       );
@@ -338,41 +351,52 @@ export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string):
   const m = sub?.m ?? 0;
   const label = `Graph of the vault: ${n.toLocaleString("en-GB")} files and ${m.toLocaleString("en-GB")} links shown`;
   const empty = graph && view ? (graph.n === 0 ? "vault" : n === 0 ? "filtered" : null) : null;
+  const groupCount = view?.groupBy != null ? (groups?.sizes.length ?? 0) : 0;
+  /* The filters in force, said on Display as a number: they are inside it now. */
+  const held = useMemo(() => (graph && view ? heldOf(graph, view) : 0), [graph, view]);
 
   return (
-    <div className="dag-graph" data-dag-graph-page="">
-      <div ref={stage} className="dag-graph__stage" data-dag-graph="settling">
-        {/* The scene puts its own GL canvas in here, and takes it away when it ends. */}
-        <div ref={surface} className="dag-graph__surface" role="img" aria-label={label} data-dag-graph-surface="" />
-        <canvas ref={labelCanvas} className="dag-graph__labels" aria-hidden="true" />
-        <GraphState failed={failed} problem={data.problem} graph={graph} empty={empty} view={view} onChange={change} />
-        {graph && sub && !failed ? <Find ref={find} names={names} byDegree={sub.byDegree} onPick={pick} onOpen={open} /> : null}
-        {graph && view && !failed ? (
-          <Panel
-            ref={panel}
-            graph={graph}
-            view={view}
-            palette={col?.palette ?? null}
-            shownFiles={n}
-            shownLinks={m}
-            groups={view.groupBy !== null ? (groups?.sizes.length ?? 0) : 0}
-            onView={change}
-            onLayout={changeLayout}
-          />
-        ) : null}
-        {!failed ? (
-          <>
-            <p className="dag-graph__hint" aria-hidden="true">
-              Wheel zooms · drag the paper to move · drag a dot · click opens · F fits
-            </p>
+    <>
+      {header({
+        children:
+          graph && sub && !failed ? (
+            <>
+              <span className="dag-graph__counts" data-dag-graph-counts="">
+                {count(n)} of {count(graph.n)} files · {count(m)} links
+                {groupCount ? ` · ${count(groupCount)} groups` : ""}
+              </span>
+              <Find ref={find} names={names} byDegree={sub.byDegree} onPick={pick} onOpen={open} />
+            </>
+          ) : undefined,
+        display:
+          graph && view && !failed
+            ? (folded) => (
+                <DisplayPopover
+                  folded={folded}
+                  held={held}
+                  hook={{ button: "data-dag-graph-display", card: "data-dag-graph-panel" }}
+                >
+                  <Panel graph={graph} view={view} palette={col?.palette ?? null} onView={change} onLayout={changeLayout} />
+                </DisplayPopover>
+              )
+            : undefined,
+      })}
+      <div className="dag-graph" data-dag-graph-page="">
+        <div ref={stage} className="dag-graph__stage" data-dag-graph="settling">
+          {/* The scene puts its own GL canvas in here, and takes it away when it ends. */}
+          <div ref={surface} className="dag-graph__surface" role="img" aria-label={label} data-dag-graph-surface="" />
+          <canvas ref={labelCanvas} className="dag-graph__labels" aria-hidden="true" />
+          <GraphState failed={failed} problem={data.problem} graph={graph} empty={empty} view={view} onChange={change} />
+          {/* The hint line went with the floating cards (decision 4.0): the zoom bar stays. */}
+          {!failed ? (
             <ZoomBar
               onZoom={(dir) => scene.current?.zoomBy(dir > 0 ? 1.4 : 1 / 1.4)}
               onFit={() => scene.current?.refit()}
               onActual={() => scene.current?.actual()}
             />
-          </>
-        ) : null}
+          ) : null}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

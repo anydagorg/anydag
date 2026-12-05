@@ -620,6 +620,8 @@ const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
   a?.priority === b?.priority &&
   a?.due === b?.due &&
   a?.start === b?.start &&
+  a?.week === b?.week &&
+  a?.day === b?.day &&
   a?.parent === b?.parent &&
   a?.blockedBy === b?.blockedBy &&
   a?.body === b?.body &&
@@ -632,7 +634,8 @@ const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean 
   a?.where === b?.where &&
   a?.repeat === b?.repeat &&
   a?.until === b?.until &&
-  (a?.skip ?? []).join() === (b?.skip ?? []).join();
+  (a?.skip ?? []).join() === (b?.skip ?? []).join() &&
+  a?.remind === b?.remind;
 const sameTags = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
   (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((t, i) => t === b?.[i]);
 const sameProject = (a: Project | undefined, b: Project | undefined): boolean =>

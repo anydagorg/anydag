@@ -5380,7 +5380,7 @@
     "/__board/event": {
       "post": {
         "operationId": "event",
-        "summary": "Set when an event starts and ends, and where it is",
+        "summary": "Set when an event starts and ends, where it is, how it repeats, and its reminder",
         "tags": [
           "documents"
         ],
@@ -5433,7 +5433,7 @@
             }
           },
           "400": {
-            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat.",
+            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat; a reminder with no start, or one that does not read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6199,6 +6199,271 @@
           },
           "404": {
             "description": "No such board. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/task/plan": {
+      "post": {
+        "operationId": "taskPlan",
+        "summary": "Set or clear a task's week and day",
+        "description": "Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change; a file keeps its line ends and its byte-order mark.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "task": {
+                      "$ref": "#/components/schemas/Task"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "task"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A week or a date that does not read; neither sent; a day outside the week sent with it; or a note that is not a task.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/week": {
+      "get": {
+        "operationId": "week",
+        "summary": "A week's tasks",
+        "description": "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week",
+            "in": "query",
+            "description": "The week, `2026-W49`; left out, this week.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The week and its tasks, carried first, then by day.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "week": {
+                      "type": "string"
+                    },
+                    "first": {
+                      "type": "string",
+                      "description": "The first day the week holds, by *Weeks start on*."
+                    },
+                    "last": {
+                      "type": "string"
+                    },
+                    "thisWeek": {
+                      "type": "string"
+                    },
+                    "today": {
+                      "type": "string",
+                      "description": "Today, in the vault's time zone."
+                    },
+                    "weekStart": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The day weeks start on, `0` Sunday to `6` Saturday."
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "task": {
+                            "$ref": "#/components/schemas/Task"
+                          },
+                          "plan": {
+                            "$ref": "#/components/schemas/Plan"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "title",
+                          "task",
+                          "plan"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "week",
+                    "first",
+                    "last",
+                    "thisWeek",
+                    "today",
+                    "weekStart",
+                    "tasks"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A `week` that is not an ISO week label.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13644,6 +13909,14 @@
               "low"
             ]
           },
+          "week": {
+            "description": "The week it is planned for, an ISO week label such as `2026-W49` (#720).",
+            "type": "string"
+          },
+          "day": {
+            "description": "Its pick for a day inside the week, `YYYY-MM-DD` (#720).",
+            "type": "string"
+          },
           "parent": {
             "description": "The number of the task it is a sub-task of (`parent:`).",
             "type": "integer",
@@ -13772,12 +14045,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "remind": {
+            "type": "string"
           }
         },
         "required": [
           "start"
         ],
-        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`."
+        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`)."
       },
       "TextKind": {
         "type": "string",
@@ -15119,6 +15395,13 @@
             ],
             "description": "The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none."
           },
+          "remind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How long before its start the app reminds, while it is open: a number and `m`, `h` or `d` (`30m`, `1h`, `1d`). An all-day event's start is the start of its day."
+          },
           "base": {
             "type": [
               "string",
@@ -15128,7 +15411,7 @@
           }
         },
         "additionalProperties": {},
-        "description": "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
+        "description": "When a note that is an event starts and ends, where it is, and how long before it reminds. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
         "required": [
           "name"
         ]
@@ -15595,6 +15878,61 @@
           "fences"
         ],
         "description": "A board's fences as the format reads them (`src/board/fences.ts`): each one's info line, where it is, and what it holds."
+      },
+      "PlanBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The task's note name."
+          },
+          "week": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The week it is planned for, an ISO week label (`2026-W49`), or `null` to take it (and the day) off. In a vault whose weeks start on Sunday or Saturday it is the week that holds that ISO week's Monday."
+          },
+          "day": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its pick for a day, `YYYY-MM-DD`, or `null` to take the pick off. A task has a day, not an hour."
+          }
+        },
+        "additionalProperties": {},
+        "description": "A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day.",
+        "required": [
+          "name"
+        ]
+      },
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "carried": {
+            "description": "How many weeks ago the week it was planned for ended, when it is not finished.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "left": {
+            "description": "Its pick is an earlier day of this week, and it is not finished.",
+            "type": "boolean",
+            "const": true
+          },
+          "today": {
+            "description": "Its pick is today.",
+            "type": "boolean",
+            "const": true
+          },
+          "overdue": {
+            "description": "Its due date has passed and it is not finished.",
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "description": "What a task's week, day and due date say today — worked out, never stored."
       },
       "ProjectRead": {
         "type": "object",

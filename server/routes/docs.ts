@@ -16,11 +16,12 @@ import type { Context, Hono } from "hono";
 
 import { isDay, eventOf, whereOf, withEvent, type EventChange, type NoteEvent } from "../../src/note/event";
 import { logStamp, withLogEntry } from "../../src/note/log";
+import { remindOf, remindProblem, withRemind } from "../../src/note/remind";
 import { repeatOf, untilOf, withSeries, withSkipped, type SeriesChange } from "../../src/note/repeat";
 import { detachedText, endKept, occurrences } from "../../src/note/series";
 import { joinOf, projectNames, projectOf, withJoin, type JoinChange } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
-import { dueOf, indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
+import { dueOf, indexedTask, taskChangeFor, taskOf, withTask, type Task, type TaskChange } from "../../src/note/task";
 import { placeOf, projectLogWords, taskLogWords } from "../../src/note/tasklog";
 import { inTemplates } from "../../src/note/template";
 import { resolveWikiRefs, titleOf, type Ref } from "../../src/refs/extract";
@@ -452,6 +453,32 @@ function logged(text: string, words: readonly string[], at: string): string {
 }
 
 /**
+ * A change to the task note `name`, recomputed over the text that beat it, with the log's lines for
+ * what it changed — the state, the week, the owner (#717, `src/note/tasklog.ts`) — in the same write,
+ * so a line somebody added meanwhile stays above them. `edit` is given the text and the task it holds
+ * (none for a plain note) and gives the text changed. Answers the task as the routes do.
+ */
+export async function taskWrite(
+  s: Session,
+  name: string,
+  edit: (text: string, was: Task | undefined) => string,
+): Promise<{ name: string; task: ReturnType<typeof indexedTask> | null }> {
+  const stamp = logStamp(Date.now(), zoneOf(s));
+  const text = await recompute(
+    s.vault,
+    name,
+    "note",
+    (t) => {
+      const was = taskOf(t);
+      const next = edit(t, was);
+      return logged(next, taskLogWords(was, taskOf(next)), stamp);
+    },
+    "the task",
+  );
+  return { name, task: indexedTask(text, Date.now()) ?? null };
+}
+
+/**
  * The line a change of project gives a task's log (#717), from the text before to the text after,
  * with the projects read in `tree`: `Moved to Launch`, `Moved out of Launch` (`placeOf`, #719).
  */
@@ -566,6 +593,19 @@ function listOf(t: Tree, templates: string | null, taskFolder: string): Promise<
   });
   listJson.set(t, { templates, taskFolder, json });
   return json;
+}
+
+/**
+ * The `remind` a body asks for: `undefined` when it names none, `null` to take the line out, else the
+ * value as it is written (`remindOf`). One that does not read is a 400 that says why (#737).
+ */
+function remindAsked(body: { remind?: unknown }): string | null | undefined {
+  if (!("remind" in body) || body.remind === undefined) return undefined;
+  const raw = body.remind;
+  if (raw === null || (typeof raw === "string" && raw.trim() === "")) return null;
+  const problem = remindProblem(raw);
+  if (problem) throw err(400, problem);
+  return remindOf(raw)!;
 }
 
 export function docRoutes(app: Hono, s: Session): void {
@@ -853,8 +893,10 @@ export function docRoutes(app: Hono, s: Session): void {
     /* A place is a line, as written: an address, or a link the page opens (#735). A blank one is none. */
     if ("where" in body) change.where = whereOf(body.where) ?? null;
     const series = seriesChangeOf(body);
-    if (!Object.keys(change).length && !Object.keys(series).length)
-      throw err(400, "expected `start`, `end`, `where`, `repeat`, `until` or `skip`");
+    /* A reminder is its own line, written after the event's (`withRemind`, #737). */
+    const remind = remindAsked(body);
+    if (!Object.keys(change).length && !Object.keys(series).length && remind === undefined)
+      throw err(400, "expected `start`, `end`, `where`, `repeat`, `until`, `skip` or `remind`");
     /* A writer that read the file says so — an agent answering *all* for a series — and a stale read is a 409. */
     if (body.base != null) {
       const current = await mustRead(s.vault, name, "note");
@@ -865,15 +907,17 @@ export function docRoutes(app: Hono, s: Session): void {
       name,
       "note",
       (t) => {
-        const other = Object.values(change).some((v) => v !== null) ? otherKind(name, t) : undefined;
+        const other = Object.values(change).some((v) => v !== null) || remind ? otherKind(name, t) : undefined;
         if (other) throw err(400, other);
         const asked = { ...change };
         const was = eventOf(t);
         if (asked.start && !("end" in asked) && was?.end !== undefined && isDay(was.end) !== isDay(asked.start)) asked.end = null;
         /* A plain note made an event is written `kind: event` with its start (`eventChangeFor`), and an
            event made a plain note again loses that line with its times — its place stays, unread. */
-        const next = withSeries(withEvent(t, asked), series);
+        const lines = withSeries(withEvent(t, asked), series);
+        const next = remind === undefined ? lines : withRemind(lines, remind);
         eventCheck(name, eventOf(next), asked, series);
+        if (remind && !eventOf(next)) throw err(400, `\`${name}\` is not an event: give it a start as well`);
         return next;
       },
       "the event",

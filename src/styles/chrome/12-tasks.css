@@ -630,8 +630,7 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__card-meta .dag-project-chip { max-width: 60%; }
 .dag-select.dag-tasks__project { flex: 0 1 220px; min-width: 0; }
 
-/* The Tasks page. */
-.dag-tasks__layout { display: inline-flex; margin-left: auto; padding: 2px; border: 1px solid var(--dag-color-outline); border-radius: var(--dag-ui-radius-control); }
+/* The Tasks page. A switch's choice (the calendar's views draw theirs with it). */
 .dag-tasks__layout-choice {
   display: inline-flex;
   align-items: center;
@@ -684,24 +683,13 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__tab:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-tasks__tab-n { font-size: var(--chrome-text-xs); color: var(--dag-color-slate); font-variant-numeric: tabular-nums; }
 
-/* The filter line under the top bar: the field, the filters, the count, how the list is ordered and drawn. */
-.dag-tasks__bar {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  min-height: 44px;
-  padding: 6px 16px 6px 24px;
-  background: var(--dag-color-paper);
-  border-top: 1px solid var(--dag-color-outlineSoft);
-  border-bottom: 1px solid var(--dag-color-outlineSoft);
-}
+/*
+ * The Filter card in the header (#668): the field, the fields in use as chips with *Add a filter*, and
+ * the tag. It was a line of its own under the top bar, the third row of chrome over the list.
+ */
 .dag-tasks__find {
-  display: inline-flex;
-  flex: 0 1 220px;
+  display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   min-width: 120px;
@@ -728,18 +716,22 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   border: none;
 }
 .dag-tasks__filter:focus { outline: none; }
+/* The field's box wears the ring (`:focus-within` above); the card's ring on the input inside would be a second. */
+.dag-headerpop__card .dag-tasks__filter:focus-visible { box-shadow: none; }
 .dag-tasks__filter::placeholder { color: var(--dag-color-slate); }
+.dag-tasks__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dag-tasks__filter-acts { display: flex; align-items: center; gap: 6px; }
+.dag-headerpop__card .dag-select.dag-tasks__project { flex: none; width: 100%; }
+/* The count, quiet words in the header before Filter. */
 .dag-tasks__count { flex: none; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
-/* On a phone the count goes under the filters, whole, rather than three words stacked beside them. */
 @media (max-width: 719px) {
-  .dag-tasks__bar { flex-wrap: wrap; row-gap: 6px; padding-inline: 16px; }
-  .dag-tasks__find { flex: 1 1 140px; min-height: 40px; }
+  .dag-tasks__find { min-height: 40px; }
   .dag-tasks__filter { font-size: var(--chrome-text-lg); }
-  .dag-tasks__bar > .dag-tasks__spacer { display: none; }
-  .dag-tasks__count { flex-basis: 100%; }
+  /* The header's line has a phone's width: the count is said by the tabs' numbers there. */
+  .dag-toolbar .dag-tasks__count { display: none; }
 }
-/* The filter line's three quiet buttons — Filter, Order, Display — and a field in use as a chip
-   (#311): the chip opens the field's values, its × clears it. */
+/* The quiet buttons — the header's Display, the Filter card's *Add a filter* — and a field in use as
+   a chip (#311): the chip opens the field's values, its × clears it. */
 .dag-tasks__line-button { flex: none; color: var(--dag-color-slate); }
 .dag-tasks__line-button:hover { color: var(--dag-color-ink); }
 .dag-tasks__chip {
@@ -1310,3 +1302,10 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 /* A sidebar row held over the canvas, which is where it would land. */
 .dag-viewport[data-dag-drop-file] { outline: 2px dashed var(--dag-color-accent); outline-offset: -6px; }
 
+
+/* -- a task's plan (#720): carried over, left this week, today — worked out, never written ------- */
+
+.dag-task-plan { flex: none; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
+.dag-task-plan[data-dag-task-plan="carried"],
+.dag-task-plan[data-dag-taskbar-plan="carried"] { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
+.dag-taskpanel__value .dag-task-plan { margin-left: 8px; }

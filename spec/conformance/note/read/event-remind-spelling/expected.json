@@ -1,0 +1,18 @@
+{
+  "about": "A reminder is read lenient in spelling only: trimmed, a space before its unit and the unit in either case, and reported normalised (#737).",
+  "bom": false,
+  "frontmatter": "kind: event\nstart: 2026-12-05\nremind: \" 1 D \"",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-05",
+    "remind": "1d"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

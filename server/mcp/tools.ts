@@ -49,6 +49,9 @@ import { eventText } from "../../src/note/event";
 import { logText } from "../../src/note/log";
 import { repeatOf, untilOf, withSeries } from "../../src/note/repeat";
 import { occurrences } from "../../src/note/series";
+import { remindProblem, withRemind } from "../../src/note/remind";
+import type { Plan } from "../../src/note/plan";
+import { plusWeeks } from "../../src/note/week";
 import { joinOf, withJoin } from "../../src/note/project";
 import { FetchRefused, fetchFile, type Fetched } from "../fetch";
 import { endsBeforeItStarts, placed, withTitle } from "../frontmatter";
@@ -194,8 +197,8 @@ const inFolder = (folder: string | undefined, leaf: string) =>
 
 /** The first and last day an event touches, as written. */
 /**
- * An event as `event_list` reports it: its times, whether it is all day, where — `null` for none — and
- * how it repeats: `null`, or its rule, the last day it can fall on and the days it skips.
+ * An event as `event_list` reports it: its times, whether it is all day, where and its reminder — `null` for none —
+ * and how it repeats: `null`, or its rule, the last day it can fall on and the days it skips.
  */
 const eventFields = (event: {
   start: string;
@@ -204,12 +207,14 @@ const eventFields = (event: {
   repeat?: string;
   until?: string;
   skip?: string[];
+  remind?: string;
 }) => ({
   start: event.start,
   end: event.end ?? null,
   all_day: isDay(event.start),
   where: event.where ?? null,
   repeat: event.repeat ? { rule: event.repeat, until: event.until ?? null, skip: event.skip ?? [] } : null,
+  remind: event.remind ?? null,
 });
 
 /** An occurrence as `event_list` reports it: `null` for no end. */
@@ -237,12 +242,12 @@ function inRange(
 
 /** The body `event_set` sends: each field it was given, `"none"` as `null`, and a plain note made again with no times. */
 function eventBody(name: string, given: Record<string, unknown>): Record<string, unknown> {
-  const { start, end, where, repeat, until, skip } = given;
+  const { start, end, where, repeat, until, skip, remind } = given;
   const body: Record<string, unknown> = { name };
   if (start === "none") Object.assign(body, { start: null, end: null });
   else if (start !== undefined) body.start = start;
   if (end !== undefined && start !== "none") body.end = end === "none" ? null : end;
-  for (const [key, value] of Object.entries({ where, repeat, until }))
+  for (const [key, value] of Object.entries({ where, repeat, until, remind }))
     if (value !== undefined) body[key] = value === "none" ? null : value;
   if (skip !== undefined) body.skip = skip;
   return body;
@@ -322,6 +327,8 @@ const taskRow = (
   due: task.due ?? null,
   start: task.start ?? null,
   who: task.who ?? null,
+  week: task.week ?? null,
+  day: task.day ?? null,
   project,
   milestone,
   tags,
@@ -835,7 +842,7 @@ const boardTools: Tool[] = [
 ];
 
 const noteTools = kindTools("note", {
-  list: "Every note in a vault, with its title and id, and every folder.\n\n`tasks` says which notes are tasks (a `status:` and maybe a `due:` and a `start:`), `projects` which are projects (a `project:` and maybe a `hue:`), `events` which are events (`kind: event`, or a `start:` on a note that is no task, and maybe an `end:` and a `where:`); `created` when each was made, in UTC.",
+  list: "Every note in a vault, with its title and id, and every folder.\n\n`tasks` says which notes are tasks (a `status:` and maybe a `due:` and a `start:`), `projects` which are projects (a `project:` and maybe a `hue:`), `events` which are events (`kind: event`, or a `start:` on a note that is no task, and maybe an `end:`, a `where:` and a `remind:`); `created` when each was made, in UTC.",
   read: "One note's whole text — Markdown with optional frontmatter — and the `base` a write of it must carry. A reference to another document is `[Title](dag:<id>)`; an embed `![Title](dag:<id>)`. A plain `[[wikilink]]` is followed by name and never rewritten.",
   create:
     "Make a note. The name is settled by the server — numbered if taken. With a `title` the file is named after it, in the folder `name` gives (`work/` puts it in `work`); with neither text nor title it starts *Untitled*, as New note does. Plain Markdown: headings, lists, checklists, tables, quotes, code, images.",
@@ -1153,7 +1160,7 @@ const taskTools: Tool[] = [
   tool({
     name: "task_list",
     description: withNote(
-      "Every task — a note whose frontmatter says `kind: task` — with its `number` (`#31`, the vault's count; null until one is minted), title, `state`, priority (`urgent`, `high`, `medium`, `low`, or null for none), due date, start date, `who` (the agent it is handed to; null for the person's own) and the project it is in (its name, off the task's `project:` line) and the milestone it names, in the Tasks page's order: in progress, in review, todo, inbox, backlog, done, cancelled, each by due date then title. A task with a start and a due date spans the days between on the calendar. A note with only a `status:` line is not a task.\n\n" +
+      "Every task — a note whose frontmatter says `kind: task` — with its `number` (`#31`, the vault's count; null until one is minted), title, `state`, priority (`urgent`, `high`, `medium`, `low`, or null for none), due date (a deadline), start date, `week` (the week it is planned for, `2026-W49`; null for none) and `day` (its pick inside that week; null for none — `task_plan` sets both, `task_week` lists a week), `who` (the agent it is handed to; null for the person's own) and the project it is in (its name, off the task's `project:` line) and the milestone it names, in the Tasks page's order: in progress, in review, todo, inbox, backlog, done, cancelled, each by due date then title. A task with a start and a due date spans the days between on the calendar. A note with only a `status:` line is not a task.\n\n" +
         "The seven states: `inbox` (captured, not yet decided), `backlog` (worth doing, not now), `todo` (next), `in-progress`, `in-review` (the work is back and waits for the person), `done`, `cancelled`.\n\n" +
         "`parent` is the number of the task it is a sub-task of and `blocked_by` the number of the task it waits on, each null for none; `subtasks` is a parent's count, `{done, total}` of its sub-tasks with a cancelled one counted in neither (null when it has none), and `blocked` is true while the task it waits on is listed and not finished.\n\n" +
         "`number` finds one task by its number (`31` or `#31`). `project` narrows to one project, named by its name or its note — wherever a task's file is — or `none` for the tasks in no project. `state` narrows to one state. `tag` narrows to the tasks carrying one tag, ignoring case — or `none` for those carrying none.",
@@ -1282,6 +1289,59 @@ const taskTools: Tool[] = [
     },
   }),
   tool({
+    name: "task_plan",
+    description: withNote(
+      "Plan a task (#720): set or clear its `week` — the week it is planned for — and its `day`, a pick for one day inside that week. A task has a day, not an hour: a thing with an hour is an event.\n\n" +
+        '`week` is an ISO week label (`2026-W49`), `"this"` or `"next"`, or `"none"` to take it off (which takes the day off too). `day` is `YYYY-MM-DD`, `"today"`, or `"none"` to take the pick off; a day sets the week to the one that holds it, and a week that does not hold the task\'s day takes the day off. Weeks start on the day Settings says (*Weeks start on*); in a vault whose weeks start on Sunday or Saturday, `2026-W49` is the week that holds that ISO week\'s Monday. "Today" is in the vault\'s time zone. Only the `week:` and `day:` lines change. A deadline is `task_set`\'s `due`.',
+    ),
+    write: true,
+    input: {
+      name: z.string(),
+      week: z.string().optional(),
+      day: z.string().optional(),
+      vault,
+    },
+    run: async ({ name, week, day, vault: v }, kit) => {
+      kit.needWrite("plan a task");
+      if (week === undefined && day === undefined) throw new ToolError("say what to plan: a `week`, a `day`, or both");
+      const needNow = week === "this" || week === "next" || day === "today";
+      const now = needNow ? await kit.api("GET", "/__board/week", { vault: v }) : null;
+      const body: Record<string, unknown> = { name };
+      if (week !== undefined)
+        body.week = week === "none" ? null : week === "this" ? now.thisWeek : week === "next" ? plusWeeks(now.thisWeek, 1) : week;
+      if (day !== undefined) body.day = day === "none" ? null : day === "today" ? now.today : day;
+      return kit.api("POST", "/__board/task/plan", { vault: v, body });
+    },
+  }),
+  tool({
+    name: "task_week",
+    description: withNote(
+      'A week\'s tasks (#720): every task planned for `week` (an ISO week label such as `2026-W49`, `"next"`, or left out for this week) and, for this week, every task carried into it — planned for a week that ended with it unfinished — each with its `number`, title, `state`, `day` (its pick, or null), `due` and what its plan says today: `carried` (how many weeks it has been carried; null when it is not), `left` (a pick from an earlier day this week, not finished), `today` (picked for today) and `overdue` (its due date has passed, not finished). Carried over is worked out from the `week:` line and today, never written: a carried task stays as it is until the person keeps it in this week (`task_plan` with `week: "this"`), sends it to Backlog or cancels it (`task_set`). The answer says the days the week holds (`first`, `last`, by *Weeks start on*) and today, in the vault\'s time zone.',
+    ),
+    write: false,
+    input: { week: z.string().optional(), vault },
+    run: async ({ week, vault: v }, kit) => {
+      let asked = week;
+      if (week === "next") asked = plusWeeks((await kit.api("GET", "/__board/week", { vault: v })).thisWeek, 1);
+      const got = await kit.api("GET", "/__board/week", { vault: v, query: asked && asked !== "this" ? { week: asked } : {} });
+      const tasks = (got.tasks as { name: string; title: string; task: Task; plan: Plan }[]).map(
+        ({ name, title, task, plan }) => ({
+          name,
+          number: task.number ?? null,
+          title,
+          state: task.state,
+          day: task.day ?? null,
+          due: task.due ?? null,
+          carried: plan.carried ?? null,
+          left: plan.left === true,
+          today: plan.today === true,
+          overdue: plan.overdue === true,
+        }),
+      );
+      return { week: got.week, first: got.first, last: got.last, this_week: got.thisWeek, today: got.today, tasks };
+    },
+  }),
+  tool({
     name: "task_log",
     description: withNote(
       "Add a line to a task's log: say what you did, found or decided, in a sentence a person reads later — `Two calls done. Both stopped at the CSV step.`\n\n" +
@@ -1338,7 +1398,7 @@ const eventTools: Tool[] = [
   tool({
     name: "event_list",
     description: withNote(
-      "Every event — a note that says `kind: event`, or has a `start:` and is no task or project — soonest first, with its title, `start`, `end`, whether it is `all_day`, `where` it is, how it `repeat`s, and the project it is in. An event across days is one entry, and so is an event that repeats: one file is the series.\n\n" +
+      "Every event — a note that says `kind: event`, or has a `start:` and is no task or project — soonest first, with its title, `start`, `end`, whether it is `all_day`, `where` it is, how it `repeat`s, how long before it the app reminds (`remind`), and the project it is in. An event across days is one entry, and so is an event that repeats: one file is the series.\n\n" +
         "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops — with none, it lasts an hour. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its name or its note — an event is in one when its `project:` line names it — or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.\n\n" +
         "`repeat` is `null`, or the series: its `rule` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included, `null` for never), and the days it `skip`s. Its first occurrence is `start`, and every occurrence keeps that wall-clock time in the vault's time zone; `monthly` on a day a month lacks falls on the month's last day, and `yearly` on 29 February on 28 February. A series is listed when one of its occurrences touches `since`–`until`, and with both given its `occurrences` there are listed too (at most 1,100), each with its `date` — the day to name in `event_set`'s `date`.\n\n" +
         "With both `since` and `until`, `outside` lists the events of the person's other calendars on those days too (`calendar_list` names them), each occurrence of its own repeats on its own — worked out from its calendar's rule, never a series here: `{calendar, title, start, end, all_day, where}`. They are not files and cannot be changed here: read from the last copy the app has, which may be a few minutes old. They are in no project and carry no tags, so `project` or `tag` (but `none`) leaves them out.",
@@ -1411,7 +1471,7 @@ const eventTools: Tool[] = [
     name: "event_create",
     description: withNote(
       "Make an event: a note titled `title` that says `kind: event`, with a `start:`, an `end:` and, if given, `where:` it is.\n\n" +
-        "All day is a date — `start: 2026-10-12`, `end: 2026-10-14` is three days, one event across them. A time is `2026-10-03T09:00`, **read in the vault's time zone** (`whoami` says which) — so write the wall-clock time they asked for and no offset; one with an offset, `+02:00` or `Z`, is the moment it names. Its `end` is the moment it stops; a time with no `end` is given one an hour on, and a date with none is that one day. `where` is an address, kept as written, or a link (`https://…`), which the page opens. `repeat` makes it a series, one file: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`, its first occurrence `start`; `until` (`YYYY-MM-DD`, included) is the last day it can fall on. Its file is named after the title, in `folder` if given; `project` puts it in a project, by its name — a `project:` line, wherever the file is. Its description is the note's body: write it with `note_write`. Without a `project`, the file is byte for byte what the page's New event writes for the same title, times and place.",
+        "All day is a date — `start: 2026-10-12`, `end: 2026-10-14` is three days, one event across them. A time is `2026-10-03T09:00`, **read in the vault's time zone** (`whoami` says which) — so write the wall-clock time they asked for and no offset; one with an offset, `+02:00` or `Z`, is the moment it names. Its `end` is the moment it stops; a time with no `end` is given one an hour on, and a date with none is that one day. `where` is an address, kept as written, or a link (`https://…`), which the page opens. `repeat` makes it a series, one file: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`, its first occurrence `start`; `until` (`YYYY-MM-DD`, included) is the last day it can fall on. `remind` is how long before its start — each occurrence's — the app reminds, while it is open: a number and `m`, `h` or `d` (`30m`, `1h`, `1d`), and an all-day event's start is the start of its day. Its file is named after the title, in `folder` if given; `project` puts it in a project, by its name — a `project:` line, wherever the file is. Its description is the note's body: write it with `note_write`. Without a `project`, the file is byte for byte what the page's New event writes for the same title, times and place.",
     ),
     write: true,
     input: {
@@ -1419,6 +1479,7 @@ const eventTools: Tool[] = [
       start: z.string(),
       end: z.string().optional(),
       where: z.string().optional(),
+      remind: z.string().optional(),
       folder: z.string().optional(),
       /* A series (#736): its rule and the last day it can fall on. */
       repeat: z.string().optional(),
@@ -1427,8 +1488,10 @@ const eventTools: Tool[] = [
       tags: tagsInput,
       vault,
     },
-    run: async ({ title, start, end, where, repeat, until, folder, project, tags, vault: v }, kit) => {
+    run: async ({ title, start, end, where, remind, repeat, until, folder, project, tags, vault: v }, kit) => {
       kit.needWrite("make an event");
+      const problem = remind === undefined ? undefined : remindProblem(remind);
+      if (problem) throw new ToolError(problem);
       const zone = await zoneOf(kit, v);
       const change: { start: string; end?: string } = { start: "" };
       try {
@@ -1453,6 +1516,8 @@ const eventTools: Tool[] = [
       });
       if (project !== undefined)
         text = withJoin(text, { project: projectLine(project, await kit.api("GET", "/__board/list", { vault: v })) });
+      /* A reminder is its own line, after the event's (`withRemind`, #737). */
+      if (remind !== undefined) text = withRemind(text, remind);
       const event = eventOf(text)!;
       if (endsBeforeItStarts(event))
         throw new ToolError(`\`${change.end}\` is before \`${change.start}\`: an event ends after it starts`);
@@ -1465,8 +1530,8 @@ const eventTools: Tool[] = [
   tool({
     name: "event_set",
     description: withNote(
-      "Move an event, say where it is, or make a plain note one by giving it a `start`.\n\n" +
-        '`start`, `end` and `where` are what `event_create` takes — a time with no offset is in the vault\'s time zone — and `end: "none"` takes the end off, `where: "none"` the place, and `start: "none"` makes it a plain note again, taking out its times and its `kind: event` line (its place stays in the file, unread). A plain note given a `start` is written `kind: event` too. Only those lines change. A task is refused: its dates are `task_set`\'s `start` and `due`.\n\n' +
+      "Move an event, say where it is or when it reminds, or make a plain note one by giving it a `start`.\n\n" +
+        '`start`, `end`, `where` and `remind` are what `event_create` takes — a time with no offset is in the vault\'s time zone — and `end: "none"` takes the end off, `where: "none"` the place, `remind: "none"` the reminder, and `start: "none"` makes it a plain note again, taking out its times and its `kind: event` line (its place stays in the file, unread). A plain note given a `start` is written `kind: event` too. Only those lines change. A task is refused: its dates are `task_set`\'s `start` and `due`.\n\n' +
         '**An event that repeats needs `scope`.** `scope: "all"` changes the series\' one file, and every occurrence follows. `scope: "this"` with `date` (`YYYY-MM-DD`, the occurrence\'s, as `event_list` names it) changes that occurrence alone: it becomes a note of its own — the series\' fields without `repeat`, `until` and `skip`, at the `start`, `end` and `where` sent (any left out are the occurrence\'s own) — and the series skips that date. `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`, or `"none"` to make it one event again), `until` (`YYYY-MM-DD`, included, or `"none"`) and `skip` (the dates it does not happen; `[]` for none) are the series\' own lines.',
     ),
     write: true,
@@ -1475,6 +1540,7 @@ const eventTools: Tool[] = [
       start: z.string().optional(),
       end: z.string().optional(),
       where: z.string().optional(),
+      remind: z.string().optional(),
       /* Asked of a series (#736): which occurrences a change is to. */
       scope: z.enum(["this", "all"]).optional(),
       date: z.string().optional(),
@@ -1483,11 +1549,13 @@ const eventTools: Tool[] = [
       skip: z.array(z.string()).optional(),
       vault,
     },
-    run: async ({ name, start, end, where, repeat, until, skip, scope, date, vault: v }, kit) => {
+    run: async ({ name, start, end, where, repeat, until, skip, remind, scope, date, vault: v }, kit) => {
       kit.needWrite("change an event");
-      const body = eventBody(name, { start, end, where, repeat, until, skip });
+      const body = eventBody(name, { start, end, where, repeat, until, skip, remind });
       if (Object.keys(body).length === 1)
-        throw new ToolError("say what to change: a `start`, an `end`, `where`, `repeat`, `until`, `skip`, or more than one");
+        throw new ToolError(
+          "say what to change: a `start`, an `end`, `where`, `repeat`, `until`, `skip`, `remind`, or more than one",
+        );
       /* A series asks which: the one occurrence on `date`, or the series' file (#736). */
       const read = await kit.api("GET", "/__board/get", { vault: v, query: { name, kind: "note" } });
       const series = typeof read?.text === "string" ? eventOf(read.text)?.repeat : undefined;
@@ -1502,9 +1570,9 @@ const eventTools: Tool[] = [
       if (scope === "all") return kit.api("POST", "/__board/event", { vault: v, body: { ...body, base: read.base } });
       if (!date)
         throw new ToolError('`scope: "this"` changes one occurrence: say which, as its `date` (`YYYY-MM-DD`, from `event_list`)');
-      if (start === "none" || repeat !== undefined || until !== undefined || skip !== undefined)
+      if (start === "none" || repeat !== undefined || until !== undefined || skip !== undefined || remind !== undefined)
         throw new ToolError(
-          '`repeat`, `until` and `skip` are the series\', and `start: "none"` would end it: send them with `scope: "all"`',
+          '`repeat`, `until`, `skip` and `remind` are the series\', and `start: "none"` would end it: send them with `scope: "all"`',
         );
       const { name: _, ...change } = body;
       return kit.api("POST", "/__board/event/occurrence", { vault: v, body: { name, date, ...change, base: read.base } });

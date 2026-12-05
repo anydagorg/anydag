@@ -64,12 +64,13 @@ none of them.
 | `title` | the note's title, when it is a string that is not blank, trimmed. Otherwise there is none, and an app may show the file's name. |
 | `id` | the document id ([`vault.md`](vault.md), *Document ids*) |
 | `kind` | what the note is: `task`, `event` or `project` (below) |
-| `number` `state` `due` `start` `priority` `who` | a **task** (below), when `kind` is `task` |
+| `number` `state` `due` `start` `priority` `who` `week` `day` | a **task** (below), when `kind` is `task` |
 | `parent` `blocked-by` | a task's **sub-task and blocker** lines (below), when `kind` is `task` |
 | `state` `target` `milestones` | a **project** (below), when `kind` is `project` |
 | `project` `milestone` | the project a note is **in** (below), unless the note is a project |
 | `start` `end` `where` | an **event** (below), unless the note is a task or a project |
 | `repeat` `until` `skip` | a **series**: an event that repeats (below) |
+| `remind` | an event's **reminder** (below) |
 | `tags` | the **tags** (below) |
 
 A `status:` line is not one of them. It is the author's, like any key the table does not name.
@@ -97,6 +98,8 @@ A note is a task when its `kind` is `task`, **and only then**. Its fields:
 | `due`, `start` | a calendar date `YYYY-MM-DD` (year ≥ 1, a real day of the proleptic Gregorian calendar), trimmed | absent |
 | `priority` | `urgent` `high` `medium` `low` (trimmed, any case) | absent |
 | `who` | a string that is not blank, trimmed: the agent the task is handed to | absent (the person's own) |
+| `week` | an ISO 8601 week label `YYYY-Www` naming a week the year has (`2026-W49`; `2026-W53` but not `2027-W53`), trimmed, lenient in the case of the `W`, a missing hyphen and a one-digit week (`2026-w9` is `2026-W09`) | absent |
+| `day` | a calendar date, as `due` | absent |
 
 Before a state is compared, the value is trimmed, lower-cased, and each run of white space or `_`
 becomes one `-`. `to-do` means `todo` and `canceled` means `cancelled`. A state that is none of the
@@ -112,6 +115,42 @@ a note is a plain note now, or an event when its `start:` is a moment. No reader
 it on its own.
 
 Cases: `task`, `task-no-state`, `task-invalid-values`, `not-a-task`, `status-start-is-event`.
+
+#### A task's week, day and due date
+
+Three lines, each with one job (v0.2, #720):
+
+- **`week`** is the week the task is planned for.
+- **`day`** is a pick for one day inside that week: what the person said today holds.
+- **`due`** is a deadline something outside the person sets. Most tasks have a week and no due date.
+
+A task has a day, not an hour: a thing with an hour is an event.
+
+**Which days a week holds.** A vault's weeks start on a day of the person's choosing (Sunday,
+Monday or Saturday, or any other; Monday when nobody said). `week: 2026-W49` names **the week that
+holds ISO week 49's Monday**: with weeks starting on Monday, exactly ISO's week (30 November to 6
+December 2026); on Sunday, the Sunday before that Monday to the Saturday after (29 November to 5
+December); on Saturday, the Saturday two days before it to the Friday after (28 November to 4
+December). Each week of any start holds exactly one Monday, so a label names exactly one week and a
+day is in exactly one labelled week. Changing the day weeks start on changes which days a week holds
+and never which week a task is in.
+
+A `day` that a writer sets makes the `week` the week that holds it, and a writer that moves a task's
+`week` away from its `day` takes the `day` out. A `day` with no `week` (written by hand) is read as
+planned for the week that holds it. A reader reports both lines as they read and checks neither
+against the other.
+
+**What they say today is worked out, never written.** "Today" is a day in the vault's time zone.
+
+- A task that is not finished and planned for a week before this one is **carried over**, by the
+  number of weeks between the two. Nothing is written to its file until the person keeps it in this
+  week, sends it to Backlog or cancels it.
+- A task that is not finished whose `day` is an earlier day of this week is **left this week**.
+- A task that is not finished whose `due` is before today is **overdue**, and an app says so in
+  words, with the date.
+
+Cases: `task-week-day`, `task-week-invalid`, and `weeks.json` (the labels, the days a week holds,
+and the week that holds a day, for each start).
 
 #### The log
 
@@ -133,9 +172,10 @@ entry, oldest first.
   trimmed. An entry with no stamp has only `text`. A line indented under an entry goes on with it,
   joined with one space. Any other line in the section — blank, a paragraph — is no entry.
 - What an entry says is the writer's: the app writes `Todo to In progress` for a change of state,
-  `Handed to <who>` and `Back from <who>` for a change of `who`, and `Moved to <project>` or
-  `Moved out of <project>` when its `project:` line comes to name another project, or goes (#719). A
-  reader does not interpret them.
+  `Handed to <who>` and `Back from <who>` for a change of `who`, `Planned for the week of 7 Dec 2026`,
+  `Moved to the week of 7 Dec 2026` or `Taken out of the week of 7 Dec 2026` for a change of `week`
+  (said by the ISO Monday that names it), and `Moved to <project>` or `Moved out of <project>` when
+  its `project:` line comes to name another project, or goes (#719). A reader does not interpret them.
 
 Cases: `task-log`, `task-log-not-last`, `task-log-in-fence`, `log-not-a-task`.
 
@@ -312,6 +352,20 @@ first back.
 Cases: `event-repeats`, `event-repeat-unread`, `event-repeat-unknown`, `event-repeat-word`, and
 the occurrences, `occurrences.json`.
 
+#### Reminder
+
+`remind` is how long before its start an app reminds of an event (v0.2, #737): a whole number of up to
+four digits, then `m` (minutes), `h` (hours) or `d` (days), as in `30m`, `1h`, `1d`. It is read lenient
+in spelling only: the value is trimmed, one space may come before the unit, and the unit may be in
+either case. It is reported **normalised**, `30m`: the number with no leading zeros, the unit in lower
+case. Anything else, a number alone, another unit or a value that is not a string, is no reminder, the
+event is read without one, and its line is left as it is. An all-day event's start, for a reminder, is
+the start of its day in the vault's time zone, and a series' reminder is counted from each
+occurrence's start, so each occurrence has one. A reminder is part of an event only: on a note that is
+no event it means nothing. When an app shows it, and whether it shows one missed, is the app's.
+
+Cases: `event-remind`, `event-remind-spelling`, `event-remind-invalid`.
+
 #### Tags
 
 Tags are read **from the lines of the frontmatter, not from YAML**, so a block YAML cannot read can
@@ -371,9 +425,10 @@ Cases: `replace-keep-unknown`, `multi-line-key`, `remove-last-key`, `id`.
 
 ### A task
 
-An edit is `{"task": {"kind"?, "number"?, "state"?, "priority"?, "due"?, "start"?, "who"?}}`. A field
-left out stays as it is, and `null` takes its line out. The lines are set by *Setting keys*, in the
-order `kind`, `number`, `state`, `priority`, `due`, `start`, `who`, with three rules of their own:
+An edit is `{"task": {"kind"?, "number"?, "state"?, "priority"?, "due"?, "start"?, "who"?, "week"?,
+"day"?}}`. A field left out stays as it is, and `null` takes its line out. The lines are set by
+*Setting keys*, in the order `kind`, `number`, `state`, `priority`, `due`, `start`, `who`, `week`,
+`day`, with three rules of their own:
 
 - **Making a note a task** (`"kind": "task"`) writes `state: inbox` too, unless the edit names a
   state or the note already has a `state:` line that names one of the seven. A task made a note and
@@ -383,12 +438,12 @@ order `kind`, `number`, `state`, `priority`, `due`, `start`, `who`, with three r
 - A `number:` the note did not have goes **right after the `kind:` line's lines** when there is
   one, and at the end of the block otherwise.
 
-`state`, `priority`, `due` and `start` are written bare. A `who` is written bare when every YAML
+`state`, `priority`, `due`, `start`, `week` (as `YYYY-Www`) and `day` are written bare. A `who` is written bare when every YAML
 (1.1 and 1.2) reads it back as the same string, and otherwise as a JSON string: `yes`, `123`, a
 name holding `: `. That is the tags writer's rule (below). A writer never writes `status:`.
 
 Cases: `task-make`, `task-unmake`, `task-remake`, `task-number`, `task-state`, `task-who`,
-`task-status-kept`.
+`task-status-kept`, `task-plan`, `task-plan-move`.
 
 ### A log entry
 
@@ -480,6 +535,16 @@ Cases: `project-make`, `project-milestones`, `project-unmake`.
 An edit is `{"join": {"project"?, "milestone"?}}`. Each is set by *Setting keys*, written as the tags
 writer writes an entry. A new `milestone:` goes right after the `project:` line's lines. Leaving a
 project (`"project": null`) takes the `milestone:` line out too. Cases: `join-set`, `join-leave`.
+
+### A reminder
+
+An edit is `{"remind": "…" | null}`. A value is written as it is reported (normalised, `30m`), and
+`null` takes its line out. The line is set by *Setting keys*; a new one goes right after the event's
+last line, the first present of `skip`, `until`, `repeat`, `where`, `end` and
+`start`, and at the end of the block when the note
+has none of them. A writer checks the value first and refuses one that is no reminder, saying why.
+
+Cases: `event-remind`, `event-remind-remove`, `event-remind-series`.
 
 ### Tags
 

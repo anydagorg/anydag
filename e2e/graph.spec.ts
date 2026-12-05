@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { openDisplay } from "./header";
 
 /**
  * The Graph page (#459): it settles and then **nothing runs** — no frame at rest, no worker and no
@@ -155,22 +156,29 @@ test("settles and then draws nothing; a file found by name opens on a press, and
   expect(await counts(page)).toEqual({ workers: 1, contexts: 1 });
 });
 
-test("the panel colours by a field, filters by its legend, and a chip takes a filter off", async ({ page }) => {
+test("Display marks by a field, filters by its legend, and a chip takes a filter off", async ({ page }) => {
   const ws = await vault(page);
   await page.goto(`/?graph=1&vault=${ws}`);
   await opened(page, "9 of 9 files");
-  const shown = page.locator("[data-dag-graph-counts]");
+  /* The counts are the header's; what was the floating panel is the header's Display (#668). */
+  const shown = page.locator("[data-dag-pageheader] [data-dag-graph-counts]");
+  const display = page.locator("[data-dag-graph-display]");
+  await expect(display).toHaveAccessibleName("Display");
+  await openDisplay(page, "data-dag-graph-display", "data-dag-graph-panel");
 
   await page.locator("[data-dag-graph-colour-by]").selectOption({ label: "Tag" });
   await expect(page.locator('[data-dag-graph-value="sea"]')).toBeVisible();
   await page.locator('[data-dag-graph-value="sea"] [data-dag-graph-only]').click();
   await expect(shown).toContainText("4 of 9 files");
   await expect(page.locator('[data-dag-graph-value="shore"] [data-dag-graph-toggle]')).toHaveAttribute("aria-pressed", "false");
+  /* The card is out of sight once shut, so its button says a filter is on — as a number. */
+  await expect(display).toHaveAccessibleName("Display, 1 on");
 
-  /* Coloured by something else, the filter is a chip, and the chip takes it off. */
+  /* Marked by something else, the filter is a chip, and the chip takes it off. */
   await page.locator("[data-dag-graph-colour-by]").selectOption({ label: "Kind" });
   await page.locator('[data-dag-graph-chip="tag"]').click();
   await expect(shown).toContainText("9 of 9 files");
+  await expect(display).toHaveAccessibleName("Display");
 
   /* Files with no links go and come back. */
   await page.locator("[data-dag-graph-orphans]").click();

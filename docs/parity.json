@@ -389,6 +389,22 @@
       "mcp": {"via": ["task_create", "task_set"], "why": "An agent never asks for a number on its own: making a task, or making a note one, is what mints it, in the same write."}
     },
     {
+      "id": "task.plan",
+      "area": "Tasks",
+      "what": "Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week",
+      "rest": ["POST /__board/task/plan"],
+      "cli": {"admin": false},
+      "mcp": ["task_plan"]
+    },
+    {
+      "id": "task.week",
+      "area": "Tasks",
+      "what": "A week's tasks, with what is carried into this week from a week that ended, left this week, picked for today or overdue — worked out, never written",
+      "rest": ["GET /__board/week"],
+      "cli": {"admin": false},
+      "mcp": ["task_week"]
+    },
+    {
       "id": "task.parent",
       "area": "Tasks",
       "what": "Make a task a sub-task of another by its number, or of none; a loop through any chain is refused in words",
@@ -407,7 +423,7 @@
     {
       "id": "event.list",
       "area": "Events",
-      "what": "Every event, with when it starts and ends, where it is and how it repeats — a series once, with its occurrences in a range — soonest first; one project or tag",
+      "what": "Every event, with when it starts and ends, where it is, how it repeats and its reminder — a series once, with its occurrences in a range — soonest first; one project or tag",
       "rest": ["GET /__board/list"],
       "cli": {"admin": false},
       "mcp": ["event_list"]
@@ -415,7 +431,7 @@
     {
       "id": "event.create",
       "area": "Events",
-      "what": "Make an event: a note that says kind: event, with a start, an end, a place, and how it repeats",
+      "what": "Make an event: a note that says kind: event, with a start, an end, a place, how it repeats and a reminder",
       "rest": ["POST /__board/create"],
       "cli": {"admin": false},
       "mcp": ["event_create"]
@@ -423,7 +439,7 @@
     {
       "id": "event.set",
       "area": "Events",
-      "what": "Move an event, say where it is, make it repeat (`repeat`, `until`, `skip`), or make a note an event and back",
+      "what": "Move an event, say where it is, make it repeat (`repeat`, `until`, `skip`), say when it reminds, or make a note an event and back",
       "rest": ["POST /__board/event"],
       "cli": {"admin": false},
       "mcp": ["event_set"]
