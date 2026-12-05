@@ -389,6 +389,22 @@
       "mcp": {"via": ["task_create", "task_set"], "why": "An agent never asks for a number on its own: making a task, or making a note one, is what mints it, in the same write."}
     },
     {
+      "id": "task.plan",
+      "area": "Tasks",
+      "what": "Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week",
+      "rest": ["POST /__board/task/plan"],
+      "cli": {"admin": false},
+      "mcp": ["task_plan"]
+    },
+    {
+      "id": "task.week",
+      "area": "Tasks",
+      "what": "A week's tasks, with what is carried into this week from a week that ended, left this week, picked for today or overdue — worked out, never written",
+      "rest": ["GET /__board/week"],
+      "cli": {"admin": false},
+      "mcp": ["task_week"]
+    },
+    {
       "id": "task.parent",
       "area": "Tasks",
       "what": "Make a task a sub-task of another by its number, or of none; a loop through any chain is refused in words",

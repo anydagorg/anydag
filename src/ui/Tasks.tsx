@@ -57,6 +57,7 @@ import { TASKS_DISPLAY, writePref } from "@/settings/prefs";
 import { usePref } from "@/settings/usePref";
 
 import { Button, IconButton } from "./controls";
+import { FilterPopover } from "./HeaderPopover";
 import { ListRow } from "./ListRow";
 import { startDrag } from "./pointerDrag";
 import { PageLoading, StateForm } from "./StateForm";
@@ -72,10 +73,12 @@ import {
   filterValueRows,
   FilterChip,
   LineButton,
+  orderRow,
   orderRows,
   filterValue,
 } from "./TasksBar";
 import { DueLabel, PriorityMark, StatusButton, TaskGlyph } from "./TaskGlyph";
+import { PlanMark, usePlanNow } from "./TaskPlan";
 import { countLine, onTab, rememberOrder, TAB_LABEL, TABS, type Counted, type TaskTab } from "./taskModel";
 import { TaskPicker } from "./TaskPicker";
 import { restoreFromTrash } from "./trashApi";
@@ -92,12 +95,15 @@ import {
   toggleFilter,
   valueCounts,
   type FilterField,
+  type OrderSpec,
   type RowGroup,
+  type TaskColumn,
   type TaskDisplay,
   type TaskFilters,
   type ViewRow,
 } from "./taskView";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
+import type { PageHeader } from "./Toolbar";
 import { blankDraft, NewTaskDialog, NewTaskRow, type NewTaskDraft } from "./NewTask";
 import { Toast, ToastName, ToastWords } from "./Toast";
 import { middle } from "./tabs/intent";
@@ -210,30 +216,52 @@ const same = (a: Task | undefined, b: Task | undefined) =>
   a?.parent === b?.parent &&
   a?.blockedBy === b?.blockedBy;
 
-/** List or board, at the end of the top bar: a radiogroup of two, because it is one choice. */
-export function LayoutToggle({ layout, onLayout }: { layout: TasksLayout; onLayout(next: TasksLayout): void }) {
-  const choices = [
+/**
+ * List or Board, at the top of the Display menu (#668): one choice of two, so two radio rows. It was a
+ * switch at the end of the header, which is the place of the page's views (Open, Done, All).
+ */
+const layoutRows = (layout: TasksLayout, onLayout: (next: TasksLayout) => void): MenuRow[] => [
+  { kind: "heading", key: "h-layout", label: "Layout" },
+  ...[
     { value: "list" as const, label: "List", Icon: List },
     { value: "board" as const, label: "Board", Icon: SquareKanban },
+  ].map(
+    ({ value, label, Icon }): MenuRow => ({
+      key: `layout-${value}`,
+      label,
+      icon: <Icon size={14} strokeWidth={2} aria-hidden="true" />,
+      checked: layout === value,
+      data: { "data-dag-tasks-layout": value },
+      onPick: () => onLayout(value),
+      stay: true,
+    }),
+  ),
+];
+
+/**
+ * The Display menu (#668): List or Board, the order, and on the list the groups and the columns. The
+ * board has no grouping: its columns are its grouping.
+ */
+function displayMenuRows(
+  layout: TasksLayout,
+  onLayout: (next: TasksLayout) => void,
+  order: OrderSpec,
+  openOrder: () => void,
+  display: TaskDisplay,
+  setDisplay: (next: TaskDisplay) => void,
+): MenuRow[] {
+  const head: MenuRow[] = [...layoutRows(layout, onLayout), { kind: "rule", key: "r-order" }, orderRow(order, openOrder)];
+  if (layout !== "list") return head;
+  const column = (c: TaskColumn) =>
+    setDisplay({
+      ...display,
+      hidden: display.hidden.includes(c) ? display.hidden.filter((h) => h !== c) : [...display.hidden, c],
+    });
+  return [
+    ...head,
+    { kind: "rule", key: "r-display" },
+    ...displayRows(display, (group) => setDisplay({ ...display, group }), column),
   ];
-  return (
-    <div className="dag-tasks__layout" role="radiogroup" aria-label="Show tasks as">
-      {choices.map(({ value, label, Icon }) => (
-        <button
-          key={value}
-          type="button"
-          role="radio"
-          aria-checked={layout === value}
-          className="dag-tasks__layout-choice"
-          data-dag-tasks-layout={value}
-          onClick={() => onLayout(value)}
-        >
-          <Icon size={14} strokeWidth={2} aria-hidden="true" />
-          <span>{label}</span>
-        </button>
-      ))}
-    </div>
-  );
 }
 
 /**
@@ -256,7 +284,7 @@ function tabCounts(list: BoardTree): Record<TaskTab, number> {
  * shows every status in its columns, so there none is pressed and a press goes back to the list on
  * that tab.
  */
-export function TaskTabs({
+function TaskTabs({
   tab,
   list,
   board,
@@ -318,7 +346,7 @@ type MenuFor =
   | { of: "status" | "priority" | "due" | "project"; rows: Row[]; at: Spot }
   | { of: "filter"; at: Spot }
   | { of: "filter-values"; field: FilterField; at: Spot }
-  | { of: "order" | "display"; at: Spot };
+  | { of: "order" | "display"; at: Spot; from?: HTMLElement };
 
 /** A message at the foot of the window: what a change to several tasks did, and its Undo. */
 interface Notice {
@@ -339,8 +367,10 @@ type Placed = ViewRow & { row: Row };
 const placed = (r: Row): Placed => ({ name: r.name, title: r.title, project: r.project, task: r.place, row: r });
 
 export function TasksView({
+  header,
   list,
   layout,
+  onLayout,
   onOpen,
   scope = { kind: "all" },
   onScope,
@@ -352,8 +382,11 @@ export function TasksView({
   asking = false,
   onAsk,
 }: {
+  /** The page header, which this page hands its tabs, its Filter, its Display and New task (#668). */
+  header: PageHeader;
   list: BoardTree;
   layout: TasksLayout;
+  onLayout(next: TasksLayout): void;
   onOpen(name: string): void;
   /** Read only: a status is shown and not pressed, a card is opened and not dragged, and no task is made here. */
   locked?: boolean;
@@ -860,14 +893,13 @@ export function TasksView({
           setDisplay(doneOrder ? { ...display, done: o, doneTie: t } : { ...display, order: o, tie: t }),
         );
       case "display":
-        return displayRows(
+        return displayMenuRows(
+          layout,
+          onLayout,
+          order,
+          () => setMenu({ of: "order", at: { ...m.at }, from: m.from }),
           display,
-          (group) => setDisplay({ ...display, group }),
-          (c) =>
-            setDisplay({
-              ...display,
-              hidden: display.hidden.includes(c) ? display.hidden.filter((h) => h !== c) : [...display.hidden, c],
-            }),
+          setDisplay,
         );
     }
   };
@@ -940,226 +972,274 @@ export function TasksView({
     />
   );
 
+  /* Filters in force, said on the Filter button: the field, the chips and the tag are inside it. */
+  const held = inUse.length + (words.length ? 1 : 0) + (tagFilter.kind === "all" ? 0 : 1);
   return (
-    <main
-      ref={page}
-      className="dag-tasks"
-      data-dag-tasks={layout}
-      data-dag-tasks-showing={layout === "list" ? tab : undefined}
-      data-dag-tasks-grouped={layout === "list" ? display.group : undefined}
-      {...hidden}
-    >
-      <div className="dag-tasks__bar">
-        <label className="dag-tasks__find">
-          <Search size={14} strokeWidth={2} aria-hidden="true" />
-          <input
-            className="dag-tasks__filter"
-            type="search"
-            placeholder="Filter tasks"
-            aria-label="Filter tasks"
-            value={words_}
-            data-dag-tasks-filter=""
-            onChange={(e) => setWords(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && words_) {
-                e.preventDefault();
-                setWords("");
-              }
+    <>
+      {header({
+        views: <TaskTabs tab={tab} list={list} board={layout === "board"} onTab={(t) => chooseTab?.(t)} />,
+        children: (
+          <>
+            <span className="dag-tasks__count" data-dag-tasks-count="" aria-live="polite">
+              {tasksCount(list.loaded, total, layout, tab, counted, filtered)}
+            </span>
+            <FilterPopover held={held} hook={{ button: "data-dag-tasks-filters", card: "data-dag-tasks-filters-card" }}>
+              <label className="dag-tasks__find">
+                <Search size={14} strokeWidth={2} aria-hidden="true" />
+                <input
+                  className="dag-tasks__filter"
+                  type="search"
+                  placeholder="Filter tasks"
+                  aria-label="Filter tasks"
+                  value={words_}
+                  data-dag-tasks-filter=""
+                  onChange={(e) => setWords(e.target.value)}
+                  onKeyDown={(e) => {
+                    /* Words first: Escape empties the field, and the next one shuts the card. */
+                    if (e.key === "Escape" && words_) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setWords("");
+                    }
+                  }}
+                />
+              </label>
+              {inUse.length ? (
+                <div className="dag-tasks__chips">
+                  {inUse.map((f) => (
+                    <FilterChip
+                      key={f}
+                      field={f}
+                      filters={filters}
+                      projects={projects}
+                      onOpen={(el) => setMenu({ of: "filter-values", field: f, at: at(el) })}
+                      onClear={() => changeFilters({ ...filters, [f]: [] })}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              <div className="dag-tasks__filter-acts">
+                <LineButton
+                  kind="filter"
+                  label="Add a filter"
+                  expanded={menu?.of === "filter"}
+                  onOpen={(el) => setMenu({ of: "filter", at: at(el) })}
+                />
+                {inUse.length >= 2 ? (
+                  <Button variant="quiet" size="sm" data-dag-tasks-clear-all="" onClick={() => changeFilters(NO_FILTERS)}>
+                    Clear all
+                  </Button>
+                ) : null}
+              </div>
+              <TagSelect
+                list={list}
+                names={taskNames}
+                filter={tagFilter}
+                onFilter={(next) => onTagFilter?.(next)}
+                label="Show the tasks tagged"
+                hook={{ "data-dag-tasks-tag": "" }}
+              />
+            </FilterPopover>
+          </>
+        ),
+        display: () => (
+          <LineButton
+            kind="display"
+            label="Display"
+            expanded={menu?.of === "display" || menu?.of === "order"}
+            onOpen={(el) => setMenu({ of: "display", at: at(el), from: el })}
+          />
+        ),
+        action: {
+          label: "New task",
+          verb: "New",
+          render: (words) => (
+            <Button
+              variant="primary"
+              size="sm"
+              className="dag-tasks__new"
+              data-dag-tasks-new=""
+              title={locked ? undefined : "New task (C)"}
+              onClick={() => (locked ? refuseLocked() : onAsk?.(true))}
+            >
+              <Plus size={14} strokeWidth={2} aria-hidden="true" />
+              {words}
+              <kbd className="dag-tasks-kbd" aria-hidden="true">
+                C
+              </kbd>
+            </Button>
+          ),
+        },
+      })}
+      <main
+        ref={page}
+        className="dag-tasks"
+        data-dag-tasks={layout}
+        data-dag-tasks-showing={layout === "list" ? tab : undefined}
+        data-dag-tasks-grouped={layout === "list" ? display.group : undefined}
+        {...hidden}
+      >
+        {newRow ? (
+          <NewTaskRow draft={draft} onDraft={setDraft} projects={projects} locked={locked} field={field} onMade={onMade} />
+        ) : null}
+        <TasksEmpty loaded={list.loaded} total={total} />
+        {layout === "board" ? (
+          <Columns
+            by={by}
+            onOpen={onOpen}
+            onChange={locked ? undefined : onChange}
+            onCheck={live}
+            chip={chip}
+            into={into}
+            locked={locked}
+          />
+        ) : total > 0 && rows.length === 0 && tabbed.length > 0 ? (
+          <NoMatch
+            words={words_}
+            tab={tab}
+            onClear={() => {
+              setWords("");
+              changeFilters(NO_FILTERS);
+            }}
+            onAll={tab === "open" ? () => chooseTab?.("all") : undefined}
+          />
+        ) : (
+          <div
+            className="dag-tasks__groups"
+            onKeyDown={onListKey}
+            onFocus={(e) =>
+              setFocusedRow((e.target as Element).closest("[data-dag-task-row]")?.getAttribute("data-dag-task-row") ?? null)
+            }
+            onBlur={() => setFocusedRow(null)}
+          >
+            {flat
+              ? rowsOf(
+                  "all",
+                  groups.flatMap((g) => g.rows.map((p) => p.row)),
+                  { "aria-label": groups[0]?.label ?? "Tasks", "data-dag-tasks-group": groups[0]?.key || "none" },
+                )
+              : groups.map((g) => {
+                  const p = locked ? null : preset(g);
+                  const { mark } = g.by === "none" ? { mark: null } : filterValue(g.by, g.key, projects);
+                  return (
+                    <Group
+                      key={g.key || "none"}
+                      id={g.key || "none"}
+                      label={g.label}
+                      mark={mark}
+                      count={g.rows.length}
+                      open={isOpen(g.key)}
+                      onToggle={() =>
+                        setFlipped((had) => {
+                          const out = new Set(had);
+                          if (out.has(groupId(g.key))) out.delete(groupId(g.key));
+                          else out.add(groupId(g.key));
+                          return out;
+                        })
+                      }
+                      onAdd={p ? () => addTo(p) : undefined}
+                    >
+                      {rowsOf(
+                        g.key || "none",
+                        g.rows.map((x) => x.row),
+                        {},
+                      )}
+                    </Group>
+                  );
+                })}
+          </div>
+        )}
+        {selected.size && layout === "list" && !locked ? (
+          <BulkBar
+            count={selected.size}
+            onClear={() => setSelected(new Set())}
+            onAction={(a, el) => {
+              const targets = targetsFor(null);
+              if (a === "trash") void trashAll(targets);
+              else menuFor(a, targets, el);
             }}
           />
-        </label>
-        {inUse.map((f) => (
-          <FilterChip
-            key={f}
-            field={f}
-            filters={filters}
-            projects={projects}
-            onOpen={(el) => setMenu({ of: "filter-values", field: f, at: at(el) })}
-            onClear={() => changeFilters({ ...filters, [f]: [] })}
+        ) : null}
+        {menu ? (
+          <TasksMenu
+            at={menu.at}
+            label={menuLabel(menu)}
+            data={{ "data-dag-task-menu": "rows" in menu && menu.rows.length === 1 ? menu.rows[0]!.name : menu.of }}
+            onClose={() => setMenu(null)}
+            opener={"from" in menu ? menu.from : undefined}
+            rows={menuRows(menu)}
           />
-        ))}
-        <LineButton kind="filter" label="Filter" onOpen={(el) => setMenu({ of: "filter", at: at(el) })} />
-        {inUse.length >= 2 ? (
-          <Button variant="quiet" size="sm" data-dag-tasks-clear-all="" onClick={() => changeFilters(NO_FILTERS)}>
-            Clear all
-          </Button>
         ) : null}
-        <TagSelect
-          list={list}
-          names={taskNames}
-          filter={tagFilter}
-          onFilter={(next) => onTagFilter?.(next)}
-          label="Show the tasks tagged"
-          hook={{ "data-dag-tasks-tag": "" }}
-        />
-        <span className="dag-tasks__spacer" />
-        <span className="dag-tasks__count" data-dag-tasks-count="" aria-live="polite">
-          {tasksCount(list.loaded, total, layout, tab, counted, filtered)}
-        </span>
-        <LineButton kind="order" label="Order" onOpen={(el) => setMenu({ of: "order", at: at(el) })} />
-        {layout === "list" ? (
-          <LineButton kind="display" label="Display" onOpen={(el) => setMenu({ of: "display", at: at(el) })} />
+        {relating ? (
+          <RelationPicker
+            relating={relating}
+            list={list}
+            onTask={(name, task) => setPending((had) => ({ ...had, [name]: task }))}
+            onClose={() => setRelating(null)}
+          />
         ) : null}
-      </div>
-      {newRow ? (
-        <NewTaskRow draft={draft} onDraft={setDraft} projects={projects} locked={locked} field={field} onMade={onMade} />
-      ) : null}
-      <TasksEmpty loaded={list.loaded} total={total} />
-      {layout === "board" ? (
-        <Columns
-          by={by}
-          onOpen={onOpen}
-          onChange={locked ? undefined : onChange}
-          onCheck={live}
-          chip={chip}
-          into={into}
-          locked={locked}
-        />
-      ) : total > 0 && rows.length === 0 && tabbed.length > 0 ? (
-        <NoMatch
-          words={words_}
-          tab={tab}
-          onClear={() => {
-            setWords("");
-            changeFilters(NO_FILTERS);
-          }}
-          onAll={tab === "open" ? () => chooseTab?.("all") : undefined}
-        />
-      ) : (
-        <div
-          className="dag-tasks__groups"
-          onKeyDown={onListKey}
-          onFocus={(e) =>
-            setFocusedRow((e.target as Element).closest("[data-dag-task-row]")?.getAttribute("data-dag-task-row") ?? null)
-          }
-          onBlur={() => setFocusedRow(null)}
-        >
-          {flat
-            ? rowsOf(
-                "all",
-                groups.flatMap((g) => g.rows.map((p) => p.row)),
-                { "aria-label": groups[0]?.label ?? "Tasks", "data-dag-tasks-group": groups[0]?.key || "none" },
-              )
-            : groups.map((g) => {
-                const p = locked ? null : preset(g);
-                const { mark } = g.by === "none" ? { mark: null } : filterValue(g.by, g.key, projects);
-                return (
-                  <Group
-                    key={g.key || "none"}
-                    id={g.key || "none"}
-                    label={g.label}
-                    mark={mark}
-                    count={g.rows.length}
-                    open={isOpen(g.key)}
-                    onToggle={() =>
-                      setFlipped((had) => {
-                        const out = new Set(had);
-                        if (out.has(groupId(g.key))) out.delete(groupId(g.key));
-                        else out.add(groupId(g.key));
-                        return out;
-                      })
-                    }
-                    onAdd={p ? () => addTo(p) : undefined}
-                  >
-                    {rowsOf(
-                      g.key || "none",
-                      g.rows.map((x) => x.row),
-                      {},
-                    )}
-                  </Group>
-                );
-              })}
-        </div>
-      )}
-      {selected.size && layout === "list" && !locked ? (
-        <BulkBar
-          count={selected.size}
-          onClear={() => setSelected(new Set())}
-          onAction={(a, el) => {
-            const targets = targetsFor(null);
-            if (a === "trash") void trashAll(targets);
-            else menuFor(a, targets, el);
+        <input
+          ref={picker}
+          type="date"
+          className="dag-tasks-pills__date"
+          tabIndex={-1}
+          aria-hidden="true"
+          value=""
+          onChange={(e) => {
+            if (e.target.value && picking.length) void changeAll(picking, { due: e.target.value });
+            setPicking([]);
           }}
         />
-      ) : null}
-      {menu ? (
-        <TasksMenu
-          at={menu.at}
-          label={menuLabel(menu)}
-          data={{ "data-dag-task-menu": "rows" in menu && menu.rows.length === 1 ? menu.rows[0]!.name : menu.of }}
-          onClose={() => setMenu(null)}
-          rows={menuRows(menu)}
-        />
-      ) : null}
-      {relating ? (
-        <RelationPicker
-          relating={relating}
-          list={list}
-          onTask={(name, task) => setPending((had) => ({ ...had, [name]: task }))}
-          onClose={() => setRelating(null)}
-        />
-      ) : null}
-      <input
-        ref={picker}
-        type="date"
-        className="dag-tasks-pills__date"
-        tabIndex={-1}
-        aria-hidden="true"
-        value=""
-        onChange={(e) => {
-          if (e.target.value && picking.length) void changeAll(picking, { due: e.target.value });
-          setPicking([]);
-        }}
-      />
-      {asking ? (
-        <NewTaskDialog initial={{ ...draft, title: "" }} projects={projects} onClose={() => onAsk?.(false)} onMade={onMade} />
-      ) : null}
-      {settling ? (
-        <Toast
-          icon={settling.to === "done" ? CircleCheck : Circle}
-          timeout={SETTLE_MS}
-          renew={settling}
-          onTimeout={() => setSettling(null)}
-          onDismiss={() => setSettling(null)}
-          title={`${STATE_LABEL[settling.to]}: ${settling.title}`}
-          data-dag-task-toast={settling.name}
-          actions={
-            <Button size="sm" data-dag-task-undo="" onClick={undo}>
-              Undo
-            </Button>
-          }
-        >
-          <ToastWords>{`${STATE_LABEL[settling.to]}: `}</ToastWords>
-          <ToastName text={settling.title} />
-        </Toast>
-      ) : notice ? (
-        <Toast
-          icon={notice.undo ? Trash2 : CircleAlert}
-          timeout={SETTLE_MS}
-          renew={notice}
-          onTimeout={() => setNotice(null)}
-          onDismiss={() => setNotice(null)}
-          title={notice.text}
-          data-dag-tasks-notice=""
-          actions={
-            notice.undo ? (
-              <Button
-                size="sm"
-                data-dag-tasks-notice-undo=""
-                onClick={() => {
-                  notice.undo?.();
-                  setNotice(null);
-                }}
-              >
+        {asking ? (
+          <NewTaskDialog initial={{ ...draft, title: "" }} projects={projects} onClose={() => onAsk?.(false)} onMade={onMade} />
+        ) : null}
+        {settling ? (
+          <Toast
+            icon={settling.to === "done" ? CircleCheck : Circle}
+            timeout={SETTLE_MS}
+            renew={settling}
+            onTimeout={() => setSettling(null)}
+            onDismiss={() => setSettling(null)}
+            title={`${STATE_LABEL[settling.to]}: ${settling.title}`}
+            data-dag-task-toast={settling.name}
+            actions={
+              <Button size="sm" data-dag-task-undo="" onClick={undo}>
                 Undo
               </Button>
-            ) : undefined
-          }
-        >
-          <ToastWords>{notice.text}</ToastWords>
-        </Toast>
-      ) : null}
-    </main>
+            }
+          >
+            <ToastWords>{`${STATE_LABEL[settling.to]}: `}</ToastWords>
+            <ToastName text={settling.title} />
+          </Toast>
+        ) : notice ? (
+          <Toast
+            icon={notice.undo ? Trash2 : CircleAlert}
+            timeout={SETTLE_MS}
+            renew={notice}
+            onTimeout={() => setNotice(null)}
+            onDismiss={() => setNotice(null)}
+            title={notice.text}
+            data-dag-tasks-notice=""
+            actions={
+              notice.undo ? (
+                <Button
+                  size="sm"
+                  data-dag-tasks-notice-undo=""
+                  onClick={() => {
+                    notice.undo?.();
+                    setNotice(null);
+                  }}
+                >
+                  Undo
+                </Button>
+              ) : undefined
+            }
+          >
+            <ToastWords>{notice.text}</ToastWords>
+          </Toast>
+        ) : null}
+      </main>
+    </>
   );
 }
 
@@ -1269,7 +1349,8 @@ function PrioritySlot({ row: r, onMenu }: { row: Row; onMenu?(row: Row, at: Spot
 /**
  * One task on the list (#723, decisions T5.0 and T5.1 of the design refresh): its **state mark** (the
  * control that finishes it), its **number**, its **title** (which opens it) with what it holds after
- * it — the check items ticked, and a parent's count of its sub-tasks once #718 gives one — then
+ * it — a parent's count of its sub-tasks and *Blocked by #29* (#718), the check items ticked, its tags
+ * and what its week and day say (#720) — then
  * **three slots at the right that keep their place, filled or empty**: project, priority, date. Each
  * slot is a fixed width, so every date starts at the same x down the list, and an empty one leaves
  * its room. Under 720px a row keeps its mark, number, title and date (`chrome/12-tasks.css`, the
@@ -1310,6 +1391,7 @@ function TaskRow({
     if (fresh) ref.current?.scrollIntoView({ block: "nearest" });
   }, [fresh]);
   const items = r.task.items;
+  const now = usePlanNow();
   return (
     <ListRow
       rowRef={ref}
@@ -1371,6 +1453,7 @@ function TaskRow({
             </span>
           ) : null}
           <TagChips tags={r.tags} />
+          <PlanMark task={r.task} now={now} />
         </>
       }
       facts={
@@ -1689,6 +1772,7 @@ function Columns({
   locked: boolean;
 }) {
   const board = useRef<HTMLDivElement>(null);
+  const now = usePlanNow();
 
   const onPress = (row: Row) => (e: ReactPointerEvent<HTMLDivElement>) => {
     const card = e.currentTarget;
@@ -1782,6 +1866,7 @@ function Columns({
                           {r.task.items.done}/{r.task.items.total}
                         </span>
                       ) : null}
+                      <PlanMark task={r.task} now={now} />
                       <span className="dag-tasks__card-due">
                         <DueLabel task={r.task} />
                       </span>

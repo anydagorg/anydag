@@ -237,6 +237,69 @@ for (const r of rules)
   )
     rowNote(`a part of a task's row is heavy and does not need the person (${r.file})`, r.selector);
 
+/* ---- One reading column (#675, decision 4.0) ---- */
+
+/*
+ * Text pages share one column, 650px wide, the same at every width: DESIGN.md's *Home* and *States*.
+ * The width is written once, as `--chrome-column` in `01-base.css`, so a page cannot drift to its own
+ * 640 or 680 and still look like it follows the rule. Two parts are closed enough to hold: no rule in
+ * the chrome types `650px` but that one, and the pages the rule names read the column.
+ */
+const COLUMN_READERS = [".dag-home__column", ".dag-state"];
+const columnProblems = [];
+for (const r of rules) {
+  if (!/\b650px\b/.test(r.decls)) continue;
+  if (r.selector === ":root" && /--chrome-column\s*:\s*650px/.test(r.decls)) continue;
+  columnProblems.push(`${r.selector} (${r.file}) types the reading column's width; read var(--chrome-column)`);
+}
+if (!rules.some((r) => r.selector === ":root" && /--chrome-column\s*:/.test(r.decls)))
+  columnProblems.push("--chrome-column is not declared in src/styles/chrome/");
+for (const reader of COLUMN_READERS)
+  if (!rules.some((r) => r.selector === reader && /max-width\s*:\s*var\(--chrome-column\)/.test(r.decls)))
+    columnProblems.push(`${reader} does not read the reading column (max-width: var(--chrome-column))`);
+
+/* ---- Every place on the page header, and Display the one name for view options (#668) ---- */
+
+/*
+ * DESIGN.md's *Every place on the page header*: the five pages that had a bar of their own hand their
+ * controls to the one header, and view options are called Display everywhere. Two parts of that are
+ * closed enough to hold: each page is given a `PageHeader` and calls it, and draws no bar of its own;
+ * and no control in `src/` is worded with the names the view options had before.
+ */
+const HEADER_PAGES = [
+  { page: "Tasks", file: "src/ui/Tasks.tsx", bar: "dag-tasks__bar" },
+  { page: "the Calendar", file: "src/ui/Calendar.tsx", bar: "dag-calendar__bar" },
+  { page: "the Graph", file: "src/ui/graph/GraphPage.tsx", bar: "dag-graph__hint" },
+  { page: "Quizzes", file: "src/ui/quiz/Gallery.tsx", bar: "dag-quizzes__bar" },
+  { page: "the Trash", file: "src/ui/Trash.tsx", bar: "dag-trash__bar" },
+];
+/** The words a view option was called before Display, as a control's whole label. */
+const OLD_NAMES = /(?:>\s*|aria-label="|label: ")(Show|Colour|Colour by|Colour and filter)\s*(?:<|")/;
+const headerProblems = [];
+for (const { page, file, bar } of HEADER_PAGES) {
+  const text = fs.readFileSync(at(file), "utf8");
+  if (!/header: PageHeader/.test(text) || !/\{header\(\{/.test(text))
+    headerProblems.push(`${page} (${file}) does not hand its controls to the page header through a PageHeader`);
+  if (text.includes(`className="${bar}"`))
+    headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
+}
+(function walk(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) walk(p);
+    else if (e.name.endsWith(".tsx")) {
+      const lines = fs.readFileSync(p, "utf8").split("\n");
+      lines.forEach((line, i) => {
+        const m = OLD_NAMES.exec(line);
+        if (m)
+          headerProblems.push(
+            `${path.relative(root, p)}:${i + 1} names a view option "${m[1]}"; view options are Display on every page`,
+          );
+      });
+    }
+  }
+})(at("src"));
+
 /* ---- Find and run is one field, in three groups (#676) ---- */
 
 /*
@@ -287,6 +350,20 @@ if (rowProblems.length) {
   console.error("task's row keeps three fixed slots with only what needs the person heavy (*A task's row*).");
   process.exit(1);
 }
+if (columnProblems.length) {
+  console.error(`${columnProblems.length} reading column problem(s):\n`);
+  for (const p of columnProblems) console.error(`  ${p}`);
+  console.error("\nText pages share one column, written once as --chrome-column (DESIGN.md, *Home*).");
+  process.exit(1);
+}
+if (headerProblems.length) {
+  console.error(`${headerProblems.length} page(s) not on the one page header, or a view option not called Display:\n`);
+  for (const p of headerProblems) console.error(`  ${p}`);
+  console.error(
+    "\nEvery page hands its controls to the page header, and its view options are Display (DESIGN.md, *Every place on the page header*).",
+  );
+  process.exit(1);
+}
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you`,
 );
