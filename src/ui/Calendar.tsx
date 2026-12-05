@@ -600,7 +600,7 @@ const isCalendarFile = (f: File): boolean => f.type === "text/calendar" || /\.ic
 function Dropped({ said }: { said: string | null }) {
   if (!said) return null;
   return (
-    <p className="dag-calendar__stale" data-dag-cal-dropped="" role="status">
+    <p className="dag-calendar__stale dag-voice-fact" data-dag-cal-dropped="" role="status">
       {said}
     </p>
   );
@@ -638,7 +638,7 @@ function Stale({ calendars }: { calendars: readonly OutsideCalendar[] }) {
   const stale = calendars.filter((c) => c.problem && c.read);
   if (!stale.length) return null;
   return (
-    <p className="dag-calendar__stale" data-dag-cal-stale="" role="status">
+    <p className="dag-calendar__stale dag-voice-fact" data-dag-cal-stale="" role="status">
       {stale.map((c) => (
         <span key={c.id} data-dag-cal-stale-calendar={c.id}>
           {c.name} could not be read just now ({PROBLEM_WORDS[c.problem!]}): showing the copy read {momentWords(c.read!)}.
