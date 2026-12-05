@@ -502,15 +502,51 @@ month draws inside it is each range's own.
   week's tasks with a week and no day yet, then *Pull from Todo* with how many wait, then **next week**
   at its foot, with its count of tasks and what is fixed in it, which opens next week. Its rows are
   `paper` and take the focus ring inside their edge.
-- **Display holds the range's layout and what is shown**: the kinds, then **each other calendar by
-  name with when it was last read**, the project and the tag, and *Add a calendar…*. Turning an other
-  calendar off hides its events and nothing else, and is this browser's choice.
+- **Display holds each range's layout and what is shown**: for a week and for a day a switch, *List*
+  or *Hours* (`data-dag-calendar-layout-choice`, the segmented control the range switch is), each range
+  remembering its own in this browser; then the kinds, **each other calendar by name with when it was
+  last read**, the project and the tag, and *Add a calendar…*. Turning an other calendar off hides its
+  events and nothing else, and is this browser's choice. A month has one layout.
 - **Under 720px the range is a menu** (`dag-calendar__range`, a `select`) and **the side is a sheet**
   opened from the header's *Plan* button (`dag-calside--sheet`); every control there is 44px.
 
 `npm run check:design` holds the closed parts: the ranges are exactly Day, Week and Month, the
 Calendar hands the header `where` and draws the side and its sheet, and no small month is left in
 `src/`.
+
+### Hours
+
+The second layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2), drawn by
+`CalendarHours` (`dag-cal-hrs`) and placed by `src/calendar/hours.ts`.
+
+- **The hours drawn are the hours the range needs**: from its first event to its last, in whole hours
+  and **never less than 09:00 to 18:00** (`HOURS_AT_LEAST`), **fitted to the window. The grid does
+  not scroll and has no setting**: an hour is as tall as its share of what the window leaves.
+- **A strip above** holds each day's marks and picked tasks, in lines, a mark over several days one
+  bar across them; past `STRIP_LINES` lines a day says how many more it holds, which opens it. In a
+  day the strip is the marks alone, and none is no strip.
+- **Two events that overlap are drawn one over the other, the later one set in**
+  (`--depth`, `--inset`), so both names stay readable. Where two start closer than one line of a name,
+  they stand side by side instead. A block's words run over as many lines as nothing covers. A block
+  too narrow for its hour and its name on one line gives the line to the name — where it stands says
+  when — and the hour is still read to a screen reader and said in the tooltip.
+- **The line of now is on today only** (`dag-cal-hrs__now`), in `ink`, and only while the clock is
+  inside the hours drawn.
+- **Told by shape and weight, never a hue** (C6.0's colours are the calendar's colour issue): a mark
+  is outlined and says its kind in a word, *Overdue* the one heavy word; a task keeps its state mark;
+  an event of the vault is a grey block with a `slate` edge, **one that is over is quiet** (a lighter
+  block, an outline edge, `slate` words), and **one from another calendar is dashed and quiet**.
+- **Today is a filled disc** on its number, a past day's heading is quiet, and **a heading opens its
+  day**.
+- **In a day, the side adds what was picked for it** above the week's: the tasks, a finished one
+  keeping its row and losing its weight, and how many notes were made, a press that lists them. So the
+  page is only time, and **an event shows its place** after its name when it has the room.
+- **Under 720px a week in hours is one day in hours**: the week's seven days stand above, 52px tall,
+  the shown one tinted with a bar under it, and a press shows another.
+
+`npm run check:design` holds it: a week and a day offer *List* and *Hours*, the hours are never less
+than 09:00 to 18:00, the Calendar draws `CalendarHours`, and no rule of `dag-cal-hrs`'s grid
+scrolls.
 
 ## The side panel
 

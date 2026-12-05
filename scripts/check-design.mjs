@@ -365,6 +365,22 @@ const calendarProblems = [];
         calendarProblems.push(`${path.relative(root, p)} still draws the small month; the range's words open the month`);
     },
   );
+  /* *Hours* (#743): offered beside *List*, never less than 09:00 to 18:00, drawn, and never scrolled. */
+  if (!/const CAL_LAYOUTS = \["list", "hours"\] as const/.test(model))
+    calendarProblems.push("a week's and a day's layouts are not List and Hours");
+  if (!/LAYOUTS: [^\n]*= \{ week: CAL_LAYOUTS, day: CAL_LAYOUTS \}/.test(model))
+    calendarProblems.push("a week and a day do not each offer List and Hours");
+  const hours = fs.readFileSync(at("src", "calendar", "hours.ts"), "utf8");
+  if (!/HOURS_AT_LEAST = \{ from: 9, to: 18 \} as const/.test(hours))
+    calendarProblems.push("the hours drawn are not never less than 09:00 to 18:00");
+  if (!page.includes("<CalendarHours")) calendarProblems.push("the Calendar does not draw CalendarHours");
+  const sheet = fs.readFileSync(at("src", "styles", "chrome", "14-calendar.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const [, selector, body] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+    if (
+      /\.dag-cal-hrs(?:__body|__column|__gutter)?(?![\w-])/.test(selector) &&
+      /overflow(?:-[xy])?:\s*(?:auto|scroll)/.test(body)
+    )
+      calendarProblems.push(`the Hours grid scrolls (${selector.trim()}); it is fitted to the window`);
 }
 
 /* ---- Find and run is one field, in three groups (#676) ---- */
@@ -502,10 +518,10 @@ if (calendarProblems.length) {
   console.error(`${calendarProblems.length} calendar frame problem(s):\n`);
   for (const p of calendarProblems) console.error(`  ${p}`);
   console.error(
-    "\nThe Calendar is Day, Week and Month, its range in the header, and the plan at the side (DESIGN.md, *The Calendar's frame*).",
+    "\nThe Calendar is Day, Week and Month, its range in the header, and the plan at the side; Hours is fitted to the window (DESIGN.md, *The Calendar's frame* and *Hours*).",
   );
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, and its Hours are fitted to the window and never scroll; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties`,
 );
