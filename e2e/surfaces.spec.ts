@@ -340,6 +340,19 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* Inbox (#725): the place of its own, and its empty state — the vault below holds no captured task. */
+    name: "inbox",
+    open: async (page, theme) => {
+      await go(page, theme, "inbox=1");
+      await expect(page.locator("[data-dag-inbox-empty]")).toBeVisible({ timeout: 15_000 });
+      await withSidebar(page);
+      /* The window row's Assistant arrives with the app's answer; a surface caught before it is a
+         surface missing a button. */
+      await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible({ timeout: 15_000 });
+      await blur(page);
+    },
+  },
+  {
     name: "calendar",
     open: async (page, theme) => {
       await go(page, theme, "calendar=month&date=2031-03-11");

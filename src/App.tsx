@@ -515,25 +515,26 @@ function pageQuery(kind: FileKind, target: string | null): Record<string, string
 
 /** Which page an address draws: a listing page first, then a file, by the order the app always read it. */
 function pagesOf(query: URLSearchParams, assistantOn: boolean) {
-  /* `?tasks=1` is the third page, and `?quizzes=1` and `?quiz=` the fourth and fifth: each
-     exclusive with the others, as the first two are with each other. */
-  const tasks = query.get("tasks") === "1";
+  /* `?tasks=1` is the third page, `?inbox=1` the Inbox place of it, and `?quizzes=1` and `?quiz=`
+     the fourth and fifth: each exclusive with the others, as the first two are with each other. */
+  const inbox = query.get("inbox") === "1";
+  const tasks = !inbox && query.get("tasks") === "1";
   /* `?calendar=` is the Calendar page — `month`, `week`, `days`, or `1` for the view this
      browser used last — exclusive with the rest as they are with each other. */
-  const calendar = !tasks && !!query.get("calendar");
+  const calendar = !inbox && !tasks && !!query.get("calendar");
   /* `?graph=1` is the Graph page: the vault drawn as dots and lines (#459), exclusive with the rest. */
-  const graph = !tasks && !calendar && query.get("graph") === "1";
-  const quizzes = !tasks && !calendar && !graph && query.get("quizzes") === "1";
+  const graph = !inbox && !tasks && !calendar && query.get("graph") === "1";
+  const quizzes = !inbox && !tasks && !calendar && !graph && query.get("quizzes") === "1";
   /* `?trash=1` is the Trash page, exclusive with the rest. */
-  const trash = !tasks && !calendar && !graph && !quizzes && query.get("trash") === "1";
+  const trash = !inbox && !tasks && !calendar && !graph && !quizzes && query.get("trash") === "1";
   /* `?chat=` is the Assistant page: a chat's id, `new`, or `1` for the newest — a page with no
      canvas, exclusive with the rest as they are with each other. With the Assistant turned off
      (#296) the address names no page, and home is drawn. */
-  const assistant = assistantOn && !tasks && !calendar && !graph && !quizzes && !trash && !!query.get("chat");
+  const assistant = assistantOn && !inbox && !tasks && !calendar && !graph && !quizzes && !trash && !!query.get("chat");
   /* `?search=` is the Search page (#677): its value is the query, empty for a page waiting for one.
      A listing page, exclusive with the rest, and one tab whatever the words are. */
-  const search = !tasks && !calendar && !graph && !quizzes && !trash && !assistant && query.has("search");
-  const listing = tasks || calendar || graph || quizzes || trash || assistant || search;
+  const search = !inbox && !tasks && !calendar && !graph && !quizzes && !trash && !assistant && query.has("search");
+  const listing = inbox || tasks || calendar || graph || quizzes || trash || assistant || search;
   const quiz = listing ? null : query.get("quiz");
   /* `?table=` is a table's page, `&tab=` the tab it shows. */
   const table = listing || quiz ? null : query.get("table");
@@ -541,7 +542,7 @@ function pagesOf(query: URLSearchParams, assistantOn: boolean) {
   const file = listing || quiz || table ? null : query.get("file");
   const note = listing || quiz || table || file ? null : query.get("note");
   const board = listing || quiz || table || file || note ? null : query.get("board");
-  return { tasks, calendar, graph, quizzes, trash, assistant, search, quiz, table, file, note, board };
+  return { inbox, tasks, calendar, graph, quizzes, trash, assistant, search, quiz, table, file, note, board };
 }
 
 /**
@@ -564,7 +565,7 @@ export function App() {
   const snapshot = query.get("snapshot") === "1";
   const ai = useAi();
   const shown = pagesOf(query, ai.assistant);
-  const { tasks, calendar, graph, quizzes, trash, assistant, quiz, table, file, note, board } = shown;
+  const { inbox, tasks, calendar, graph, quizzes, trash, assistant, quiz, table, file, note, board } = shown;
 
   /* The document tabs. The first set is the address this page loaded on; the tab in front is the
      one the history entry names while the window still has it. */
@@ -877,7 +878,7 @@ export function App() {
         quiz={quiz}
         table={table}
         file={file}
-        tasksOpen={tasks}
+        tasksOpen={tasks || inbox}
         openTasks={openTasks}
         calendarOpen={calendar}
         openCalendar={openCalendar}
@@ -1156,6 +1157,7 @@ function TabPage(props: TabPageProps) {
  * ternary it replaced grew one level per page.
  */
 function PageInFront({ shown, query, setQuery, goSet, list, open, openQuizzes, openTrash, goHome }: TabPageProps): ReactNode {
+  if (shown.inbox) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} inbox />;
   if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.calendar) return <CalendarApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.graph) return <GraphApp query={query} setQuery={setQuery} list={list} open={open} />;
@@ -1507,17 +1509,20 @@ function TasksApp({
   setQuery,
   list,
   open,
+  inbox = false,
 }: {
   query: URLSearchParams;
   setQuery: SetQuery;
   list: BoardTree;
   open: OpenFile;
+  /** The Inbox place of the module (T4.0): its own page, its own header, no tabs. */
+  inbox?: boolean;
 }) {
   const snapshot = query.get("snapshot") === "1";
   const locked = useLocked() && !snapshot;
   const [layout, setLayout] = useState<TasksLayout>(readLayout);
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, "Tasks", openBrowser);
+  const header = usePageHeader(snapshot, inbox ? "Inbox" : "Tasks", openBrowser);
 
   const chooseLayout = useCallback((next: TasksLayout) => {
     setLayout(next);
@@ -1571,6 +1576,7 @@ function TasksApp({
         onTab={chooseTab}
         asking={asking}
         onAsk={setAsking}
+        inbox={inbox}
       />
       {cards}
     </div>

@@ -328,6 +328,26 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
   own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
   (`data-needs`, `data-overdue`).
 
+### Inbox
+
+Inbox is a place of its own (#725, decisions T4.0 and T5.0), not a band on the Tasks page: the tasks
+in state Inbox, the one changed last first, with the page header's title *Inbox*, its count (*2 to
+decide*) and *New task* — and no views switch, Filter or Display.
+
+- **The row in hand offers four answers** — *This week*, *Todo*, *Backlog* and *Cancel* — in place
+  of its date, under the pointer or the keyboard (`dag-tasks__answers`, `data-dag-task-answers`,
+  each a quiet `Button` with `data-dag-task-answer`). Under 720px of page they show always, on a
+  second line and a finger's height, since a finger has no hover. No hue, no weight, and the
+  keyboard's ring is the control's.
+- **An answer is one click, or the row's own key**: `W` is *This week*; `S` opens the state menu,
+  whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*. Inbox adds no keys of its own
+  (T6.0). The project and priority slots are not drawn: a captured task has not been decided.
+- **The row stays where it was until its toast goes**, and the toast's Undo puts the state and the
+  week back; a refused write puts the row back by itself.
+- **Empty, it is the one form for an empty state** (#665): a heading, one sentence, one action —
+  *Inbox is empty*, *A task caught from anywhere waits here until you decide what it is.*, *New
+  task* (`data-dag-inbox-empty`, `data-dag-inbox-new`).
+
 ## Controls
 
 All of these are in `src/ui/controls.tsx`. They are the browser's own elements underneath (a

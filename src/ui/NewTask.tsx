@@ -6,6 +6,7 @@ import type { Spot } from "@/calendar/menu";
 import { withJoin } from "@/note/project";
 import { withTags } from "@/note/tags";
 import {
+  landingOf,
   PRIORITY_LABEL,
   STATE_LABEL,
   TASKS_FOLDER_DEFAULT,
@@ -44,17 +45,28 @@ export interface NewTaskDraft {
   priority: Priority | null;
   project: string | null;
   due: string | null;
+  /** The week it is planned for, when it is made in This week (T4.0): `2026-W49`. */
+  week?: string;
   /** The tags it is made with: the one the Tasks page is showing, so a task made there stays in view. */
   tags?: readonly string[];
 }
 
-export const blankDraft = (project: string | null = null, state: TaskState = "todo"): NewTaskDraft => ({
-  title: "",
-  state,
-  priority: null,
-  project,
-  due: null,
-});
+/**
+ * A task being made in `project` (its note's name, else none), with an explicit `state` — a group's
+ * `+` — and in `week` when the place is This week. **Where it is made is where it lands** (T4.0): in
+ * This week Todo and in that week, in a project its Backlog, and anywhere else Inbox (`landingOf`).
+ */
+export const blankDraft = (project: string | null = null, state?: TaskState, week?: string): NewTaskDraft => {
+  const landing = landingOf({ ...(project ? { project } : {}), ...(week ? { week } : {}) });
+  return {
+    title: "",
+    state: state ?? landing.state,
+    priority: null,
+    project,
+    due: null,
+    ...(landing.week ? { week: landing.week } : {}),
+  };
+};
 
 /**
  * The text a new task's file starts as: its title, its lines, and the description under them. The
@@ -68,6 +80,7 @@ export function newTaskText(d: NewTaskDraft, description = "", called?: string):
     state: d.state,
     ...(d.priority ? { priority: d.priority } : {}),
     ...(d.due ? { due: d.due } : {}),
+    ...(d.week ? { week: d.week } : {}),
   });
   if (d.project && called) text = withJoin(text, { project: called });
   return d.tags?.length ? withTags(text, { add: d.tags }) : text;

@@ -17,6 +17,7 @@ import type { SeriesChange } from "../note/repeat";
 import { UNTITLED } from "../note/format";
 import type { JoinChange, Joined, Project, ProjectChange } from "../note/project";
 import type { Task, TaskChange, TaskState } from "../note/task";
+import { landingOf } from "../note/task";
 import { blankTable } from "../table/write";
 
 /**
@@ -1041,7 +1042,7 @@ export const blankNoteText = (title: string = UNTITLED): string => `---\ntitle: 
  * like any other, that says `kind: task` and has a state (#716). The server gives it the vault's next
  * number in the same write that makes it. A column's own `+` starts it in that column.
  */
-export const blankTaskText = (state: TaskState = "todo", title: string = UNTITLED): string =>
+export const blankTaskText = (state: TaskState = landingOf({}).state, title: string = UNTITLED): string =>
   `---\ntitle: ${titleScalar(title)}\nkind: task\nstate: ${state}\n---\n`;
 
 /**
@@ -1141,6 +1142,20 @@ export const retitleFile = (name: string, title: string, kind: FileKind = "board
  */
 export const setTask = async (name: string, change: TaskChange & JoinChange): Promise<Task | null | undefined> => {
   const done = await boardCall<{ task?: Task | null }>("task", { name, ...change });
+  return done.ok ? (done.data.task ?? null) : undefined;
+};
+
+/**
+ * Plan a task for a week or a day, or take either off (#720), through `POST /__board/task/plan`: the
+ * `week:` and `day:` lines and nothing else, recomputed over the text that beat it as `setTask` is.
+ * A day picks its week too; a week moved away from the day takes the day off. Resolves to the task as
+ * it is now, or `undefined` when the write was refused.
+ */
+export const setTaskPlan = async (
+  name: string,
+  change: { week?: string | null; day?: string | null },
+): Promise<Task | null | undefined> => {
+  const done = await boardCall<{ task?: Task | null }>("task/plan", { name, ...change });
   return done.ok ? (done.data.task ?? null) : undefined;
 };
 

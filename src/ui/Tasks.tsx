@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type Dispatch,
   type HTMLAttributes,
   type KeyboardEvent,
   type MutableRefObject,
@@ -28,9 +29,18 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
+  type SetStateAction,
 } from "react";
 
-import { createNote, deleteBoard, setTask, setTaskRelation, type BoardTree, type TrashEntry } from "@/board/useBoard";
+import {
+  createNote,
+  deleteBoard,
+  setTask,
+  setTaskPlan,
+  setTaskRelation,
+  type BoardTree,
+  type TrashEntry,
+} from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
 import { folderOf, memberOf, withJoin, type Project } from "@/note/project";
 import {
@@ -52,6 +62,7 @@ import {
 } from "@/note/task";
 import { relationFacts, type Relation, type RelationFacts } from "@/note/relations";
 import { withTags } from "@/note/tags";
+import { weekHolding } from "@/note/week";
 import { LOCK_HINT, refuseLocked } from "@/settings/lock";
 import { TASKS_DISPLAY, writePref } from "@/settings/prefs";
 import { usePref } from "@/settings/usePref";
@@ -65,7 +76,16 @@ import type { ProjectFilter } from "./projectFilter";
 import { ProjectChip } from "./ProjectBar";
 import { tagMatches, type TagFilter } from "./tagFilter";
 import { TagChips, TagSelect } from "./tags/TagFilter";
-import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, useProjects } from "./taskMenus";
+import {
+  dueRows,
+  priorityRows,
+  projectRows,
+  relationRows,
+  showDatePicker,
+  statusRows,
+  useProjects,
+  type ProjectChoice,
+} from "./taskMenus";
 import {
   BulkBar,
   displayRows,
@@ -79,7 +99,7 @@ import {
 } from "./TasksBar";
 import { DueLabel, PriorityMark, StatusButton, TaskGlyph } from "./TaskGlyph";
 import { PlanMark, usePlanNow } from "./TaskPlan";
-import { countLine, onTab, rememberOrder, TAB_LABEL, TABS, type Counted, type TaskTab } from "./taskModel";
+import { countLine, compareRecent, onTab, rememberOrder, TAB_LABEL, TABS, type Counted, type TaskTab } from "./taskModel";
 import { TaskPicker } from "./TaskPicker";
 import { restoreFromTrash } from "./trashApi";
 import {
@@ -152,11 +172,59 @@ interface Row {
 
 const NO_RELATIONS: RelationFacts = {};
 
+/** Inbox's four answers, in the order the row offers them (T5.0): this week, Todo, Backlog, Cancel. */
+export type InboxAnswer = "this-week" | "todo" | "backlog" | "cancel";
+const INBOX_ANSWERS: readonly { key: InboxAnswer; label: string }[] = [
+  { key: "this-week", label: "This week" },
+  { key: "todo", label: "Todo" },
+  { key: "backlog", label: "Backlog" },
+  { key: "cancel", label: "Cancel" },
+];
+
 /** The listing's tasks with what this page has asked for and the list does not say yet. */
 function withPending(tasks: Readonly<Record<string, Task>>, pending: Readonly<Record<string, Task>>): Record<string, Task> {
   const now: Record<string, Task> = { ...tasks };
   for (const [name, task] of Object.entries(pending)) if (now[name]) now[name] = { ...now[name], ...task };
   return now;
+}
+
+/** Let go of a pending write when the list says the same thing: the file is the truth. */
+function usePendingSync(tasks: Readonly<Record<string, Task>>, setPending: Dispatch<SetStateAction<Record<string, Task>>>): void {
+  useEffect(() => {
+    setPending((had) => {
+      const left = Object.entries(had).filter(([name, task]) => !same(tasks[name], task));
+      return left.length === Object.keys(had).length ? had : Object.fromEntries(left);
+    });
+  }, [tasks, setPending]);
+}
+
+/** The New task row's folder — the vault's tasks folder — and the moment a just-made row stays tinted. */
+function useNewTaskRow(
+  folder: string | undefined,
+  setDraft: Dispatch<SetStateAction<NewTaskDraft>>,
+  fresh: string | null,
+  setFresh: Dispatch<SetStateAction<string | null>>,
+): void {
+  useEffect(() => setDraft((d) => ({ ...d, folder })), [folder, setDraft]);
+  useEffect(() => {
+    if (!fresh) return;
+    const t = setTimeout(() => setFresh(null), FRESH_MS);
+    return () => clearTimeout(t);
+  }, [fresh, setFresh]);
+}
+
+/** What a write says until the list agrees: the server's task, or nothing when it was refused. */
+function settlePending(
+  setPending: Dispatch<SetStateAction<Record<string, Task>>>,
+  name: string,
+  got: Task | null | undefined,
+): void {
+  setPending((had) => {
+    const out = { ...had };
+    if (got) out[name] = got;
+    else delete out[name];
+    return out;
+  });
 }
 
 /** The two relation rows (#718), under the states of one task's menu — and none for several. */
@@ -214,7 +282,9 @@ const same = (a: Task | undefined, b: Task | undefined) =>
   a?.due === b?.due &&
   a?.priority === b?.priority &&
   a?.parent === b?.parent &&
-  a?.blockedBy === b?.blockedBy;
+  a?.blockedBy === b?.blockedBy &&
+  a?.week === b?.week &&
+  a?.day === b?.day;
 
 /**
  * List or Board, at the top of the Display menu (#668): one choice of two, so two radio rows. It was a
@@ -333,12 +403,14 @@ const taskText = (title: string, state: TaskState, tag?: string, project?: strin
   return tag ? withTags(text, { add: [tag] }) : text;
 };
 
-/** A row that was just checked: where it was, until its toast goes. */
+/** A row that was just changed out of the list it was on: where it was, until its toast goes. */
 interface Settling {
   name: string;
   title: string;
   was: Task;
   to: TaskState;
+  /** What the toast says it became: *This week* for a task sent there, else the state's name. */
+  said?: string;
 }
 
 /** What a menu on the page is for: one property of some tasks, the filter, or how the list is drawn. */
@@ -366,22 +438,8 @@ const sameScope = (a: ProjectFilter, b: ProjectFilter) =>
 type Placed = ViewRow & { row: Row };
 const placed = (r: Row): Placed => ({ name: r.name, title: r.title, project: r.project, task: r.place, row: r });
 
-export function TasksView({
-  header,
-  list,
-  layout,
-  onLayout,
-  onOpen,
-  scope = { kind: "all" },
-  onScope,
-  tagFilter = ALL_TAGS,
-  onTagFilter,
-  locked = false,
-  tab = "open",
-  onTab: chooseTab,
-  asking = false,
-  onAsk,
-}: {
+/** What the Tasks page, and its Inbox place, are handed (#668, T4.0). */
+export interface TasksViewProps {
   /** The page header, which this page hands its tabs, its Filter, its Display and New task (#668). */
   header: PageHeader;
   list: BoardTree;
@@ -402,7 +460,34 @@ export function TasksView({
   /** Which tag's tasks to show — the URL's `tag=`. */
   tagFilter?: TagFilter;
   onTagFilter?(next: TagFilter): void;
-}) {
+  /** The place of its own (T4.0): the tasks in Inbox, with the four answers on the row in hand. */
+  inbox?: boolean;
+}
+
+/**
+ * The Tasks page, or — `inbox` — the place of its own (T4.0): a page each, drawn by one component
+ * each, because Inbox has no tabs, filter, display or board, and the tracker has all of them.
+ */
+export function TasksView(props: TasksViewProps) {
+  return props.inbox ? <InboxView {...props} /> : <TaskListView {...props} />;
+}
+
+function TaskListView({
+  header,
+  list,
+  layout,
+  onLayout,
+  onOpen,
+  scope = { kind: "all" },
+  onScope,
+  tagFilter = ALL_TAGS,
+  onTagFilter,
+  locked = false,
+  tab = "open",
+  onTab: chooseTab,
+  asking = false,
+  onAsk,
+}: TasksViewProps) {
   /* What this page has asked for and the list does not say yet, by name. */
   const [pending, setPending] = useState<Record<string, Task>>({});
   const [words_, setWords] = useState("");
@@ -446,26 +531,24 @@ export function TasksView({
     },
     [scope, onScope],
   );
-  /* A project filter on one project is where a new task goes, until the person picks another. */
+  /* A project filter on one project is where a new task goes, until the person picks another. Its
+     landing is that project's Backlog (T4.0); leaving it puts the row back to the page's Inbox. */
   const scopedProject = filters.project.length === 1 && filters.project[0] ? filters.project[0] : null;
-  useEffect(() => setDraft((d) => ({ ...d, project: scopedProject })), [scopedProject]);
+  useEffect(
+    () =>
+      setDraft((d) => ({
+        ...d,
+        project: scopedProject,
+        state: d.state === "inbox" || d.state === "backlog" ? (scopedProject ? "backlog" : "inbox") : d.state,
+      })),
+    [scopedProject],
+  );
   /* So is a tag filter: a task made while one tag is showing carries it, and stays in view. */
   const shownTag = tagFilter.kind === "tag" ? tagFilter.name : null;
   useEffect(() => setDraft((d) => ({ ...d, tags: shownTag ? [shownTag] : undefined })), [shownTag]);
   /* Made in the vault's tasks folder when it is in no project (#716). */
-  useEffect(() => setDraft((d) => ({ ...d, folder: list.taskFolder })), [list.taskFolder]);
-  useEffect(() => {
-    if (!fresh) return;
-    const t = setTimeout(() => setFresh(null), FRESH_MS);
-    return () => clearTimeout(t);
-  }, [fresh]);
-
-  useEffect(() => {
-    setPending((had) => {
-      const left = Object.entries(had).filter(([name, task]) => !same(list.tasks[name], task));
-      return left.length === Object.keys(had).length ? had : Object.fromEntries(left);
-    });
-  }, [list.tasks]);
+  useNewTaskRow(list.taskFolder, setDraft, fresh, setFresh);
+  usePendingSync(list.tasks, setPending);
 
   /* Every project, and what each is called — the filter's values and the rows' chips. A task is in the
      one its `project:` line names, wherever its file is (#719). */
@@ -561,13 +644,7 @@ export function TasksView({
     };
     setPending((had) => ({ ...had, [row.name]: want }));
     const got = await setTask(row.name, next);
-    setPending((had) => {
-      const out = { ...had };
-      /* Refused: what the list says is what is true. Accepted: what the server wrote, until the list says so too. */
-      if (got) out[row.name] = got;
-      else delete out[row.name];
-      return out;
-    });
+    settlePending(setPending, row.name, got);
     return got;
   }, []);
   /* The columns and the groups take a handler that returns nothing; the answer arrives through `pending`. */
@@ -1053,22 +1130,7 @@ export function TasksView({
         action: {
           label: "New task",
           verb: "New",
-          render: (words) => (
-            <Button
-              variant="primary"
-              size="sm"
-              className="dag-tasks__new"
-              data-dag-tasks-new=""
-              title={locked ? undefined : "New task (C)"}
-              onClick={() => (locked ? refuseLocked() : onAsk?.(true))}
-            >
-              <Plus size={14} strokeWidth={2} aria-hidden="true" />
-              {words}
-              <kbd className="dag-tasks-kbd" aria-hidden="true">
-                C
-              </kbd>
-            </Button>
-          ),
+          render: (words) => <NewTaskButton words={words} locked={locked} onAsk={onAsk} />,
         },
       })}
       <main
@@ -1194,23 +1256,7 @@ export function TasksView({
           <NewTaskDialog initial={{ ...draft, title: "" }} projects={projects} onClose={() => onAsk?.(false)} onMade={onMade} />
         ) : null}
         {settling ? (
-          <Toast
-            icon={settling.to === "done" ? CircleCheck : Circle}
-            timeout={SETTLE_MS}
-            renew={settling}
-            onTimeout={() => setSettling(null)}
-            onDismiss={() => setSettling(null)}
-            title={`${STATE_LABEL[settling.to]}: ${settling.title}`}
-            data-dag-task-toast={settling.name}
-            actions={
-              <Button size="sm" data-dag-task-undo="" onClick={undo}>
-                Undo
-              </Button>
-            }
-          >
-            <ToastWords>{`${STATE_LABEL[settling.to]}: `}</ToastWords>
-            <ToastName text={settling.title} />
-          </Toast>
+          <SettledToast settling={settling} undo={undo} onTimeout={() => setSettling(null)} onDismiss={() => setSettling(null)} />
         ) : notice ? (
           <Toast
             icon={notice.undo ? Trash2 : CircleAlert}
@@ -1243,6 +1289,507 @@ export function TasksView({
   );
 }
 
+/**
+ * **Inbox, the place of its own** (T4.0 and T5.0): the tasks in state Inbox, newest capture first,
+ * with no tabs, filter, display or board. The row in hand offers its four answers — this week, Todo,
+ * Backlog, Cancel — and an empty place is the one form for an empty state (#665). A task made here
+ * lands here; the page header says *Inbox*, how many there are, and *New task*.
+ */
+function InboxView({ header, list, onOpen, locked = false, asking = false, onAsk }: TasksViewProps) {
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft());
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [menu, setMenu] = useState<{ row: Row; at: Spot } | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const planNow = usePlanNow();
+  const { choices: projects } = useProjects(list.projects, list.titles);
+  const { setPending, settling, setSettling, rows, byName } = useInboxRows(list);
+  const { change, answer, answerState } = useInboxWrite({ setPending, setSettling, setNotice, now: planNow });
+
+  /* The mark's click: done, or to do again, and the row stays until the toast goes. */
+  const check = useCallback(
+    (row: Row, to: TaskState) => {
+      setSettling({ name: row.name, title: row.title, was: row.task, to });
+      void change(row, to).then((got) => {
+        if (!got) setSettling((had) => (had?.name === row.name ? null : had));
+      });
+    },
+    [change, setSettling],
+  );
+  const undo = useCallback(async () => {
+    if (!settling) return;
+    const row = rows.find((r) => r.name === settling.name);
+    const was = settling.was;
+    setSettling(null);
+    if (row) await restoreTask(row, was, change, setPending);
+  }, [settling, rows, change, setPending, setSettling]);
+  const ask = useCallback(() => {
+    if (locked) return void refuseLocked();
+    onAsk?.(true);
+  }, [locked, onAsk]);
+  const onMade = useCallback(
+    (name: string, open: boolean) => {
+      if (open) return onOpen(name);
+      setFresh(name);
+    },
+    [onOpen],
+  );
+  const onListKey = useInboxKeys({ rows, byName, answer, check, field, ask, setMenu });
+
+  useNewTaskRow(list.taskFolder, setDraft, fresh, setFresh);
+
+  const live = locked ? undefined : check;
+  const answerLive = locked ? undefined : answer;
+  const count =
+    list.loaded && rows.length ? (
+      <span className="dag-tasks__count dag-tasks__count--inbox" data-dag-tasks-count="" aria-live="polite">
+        {`${rows.length} to decide`}
+      </span>
+    ) : null;
+  const openStatus = (row: Row, at: Spot) => {
+    if (!locked) setMenu({ row, at });
+  };
+  return (
+    <>
+      {header({
+        children: count,
+        action: {
+          label: "New task",
+          verb: "New",
+          render: (words) => <NewTaskButton words={words} locked={locked} onAsk={onAsk} />,
+        },
+      })}
+      <InboxMain
+        list={list}
+        rows={rows}
+        draft={draft}
+        setDraft={setDraft}
+        projects={projects}
+        locked={locked}
+        field={field}
+        onMade={onMade}
+        fresh={fresh}
+        onOpen={onOpen}
+        live={live}
+        openStatus={openStatus}
+        answerLive={answerLive}
+        asking={asking}
+        onAsk={onAsk}
+        menu={menu}
+        setMenu={setMenu}
+        answerState={answerState}
+        settling={settling}
+        setSettling={setSettling}
+        undo={undo}
+        notice={notice}
+        setNotice={setNotice}
+        onListKey={onListKey}
+        ask={ask}
+      />
+    </>
+  );
+}
+
+/** Inbox's rows and the writes that have not reached the listing yet, kept as its list keeps them. */
+function useInboxRows(list: BoardTree) {
+  const [pending, setPending] = useState<Record<string, Task>>({});
+  const [settling, setSettling] = useState<Settling | null>(null);
+  /* Every captured task, newest first, including what this page has asked for and the row whose
+     answer is still saying what it became. */
+  const rows = useMemo(() => {
+    const listed = new Set(list.notes);
+    return Object.entries({ ...list.tasks, ...pending })
+      .filter(([name]) => listed.has(name))
+      .map(([name, task]): Row => {
+        const place = settling?.name === name ? settling.was : task;
+        return {
+          name,
+          task,
+          place,
+          title: list.titles[name] ?? leaf(name),
+          folder: folderOf(name),
+          project: undefined,
+          tags: list.tags[name] ?? NO_TAGS,
+          related: NO_RELATIONS,
+        };
+      })
+      .filter((r) => r.place.state === "inbox")
+      .sort(compareRecent);
+  }, [list.notes, list.tasks, list.titles, list.tags, pending, settling]);
+  const byName = useMemo(() => new Map(rows.map((r) => [r.name, r])), [rows]);
+  usePendingSync(list.tasks, setPending);
+  return { setPending, settling, setSettling, rows, byName };
+}
+
+/** Where each answer sends a captured task: its state, and the week it is planned for (T5.0). */
+function answerParams(
+  which: InboxAnswer,
+  today: string,
+  weekStart: number,
+): { state: TaskState; plan: { week: string | null }; said?: string } {
+  if (which === "cancel") return { state: "cancelled", plan: { week: null } };
+  if (which === "backlog") return { state: "backlog", plan: { week: null } };
+  if (which === "this-week") return { state: "todo", plan: { week: weekHolding(today, weekStart) }, said: "This week" };
+  return { state: "todo", plan: { week: null } };
+}
+
+/** Inbox's four answers, each one state write and — This week and the three that unplan — one week write. */
+function useInboxWrite({
+  setPending,
+  setSettling,
+  setNotice,
+  now,
+}: {
+  setPending: Dispatch<SetStateAction<Record<string, Task>>>;
+  setSettling: Dispatch<SetStateAction<Settling | null>>;
+  setNotice: Dispatch<SetStateAction<Notice | null>>;
+  now: { today: string; weekStart: number };
+}) {
+  /* One state write, shown at once and taken from the server when it answers, as the list's is. */
+  const change = useCallback(
+    async (row: Row, state: TaskState): Promise<Task | null | undefined> => {
+      setPending((had) => ({ ...had, [row.name]: { ...row.task, state } }));
+      const got = await setTask(row.name, { state });
+      settlePending(setPending, row.name, got);
+      return got;
+    },
+    [setPending],
+  );
+  const leave = useCallback(
+    async (row: Row, to: TaskState, plan: { week: string | null }, said?: string) => {
+      setSettling({ name: row.name, title: row.title, was: row.task, to, ...(said ? { said } : {}) });
+      const got = await change(row, to);
+      if (!got) {
+        setSettling((had) => (had?.name === row.name ? null : had));
+        return;
+      }
+      if (plan.week === null && row.task.week === undefined && row.task.day === undefined) return;
+      const planned = await setTaskPlan(row.name, plan);
+      if (planned) setPending((had) => ({ ...had, [row.name]: planned }));
+      else setNotice({ text: `The state changed, but ${row.title}'s week did not save. Try again.` });
+    },
+    [change, setPending, setSettling, setNotice],
+  );
+  const answer = useCallback(
+    (row: Row, which: InboxAnswer) => {
+      const { state, plan, said } = answerParams(which, now.today, now.weekStart);
+      void leave(row, state, plan, said);
+    },
+    [leave, now.today, now.weekStart],
+  );
+  const answerState = useCallback((row: Row, state: TaskState) => void leave(row, state, { week: null }), [leave]);
+  return { change, answer, answerState };
+}
+
+/** Inbox's keys, the row's own and the page's: J/K walk, W is This week, S the status menu, Ctrl+Enter checks. */
+function useInboxKeys({
+  rows,
+  byName,
+  answer,
+  check,
+  field,
+  ask,
+  setMenu,
+}: {
+  rows: readonly Row[];
+  byName: ReadonlyMap<string, Row>;
+  answer(row: Row, which: InboxAnswer): void;
+  check(row: Row, to: TaskState): void;
+  field: RefObject<HTMLInputElement | null>;
+  ask(): void;
+  setMenu: Dispatch<SetStateAction<{ row: Row; at: Spot } | null>>;
+}) {
+  const onListKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (inboxKeySkip(e)) return;
+    const at = (e.target as Element).closest?.("[data-dag-task-row]")?.getAttribute("data-dag-task-row") ?? null;
+    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (inboxWalk(e, key, at, rows)) return;
+    if (inboxCheckKey(e, key, at, byName, check)) return;
+    if (e.ctrlKey || e.shiftKey || e.repeat) return;
+    const row = at ? byName.get(at) : undefined;
+    if (row) inboxRowKey(e, key, row, answer, setMenu);
+  };
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const what = inboxPageKey(e);
+      if (!what) return;
+      e.preventDefault();
+      if (what === "new") field.current?.focus();
+      else if (what === "create") ask();
+      else inboxWalk(e, "j", null, rows);
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [ask, field, rows]);
+  return onListKey;
+}
+
+/** Inbox's own answers on a row: W is This week, S opens its status menu. */
+function inboxRowKey(
+  e: { preventDefault(): void; target: EventTarget | null },
+  key: string,
+  row: Row,
+  answer: (row: Row, which: InboxAnswer) => void,
+  setMenu: (menu: { row: Row; at: Spot }) => void,
+): void {
+  if (key === "w") {
+    e.preventDefault();
+    answer(row, "this-week");
+    return;
+  }
+  if (key !== "s") return;
+  const el = (e.target as Element).closest<HTMLElement>("[data-dag-task-row]");
+  if (!el) return;
+  e.preventDefault();
+  setMenu({ row, at: under(el) });
+}
+
+/** A key the Inbox list leaves alone: a modifier, a key already taken, or a field being typed into. */
+function inboxKeySkip(e: { defaultPrevented: boolean; altKey: boolean; metaKey: boolean; target: EventTarget | null }): boolean {
+  return e.defaultPrevented || e.altKey || e.metaKey || isTyping(e.target);
+}
+
+/** J/K and the arrows: move the focus one row, from nowhere to the first or the last. */
+function inboxWalk(
+  e: { ctrlKey: boolean; preventDefault(): void },
+  key: string,
+  at: string | null,
+  rows: readonly Row[],
+): boolean {
+  const step = key === "ArrowDown" || key === "j" ? 1 : key === "ArrowUp" || key === "k" ? -1 : 0;
+  if (!step || e.ctrlKey) return false;
+  e.preventDefault();
+  const i = at ? rows.findIndex((r) => r.name === at) : -1;
+  const name = rows[Math.max(0, Math.min(rows.length - 1, i + step))]?.name;
+  if (name) document.querySelector<HTMLElement>(`[data-dag-task-open="${CSS.escape(name)}"]`)?.focus();
+  return true;
+}
+
+/** Ctrl/Cmd+Enter: the row's mark, done or back. */
+function inboxCheckKey(
+  e: { ctrlKey: boolean; preventDefault(): void },
+  key: string,
+  at: string | null,
+  byName: ReadonlyMap<string, Row>,
+  check: (row: Row, to: TaskState) => void,
+): boolean {
+  if (key !== "Enter" || !e.ctrlKey) return false;
+  const row = at ? byName.get(at) : undefined;
+  if (!row) return false;
+  e.preventDefault();
+  check(row, toggledState(row.task.state));
+  return true;
+}
+
+/** A page key while the focus is anywhere but a field, a menu or a dialog: N, C, or J/K from nowhere. */
+function inboxPageKey(e: {
+  defaultPrevented: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  repeat: boolean;
+  key: string;
+  target: EventTarget | null;
+}): "new" | "create" | "walk" | null {
+  if (e.defaultPrevented || isTyping(e.target) || (e.target as Element | null)?.closest?.("[role=menu], [data-dag-dialog]"))
+    return null;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return null;
+  const key = e.key.toLowerCase();
+  if (key === "n") return "new";
+  if (key === "c") return "create";
+  const loose = e.target === document.body || e.target === document.documentElement;
+  return (key === "j" || key === "k") && loose ? "walk" : null;
+}
+
+/** The page under Inbox's header: the row being typed, the captured rows, and what just happened. */
+function InboxMain({
+  list,
+  rows,
+  draft,
+  setDraft,
+  projects,
+  locked,
+  field,
+  onMade,
+  fresh,
+  onOpen,
+  live,
+  openStatus,
+  answerLive,
+  asking,
+  onAsk,
+  menu,
+  setMenu,
+  answerState,
+  settling,
+  setSettling,
+  undo,
+  notice,
+  setNotice,
+  onListKey,
+  ask,
+}: {
+  list: BoardTree;
+  rows: readonly Row[];
+  draft: NewTaskDraft;
+  setDraft: Dispatch<SetStateAction<NewTaskDraft>>;
+  projects: readonly ProjectChoice[];
+  locked: boolean;
+  field: RefObject<HTMLInputElement | null>;
+  onMade(name: string, open: boolean): void;
+  fresh: string | null;
+  onOpen(name: string): void;
+  live: ((row: Row, to: TaskState) => void) | undefined;
+  openStatus(row: Row, at: Spot): void;
+  answerLive: ((row: Row, which: InboxAnswer) => void) | undefined;
+  asking: boolean;
+  onAsk?(open: boolean): void;
+  menu: { row: Row; at: Spot } | null;
+  setMenu: Dispatch<SetStateAction<{ row: Row; at: Spot } | null>>;
+  answerState(row: Row, state: TaskState): void;
+  settling: Settling | null;
+  setSettling: Dispatch<SetStateAction<Settling | null>>;
+  undo(): void;
+  notice: Notice | null;
+  setNotice: Dispatch<SetStateAction<Notice | null>>;
+  onListKey(e: KeyboardEvent<HTMLDivElement>): void;
+  ask(): void;
+}) {
+  return (
+    <main className="dag-tasks" data-dag-tasks="inbox">
+      <NewTaskRow draft={draft} onDraft={setDraft} projects={projects} locked={locked} field={field} onMade={onMade} />
+      <InboxEmpty loaded={list.loaded} empty={rows.length === 0} locked={locked} onNew={ask} />
+      {rows.length ? (
+        <div className="dag-tasks__groups" onKeyDown={onListKey}>
+          <div className="dag-tasks__rows" role="list" aria-label="Inbox">
+            {rows.map((r) => (
+              <TaskRow
+                key={r.name}
+                row={r}
+                chip={undefined}
+                inbox
+                onOpen={onOpen}
+                onCheck={live}
+                onMenu={openStatus}
+                onAnswer={answerLive}
+                fresh={fresh === r.name}
+              />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {menu ? (
+        <InboxStatusMenu
+          row={menu.row}
+          at={menu.at}
+          onPick={(state) => answerState(menu.row, state)}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
+      {asking ? (
+        <NewTaskDialog initial={{ ...draft, title: "" }} projects={projects} onClose={() => onAsk?.(false)} onMade={onMade} />
+      ) : null}
+      {settling ? (
+        <SettledToast settling={settling} undo={undo} onTimeout={() => setSettling(null)} onDismiss={() => setSettling(null)} />
+      ) : notice ? (
+        <Toast
+          icon={CircleAlert}
+          timeout={SETTLE_MS}
+          renew={notice}
+          onTimeout={() => setNotice(null)}
+          onDismiss={() => setNotice(null)}
+          title={notice.text}
+          data-dag-tasks-notice=""
+        >
+          <ToastWords>{notice.text}</ToastWords>
+        </Toast>
+      ) : null}
+    </main>
+  );
+}
+
+/** The status menu of an Inbox row: its five waiting and under-way states, and the two finished. */
+function InboxStatusMenu({ row, at, onPick, onClose }: { row: Row; at: Spot; onPick(state: TaskState): void; onClose(): void }) {
+  return (
+    <TasksMenu
+      at={at}
+      label={`${row.title}: status`}
+      data={{ "data-dag-task-menu": row.name }}
+      onClose={onClose}
+      rows={statusRows(row.task.state, (state) => {
+        if (state !== row.task.state) onPick(state);
+      })}
+    />
+  );
+}
+
+/** Put a row's state, week and pick back as they were, the two writers the answer used. */
+async function restoreTask(
+  row: Row,
+  was: Task,
+  change: (row: Row, state: TaskState) => Promise<Task | null | undefined>,
+  setPending: Dispatch<SetStateAction<Record<string, Task>>>,
+): Promise<void> {
+  if (row.task.state !== was.state && !(await change(row, was.state))) return;
+  if ((row.task.week ?? null) === (was.week ?? null) && (row.task.day ?? null) === (was.day ?? null)) return;
+  const planned = await setTaskPlan(row.name, was.week ? { week: was.week, day: was.day ?? null } : { week: null });
+  if (planned) setPending((had) => ({ ...had, [row.name]: planned }));
+}
+
+/** The page header's one filled button, on the Tasks page and in Inbox: a task where it lands. */
+function NewTaskButton({ words, locked, onAsk }: { words: string; locked: boolean; onAsk?: (open: boolean) => void }) {
+  return (
+    <Button
+      variant="primary"
+      size="sm"
+      className="dag-tasks__new"
+      data-dag-tasks-new=""
+      title={locked ? undefined : "New task (C)"}
+      onClick={() => (locked ? refuseLocked() : onAsk?.(true))}
+    >
+      <Plus size={14} strokeWidth={2} aria-hidden="true" />
+      {words}
+      <kbd className="dag-tasks-kbd" aria-hidden="true">
+        C
+      </kbd>
+    </Button>
+  );
+}
+
+/** The toast a row that left its list says, with the Undo where it was. */
+function SettledToast({
+  settling,
+  undo,
+  onTimeout,
+  onDismiss,
+}: {
+  settling: Settling;
+  undo(): void;
+  onTimeout(): void;
+  onDismiss(): void;
+}) {
+  const said = settling.said ?? STATE_LABEL[settling.to];
+  return (
+    <Toast
+      icon={settling.to === "done" ? CircleCheck : Circle}
+      timeout={SETTLE_MS}
+      renew={settling}
+      onTimeout={onTimeout}
+      onDismiss={onDismiss}
+      title={`${said}: ${settling.title}`}
+      data-dag-task-toast={settling.name}
+      actions={
+        <Button size="sm" data-dag-task-undo="" onClick={undo}>
+          Undo
+        </Button>
+      }
+    >
+      <ToastWords>{`${said}: `}</ToastWords>
+      <ToastName text={settling.title} />
+    </Toast>
+  );
+}
+
 /** A filter that matches nothing: what it searched, and the two ways out. */
 /** The bar's count: nothing while the list is read, then the line the tabs and filters make. */
 function tasksCount(
@@ -1272,6 +1819,29 @@ function TasksEmpty({ loaded, total }: { loaded: boolean; total: number }) {
         </>
       }
       data={{ "data-dag-tasks-empty": "" }}
+    />
+  );
+}
+
+/**
+ * Inbox with nothing to decide (T5.0): the one form for an empty state (#665) — what it is, one
+ * sentence, one action. A place meant to be empty says so without pretending the vault has no tasks.
+ */
+function InboxEmpty({ loaded, empty, locked, onNew }: { loaded: boolean; empty: boolean; locked: boolean; onNew(): void }) {
+  if (!loaded) return <PageLoading label="Reading the tasks…" className="dag-tasks__loading" />;
+  if (!empty) return null;
+  return (
+    <StateForm
+      title="Inbox is empty"
+      sentence="A task caught from anywhere waits here until you decide what it is."
+      actions={[
+        {
+          label: "New task",
+          onClick: () => (locked ? refuseLocked() : onNew()),
+          data: { "data-dag-inbox-new": "" },
+        },
+      ]}
+      data={{ "data-dag-inbox-empty": "" }}
     />
   );
 }
@@ -1371,6 +1941,8 @@ function TaskRow({
   onPick,
   selected = false,
   fresh = false,
+  inbox = false,
+  onAnswer,
 }: {
   /** Where a long list places it (`TaskRows`). */
   style?: CSSProperties;
@@ -1385,6 +1957,10 @@ function TaskRow({
   selected?: boolean;
   /** Just made here: tinted for a moment, and brought into view. */
   fresh?: boolean;
+  /** In Inbox (T5.0): the row in hand offers its four answers, and the project and priority slots go. */
+  inbox?: boolean;
+  /** What an answer does; absent while the app is locked. */
+  onAnswer?(row: Row, which: InboxAnswer): void;
 }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -1457,15 +2033,18 @@ function TaskRow({
         </>
       }
       facts={
-        <>
-          <span className="dag-tasks__slot dag-tasks__slot--project" data-dag-task-slot="project">
-            {chip ? <ProjectChip project={chip.project} title={chip.title} /> : null}
-          </span>
-          <PrioritySlot row={r} onMenu={onCheck ? onMenu : undefined} />
-        </>
+        inbox ? undefined : (
+          <>
+            <span className="dag-tasks__slot dag-tasks__slot--project" data-dag-task-slot="project">
+              {chip ? <ProjectChip project={chip.project} title={chip.title} /> : null}
+            </span>
+            <PrioritySlot row={r} onMenu={onCheck ? onMenu : undefined} />
+          </>
+        )
       }
       end={
         <>
+          {inbox && onAnswer ? <InboxAnswers row={r} onAnswer={onAnswer} /> : null}
           <DateSlot task={r.task} />
           <span className="dag-tasks__more">
             {onCheck ? (
@@ -1483,6 +2062,32 @@ function TaskRow({
         </>
       }
     />
+  );
+}
+
+/**
+ * The row in hand's four answers in Inbox (T5.0): this week, Todo, Backlog, Cancel. They show under
+ * the pointer or the keyboard, in place of the date, and on the page under 720px they always show,
+ * on a second line, since a finger has no hover. Each is a button, so the pointer and the keyboard
+ * reach the same four, and each writes once and leaves the row where it was until its toast goes.
+ */
+function InboxAnswers({ row: r, onAnswer }: { row: Row; onAnswer(row: Row, which: InboxAnswer): void }) {
+  return (
+    <span className="dag-tasks__answers" data-dag-task-answers="">
+      {INBOX_ANSWERS.map((a) => (
+        <Button
+          key={a.key}
+          variant="quiet"
+          size="sm"
+          className="dag-tasks__answer"
+          data-dag-task-answer={a.key}
+          aria-label={`${r.title}: ${a.label.toLowerCase()}`}
+          onClick={() => onAnswer(r, a.key)}
+        >
+          {a.label}
+        </Button>
+      ))}
+    </span>
   );
 }
 

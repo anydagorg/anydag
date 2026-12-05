@@ -26,6 +26,7 @@ export const PAGE_KEYS = [
   "tab",
   "file",
   "tasks",
+  "inbox",
   "project",
   "tag",
   "quizzes",
@@ -92,7 +93,7 @@ export function addressOf(place: string, address: URLSearchParams | string): URL
 }
 
 /** What a tab shows: a file of one of the five kinds, one of the listing pages, or Home. */
-export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "search" | "home";
+export type TabKind = FileKind | "tasks" | "inbox" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "search" | "home";
 
 /**
  * The page a place draws, by the rule `App` reads the address with: a listing page before a file,
@@ -101,6 +102,7 @@ export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "t
  */
 export function kindOf(place: string): TabKind {
   const q = new URLSearchParams(place);
+  if (q.get("inbox") === "1") return "inbox";
   if (q.get("tasks") === "1") return "tasks";
   if (q.get("calendar")) return "calendar";
   if (q.get("graph") === "1") return "graph";
@@ -126,6 +128,8 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
     }
     case "tasks":
       return "Tasks";
+    case "inbox":
+      return "Inbox";
     case "calendar":
       return "Calendar";
     case "graph":
@@ -171,6 +175,7 @@ export function identity(place: string): string | null {
     case "file":
       return `${kind}:${new URLSearchParams(place).get(kind)}`;
     case "tasks":
+    case "inbox":
     case "calendar":
     case "graph":
     case "quizzes":

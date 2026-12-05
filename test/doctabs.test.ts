@@ -71,6 +71,8 @@ describe("a place", () => {
     expect(kindOf("table=t&tab=x")).toBe("table");
     expect(kindOf("file=a.pdf")).toBe("file");
     expect(kindOf("tasks=1&project=p")).toBe("tasks");
+    expect(kindOf("inbox=1")).toBe("inbox");
+    expect(kindOf("inbox=1&note=x")).toBe("inbox");
     expect(kindOf("calendar=week")).toBe("calendar");
     expect(kindOf("graph=1")).toBe("graph");
     expect(kindOf("quizzes=1&run=mistakes")).toBe("quizzes");
@@ -96,6 +98,8 @@ describe("a place", () => {
     expect(identity("graph=1")).not.toBe(identity("calendar=1"));
     expect(identity("search=export")).toBe("search");
     expect(identity("search=other")).toBe(identity("search=export"));
+    expect(identity("inbox=1")).toBe("inbox");
+    expect(identity("inbox=1")).not.toBe(identity("tasks=1"));
     expect(identity("")).toBeNull();
     expect(identity("note=plan")).not.toBe(identity("board=plan"));
   });
@@ -104,6 +108,7 @@ describe("a place", () => {
     expect(tabLabel("note=work%2Fideas", {})).toBe("ideas");
     expect(tabLabel("note=work%2Fideas", { "work/ideas": "Ideas for Q3" })).toBe("Ideas for Q3");
     expect(tabLabel("calendar=1", {})).toBe("Calendar");
+    expect(tabLabel("inbox=1", {})).toBe("Inbox");
     expect(tabLabel("graph=1", {})).toBe("Graph");
     expect(tabLabel("search=export", {})).toBe("Search: export");
     expect(tabLabel("search=", {})).toBe("Search");
