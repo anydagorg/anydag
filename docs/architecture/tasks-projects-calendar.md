@@ -274,7 +274,50 @@ of a task's own (a task carries tags as every document does, *Tags* below, and a
 about, never who does it or how urgent it is); a state set of a person's own (seven fixed words are what the
 columns are and what both parsers can be held to); sub-tasks as files (a check item in the
 description is one); and a manual order within a column (nothing stores one). Tasks are reached
-over MCP too: `task_list`, `task_create`, `task_set`.
+over MCP too: `task_list`, `task_create`, `task_set`, `task_log`.
+
+### The log (#717)
+
+A task remembers what happened to it in its own file (T2.3): the **last section is `## Log`**, one
+line for each entry, a local date and time with no zone in the vault's time zone (*The time zone*:
+`zoneOf` on the server), two spaces, then the words.
+
+    ## Log
+    - 2026-11-30 09:12  Inbox to Todo
+    - 2026-12-02 10:05  Todo to In progress
+    - 2026-12-03 16:30  Two calls done. Both stopped at the CSV step.
+
+- **One reader and one writer, `src/note/log.ts`**, format code the server and the CLI bundle.
+  `logOf` reads the entries when the last level-one-or-two heading outside a fence is `## Log`;
+  `withLogEntry` **adds one line at the end of the file and changes no byte before it** — the result
+  starts with the text it was given, the new line takes the line break the file's last one has, and a
+  last line with no break is ended first. A task with no entry has no section; the first entry makes
+  it, behind a blank line. What the store then writes is the canonical form, as for every write (#649).
+  The log is not the task's body: `taskFactsOf` stops at it, so a task whose only text is its log has
+  no page mark, and a box in the log is no check item.
+- **The app writes a line when the state, the project or the owner changes** (`src/note/tasklog.ts`):
+  `Todo to In progress`, `Moved to Launch` and `Moved out of Launch`, `Handed to claude-code` and
+  `Back from claude-code`. Nothing for a note becoming a task or a task a note, and nothing for a
+  priority or a date. **A change of week** is T2.3's fourth and waits for the week (#720): its line
+  goes in `taskLogWords`, beside the state's, from whichever of the two lands second.
+- **Where each line is written.** `POST /__board/task` appends the state's and the owner's lines in
+  the same write as the change, inside `recompute`, so the Tasks page, a card, a row's menu and
+  `task_set` all log. A move is `POST /__board/rename`: when it takes a task into another project
+  (read off the listing from before the move) the route appends `Moved to …` after it; a line that
+  cannot be written does not undo the move. **The task's own page** writes its frontmatter itself
+  (above), so once that save has landed it asks `POST /__board/task/log` for the line, and adopts the
+  server's append like any outside write — the line is never in the editor's way.
+- **`POST /__board/task/log {name, text}`** is a person's or an agent's line, stamped by the server;
+  `task_log` is the MCP tool, and its line is the file's last exactly as a typed one is. A blank text,
+  or a note that is not a task, is a 400. The person also types lines in the editor.
+- **Two lines added at the same moment both land.** Every one is an append at the end. A route that
+  meets a moved file recomputes from the text that beat it (`recompute`), so its line goes under the
+  other; the note's own save that meets an append merges two appends — theirs, then ours — instead of
+  asking (`bothAppended` in `src/note/merge.ts`), where a line merge would see both changing the end.
+- **An old entry is changed or taken out by editing the text**, and nothing else does it. How the log
+  is drawn on the task's page, and its *Add a line* field, are #727's.
+
+Names claimed, grepped first: `POST /__board/task/log`, the MCP tool `task_log`, and the `## Log` heading.
 
 ## Projects
 

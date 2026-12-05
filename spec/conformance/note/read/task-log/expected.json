@@ -1,0 +1,39 @@
+{
+  "about": "A task's log (#717): the last section, `## Log`; an entry is a bullet at column 0, its stamp a date and a time (or a date alone), and a line indented under it goes on with it.",
+  "bom": false,
+  "frontmatter": "title: Interview customers\nkind: task\nnumber: 31\nstate: in-progress",
+  "body": "Five calls about the export.\n\n## Log\n- 2026-11-30 09:12  Made, in Inbox\n- 2026-12-02 10:05  Todo to In progress\n- 2026-12-03 Called two\n  of them.\n* No stamp at all\n\nA paragraph is no entry.\n- 2026-12-03 16:30  Two calls done. Both stopped at the CSV step.\n",
+  "title": "Interview customers",
+  "id": null,
+  "kind": "task",
+  "task": {
+    "state": "in-progress",
+    "number": 31
+  },
+  "log": [
+    {
+      "at": "2026-11-30 09:12",
+      "text": "Made, in Inbox"
+    },
+    {
+      "at": "2026-12-02 10:05",
+      "text": "Todo to In progress"
+    },
+    {
+      "at": "2026-12-03",
+      "text": "Called two of them."
+    },
+    {
+      "text": "No stamp at all"
+    },
+    {
+      "at": "2026-12-03 16:30",
+      "text": "Two calls done. Both stopped at the CSV step."
+    }
+  ],
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}
