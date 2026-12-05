@@ -373,6 +373,14 @@
       "mcp": ["task_set"]
     },
     {
+      "id": "task.log",
+      "area": "Tasks",
+      "what": "Add a line to a task's log, the last section of its file; the app adds its own on a change of state, project or who",
+      "rest": ["POST /__board/task/log"],
+      "cli": {"admin": false},
+      "mcp": ["task_log"]
+    },
+    {
       "id": "task.number",
       "area": "Tasks",
       "what": "Give a task the vault's next number (#31), never one given before, also after its task was trashed",

@@ -1102,6 +1102,13 @@ export const setTask = async (name: string, change: TaskChange): Promise<Task | 
 };
 
 /**
+ * Add one line at the end of a task's log, through `POST /__board/task/log` (#717): the server stamps
+ * it in the vault's time zone and appends it, re-reading on a conflict, so nothing else in the file
+ * changes. Resolves to whether it landed.
+ */
+export const logTask = async (name: string, text: string): Promise<boolean> => (await boardCall("task/log", { name, text })).ok;
+
+/**
  * Make a task a sub-task of the task numbered `parent`, or of none (`null`), through
  * `POST /__board/task/parent`; or say which task it waits on through `/__board/task/blocked-by`
  * (#718). Each writes that one line. Resolves to the task as it is now, or to the server's sentence

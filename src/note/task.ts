@@ -18,6 +18,7 @@ import { collation } from "../locale";
 import { underMark } from "./bom";
 import { frontBlock, type FrontRead, readFront } from "./front";
 import { kindOfFront } from "./kind";
+import { logStart } from "./log";
 import { relationsOf, type TaskRelations } from "./relations";
 import { scalarOf } from "./scalar";
 
@@ -238,9 +239,13 @@ export function taskFactsOf(text: string): Pick<TaskFacts, "items" | "body"> {
   return taskFactsIn(text, frontBlock(text));
 }
 
-/** {@link taskFactsOf} with the frontmatter `text` opens with already found. */
+/**
+ * {@link taskFactsOf} with the frontmatter `text` opens with already found. The log (`log.ts`, #717)
+ * is the app's record, not the task's text: a task whose only body is its log has none.
+ */
 function taskFactsIn(text: string, m: RegExpExecArray | null): Pick<TaskFacts, "items" | "body"> {
-  const body = m ? text.slice(m[0].length) : text;
+  const log = logStart(text);
+  const body = text.slice(m ? m[0].length : 0, log < 0 ? text.length : log);
   if (body.trim() === "") return {};
   let done = 0;
   let total = 0;

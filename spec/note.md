@@ -113,6 +113,31 @@ it on its own.
 
 Cases: `task`, `task-no-state`, `task-invalid-values`, `not-a-task`, `status-start-is-event`.
 
+#### The log
+
+A task's **log** is the last section of its file (#717): a `## Log` heading, then one line for each
+entry, oldest first.
+
+    ## Log
+    - 2026-11-30 09:12  Inbox to Todo
+    - 2026-12-02 10:05  Todo to In progress
+    - 2026-12-03 16:30  Two calls done. Both stopped at the CSV step.
+
+- **The section** is there when the last heading of level one or two in the body, outside a code
+  fence, is an ATX `## Log` (trimmed, any case, closing `#`s allowed). A `## Log` that another
+  `#` or `##` heading follows is the author's text, and so is one inside a fence. A heading of level
+  three or more does not end the section. Only a task has a log: a plain note's `## Log` is its text.
+- **An entry** is a line in the section that starts at column 0 with `-`, `*` or `+` and white space.
+  Its **stamp** is the date `YYYY-MM-DD` it starts with, then a space and `HH:MM` when there is one,
+  then white space: a local date and time with no zone, in the vault's time zone. `text` is the rest,
+  trimmed. An entry with no stamp has only `text`. A line indented under an entry goes on with it,
+  joined with one space. Any other line in the section — blank, a paragraph — is no entry.
+- What an entry says is the writer's: the app writes `Todo to In progress` for a change of state,
+  `Handed to <who>` and `Back from <who>` for a change of `who`, and `Moved to <project>` or
+  `Moved out of <project>` when the file moves between projects. A reader does not interpret them.
+
+Cases: `task-log`, `task-log-not-last`, `task-log-in-fence`, `log-not-a-task`.
+
 #### Sub-tasks and blockers
 
 A task may name two other tasks (#718). **Both name the other task by its number**, never by its
@@ -255,6 +280,27 @@ name holding `: `. That is the tags writer's rule (below). A writer never writes
 
 Cases: `task-make`, `task-unmake`, `task-remake`, `task-number`, `task-state`, `task-who`,
 `task-status-kept`.
+
+### A log entry
+
+An edit is `{"log": {"at", "text"}}`, `at` a stamp `YYYY-MM-DD HH:MM`. Only a task is written to,
+and an entry whose text is blank is refused. The entry is written `- <at>  <text>` (two spaces after
+the stamp), its line breaks folded into single spaces and trimmed.
+
+**The writer adds one line at the end of the file and changes no byte before it**:
+
+- When the file has its log section, the line goes at the end.
+- When it has none, the first entry makes it: `## Log` and the line at the end, after a blank line
+  when the last line is not blank, or right after the frontmatter when there is no body.
+- A last line with no line break is given one first. The new lines take the line break the file's last
+  one has and end with it. The canonical form (*Writing*, above) is then the store's, as for any write.
+
+Two writers adding an entry at the same moment both land: each is an append at the end, so the one
+that finds the file changed reads it again and appends. An entry is changed or taken out by editing
+the text, never by this writer.
+
+Cases: `log-append`, `log-first`, `log-first-no-body`, `log-crlf-bom`, `log-unended`, `log-fold`,
+`log-not-a-task`, `log-empty`.
 
 ### A task's parent and blocker
 
