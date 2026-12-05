@@ -273,7 +273,7 @@ preference is the browser's and the app's home's, never a file in the folder.
 **One row draws every list of a page's things** (#664, decisions 4.0 and 5.0 of the design refresh):
 `ListRow` in `src/ui/ListRow.tsx`, drawn by `dag-listrow` in `src/styles/chrome/04-file-lists.css`.
 A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`) and a row on Home (`dag-home__row`)
-are one today; a search result moves onto it in its own issue. It has four slots, left to right: a **mark**
+are one today, and **a search result is one since #677** (`dag-search__row`). It has four slots, left to right: a **mark**
 (`dag-listrow__mark`: a status, a kind), the **name** (`dag-listrow__name`, which grows and
 ellipsises), quiet **facts** (`dag-listrow__facts`, the fact voice), and at the **end** a date or a
 state (`dag-listrow__end`). A list's own stylesheet lays its slots out (its padding, its columns) and
@@ -587,8 +587,8 @@ board's dock. It draws at most three toasts; a fourth waits under them.
 
 ### Dialog
 
-`Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, find and run, Search
-and the logs question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
+`Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, find and run and the logs
+question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
 scrim, painted in `--dag-color-scrim`. **A surface that dims the page reads that role**, never
 `color.shadow` or a mix of `ink`. Tab and Shift+Tab stay inside it. Escape and a press on the scrim
 close it, unless the caller is busy. Every key aimed at it stops at its edge. **Everything behind it is `inert`**, except the
@@ -624,6 +624,27 @@ Three surfaces predate the frame. The flashcards dialog has its own scrim, paint
 
 `npm run check:design` holds the order of the three labels, the last row after them, and that the
 field draws its rows with `ListRow` and no other row class.
+
+### Search, a page
+
+**Search is a page in a tab** (#677, decisions 2.2 and 4.0): `SearchPage` in
+`src/ui/SearchPage.tsx`, opened by find and run's last row with the words carried over
+(`?search=`). It is not a dialog: no scrim, no ceiling, and it stays in its tab beside a file.
+
+- **Its header is the page header's** (`Toolbar`): where you are (*Search*), then the query in a
+  field, then the switch by kind. The switch hides rows of one kind and **never re-ranks** them;
+  the server matches and ranks (`GET /__board/search`), and the page draws its order.
+- **Its results are one list, grouped by the file**: the file is a group heading with its name in
+  the label voice (`dag-voice-label`), and each passage is a `ListRow` (`dag-search__row`) whose
+  name is the button, so the one ring is the row's. A file that matched by name and in its text is
+  its passage group, listed once; a file that matched by name only is under *Names* at the end.
+- **A result opens its file at the passage** — the item on a board, the block in a note — as a
+  search result always did. The tab says the query (*Search: export*); typing replaces the entry,
+  and opening a result makes one, so Back returns to the page with its query.
+
+`npm run check:design` holds that the page's results are `ListRow`s, that a file's group heading is
+in the label voice, that the page is not a `Dialog`, and that the tab model names the search place
+and says its query.
 
 ### Popover and menu
 

@@ -2,7 +2,7 @@
  * A page or a card that is a chunk of its own, loaded without `React.lazy`.
  *
  * The canvas is the first page of most sessions, and the Calendar, the Tasks list, a table, the
- * quizzes, the Trash, the Assistant, Settings and the search card are code a board never draws. So
+ * quizzes, the Trash, the Assistant, Settings and the Search page are code a board never draws. So
  * each is a chunk the first load does not wait for, and a page asks for its chunk as it mounts.
  *
  * **Not `React.lazy`**, for `src/blocks/`'s reason: a lazy component suspends the first time it

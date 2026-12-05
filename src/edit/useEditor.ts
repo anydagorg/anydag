@@ -726,7 +726,7 @@ interface Options {
   onTrayEscape?(): boolean;
   /** The `?` key: show or hide the shortcut sheet. */
   onHelp?(): void;
-  /** `space O`: the board browser — which board is open is `App`'s, not the editor's. */
+  /** `space O`: find and run — which board is open is `App`'s, not the editor's. */
   onBoards?(): void;
   /* Settings — the app's own behaviour, opened with ctrl+, and closed by the same Escape chain. */
   onSettings?(): void;

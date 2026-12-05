@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import { byDocument, docKey } from "../src/search/results";
+import { byDocument, docKey, groupsOf } from "../src/search/results";
 import type { Found } from "../src/search/wire";
 
 /** What the two lists say about one file: a name match is the row, its blocks are not a second one. */
 
-const hit = (kind: Found["kind"], name: string, part?: string): Found => ({
+const hit = (kind: Found["kind"], name: string, part?: string, what = "md"): Found => ({
   id: `${kind}-${name}`,
   kind,
   name,
   title: null,
   part: part ?? null,
-  what: "md",
+  what,
   score: 1,
   terms: ["api", "spec"],
   snippet: "**API** **spec**",
@@ -47,5 +47,11 @@ describe("search results", () => {
 
     expect(split.hits).toHaveLength(2);
     expect(split.inText.size).toBe(0);
+  });
+
+  it("groups the passages by file, keeping the server's order", () => {
+    const groups = groupsOf([hit("note", "a", "L1"), hit("board", "b", "intro"), hit("note", "a", "L2"), hit("note", "a", "L3")]);
+
+    expect(groups.map((g) => g.map((h) => `${h.name}#${h.part}`))).toEqual([["a#L1", "a#L2", "a#L3"], ["b#intro"]]);
   });
 });
