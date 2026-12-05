@@ -92,8 +92,14 @@ test("in a note, Ctrl+K opens the field with nothing selected and makes a link w
   /* Back in the text, where the chord was pressed. */
   await expect(text).toBeFocused();
 
-  await page.keyboard.press("Shift+Control+ArrowLeft");
-  await expect.poll(() => page.evaluate(() => String(getSelection()))).not.toBe("");
+  /* A word selected in the text. */
+  await expect(async () => {
+    await text
+      .locator("p")
+      .first()
+      .dblclick({ position: { x: 20, y: 8 } });
+    expect(await page.evaluate(() => String(getSelection()).trim())).not.toBe("");
+  }).toPass({ timeout: 10_000 });
   await page.keyboard.press("Control+k");
   /* BlockNote's link field, not find and run. */
   await expect(page.locator(".mantine-Popover-dropdown input").first()).toBeFocused();
