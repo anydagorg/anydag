@@ -151,6 +151,19 @@ describe("the app's words", () => {
     expect(taskLogWords(w("2026-W49", "2026-12-03"), w("2026-W49"))).toEqual([]);
   });
 
+  it("says a move into Backlog out of a week, and the way back into one, in the state's line alone (#726)", () => {
+    const w = (state: string, week?: string) => ({ ...t(state)!, ...(week ? { week } : {}) });
+    expect(taskLogWords(w("todo", "2026-W48"), w("backlog"))).toEqual(["Todo to Backlog"]);
+    expect(taskLogWords(w("backlog"), w("todo", "2026-W48"))).toEqual(["Backlog to Todo"]);
+    /* A week that is not what the state's move takes or brings is still said. */
+    expect(taskLogWords(w("todo"), w("backlog", "2026-W50"))).toEqual(["Todo to Backlog", "Planned for the week of 7 Dec 2026"]);
+    expect(taskLogWords(w("todo", "2026-W48"), w("cancelled"))).toEqual([
+      "Todo to Cancelled",
+      "Taken out of the week of 23 Nov 2026",
+    ]);
+    expect(taskLogWords(w("backlog", "2026-W48"), w("backlog"))).toEqual(["Taken out of the week of 23 Nov 2026"]);
+  });
+
   it("says a move between projects by the project's title", () => {
     const launch = { name: "launch/launch", title: "Launch" };
     const site = { name: "site/site", title: "Launch" };

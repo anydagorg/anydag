@@ -17,9 +17,9 @@ import type { ColumnFolds } from "./taskColumns";
 
 export type TasksLayout = "list" | "board";
 
-export type TasksPlace = { kind: "all" } | { kind: "project"; id: string } | { kind: "view"; id: string };
+export type ListPlace = { kind: "all" } | { kind: "project"; id: string } | { kind: "view"; id: string };
 
-export const placeKey = (place: TasksPlace): string => (place.kind === "all" ? "all" : `${place.kind}:${place.id}`);
+export const placeKey = (place: ListPlace): string => (place.kind === "all" ? "all" : `${place.kind}:${place.id}`);
 
 interface PlaceView {
   layout?: TasksLayout;
@@ -66,7 +66,7 @@ export interface PlaceControl {
   chooseLayout(next: TasksLayout): void;
   chooseFolds(next: ColumnFolds): void;
   /** The place is about to change by the page's own Filter: the layout goes with it. */
-  carry(to: TasksPlace): void;
+  carry(to: ListPlace): void;
 }
 
 /**
@@ -74,7 +74,7 @@ export interface PlaceControl {
  * change the layout**: narrowing All tasks to one project makes the address that project's, and
  * the board stays a board until the person leaves it for another place.
  */
-export function useTasksPlace(place: TasksPlace): PlaceControl {
+export function useListPlace(place: ListPlace): PlaceControl {
   const key = placeKey(place);
   const [views, setViews] = useState<PlaceViews>(() => placeViewsOf(readPref(TASKS_VIEW)));
   const [carried, setCarried] = useState<{ to: string; layout: TasksLayout } | null>(null);
@@ -105,7 +105,7 @@ export function useTasksPlace(place: TasksPlace): PlaceControl {
   );
   const chooseFolds = useCallback((folds: ColumnFolds) => remember({ folds }), [remember]);
   const carry = useCallback(
-    (to: TasksPlace) => {
+    (to: ListPlace) => {
       const next = placeKey(to);
       if (next !== key) setCarried({ to: next, layout });
     },

@@ -6320,7 +6320,7 @@
       "post": {
         "operationId": "taskPlan",
         "summary": "Set or clear a task's week and day",
-        "description": "Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change; a file keeps its line ends and its byte-order mark.",
+        "description": "Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change, and `state:` when it is sent; a file keeps its line ends and its byte-order mark.",
         "tags": [
           "documents"
         ],
@@ -6366,7 +6366,7 @@
             }
           },
           "400": {
-            "description": "A week or a date that does not read; neither sent; a day outside the week sent with it; or a note that is not a task.",
+            "description": "A week, a date or a state that does not read; neither `week` nor `day` sent; a day outside the week sent with it; or a note that is not a task.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6428,7 +6428,7 @@
       "get": {
         "operationId": "week",
         "summary": "A week's tasks",
-        "description": "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
+        "description": "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, or finished during this week, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
         "tags": [
           "documents"
         ],
@@ -14855,6 +14855,10 @@
           "changed": {
             "description": "The file's modified time, in ms.",
             "type": "number"
+          },
+          "doneOn": {
+            "description": "The day a done task was finished, `YYYY-MM-DD`, off its log's last change of state (#726).",
+            "type": "string"
           }
         },
         "required": [
@@ -16803,10 +16807,23 @@
               "null"
             ],
             "description": "Its pick for a day, `YYYY-MM-DD`, or `null` to take the pick off. A task has a day, not an hour."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "inbox",
+              "backlog",
+              "todo",
+              "in-progress",
+              "in-review",
+              "done",
+              "cancelled"
+            ],
+            "description": "Its state, written in the same write as the week and the day. A move into Backlog that takes the week off, and the way back that gives it one, is one line in the log: the change of state."
           }
         },
         "additionalProperties": {},
-        "description": "A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day.",
+        "description": "A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one of `week` and `day` is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day. `state`, sent with them, is written in the same write.",
         "required": [
           "name"
         ]

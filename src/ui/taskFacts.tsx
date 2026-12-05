@@ -2,29 +2,12 @@ import { CornerDownRight } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
 import { numberText, overdue, type Task } from "@/note/task";
-import type { Project } from "@/note/project";
 import type { RelationFacts } from "@/note/relations";
 
 /**
- * What a task is on the Tasks page, and the facts a row of the list and a card of the board both
- * say about it (#723, #732): one task, two layouts, the same words.
+ * The facts a row of the list and a card of the board both say about a task (#723, #732): one task,
+ * two layouts, the same words.
  */
-
-export interface Row {
-  name: string;
-  task: Task;
-  /** Where the row is placed: the task as it was before a check whose toast is still up. */
-  place: Task;
-  title: string;
-  /** The folder it is in, which is what tells two tasks with one title apart. */
-  folder: string;
-  /** The project it is in, innermost first: its note's name, status and title. */
-  project?: { name: string; project: Project; title: string };
-  /** Its frontmatter's tags, drawn as chips. */
-  tags: readonly string[];
-  /** What the other tasks say of it (#718): its sub-tasks' count, the task it waits on. Never in its file. */
-  related: RelationFacts;
-}
 
 /** The work came back and waits for the person (T6.2): said in words, where the date goes. */
 export const waitingOn = (task: Task): boolean => task.state === "in-review" && !overdue(task);

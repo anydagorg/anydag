@@ -1,16 +1,4 @@
-import {
-  ChevronDown,
-  CircleAlert,
-  CircleCheck,
-  Circle,
-  FileText,
-  List,
-  MoreHorizontal,
-  Plus,
-  Search,
-  SquareKanban,
-  Trash2,
-} from "lucide-react";
+import { ChevronDown, FileText, List, MoreHorizontal, Plus, Search, SquareKanban } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -20,31 +8,25 @@ import {
   useState,
   type CSSProperties,
   type HTMLAttributes,
-  type KeyboardEvent,
   type MutableRefObject,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 
-import { deleteBoard, setTask, setTaskRelation, type BoardTree, type TrashEntry } from "@/board/useBoard";
+import type { BoardTree } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
-import { folderOf, memberOf } from "@/note/project";
 import {
   numberText,
   overdue,
   PRIORITY_LABEL,
-  STATE_LABEL,
   TASKS_FOLDER_DEFAULT,
   today,
-  toggledState,
   finished,
   type Priority,
   type Task,
-  type TaskChange,
   type TaskState,
 } from "@/note/task";
-import { relationFacts, type Relation, type RelationFacts } from "@/note/relations";
 import { refuseLocked } from "@/settings/lock";
 import { TASKS_DISPLAY, writePref } from "@/settings/prefs";
 import { usePref } from "@/settings/usePref";
@@ -55,12 +37,9 @@ import { ListRow } from "./ListRow";
 import { PageLoading, StateForm } from "./StateForm";
 import type { ProjectFilter } from "./projectFilter";
 import { ProjectChip } from "./ProjectBar";
-import { tagMatches, type TagFilter } from "./tagFilter";
+import type { TagFilter } from "./tagFilter";
 import { TagChips, TagSelect } from "./tags/TagFilter";
-import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, turnRows, useProjects } from "./taskMenus";
-import { turnFile } from "./turn";
 import {
-  BulkBar,
   displayRows,
   filterFieldRows,
   filterValueRows,
@@ -72,13 +51,30 @@ import {
 } from "./TasksBar";
 import { TaskBoard, type Into, type TaskBoardHandle } from "./TaskBoard";
 import { boardColumns, type ColumnFolds } from "./taskColumns";
-import { needsYou, pickOnClick, RelationWords, waitingOn, type Row } from "./taskFacts";
+import { needsYou, pickOnClick, RelationWords, waitingOn } from "./taskFacts";
 import { DueLabel, PriorityMark, StatusButton } from "./TaskGlyph";
 import { PlanMark, usePlanNow } from "./TaskPlan";
 import { countLine, onTab, rememberOrder, TAB_LABEL, TABS, type Counted, type TaskTab } from "./taskModel";
-import { TaskPicker } from "./TaskPicker";
 import type { TasksLayout } from "./taskPlaces";
-import { restoreFromTrash } from "./trashApi";
+import {
+  leaf,
+  placed,
+  propertyLabel,
+  propertyMenus,
+  propertyRows,
+  taskAt,
+  TaskLayers,
+  useListKeys,
+  usePageKeys,
+  useRowFocus,
+  useRowSelection,
+  useTaskPickers,
+  useTaskRows,
+  useTaskWrites,
+  type Placed,
+  type PropertyMenu,
+  type Row,
+} from "./taskList";
 import {
   compareRows,
   displayOf,
@@ -97,17 +93,20 @@ import {
   type TaskColumn,
   type TaskDisplay,
   type TaskFilters,
-  type ViewRow,
 } from "./taskView";
-import { TasksMenu, under, type MenuRow } from "./TasksMenu";
+import { under, type MenuRow } from "./TasksMenu";
 import type { PageHeader } from "./Toolbar";
-import { blankDraft, NewTaskDialog, NewTaskRow, type NewTaskDraft } from "./NewTask";
-import { Toast, ToastName, ToastWords } from "./Toast";
+import { blankDraft, NewTaskRow, type NewTaskDraft } from "./NewTask";
 import { middle } from "./tabs/intent";
 import { drawn, offsetsOf, windowFor, type Window } from "./virtual";
 
 /**
- * The Tasks page: every note that is a task, as a list or as a board.
+ * The Tasks page's whole list: every note that is a task, as a list or as a board. *This week*, the
+ * module's first place, is `ThisWeek.tsx` (#726); what the two share is `taskList.tsx`.
+ *
+ * **The board is the same tasks in the other layout** (#732, `TaskBoard.tsx`): the same Filter, the
+ * same writes, the same keys on a card as on a row, and a card dropped on a column is the state
+ * change the menu makes, with an Undo.
  *
  * A task is a note whose frontmatter has a `status:`, so nothing here is a copy of anything: the
  * rows are `/__board/list`'s `tasks` and `titles`, kept current by the change feed, and every change
@@ -118,86 +117,13 @@ import { drawn, offsetsOf, windowFor, type Window } from "./virtual";
  * **The status mark is the row's checkbox** (#311): one click marks a task done, or a done one to do
  * again, and the row stays where it was — done, its name quiet — until the toast that says so goes, so a
  * mis-click is undone where it happened. The three statuses are in the row's menu.
- *
- * **The board is the same tasks in the other layout** (#732, `TaskBoard.tsx`): the same Filter, the
- * same writes, the same keys on a card as on a row, and a card dropped on a column is the state
- * change the menu makes, with an Undo.
  */
 
-/** How long a row that was just checked stays where it was, and its toast with it. */
-const SETTLE_MS = 5000;
 /** How long a task just made is tinted where it landed. */
 const FRESH_MS = 1600;
 
-/** A key the Tasks page answers, `N` or `C`: bare, not typed into a field, and not the leader's next key. */
-const isTyping = (t: EventTarget | null): boolean =>
-  t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-
-const NO_RELATIONS: RelationFacts = {};
-
-/** The listing's tasks with what this page has asked for and the list does not say yet. */
-function withPending(tasks: Readonly<Record<string, Task>>, pending: Readonly<Record<string, Task>>): Record<string, Task> {
-  const now: Record<string, Task> = { ...tasks };
-  for (const [name, task] of Object.entries(pending)) if (now[name]) now[name] = { ...now[name], ...task };
-  return now;
-}
-
-/** The two relation rows (#718), under the states of one task's menu — and none for several. */
-function relationRowsFor(rows: readonly Row[], open: (r: { relation: Relation; row: Row }) => void): MenuRow[] {
-  const row = rows[0];
-  return row && rows.length === 1 ? relationRows((relation) => open({ relation, row })) : [];
-}
-
-/** *Turn into* (#721), under the relations of one task's menu — and none for several. */
-function turnRowsFor(rows: readonly Row[]): MenuRow[] {
-  const row = rows[0];
-  return row && rows.length === 1 ? turnRows((to) => void turnFile(row.name, to)) : [];
-}
-
-/** *Make a sub-task of…* or *Blocked by…* for one row: the picker, and its write (#718). */
-function RelationPicker({
-  relating: { relation, row },
-  list,
-  onTask,
-  onClose,
-}: {
-  relating: { relation: Relation; row: Row };
-  list: BoardTree;
-  onTask(name: string, task: Task): void;
-  onClose(): void;
-}) {
-  const choices = useMemo(
-    () => Object.entries(list.tasks).map(([name, task]) => ({ name, task, title: list.titles[name] ?? leaf(name) })),
-    [list.tasks, list.titles],
-  );
-  return (
-    <TaskPicker
-      relation={relation}
-      of={row}
-      now={row.task[relation] ?? null}
-      choices={choices}
-      onPick={async (other) => {
-        const got = await setTaskRelation(row.name, relation, other);
-        if ("error" in got) return got.error;
-        onTask(row.name, got.task);
-        return null;
-      }}
-      onClose={onClose}
-    />
-  );
-}
-
-const leaf = (name: string) => name.slice(name.lastIndexOf("/") + 1);
-const NO_TAGS: readonly string[] = [];
 const NO_FOLDS: ColumnFolds = {};
 const ALL_TAGS: TagFilter = { kind: "all" };
-
-const same = (a: Task | undefined, b: Task | undefined) =>
-  a?.state === b?.state &&
-  a?.due === b?.due &&
-  a?.priority === b?.priority &&
-  a?.parent === b?.parent &&
-  a?.blockedBy === b?.blockedBy;
 
 /**
  * List or Board, at the top of the Display menu (#668): one choice of two, so two radio rows. It was a
@@ -262,25 +188,66 @@ function tabCounts(list: BoardTree): Record<TaskTab, number> {
   return out;
 }
 
+/** *New task* on the header of both places: the dialog, or — read only — the lock's word. */
+export const newTaskAction = (locked: boolean, onAsk?: (open: boolean) => void) => ({
+  label: "New task",
+  verb: "New",
+  render: (words: ReactNode) => (
+    <Button
+      variant="primary"
+      size="sm"
+      className="dag-tasks__new"
+      data-dag-tasks-new=""
+      title={locked ? undefined : "New task (C)"}
+      onClick={() => (locked ? refuseLocked() : onAsk?.(true))}
+    >
+      <Plus size={14} strokeWidth={2} aria-hidden="true" />
+      {words}
+      <kbd className="dag-tasks-kbd" aria-hidden="true">
+        C
+      </kbd>
+    </Button>
+  ),
+});
+
+/** Display on the header of both places: the button that opens that place's menu. */
+export const displayPart = (menu: { of: string } | null, open: (el: HTMLElement) => void) => () => (
+  <LineButton kind="display" label="Display" expanded={menu?.of === "display" || menu?.of === "order"} onOpen={open} />
+);
+
 /**
- * Open, Done and All, in the top bar after the page's title, each with how many it holds. The board
- * shows every status in its columns, so there none is pressed and a press goes back to the list on
- * that tab.
+ * Week, Open, Done and All, in the top bar after the page's title, on both places of the module:
+ * *Week* is This week (#726) and the others the whole list on that tab, each with how many it holds.
+ * The board shows every status in its columns, so there none is pressed and a press goes back to the
+ * list on that tab.
  */
-function TaskTabs({
+export function TaskTabs({
   tab,
   list,
-  board,
+  board = false,
   onTab: choose,
+  onWeek,
 }: {
-  tab: TaskTab;
+  /** The list's tab in force; `null` on This week, where *Week* is the one pressed. */
+  tab: TaskTab | null;
   list: BoardTree;
-  board: boolean;
+  board?: boolean;
   onTab(next: TaskTab): void;
+  onWeek?(): void;
 }) {
   const counts = useMemo(() => tabCounts(list), [list]);
   return (
     <div className="dag-tasks__tabs" role="tablist" aria-label="Which tasks">
+      <button
+        type="button"
+        role="tab"
+        aria-selected={tab === null}
+        className="dag-tasks__tab"
+        data-dag-tasks-tab="week"
+        onClick={onWeek}
+      >
+        Week
+      </button>
       {TABS.map((t) => (
         <button
           key={t}
@@ -305,28 +272,12 @@ function intoOf(project: string | null | undefined, list: BoardTree, tag: string
   return { folder: list.taskFolder ?? TASKS_FOLDER_DEFAULT, tag, project: called };
 }
 
-/** A task whose state was just changed by one gesture, until its toast goes. */
-interface Settling {
-  name: string;
-  title: string;
-  was: Task;
-  to: TaskState;
-  /** Dropped on a column: it is already where it went. A row just checked stays where it was. */
-  moved?: boolean;
-}
-
 /** What a menu on the page is for: one property of some tasks, the filter, or how the list is drawn. */
 type MenuFor =
-  | { of: "status" | "priority" | "due" | "project"; rows: Row[]; at: Spot; from?: HTMLElement; follow?: string }
+  | (PropertyMenu & { from?: HTMLElement; follow?: string })
   | { of: "filter"; at: Spot }
   | { of: "filter-values"; field: FilterField; at: Spot }
   | { of: "order" | "display"; at: Spot; from?: HTMLElement };
-
-/** A message at the foot of the window: what a change to several tasks did, and its Undo. */
-interface Notice {
-  text: string;
-  undo?: () => void;
-}
 
 /** The project filter a URL's `project=` asks for, and the URL a project filter is. */
 const projectsOf = (scope: ProjectFilter): string[] =>
@@ -335,10 +286,6 @@ const scopeOf = (projects: readonly string[]): ProjectFilter =>
   projects.length !== 1 ? { kind: "all" } : projects[0] ? { kind: "project", name: projects[0] } : { kind: "none" };
 const sameScope = (a: ProjectFilter, b: ProjectFilter) =>
   a.kind === b.kind && (a.kind !== "project" || (b.kind === "project" && a.name === b.name));
-
-/** A row as the order, the groups and the filter read it: where it is placed, not where it is going. */
-type Placed = ViewRow & { row: Row };
-const placed = (r: Row): Placed => ({ name: r.name, title: r.title, project: r.project, task: r.place, row: r });
 
 export function TasksView({
   header,
@@ -352,6 +299,7 @@ export function TasksView({
   onScope,
   tagFilter = ALL_TAGS,
   onTagFilter,
+  onWeek,
   locked = false,
   tab = "open",
   onTab: chooseTab,
@@ -381,44 +329,35 @@ export function TasksView({
   /** Which tag's tasks to show — the URL's `tag=`. */
   tagFilter?: TagFilter;
   onTagFilter?(next: TagFilter): void;
+  /** To *This week*, the module's first place (#726). */
+  onWeek?(): void;
 }) {
-  /* What this page has asked for and the list does not say yet, by name. */
-  const [pending, setPending] = useState<Record<string, Task>>({});
+  const writes = useTaskWrites(list);
   const [words_, setWords] = useState("");
   const [filters, setFilters] = useState<TaskFilters>(() => ({ ...NO_FILTERS, project: projectsOf(scope) }));
-  const [settling, setSettling] = useState<Settling | null>(null);
   const [menu, setMenu] = useState<MenuFor | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
-  /* The selected tasks, by name, and the one a Shift-click runs from. */
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
-  const anchor = useRef<string | null>(null);
   /* Which groups are folded against their default: Done and Cancelled start shut, the rest open. */
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(() => new Set());
   /* The task the New task row is making, and the one just made, tinted where it landed. */
   const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft(scope.kind === "project" ? scope.name : null));
   const [fresh, setFresh] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
-  /* The page's scroller, which a long list draws the rows in view of (`TaskRows`); the row the focus
-     is on, kept drawn wherever the list is scrolled; one asked for before it was drawn; and a row's
-     height, measured off one that is. */
+  /* The page's scroller, which a long list draws the rows in view of (`TaskRows`). */
   const page = useRef<HTMLElement>(null);
-  const [focusedRow, setFocusedRow] = useState<string | null>(null);
-  const wantRow = useRef<string | null>(null);
-  const [rowHeight, setRowHeight] = useState(36);
+  const focus = useRowFocus();
   /* The board, which knows what it draws; the task that had the focus last, in either layout; and
      the one to give it back to once the other layout is drawn (#732). */
   const board = useRef<TaskBoardHandle>(null);
   const lastTask = useRef<string | null>(null);
   const returnTo = useRef<string | null>(null);
-  const onFocusTask = useCallback((name: string | null) => {
-    if (name) lastTask.current = name;
-    setFocusedRow(name);
-  }, []);
-  /* *Pick a date…* for several tasks: the browser's own picker, and the tasks it is for. */
-  const picker = useRef<HTMLInputElement>(null);
-  const [picking, setPicking] = useState<Row[]>([]);
-  /* *Make a sub-task of…* or *Blocked by…*, and the row it is for (#718). */
-  const [relating, setRelating] = useState<{ relation: Relation; row: Row } | null>(null);
+  const onFocusTask = useCallback(
+    (name: string | null) => {
+      if (name) lastTask.current = name;
+      focus.setFocused(name);
+    },
+    [focus.setFocused],
+  );
+  const pickers = useTaskPickers(writes);
   const display = displayOf(usePref(TASKS_DISPLAY));
   const setDisplay = useCallback((next: TaskDisplay) => writePref(TASKS_DISPLAY, displayText(next)), []);
 
@@ -448,41 +387,11 @@ export function TasksView({
     return () => clearTimeout(t);
   }, [fresh]);
 
-  useEffect(() => {
-    setPending((had) => {
-      const left = Object.entries(had).filter(([name, task]) => !same(list.tasks[name], task));
-      return left.length === Object.keys(had).length ? had : Object.fromEntries(left);
-    });
-  }, [list.tasks]);
-
-  /* Every project, and what each is called — the filter's values and the rows' chips. A task is in the
-     one its `project:` line names, wherever its file is (#719). */
-  const { owners, choices: projects } = useProjects(list.projects, list.titles);
+  /* Every task the tag filter keeps, before the tab, the filter and the words: what the counts count from. */
+  const { allRows, byName, projects } = useTaskRows(list, writes, tagFilter);
   const taskNames = useMemo(() => Object.keys(list.tasks), [list.tasks]);
 
   const words = useMemo(() => words_.trim().toLowerCase().split(/\s+/).filter(Boolean), [words_]);
-  /* The parents' counts and the blocked rows, from every task as this page has it — what it asked
-     for included — whatever the filters show. */
-  const related = useMemo(() => relationFacts(withPending(list.tasks, pending)), [list.tasks, pending]);
-  /* Every task the tag filter keeps, before the tab, the filter and the words: what the counts count from. */
-  const allRows = useMemo(() => {
-    const listed = new Set(list.notes);
-    return Object.entries({ ...list.tasks, ...pending })
-      .filter(([name]) => listed.has(name) && tagMatches(tagFilter, list.tags[name]))
-      .map(([name, mine]): Row => {
-        /* A pending write knows the status the page asked for; the list knows the rest. */
-        const task: Task = { ...list.tasks[name], ...mine };
-        const owner = memberOf(list.joins[name], owners);
-        const project =
-          owner && list.projects[owner]
-            ? { name: owner, project: list.projects[owner]!, title: list.titles[owner] ?? leaf(owner) }
-            : undefined;
-        const place = settling?.name === name && !settling.moved ? settling.was : task;
-        const tags = list.tags[name] ?? NO_TAGS;
-        const title = list.titles[name] ?? leaf(name);
-        return { name, task, place, title, folder: folderOf(name), project, tags, related: related.get(name) ?? NO_RELATIONS };
-      });
-  }, [list.notes, list.tasks, list.titles, list.projects, list.joins, list.tags, owners, tagFilter, pending, settling, related]);
   const matches = useCallback(
     (r: Row) => words.every((w) => `${r.title} ${r.folder} ${r.project?.title ?? ""}`.toLowerCase().includes(w)),
     [words],
@@ -541,130 +450,19 @@ export function TasksView({
   );
   /* And on the board its open columns', which only it knows when a key is pressed. */
   const walkNow = useCallback(() => (layout === "board" ? (board.current?.walk() ?? []) : listWalk), [layout, listWalk]);
-  const byName = useMemo(() => new Map(allRows.map((r) => [r.name, r])), [allRows]);
-  /* A task that left the list leaves the selection. */
-  useEffect(() => {
-    setSelected((had) => {
-      const left = [...had].filter((n) => rows.some((r) => r.name === n));
-      return left.length === had.size ? had : new Set(left);
-    });
-  }, [rows]);
-
-  const change = useCallback(async (row: Row, next: TaskChange) => {
-    /* Built rather than spread: a `due: null` in the change is a task with no date, and an object
-         holding `null` would never compare equal to the list's and never be let go of. */
-    const state = next.state ?? row.task.state;
-    const due = next.due === undefined ? row.task.due : (next.due ?? undefined);
-    const priority = next.priority === undefined ? row.task.priority : (next.priority ?? undefined);
-    /* And a start date, which nothing here changes and nothing here may drop. */
-    const want: Task = {
-      state,
-      ...(row.task.number ? { number: row.task.number } : {}),
-      ...(row.task.who ? { who: row.task.who } : {}),
-      ...(due ? { due } : {}),
-      ...(row.task.start ? { start: row.task.start } : {}),
-      ...(priority ? { priority } : {}),
-    };
-    setPending((had) => ({ ...had, [row.name]: want }));
-    const got = await setTask(row.name, next);
-    setPending((had) => {
-      const out = { ...had };
-      /* Refused: what the list says is what is true. Accepted: what the server wrote, until the list says so too. */
-      if (got) out[row.name] = got;
-      else delete out[row.name];
-      return out;
-    });
-    return got;
-  }, []);
-  /* The columns and the groups take a handler that returns nothing; the answer arrives through `pending`. */
-  const onChange = useCallback(
-    (row: Row, next: TaskChange) => {
-      void change(row, next);
-    },
-    [change],
-  );
-  /* A change of state with an Undo: a click on the mark, where the row stays put until the toast
-     goes, or a card dropped on a column, which is `moved` there at once. */
-  const settle = useCallback(
-    (row: Row, to: TaskState, moved?: boolean) => {
-      setSettling((had) => ({
-        name: row.name,
-        title: row.title,
-        was: !moved && had?.name === row.name ? had.was : row.task,
-        to,
-        moved,
-      }));
-      void change(row, { state: to }).then((got) => {
-        /* Refused: there is nothing to undo, and the task goes back by itself. */
-        if (got === undefined) setSettling((had) => (had?.name === row.name ? null : had));
-      });
-    },
-    [change],
-  );
-  const undo = useCallback(() => {
-    if (!settling) return;
-    const row = allRows.find((r) => r.name === settling.name);
-    setSettling(null);
-    if (row) onChange(row, { state: settling.was.state });
-  }, [settling, allRows, onChange]);
-
-  /* One change to several tasks: a write each, and a word at the foot for the ones refused. */
-  const changeAll = useCallback(
-    async (targets: Row[], next: TaskChange) => {
-      if (targets.length === 1) return void change(targets[0]!, next);
-      const got = await Promise.all(targets.map((r) => change(r, next)));
-      const refused = got.filter((g) => !g).length;
-      if (refused) setNotice({ text: `${refused} of ${targets.length} tasks could not be changed. Try again.` });
-    },
-    [change],
-  );
-  /* A project is a line (#719): putting tasks in one writes each one's `project:` line, and no file moves. */
-  const moveAll = useCallback(
-    async (targets: Row[], project: string | null) => {
-      const called = project ? (list.titles[project] ?? leaf(project)) : null;
-      const moving = targets.filter((r) => (r.project?.name ?? null) !== project);
-      const got = await Promise.all(moving.map((r) => setTask(r.name, { project: called, milestone: null })));
-      const refused = got.filter((g) => g === undefined).length;
-      if (refused) setNotice({ text: `${refused} of ${moving.length} tasks could not be changed. Try again.` });
-    },
-    [list.titles],
-  );
-  const trashAll = useCallback(async (targets: Row[]) => {
-    const got = await Promise.all(targets.map((r) => deleteBoard(r.name, "note")));
-    const gone = got.filter((g): g is TrashEntry => !!g);
-    setSelected(new Set());
-    setNotice({
-      text:
-        gone.length === targets.length
-          ? `Moved ${gone.length === 1 ? "1 task" : `${gone.length} tasks`} to the trash`
-          : `Moved ${gone.length} of ${targets.length} tasks to the trash; the rest were refused`,
-      undo: gone.length ? () => void Promise.all(gone.map((e) => restoreFromTrash(e.id))) : undefined,
-    });
-  }, []);
-
-  /* What a key or the bar acts on: the selection, or else the row that has the focus. */
-  const targetsFor = useCallback(
-    (at: string | null): Row[] =>
-      selected.size
-        ? [...selected].map((n) => byName.get(n)).filter((r): r is Row => !!r)
-        : at && byName.get(at)
-          ? [byName.get(at)!]
-          : [],
-    [selected, byName],
-  );
+  const selection = useRowSelection(rows, walkNow, byName, locked);
+  const { selected, pick } = selection;
   const openMenu = useCallback(
     (row: Row, at: Spot, of: "status" | "priority" = "status") => {
       if (!locked) setMenu({ of, rows: [row], at });
     },
     [locked],
   );
-  /* A menu opened by a key gives the focus back to its row on Escape, and on the board follows the
+  /* A menu opened by a key gives the focus back to its task on Escape, and on the board follows the
      card to wherever the pick moved it, so the keys go on from there. */
-  const menuFor = (of: "status" | "priority" | "due" | "project", targets: Row[], el: Element | null, key?: string) => {
-    if (locked) return void refuseLocked();
-    if (!targets.length || !el) return;
+  const menuFor = (of: PropertyMenu["of"], targets: Row[], el: Element | null, key?: string) => {
     const from = key ? (document.activeElement as HTMLElement) : undefined;
-    setMenu({ of, rows: targets, at: under(el), from, follow: key });
+    propertyMenus(locked, (m) => setMenu({ ...m, from, follow: key }))(of, targets, el);
   };
   const follow = (name: string | undefined) => {
     if (name && layout === "board") board.current?.focus(name);
@@ -686,7 +484,7 @@ export function TasksView({
   const into = intoOf(scopedProject, list, shownTag ?? undefined);
   /* A row names its project, unless the page is already showing only that project's. */
   const chip = (r: Row) => (r.project && scopedProject !== r.project.name ? r.project : undefined);
-  const live = locked ? undefined : settle;
+  const live = locked ? undefined : writes.onCheck;
 
   const onMade = useCallback(
     (name: string, open: boolean) => {
@@ -707,27 +505,19 @@ export function TasksView({
     onAsk?.(true);
   }, [locked, onAsk]);
 
-  /** Focus a row, drawn or not: one a long list has not drawn is scrolled to, and focused once it is. */
+  /* The lists as they are drawn, for a row asked for before it is. */
+  const lists = () =>
+    flat
+      ? [{ key: "all", names: groups.flatMap((g) => g.rows.map((p) => p.row.name)) }]
+      : groups.map((g) => ({ key: g.key || "none", names: g.rows.map((p) => p.row.name) }));
   const focusRow = (name: string | undefined) => {
-    if (!name) return;
-    if (layout === "board") return board.current?.focus(name);
-    const el = document.querySelector<HTMLElement>(`[data-dag-task-open="${CSS.escape(name)}"]`);
-    if (el) return el.focus();
-    const scroller = page.current;
-    const group = groups.find((g) => g.rows.some((p) => p.row.name === name));
-    if (!scroller || !group) return;
-    const box = scroller.querySelector(`[data-dag-tasks-rows="${CSS.escape(flat ? "all" : group.key || "none")}"]`);
-    if (!box) return;
-    const all = flat ? groups.flatMap((g) => g.rows) : group.rows;
-    const i = all.findIndex((p) => p.row.name === name);
-    wantRow.current = name;
-    scroller.scrollTop +=
-      box.getBoundingClientRect().top - scroller.getBoundingClientRect().top + i * rowHeight - scroller.clientHeight / 2;
+    if (layout !== "board") focus.focusRow(name, lists());
+    else if (name) board.current?.focus(name);
   };
   /* Escape: the selection first, then the filter and the words. */
-  const letGo = useCallback((): boolean => {
+  const letGo = (): boolean => {
     if (selected.size) {
-      setSelected(new Set());
+      selection.clear();
       return true;
     }
     if (filtered) {
@@ -736,138 +526,21 @@ export function TasksView({
       return true;
     }
     return false;
-  }, [selected, filtered, changeFilters]);
-  /* Ctrl/Cmd-click adds a row to the selection or takes it out; Shift-click selects the run from the last one. */
-  const pick = useCallback(
-    (name: string, range: boolean) => {
-      if (locked) return;
-      const walk = walkNow();
-      setSelected((had) => {
-        const next = new Set(had);
-        const from = anchor.current ? walk.indexOf(anchor.current) : -1;
-        const to = walk.indexOf(name);
-        if (range && from >= 0 && to >= 0) {
-          for (const n of walk.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(n);
-        } else if (next.has(name)) next.delete(name);
-        else next.add(name);
-        return next;
-      });
-      if (!range) anchor.current = name;
-    },
-    [locked, walkNow],
-  );
-
-  /*
-   * The keys, while a row of the list or a card of the board holds the focus: J/K or the arrows walk
-   * them (with Shift, selecting as they go), and on the board Left and Right cross to the next
-   * column; X selects, Ctrl+Enter checks, S, P, D and M open the status, priority, date and project
-   * menus — whose own keys (`1`–`7`, `1`–`4` and `0`) pick — and Escape lets go of the selection,
-   * then of the filter. Enter is the title's own: it opens. Space is the leader's, and nothing here
-   * hears it or the key after it.
-   */
-  const leader = useRef(false);
-  const step = (at: string | null, by: 1 | -1): string | undefined => {
-    const walk = walkNow();
-    const i = at ? walk.indexOf(at) : -1;
-    return walk[i < 0 ? (by > 0 ? 0 : walk.length - 1) : Math.max(0, Math.min(walk.length - 1, i + by))];
   };
-  /* Where an arrow or J or K goes from `at`: along the walk, or on the board across its columns. */
-  const arrowTo = (key: string, at: string | null): { to: string | undefined } | null => {
-    if (key === "ArrowDown" || key === "j") return { to: step(at, 1) };
-    if (key === "ArrowUp" || key === "k") return { to: step(at, -1) };
-    if (layout !== "board" || !at || (key !== "ArrowLeft" && key !== "ArrowRight")) return null;
-    return { to: board.current?.across(at, key === "ArrowRight" ? 1 : -1) };
+  const across = layout === "board" ? (at: string, by: 1 | -1) => board.current?.across(at, by) : undefined;
+  const onListKey = useListKeys({ walk: walkNow, across, locked, selection, writes, focus: focusRow, letGo, menuFor });
+  /* `N` on the board types into the column the keys are in, else Todo. */
+  const addInColumn = (loose: boolean) => {
+    const here = lastTask.current && !loose ? byName.get(lastTask.current)?.place.state : undefined;
+    board.current?.add(here ?? "todo");
   };
-  const moveTo = (to: string | undefined, from: string | null, extend: boolean) => {
-    if (!to) return;
-    if (extend && !locked)
-      setSelected((had) => {
-        const out = new Set(had);
-        if (from) out.add(from);
-        out.add(to);
-        return out;
-      });
-    if (!extend) anchor.current = to;
-    focusRow(to);
-  };
-  /* An arrow, J or K: false for any other key. */
-  const walkBy = (e: KeyboardEvent, key: string, at: string | null): boolean => {
-    const arrow = e.ctrlKey ? null : arrowTo(key, at);
-    if (!arrow) return false;
-    e.preventDefault();
-    moveTo(arrow.to, at, e.shiftKey);
-    return true;
-  };
-  /* Ctrl+Enter: done, or to do again — one task with an Undo, several with none. */
-  const check = (at: string | null) => {
-    if (locked) return void refuseLocked();
-    const targets = targetsFor(at);
-    if (targets.length === 1) settle(targets[0]!, toggledState(targets[0]!.task.state));
-    else if (targets.length) void changeAll(targets, { state: targets.every((r) => finished(r.task.state)) ? "todo" : "done" });
-  };
-  /* The keys with nothing held: Escape lets go, S, P, D and M open a menu, X selects. */
-  const bareKey = (e: KeyboardEvent, key: string, at: string | null) => {
-    if (key === "Escape") {
-      if (letGo()) e.preventDefault();
-      return;
-    }
-    const of = MENU_KEYS.get(key);
-    if (of) {
-      e.preventDefault();
-      menuFor(of, targetsFor(at), anchorOf(e.target, of), at ?? undefined);
-    } else if (key === "x" && at) {
-      e.preventDefault();
-      pick(at, false);
-    }
-  };
-  const onKeys = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.defaultPrevented || e.altKey || e.metaKey || isTyping(e.target)) return;
-    if (leaderTakes(leader, e.key)) return;
-    const at = taskAt(e.target);
-    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (walkBy(e, key, at)) return;
-    if (key === "Enter" && e.ctrlKey) {
-      e.preventDefault();
-      check(at);
-    } else if (!e.ctrlKey && !e.shiftKey && !e.repeat) bareKey(e, key, at);
-  };
-
-  /* `N` makes a row to type in (T6.0) — the list's New task row, or on the board a box in the
-     column the keys are in — and `C`, or `N` where there is neither, opens the dialog. */
-  const typeNew = useCallback(
-    (key: string, loose: boolean) => {
-      if (key === "n" && newRow) return void field.current?.focus();
-      if (key !== "n" || layout !== "board" || locked) return ask();
-      const here = lastTask.current && !loose ? byName.get(lastTask.current)?.place.state : undefined;
-      board.current?.add(here ?? "todo");
-    },
-    [newRow, ask, layout, locked, byName],
-  );
-  /* `N`, `C`, and J or K from nowhere in particular goes to the first task: bare keys, never one
-     typed into a field, aimed at a menu or a dialog, or after the leader. */
-  useEffect(() => {
-    const after = { current: false };
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.defaultPrevented || isTyping(e.target) || (e.target as Element | null)?.closest?.("[role=menu], [data-dag-dialog]")) {
-        after.current = false;
-        return;
-      }
-      if (leaderTakes(after, e.key) || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-      const key = e.key.toLowerCase();
-      const loose = e.target === document.body || e.target === document.documentElement;
-      if (key === "n" || key === "c") {
-        e.preventDefault();
-        typeNew(key, loose);
-      } else if (loose && (key === "j" || key === "k")) {
-        e.preventDefault();
-        focusRow(walkNow()[0]);
-      } else if (loose && key === "escape" && letGo()) {
-        e.preventDefault();
-      }
-    };
-    addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [typeNew, walkNow, letGo]);
+  usePageKeys({
+    field: newRow ? field : undefined,
+    ask,
+    add: layout === "board" && !locked ? addInColumn : undefined,
+    first: () => focusRow(walkNow()[0]),
+    letGo,
+  });
   /* A vault with no task yet: the caret is where the first one is typed. */
   useEffect(() => {
     if (total === 0 && newRow && !locked) field.current?.focus();
@@ -899,45 +572,6 @@ export function TasksView({
   const at = (el: HTMLElement): Spot => under(el);
   const menuRows = (m: MenuFor): MenuRow[] => {
     switch (m.of) {
-      case "status": {
-        const one = m.rows.length === 1 ? m.rows[0]!.task.state : null;
-        const states = statusRows(one, (state) => {
-          const targets = m.rows.filter((r) => r.task.state !== state);
-          if (targets.length) void changeAll(targets, { state });
-          follow(m.follow);
-        });
-        /* One task's menu also says how it stands to the others (#718). */
-        return [...states, ...relationRowsFor(m.rows, setRelating), ...turnRowsFor(m.rows)];
-      }
-      case "priority": {
-        const one = m.rows.length === 1 ? (m.rows[0]!.task.priority ?? null) : undefined;
-        return priorityRows(one === undefined ? ("\u0000" as Priority) : one, (priority) => {
-          const targets = m.rows.filter((r) => (r.task.priority ?? null) !== priority);
-          if (targets.length) void changeAll(targets, { priority });
-          follow(m.follow);
-        });
-      }
-      case "due": {
-        const one = m.rows.length === 1 ? (m.rows[0]!.task.due ?? null) : null;
-        return dueRows(
-          one,
-          (due) => {
-            void changeAll(m.rows, { due });
-            follow(m.follow);
-          },
-          () => {
-            setPicking(m.rows);
-            showDatePicker(picker.current);
-          },
-        );
-      }
-      case "project": {
-        const one = m.rows.length === 1 ? (m.rows[0]!.project?.name ?? null) : undefined;
-        return projectRows(projects, one === undefined ? "\u0000" : one, (name) => {
-          void moveAll(m.rows, name);
-          follow(m.follow);
-        });
-      }
       case "filter":
         return filterFieldRows(filters, (f) => setMenu({ of: "filter-values", field: f, at: { ...m.at } }));
       case "filter-values":
@@ -961,17 +595,18 @@ export function TasksView({
           display,
           setDisplay,
         );
+      default:
+        return propertyRows(m, {
+          writes,
+          projects,
+          relate: pickers.relate,
+          pickDate: pickers.pickDate,
+          picked: () => follow(m.follow),
+        });
     }
   };
   const menuLabel = (m: MenuFor): string => {
     switch (m.of) {
-      case "status":
-      case "priority":
-      case "due":
-      case "project": {
-        const what = { status: "status", priority: "priority", due: "due date", project: "project" }[m.of];
-        return m.rows.length === 1 ? `${m.rows[0]!.title}: ${what}` : `${m.rows.length} tasks: ${what}`;
-      }
       case "filter":
         return "Filter by";
       case "filter-values":
@@ -980,6 +615,8 @@ export function TasksView({
         return "Order";
       case "display":
         return "Display";
+      default:
+        return propertyLabel(m);
     }
   };
   /* What a group's `+` makes: a task with that group's value. A group with no single value has none. */
@@ -1012,38 +649,23 @@ export function TasksView({
     />
   );
   const hidden = Object.fromEntries(display.hidden.map((c) => [`data-hide-${c}`, ""]));
-  /* The rows a long list draws wherever it is scrolled: the focused one, and one just made, which is scrolled to. */
-  const keep = useMemo(() => new Set([focusedRow, fresh].filter((n): n is string => !!n)), [focusedRow, fresh]);
-  const rowsOf = (
-    key: string,
-    rows: readonly Row[],
-    attrs: HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string>,
-  ) => (
-    <TaskRows
-      rows={rows}
-      draw={drawRow}
-      scroller={page}
-      height={rowHeight}
-      onHeight={setRowHeight}
-      keep={keep}
-      want={wantRow}
-      data-dag-tasks-rows={key}
-      {...attrs}
-    />
-  );
+  const taskRows = useTaskLists(focus, fresh);
+  const rowsOf = (key: string, rows: readonly Row[], attrs: ListAttrs) => taskRows(key, rows, drawRow, page, attrs);
 
+  /* What stands over the page acts on the same tasks in either layout. */
+  const held = { list, writes, byName, projects, selection, pickers, menuFor, onMade };
   /* Filters in force, said on the Filter button: the field, the chips and the tag are inside it. */
-  const held = inUse.length + (words.length ? 1 : 0) + (tagFilter.kind === "all" ? 0 : 1);
+  const narrowing = inUse.length + (words.length ? 1 : 0) + (tagFilter.kind === "all" ? 0 : 1);
   return (
     <>
       {header({
-        views: <TaskTabs tab={tab} list={list} board={layout === "board"} onTab={(t) => chooseTab?.(t)} />,
+        views: <TaskTabs tab={tab} list={list} board={layout === "board"} onTab={(t) => chooseTab?.(t)} onWeek={onWeek} />,
         children: (
           <>
             <span className="dag-tasks__count" data-dag-tasks-count="" aria-live="polite">
               {tasksCount(list.loaded, total, layout, tab, counted, filtered)}
             </span>
-            <FilterPopover held={held} hook={{ button: "data-dag-tasks-filters", card: "data-dag-tasks-filters-card" }}>
+            <FilterPopover held={narrowing} hook={{ button: "data-dag-tasks-filters", card: "data-dag-tasks-filters-card" }}>
               <label className="dag-tasks__find">
                 <Search size={14} strokeWidth={2} aria-hidden="true" />
                 <input
@@ -1102,34 +724,8 @@ export function TasksView({
             </FilterPopover>
           </>
         ),
-        display: () => (
-          <LineButton
-            kind="display"
-            label="Display"
-            expanded={menu?.of === "display" || menu?.of === "order"}
-            onOpen={(el) => setMenu({ of: "display", at: at(el), from: el })}
-          />
-        ),
-        action: {
-          label: "New task",
-          verb: "New",
-          render: (words) => (
-            <Button
-              variant="primary"
-              size="sm"
-              className="dag-tasks__new"
-              data-dag-tasks-new=""
-              title={locked ? undefined : "New task (C)"}
-              onClick={() => (locked ? refuseLocked() : onAsk?.(true))}
-            >
-              <Plus size={14} strokeWidth={2} aria-hidden="true" />
-              {words}
-              <kbd className="dag-tasks-kbd" aria-hidden="true">
-                C
-              </kbd>
-            </Button>
-          ),
-        },
+        display: displayPart(menu, (el) => setMenu({ of: "display", at: at(el), from: el })),
+        action: newTaskAction(locked, onAsk),
       })}
       <main
         ref={page}
@@ -1137,6 +733,7 @@ export function TasksView({
         data-dag-tasks={layout}
         data-dag-tasks-showing={layout === "list" ? tab : undefined}
         data-dag-tasks-grouped={layout === "list" ? display.group : undefined}
+        data-dag-tasks-scroller=""
         {...hidden}
       >
         {newRow ? (
@@ -1151,11 +748,11 @@ export function TasksView({
             onFolds={onFolds}
             selected={selected}
             fresh={fresh}
-            focused={focusedRow}
+            focused={focus.focused}
             onFocusTask={onFocusTask}
-            onKeyDown={onKeys}
+            onKeyDown={onListKey}
             onOpen={onOpen}
-            onMove={locked ? undefined : (row, to) => settle(row, to, true)}
+            onMove={locked ? undefined : (row, to) => writes.onCheck(row, to, true)}
             onMenu={locked ? undefined : openMenu}
             onPick={locked ? undefined : pick}
             chip={chip}
@@ -1175,9 +772,9 @@ export function TasksView({
         ) : (
           <div
             className="dag-tasks__groups"
-            onKeyDown={onKeys}
+            onKeyDown={onListKey}
             onFocus={(e) => onFocusTask(taskAt(e.target))}
-            onBlur={() => setFocusedRow(null)}
+            onBlur={focus.within.onBlur}
           >
             {flat
               ? rowsOf(
@@ -1209,105 +806,18 @@ export function TasksView({
                 })}
           </div>
         )}
-        {selected.size && !locked ? (
-          <BulkBar
-            count={selected.size}
-            onClear={() => setSelected(new Set())}
-            onAction={(a, el) => {
-              const targets = targetsFor(null);
-              if (a === "trash") void trashAll(targets);
-              else menuFor(a, targets, el);
-            }}
-          />
-        ) : null}
-        {menu ? (
-          <TasksMenu
-            at={menu.at}
-            label={menuLabel(menu)}
-            data={{ "data-dag-task-menu": "rows" in menu && menu.rows.length === 1 ? menu.rows[0]!.name : menu.of }}
-            onClose={() => setMenu(null)}
-            opener={"from" in menu ? menu.from : undefined}
-            rows={menuRows(menu)}
-          />
-        ) : null}
-        {relating ? (
-          <RelationPicker
-            relating={relating}
-            list={list}
-            onTask={(name, task) => setPending((had) => ({ ...had, [name]: task }))}
-            onClose={() => setRelating(null)}
-          />
-        ) : null}
-        <input
-          ref={picker}
-          type="date"
-          className="dag-tasks-pills__date"
-          tabIndex={-1}
-          aria-hidden="true"
-          value=""
-          onChange={(e) => {
-            if (e.target.value && picking.length) void changeAll(picking, { due: e.target.value });
-            setPicking([]);
-          }}
+        <TaskLayers
+          {...held}
+          /* The selection's bar is the board's too (#732). */
+          bulk={!locked}
+          menu={menu}
+          menuRows={menuRows}
+          menuLabel={menuLabel}
+          onMenuClose={() => setMenu(null)}
+          dialog={asking ? { draft, onClose: () => onAsk?.(false) } : null}
         />
-        {asking ? (
-          <NewTaskDialog initial={{ ...draft, title: "" }} projects={projects} onClose={() => onAsk?.(false)} onMade={onMade} />
-        ) : null}
-        {settling ? (
-          <Toast
-            icon={settling.to === "done" ? CircleCheck : Circle}
-            timeout={SETTLE_MS}
-            renew={settling}
-            onTimeout={() => setSettling(null)}
-            onDismiss={() => setSettling(null)}
-            title={`${STATE_LABEL[settling.to]}: ${settling.title}`}
-            data-dag-task-toast={settling.name}
-            actions={
-              <Button size="sm" data-dag-task-undo="" onClick={undo}>
-                Undo
-              </Button>
-            }
-          >
-            <ToastWords>{`${STATE_LABEL[settling.to]}: `}</ToastWords>
-            <ToastName text={settling.title} />
-          </Toast>
-        ) : notice ? (
-          <NoticeToast notice={notice} onGone={() => setNotice(null)} />
-        ) : null}
       </main>
     </>
-  );
-}
-
-/** What happened to several tasks at once, and the way back when there is one. */
-function NoticeToast({ notice, onGone }: { notice: { text: string; undo?(): void }; onGone(): void }) {
-  const { undo } = notice;
-  return (
-    <Toast
-      icon={undo ? Trash2 : CircleAlert}
-      timeout={SETTLE_MS}
-      renew={notice}
-      onTimeout={onGone}
-      onDismiss={onGone}
-      title={notice.text}
-      data-dag-tasks-notice=""
-      actions={
-        undo ? (
-          <Button
-            size="sm"
-            data-dag-tasks-notice-undo=""
-            onClick={() => {
-              undo();
-              onGone();
-            }}
-          >
-            Undo
-          </Button>
-        ) : undefined
-      }
-    >
-      <ToastWords>{notice.text}</ToastWords>
-    </Toast>
   );
 }
 
@@ -1326,35 +836,8 @@ function tasksCount(
   return countLine(layout === "board" ? "all" : tab, counted, filtered);
 }
 
-/* Space is the leader's: whether a key is the leader itself or the one after it, neither the page's. */
-function leaderTakes(after: { current: boolean }, key: string): boolean {
-  const was = after.current;
-  after.current = key === " " && !was;
-  return key === " " || was;
-}
-
-/* The keys that open one of a task's menus. */
-const MENU_KEYS = new Map([
-  ["s", "status"],
-  ["p", "priority"],
-  ["d", "due"],
-  ["m", "project"],
-] as const) as ReadonlyMap<string, "status" | "priority" | "due" | "project">;
-
-/** The task a row of the list or a card of the board is about, from anything inside it. */
-const taskAt = (target: EventTarget): string | null => {
-  const el = (target as Element).closest?.("[data-dag-task-row], [data-dag-task-card]");
-  return el?.getAttribute("data-dag-task-row") ?? el?.getAttribute("data-dag-task-card") ?? null;
-};
-/** Where a menu opened by a key goes: under the row's priority for `P`, its title otherwise, or the whole card. */
-const anchorOf = (target: EventTarget, of: string): Element | null => {
-  const row = (target as Element).closest("[data-dag-task-row]");
-  if (!row) return (target as Element).closest("[data-dag-task-card]");
-  return row.querySelector(of === "priority" ? "[data-dag-task-priority]" : "[data-dag-task-open]") ?? row;
-};
-
 /** A vault with no task yet, or a list still being read (#665). */
-function TasksEmpty({ loaded, total, layout }: { loaded: boolean; total: number; layout: TasksLayout }) {
+export function TasksEmpty({ loaded, total, layout = "list" }: { loaded: boolean; total: number; layout?: TasksLayout }) {
   if (!loaded) return <PageLoading label="Reading the tasks…" className="dag-tasks__loading" />;
   if (total !== 0) return null;
   return (
@@ -1459,7 +942,7 @@ function PrioritySlot({ row: r, onMenu }: { row: Row; onMenu?(row: Row, at: Spot
  * *Waiting for you*, in its date slot, and nothing else in the row is heavy (`needs`, which weighs
  * the row's end and not its name).
  */
-function TaskRow({
+export function TaskRow({
   style,
   row: r,
   chip,
@@ -1469,6 +952,10 @@ function TaskRow({
   onPick,
   selected = false,
   fresh = false,
+  planMark = true,
+  facts,
+  date,
+  moreTip = "Status",
 }: {
   /** Where a long list places it (`TaskRows`). */
   style?: CSSProperties;
@@ -1483,6 +970,14 @@ function TaskRow({
   selected?: boolean;
   /** Just made here: tinted for a moment, and brought into view. */
   fresh?: boolean;
+  /** Whether the row says what its week and day say (#720); not where its band says it (#726). */
+  planMark?: boolean;
+  /** Drawn where the project and priority slots are: a carried row's answers (#726). */
+  facts?: ReactNode;
+  /** Drawn where the date slot is: the day a finished row was finished (#726). */
+  date?: ReactNode;
+  /** What the row's `⋯` opens, in a word. */
+  moreTip?: string;
 }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -1546,26 +1041,28 @@ function TaskRow({
             </span>
           ) : null}
           <TagChips tags={r.tags} />
-          <PlanMark task={r.task} now={now} />
+          {planMark ? <PlanMark task={r.task} now={now} /> : null}
         </>
       }
       facts={
-        <>
-          <span className="dag-tasks__slot dag-tasks__slot--project" data-dag-task-slot="project">
-            {chip ? <ProjectChip project={chip.project} title={chip.title} /> : null}
-          </span>
-          <PrioritySlot row={r} onMenu={onCheck ? onMenu : undefined} />
-        </>
+        facts ?? (
+          <>
+            <span className="dag-tasks__slot dag-tasks__slot--project" data-dag-task-slot="project">
+              {chip ? <ProjectChip project={chip.project} title={chip.title} /> : null}
+            </span>
+            <PrioritySlot row={r} onMenu={onCheck ? onMenu : undefined} />
+          </>
+        )
       }
       end={
         <>
-          <DateSlot task={r.task} />
+          {date ?? <DateSlot task={r.task} />}
           <span className="dag-tasks__more">
             {onCheck ? (
               <IconButton
                 size="sm"
                 aria-label={`${r.title}: more`}
-                tip="Status"
+                tip={moreTip}
                 data-dag-task-more={r.name}
                 onClick={(e) => onMenu(r, under(e.currentTarget))}
               >
@@ -1665,6 +1162,37 @@ function TaskRows({
     >
       {shown.map((i) => draw(rows[i]!, { position: "absolute", top: offsets[i], left: 0, right: 0 }))}
     </div>
+  );
+}
+
+/** What a list of rows is given besides its rows: its role's name and its hooks. */
+type ListAttrs = HTMLAttributes<HTMLDivElement> & Record<`data-${string}`, string>;
+
+/**
+ * A page's lists of task rows, each drawn by `TaskRows` with the one row height and focus the page
+ * keeps (`useRowFocus`). A long list draws these wherever it is scrolled: the focused row, and one
+ * just made, which is scrolled to.
+ */
+export function useTaskLists(focus: ReturnType<typeof useRowFocus>, fresh: string | null) {
+  const keep = useMemo(() => new Set([focus.focused, fresh].filter((n): n is string => !!n)), [focus.focused, fresh]);
+  return (
+    key: string,
+    rows: readonly Row[],
+    draw: (r: Row, style?: CSSProperties) => ReactNode,
+    scroller: RefObject<HTMLElement | null>,
+    attrs?: HTMLAttributes<HTMLDivElement>,
+  ) => (
+    <TaskRows
+      rows={rows}
+      draw={draw}
+      scroller={scroller}
+      height={focus.height}
+      onHeight={focus.setHeight}
+      keep={keep}
+      want={focus.want}
+      data-dag-tasks-rows={key}
+      {...attrs}
+    />
   );
 }
 

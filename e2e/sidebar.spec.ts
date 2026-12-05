@@ -474,7 +474,7 @@ test("on a phone with nothing open, Home is the page and the sheet is the toggle
   /* Opening anything puts it away, and the page has the window. */
   await page.locator("[data-dag-sidebar-tasks]").click();
   await expect(sidebar(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/tasks=1/);
+  await expect(page).toHaveURL(/tasks=week/);
 });
 
 test.describe("on a phone", () => {
@@ -623,7 +623,7 @@ test("a place is put away from its menu, still opens from find and run, and Sett
   const place = page.locator('[data-dag-find-place="tasks"]');
   await expect(place).toBeVisible();
   await input.press("Enter");
-  await expect(page).toHaveURL(/tasks=1/);
+  await expect(page).toHaveURL(/tasks=week/);
   await expect(page.locator("[data-dag-tasks]")).toBeVisible();
 
   /* Settings → Appearance → Places brings it back. */
