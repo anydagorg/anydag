@@ -274,3 +274,201 @@ describe("opening a vault", () => {
     expect(snapshot(env.root)).toEqual(before);
   });
 });
+
+/* -- an event that repeats (#736) ---------------------------------------------------------------- */
+
+const REVIEW =
+  "---\ntitle: Weekly review\nkind: event\nstart: 2026-12-04T17:30+09:00\nend: 2026-12-04T18:00+09:00\nwhere: Room 4\nrepeat: weekly\nuntil: 2027-03-26\nskip: [2026-12-25]\n---\nAgenda.\n";
+
+describe("an event that repeats", () => {
+  it("is one file in the listing, drawn on every Friday of a month", async () => {
+    write(env.root, "Review.md", REVIEW);
+    const list = await get("/__board/list");
+    expect(list.events.Review).toEqual({
+      start: "2026-12-04T17:30+09:00",
+      end: "2026-12-04T18:00+09:00",
+      where: "Room 4",
+      repeat: "weekly",
+      until: "2027-03-26",
+      skip: ["2026-12-25"],
+    });
+    setZone("Asia/Tokyo");
+    const items = itemsOf(list, new Set(CAL_KINDS), "2027-01-01", "2027-01-31");
+    expect(items.map((i) => [i.name, i.first, i.occurrence])).toEqual(
+      ["01", "08", "15", "22", "29"].map((d) => ["Review", `2027-01-${d}`, `2027-01-${d}`]),
+    );
+    /* `skip:` and `until:`: no 25 December, and nothing after 26 March. */
+    expect(itemsOf(list, new Set(CAL_KINDS), "2026-12-21", "2026-12-27")).toEqual([]);
+    expect(itemsOf(list, new Set(CAL_KINDS), "2027-03-27", "2027-04-30")).toEqual([]);
+    expect(itemsOf(list, new Set(CAL_KINDS), "2027-03-26", "2027-03-26")).toHaveLength(1);
+  });
+
+  it("is written by the event route, and its lines are checked", async () => {
+    write(env.root, "Call.md", "---\nkind: event\nstart: 2026-12-04T09:00+09:00\n---\n");
+    let res = await post("/__board/event", { name: "Call", repeat: " Every 2 Weeks ", until: "2027-06-30" });
+    expect(res.status).toBe(200);
+    expect(readText(env.root, "Call.md")).toBe(
+      "---\nkind: event\nstart: 2026-12-04T09:00+09:00\nrepeat: every 2 weeks\nuntil: 2027-06-30\n---\n",
+    );
+    res = await post("/__board/event", { name: "Call", repeat: "every other Tuesday" });
+    expect(res.status).toBe(400);
+    res = await post("/__board/event", { name: "Call", skip: ["soon"] });
+    expect(res.status).toBe(400);
+    res = await post("/__board/event", { name: "Call", repeat: null });
+    expect(readText(env.root, "Call.md")).toBe("---\nkind: event\nstart: 2026-12-04T09:00+09:00\n---\n");
+    /* An `until:` on an event that does not repeat would be a line nobody reads. */
+    res = await post("/__board/event", { name: "Call", until: "2027-06-30" });
+    expect(res.status).toBe(400);
+    expect(readText(env.root, "Call.md")).toBe("---\nkind: event\nstart: 2026-12-04T09:00+09:00\n---\n");
+  });
+
+  it("*all* moves the one file, and every occurrence follows", async () => {
+    write(env.root, "Review.md", REVIEW);
+    const res = await post("/__board/event", { name: "Review", start: "2026-12-04T18:30", end: "2026-12-04T19:00" });
+    expect(res.status).toBe(200);
+    setZone("Asia/Tokyo");
+    const list = await get("/__board/list");
+    const items = itemsOf(list, new Set(CAL_KINDS), "2027-01-01", "2027-01-31");
+    expect(items).toHaveLength(5);
+    for (const i of items) expect(i.event!.start.slice(10)).toBe("T18:30+09:00");
+  });
+});
+
+describe("POST /__board/event/occurrence: *this one*", () => {
+  it("makes a second file and adds the date to the series' `skip:`; the others do not move", async () => {
+    write(env.root, "Review.md", REVIEW);
+    const res = await post("/__board/event/occurrence", {
+      name: "Review",
+      date: "2027-01-08",
+      start: "2027-01-09T10:00",
+      end: "2027-01-09T10:30",
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.copy).toBe("Weekly review 2027-01-08");
+    expect(readText(env.root, "Review.md")).toBe(REVIEW.replace("skip: [2026-12-25]", "skip: [2026-12-25, 2027-01-08]"));
+    expect(readText(env.root, "Weekly review 2027-01-08.md").replace(/^id: [0-9a-z]{10}\n/m, "")).toBe(
+      "---\ntitle: Weekly review\nkind: event\nstart: 2027-01-09T10:00+09:00\nend: 2027-01-09T10:30+09:00\nwhere: Room 4\n---\nAgenda.\n",
+    );
+    setZone("Asia/Tokyo");
+    const items = itemsOf(await get("/__board/list"), new Set(CAL_KINDS), "2027-01-01", "2027-01-31");
+    expect(items.map((i) => [i.name, i.first])).toEqual([
+      ["Review", "2027-01-01"],
+      ["Weekly review 2027-01-08", "2027-01-09"],
+      ["Review", "2027-01-15"],
+      ["Review", "2027-01-22"],
+      ["Review", "2027-01-29"],
+    ]);
+  });
+
+  it("keeps the occurrence's length when only a start is sent, and its own times when none is", async () => {
+    write(env.root, "Review.md", REVIEW);
+    let res = await post("/__board/event/occurrence", { name: "Review", date: "2027-01-15", start: "2027-01-15T20:00" });
+    expect(res.body.occurrence).toMatchObject({ start: "2027-01-15T20:00+09:00", end: "2027-01-15T20:30+09:00" });
+    res = await post("/__board/event/occurrence", { name: "Review", date: "2027-01-22", where: "Online" });
+    expect(res.body.occurrence).toEqual({ start: "2027-01-22T17:30+09:00", end: "2027-01-22T18:00+09:00", where: "Online" });
+  });
+
+  it("refuses a date the series does not fall on, and a stale base, writing nothing", async () => {
+    write(env.root, "Review.md", REVIEW);
+    write(env.root, "Plain.md", "---\nkind: event\nstart: 2026-12-04\n---\n");
+    const before = snapshot(env.root);
+    for (const body of [
+      { name: "Review", date: "2027-01-09" },
+      { name: "Review", date: "2026-12-25" },
+      { name: "Review", date: "2027-04-02" },
+      { name: "Plain", date: "2026-12-04" },
+    ])
+      expect((await post("/__board/event/occurrence", body)).status).toBe(400);
+    const stale = await post("/__board/event/occurrence", { name: "Review", date: "2027-01-08", base: "0".repeat(40) });
+    expect(stale.status).toBe(409);
+    expect(stale.body.text).toBe(REVIEW);
+    expect(snapshot(env.root)).toEqual(before);
+  });
+
+  it("takes the new file back when the series' write is refused, and says so", async () => {
+    write(env.root, "Review.md", REVIEW);
+    const before = snapshot(env.root);
+    /* Another writer gets in between the two writes. */
+    const write0 = env.vault.write.bind(env.vault);
+    env.vault.write = async (name, kind, text, base) => {
+      if (name === "Review") throw new (await import("../../server/vault")).Conflict("x".repeat(40), "---\n---\n");
+      return write0(name, kind, text, base);
+    };
+    try {
+      const res = await post("/__board/event/occurrence", { name: "Review", date: "2027-01-08", start: "2027-01-09T10:00" });
+      expect(res.status).toBe(409);
+      expect(res.body.error).toMatch(/nothing was written/);
+    } finally {
+      env.vault.write = write0;
+    }
+    expect(snapshot(env.root)).toEqual(before);
+  });
+
+  it("reads a series written with CRLF and a mark, and writes it as the store writes every file", async () => {
+    write(env.root, "Review.md", `\uFEFF${REVIEW.replace(/\n/g, "\r\n")}`);
+    const res = await post("/__board/event/occurrence", { name: "Review", date: "2027-01-08", start: "2027-01-09T10:00" });
+    expect(res.status).toBe(200);
+    /* LF and no mark (#649), and every other byte as it was. */
+    expect(readText(env.root, "Review.md")).toBe(REVIEW.replace("skip: [2026-12-25]", "skip: [2026-12-25, 2027-01-08]"));
+  });
+});
+
+describe("MCP and a series", () => {
+  it("event_set asks `scope` of a series, and answers *this one* and *all*", async () => {
+    write(env.root, "Review.md", REVIEW);
+    const c = await connect();
+    expect((await call(c, "event_set", { name: "Review", start: "2027-01-09T10:00" })).error).toMatch(/scope: "this"/);
+    expect((await call(c, "event_set", { name: "Review", scope: "this", start: "2027-01-09T10:00" })).error).toMatch(/date/);
+    const one = (await call(c, "event_set", { name: "Review", scope: "this", date: "2027-01-08", start: "2027-01-09T10:00" }))
+      .data;
+    expect(one.copy).toBe("Weekly review 2027-01-08");
+    expect(one.event.skip).toEqual(["2026-12-25", "2027-01-08"]);
+    const all = (await call(c, "event_set", { name: "Review", scope: "all", until: "2027-02-26" })).data;
+    expect(all.event.until).toBe("2027-02-26");
+    /* An event that does not repeat needs no scope, and refuses *this one*. */
+    write(env.root, "Once.md", "---\nkind: event\nstart: 2026-12-04\n---\n");
+    expect((await call(c, "event_set", { name: "Once", start: "2026-12-05" })).data.event).toEqual({ start: "2026-12-05" });
+    expect((await call(c, "event_set", { name: "Once", scope: "this", date: "2026-12-05", start: "2026-12-06" })).error).toMatch(
+      /does not repeat/,
+    );
+  });
+
+  it("event_create makes a series, and event_list lists it once with its occurrences in a range", async () => {
+    const c = await connect();
+    const made = (
+      await call(c, "event_create", { title: "Standup", start: "2016-12-05T09:00", end: "2016-12-05T09:15", repeat: "weekdays" })
+    ).data;
+    expect(made.event).toMatchObject({ repeat: "weekdays" });
+    expect((await call(c, "event_create", { title: "Odd", start: "2026-12-04", repeat: "fortnightly" })).error).toMatch(
+      /not a repeat/,
+    );
+    /* Ten years on, one week: five weekdays, without walking the ten years to them. */
+    const listed = (await call(c, "event_list", { since: "2026-12-07", until: "2026-12-13" })).data;
+    expect(listed.events).toHaveLength(1);
+    expect(listed.events[0].repeat).toEqual({ rule: "weekdays", until: null, skip: [] });
+    expect(listed.events[0].occurrences.map((o: { date: string }) => o.date)).toEqual([
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09",
+      "2026-12-10",
+      "2026-12-11",
+    ]);
+    expect(listed.events[0].occurrences[0]).toEqual({
+      date: "2026-12-07",
+      start: "2026-12-07T09:00+09:00",
+      end: "2026-12-07T09:15+09:00",
+    });
+    /* A series that has ended is not in a range after it. */
+    await call(c, "event_set", { name: made.name, scope: "all", until: "2020-01-01" });
+    expect((await call(c, "event_list", { since: "2026-12-07" })).data.events).toEqual([]);
+  });
+
+  it("opening a vault with a series writes no byte of it", async () => {
+    write(env.root, "Review.md", REVIEW);
+    write(env.root, "b.md", "---\nkind: event\nstart: 2026-12-02\nrepeat: sometimes\nskip: soon\n---\n");
+    const before = snapshot(env.root);
+    await get("/__board/list");
+    await call(await connect(), "event_list", { since: "2026-12-01", until: "2027-12-31" });
+    expect(snapshot(env.root)).toEqual(before);
+  });
+});

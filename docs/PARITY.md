@@ -2,7 +2,7 @@
 
 Generated from `docs/parity.json` by `npm run parity` — edit that file, never this one.
 
-**148 features, 0 gaps, 87 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
+**149 features, 0 gaps, 88 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
 through each of the three ways in: a route the page calls, an `anydag` command, an MCP tool. A name is
 done; ↳ is covered by something more general in that interface; ✗ is refused on purpose; · is outside the
 admin CLI — `anydag` administers vaults, files as whole documents, the trash, sync, logs, pictures and
@@ -94,9 +94,10 @@ above must say so. The one switch today is `cloud`, and no release build says it
 
 | Feature | REST | CLI | MCP |
 |---|---|---|---|
-| Every event, with when it starts and ends and where it is, soonest first; one project or tag | `GET /__board/list` | · | `event_list` |
-| Make an event: a note that says kind: event, with a start, an end and a place | `POST /__board/create` | · | `event_create` |
-| Move an event, say where it is, or make a note an event and back | `POST /__board/event` | · | `event_set` |
+| Every event, with when it starts and ends, where it is and how it repeats — a series once, with its occurrences in a range — soonest first; one project or tag | `GET /__board/list` | · | `event_list` |
+| Make an event: a note that says kind: event, with a start, an end, a place, and how it repeats | `POST /__board/create` | · | `event_create` |
+| Move an event, say where it is, make it repeat (`repeat`, `until`, `skip`), or make a note an event and back | `POST /__board/event` | · | `event_set` |
+| Move or change one occurrence of an event that repeats alone (this one): a file of its own, and the date in the series' skip | `POST /__board/event/occurrence` | · | `event_set` |
 
 ## Projects
 
