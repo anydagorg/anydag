@@ -211,19 +211,33 @@ if (!(chartHuesMax > 0)) {
 }
 
 /**
- * The alpha of a shadow colour, or `null` when it is not a form this gate can read.
+ * The alpha of a shadow or scrim colour, or `null` when it is not a form this gate can read.
  *
- * A shadow has to be translucent: opaque, it is a second outline painted outside the border rather
- * than depth under it. Eight-digit hex and `rgba()` are the forms the themes use; six-digit hex and
- * `rgb()` are refused for exactly that reason.
+ * Both have to be translucent: opaque, a shadow is a second outline painted outside the border
+ * rather than depth under it, and a scrim blots out the page a dialog is only meant to dim.
+ * Eight-digit hex and `rgba()` are the forms the themes use; six-digit hex and `rgb()` are refused
+ * for exactly that reason.
  */
-function shadowAlpha(value) {
+function alphaOf(value) {
   if (typeof value !== "string") return null;
   const hex = /^#[0-9a-f]{6}([0-9a-f]{2})$/i.exec(value.trim());
   if (hex) return Number.parseInt(hex[1], 16) / 255;
   const rgba = /^rgba\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*([\d.]+)\s*\)$/i.exec(value.trim());
   if (rgba) return Number(rgba[1]);
   return null;
+}
+
+/** The two roles drawn over something that has to show through, each refused unless translucent. */
+function opaqueRoles(theme) {
+  return [
+    ["shadow", "an opaque shadow paints over the surface"],
+    ["scrim", "an opaque scrim hides the page behind a dialog"],
+  ]
+    .filter(([role]) => {
+      const alpha = alphaOf(theme.color?.[role]);
+      return !(alpha > 0 && alpha < 1);
+    })
+    .map(([role, why]) => `color.${role} must be a translucent colour (8-digit hex or rgba) — ${why}`);
 }
 
 function shapeErrors(theme) {
@@ -241,10 +255,7 @@ function shapeErrors(theme) {
     if (!steps || typeof steps !== "object" || Object.keys(steps).length === 0) out.push(`ui.${group} is missing`);
   }
 
-  const shadow = shadowAlpha(theme.color?.shadow);
-  if (shadow === null || !(shadow > 0 && shadow < 1)) {
-    out.push("color.shadow must be a translucent colour (8-digit hex or rgba) — an opaque shadow paints over the surface");
-  }
+  out.push(...opaqueRoles(theme));
 
   /*
    * `color.chartHues` — the one hue list a theme owns rather than the parser (the charts

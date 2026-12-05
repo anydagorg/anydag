@@ -537,20 +537,9 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar__menu--row { position: fixed; right: auto; bottom: auto; min-width: 184px; }
 .dag-sidebar__menu-danger:hover { color: var(--dag-color-danger); }
 
-/* Deleting a folder with everything in it: the Settings card's shape, over the whole
-   window rather than over the canvas, because it is asked from the sidebar and the sidebar is not
-   in the canvas. The one card here that dims what is behind it — the rest are things somebody
-   opened to look at, and this is a question the page waits on. Names grepped first: `dag-purge*`
-   and `data-dag-purge*` were nobody's, and `data-dag-sidebar-dialog` is what `Shell` counts as
-   inside the column. */
-/* Two classes deep, because it is worn beside `.dag-settings__scrim`, which is declared further down
-   with one class and so won every tie: this card was `absolute` at 20 for as long as it existed,
-   whatever the rule said, and nothing noticed until the Settings modal (50) opened it. */
-.dag-settings__scrim.dag-purge__scrim {
-  position: fixed;
-  z-index: var(--dag-ui-layer-modal);
-  background: color-mix(in srgb, var(--dag-color-ink) 14%, transparent);
-}
+/* A question that destroys something (deleting a tag, going back a release): the Settings card's
+   shape inside the dialog frame, which dims the page behind it. Names grepped first: `dag-purge*`
+   and `data-dag-purge*` were nobody's. */
 .dag-purge { width: 420px; }
 .dag-purge__mark { flex: none; color: var(--dag-color-danger); }
 .dag-purge .dag-settings__head h2 { overflow-wrap: anywhere; }

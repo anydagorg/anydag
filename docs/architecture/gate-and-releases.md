@@ -411,8 +411,8 @@ and a spec nobody regenerated cannot land. *The OpenAPI document* in [`api.md`](
 `--dag-*` variable it names exists in every theme. Every theme path it puts in backticks
 (`ui.layer.toast`) resolves in every theme. Every class or `data-dag-*` attribute it puts in
 backticks occurs under `src/` as a whole name, and every repository path exists. A trailing `*` or
-`…`, or a `<placeholder>`, makes a name a prefix. The names `DESIGN.md` gives as open decisions
-(`color.scrim`) are listed in the script and must stay missing; when one lands, the check fails
+`…`, or a `<placeholder>`, makes a name a prefix. A name `DESIGN.md` gives as an open decision goes
+in the script's `PROPOSED` list (empty today) and must stay missing; when it lands, the check fails
 until the file catches up.
 
 `test/parity.test.ts` runs in `npm run checks` too, so **a route, a command or a tool that
