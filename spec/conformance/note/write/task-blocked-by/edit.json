@@ -1,0 +1,6 @@
+{
+  "about": "Setting `blocked-by:` replaces its line where it is, comment and all (#718).",
+  "relations": {
+    "blockedBy": 37
+  }
+}

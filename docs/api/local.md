@@ -75,6 +75,8 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `GET` | [`/__board/diagnostics`](#op-diagnostics) | What the grammar says about a document |
 | `POST` | [`/__board/diagnostics`](#op-diagnosedraft) | What the grammar says about a draft |
 | `GET` | [`/__board/fences`](#op-fences) | A board's fences |
+| `POST` | [`/__board/task/parent`](#op-taskparent) | Make a task a sub-task of another, or of none |
+| `POST` | [`/__board/task/blocked-by`](#op-taskblockedby) | Say which task a task waits on, or none |
 | `POST` | [`/__board/mkdir`](#op-mkdir) | Make a folder |
 | `POST` | [`/__board/rmdir`](#op-rmdir) | Move a folder to the trash |
 | `POST` | [`/__board/mvdir`](#op-mvdir) | Move or rename a folder |
@@ -830,6 +832,46 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
 | 404 | [`Refusal`](#schema-refusal) | No such board. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-taskparent"></a>
+
+### `POST /__board/task/parent`
+
+**Make a task a sub-task of another, or of none.** Writes the task's `parent:` line, the other task's number, and nothing else. The parent's count (*2 of 3*) is worked out from its sub-tasks' states and never written.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `taskParent`.
+
+Body (`application/json`): [`TaskParentBody`](#schema-taskparentbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; task: [`Task`](#schema-task) } | The task as it is now. |
+| 400 | [`Refusal`](#schema-refusal) | Not a number; a note that is not a task; no task carrying the number (`{code: "no-task"}`); or a parent that would make the task its own, directly or through a chain — the sentence names the chain (`{code: "cycle"}`). |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-taskblockedby"></a>
+
+### `POST /__board/task/blocked-by`
+
+**Say which task a task waits on, or none.** Writes the task's `blocked-by:` line, the other task's number, and nothing else. The task reads as blocked while that one is listed and not finished; nothing is written when it finishes.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `taskBlockedBy`.
+
+Body (`application/json`): [`TaskBlockedByBody`](#schema-taskblockedbybody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; task: [`Task`](#schema-task) } | The task as it is now. |
+| 400 | [`Refusal`](#schema-refusal) | Not a number; a note that is not a task; no task carrying the number (`{code: "no-task"}`); or a blocker that would make the task its own, directly or through a chain — the sentence names the chain (`{code: "cycle"}`). |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 <a id="op-events"></a>
@@ -2644,6 +2686,8 @@ A note that is a task — its frontmatter says `kind: task` — with what the li
 | `due` | string | no | `YYYY-MM-DD`. |
 | `start` | string | no | `YYYY-MM-DD`. |
 | `priority` | `"urgent"` or `"high"` or `"medium"` or `"low"` | no |  |
+| `parent` | integer | no | The number of the task it is a sub-task of (`parent:`). |
+| `blockedBy` | integer | no | The number of the task it waits on (`blocked-by:`). |
 | `items` | { done, total } | no | Its check items: how many are ticked, of how many. |
 | `items.done` | integer | yes |  |
 | `items.total` | integer | yes |  |
@@ -3240,6 +3284,28 @@ A board's fences as the format reads them (`src/board/fences.ts`): each one's in
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `fences` | list of {  } | yes |  |
+
+<a id="schema-taskparentbody"></a>
+
+### `TaskParentBody`
+
+Make a task a sub-task of another, or take it out from under one. The task is given the vault's next number in the same write when it has none.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The task's note's name. |
+| `parent` | integer or string, or `null` | yes | The task it becomes a sub-task of, by its number (`31` or `"#31"`); `null` takes the line out. |
+
+<a id="schema-taskblockedbybody"></a>
+
+### `TaskBlockedByBody`
+
+Say which task a task waits on, or that it waits on none. The task is given the vault's next number in the same write when it has none.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The task's note's name. |
+| `by` | integer or string, or `null` | yes | The task it waits on, by its number (`31` or `"#31"`); `null` takes the line out. |
 
 <a id="schema-mkdirbody"></a>
 
