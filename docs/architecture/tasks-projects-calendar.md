@@ -889,6 +889,68 @@ menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-mo
 `data-dag-setting-week-start`, the storage keys `dag:calendar-hide`, `dag:week-start` and
 `dag:calendar-view`, and the query keys `calendar`, `date` and `days`.
 
+### What a range holds (#740)
+
+**One answer for what a day, a week or a month holds** (decisions C1.1, C2.0, C2.3, C3.3 and C4.3):
+`GET /__board/calendar?range=day|week|month&date=&weekStart=`, the MCP tool `calendar_range`, and the
+Calendar page all call `src/calendar/range.ts` over the same listing, so the calendar, an agent and
+*This week* in Tasks never count a week two ways.
+
+| Where | What it does |
+|---|---|
+| `src/calendar/range.ts` | the arithmetic, no drawing: `calendarDays` (each day from a first to a last, and the plan of each week that holds one), `calendarRange` (shaped into a day, a week or a month), `weekPlan` (one week's plan), `rangeDays` (the days a range holds). (index, range, zone, week start) → the answer; no clock is read, today is passed in |
+| `server/routes/calendar.ts` · `server/schema/range.ts` | the route, over `Vault.tree()` — the index — with the vault's zone (`zoneOf`), the week start sent or else the person's (`planNow`), and the other calendars' copies over the days and next week |
+| `src/calendar/bridge.ts` | today's calendar drawn from the answer: `itemsOfDays` turns it back into the `CalItem`s the views have always drawn |
+| MCP | `calendar_range {range?, date?, week_start?}`, read only, in the agent's words (`from`, `no_day`, `waiting_in_todo`, `next_week`) |
+
+The rules, held by `test/calendar-range.test.ts` (a fixed today, every rule below) and
+`test/server/calendar-range.test.ts` (the route and the tool):
+
+- **A day holds marks, then events, then tasks, then a count of notes.** Its **marks** are what is
+  fixed: a task's **deadline**, its `due:` — from its `start:` when it has one, the span the calendar
+  has always drawn — which says `overdue` once today is after it and the task is not finished; a
+  task's **start** with no due date; a project's **milestone** and **target**, each saying the
+  project's name; an **event** that is a date or lasts a day or more. A mark across days is one mark,
+  listed on each of its days with its `first` and `last`. Its **events** are the timed ones, by
+  start, each saying where it is from (absent `outside`, the vault; else the calendar's name and when
+  its copy was read); an event across midnight is on both days. **A series is its occurrences** over
+  the days asked, a day either side for the zone, through `occurrences()` — never a walk of the
+  series. Its **tasks** are those picked for it (`day:`): **a finished one stays on its day; one not
+  finished stays while its day is today or later**, and once that day has passed it goes back to its
+  week's side, as *Left this week* (T3.1) or carried (T3.2). Nothing records when a task was finished
+  (its log is in the file, which the index does not read), so the day it was finished is its pick.
+  Its **notes** are a count and their list (C2.3): every note made on it — by the index's `created`,
+  in the zone — that is not a task or an event. A note is never a row among the plans.
+- **A day's and a week's answer carry the week's side**: `noDay` — its tasks with no pick, carried
+  in from a week that ended, or picked for a day already past and not finished — `planned` (its
+  tasks but the cancelled), `done`, and `waiting`, the tasks in Todo planned for no week (*Pull from
+  Todo*); and **`next`**, what next week already holds: how many tasks are planned for it and its
+  marks (C4.3).
+- **A month holds no picked task on any day** (C3.3): its days are its whole weeks (`rangeDays`, the
+  month view's grid) with marks, events and notes, and `weeks` says each week's `planned` — and for
+  this week and the past ones, `done` (`when`: `past`, `this`, `coming`).
+- **One plan in two layouts.** The week's side and a month's week are `weekPlan(index, week, now)`,
+  which is `weekTasks` (`src/note/plan.ts`) with the title, the no-day list and the counts. **#726's
+  *This week* calls `weekPlan`**, so its *5 of 9 done* is the calendar's.
+- **Weeks start on is a parameter.** The route takes `weekStart` (`0` Sunday to `6` Saturday) and,
+  without it, reads the person's (`dag:week-start`); the page passes its `useWeekStart`. A snapshot
+  reads no preference, so it is Monday.
+- **A day is read in the vault's zone** on the server (`zoneOf`) and the viewer's on the page —
+  which is the vault's unless the person chose another (*The time zone* below): today, a time's day,
+  a note's created day and overdue all are. Every step is on the calendar (`src/note/week.ts`).
+- **It is answered from the index, not by reading every file**: the route reads `Vault.tree()`, the
+  listing kept between answers, and the other calendars' kept copies; it reads no file and writes
+  no byte. A month on the bench's largest vault: `vault.50000.calendar.month` in
+  `scripts/bench.mjs` (*Resource use and limits*).
+- **Today's calendar reads the answer**, so nothing is lost before wave 2 redraws it: the page runs
+  `calendarDays` over the listing it already holds live — with what it moved and has not heard back
+  about (`pending`) — and `itemsOfDays` draws it exactly as `itemsOf` drew the listing
+  (`test/calendar-range.test.ts` holds the two equal over a week, a run of days and a month): a
+  deadline is its bar from start to due, a pick gone back to the side is still on its day, and each
+  note made on a day is still a row. A project's marks, the side and next week are wave 2's (#741).
+  The page computes rather than asks, because a drag's change is drawn before the server has it and a
+  fetched answer would put it back for the length of a round trip.
+
 ### Other calendars
 
 A calendar the person already has is added by the address it publishes, or from a file, and its
