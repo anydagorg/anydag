@@ -12,7 +12,7 @@ import type { Theme } from "@/theme/contract";
 import { useGraphData } from "./data";
 import { Find, type FindHandle } from "./Find";
 import { NoWebGL } from "./gl";
-import { lookOf } from "./look";
+import { lookOf, onField } from "./look";
 import { Panel } from "./Panel";
 import { flushView, loadView, saveView } from "./saved";
 import { GraphScene, HEAT, type Kept, type SceneGraph, type SceneGroups } from "./scene";
@@ -172,7 +172,7 @@ export function GraphPage({ theme, onOpen }: { theme: Theme; onOpen(id: string):
   const tab = useTabKeep("graph", () => ({ kept: null as Kept | null }));
   const latest = useRef({ graph, sub, onOpen });
   latest.current = { graph, sub, onOpen };
-  const look = useMemo(() => lookOf(theme), [theme]);
+  const look = useMemo(() => onField(lookOf(theme), location.search), [theme]);
   const lookRef = useRef(look);
   lookRef.current = look;
 

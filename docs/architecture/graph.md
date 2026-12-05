@@ -176,6 +176,13 @@ three themes. A file carries a slot, never a colour; a legend's dot is `var(--da
 `neutral`'s ten hues are greys by that theme's design, so in it the kinds are told apart by size
 and by the legend, not by colour.
 
+**One exception, for a picture.** The landing page's Graph is white on the accent (#706, decision
+L5.1 of the design refresh), a palette no theme has. `scripts/site-pictures.mjs` names the two
+colours in the address, `?snapshot=1&field=<rrggbb>&marks=<rrggbb>`, and `onField` in `look.ts`
+paints the files, links and names with them; it reads them only under `?snapshot=1` and only as six
+hex digits each, so the page a person opens is always drawn in its theme. The colours live in the
+script, not in `src/` or `themes/`.
+
 **Names** are drawn on a 2D canvas above, by `labels.ts`: the hovered or found file and its
 neighbours first, then the most linked, each only where a coarse grid says nothing is drawn yet
 (at most 220), and only once a dot is big enough on screen (`metric.graph.labelFrom`). Zoomed out,
