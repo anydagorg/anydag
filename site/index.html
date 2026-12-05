@@ -1,32 +1,35 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>AnyDag — your notes, your files, your AI</title>
+    <title>AnyDag — everything you learn and make, in one folder</title>
     <meta
       name="description"
-      content="AnyDag is a free, open-source workspace for notes, mind maps, quizzes, tables and tasks. Plain files in a folder you choose. Bring the AI subscription you already pay for."
+      content="AnyDag is a free desktop app for notes, diagrams, quizzes, tables and tasks. They are plain files on your computer, with no account."
     />
     <link rel="canonical" href="https://anydag.com/" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://anydag.com/" />
-    <meta property="og:title" content="AnyDag — your notes, your files, your AI" />
+    <meta property="og:title" content="AnyDag — everything you learn and make, in one folder" />
     <meta
       property="og:description"
-      content="A free, open-source workspace for notes, mind maps, quizzes, tables and tasks. Plain files, on your computer, with the AI you already pay for."
+      content="A free desktop app for notes, diagrams, quizzes, tables and tasks. Plain files on your computer, with no account."
     />
     <meta property="og:image" content="https://anydag.com/assets/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="https://anydag.com/assets/og.png" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FBF8F3" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#202226" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
     <link rel="preload" href="assets/fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href="assets/fonts/inter-600.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="assets/fonts/inter-700.woff2" as="font" type="font/woff2" crossorigin />
     <script>
-      // The theme is chosen before the first paint: a stored choice, else the system's.
+      // Before the stylesheet, so the first paint is already in the right theme: the visitor's own
+      // choice from the header's switch, else the system's. With scripting off the stylesheet's
+      // prefers-color-scheme rule does the same.
       (() => {
         let saved = null;
         try {
@@ -46,24 +49,13 @@
     <header class="header">
       <div class="wrap header__inner">
         <a class="brand" href="./" aria-label="AnyDag home">
-          <img class="brand__light" src="assets/wordmark-light.svg" alt="AnyDag" width="150" height="38" />
-          <img class="brand__dark" src="assets/wordmark-dark.svg" alt="AnyDag" width="150" height="38" />
+          <img class="on-light" src="assets/wordmark-light.svg" alt="" width="127" height="32" />
+          <img class="on-dark" src="assets/wordmark-dark.svg" alt="" width="127" height="32" />
         </a>
         <nav class="nav" aria-label="Main">
-          <a href="#features">Features</a>
-          <a href="#screenshots">Screenshots</a>
-          <a href="#ai">AI</a>
           <a href="#download">Download</a>
-          <a class="nav__github" href="https://github.com/mouhcineToumi/anydag" rel="noreferrer">
-            <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18">
-              <path
-                fill="currentColor"
-                d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55v-2.14c-3.2.7-3.88-1.36-3.88-1.36-.53-1.33-1.28-1.68-1.28-1.68-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.97.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.11-3.05 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.19-1.49 3.15-1.18 3.15-1.18.62 1.59.23 2.76.11 3.05.74.81 1.18 1.84 1.18 3.1 0 4.42-2.7 5.4-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.66.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"
-              />
-            </svg>
-            <span>GitHub</span>
-          </a>
-          <button class="theme" type="button" aria-label="Switch to dark theme" title="Switch theme">
+          <a href="https://github.com/mouhcineToumi/anydag">GitHub</a>
+          <button class="theme" type="button" aria-label="Switch to dark theme" title="Switch to dark theme" hidden>
             <svg class="theme__sun" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="4" />
               <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42" />
@@ -77,474 +69,293 @@
     </header>
 
     <main id="main">
-      <section class="hero">
-        <div class="wrap hero__inner">
-          <p class="eyebrow">Free · open source · local-first</p>
-          <h1>Your notes.<br />Your files.<br /><span>Your AI.</span></h1>
-          <p class="hero__lede">
-            AnyDag is a workspace for everything you learn and make: notes, mind maps, quizzes, tables,
-            tasks and a calendar. It all lives in a folder on your computer, as plain files — and it
-            works with the AI subscription you already pay for.
+      <!-- The first screen: the headline, one sentence, the download and the app open on a board (L3). -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap hero__words">
+          <h1 id="hero-title">Everything you learn and make,<br /> in one folder.</h1>
+          <p class="lede">
+            AnyDag is a free desktop app for notes, diagrams, quizzes, tables and tasks. They are plain files on your
+            computer, with no account.
           </p>
           <div class="downloads" role="group" aria-label="Download AnyDag">
-            <a class="button button--primary downloads__phone" href="#download" hidden>
-              Download for your computer
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
-            </a>
+            <a class="button button--primary downloads__phone" href="#download" hidden>Download for your computer</a>
             <a class="button button--primary" data-system="linux" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag.AppImage">
               <span><span class="downloads__verb">Download for </span>Linux</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
             </a>
             <a class="button button--primary" data-system="windows" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-Setup.exe">
               <span><span class="downloads__verb">Download for </span>Windows</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
             </a>
             <a class="button button--primary" data-system="mac" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-arm64.dmg">
               <span><span class="downloads__verb">Download for </span>macOS</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
             </a>
           </div>
-          <p class="downloads-note">
-            <span data-chip>The macOS download is for Apple Silicon.</span>
-            <a href="https://github.com/mouhcineToumi/anydag/releases">All releases</a>
-          </p>
-          <p class="hero__note">
-            MIT licensed. No account. No cloud. <a href="#why">No plan to charge you later.</a>
-          </p>
-
-          <figure class="window">
-            <img
-              class="window__img window__img--light"
-              src="assets/screenshots/board-light-1800.webp"
-              srcset="assets/screenshots/board-light-900.webp 900w, assets/screenshots/board-light-1800.webp 1800w"
-              sizes="(min-width: 1240px) 1120px, 100vw"
-              width="1800"
-              height="1125"
-              alt="A board in AnyDag: a mind map of how to learn, a written note and a study-plan timeline side by side."
-              fetchpriority="high"
-            />
-            <img
-              class="window__img window__img--dark"
-              src="assets/screenshots/board-dark-1800.webp"
-              srcset="assets/screenshots/board-dark-900.webp 900w, assets/screenshots/board-dark-1800.webp 1800w"
-              sizes="(min-width: 1240px) 1120px, 100vw"
-              width="1800"
-              height="1125"
-              alt="The same AnyDag board in the dark theme."
-              loading="lazy"
-            />
-            <figcaption>A board is a file. Diagrams lay themselves out; the note and the timeline sit beside them.</figcaption>
+          <p class="fine">Free and open source. Linux, Windows and macOS.</p>
+        </div>
+        <div class="wrap">
+          <figure class="shot shot--window">
+            <picture class="on-light">
+              <source media="(max-width: 759px)" srcset="assets/pictures/window-paper-phone.webp 2x" width="358" height="700" />
+              <img src="assets/pictures/window-paper-desktop.webp" srcset="assets/pictures/window-paper-desktop.webp 2x" width="1200" height="760" alt="AnyDag open on the board Map of learning: a mind map of how to learn anything, a note card on why to draw a map and a study-plan timeline, with the vault's files in the sidebar." />
+            </picture>
+            <picture class="on-dark">
+              <source media="(max-width: 759px)" srcset="assets/pictures/window-paper-dark-phone.webp 2x" width="358" height="700" />
+              <img src="assets/pictures/window-paper-dark-desktop.webp" srcset="assets/pictures/window-paper-dark-desktop.webp 2x" width="1200" height="760" alt="AnyDag open on the board Map of learning: a mind map of how to learn anything, a note card on why to draw a map and a study-plan timeline, with the vault's files in the sidebar." />
+            </picture>
           </figure>
         </div>
       </section>
 
-      <section class="section" id="features">
+      <section class="section" id="write" aria-labelledby="write-title">
         <div class="wrap">
-          <header class="section__head">
-            <p class="eyebrow">One workspace, not five</p>
-            <h2>Everything belongs together.</h2>
+          <div class="claim">
+            <h2 id="write-title">Write notes that stay Markdown.</h2>
             <p>
-              Most people spread their learning across a notes app, a whiteboard, a flashcard app, a
-              spreadsheet and a to-do list. AnyDag keeps them in one place, and every piece links to
-              every other.
+              Headings, checklists, equations, pictures and PDFs, in a block editor. Every note is a .md file that any other
+              editor can open.
             </p>
-          </header>
-
-          <div class="features">
-            <article class="feature">
-              <span class="feature__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" /><path d="M14 2v6h6M8 13h8M8 17h5" /></svg>
-              </span>
-              <h3>Notes that stay Markdown</h3>
-              <p>
-                Headings, checklists, equations, pictures and PDFs. Every note is a <code>.md</code> file
-                you can open in any other editor, back up, or put in git.
-              </p>
-            </article>
-
-            <article class="feature">
-              <span class="feature__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="12" cy="18" r="2.5" /><path d="M8.5 6h7M6 8.5v3a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-3M12 13.5v2" /></svg>
-              </span>
-              <h3>Diagrams that lay themselves out</h3>
-              <p>
-                Mind maps, flowcharts, timelines, sequence diagrams and charts. Write what is in it;
-                AnyDag decides where everything goes. Fourteen diagram types, no dragging boxes.
-              </p>
-            </article>
-
-            <article class="feature">
-              <span class="feature__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M9 11.5 11 14l4-5" /><circle cx="12" cy="12" r="9" /></svg>
-              </span>
-              <h3>Learning that sticks</h3>
-              <p>
-                Turn notes into quizzes and practise them. Mistakes brings back the questions you got
-                wrong until they stay. Open questions, explanations and shuffle are all there.
-              </p>
-            </article>
-
-            <article class="feature">
-              <span class="feature__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M9 9v11M15 9v11M9 14h6" /></svg>
-              </span>
-              <h3>Tables for real life</h3>
-              <p>
-                Reading lists, trackers, vocabulary, a budget. Typed columns, filters, CSV import and
-                export. The file is still a Markdown table underneath.
-              </p>
-            </article>
-
-            <article class="feature">
-              <span class="feature__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2" /><path d="M8 2v4M16 2v4M3 9h18M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01" /></svg>
-              </span>
-              <h3>Tasks, projects and a calendar</h3>
-              <p>
-                A to-do is a note with a status, so it can hold the material it needs. Group notes into
-                projects, then see the week as a calendar of events and work that is due.
-              </p>
-            </article>
-
-            <article class="feature">
-              <span class="feature__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4M8 11h6" /></svg>
-              </span>
-              <h3>Search and links that hold</h3>
-              <p>
-                Find any word in any note, board, quiz or table. Link with <code>[[double brackets]]</code>;
-                links survive renames, and every document shows what links back to it.
-              </p>
-            </article>
           </div>
+          <figure class="shot">
+            <picture class="on-light">
+              <source media="(max-width: 759px)" srcset="assets/pictures/note-paper-phone.webp 2x" width="358" height="330" />
+              <img src="assets/pictures/note-paper-desktop.webp" srcset="assets/pictures/note-paper-desktop.webp 2x" width="1200" height="440" loading="lazy" decoding="async" alt="The note How memory works in its reading column: the forgetting curve, its equation and a checklist, with Details open on the three files that link to it." />
+            </picture>
+            <picture class="on-dark">
+              <source media="(max-width: 759px)" srcset="assets/pictures/note-paper-dark-phone.webp 2x" width="358" height="330" />
+              <img src="assets/pictures/note-paper-dark-desktop.webp" srcset="assets/pictures/note-paper-dark-desktop.webp 2x" width="1200" height="440" loading="lazy" decoding="async" alt="The note How memory works in its reading column: the forgetting curve, its equation and a checklist, with Details open on the three files that link to it." />
+            </picture>
+          </figure>
         </div>
       </section>
 
-      <section class="section section--tint" id="screenshots">
+      <!-- The one place the page leaves its container, and its one field of colour (L4.2, L5.1). -->
+      <section class="field" id="connect" aria-labelledby="connect-title">
         <div class="wrap">
-          <header class="section__head">
-            <p class="eyebrow">A look around</p>
-            <h2>Built for the way you actually study.</h2>
-            <p>Write, map it out, test yourself, keep the reading list, and plan the week — without moving your work between apps.</p>
-          </header>
-
-          <div class="gallery">
-            <figure class="shot">
-              <a class="shot__link" href="assets/screenshots/note-light-1800.webp" target="_blank" rel="noreferrer" aria-label="Open full size: A note titled How memory works, with headings, an equation, a quote and links to other notes.">
-                <img
-                  src="assets/screenshots/note-light-1800.webp"
-                  srcset="assets/screenshots/note-light-900.webp 900w, assets/screenshots/note-light-1800.webp 1800w"
-                  sizes="(min-width: 900px) 560px, 100vw"
-                  width="1800" height="1125" loading="lazy"
-                  alt="A note titled How memory works, with headings, an equation, a quote and links to other notes."
-                />
-              </a>
-              <figcaption><strong>Write.</strong> A block editor over plain Markdown, with equations, checklists and live links.</figcaption>
-            </figure>
-
-            <figure class="shot">
-              <a class="shot__link" href="assets/screenshots/quiz-practice-1800.webp" target="_blank" rel="noreferrer" aria-label="Open full size: Practising a quiz in AnyDag: a question answered correctly, with the explanation shown.">
-                <img
-                  src="assets/screenshots/quiz-practice-1800.webp"
-                  srcset="assets/screenshots/quiz-practice-900.webp 900w, assets/screenshots/quiz-practice-1800.webp 1800w"
-                  sizes="(min-width: 900px) 560px, 100vw"
-                  width="1800" height="1125" loading="lazy"
-                  alt="Practising a quiz in AnyDag: a question answered correctly, with the explanation shown."
-                />
-              </a>
-              <figcaption><strong>Remember.</strong> Turn notes into a quiz; Mistakes keeps bringing back what you missed.</figcaption>
-            </figure>
-
-            <figure class="shot">
-              <a class="shot__link" href="assets/screenshots/table-light-1800.webp" target="_blank" rel="noreferrer" aria-label="Open full size: A reading-list table with titles, authors, coloured status tags, page counts and dates.">
-                <img
-                  src="assets/screenshots/table-light-1800.webp"
-                  srcset="assets/screenshots/table-light-900.webp 900w, assets/screenshots/table-light-1800.webp 1800w"
-                  sizes="(min-width: 900px) 560px, 100vw"
-                  width="1800" height="1125" loading="lazy"
-                  alt="A reading-list table with titles, authors, coloured status tags, page counts and dates."
-                />
-              </a>
-              <figcaption><strong>Keep track.</strong> Typed columns, coloured tags and filters, over a file any editor can read.</figcaption>
-            </figure>
-
-            <figure class="shot">
-              <a class="shot__link" href="assets/screenshots/tasks-board-1800.webp" target="_blank" rel="noreferrer" aria-label="Open full size: The Tasks page as a board, with To do, In progress and Done columns.">
-                <img
-                  src="assets/screenshots/tasks-board-1800.webp"
-                  srcset="assets/screenshots/tasks-board-900.webp 900w, assets/screenshots/tasks-board-1800.webp 1800w"
-                  sizes="(min-width: 900px) 560px, 100vw"
-                  width="1800" height="1125" loading="lazy"
-                  alt="The Tasks page as a board, with To do, In progress and Done columns."
-                />
-              </a>
-              <figcaption><strong>Do the next thing.</strong> Drag tasks across To do, In progress and Done. They are notes too.</figcaption>
-            </figure>
-
-            <figure class="shot">
-              <a class="shot__link" href="assets/screenshots/calendar-light-1800.webp" target="_blank" rel="noreferrer" aria-label="Open full size: The week view of the AnyDag calendar, with a lecture, office hours, a study group and tasks that are due.">
-                <img
-                  src="assets/screenshots/calendar-light-1800.webp"
-                  srcset="assets/screenshots/calendar-light-900.webp 900w, assets/screenshots/calendar-light-1800.webp 1800w"
-                  sizes="(min-width: 900px) 560px, 100vw"
-                  width="1800" height="1125" loading="lazy"
-                  alt="The week view of the AnyDag calendar, with a lecture, office hours, a study group and tasks that are due."
-                />
-              </a>
-              <figcaption><strong>See the week.</strong> Events and deadlines in one calendar, by month, week or a few days.</figcaption>
-            </figure>
-
-            <figure class="shot">
-              <a class="shot__link" href="assets/screenshots/board-dark-1800.webp" target="_blank" rel="noreferrer" aria-label="Open full size: The mind-map board in AnyDag's dark theme.">
-                <img
-                  src="assets/screenshots/board-dark-1800.webp"
-                  srcset="assets/screenshots/board-dark-900.webp 900w, assets/screenshots/board-dark-1800.webp 1800w"
-                  sizes="(min-width: 900px) 560px, 100vw"
-                  width="1800" height="1125" loading="lazy"
-                  alt="The mind-map board in AnyDag's dark theme."
-                />
-              </a>
-              <figcaption><strong>Light or dark.</strong> Three themes, and a board follows the one you choose.</figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" id="why">
-        <div class="wrap split">
-          <div class="split__text">
-            <p class="eyebrow">Open source. Free. Yours.</p>
-            <h2>No account. No cloud.<br />No plan to charge you later.</h2>
+          <div class="claim">
+            <h2 id="connect-title">Connect them, and see every link.</h2>
             <p>
-              AnyDag is MIT licensed. There is no paid tier, no subscription and no cloud account — and
-              no intention to put one between you and your own notes. The code is yours to read, change
-              and run.
-            </p>
-            <ul class="checklist">
-              <li>Your work is plain files in a folder you choose, not a database you rent.</li>
-              <li>Back it up, put it in git, or open it in another editor. Leaving is allowed.</li>
-              <li>Nothing leaves your computer unless you ask.</li>
-              <li>Deleted files wait in the trash for thirty days, and a lock can make the app read-only.</li>
-            </ul>
-            <p class="link-row">
-              <a href="https://github.com/mouhcineToumi/anydag/blob/develop/LICENSE">Read the licence</a>
-              <a href="https://github.com/mouhcineToumi/anydag">Browse the source</a>
-              <a href="https://github.com/mouhcineToumi/anydag/blob/develop/docs/guide/files.md">How your files work</a>
+              Link notes with [[double brackets]]. A link survives a rename, every file shows what links back to it, and the
+              Graph draws the whole vault.
             </p>
           </div>
-          <aside class="pledge" aria-label="The AnyDag promise">
-            <p class="pledge__kicker">The promise</p>
-            <p class="pledge__line">Your notes stay yours.</p>
-            <dl class="pledge__facts">
-              <div><dt>Licence</dt><dd>MIT</dd></div>
-              <div><dt>Account</dt><dd>None</dd></div>
-              <div><dt>Cloud</dt><dd>None</dd></div>
-              <div><dt>Paywall</dt><dd>None planned</dd></div>
-              <div><dt>Files</dt><dd>Markdown, in your folder</dd></div>
-            </dl>
-            <p class="pledge__foot">If AnyDag ever stops being free, the code you already have still is.</p>
-          </aside>
+        </div>
+        <div class="graph" data-graph>
+          <picture>
+            <source media="(max-width: 759px)" srcset="assets/pictures/graph-phone.webp 2x" width="390" height="420" />
+            <img src="assets/pictures/graph-desktop.webp" srcset="assets/pictures/graph-desktop.webp 2x" width="1920" height="620" loading="lazy" decoding="async" alt="The Graph of the study vault: several hundred notes drawn as white dots joined by their links, gathered into clusters around a few large hubs." />
+          </picture>
         </div>
       </section>
 
-      <section class="section section--tint" id="ai">
-        <div class="wrap split split--reverse">
-          <div class="split__text">
-            <p class="eyebrow">Bring your own AI</p>
-            <h2>Use the AI you already pay for.</h2>
-            <p>
-              AnyDag has no AI service of its own and no AI subscription to sell you. It runs on the
-              Claude Code or OpenCode you are already signed in to, or an API key you already have.
-            </p>
-            <ul class="checklist">
-              <li>Ask questions about your notes, with links to the documents it used.</li>
-              <li>Turn a note into a quiz or a diagram, and undo the whole change in one step.</li>
-              <li>Let an agent work through the MCP server: search, write notes, draw boards, file tasks.</li>
-              <li>Nothing is sent anywhere unless you ask.</li>
-            </ul>
-          </div>
-          <div class="terminal" aria-label="Connecting an agent to an AnyDag vault">
-            <div class="terminal__bar"><span></span><span></span><span></span><em>your agent</em></div>
-            <pre><code><span class="c"># connect Claude Code to a vault</span>
-claude mcp add anydag -- <b>anydag</b> mcp --vault ~/Notes
-
-<span class="c"># then, in the agent</span>
-<span class="p">&gt;</span> draw a mind map of chapter 3
-<span class="p">&gt;</span> make a quiz from my biology notes
-<span class="p">&gt;</span> file these three readings as tasks</code></pre>
-            <p class="terminal__foot">The agent writes a file. AnyDag redraws the page.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" id="download">
+      <section class="section" id="map" aria-labelledby="map-title">
         <div class="wrap">
-          <header class="section__head section__head--center">
-            <p class="eyebrow">Take it home</p>
-            <h2>Download AnyDag.</h2>
+          <div class="claim claim--wide">
+            <h2 id="map-title">Map it out in diagrams that lay themselves out.</h2>
             <p>
-              Free, open source, and yours. Each button downloads the file from the latest release on
-              GitHub.
+              Write what is in a diagram and AnyDag decides where everything goes. Fourteen types, from mind maps and timelines
+              to ERDs, sequence diagrams and C4.
             </p>
-          </header>
+          </div>
+          <div class="pair pair--map">
+            <pre class="source" aria-label="The erd fence's text in the board file"><code>```erd
+entity workspace { id uuid pk; slug text }
+entity app_user  { id uuid pk; workspace_id fk; email text }
+entity document  { id uuid pk; workspace_id fk; name text }
+entity candidate { id uuid pk; document_id fk; status text }
 
-          <div class="download-primary">
-            <div class="downloads" role="group" aria-label="Download AnyDag">
-              <a class="button button--primary button--large" data-system="linux" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag.AppImage">
-                <span><span class="downloads__verb">Download for </span>Linux</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
-              </a>
-              <a class="button button--primary button--large" data-system="windows" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-Setup.exe">
-                <span><span class="downloads__verb">Download for </span>Windows</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
-              </a>
-              <a class="button button--primary button--large" data-system="mac" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-arm64.dmg">
-                <span><span class="downloads__verb">Download for </span>macOS</span>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
-              </a>
+workspace ||--o{ app_user
+workspace ||--o{ document
+document  ||--o{ candidate
+```</code></pre>
+            <figure class="shot">
+              <picture class="on-light">
+                <source media="(max-width: 759px)" srcset="assets/pictures/erd-paper-phone.webp 2x" width="358" height="728" />
+                <img src="assets/pictures/erd-paper-desktop.webp" srcset="assets/pictures/erd-paper-desktop.webp 2x" width="776" height="728" loading="lazy" decoding="async" alt="The diagram that text draws, Data model: the tables workspace, app_user, document and candidate with their columns, joined by their keys." />
+              </picture>
+              <picture class="on-dark">
+                <source media="(max-width: 759px)" srcset="assets/pictures/erd-paper-dark-phone.webp 2x" width="358" height="728" />
+                <img src="assets/pictures/erd-paper-dark-desktop.webp" srcset="assets/pictures/erd-paper-dark-desktop.webp 2x" width="776" height="728" loading="lazy" decoding="async" alt="The diagram that text draws, Data model: the tables workspace, app_user, document and candidate with their columns, joined by their keys." />
+              </picture>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="remember" aria-labelledby="remember-title">
+        <div class="wrap pair pair--beside">
+          <div class="claim">
+            <h2 id="remember-title">Remember it with quizzes made from your notes.</h2>
+            <p>Turn a note into a quiz and practise it. Mistakes brings back the questions you got wrong until they stay.</p>
+          </div>
+          <figure class="shot">
+            <picture class="on-light">
+              <source media="(max-width: 759px)" srcset="assets/pictures/quiz-paper-phone.webp 2x" width="358" height="640" />
+              <img src="assets/pictures/quiz-paper-desktop.webp" srcset="assets/pictures/quiz-paper-desktop.webp 2x" width="720" height="520" loading="lazy" decoding="async" alt="The quiz Memory basics on question 2, which practice makes a memory last longest: Spaced repetition is chosen and right, with the explanation under it." />
+            </picture>
+            <picture class="on-dark">
+              <source media="(max-width: 759px)" srcset="assets/pictures/quiz-paper-dark-phone.webp 2x" width="358" height="640" />
+              <img src="assets/pictures/quiz-paper-dark-desktop.webp" srcset="assets/pictures/quiz-paper-dark-desktop.webp 2x" width="720" height="520" loading="lazy" decoding="async" alt="The quiz Memory basics on question 2, which practice makes a memory last longest: Spaced repetition is chosen and right, with the explanation under it." />
+            </picture>
+          </figure>
+        </div>
+      </section>
+
+      <section class="section" id="plan" aria-labelledby="plan-title">
+        <div class="wrap">
+          <div class="claim">
+            <h2 id="plan-title">Plan the week from the same files.</h2>
+            <p>
+              A task is a note with a status, so it holds the material it needs. Group tasks into projects, and see what is due
+              on the calendar.
+            </p>
+          </div>
+          <div class="stack">
+            <figure class="shot">
+              <picture class="on-light">
+                <source media="(max-width: 759px)" srcset="assets/pictures/tasks-paper-phone.webp 2x" width="358" height="600" />
+                <img src="assets/pictures/tasks-paper-desktop.webp" srcset="assets/pictures/tasks-paper-desktop.webp 2x" width="1200" height="640" loading="lazy" decoding="async" alt="A team's tasks as a board, one column per state from Inbox to Cancelled; Migrate the sessions table is due on Tuesday 10 November and Review the login flow today." />
+              </picture>
+              <picture class="on-dark">
+                <source media="(max-width: 759px)" srcset="assets/pictures/tasks-paper-dark-phone.webp 2x" width="358" height="600" />
+                <img src="assets/pictures/tasks-paper-dark-desktop.webp" srcset="assets/pictures/tasks-paper-dark-desktop.webp 2x" width="1200" height="640" loading="lazy" decoding="async" alt="A team's tasks as a board, one column per state from Inbox to Cancelled; Migrate the sessions table is due on Tuesday 10 November and Review the login flow today." />
+              </picture>
+            </figure>
+            <figure class="shot">
+              <picture class="on-light">
+                <source media="(max-width: 759px)" srcset="assets/pictures/week-paper-phone.webp 2x" width="358" height="560" />
+                <img src="assets/pictures/week-paper-desktop.webp" srcset="assets/pictures/week-paper-desktop.webp 2x" width="900" height="640" loading="lazy" decoding="async" alt="The week of 9 to 15 November 2026 on the calendar: a standup each morning, planning, a deploy and a sprint review, with the tasks due that week in the all-day row." />
+              </picture>
+              <picture class="on-dark">
+                <source media="(max-width: 759px)" srcset="assets/pictures/week-paper-dark-phone.webp 2x" width="358" height="560" />
+                <img src="assets/pictures/week-paper-dark-desktop.webp" srcset="assets/pictures/week-paper-dark-desktop.webp 2x" width="900" height="640" loading="lazy" decoding="async" alt="The week of 9 to 15 November 2026 on the calendar: a standup each morning, planning, a deploy and a sprint review, with the tasks due that week in the all-day row." />
+              </picture>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- The quiet band: the turn from what a person does to what the thing is (L4.0). -->
+      <section class="section band" id="yours" aria-labelledby="yours-title">
+        <div class="wrap pair pair--yours">
+          <div class="claim">
+            <h2 id="yours-title">It is a folder, and it is yours.</h2>
+            <p>Open it in another editor, back it up, put it in git. Nothing leaves your computer unless you ask.</p>
+            <p class="fine">If AnyDag ever stops being free, the code you already have still is.</p>
+          </div>
+          <pre class="source" aria-label="The study vault's folder"><code>My notebook/
+├─ Cell biology/
+├─ How we learn/
+├─ Learning/
+│  ├─ How memory works.md
+│  ├─ Map of learning.board.md
+│  └─ Memory basics.quiz.md
+├─ Memory/
+├─ Physics/
+├─ Projects/
+│  └─ Exam prep.md
+├─ Reading notes/
+├─ Study methods/
+├─ Tasks/
+│  └─ Review the quiz.md
+└─ Reading list.table.md</code></pre>
+          <dl class="promises" aria-label="The promises">
+            <div><dt>Licence</dt><dd>MIT</dd></div>
+            <div><dt>Account</dt><dd>None</dd></div>
+            <div><dt>Cloud</dt><dd>None</dd></div>
+            <div><dt>Paywall</dt><dd>None planned</dd></div>
+            <div><dt>Files</dt><dd>Markdown, in your folder</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="section" id="agent" aria-labelledby="agent-title">
+        <div class="wrap">
+          <div class="pair pair--beside pair--agent">
+            <div class="claim">
+              <h2 id="agent-title">Your agent can write it too.</h2>
+              <p>
+                Everything the app can do, an agent can do through the MCP server. AnyDag runs on the Claude Code, OpenCode or
+                Codex you already use, or an API key. Every AI feature can be turned off.
+              </p>
             </div>
-            <p class="downloads-note">
-              <span data-chip>The macOS download is for Apple Silicon.</span>
-              <a href="https://github.com/mouhcineToumi/anydag/releases">All releases</a>
-            </p>
+            <pre class="source" aria-label="Connecting an agent, and what it was asked"><code>claude mcp add anydag -- anydag mcp --vault ~/Notes
+
+&gt; draw the login flow as a sequence diagram</code></pre>
           </div>
-
-          <div class="platforms">
-            <article class="platform" data-platform="linux">
-              <p class="platform__tag" hidden>Your platform</p>
-              <h3>Linux</h3>
-              <p class="platform__file">AppImage · x64</p>
-              <p class="platform__hint">Download, then <code>chmod +x</code> and run it.</p>
-              <a href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag.AppImage">Download for Linux <span aria-hidden="true">→</span></a>
-            </article>
-
-            <article class="platform" data-platform="windows">
-              <p class="platform__tag" hidden>Your platform</p>
-              <h3>Windows</h3>
-              <p class="platform__file">Installer · x64</p>
-              <p class="platform__hint">Run the installer. SmartScreen asks once.</p>
-              <a href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-Setup.exe">Download for Windows <span aria-hidden="true">→</span></a>
-            </article>
-
-            <article class="platform" data-platform="mac">
-              <p class="platform__tag" hidden>Your platform</p>
-              <h3>macOS</h3>
-              <p class="platform__file">Apple Silicon · arm64</p>
-              <p class="platform__hint">Drag it to Applications, then right-click → Open.</p>
-              <a href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-arm64.dmg">Download for Apple Silicon <span aria-hidden="true">→</span></a>
-            </article>
-
-            <article class="platform" data-platform="mac">
-              <p class="platform__tag" hidden>Your platform</p>
-              <h3>macOS</h3>
-              <p class="platform__file">Intel · x64</p>
-              <p class="platform__hint">Drag it to Applications, then right-click → Open.</p>
-              <a href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-x64.dmg">Download for Intel <span aria-hidden="true">→</span></a>
-            </article>
-          </div>
-
-          <div class="install">
-            <details>
-              <summary>Install notes for each system</summary>
-              <div class="install__body">
-                <div>
-                  <h3>Linux</h3>
-                  <pre><code>chmod +x AnyDag*.AppImage
-./AnyDag*.AppImage</code></pre>
-                </div>
-                <div>
-                  <h3>Windows</h3>
-                  <p>Download <code>AnyDag-Setup.exe</code> and run it. If SmartScreen says <em>Windows protected your PC</em>, choose <strong>More info</strong> → <strong>Run anyway</strong>. It installs for your user only.</p>
-                </div>
-                <div>
-                  <h3>macOS</h3>
-                  <p>Open the disk image and drag AnyDag to <strong>Applications</strong>. The first time, right-click the app → <strong>Open</strong> → <strong>Open</strong>. The builds are not signed with a certificate yet.</p>
-                </div>
-              </div>
-            </details>
-          </div>
-
-          <p class="download-alt">
-            Prefer the terminal? <code>anydag serve ~/Notes</code> opens the same workspace in your
-            browser. Or <a href="https://github.com/mouhcineToumi/anydag/blob/develop/docs/guide/getting-started.md">read the install guide</a>
-            and <a href="https://github.com/mouhcineToumi/anydag#for-developers">build it from source</a>.
-          </p>
+          <figure class="shot">
+            <picture class="on-light">
+              <source media="(max-width: 759px)" srcset="assets/pictures/sequence-paper-phone.webp 2x" width="358" height="669" />
+              <img src="assets/pictures/sequence-paper-desktop.webp" srcset="assets/pictures/sequence-paper-desktop.webp 2x" width="1424" height="669" loading="lazy" decoding="async" alt="The sequence diagram that came back, Sign-in: the browser posts to the API, the API asks Auth to verify the password, Auth reads the user from the database and returns a session token, and the API sets the cookie." />
+            </picture>
+            <picture class="on-dark">
+              <source media="(max-width: 759px)" srcset="assets/pictures/sequence-paper-dark-phone.webp 2x" width="358" height="669" />
+              <img src="assets/pictures/sequence-paper-dark-desktop.webp" srcset="assets/pictures/sequence-paper-dark-desktop.webp 2x" width="1424" height="669" loading="lazy" decoding="async" alt="The sequence diagram that came back, Sign-in: the browser posts to the API, the API asks Auth to verify the password, Auth reads the user from the database and returns a session token, and the API sets the cookie." />
+            </picture>
+          </figure>
         </div>
       </section>
 
-      <section class="closing">
-        <div class="wrap closing__inner">
-          <img class="closing__mark closing__mark--light" src="assets/logo-light.svg" alt="" width="56" height="56" />
-          <img class="closing__mark closing__mark--dark" src="assets/logo-dark.svg" alt="" width="56" height="56" />
-          <h2>A private workspace to learn, grow and create.</h2>
-          <p>No account. No cloud. Just a folder, a canvas and the AI you already chose.</p>
+      <section class="section download" id="download" aria-labelledby="download-title">
+        <div class="wrap download__words">
+          <h2 id="download-title">Download AnyDag.</h2>
           <div class="downloads" role="group" aria-label="Download AnyDag">
-            <a class="button button--primary downloads__phone" href="#download" hidden>
-              Download for your computer
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
-            </a>
             <a class="button button--primary" data-system="linux" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag.AppImage">
               <span><span class="downloads__verb">Download for </span>Linux</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
             </a>
             <a class="button button--primary" data-system="windows" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-Setup.exe">
               <span><span class="downloads__verb">Download for </span>Windows</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
             </a>
             <a class="button button--primary" data-system="mac" href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-arm64.dmg">
               <span><span class="downloads__verb">Download for </span>macOS</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v3h16v-3" /></svg>
             </a>
           </div>
-          <p class="downloads-note">
-            <span data-chip>The macOS download is for Apple Silicon.</span>
-            <a href="https://github.com/mouhcineToumi/anydag/releases">All releases</a>
+          <p>
+            Version 0.9.0, MIT licensed. Prefer the terminal? <code>anydag serve ~/Notes</code> opens the same workspace in your
+            browser.
           </p>
+          <p class="links">
+            <a href="https://github.com/mouhcineToumi/anydag/blob/develop/docs/guide/getting-started.md">Install guide</a>
+            <a href="https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-x64.dmg">macOS on Intel</a>
+            <a href="https://github.com/mouhcineToumi/anydag/releases">All releases</a>
+            <a href="https://github.com/mouhcineToumi/anydag#for-developers">Build from source</a>
+          </p>
+        </div>
+        <div class="wrap">
+          <!-- The app once more, in the theme the visitor is not in (L5.0): the dark picture shows on the light page. -->
+          <figure class="shot shot--again">
+            <picture class="on-light">
+              <source media="(max-width: 759px)" srcset="assets/pictures/window-again-paper-dark-phone.webp 2x" width="358" height="520" />
+              <img src="assets/pictures/window-again-paper-dark-desktop.webp" srcset="assets/pictures/window-again-paper-dark-desktop.webp 2x" width="1200" height="520" loading="lazy" decoding="async" alt="The same board, Map of learning, in AnyDag's dark theme." />
+            </picture>
+            <picture class="on-dark">
+              <source media="(max-width: 759px)" srcset="assets/pictures/window-again-paper-phone.webp 2x" width="358" height="520" />
+              <img src="assets/pictures/window-again-paper-desktop.webp" srcset="assets/pictures/window-again-paper-desktop.webp 2x" width="1200" height="520" loading="lazy" decoding="async" alt="The same board, Map of learning, in AnyDag's light theme." />
+            </picture>
+          </figure>
         </div>
       </section>
     </main>
 
-    <footer class="footer">
+    <footer class="footer band">
       <div class="wrap footer__inner">
-        <div class="footer__brand">
-          <p><strong>AnyDag</strong> — a local-first workspace for notes, diagrams, quizzes, tables and tasks.</p>
-          <p class="footer__fine">MIT licensed. This page has no analytics and no cookies.</p>
-        </div>
+        <p><strong>AnyDag</strong>. MIT licensed. This page has no analytics and no cookies.</p>
         <nav class="footer__nav" aria-label="Footer">
           <div>
-            <h3>Product</h3>
-            <a href="#features">Features</a>
-            <a href="#screenshots">Screenshots</a>
-            <a href="#download">Download</a>
-            <a href="https://github.com/mouhcineToumi/anydag/releases">All releases</a>
-          </div>
-          <div>
-            <h3>Learn</h3>
+            <h2>Learn</h2>
             <a href="https://github.com/mouhcineToumi/anydag/blob/develop/docs/guide/getting-started.md">Getting started</a>
             <a href="https://github.com/mouhcineToumi/anydag/tree/develop/docs/guide">The guide</a>
             <a href="https://github.com/mouhcineToumi/anydag/tree/develop/docs/dsl">Diagram language</a>
             <a href="https://github.com/mouhcineToumi/anydag/blob/develop/docs/guide/ai.md">AI and agents</a>
           </div>
           <div>
-            <h3>Project</h3>
+            <h2>Project</h2>
             <a href="https://github.com/mouhcineToumi/anydag">GitHub</a>
-            <a href="https://github.com/mouhcineToumi/anydag/blob/develop/LICENSE">MIT licence</a>
+            <a href="https://github.com/mouhcineToumi/anydag/blob/develop/LICENSE">Licence</a>
             <a href="https://github.com/mouhcineToumi/anydag/blob/develop/CONTRIBUTING.md">Contributing</a>
             <a href="https://github.com/mouhcineToumi/anydag/blob/develop/SECURITY.md">Security</a>
           </div>
         </nav>
       </div>
     </footer>
-
-    <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-caption">
-      <div class="lightbox__panel">
-        <button class="lightbox__close" type="button" data-lightbox-close aria-label="Close image">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
-        </button>
-        <img class="lightbox__image" id="lightbox-image" alt="" />
-        <p class="lightbox__caption" id="lightbox-caption"></p>
-      </div>
-    </dialog>
 
     <script src="detect.js"></script>
     <script src="main.js"></script>

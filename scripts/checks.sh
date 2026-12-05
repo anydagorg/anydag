@@ -90,6 +90,11 @@ node scripts/check-skill.mjs
 step "check:design"
 node scripts/check-design.mjs
 
+# The landing page's colours are the themes' (`scripts/site-colours.mjs`, #259): the block it writes
+# into `site/styles.css` must be what the two Paper themes say, and no colour is typed outside it.
+step "check:site-colours"
+node scripts/site-colours.mjs --check
+
 # The OpenAPI documents in `docs/api/` are generated from the code (`npm run openapi`); a committed
 # copy the code no longer makes is a failure, so an API change shows in review as a diff.
 step "check:openapi"
