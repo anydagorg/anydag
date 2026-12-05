@@ -26,8 +26,14 @@ npm run anydag -- serve "docs/showcase/study/My notebook"
 With `anydag` already installed, it is `anydag serve <folder>`. The desktop app can open either folder
 too.
 
-Opening a vault writes `.anydag/vault.json` into it, which git ignores here. Anything you edit in the
+Opening a vault writes the app's own state into its `.anydag/` folder, which git ignores here. Anything you edit in the
 app is an edit to a committed file: copy the folder somewhere else first if you only want to play.
+
+## The day the pictures are taken
+
+Both vaults are written for **Thursday 12 November 2026**. *Due today*, *Overdue* and the week on the
+calendar hold only with the page's clock on that day, so the picture script sets it. Event times carry
+no offset: 09:30 is drawn as 09:30 in any time zone.
 
 ## Writing in them
 
@@ -35,5 +41,7 @@ app is an edit to a committed file: copy the folder somewhere else first if you 
   they relate to. The people, the service and the team's decisions are invented; no real company's
   branding and no personal data.
 - A picture's words are the vault's own. Change them here and in `SECTIONS.md` together.
+- Tasks, projects and events are written as `spec/note.md` reads them. Each task has its own
+  `number:`; a new one takes the next.
 - The Graph draws only `[[wikilinks]]` and `dag:` references, so a new note needs links to join a
   cluster.

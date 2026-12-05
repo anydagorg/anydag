@@ -1,7 +1,8 @@
 # My notebook, the study vault
 
 Someone learning how learning works, with a first course in cell biology and physics beside it and
-notes on books that are out of copyright. About 300 linked notes, a board, a quiz and a table.
+notes on books that are out of copyright. About 300 linked notes, a board, a quiz, a table, and one
+project with its task.
 
 Open it with `anydag serve "docs/showcase/study/My notebook"` (see [the showcase README](../README.md)).
 
@@ -12,6 +13,8 @@ Open it with `anydag serve "docs/showcase/study/My notebook"` (see [the showcase
 | `Cell biology/`, `Physics/` | Two first courses |
 | `Reading notes/` | Notes on books out of copyright |
 | `Reading list.table.md` | Ten of those books, each title linked to its note |
+| `Projects/Exam prep.md` | The project, active, with the milestone *Memory unit* |
+| `Tasks/Review the quiz.md` | Its task, Todo, due Thursday 12 November 2026 |
 
 ## What each picture reads
 
@@ -23,17 +26,5 @@ Open it with `anydag serve "docs/showcase/study/My notebook"` (see [the showcase
 | Remember | `Learning/Memory basics.quiz.md`, question 2, *Which practice makes a memory last longest?* |
 | Yours | The folder's listing |
 
-*How memory works* is drawn with three backlinks. Only *Map of learning*, *Memory basics* and the
-project still to be added link to it, so keep other notes from linking to it.
-
-## Still to be added
-
-These wait for the new task format (#716). The project's own format, `kind: project`, is #719.
-
-| File | What it is | Links |
-|---|---|---|
-| `Projects/Exam prep.md` | A project, active | `[[How memory works]]`, which makes the third backlink |
-| `Tasks/Review the quiz.md` | A task in *Exam prep*, Todo, due Thursday 12 November 2026 | `[[Memory basics]]` only, not *How memory works* |
-
-Until then the folder listing in *Yours* and the sidebar in *First screen* are short of `Projects/`
-and `Tasks/`.
+*How memory works* is drawn with three backlinks: *Map of learning*, *Memory basics* and *Exam prep*.
+Keep other files from linking to it, the task *Review the quiz* included.
