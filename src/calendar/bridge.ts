@@ -1,12 +1,13 @@
 /**
- * Today's calendar, drawn from the range answer (#740) until wave 2 redraws it.
+ * The month and the hours, drawn from the range answer (#740) until wave 2 redraws them. A week and
+ * a day as lists read the answer's days directly (`list.ts`, #742).
  *
- * The page's month, week, rows and run of days are drawn from `CalItem`s (`model.ts`); since #740
+ * The month's grid and a week's or a day's hours are drawn from `CalItem`s (`model.ts`); since #740
  * those items are read off `calendarDays` (`range.ts`) — the answer `GET /__board/calendar` gives —
  * rather than off the listing directly, so the page and the route say one thing. **This changes the
- * data, not the drawing**: what the answer holds that today's drawing has no place for (a project's
- * milestone or target, a week's side, next week) is left for wave 2, and what today's drawing shows
- * that the answer keeps elsewhere is put back where it was drawn —
+ * data, not the drawing**: what the answer holds that those drawings have no place for (a project's
+ * milestone or target, a week's side, next week) is left for wave 2, and what they show that the
+ * answer keeps elsewhere is put back where it was drawn —
  *
  * - a deadline is one bar from the task's `start:` to its `due:`, as it was;
  * - a task picked for a day already past and not finished, which the answer moves to its week's side,
@@ -22,7 +23,7 @@ function assertNever(x: never): never {
   throw new Error(`not a mark: ${JSON.stringify(x)}`);
 }
 
-function eventItem(e: RangeEvent): CalItem {
+export function eventItem(e: RangeEvent): CalItem {
   return {
     kind: "event",
     name: e.name,

@@ -542,9 +542,42 @@ month draws inside it is each range's own.
 Calendar hands the header `where` and draws the side and its sheet, and no small month is left in
 `src/`.
 
+### A week and a day, as lists
+
+**A day is a list, and a week is seven of them** (#742, decisions C3.1, C4.0 and C4.1;
+`src/ui/CalendarList.tsx`, `dag-cal-list`, a row `dag-cal-row`). What a row says is worked out in
+`src/calendar/list.ts` from the range answer, never from the files again.
+
+- **A week is seven columns, and a row takes the lines its name needs**: no name is cut. Where a
+  column would be narrower than 120px (`WEEK_COLUMN_MIN`, a working number, measured by `weekShape`
+  in the room the week has, not the window's) **the week is its days down the page**, full-width
+  bands, **opening at today** with the earlier days above. That is near a 1100px window, and every
+  phone. **A day is one reading column** (`--chrome-column`): a row is one line of time, name, and one
+  fact at the right.
+- **A day's order is fixed**: its marks, its events by time, a hairline, its tasks, and last the
+  notes' count (*3 notes made*), which unfolds them. A day with nothing says *Nothing yet*, or
+  *Nothing* once it has gone.
+- **A row is told by its shape, never by a hue.** It leads with its time or its state mark. **A mark
+  is outlined** — the whole row in a column, its word (*Due*, *Starts*, *Milestone*, *Target*,
+  *All day*) in a line. **Another calendar's event is dashed and quiet**, a rule down its side, a
+  mark of its own in a dashed outline; it is no link. **A task carries its state mark.** **Overdue is
+  the only heavy word.** These borders are `muted`, which the paper shows where `outline` does not.
+- **Today is a filled disc on its number**, `paper` on `ink`, its day on a `paper100` tint.
+- **The past goes quiet**: an event over at its end moment, a finished task, a mark whose day is
+  gone, and a past day's heading, in `slate`. A past day keeps its column and its width. **Nothing is
+  struck through**: done is said by the state mark, in these lists and in every other layout.
+- **A day's heading opens the day**, a button over its column or beside its band.
+- A row is `--chrome-row-sidebar` high in a column and `--chrome-row-list` in a line, 44px under
+  720px; every row, heading and count takes the focus ring inside its edge.
+
+`npm run check:design` holds the closed parts: the Calendar draws `CalendarList`, the week turns at
+`WEEK_COLUMN_MIN`, the day reads the reading column, today's number is a filled disc, a mark is
+outlined and another calendar's row dashed, no rule of the calendar strikes a line through, and no
+part of a row but *Overdue* is heavy.
+
 ### Hours
 
-The second layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2), drawn by
+The other layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2), drawn by
 `CalendarHours` (`dag-cal-hrs`) and placed by `src/calendar/hours.ts`.
 
 - **The hours drawn are the hours the range needs**: from its first event to its last, in whole hours
