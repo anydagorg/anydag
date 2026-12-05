@@ -22,7 +22,7 @@ import { about, body, field, json, kept, named, param } from "./fields";
 import { route } from "./row";
 import { AnyKind, Diagnostic, NoteEvent, Project, Relinked, Sha1, Task, TextKind, TrashEntry, Version } from "./shapes";
 
-const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
+export const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
 
 /** The largest draft `POST /__board/diagnostics` will read. */
 const DRAFT_MAX = 4 * 1024 * 1024;
@@ -137,7 +137,7 @@ export const RetitleBody = body(
 );
 
 /** A dated or listed value of a task or a project: `null` takes its line out, anything else is refused or read. */
-function either<T>(raw: unknown, read: (raw: unknown) => T | undefined, refusal: string): T | null {
+export function either<T>(raw: unknown, read: (raw: unknown) => T | undefined, refusal: string): T | null {
   if (raw === null) return null;
   const v = read(raw);
   if (v === undefined) throw err(400, refusal);

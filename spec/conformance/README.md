@@ -19,7 +19,7 @@ conformance/
   <kind>/write/<case>/edit.json        an edit
   <kind>/write/<case>/output.<ext>     the bytes the writer leaves, exactly
   <kind>/write/<case>/expected.json    instead of output: {"refused": true}, nothing written
-  vault/paths.json  vault/names.json  vault/ids.json  references/resolve.json
+  vault/paths.json  vault/names.json  vault/ids.json  references/resolve.json  note/weeks.json
   grammar/<type>/<case>/input.dsl      a fence's body
   grammar/<type>/<case>/fence.json     optional: the fence's dir, aspect, layout
   grammar/<type>/<case>/expected.json  the model a reader of that grammar reports
@@ -94,7 +94,7 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
   "title": "…" | null,
   "id": "k3f9x2m1qa" | null | false,        // false: a foreign `id:`
   "kind": "task" | "event" | "project" | null,
-  "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?} | null,
+  "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?, "week"?, "day"?} | null,
   "project": {"status", "hue"?} | null,
   "event": {"start", "end"?} | null,
   "tags": ["…"],
@@ -104,7 +104,7 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
 ```
 
 Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "state"?, "priority"?,
-"due"?, "start"?, "who"?}}` (each a value or `null`), `{"tags": {"add"?, "remove"?, "rename"?}}` or
+"due"?, "start"?, "who"?, "week"?, "day"?}}` (each a value or `null`), `{"tags": {"add"?, "remove"?, "rename"?}}` or
 `{"title": "…"}`.
 
 ### Quiz ([`quiz.md`](../quiz.md))
@@ -157,6 +157,9 @@ already, so no case relies on a random id.
 | `vault/ids.json`, `front` | `text`, a whole document | its id, `null` for none, `false` for a foreign one |
 | `vault/ids.json`, `valid` | `value`, any JSON | whether it has the id shape |
 | `references/resolve.json` | `target` of a wikilink, against `docs` | the `name` of the document it resolves to, or `null` |
+| `note/weeks.json`, `labels` | `value`, a `week:` value | the week it reads as, `YYYY-Www`, or `null` for none |
+| `note/weeks.json`, `days` | `week`, a label, and `weekStart`, `0` Sunday to `6` Saturday | `{"first", "last"}`, the days the week holds |
+| `note/weeks.json`, `holding` | `day`, a date, and `weekStart` | the label of the week that holds it |
 
 ## Changing the suite
 

@@ -56,6 +56,7 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `table_list` · `table_read` · `table_create` · `table_write` · `table_rename` · `table_duplicate` · `table_delete` · `table_title` · `table_check` | tables, the same way, and `table_check` for the `ET_`/`WT_` codes (with `text`, a draft's) |
 | `table_get` · `table_edit` | a table as data — every tab, column and row with its id, and each cell as written and as read — and edits to its cells, rows, columns and tabs by those ids, which never lose a person's edit to another row |
 | `task_list` · `task_create` · `task_set` | tasks — notes with `kind: task`, a `number` (`#31`), a `state` (one of seven) and maybe a `priority:`, a `due:`, a `start:` and a `who:`; the list narrows to a `number`, a `project`, a `state` or a `tag` |
+| `task_plan` · `task_week` | a task's `week:` (the week it is planned for, `2026-W49`, or `this` / `next`) and `day:` (its pick for one day inside the week, or `today`), set and cleared; a week's tasks with what is carried over from a week that ended, left this week, picked for today or overdue — worked out, never written |
 | `event_list` · `event_create` · `event_set` | events — notes with a `start:` and maybe an `end:`; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag` |
 | `project_list` · `project_create` · `project_set` | projects — a folder whose note has a `project:` |
 | `tag_list` · `tag_apply` · `tag_rename` · `tag_delete` · `tag_color` | tags — a frontmatter `tags:` on any document — with each one's colour and how many documents carry it (with `tag`, which ones); adding and taking them off one document (a tag the vault has never seen is created); renaming or merging one everywhere (**ask first before a merge**); deleting one everywhere, **only when asked**, with `confirm`; and a tag's colour, one of the ten hues. `note_create`, `task_create` and `event_create` take `tags` too |
@@ -480,7 +481,12 @@ from one to the other. To change one without touching the text, `POST /__board/t
 state?, priority?, due?, start?, who?}` (`null` takes a line out; `kind: null` makes it a plain note
 again and leaves every other line in the file, so `kind: "task"` brings it back as it was) or the
 `task_set` tool. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
-unless you name a folder. **`#31` in any note's text links to task 31**: write it bare, as typed, and
+unless you name a folder. **Plan with a week and a day, not a date**: `week: 2026-W49` is the week a
+task is planned for (an ISO week label; in a vault whose weeks start on Sunday or Saturday, the week
+that holds that ISO week's Monday) and `day: 2026-12-04` a pick for today inside it — `task_plan`
+writes both, keeping the day inside the week. `due:` is a deadline, and rare. Never write that a task
+is carried over: a task planned for a past week and not finished reads as carried by itself
+(`task_week`). **`#31` in any note's text links to task 31**: write it bare, as typed, and
 it is a backlink on the task. On a board, a task's embed card draws its state as a button that
 changes the file.
 

@@ -1,0 +1,152 @@
+/**
+ * A task's week and day over the routes (#720): `POST /__board/task/plan` sets and clears them under
+ * the rule that keeps a day inside its week, and `GET /__board/week` lists a week with what is
+ * carried into it — worked out, never written. Today is the vault's zone's; weeks start on the
+ * person's *Weeks start on*.
+ */
+import "./sqlite-shim";
+import fs from "node:fs";
+import path from "node:path";
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { createApp } from "../../server/app";
+import { Session } from "../../server/context";
+import { writePrefs } from "../../server/routes/prefs";
+import { todayIn } from "../../src/note/plan";
+import { plusDays, plusWeeks, weekHolding } from "../../src/note/week";
+import { makeEnv, readText, sweepTemps, write, type Env } from "./helpers";
+
+let env: Env;
+let session: Session;
+let app: ReturnType<typeof createApp>;
+
+beforeEach(() => {
+  env = makeEnv();
+  session = new Session(env.home, env.vault, "test");
+  app = createApp({ session, token: "t", page: null });
+  /* Today in UTC, so the test and the server agree on it. */
+  writePrefs(session, "app", { "dag:time-zone": "UTC" });
+});
+afterEach(async () => {
+  await env.cleanup();
+  sweepTemps();
+});
+
+const headers = { "content-type": "application/json", "x-anydag-token": "t", host: "127.0.0.1" };
+const url = (at: string) => `http://127.0.0.1${at}${at.includes("?") ? "&" : "?"}vault=${env.vault.id}`;
+const get = (at: string) => app.request(url(at), { headers });
+const post = (at: string, body: unknown) => app.request(url(at), { method: "POST", headers, body: JSON.stringify(body) });
+const ok = async (res: Response | Promise<Response>) => {
+  const r = await res;
+  expect(r.status, await r.clone().text()).toBe(200);
+  return r.json() as Promise<any>;
+};
+
+const today = () => todayIn("UTC");
+const thisWeek = (start = 1) => weekHolding(today(), start);
+
+/** Every file under the vault, with its bytes: what "writes nothing" is held to. */
+function snapshot(root: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const at = path.join(dir, e.name);
+      if (e.isDirectory()) walk(at);
+      else out[path.relative(root, at)] = fs.readFileSync(at, "base64");
+    }
+  };
+  walk(root);
+  return out;
+}
+
+describe("POST /__board/task/plan", () => {
+  it("sets a week, picks a day inside it, and takes both off", async () => {
+    write(env.root, "t.md", "---\nkind: task\nnumber: 1\nstate: todo\n---\nbody\n");
+    const week = thisWeek();
+    expect((await ok(post("/__board/task/plan", { name: "t", week }))).task).toMatchObject({ week });
+    expect(readText(env.root, "t.md")).toBe(`---\nkind: task\nnumber: 1\nstate: todo\nweek: ${week}\n---\nbody\n`);
+    const picked = (await ok(post("/__board/task/plan", { name: "t", day: today() }))).task;
+    expect(picked).toMatchObject({ week, day: today() });
+    expect(((await ok(get("/__board/list"))) as any).tasks.t).toMatchObject({ week, day: today() });
+    /* No week, no day. */
+    const off = (await ok(post("/__board/task/plan", { name: "t", week: null }))).task;
+    expect(off.week).toBeUndefined();
+    expect(off.day).toBeUndefined();
+    expect(readText(env.root, "t.md")).toBe("---\nkind: task\nnumber: 1\nstate: todo\n---\nbody\n");
+  });
+
+  it("a day sets the week that holds it, by the person's week start; moving the week takes the day off", async () => {
+    writePrefs(session, "app", { "dag:time-zone": "UTC", "dag:week-start": "0" });
+    write(env.root, "t.md", "---\nkind: task\nstate: todo\n---\n");
+    /* Sunday 6 December 2026 opens ISO week 50's Sunday-week. */
+    expect((await ok(post("/__board/task/plan", { name: "t", day: "2026-12-06" }))).task).toMatchObject({
+      week: "2026-W50",
+      day: "2026-12-06",
+    });
+    const moved = (await ok(post("/__board/task/plan", { name: "t", week: "2026-W51" }))).task;
+    expect(moved).toMatchObject({ week: "2026-W51" });
+    expect(moved.day).toBeUndefined();
+  });
+
+  it("reads a CRLF file with a byte-order mark, and the store writes it as every write is written (#649)", async () => {
+    write(env.root, "t.md", "\uFEFF---\r\nkind: task\r\nstate: todo\r\n---\r\nbody\r\n");
+    await ok(post("/__board/task/plan", { name: "t", week: "2026-W49" }));
+    /* `withTask` keeps the CRLF and the mark (test/plan.test.ts); the store's write is LF with none. */
+    expect(readText(env.root, "t.md")).toBe("---\nkind: task\nstate: todo\nweek: 2026-W49\n---\nbody\n");
+  });
+
+  it("refuses what does not read, a plain note, and nothing to do — and writes nothing", async () => {
+    write(env.root, "t.md", "---\nkind: task\nstate: todo\n---\n");
+    write(env.root, "n.md", "# N\n");
+    const before = snapshot(env.root);
+    expect((await post("/__board/task/plan", { name: "t", week: "next" })).status).toBe(400);
+    expect((await post("/__board/task/plan", { name: "t", day: "2026-02-30" })).status).toBe(400);
+    expect((await post("/__board/task/plan", { name: "t", week: "2026-W50", day: "2026-12-04" })).status).toBe(400);
+    expect((await post("/__board/task/plan", { name: "t" })).status).toBe(400);
+    expect((await post("/__board/task/plan", { name: "n", week: "2026-W49" })).status).toBe(400);
+    expect((await post("/__board/task/plan", { name: "gone", week: "2026-W49" })).status).toBe(404);
+    expect(snapshot(env.root)).toEqual(before);
+  });
+});
+
+describe("GET /__board/week", () => {
+  it("lists this week with what is carried into it, worked out and never written", async () => {
+    const week = thisWeek();
+    const yesterday = plusDays(today(), -1);
+    write(env.root, "carried.md", `---\nkind: task\nstate: todo\nweek: ${plusWeeks(week, -2)}\n---\n`);
+    write(env.root, "now.md", `---\nkind: task\nstate: todo\nweek: ${week}\n---\n`);
+    write(env.root, "next.md", `---\nkind: task\nstate: todo\nweek: ${plusWeeks(week, 1)}\n---\n`);
+    write(env.root, "done.md", `---\nkind: task\nstate: done\nweek: ${plusWeeks(week, -1)}\n---\n`);
+    /* A pick from yesterday — when yesterday is in this week — reads as left this week. */
+    const leftDay = weekHolding(yesterday, 1) === week ? yesterday : null;
+    if (leftDay) write(env.root, "left.md", `---\nkind: task\nstate: todo\nweek: ${week}\nday: ${leftDay}\n---\n`);
+    const before = snapshot(env.root);
+    const got = await ok(get("/__board/week"));
+    expect(got).toMatchObject({ week, thisWeek: week, today: today(), weekStart: 1 });
+    const names = got.tasks.map((x: any) => x.name);
+    expect(names[0]).toBe("carried");
+    expect(names).toContain("now");
+    expect(names).not.toContain("next");
+    expect(names).not.toContain("done");
+    expect(got.tasks[0].plan).toEqual({ carried: 2 });
+    if (leftDay) expect(got.tasks.find((x: any) => x.name === "left").plan).toEqual({ left: true });
+    expect(snapshot(env.root)).toEqual(before);
+    expect((await ok(get(`/__board/week?week=${plusWeeks(week, 1)}`))).tasks.map((x: any) => x.name)).toEqual(["next"]);
+    expect((await get("/__board/week?week=soon")).status).toBe(400);
+  });
+
+  it("says the days a week holds by the person's week start, and loses no week when it changes", async () => {
+    write(env.root, "t.md", "---\nkind: task\nstate: todo\nweek: 2026-W49\n---\n");
+    for (const [start, first] of [
+      ["1", "2026-11-30"],
+      ["0", "2026-11-29"],
+      ["6", "2026-11-28"],
+    ] as const) {
+      writePrefs(session, "app", { "dag:time-zone": "UTC", "dag:week-start": start });
+      const got = await ok(get("/__board/week?week=2026-W49"));
+      expect(got.first).toBe(first);
+      expect(got.tasks.map((x: any) => x.name)).toEqual(["t"]);
+    }
+  });
+});

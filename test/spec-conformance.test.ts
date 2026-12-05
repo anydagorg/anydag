@@ -35,6 +35,7 @@ import { projectOf } from "../src/note/project";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
+import { weekDays, weekHolding, weekOf } from "../src/note/week";
 import { applyQuizOps } from "../src/quiz/ops";
 import { parseQuiz, pinned } from "../src/quiz/parse";
 import { refsInBoard, refsInMarkdown, type Ref } from "../src/refs/extract";
@@ -410,6 +411,14 @@ describe("spec conformance: vault", () => {
   it("refuses names", () => jsonCases("vault/names.json", "cases", (c) => refusal(c.name as string) !== null));
   it("reads document ids", () => jsonCases("vault/ids.json", "front", (c) => frontId(c.text as string)));
   it("checks id shapes", () => jsonCases("vault/ids.json", "valid", (c) => validId(c.value)));
+});
+
+describe("spec conformance: a task's week (#720)", () => {
+  it("reads week labels", () => jsonCases("note/weeks.json", "labels", (c) => weekOf(c.value) ?? null));
+  it("says the days a week holds", () =>
+    jsonCases("note/weeks.json", "days", (c) => weekDays(c.week as string, c.weekStart as number)));
+  it("finds the week that holds a day", () =>
+    jsonCases("note/weeks.json", "holding", (c) => weekHolding(c.day as string, c.weekStart as number)));
 });
 
 describe("spec conformance: wikilink resolution", () => {

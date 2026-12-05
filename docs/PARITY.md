@@ -2,7 +2,7 @@
 
 Generated from `docs/parity.json` by `npm run parity` — edit that file, never this one.
 
-**147 features, 0 gaps, 86 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
+**149 features, 0 gaps, 88 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
 through each of the three ways in: a route the page calls, an `anydag` command, an MCP tool. A name is
 done; ↳ is covered by something more general in that interface; ✗ is refused on purpose; · is outside the
 admin CLI — `anydag` administers vaults, files as whole documents, the trash, sync, logs, pictures and
@@ -88,6 +88,8 @@ above must say so. The one switch today is `cloud`, and no release build says it
 | Make a task, with the vault's next number, in the vault's tasks folder or a project's | `POST /__board/create` | · | `task_create` |
 | Change a task's state (one of seven), priority, due date, start date or who, or make a note a task and back | `POST /__board/task` | · | `task_set` |
 | Give a task the vault's next number (#31), never one given before, also after its task was trashed | `POST /__board/task/number` | · | ↳ `task_create` `task_set` [13] |
+| Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week | `POST /__board/task/plan` | · | `task_plan` |
+| A week's tasks, with what is carried into this week from a week that ended, left this week, picked for today or overdue — worked out, never written | `GET /__board/week` | · | `task_week` |
 
 ## Events
 

@@ -32,6 +32,8 @@ export const Task = named(
     due: about("`YYYY-MM-DD`.", z.string().optional()),
     start: about("`YYYY-MM-DD`.", z.string().optional()),
     priority: z.enum(PRIORITIES).optional(),
+    week: about("The week it is planned for, an ISO week label such as `2026-W49` (#720).", z.string().optional()),
+    day: about("Its pick for a day inside the week, `YYYY-MM-DD` (#720).", z.string().optional()),
     items: about("Its check items: how many are ticked, of how many.", z.object({ done: z.int(), total: z.int() }).optional()),
     body: about("Present when the note has a body under its frontmatter.", z.literal(true).optional()),
     changed: about("The file's modified time, in ms.", z.number().optional()),

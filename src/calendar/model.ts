@@ -1,7 +1,8 @@
 /**
  * What the calendar shows, and where.
  *
- * Tasks, events and notes on one timeline: a task from its start date to its due date, an event from
+ * Tasks, events and notes on one timeline: a task on the day it is picked for and from its start date
+ * to its due date — its deadline — (#720), an event from
  * its start to its end, a note on the day it was made. This file turns the listing into those spans
  * and lays them out — the days a view covers, the lanes a run of days packs its bars into, the
  * columns an hour grid splits overlapping events across — and draws nothing. The page
@@ -51,7 +52,16 @@ export interface CalItem {
   at?: { start: number; end: number };
   task?: Task;
   event?: NoteEvent;
+  /**
+   * Which of a task's two entries this is (#720): `day`, its pick for a day (`day:`), or `deadline`,
+   * its due date (from its start when it has one). Absent for an event, a note, and a task's span
+   * with a start and no due date.
+   */
+  as?: "day" | "deadline";
 }
+
+/** An item's key in a list: a task can be on the calendar twice, on its day and on its due date. */
+export const itemKey = (item: CalItem): string => `${item.kind}:${item.name}${item.as === "day" ? ":day" : ""}`;
 
 /** What the calendar reads off `/__board/list` — the page's `BoardTree` and the CLI's listing both have it. */
 export interface Listing {
@@ -217,6 +227,20 @@ export function placeTask(task: Task): Pick<CalItem, "first" | "last"> | undefin
   return { first, last };
 }
 
+/**
+ * A task's entries (#720): on the day it is picked for, and from its start to its due date — its
+ * deadline — or on whichever of the two it has. Each on its own date, so up to two; none while
+ * tasks are not shown.
+ */
+function taskItems(name: string, title: string, task: Task, show: ReadonlySet<CalKind>): CalItem[] {
+  const out: CalItem[] = [];
+  if (!show.has("task")) return out;
+  if (task.day) out.push({ kind: "task", name, title, first: task.day, last: task.day, allDay: true, task, as: "day" });
+  const at = placeTask(task);
+  if (at) out.push({ kind: "task", name, title, ...at, allDay: true, task, ...(task.due ? { as: "deadline" as const } : {}) });
+  return out;
+}
+
 const RANK: Readonly<Record<CalKind, number>> = { event: 0, task: 1, note: 2 };
 
 /**
@@ -241,8 +265,7 @@ export function itemsOf(
     const task = listing.tasks?.[name];
     const event = listing.events?.[name];
     if (task) {
-      const at = show.has("task") ? placeTask(task) : undefined;
-      if (at) add({ kind: "task", name, title: title(name), ...at, allDay: true, task });
+      for (const item of taskItems(name, title(name), task, show)) add(item);
     } else if (event) {
       if (show.has("event")) add({ kind: "event", name, title: title(name), ...placeEvent(event), event });
     } else if (show.has("note")) {

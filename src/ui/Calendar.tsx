@@ -22,6 +22,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentProps,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -46,6 +47,7 @@ import {
   daysBetween,
   daysFrom,
   fieldsOf,
+  itemKey,
   itemsOf,
   lanes,
   minutesAt,
@@ -159,8 +161,11 @@ const isFinished = (task: Task | undefined): boolean => task !== undefined && fi
 const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean =>
   !!a && !!b && a.start === b.start && a.end === b.end;
 
-/** Whether an item moves when it is dragged: an event or a task, never a note, whose day is the store's. */
-const movable = (item: CalItem): boolean => item.kind === "event" || item.kind === "task";
+/**
+ * Whether an item moves when it is dragged: an event or a task's dates, never a note, whose day is
+ * the store's, nor a task's pick for a day (#720), which is set where it is planned.
+ */
+const movable = (item: CalItem): boolean => item.kind === "event" || (item.kind === "task" && item.as !== "day");
 
 /** Which end of a bar or a block a press was on: its start (left, or top) or its end (right, or bottom). */
 type Edge = "start" | "end";
@@ -807,6 +812,24 @@ function KindMark({ kind, item }: { kind: CalKind; item?: CalItem }) {
   return <Icon size={12} strokeWidth={2} aria-hidden="true" className="dag-calendar__mark" />;
 }
 
+/** What an item's title says after its name: when an event is, a task's day or its dates, a note's day. */
+function wordsOf(item: CalItem): string {
+  if (item.event) return whenWords(item.event);
+  if (!item.task) return "Made that day";
+  if (item.as === "day") return `Picked for ${item.first}`;
+  const days = item.first === item.last ? item.last : `${item.first} – ${item.last}`;
+  return item.as === "deadline" ? `Due ${days}` : days;
+}
+
+/** A bar or a block's link, keyed so a task on its day and on its due date are two (#720). */
+function linkTo(
+  b: { item: CalItem; before: boolean; after: boolean },
+  style: CSSProperties,
+  rest: Omit<ComponentProps<typeof ItemLink>, "item" | "before" | "after" | "style">,
+) {
+  return <ItemLink key={itemKey(b.item)} item={b.item} before={b.before} after={b.after} style={style} {...rest} />;
+}
+
 /**
  * One thing on the calendar, as a link to its note: its mark, a timed event's hour, and its title.
  * The press is stopped, so it is never the start of a range somebody meant to draw. A right-click,
@@ -842,17 +865,14 @@ function ItemLink({
   const moved = useRef(false);
   const canMove = !!grab && movable(item);
   const time = item.at && !item.allDay ? clock(item.at.start) : null;
-  const words = item.event
-    ? whenWords(item.event)
-    : item.task
-      ? `${item.first === item.last ? item.last : `${item.first} – ${item.last}`}`
-      : "Made that day";
+  const words = wordsOf(item);
   return (
     <a
       href={hrefOf(item.name)}
       className="dag-calendar__item"
       data-dag-cal-item={item.name}
       data-kind={item.kind}
+      data-dag-cal-as={item.as}
       data-done={isFinished(item.task) ? "" : undefined}
       data-before={before ? "" : undefined}
       data-after={after ? "" : undefined}
@@ -1145,7 +1165,7 @@ function DotMonth({
       <section className="dag-cal-dots__list" aria-label={on} data-dag-cal-dots-list={on}>
         <h2>{DAY_TITLE.format(calendarDate(on))}</h2>
         {list.length ? (
-          list.map((it) => <ItemLink key={it.name} item={it} onOpen={onOpen} onMenu={onMenu} />)
+          list.map((it) => <ItemLink key={itemKey(it)} item={it} onOpen={onOpen} onMenu={onMenu} />)
         ) : (
           <p className="dag-cal-dots__none">Nothing on this day.</p>
         )}
@@ -1200,19 +1220,9 @@ function MonthWeek({
           </button>
         </div>
       ))}
-      {kept.map((b) => (
-        <ItemLink
-          key={`${b.item.kind}:${b.item.name}`}
-          item={b.item}
-          before={b.before}
-          after={b.after}
-          style={{ gridColumn: `${b.col + 1} / span ${b.span}`, gridRow: b.lane + 2 }}
-          grab={grab}
-          axis="x"
-          onOpen={onOpen}
-          onMenu={onMenu}
-        />
-      ))}
+      {kept.map((b) =>
+        linkTo(b, { gridColumn: `${b.col + 1} / span ${b.span}`, gridRow: b.lane + 2 }, { grab, axis: "x", onOpen, onMenu }),
+      )}
       {more.map((n, i) =>
         n ? (
           <button
@@ -1547,19 +1557,13 @@ function Columns({
             </button>
           ) : null,
         )}
-        {kept.map((b) => (
-          <ItemLink
-            key={`${b.item.kind}:${b.item.name}`}
-            item={b.item}
-            before={b.before}
-            after={b.after}
-            style={{ gridColumn: `${b.col + 2} / span ${b.span}`, gridRow: b.lane + 1 }}
-            grab={onWrite ? grab : undefined}
-            axis="x"
-            onOpen={onOpen}
-            onMenu={onMenu}
-          />
-        ))}
+        {kept.map((b) =>
+          linkTo(
+            b,
+            { gridColumn: `${b.col + 2} / span ${b.span}`, gridRow: b.lane + 1 },
+            { grab: onWrite ? grab : undefined, axis: "x", onOpen, onMenu },
+          ),
+        )}
       </div>
       <div className="dag-cal-scroll" ref={scroller}>
         <div className="dag-cal-grid">
@@ -1715,20 +1719,15 @@ function DayColumn({
   return (
     <div className="dag-cal-column" data-dag-cal-column={day} data-today={today ? "" : undefined} onPointerDown={onPointerDown}>
       <RangeGhost range={range} />
-      {placed.map((b) => (
-        <ItemLink
-          key={`${b.item.kind}:${b.item.name}`}
-          item={b.item}
-          before={b.before}
-          after={b.after}
-          style={{ "--at": b.top, "--len": b.length, "--col": b.col, "--of": b.of } as CSSProperties}
-          short={b.length < SHORT_BLOCK}
-          grab={grab}
-          axis="y"
-          onOpen={onOpen}
-          onMenu={onMenu}
-        />
-      ))}
+      {placed.map((b) =>
+        linkTo(b, { "--at": b.top, "--len": b.length, "--col": b.col, "--of": b.of } as CSSProperties, {
+          short: b.length < SHORT_BLOCK,
+          grab,
+          axis: "y",
+          onOpen,
+          onMenu,
+        }),
+      )}
       <MovingGhost moving={moving} />
       {now !== null ? <div className="dag-cal-now" style={{ "--at": now } as CSSProperties} aria-hidden="true" /> : null}
     </div>
@@ -1854,7 +1853,7 @@ function DayRow({
         onPointerDown={onAsk ? drawDays : undefined}
       >
         {allDay.map((item) => (
-          <ItemLink key={`${item.kind}:${item.name}`} item={item} grab={grab} axis="y" onOpen={onOpen} onMenu={onMenu} />
+          <ItemLink key={itemKey(item)} item={item} grab={grab} axis="y" onOpen={onOpen} onMenu={onMenu} />
         ))}
       </div>
       <div
@@ -1864,19 +1863,9 @@ function DayRow({
         onPointerDown={onPointerDown}
       >
         <RangeGhost range={range} />
-        {placed.map((b) => (
-          <ItemLink
-            key={`${b.item.kind}:${b.item.name}`}
-            item={b.item}
-            before={b.before}
-            after={b.after}
-            style={{ "--at": b.top, "--len": b.length, "--lane": b.col } as CSSProperties}
-            grab={grab}
-            axis="x"
-            onOpen={onOpen}
-            onMenu={onMenu}
-          />
-        ))}
+        {placed.map((b) =>
+          linkTo(b, { "--at": b.top, "--len": b.length, "--lane": b.col } as CSSProperties, { grab, axis: "x", onOpen, onMenu }),
+        )}
         <MovingGhost moving={moving} />
         {now !== null ? <div className="dag-cal-now" style={{ "--at": now } as CSSProperties} aria-hidden="true" /> : null}
       </div>

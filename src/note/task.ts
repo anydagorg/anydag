@@ -5,7 +5,8 @@
  * block editor, the references in its description, search, share, export — and a note becomes a
  * task by gaining the line and stops being one by losing it, everything else staying (T3.4). Beside
  * the kind a task has a `number:` (the vault's count, `#31`), a `state:` (seven, fixed), and may have
- * a `priority:`, a `due:` and a `start:` date, and a `who:`. **A `status:` line means nothing any
+ * a `priority:`, a `due:` and a `start:` date, a `who:`, and a `week:` and a `day:` (#720,
+ * `src/note/week.ts` and `src/note/plan.ts`). **A `status:` line means nothing any
  * more**: a note with only that is a note.
  *
  * **One parser reads a task**, this one: the local server's list route, the page, the CLI and the
@@ -19,6 +20,8 @@ import { underMark } from "./bom";
 import { frontBlock, type FrontRead, readFront } from "./front";
 import { kindOfFront } from "./kind";
 import { scalarOf } from "./scalar";
+import { weekOf } from "./week";
+import { wallOf } from "./zone";
 
 /**
  * The seven a task can be (T2.2), in the order work moves through them — the board's columns.
@@ -71,6 +74,10 @@ export interface Task extends TaskFacts {
   start?: string;
   priority?: Priority;
   who?: string;
+  /** The week it is planned for, `2026-W49` (#720, `src/note/week.ts`); absent, none. */
+  week?: string;
+  /** Its pick for a day inside the week, `YYYY-MM-DD` (#720); absent, none. */
+  day?: string;
 }
 
 /**
@@ -101,6 +108,9 @@ export interface TaskChange {
   start?: string | null;
   priority?: Priority | null;
   who?: string | null;
+  /** The week and the day (#720): `src/note/plan.ts`'s `planChangeFor` keeps the day inside the week. */
+  week?: string | null;
+  day?: string | null;
 }
 
 /**
@@ -203,6 +213,8 @@ export function taskOfFront(front: FrontRead): Task | undefined {
     start?: unknown;
     priority?: unknown;
     who?: unknown;
+    week?: unknown;
+    day?: unknown;
   };
   const state = stateOf(fields.state) ?? DEFAULT_STATE;
   const number = numberOf(fields.number);
@@ -211,6 +223,8 @@ export function taskOfFront(front: FrontRead): Task | undefined {
   const start = dueOf(fields.start);
   const priority = priorityOf(fields.priority);
   const who = whoOf(fields.who);
+  const week = weekOf(fields.week);
+  const day = dueOf(fields.day);
   return {
     state,
     ...(number ? { number } : {}),
@@ -218,6 +232,8 @@ export function taskOfFront(front: FrontRead): Task | undefined {
     ...(due ? { due } : {}),
     ...(start ? { start } : {}),
     ...(who ? { who } : {}),
+    ...(week ? { week } : {}),
+    ...(day ? { day } : {}),
   };
 }
 
@@ -299,10 +315,15 @@ export function compareTasks(a: { task: Task; title: string }, b: { task: Task; 
 /** Where `state` sorts in {@link compareTasks}: what is under way first, what is finished last. */
 export const stateRank = (state: TaskState): number => RANK[state];
 
-/** Today, here, as a `due:` is written — which is what "overdue" is measured against. */
+/**
+ * Today, as a `due:` is written — which is what "overdue" is measured against. In the zone times are
+ * read in (`src/note/zone.ts`: the person's choice, else the machine's), never the machine's own
+ * getters, so overdue and a task's plan agree about when today is (#720).
+ */
 export function today(at: Date = new Date()): string {
+  const w = wallOf(at);
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${String(at.getFullYear()).padStart(4, "0")}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+  return `${String(w.year).padStart(4, "0")}-${pad(w.month)}-${pad(w.day)}`;
 }
 
 /** A task past its date and not finished. Dates compare as strings because they are written `YYYY-MM-DD`. */
@@ -333,7 +354,7 @@ export function taskChangeFor(text: string, change: TaskChange): TaskChange {
 }
 
 /** The frontmatter lines a task's write sets, in the order a new one is added: the kind first. */
-const TASK_KEYS = ["kind", "number", "state", "priority", "due", "start", "who"] as const;
+const TASK_KEYS = ["kind", "number", "state", "priority", "due", "start", "who", "week", "day"] as const;
 
 /**
  * `text` with its frontmatter's task lines — `kind:`, `number:`, `state:`, `priority:`, `due:`,

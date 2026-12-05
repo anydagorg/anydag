@@ -201,9 +201,19 @@ export function DueLabel({ task }: { task: Task }) {
       data-today={soon ? "" : undefined}
       title={late ? `Overdue: due ${task.due}` : `Due ${task.due}`}
     >
-      {dueText(task.due, now)}
+      {late ? overdueText(task.due, now) : dueText(task.due, now)}
     </span>
   );
+}
+
+/**
+ * A deadline that has passed, in words, with its date (#720, T3.0): *Overdue, Tue 1 Dec* — the
+ * weekday and the day, and the year when it is not this one. Said in words because a date in red
+ * alone is a colour somebody has to know the meaning of.
+ */
+function overdueText(due: string, now: string = today()): string {
+  const at = new Date(Date.UTC(Number(due.slice(0, 4)), Number(due.slice(5, 7)) - 1, Number(due.slice(8, 10))));
+  return `Overdue, ${format(due.slice(0, 4) === now.slice(0, 4) ? "week" : "year").format(at)}`;
 }
 
 /**

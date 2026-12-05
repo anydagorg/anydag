@@ -73,6 +73,53 @@ Names claimed, grepped first: `.anydag/tasks.json`, `dag:tasks-folder`, `data-da
 `dag-ref--task`, `data-dag-taskbar-number`, `data-dag-taskbar-who`, `data-dag-taskline-number`, and the
 `task:` URL a `#31` link carries.
 
+### A week, a day, and due is a deadline (#720)
+
+Three lines, each with one job (T3.0–T3.2): **`week: 2026-W49`**, the week a task is planned for;
+**`day: 2026-12-04`**, a pick for today inside that week; **`due:`**, a deadline something outside
+the person sets — rare, and past it an unfinished task says *Overdue, Tue 1 Dec* in words. A task
+has a day, not an hour: a thing with an hour is an event.
+
+- **The week is the calendar's, and a label is an ISO week.** Weeks start on *Weeks start on*
+  (`dag:week-start`, the person's). `2026-W49` means **the week that holds ISO week 49's Monday**:
+  Monday weeks are ISO's own, Sunday weeks run from the Sunday before that Monday, Saturday weeks
+  from the Saturday two days before. Every week of any start holds exactly one Monday, so the label
+  never changes when the setting does — only which seven days it holds, and no task loses its week.
+  The rule is `src/note/week.ts` once — `weekDays` one way, `weekHolding` the other — held by
+  `test/week.test.ts` for all three starts and by `spec/conformance/note/weeks.json`.
+- **A day is inside its week** (`planChangeFor` in `src/note/plan.ts`, the page's and the server's):
+  a day picks its week too, a week moved away from the day takes the day off, and no week is no day.
+  A `day:` written by hand with no `week:` is read as planned for the week that holds it.
+- **Carried over is worked out, never stored** (`planOf`). A task planned for a week before this
+  one and not finished reads as carried, with how many weeks (*Carried from last week*, *Carried 3
+  weeks*), until the person keeps it in this week, sends it to Backlog or cancels it — and nothing is
+  written to its file until they do. A pick from an earlier day of this week that is not finished
+  reads as *Left this week* the next morning, with no write; a pick from a week that ended is carried
+  instead. "Today" is the vault's zone's (*The time zone*): `today()` in `src/note/task.ts` reads the
+  chosen zone's wall clock now, not the machine's getters, so overdue and the plan agree; the server
+  reads `zoneOf(s)` and the person's week start out of the app's preferences (`planNow` in
+  `server/routes/week.ts`).
+- **Writing it**: `POST /__board/task/plan {name, week?, day?}` (`null` takes a line out), recomputed
+  over the text that beat it as `/__board/task` is; on the task's own page the panel's *Week* (*This
+  week*, *Next week*, *No week*) and *Day* (*Today*, *No day*) rows write through the note's own save,
+  the same `planChangeFor` first. `withTask` writes the two lines after the task's others, `week`
+  first. Over MCP, `task_plan` takes `week` (a label, `this`, `next`, `none`) and `day` (a date,
+  `today`, `none`).
+- **Reading it**: the listing, the feed and the index carry `week` and `day` on the task, as they
+  carry `due`. `GET /__board/week?week=` lists a week — this week by default, with every task carried
+  into it, carried first, then the picks by day — each with its `plan` (`carried`, `left`, `today`,
+  `overdue`); `task_week` over MCP, and `task_list` says each task's `week` and `day`.
+- **Where it shows today**: the Tasks page's row and board card say the plan in words
+  (`PlanMark`, `data-dag-task-plan`) and an overdue date as *Overdue, Tue 1 Dec*; the task's page has
+  *Week* and *Day*. The place *This week* is #726, the keys `W` and `T` #729, Home's Today #675.
+- **The calendar draws a task on its day and a deadline on its due date** — two entries
+  (`as: "day" | "deadline"` on the item, `itemKey` for a list's key). The day's entry does not move by
+  a drag; the deadline is the task's start-to-due span as before, and moves as before.
+
+Names claimed, grepped first: `dag-task-plan`, `data-dag-task-plan`, `data-dag-taskbar-plan`,
+`data-carried`, `data-dag-taskbar-week`, `data-dag-taskbar-day`, `data-dag-task-menu-week`,
+`data-dag-task-menu-day`, `data-dag-cal-as`.
+
 | Where | What it does with one |
 |---|---|
 | the sidebar | **Tasks** (with the open count) opens the Tasks page; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: todo` and names it in its title; a task's row wears its state; a row's menu makes a note a task, marks it done or reopens it, or makes it a note again |
@@ -487,7 +534,7 @@ or `days` — `1` for the view this browser used last — with `date=` and `days
 | `?view=1`, a snapshot, the PDF | the event's time on a line above the text, in the reader's zone |
 | Settings | *Weeks start on*, the person's |
 
-Twelve things are load-bearing:
+Thirteen things are load-bearing:
 
 - **An event is a note with a `start:` that is not a task.** A date is all day and a time is a time —
   there is no `all-day:` key, a second key that could disagree with the first. An all-day `end:` is
@@ -552,6 +599,9 @@ Twelve things are load-bearing:
   picked up, so the phone's week is as it was. Escape while it is held puts it back. The page shows
   the change at once and lets go once the list agrees (`pending`, the Tasks page's), because the
   change feed is a wait behind the write.
+- **A task is on the calendar twice at most** (#720): on its `day:`, its pick, which a drag does not
+  move, and from its `start:` to its `due:` — its deadline — which moves as above. `itemKey` keys a
+  list by both, so the two never share a key.
 - **An item's menu is the sidebar's menu control**: a right-click on an item, the context-menu key or
   `shift+F10` on it opens `ItemMenu` in `Calendar.tsx` — `role="menu"`, `dag-more__item` rows walked
   by the arrows, the popover layer, Escape or a press elsewhere to shut it — at the pointer, or under
