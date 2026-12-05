@@ -453,6 +453,14 @@
       "mcp": ["event_set"]
     },
     {
+      "id": "calendar.range",
+      "area": "Events",
+      "what": "What a day, a week or a month holds: each day's marks, events, picked tasks and count of notes; the week's tasks with no day yet and what next week holds; a month's count for each week — worked out from the index, never written",
+      "rest": ["GET /__board/calendar"],
+      "cli": {"admin": false},
+      "mcp": ["calendar_range"]
+    },
+    {
       "id": "calendars.list",
       "area": "Events",
       "what": "The person's other calendars, by name and when each was last read — never an address",

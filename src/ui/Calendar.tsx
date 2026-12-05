@@ -50,7 +50,6 @@ import {
   daysBetween,
   daysFrom,
   fieldsOf,
-  itemsOf,
   lanes,
   minutesAt,
   momentAt,
@@ -79,7 +78,8 @@ import {
   type CalView,
   type OutsideItem,
 } from "@/calendar/model";
-import { matchKept } from "@/calendar/kept";
+import { itemsOfDays } from "@/calendar/bridge";
+import { calendarDays } from "@/calendar/range";
 import { PROBLEM_WORDS, addCalendar, type OutsideCalendar } from "@/calendar/outside";
 import { followOutside, keepOutside, useTies } from "@/calendar/useKept";
 import { useOutside } from "@/calendar/useOutside";
@@ -456,21 +456,21 @@ export function CalendarView({
       }),
     );
   }, [outside]);
-  /* A kept file and the outside event it was kept from are one row, not two (#739): `matchKept` says
-     which outside occurrences a file stands for, and how each kept file's event stands. */
+  /* How the outside events the kept files name stand (#739): with them, `calendarDays` draws a kept
+     file and the outside event it was kept from as one row, not two. */
   const ties = useTies(list.events, outside);
-  const withOutside = useMemo(() => {
-    const ones = outsideItems.map((o, i) => ({ calendar: o.calendar, uid: o.uid, ...o.event, key: String(i) }));
-    const { rows, hidden } = matchKept(listing.events, ones, ties);
-    return { ...listing, outside: outsideItems.filter((_, i) => !hidden.has(String(i))), kept: rows };
-  }, [listing, outsideItems, ties]);
+  const withOutside = useMemo(() => ({ ...listing, outside: outsideItems, ties }), [listing, outsideItems, ties]);
 
   const shown = useMemo(() => new Set(CAL_KINDS.filter((k) => !hidden.has(k))), [hidden]);
-  /* `zone` is not an argument: `itemsOf` reads it through `src/note/zone.ts`. */
-  const items = useMemo(
-    () => itemsOf(withOutside, shown, first, last, inScope),
-    [withOutside, shown, first, last, inScope, zone],
+  /* What these days hold is the range answer `GET /__board/calendar` gives (#740), worked out here by
+     the same function over the listing this page already holds live — with what it has moved and not
+     heard back about yet — and then drawn as these views have always drawn it (`itemsOfDays`). Every
+     moment is placed in the zone the page shows, which is why `zone` is a dependency. */
+  const answer = useMemo(
+    () => calendarDays(withOutside, first, last, { today, weekStart, zone: currentZone() }),
+    [withOutside, first, last, today, weekStart, zone],
   );
+  const items = useMemo(() => itemsOfDays(answer, shown, first, last, inScope), [answer, shown, first, last, inScope]);
 
   /* What this page has moved, until the list says so too — or, `null`, what the list says. */
   const settle = useCallback(

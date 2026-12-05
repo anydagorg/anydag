@@ -2,7 +2,7 @@
 
 Generated from `docs/parity.json` by `npm run parity` — edit that file, never this one.
 
-**163 features, 0 gaps, 102 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
+**164 features, 0 gaps, 103 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
 through each of the three ways in: a route the page calls, an `anydag` command, an MCP tool. A name is
 done; ↳ is covered by something more general in that interface; ✗ is refused on purpose; · is outside the
 admin CLI — `anydag` administers vaults, files as whole documents, the trash, sync, logs, pictures and
@@ -102,6 +102,7 @@ above must say so. The one switch today is `cloud`, and no release build says it
 | Make an event: a note that says kind: event, with a start, an end, a place, how it repeats and a reminder | `POST /__board/create` | · | `event_create` |
 | Move an event, say where it is, make it repeat (`repeat`, `until`, `skip`), say when it reminds, or make a note an event and back | `POST /__board/event` | · | `event_set` |
 | Move or change one occurrence of an event that repeats alone (this one): a file of its own, and the date in the series' skip | `POST /__board/event/occurrence` | · | `event_set` |
+| What a day, a week or a month holds: each day's marks, events, picked tasks and count of notes; the week's tasks with no day yet and what next week holds; a month's count for each week — worked out from the index, never written | `GET /__board/calendar` | · | `calendar_range` |
 | The person's other calendars, by name and when each was last read — never an address | `GET /api/calendars` | · | `calendar_list` |
 | The other calendars' events between two days, repeats worked out, from the last copy of each | `GET /api/calendars/events` | · | ↳ `event_list` [14] |
 | Add another calendar by the address it publishes, or from a calendar file | `POST /api/calendars/add` | · | ✗ [15] |

@@ -1,5 +1,5 @@
 import { collation } from "@/locale";
-import { finished, PRIORITIES, STATE_LABEL, today, type Priority, type Task, type TaskState } from "@/note/task";
+import { finished, overdue, PRIORITIES, STATE_LABEL, today, type Priority, type Task, type TaskState } from "@/note/task";
 
 /**
  * How the Tasks page's list is ordered, grouped and narrowed (#311), with no drawing in it: the
@@ -61,15 +61,19 @@ export const GROUP_LABEL: Readonly<Record<GroupKey, string>> = {
   none: "No grouping",
 };
 
-/** The columns a row can leave out; the due date is always drawn. */
-export const COLUMNS = ["priority", "items", "project", "changed"] as const;
+/**
+ * What a row can leave out (#723, decision T5.1): the project and priority slots, which then go from
+ * every row so the dates still line up, and the check items after the title. The date slot is always
+ * drawn. *Last changed* was a column until the row became three slots; it is still an Order key, and
+ * a stored display that hides it is read without it.
+ */
+export const COLUMNS = ["priority", "items", "project"] as const;
 export type TaskColumn = (typeof COLUMNS)[number];
 
 export const COLUMN_LABEL: Readonly<Record<TaskColumn, string>> = {
   priority: "Priority",
   items: "Check items",
   project: "Project",
-  changed: "Last changed",
 };
 
 export interface TaskDisplay {
@@ -212,8 +216,15 @@ export interface RowGroup<R extends ViewRow> {
   rows: R[];
 }
 
-/** The state groups' reading order: what is being worked on first, what is finished last (#716). */
-const STATE_ORDER: readonly TaskState[] = ["in-progress", "in-review", "todo", "inbox", "backlog", "done", "cancelled"];
+/**
+ * The state groups' reading order, **what needs the person first** (#723, decision T5.0): the work
+ * that came back and waits for them, the work under way, what is next, what is not yet decided, what
+ * is not now, then what is finished — the two the page folds to their headings.
+ */
+export const STATE_ORDER: readonly TaskState[] = ["in-review", "in-progress", "todo", "inbox", "backlog", "done", "cancelled"];
+
+/** The state groups that start folded to a heading saying how many they hold: the finished two. */
+export const FOLDED_STATES: readonly TaskState[] = ["done", "cancelled"];
 const PRIORITY_WORDS: Readonly<Record<Priority, string>> = { urgent: "Urgent", high: "High", medium: "Medium", low: "Low" };
 
 /**
@@ -240,7 +251,11 @@ export function groupRows<R extends ViewRow>(
     case "none":
       return [{ key: "all", label: "Tasks", by: "none", rows: sorted }];
     case "status": {
-      const by = of((r) => r.task.state);
+      /* Within its state, an overdue task comes first whatever the order: it needs the person. The
+         sort is stable, so the rest keep the order they were given. */
+      const late = (r: R) => (overdue(r.task, now) ? 0 : 1);
+      const by = new Map<string, R[]>();
+      for (const r of [...sorted].sort((a, b) => late(a) - late(b))) by.set(r.task.state, [...(by.get(r.task.state) ?? []), r]);
       return STATE_ORDER.map((s) => ({ key: s, label: STATE_LABEL[s], by: "status", rows: by.get(s) ?? [] }));
     }
     case "priority": {

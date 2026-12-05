@@ -34,7 +34,7 @@ export const PlanBody = body(
   ["name"],
 );
 
-const Plan = named(
+export const Plan = named(
   "Plan",
   "What a task's week, day and due date say today — worked out, never stored.",
   z.object({

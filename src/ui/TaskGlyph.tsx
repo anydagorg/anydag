@@ -1,5 +1,3 @@
-import { Circle, CircleCheck, CircleDashed, CircleDot, CircleDotDashed, CircleX, Contrast } from "lucide-react";
-
 import { locale } from "@/locale";
 import {
   finished,
@@ -19,37 +17,78 @@ import {
  * How a task's state and due date are drawn, wherever one is: a row in the sidebar, the
  * Tasks page, the bar on a task's own page, and a card on a board.
  *
- * No colour here, and no length: `.dag-task-glyph[data-status]` in `chrome.css` gives each state
- * the theme's own — slate while waiting, the warning hue under way, the success hue done — and an
- * overdue date the danger text. The seven marks are a dashed circle with a dot for Inbox, a dashed
- * one for Backlog, a ring for Todo, half filled In progress, a ring with a dot In review, a tick for
- * Done and a cross for Cancelled (#716); their final drawing is #723's.
- * It imports nothing but Lucide and `src/note/task.ts`, because a card on a board is drawn by
- * `src/refs/` in the read-only view too, and that page must not reach the editor.
+ * **The seven states are seven marks, told apart by shape alone** (#723, decision T5.0 of the design
+ * refresh), so they read the same in greyscale and in a theme whose hues are greys: a **dotted** ring
+ * for Inbox, a **dashed** one for Backlog, an **open** one for Todo, a ring **half** filled for In
+ * progress, **three quarters** for In review, **full** for Done, and **struck** through for
+ * Cancelled. The fill grows with the work, so the marks also read in order. One component draws
+ * them everywhere, and `test/task-marks.test.ts` holds each one to its shape.
+ *
+ * No colour here, and no length: the mark is `currentColor`, and `.dag-task-glyph[data-status]` in
+ * `chrome/12-tasks.css` gives each state the theme's own — slate while waiting, the warning text under
+ * way, the success text done — which sorts them and never tells them apart. It imports nothing but
+ * `src/note/task.ts`, because a card on a board is drawn by `src/refs/` in the read-only view too,
+ * and that page must not reach the editor.
  */
 
-const GLYPH = {
-  inbox: CircleDotDashed,
-  backlog: CircleDashed,
-  todo: Circle,
-  "in-progress": Contrast,
-  "in-review": CircleDot,
-  done: CircleCheck,
-  cancelled: CircleX,
-} satisfies Record<TaskState, unknown>;
+/** The ring every mark is drawn on, in a 16-unit box: its radius and its stroke. */
+const RING = 6.25;
+const STROKE = 1.75;
+/** The fill inside the ring, which grows with the work: a quarter, a half, three quarters, all. */
+const CORE = 3.5;
+
+/** The slice of the core a state fills, as a fraction of the turn, clockwise from twelve o'clock. */
+const CORE_FILLED: Partial<Record<TaskState, number>> = { "in-progress": 0.5, "in-review": 0.75, done: 1 };
+
+/** The core filled `part` of the turn: a pie from twelve o'clock, or the whole disc. */
+function core(part: number) {
+  if (part >= 1) return <circle cx={8} cy={8} r={CORE} data-dag-task-glyph-core="" />;
+  const turn = part * 2 * Math.PI;
+  const x = 8 + CORE * Math.sin(turn);
+  const y = 8 - CORE * Math.cos(turn);
+  return (
+    <path
+      d={`M8 8V${8 - CORE}A${CORE} ${CORE} 0 ${part > 0.5 ? 1 : 0} 1 ${x.toFixed(3)} ${y.toFixed(3)}Z`}
+      data-dag-task-glyph-core=""
+    />
+  );
+}
+
+/**
+ * The ring's line: dots for Inbox (a dash of nothing with round caps is a dot), dashes for Backlog,
+ * whole for the rest. The circumference is cut into a whole number of each, so they meet evenly.
+ */
+const CIRCUMFERENCE = 2 * Math.PI * RING;
+const DOTTED = `0 ${(CIRCUMFERENCE / 12).toFixed(3)}`;
+const DASHED = `${((CIRCUMFERENCE / 8) * 0.55).toFixed(3)} ${((CIRCUMFERENCE / 8) * 0.45).toFixed(3)}`;
 
 export function TaskGlyph({ state, size = 14 }: { state: TaskState; size?: number }) {
-  const G = GLYPH[state];
+  const part = CORE_FILLED[state];
   return (
-    <G
-      size={size}
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="dag-task-glyph"
-      data-status={state}
-      aria-hidden="true"
-    />
+    <svg width={size} height={size} viewBox="0 0 16 16" className="dag-task-glyph" data-status={state} aria-hidden="true">
+      <circle
+        cx={8}
+        cy={8}
+        r={RING}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={STROKE}
+        strokeLinecap={state === "inbox" ? "round" : "butt"}
+        strokeDasharray={state === "inbox" ? DOTTED : state === "backlog" ? DASHED : undefined}
+        data-dag-task-glyph-ring={state === "inbox" ? "dotted" : state === "backlog" ? "dashed" : "solid"}
+      />
+      {part ? <g fill="currentColor">{core(part)}</g> : null}
+      {state === "cancelled" ? (
+        <path
+          d="M3.6 12.4L12.4 3.6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={STROKE}
+          strokeLinecap="round"
+          data-dag-task-glyph-strike=""
+        />
+      ) : null}
+    </svg>
   );
 }
 

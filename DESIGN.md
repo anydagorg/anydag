@@ -290,16 +290,43 @@ overdue date); none of them depends on it.
 | Current | `current`, which is `data-current` and `aria-current` | A darker fill, `paper200`, and the heavy weight |
 | Selected, as one of several | `selected` (`data-selected`) | A fill, a 1px outline inside the row, and a tick (`data-dag-listrow-tick`) in the row's gutter |
 | Focus | the row's main control, `dag-listrow__main`, has `:focus-visible` | The one ring (`--focus-ring-inset`), on the row, inside it; the row's other controls keep their own |
-| Needs you | `needs` (`data-needs`) | The name heavy, and **said in words** at the end: *Overdue, Tue 1 Dec* (`DueLabel` with `said`) |
+| Needs you | `needs` (`data-needs`) | **Said in words** at the end, and those words heavy: *Overdue, Tue 1 Dec* (`DueLabel` with `said`), *Waiting for you*. The name stays regular |
 | Done | `done` (`data-done`) | The mark filled and the name quiet (`slate`). **No line through it** |
 | Refused | `refused="…"` (`data-refused`) | The mark, name and facts at half strength, and the reason in words (`data-dag-listrow-refused`, *Read only*) at full strength |
 
 - **Heavy in a row means current or needs you**, as *Type* says. Done and refused are quiet, never
-  heavy.
+  heavy. In a list of tasks it is narrower still (#723, T5.0): **only *Overdue* and *Waiting for
+  you* are heavy** — not a title, not a date that has not passed, not a count, not a folded heading.
 - **A list whose rows can be selected leaves a gutter at the start** for the tick, 20px.
 - `npm run check:design` holds two parts of this: every state is drawn in `src/styles/chrome/` by a
   rule that sets more than a `color`, and no rule for a list row (`dag-listrow`, `dag-tasks__row`,
   `dag-trash__row`) sets a `line-through`. A list row's height is the row size (*Space*).
+
+### A task's row
+
+A task is the list row with its slots set out once (#723, decisions T5.0 and T5.1 of the design
+refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
+
+- **The mark, the number, the title**: the state mark (`TaskGlyph`, the control that finishes the
+  task), its number in mono and `slate` at a width of its own (`dag-tasks__num`), then the title, and
+  after it what the other tasks say of it — a parent's count of its sub-tasks (*1 of 2*,
+  `dag-tasks__subtasks`) and *Blocked by #29* (`dag-tasks__blocked`), from #718 — then its check
+  items (`dag-tasks__sub`).
+- **Three slots at the right that keep their place, filled or empty**: project, priority, date
+  (`dag-tasks__slot--project`, `dag-tasks__slot--priority`, `dag-tasks__slot--date`, each a fixed
+  width, `data-dag-task-slot`). Every date starts at the same x down a list, and an empty slot keeps
+  its room. The row's `⋯` has a place of its own after them. Never a run of words, never two lines.
+- **Under 720px of page** (a container query on `.dag-tasks`) a row keeps its mark, number, title and
+  date; the project and priority slots go, and the check items and page mark after the title (the
+  tags stay, folded to their *+n*).
+- Display switching a slot off takes it from **every** row, so the dates still line up.
+- A list of tasks grouped by state reads **what needs the person first**: In review, In progress,
+  Todo (the overdue task first), Inbox, Backlog, then Done and Cancelled **folded to a quiet heading**
+  that says how many it holds (`data-dag-tasks-folded`, regular and `slate`, no band), opened and
+  folded by its twisty from the pointer or the keyboard.
+- `npm run check:design` holds two parts of this: each of the three slots has a fixed width of its
+  own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
+  (`data-needs`, `data-overdue`).
 
 ## Controls
 
@@ -382,7 +409,7 @@ window's traffic lights are centred on it.
 - **The window row** (`dag-windowrow`, `src/ui/tabs/WindowRow.tsx`) holds only the window's things,
   in this order: Back and Forward, the tabs (`dag-doctabs`, drawn from one tab), then at its end the
   two side-panel buttons, *Details* (`data-dag-details-toggle`) and *Assistant*
-  (`data-dag-assistant-toggle`), which never move. Each is a quiet `sm` `Button` with its words;
+  (`data-dag-assistant-toggle`), which never move and open the side panel (below). Each is a quiet `sm` `Button` with its words;
   pressed is a fill and `ink` (`aria-pressed`), never a hue. On macOS it is the title bar: the window
   drags by it and every control in it is cut out of the drag region.
 - **The page header** (`dag-toolbar`, `data-dag-pageheader`, `src/ui/Toolbar.tsx`) holds only the
@@ -427,6 +454,31 @@ keep living in its own state and are still drawn in the one row.
 
 `npm run check:design` holds the names: no control in `src/` is worded *Show*, *Colour by* or
 *Colour and filter*, and every page above passes its header a `PageHeader`.
+
+## The side panel
+
+**One side panel, one tenant at a time** (#669, decisions 3.1 and 2.4): `dag-sidepanel`
+(`data-dag-sidepanel`, `src/ui/SidePanel.tsx`) is the window's one column at the right, under the
+window row and beside the page, holding **Details or the Assistant**, never both. **Never more than
+one panel is docked on the right**: a new right-hand column is a tenant of this one, not a sibling of
+it, and anything else that floats over a page (the library, a card) is not docked.
+
+- **Each tenant is opened by its button at the end of the window row**, which never moves. Pressing
+  the open one's button closes the panel; pressing the other swaps the tenant. Any other way in — a
+  double-click on an item, `space A` — swaps the same way; the rule is one function,
+  `src/ui/sidePanelRule.ts`.
+- **One width for both, 360px** by default (`--sidepanel-w`, `src/ui/sidePanelWidth.ts`, 320 to
+  720 and never more than half the window): switching tenants never moves the page, and at 1440px
+  with the sidebar at 272 the page keeps 808. The frame owns the width, the left edge that drags it
+  (`data-dag-sidepanel-grip`, a focusable separator) and the `outline` border; a tenant only fills
+  it, on `paper`.
+- **Details is the page's, drawn by the window**: a page draws its Details into the panel through
+  `DetailsSlot` (`src/ui/details.ts`), a portal, and says whether it is open with `useDetailsPanel`.
+- **The Assistant's conversation lives above the panel** (`src/assistant/panelState.ts`), so closing
+  it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
+  is the panel's *Open in Assistant*.
+- **Under 720px** the panel is a sheet over the whole window, closed from its own head, until the
+  narrow window's own issue says how it gives way.
 
 ## A document's pages, at the foot
 
@@ -659,14 +711,16 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
   promoted thing (`dag-icon--accent`), and `dangerText` in a danger control.
 - **An icon-only control is an `IconButton`**, so it has a name and a tooltip. A control that has to
   be understood at first sight gets words (a `Button` with an icon before them).
-- **A task's state is one mark of seven** (`TaskGlyph`, #716), the same everywhere a task is drawn —
-  a row, a card, an embed, the sidebar, the calendar, a menu: a dashed circle with a dot for Inbox, a
-  dashed one for Backlog, an empty one for Todo, a half-filled one for In progress, one with a dot
-  for In review, a ticked one for Done and a crossed one for Cancelled. The shape says the state and the
-  colour only sorts them: `slate` for the waiting three and Cancelled, `warningText` for the two
-  under way, `successText` for Done. Never a colour alone, and never a word in its place where a row
-  has room only for the mark: the state's name is its tooltip and its label. The mark is the task's
-  checkbox; a finished task's row is struck through.
+- **A task's state is one mark of seven** (`TaskGlyph`, #716, drawn by #723), the same everywhere a
+  task is drawn — a row, a card, an embed, the sidebar, the calendar, a menu — and **told apart by
+  shape alone**: a ring **dotted** for Inbox, **dashed** for Backlog, **open** for Todo, filled
+  **half** for In progress, **three quarters** for In review, **full** for Done, and **struck**
+  through for Cancelled. It is one inline SVG in `currentColor`, not a Lucide glyph, and nothing in
+  it has a hue of its own (`test/task-marks.test.ts`; `e2e/tasks.spec.ts` tells the seven apart in
+  greyscale, in one ink). The colour only sorts them: `slate` for the waiting three and Cancelled,
+  `warningText` for the two under way, `successText` for Done. Never a colour alone, and never a word
+  in its place where a row has room only for the mark: the state's name is its tooltip and its
+  label. The mark is the task's checkbox; a finished task's row is quiet, never struck through.
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 

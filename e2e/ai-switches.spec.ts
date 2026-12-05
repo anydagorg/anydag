@@ -99,7 +99,6 @@ test("the master switch hides every AI surface at once, and brings each back", {
   await page.keyboard.press("Escape");
 
   await expect(page.locator("[data-dag-dock-prompt]")).toHaveCount(0);
-  await expect(page.locator("[data-dag-sidebar-assistant]")).toHaveCount(0);
   await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
   /* The card in the file is still drawn: what was asked, with nothing to run. */
   await expect(prompts(page)).toHaveCount(1);
@@ -113,7 +112,7 @@ test("the master switch hides every AI surface at once, and brings each back", {
   await master.click();
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dag-dock-prompt]")).toBeVisible();
-  await expect(page.locator("[data-dag-sidebar-assistant]")).toBeVisible();
+  await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible();
   await expect(page.locator("[data-dag-prompt-go]")).toBeVisible();
 
   /* Turning features off and on wrote nothing to the board. */
@@ -166,7 +165,6 @@ test("the Assistant off: no row, no sparkle, no chord, and its address opens hom
   await page.goto("/?tasks=1");
   await openSidebar(page);
   await expect(page.locator("[data-dag-sidebar-tasks]")).toBeVisible();
-  await expect(page.locator("[data-dag-sidebar-assistant]")).toHaveCount(0);
   await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
   await page.locator("body").press(" ");
   await page.locator("body").press("a");

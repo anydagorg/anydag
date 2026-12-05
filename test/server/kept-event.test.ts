@@ -308,6 +308,28 @@ describe("MCP", () => {
     const done = await call(c, "event_follow", { name: "Design review" });
     expect(done.data).toMatchObject({ changed: true, event: { start: "2026-12-09T14:00+01:00" } });
   });
+
+  it("calendar_range and /__board/calendar draw the kept file and its event as one row, moved to its time now", async () => {
+    await post("/__board/event/keep", { calendar: await calendar(ics("20261208T090000")), uid: "review@work" });
+    await calendar(ics("20261209T130000"));
+    const before = snapshot(env.root);
+    const week = await get("/__board/calendar?range=week&date=2026-12-09");
+    const events = week.days.flatMap((d: any) => d.events);
+    expect(events.filter((e: any) => e.title === "Design review")).toEqual([
+      expect.objectContaining({
+        name: "Design review",
+        kept: { state: "moved", calendar: "Work", now: { start: "2026-12-09T13:00:00Z", end: "2026-12-09T14:00:00Z" } },
+      }),
+    ]);
+    expect(events.find((e: any) => e.name === "Design review").first).toBe("2026-12-09");
+    const c = await connect();
+    const range = await call(c, "calendar_range", { range: "week", date: "2026-12-09" });
+    const listed = range.data.days.flatMap((d: any) => d.events).filter((e: any) => e.title === "Design review");
+    expect(listed).toEqual([
+      expect.objectContaining({ name: "Design review", from: "vault", kept: expect.objectContaining({ state: "moved" }) }),
+    ]);
+    expect(snapshot(env.root)).toEqual(before);
+  });
 });
 
 describe("opening a vault", () => {

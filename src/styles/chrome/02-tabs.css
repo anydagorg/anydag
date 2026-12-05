@@ -166,6 +166,64 @@
 .dag-windowrow__fold { display: none; }
 
 /*
+ * The side panel (#669, decisions 3.1 and 2.4): one column of the window at its right, under the
+ * window row and beside the page, with one tenant at a time — Details or the Assistant — opened from
+ * the two buttons above. The frame is the column's and the tenants only fill it, so the width, the
+ * edge and the border are drawn once and switching tenants never moves the page. `--sidepanel-w` is
+ * what the grip paints for the length of a drag and what the preference settles into
+ * (`src/ui/sidePanelWidth.ts`), named with no `--dag-` prefix because no theme has an opinion about
+ * how wide somebody dragged it; `max-width` is half the window, so a width chosen on a wide screen
+ * cannot crowd out the page on a narrow one. Always in the DOM so a page's Details has somewhere to
+ * draw into from the first frame, and `hidden` while nobody holds it.
+ */
+.dag-sidepanel {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: var(--sidepanel-w, 360px);
+  max-width: 50vw;
+  min-height: 0;
+  border-left: 1px solid var(--dag-color-outline);
+  background: var(--dag-color-paper);
+  color: var(--dag-color-ink);
+}
+.dag-sidepanel[hidden],
+.dag-sidepanel__details[hidden] { display: none; }
+.dag-sidepanel__details { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/*
+ * The left edge, dragged to resize the panel. It is 24px wide — #209's floor for a target — and
+ * drawn as a hairline on the border it moves, the sidebar grip's shape: a panel edge is where a
+ * person already aims, and taking a 24px column of the layout would move the panel itself instead.
+ */
+.dag-sidepanel__grip {
+  position: absolute;
+  left: -12px;
+  top: 0;
+  bottom: 0;
+  width: 24px;
+  z-index: 2;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.dag-sidepanel__grip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 11px;
+  width: 2px;
+  background: transparent;
+}
+.dag-sidepanel__grip:hover::after,
+.dag-sidepanel__grip:active::after,
+.dag-sidepanel__grip:focus-visible::after,
+html[data-dag-sidepanel-sizing] .dag-sidepanel__grip::after { background: var(--dag-color-accent); }
+/* A separator is a control without a face: the accent line is its ring, and the browser's own
+   outline would draw a second, square one around the whole invisible strip. */
+.dag-sidepanel__grip:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+
+/*
  * The document tabs (#264): the window's open documents, in the window row, as a browser's tabs
  * are. Not the page foot below, which is a document's own pages and owns `dag-pagefoot*`;
  * every name here is `dag-doctabs*`, grepped first. Drawn from one tab (#667).
@@ -293,6 +351,11 @@
   .dag-windowrow__panels { gap: 0; }
   .dag-windowrow__panel { justify-content: center; width: var(--dag-ui-control-touch); height: var(--dag-ui-control-touch); padding: 0; }
   .dag-windowrow__word { display: none; }
+  /* How the panel gives way on a narrow window is its own issue; until then a phone keeps what the
+     Assistant did before it was a tenant: the panel is the window, a sheet over everything, closed
+     from its own head. There is no column edge to pull, so the grip is not drawn. */
+  .dag-sidepanel { position: fixed; inset: 0; z-index: var(--dag-ui-layer-modal); width: auto; max-width: none; border-left: none; }
+  .dag-sidepanel__grip { display: none; }
 }
 
 .dag-icon {

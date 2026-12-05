@@ -30,6 +30,7 @@ import { FOLDER_ROUTES } from "./schema/folders";
 import { KEPT_ROUTES } from "./schema/kept";
 import { META_ROUTES } from "./schema/meta";
 import { PROJECT_ROUTES } from "./schema/projects";
+import { RANGE_ROUTES } from "./schema/range";
 import { RELATION_ROUTES } from "./schema/relations";
 import type { LocalRoute } from "./schema/row";
 import { TAG_ROUTES } from "./schema/tags";
@@ -41,6 +42,7 @@ export const ROUTES: LocalRoute[] = [
   ...VAULT_ROUTES,
   ...DOC_ROUTES,
   ...WEEK_ROUTES,
+  ...RANGE_ROUTES,
   ...PROJECT_ROUTES,
   ...RELATION_ROUTES,
   ...FOLDER_ROUTES,

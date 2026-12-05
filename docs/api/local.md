@@ -76,6 +76,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `GET` | [`/__board/fences`](#op-fences) | A board's fences |
 | `POST` | [`/__board/task/plan`](#op-taskplan) | Set or clear a task's week and day |
 | `GET` | [`/__board/week`](#op-week) | A week's tasks |
+| `GET` | [`/__board/calendar`](#op-calendarrange) | What a day, a week or a month holds |
 | `GET` | [`/__board/project`](#op-readproject) | Read a project, its progress and its tasks |
 | `POST` | [`/__board/project`](#op-project) | Set a project's state, target or milestones, or make a note a project |
 | `POST` | [`/__board/project/create`](#op-createproject) | Make a project |
@@ -863,6 +864,30 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 |---|---|---|
 | 200 | { week: string; first: string; last: string; thisWeek: string; today: string; weekStart: integer; tasks: list of { name, title, task, plan } } | The week and its tasks, carried first, then by day. |
 | 400 | [`Refusal`](#schema-refusal) | A `week` that is not an ISO week label. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
+| 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-calendarrange"></a>
+
+### `GET /__board/calendar`
+
+**What a day, a week or a month holds.** One answer for the calendar, an agent and the week's plan: each day's marks (a deadline, which says overdue once passed; a project's milestone or target; an event all day), its events by time — each occurrence of a series, and the other calendars' — the tasks picked for it, and how many notes were made on it. A day and a week add the week's side (its tasks with no day yet, how many are done, how many tasks wait in Todo) and what next week already holds; a month holds no picked task on any day and says each week's count instead. Worked out from the index in the vault's time zone; nothing is read from the files and nothing is written.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `calendarRange`.
+
+| Parameter | In | Type | Required | Description |
+|---|---|---|---|---|
+| `range` | query | `"day"` or `"week"` or `"month"` | no | `day`, `week` or `month`; left out, `week`. |
+| `date` | query | string | no | A day in the range, `YYYY-MM-DD`, or `today`; left out, today in the vault's time zone. |
+| `weekStart` | query | string | no | The day weeks start on, `0` Sunday to `6` Saturday; left out, the person's *Weeks start on*. |
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { range: `"day"` or `"week"` or `"month"`; date: string; first: string; last: string; today: string; weekStart: integer; zone: string; days: list of [`DayHolds`](#schema-dayholds); week: { week: string; first: string; last: string; noDay: list of [`PlanTask`](#schema-plantask); planned: integer; done: integer; waiting: integer }; next: { week: string; first: string; last: string; tasks: integer; marks: list of [`Mark`](#schema-mark) }; weeks: list of { week, first, last, when, planned, done } } | The range and what each of its days holds. |
+| 400 | [`Refusal`](#schema-refusal) | A `range`, `date` or `weekStart` that does not read. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -3614,6 +3639,122 @@ What a task's week, day and due date say today — worked out, never stored.
 | `left` | `true` | no | Its pick is an earlier day of this week, and it is not finished. |
 | `today` | `true` | no | Its pick is today. |
 | `overdue` | `true` | no | Its due date has passed and it is not finished. |
+
+<a id="schema-dayholds"></a>
+
+### `DayHolds`
+
+What one day holds: its marks, its events by the time they start, the tasks picked for it — a finished one stays, one not finished leaves once its day has passed — and how many notes were made on it, with their list.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `day` | string | yes |  |
+| `marks` | list of [`Mark`](#schema-mark) | yes |  |
+| `events` | list of [`RangeEvent`](#schema-rangeevent) | yes |  |
+| `tasks` | list of [`PlanTask`](#schema-plantask) | yes |  |
+| `notes` | { count, list } | yes |  |
+| `notes.count` | integer | yes |  |
+| `notes.list` | list of { name, title } | yes |  |
+| `notes.list[].name` | string | yes |  |
+| `notes.list[].title` | string | yes |  |
+
+<a id="schema-mark"></a>
+
+### `Mark`
+
+What is fixed on a day, listed on each day it covers. `deadline`: a task's `due:` — from its `start:` when it has one — `overdue` once today is after it and the task is not finished. `start`: a task's `start:` with no `due:`. `milestone` and `target`: a project's dates; `name` is the project's note and `title` its name. `event`: one that lasts all day.
+
+One of:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `"deadline"` | yes |  |
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+| `due` | string | yes |  |
+| `overdue` | boolean | yes |  |
+| `task` | [`Task`](#schema-task) | yes |  |
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `"start"` | yes |  |
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+| `task` | [`Task`](#schema-task) | yes |  |
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `"milestone"` | yes |  |
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+| `milestone` | string | yes |  |
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `"target"` | yes |  |
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `"event"` | yes |  |
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+| `item` | [`RangeEvent`](#schema-rangeevent) | yes |  |
+
+<a id="schema-rangeevent"></a>
+
+### `RangeEvent`
+
+An event on the days asked: the event, or one occurrence of a series (`occurrence`, the day the series puts it on, with the `series` itself). `first` and `last` are the days it touches in the vault's time zone; `allDay` when it is a date or lasts a day or more, `at` a time's start and end in ms. `outside` when it is from another calendar (#738), which is not a file: `name` is then a key. `kept` when it is a file kept from another calendar's event and that calendar is here (#739): the two are one row, the outside one left out; `moved` places it at the outside event's time now (`now`), while the file keeps its own until the person says yes.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `event` | [`Event`](#schema-event) | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+| `allDay` | boolean | yes |  |
+| `at` | { start, end } | no |  |
+| `at.start` | number | yes |  |
+| `at.end` | number | yes |  |
+| `occurrence` | string | no |  |
+| `series` | [`Event`](#schema-event) | no |  |
+| `outside` | { calendar, read, id, uid } | no |  |
+| `outside.calendar` | string | yes |  |
+| `outside.read` | string, or `null` | yes |  |
+| `outside.id` | string | yes |  |
+| `outside.uid` | string | yes |  |
+| `kept` | { state, calendar, now } | no |  |
+| `kept.state` | `"same"` or `"moved"` or `"gone"` | yes |  |
+| `kept.calendar` | string | yes |  |
+| `kept.now` | { start, end } | no |  |
+| `kept.now.start` | string | yes |  |
+| `kept.now.end` | string | no |  |
+
+<a id="schema-plantask"></a>
+
+### `PlanTask`
+
+A task as the week's plan reads it: its note, its title, the task, and what its plan says today.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `task` | [`Task`](#schema-task) | yes |  |
+| `plan` | [`Plan`](#schema-plan) | yes |  |
 
 <a id="schema-projectread"></a>
 

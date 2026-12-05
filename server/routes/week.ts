@@ -22,7 +22,7 @@ import { readPrefs } from "./prefs";
 const WEEK_START = "dag:week-start";
 
 /** Today in the vault's zone, and the day its weeks start on: what a plan is read against. */
-function planNow(s: Session, at: number = Date.now()): PlanNow {
+export function planNow(s: Session, at: number = Date.now()): PlanNow {
   const raw = readPrefs(s, "app")?.[WEEK_START] ?? readPrefs(s, "vault")?.[WEEK_START];
   return { today: todayIn(zoneOf(s), at), weekStart: weekStartOf(raw) };
 }

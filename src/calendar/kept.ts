@@ -79,6 +79,14 @@ export function sameTime(a: Times, b: Times): boolean {
   return isDay(x) === isDay(y) && pointOf(x) === pointOf(y);
 }
 
+/** `event` at the time its outside event is now (#739): where a moved kept event's row is drawn. Every other line is the file's. */
+export function movedTo(event: NoteEvent, now: Times): NoteEvent {
+  const out: NoteEvent = { ...event, start: now.start };
+  if (now.end) out.end = now.end;
+  else delete out.end;
+  return out;
+}
+
 /** The ties a listing's events ask about: each `{from, uid}` once. */
 export function tiesAsked(events: Readonly<Record<string, NoteEvent>>): Kept[] {
   const out = new Map<string, Kept>();
