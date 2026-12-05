@@ -1382,8 +1382,8 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-week__count { display: inline-flex; flex: none; align-items: center; gap: 8px; font-size: var(--chrome-text-sm); white-space: nowrap; }
 .dag-week__count .dag-week__bar { width: 96px; }
 .dag-week__bar .dag-tasks__bar-fill { background: var(--dag-color-slate); }
+/* The days fold away with the header's second step (`ThisWeek.tsx`); the bar and the word at phone width. */
 @media (max-width: 719px) {
-  .dag-toolbar .dag-week__span,
   .dag-toolbar .dag-week__bar,
   .dag-toolbar .dag-week__done-word { display: none; }
 }

@@ -461,14 +461,14 @@ export function ThisWeekView({
     <>
       {header({
         views: <TaskTabs tab={null} list={list} onTab={onTab} />,
-        children: (
-          <>
-            <span className="dag-week__span dag-voice-fact" data-dag-week-span={week}>
-              {weekSpan(week, now.weekStart, " to ")}
-            </span>
-            {list.loaded ? <WeekCount done={count.done} planned={count.planned} /> : null}
-          </>
+        /* The week's days are the part that gives way: a header short of room drops them at its second
+           fold step (this page's Display holds no folded part), before its title is cut short. */
+        others: (
+          <span className="dag-week__span dag-voice-fact" data-dag-week-span={week}>
+            {weekSpan(week, now.weekStart, " to ")}
+          </span>
         ),
+        children: list.loaded ? <WeekCount done={count.done} planned={count.planned} /> : null,
         display: displayPart(menu, (el) => setMenu({ of: "display", at: under(el), from: el })),
         action: newTaskAction(locked, onAsk),
       })}
