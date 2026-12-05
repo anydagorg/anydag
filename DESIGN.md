@@ -576,6 +576,35 @@ The second layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2
 than 09:00 to 18:00, the Calendar draws `CalendarHours`, and no rule of `dag-cal-hrs`'s grid
 scrolls.
 
+### The month
+
+**In a month, days hold what is fixed and a week says what it holds** (#744, decisions C3.3 and
+C4.0). Drawn by `src/ui/CalendarMonth.tsx` and placed by `src/calendar/month.ts`.
+
+- **A day holds its marks and its events, three lines (`MONTH_LINES`) and then *N more*** (`dag-cal-more`),
+  which opens that day; so does the day's number. **No task is drawn on the day it is picked for**: it
+  is in its week's count. No note is a line of a day.
+- **Each week's row begins with the week itself** (`dag-cal-weekof`): *This week* or its days, then how
+  it is going — the bar and *5 of 9 done* for this week and the past, *4 tasks* or *No tasks yet* for
+  one to come. The count is `weekPlan`'s, over the whole vault, as the header's is. The whole cell is
+  one button, which opens the week; its background is `paper100`.
+- **A thing that covers more than one day is one band**, and one that crosses a week's end goes on in
+  the next row, square where it is cut.
+- **Told by shape and weight, never by a hue**: a timed event is its time and its title; an event that
+  is all day is a `paper200` band; a **mark** — a deadline, a start, a milestone, a target — is
+  outlined (`data-mark`), a task's date saying *Due*, *Overdue* or *Starts* before its title
+  (`dag-cal-month__word`), a project's saying the project; another calendar's is dashed and quiet. *Overdue*
+  is the only heavy word. An event that is over is quiet (`data-over`).
+- **Today is a filled disc on its number** (`dag-cal-day__num`): `ink` with `paper` figures.
+- **Under 720px a day is its number and a sign for each thing it holds, three at most: a dot an event,
+  a square a mark** (`data-sign`). Under the grid is the chosen day: its heading, which opens it; its
+  list, where every name wraps and is read in full; how many notes were made on it, which opens their
+  list; and **its week in one line** (`dag-cal-dots__week`), which opens the week.
+
+`npm run check:design` holds the closed parts: a day's lines are three, a month draws no task on the
+day it is picked for, the Calendar draws the week's cell and the phone's month, and today's number and
+the two signs are styled as above.
+
 ## The side panel
 
 **One side panel, one tenant at a time** (#669, decisions 3.1 and 2.4): `dag-sidepanel`
@@ -586,7 +615,7 @@ it, and anything else that floats over a page (the library, a card) is not docke
 
 - **Each tenant is opened by its button at the end of the window row**, which never moves. Pressing
   the open one's button closes the panel; pressing the other swaps the tenant. Any other way in — a
-  double-click on an item, `space A` — swaps the same way; the rule is one function,
+  double-click on an item, `space A`, `Ctrl/⌘+Shift+\` or `Ctrl/⌘+J` — swaps the same way; the rule is one function,
   `src/ui/sidePanelRule.ts`.
 - **One width for both, 360px** by default (`--sidepanel-w`, `src/ui/sidePanelWidth.ts`, 320 to
   720 and never more than half the window): switching tenants never moves the page, and at 1440px
@@ -599,8 +628,9 @@ it, and anything else that floats over a page (the library, a card) is not docke
   it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
   is the panel's *Open in Assistant*.
 - **Where it is drawn is *What gives way*'s** (below): docked beside the page, a drawer over it, or
-  under 720px a sheet over the whole window, closed from its own head. A drag of its edge stops where
-  the page keeps its floor beside the docked sidebar.
+  under 720px a sheet over the whole window, closed from its own head or by Escape. A drag of its edge
+  stops where the page keeps its floor beside the docked sidebar. **Docked, Escape never closes it**;
+  its button, `Ctrl/⌘+Shift+\` or `Ctrl/⌘+J` does (*The keys every page shares*).
 
 ## What gives way
 
@@ -658,11 +688,74 @@ has no tab for one file (the board's *Layout* left it for here).
   (`/__board/put`). Each write carries the file's sha1 `base`, and a 409 is answered as that writer
   answers it — the board's ops are put on the new text, a note's change is merged with `merge3` —
   so another writer's change is kept.
-- **A note's Details takes over the bars under its title** while it is open: each control is on the
-  page once. Shut, or where the window has no room for the panel, the bars come back.
+- **Details holds every property; the property line under a note's title holds the key few**, and
+  stays while Details is open (*The property line*, below): the two open the same menus and write
+  through the same writer.
 
 `scripts/check-design.mjs` holds it: every part of Details is drawn as `PropLine`s, the line reads
 `--chrome-row-prop`, and Settings has no tab for one document's properties.
+
+## The property line
+
+**A file's key properties are one line of quiet words under its title** (#679, decisions 4.2 and
+5.3), so the page says what it is at a glance, at every width: `FileLine` in `src/ui/FileLine.tsx`,
+`dag-fileline`. A task's line is its status with the state mark in front, its priority, its project
+and its due date; a project's its state, its target date and how far along it is; an event's when,
+where and how it repeats; then the file's tags, each a word. *To do · High · Launch · Due Fri 4 Dec
+· writing*. Details holds the rest, and the line is drawn whether Details is open or not.
+
+- **Words at 12px, a dot between them** (`dag-fileline__item`; the dot is the style's `::after`, only
+  between two words, so a wrapped line ends on a dot and the next begins with a word). It is one line
+  in the reading column and **wraps like a sentence** where there is less room. No chips and no
+  label-and-value table (both rejected at 5.3): a pill means a tag elsewhere, and a table repeats
+  Details.
+- **Each word is a control** (`LineWord`, `dag-fileline__word`, a `<button>`): `ink`, the lightest
+  fill under the pointer and while its menu is open, the one focus ring, and Enter or Space opens it.
+  A property chosen from a list opens the menu Details opens for it (`TasksMenu`, from
+  `src/ui/taskMenus.tsx`); one that is typed — an event's time and place, a file's tags — opens a
+  card under its word (`LineCard`, `dag-fileline__card`) holding the very controls Details draws.
+  Escape gives the focus back to the word, and so does a pick made from the keyboard.
+- **A property not set is its name, quiet** (`data-unset`, `slate`: *Priority*, *Due date*, *Add
+  tag*), so it can be set from the line. **A property that needs the person is heavy** (`data-needs`):
+  *Overdue, Tue 1 Dec*, *Waiting for you*. Nothing else on the line is. A word nothing on the page
+  changes is a fact (`dag-fileline__fact`: how an event repeats).
+- **Under 720px every word is 44px tall** (`--dag-ui-control-touch`), and a card is the column's
+  width.
+- **No new way to write**: a word hands its change to the note's one save — the frontmatter's line for
+  that property, through the one-span writer Details uses, with the file's sha1 `base` and the merge a
+  409 gets. Nothing else in the file changes (`test/file-line.test.ts`, a CRLF file too).
+
+`npm run check:design` holds it: a note's page draws a `FileLine` whatever Details does, and none of
+the bars or the line of pills it had; a word has a fill under the pointer and the focus ring, no
+border, and the strong weight only where it needs the person; the dot is the style's; and under
+720px a word is 44px.
+
+## Settings
+
+**Settings is one door** (#678, decisions 2.3, 4.3 and 5.0): one dialog, `Settings` in
+`src/settings/Settings.tsx`, in the `Dialog` frame (*Dialog* below). The sidebar's row, `ctrl+,`,
+find and run, the vault's menu and a board's `space ?` all open it. It is 900×680, the window less
+24px a side where that is narrower, and the whole window under 720px, where the list of tabs and one
+tab take turns.
+
+- **Three groups, by where a setting is kept**, and nothing outside them: *You* — Appearance, AI,
+  Calendar, Quizzes, Keyboard shortcuts; *This computer* — Providers, Other calendars, Privacy,
+  About; *This vault* — General, Files, Tags, Export, Sync, Agent access. The order is `GROUPS` in
+  `src/settings/tabs.ts`, and each pane's badge says its group.
+- **The vault's menu opens it at *This vault*** (*Vault settings…*, on General).
+- **The keyboard shortcuts exist once.** `ShortcutList` in `src/edit/Shortcuts.tsx` is drawn by the
+  *Keyboard shortcuts* tab and nowhere else; whatever else offers them opens that tab. There is no
+  sheet of them over a board.
+- **No document's properties** (*Details* above).
+- **A moment of work holds the dialog.** Saving a key, pairing a device, *Sync now*, revoking one:
+  the pane that asked stays, and its button says what it is doing.
+- **Long work lets go of it.** Linking a vault — upload, download, merge — belongs to
+  `src/sync/work.ts`, not to the Sync pane, so closing Settings does not stop it. While the pane is
+  open it shows the steps in words with a count and a bar (`data-dag-sync-working`), and says that
+  Settings can be closed; the sidebar's sync row says the same count (`data-dag-sync-row`); and when
+  it ends or fails with no pane watching, a toast says so (`data-dag-sync-ended`), a failure in the
+  danger tone, with a way back to the pane. Work that may outlast a person's patience is built this
+  way: its state outside the dialog, a place that shows it, a notice at its end.
 
 ## A document's pages, at the foot
 
@@ -759,7 +852,19 @@ for a narrow window and no second column for a wide one.
   fills without the app writing anything — another folder, and an agent. There are no example files
   and no checklist, and nothing is written until the person makes something.
 - `npm run check:design` holds the column: no rule in the chrome types `650px` but `--chrome-column`'s
-  own, and every page named here and under *Quizzes, a quiz and a practice run* reads it.
+  own, and every page named here, under *Quizzes, a quiz and a practice run* and under *A note's
+  page* reads it.
+
+## A note's page
+
+**A note, a task, a project and an event read the reading column** (#679, decision 4.0): they are one
+page, a note's (`NoteView`), and its column is `dag-note-view__page`, `--chrome-column` wide and
+centred in what the page has, at 1440, 1024 and 390px alike. **The column is the text's measure**:
+the title, the property line and the words of the text start and end on its edges. The gutter the
+editor keeps beside its blocks for their handles (54px, 20px under 720px, `--chrome-note-gutter`) is
+outside it, as the page's padding, so the page's box is `content-box`. The read-only page (`?view=1`,
+`?snapshot=1`) is the same column: its title and its lines (`dag-note-title--read`,
+`dag-taskbar--read`) and the article under them. None of them sets a text width of its own.
 
 ## Quizzes, a quiz and a practice run
 
@@ -834,14 +939,14 @@ toast stack. A dialog's corner is `--dag-ui-radius-dialog` and its shadow
 `Button`s with at most one `primary`. Feedback and the logs question are built this way. Settings
 still draws its own head buttons with a bare `dag-icon` (#186).
 
-Three surfaces predate the frame. The flashcards dialog has its own scrim, painted in
-`color.scrim`. The shortcuts sheet (`dag-shortcuts__scrim`) and the rewrite dialog
-(`data-dag-rewrite-dialog`) each lay a sheet that takes the press outside and dims nothing.
+Two surfaces predate the frame. The flashcards dialog has its own scrim, painted in
+`color.scrim`. The rewrite dialog (`data-dag-rewrite-dialog`) lays a sheet that takes the press
+outside and dims nothing.
 
 ### Find and run
 
 **One field finds and runs** (#676, decision 2.2): `FindRun` in `src/ui/FindRun.tsx`, a `Dialog`
-(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row and `space O` open.
+(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row, `Ctrl/⌘+K` and `space O` open.
 
 - **Three groups, in this order, each under a label in the label voice** (`dag-voice-label`): *Files
   and places*, *Commands*, *In the text*. A group with nothing in it is not drawn; a label is never a
@@ -905,8 +1010,8 @@ board's dock (#673). It is not a side panel and not a popover:
   `space L`. A press on the board does not close it.
 - **It steps aside for a drag that leaves it** (`data-dag-library-aside`), so what lies under it
   takes the drop.
-- **One Escape, one thing**: the dock's `⋯`, Settings or the shortcut sheet; then the words in the
-  search; then the tray; then what is selected on the board.
+- **One Escape, one thing**: the dock's `⋯` or Settings; then the words in the search; then the
+  tray; then what is selected on the board — the window's one order (*The keys every page shares*).
 - **Focus**: a tray a person asked for puts the caret in its search, except under a coarse pointer;
   one remembered from the last visit, or shown by a save, takes nothing. Closing it gives the focus
   back to what opened it, and a placement gives it to the board.
@@ -915,7 +1020,8 @@ board's dock (#673). It is not a side panel and not a popover:
 
 `Tooltip` in `src/ui/Tooltip.tsx` is drawn rather than native, because the native `title` does not
 appear reliably in the desktop app on macOS. It shows after 400ms on hover or focus
-(`TOOLTIP_DELAY_MS`), hides on press, blur or Escape, and only one is shown at a time. It says the
+(`TOOLTIP_DELAY_MS`), hides on press, blur or Escape — any Escape, wherever the focus is, and that
+press does nothing else — and only one is shown at a time. It says the
 control's name, then the chord in parentheses. It is a `card` bubble with `ink` text, on
 `--dag-ui-layer-tooltip`: above a dialog, a sheet, a toast and the board.
 
@@ -940,6 +1046,43 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
   a dialog closes; the caller does, where it matters.
 - A control blocked by the read-only lock keeps its press and the same ring, over its dimmed face
   (`data-dag-readonly-blocked`).
+
+## The keys every page shares
+
+**The board keeps its leader; the app's keys are chords** (#681, decisions 6.0, 6.2 and 6.3). `space`
+then a letter is the board's vocabulary for making and arranging, unchanged, and `space O` still
+opens find and run there. Everything that is the app's has a chord with a modifier, which works on
+every page and while the caret is in a note. **One table holds them**, `APP_CHORDS` in
+`src/ui/appKeys.ts`: the window's handler (`src/ui/useAppKeys.ts`) matches it, and every place that
+prints one reads it — the sidebar's field, find and run's commands, the tooltips and the shortcuts
+sheet. A chord is never typed into a label.
+
+| Chord | What it does |
+|---|---|
+| `Ctrl/⌘+K` | Find and run. **In a note with text selected it makes the selection a link**; with nothing selected it opens the field |
+| `Ctrl/⌘+Shift+\` | Shows or hides Details |
+| `Ctrl/⌘+J` | Shows or hides the Assistant |
+| `Ctrl/⌘+\` | The sidebar, as before |
+| `Ctrl/⌘+,` | Settings, as before; the tab keys stay as they are |
+| `F6`, `Shift+F6` | The next region of the window, and the one before |
+
+- **The page takes the chord from the browser** where it has the focus (`preventDefault`, in the
+  capture phase): `Ctrl+K` is Firefox's search bar, `Ctrl+J` Chrome's downloads, `F6` the address
+  bar. While a dialog is up the chords do nothing, and `F6` is the browser's again.
+- **`F6` walks the regions in reading order**: sidebar, window row, page header, page, side panel
+  (`REGIONS` in `src/ui/regions.ts`). It lands on the region's current thing — the open file's row,
+  the tab in front, the board, the note's text, the Assistant's field — or its first control, and
+  the focus ring shows where. A closed region is skipped; a sheet over the window is the only region
+  while it is up.
+- **Escape closes one thing at a time, innermost first** (`ESCAPE_ORDER` in `src/ui/escape.ts`): a
+  menu, popover or tooltip; find and run or a dialog; the dock's tray; the side panel when it is a
+  drawer; then what is selected. **A docked side panel is not closed by Escape.** A sheet over the
+  window closes from wherever the focus is; the drawer over the page's edge (*What gives way*) only
+  from inside it, since the page beside it is in view. Each thing still closes itself; a handler for a layer further out asks `escapeLayer` which layer the press is for,
+  and lets it go by unless the answer is its own.
+
+`npm run check:design` holds this table to `APP_CHORDS`, and the two orders here to `REGIONS` and
+`ESCAPE_ORDER`; `test/app-keys.test.ts` holds the orders themselves.
 
 ## Motion
 

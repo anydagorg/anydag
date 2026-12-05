@@ -187,7 +187,7 @@ Names claimed, grepped first: `dag-task-plan`, `data-dag-task-plan`, `data-dag-t
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
 | *This week*, `?tasks=week` | where the module opens: the week in four bands, its count on the header, a carried row's three answers and Todo pulled beside it (*This week* below) |
 | the Tasks page, `?tasks=1` | one page header (#668): *Tasks*, the views — *Week* (to This week), *Open*, *Done*, *All* (All tasks), the last three each with its count — then the count (*13 open, 2 overdue*), **Filter**, **Display**, **New task** and More, over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and on *All* Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
-| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then the file's *Tags* and *Backlinks* — all of it its **Details** in the side panel, one property line each (#670, *Details* below), which the window row's *Details*, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Turn into a note*, *an event* and *a project*, and a plain note's *Turn into a task* |
+| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then the file's *Tags* and *Backlinks* — all of it its **Details** in the side panel, one property line each (#670, *Details* below), opened and folded by the window row's *Details*; and under the title, whether Details is open or not, **the property line** (#679, *The property line* below): its state mark and status, priority, project and due date, then its tags, as words that open the same menus; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Turn into a note*, *an event* and *a project*, and a plain note's *Turn into a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the number, state, priority and date on a line above the text |
 
@@ -598,7 +598,7 @@ anywhere: a folder means nothing, and moving a file changes no project. The spec
 | Where | What it does with one |
 |---|---|
 | the sidebar | a project note wears a briefcase; a note's menu has *Turn into a project* (`kind: project`, and `state: active` when it has no state), a project's *Turn into a note*, *a task* or *an event* (*Turn into*) |
-| the project's own page | a bar under the title: the state as five choices, the target, how far along it is (*3 of 5 done*) and how many tasks are in each state, *Open tasks*, *Open calendar*, and each problem in words (`data-dag-projectbar-problem`). With its Details open (#670) the bar steps aside and the same things are property lines there (`ProjectDetails`): *State* pressed to a menu of the five (`data-dag-projectbar-state-pick`), *Target*, *Tasks*, the problems, the two buttons, then the file's *Tags* and *Backlinks* |
+| the project's own page | the property line under the title (#679): its state with its mark, pressed to a menu of the five (`data-dag-fileline-project-state`), its target date, pressed to the due date's menu (`data-dag-fileline-target`), how far along it is (*3 of 5 done*, `data-dag-fileline-progress`), pressed to open its tasks, then its tags. Its Details (#670) holds the rest as property lines (`ProjectDetails`): *State* (`data-dag-projectbar-state-pick`), *Target*, *Tasks* with how many are in each state, each problem in words (`data-dag-projectbar-problem`), *Open tasks* and *Open calendar*, then the file's *Tags* and *Backlinks* |
 | a task's own page | the *Project* row writes its `project:` line; a line naming no project, or a milestone its project lacks, is said under it |
 | the Tasks page | the Filter button's *Project* — any number of projects, or none — and one project, or none alone, carried as `project=<id>` or `project=none`; a row names its project with a chip; a task typed in while filtered carries the project's line |
 | the Calendar | the Tasks page's project filter; an event made while it is on carries the line, beside the project's note |
@@ -650,13 +650,36 @@ What is load-bearing:
 **Details holds a document's properties (#670).** A note's page draws its Details through
 `NoteDetails` in `NoteView.tsx`: the kind's section first — `TaskPanel`, `ProjectDetails` or
 `EventDetails` — then the file's, under its title: *Tags* and *Backlinks* (`BacklinksLine`). Each is
-a `PropLine`, and each writes through the writer the bar under the title used — `changeTask`,
+a `PropLine`, and each writes through the page's writers — `changeTask`, `changeJoin`,
 `changeProject`, `changeEvent`, `changeTags`, all the note's one save on `/__board/put` with the
-file's `base`, a 409 merged by `merge3` — so there is no second way to write. While Details is open
-the bars under the title (`UnderTitle`) are not drawn: each control is on the page once. A task's
-Details is open until folded (`dag:task-panel`); a project's, an event's and a plain note's open from
-the window row's *Details* and are shut on a new page. Details needs the room it always did (900px
-of page beside it), so on a narrow window the bars stay.
+file's `base`, a 409 merged by `merge3` — so there is no second way to write. A task's Details is
+open until folded (`dag:task-panel`); a project's, an event's and a plain note's open from the window
+row's *Details* and are shut on a new page. Details needs the room it always did (900px of page
+beside it); on a narrow window the property line is the page's way to its properties.
+
+**The property line (#679, decisions 4.2, 5.3, T5.3 and C4.0).** Under a note's title, whether
+Details is open or not, `UnderTitle` in `NoteView.tsx` draws one `FileLine` (`src/ui/FileLine.tsx`):
+the kind's words — `TaskWords` (`TaskPanel.tsx`: the state mark and status, priority, project, due
+date), `ProjectWords` (`ProjectBar.tsx`: state, target date, progress) and `EventWords`
+(`EventBar.tsx`: when, where, how it repeats) — then the file's tags (`TagWords`,
+`src/ui/tags/TagWords.tsx`). Each word is a `<button>` that opens the menu Details opens for it
+(`useMenus` in `TaskPanel.tsx`, `stateRows` and `dueRows` for a project) or, for what is typed, a
+`LineCard` holding Details' own controls (`WhenLines` and `WhereField` from `useEventControls`, the
+`TagEditor`). So the line is a second place to press, never a second writer: each change is one of
+the handlers above, which rewrites the frontmatter line of that property through its one-span writer
+(`withTask`, `withJoin`, `withProject`, `withEvent`, `withTags`) and saves with the `base`.
+`test/file-line.test.ts` holds that each change on the line leaves every other byte of the file as
+it was, LF, CRLF and behind a byte-order mark; the store then writes the canonical form (#649). What
+the line leaves to Details: a task's plan (week and day), start, who, number and parent, its check
+items; a project's counts per state and problems; an event's all-day switch and end are in the
+*when* card. A property not set is its name, quiet, and can be set from the line; *Overdue* and
+*Waiting for you* are heavy. The line's hooks are `data-dag-fileline` (the kind) and
+`data-dag-fileline-<property>` on each word, apart from Details' `data-dag-taskbar-*`,
+`data-dag-projectbar-*` and `data-dag-eventbar-*`, since both are on the page at once; the menus a
+word opens are Details' (`data-dag-taskbar-menu`, `data-dag-projectbar-menu`), and a card is
+`data-dag-fileline-card`. The bars and the line of pills the page drew under its title before
+(`ProjectBar`, `EventBar`, `TaskPropsLine`, the tag bar) are gone. Names grepped first:
+`dag-fileline*` and `data-dag-fileline*` were nobody's.
 
 Names claimed, grepped first: `dag-project*`, `dag-projectbar*`, `dag-sidebar__project`,
 `dag-tasks__project`, `dag-taskpanel__said`, `data-dag-project*`, `data-dag-projectbar*` (`-state`, `-target`,
@@ -729,7 +752,7 @@ every file through the ordinary write path, and creation where the tag is used.
 
 | Where | What it does with one |
 |---|---|
-| a note's, a task's or an event's own page | a *Tags* row with the other properties under the title (a plain note has one too; a task's is a bar under its line of pills while Details is folded): chips, and an editor that suggests tags and creates one inline. **With Details open the tag bar steps aside**: the tags are the *Tags* line of the file's section of Details, under the kind's own (#670) |
+| a note's, a task's or an event's own page | each tag a word on the property line under the title (#679), and *Add tag* while there is none: any of them opens a card under it with the editor that suggests tags and creates one inline (`TagWords`, `data-dag-fileline-tag`, `data-dag-fileline-card="tags"`). In Details the tags are the *Tags* line of the file's section, under the kind's own (#670): chips and the same editor |
 | a board, a quiz, a table | *Tags…* in the top bar's `⋯`, which opens the editor in a popover |
 | the sidebar | *Tags…* in every document row's menu, the same popover |
 | Settings → This vault → Tags | the tag manager: every tag with its colour and count, *Unused* last; recolour, rename (a rename onto an existing tag merges), delete |
@@ -890,7 +913,7 @@ drawn from the same `calendarRange` answer: this week's tasks with a `week:` and
 Display shows), *Pull from Todo* with how many tasks wait with no week, which opens Tasks on *This
 week* (#726), where Todo is pulled, and at its foot **next week**, its count of tasks and the marks
 fixed in it (`next.marks`), which opens next week. A month has no side; its weeks say what they hold
-(#744). In a day drawn in *Hours* the side begins with **what was picked for the day** (below).
+(*The month*, below). In a day drawn in *Hours* the side begins with **what was picked for the day** (below).
 
 **Under 720px** the views are a `select` (`dag-calendar__range`) on the header's views row, with
 Today and **Plan** (`PlanSheet`), which opens the side as a sheet over the page (`Dialog`, Escape
@@ -944,8 +967,8 @@ by a drag yet (#746, #747). *New event* is the header's.
 |---|---|
 | the sidebar | **Calendar** opens the page; **New event** makes `untitled` at the next whole hour, an hour long, and names it in its title; an event's row wears a calendar clock; a row's menu has *Turn into* an event, or from one a note, a task or a project |
 | the Calendar page, in Hours | the hours the range needs fitted to the window, a strip of marks and picked tasks above, overlapping events one over the other, the line of now on today; a day's side adds what was picked for it |
-| the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a day as an all-day row over an hour grid, with the plan's side at the left; the range's words, arrows and Today in the header, and a month to jump to from the words; how the week is going; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
-| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, *Repeats* when it does (words, read-only: the file's `repeat:` line says it), and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; with Details open (#670) the bar steps aside and the same controls are its *Event* lines (`EventDetails`, one hook, `useEventControls`, for both), the zone said under *Ends*; the top bar's `⋯` has *Turn into a note*, *a task* and *a project*, and a plain note's *Turn into an event* |
+| the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title, in the hour grid on a line of its own; a month of week rows, each beginning with the week and what it holds, whose days hold marks and events and whose bands span days (on a phone, dots and the chosen day's list), or a week or a day as an all-day row over an hour grid, with the plan's side at the left; the range's words, arrows and Today in the header, and a month to jump to from the words; how the week is going; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
+| an event's own page | the property line under the title (#679): *when* (`data-dag-fileline-when`), pressed to a card with all day, the start and the end and the zone they are shown in; *where* (`data-dag-fileline-where`), pressed to a card with the field, written when it is left, and a button that opens a place that is a link; how it repeats, as words (`data-dag-fileline-repeat`: the file's `repeat:` line says it, and nothing on the page writes it); then its tags. Its Details (#670) holds the same controls as its *Event* lines (`EventDetails`; one hook, `useEventControls`, and one `WhenLines` for both), the zone said under *Ends*; the top bar's `⋯` has *Turn into a note*, *a task* and *a project*, and a plain note's *Turn into an event* |
 | a task's own page | a *Starts* date beside *Due* |
 | a board | a placed event's card says *Event* and when |
 | a project's bar | *Open calendar*, filtered to it |
@@ -980,7 +1003,7 @@ Eighteen things are load-bearing:
   already a link to the note. It is written by `scalarOf`, the tags writer's rule.
 - **An event across days is one event**: one file, one entry in `/__board/list`'s `events` and the
   index, one row in `event_list` — never one a day — and `itemsOf` gives it a first and a last day,
-  which the month and the all-day row draw as one bar across them.
+  which the month draws as one band and the all-day row as one bar across them.
 - **An event repeats by three lines, and one file is the series** (#736, C2.1): `repeat:` — `daily`,
   `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`, read by `repeatOf`, no `rrule:` — `until:`,
   the last day it can fall on, **included**, and `skip:`, the dates it does not happen, written as a
@@ -1045,9 +1068,9 @@ Eighteen things are load-bearing:
   `withStart` (which keeps an event's length), `withEnd` and `withAllDay` are what the event bar and
   the creation card write.
 - **A timed event of a day or more goes in the all-day row**, as every calendar draws a trip; shorter,
-  it is in the hour grid, cut at midnight into each day it touches. A month caps a week at four lanes
-  and says how many more a day holds, which opens that day on its own. **A day's number is a 24px
-  button in its 30px header, and an all-day bar is 24px tall**; a timed block in the hour grid keeps
+  it is in the hour grid, cut at midnight into each day it touches. A month draws three lines of a
+  day and says how many more it holds, which opens that day on its own (*The month*). **A day's number
+  is a 24px button in its 30px header, and an all-day bar is 24px tall**; a timed block in the hour grid keeps
   its event's own height, because that height is the duration — the one deliberate exception to the
   24px floor `e2e/touch-targets.spec.ts` holds.
 - **A drag on empty time makes an event, and a drag on an event or a task moves it**. A
@@ -1132,6 +1155,44 @@ menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-mo
 the storage keys `dag:calendar-hide`, `dag:week-start`, `dag:calendar-view`, `dag:calendar-week-layout`,
 `dag:calendar-day-layout` and `dag:calendar-outside-off`, and the query keys `calendar` and `date`.
 
+### The month
+
+**In a month, days hold what is fixed and a week says what it holds** (#744, decisions C3.3 and
+C4.0; DESIGN.md's *The month*). The reason is the task model (T3): a task has a day only inside the
+week being worked, so a month that drew every task on its day would crowd this week and show every
+other one empty.
+
+| Where | What it does |
+|---|---|
+| `src/calendar/month.ts` | what is drawn and where, no DOM and no clock: `monthThings` (the items but the notes and the picks, `as: "day"`, plus the projects' milestones and targets read off the range answer's days), `placeWeek` (one week's bands and lines), `thingsOn` and `daySigns` (a phone's day), `dateWord`, `isOver`, `weekHolds` (a week in words) |
+| `src/calendar/range.ts` | `monthWeek`, a week's plan as a month says it: `calendarRange`'s month and the page's cells are both this, over `weekPlan` — one count, no second copy |
+| `src/ui/CalendarMonth.tsx` | `MonthGrid` and `DotMonth`; the page hands them its item links, menu and drags as `draw` |
+
+- **A day's order** is the marks — a milestone, a target, an event that lasts all day, a deadline, a
+  start — then the events by their times. **A thing of more than one day is a band**, placed before
+  the day's own things (the earlier start, then the longer, on top) so it keeps one line across its
+  days; it is cut at a week's end and goes on in the next row. A band past the third line is not drawn
+  and each day it covers counts it, which can leave a day with a free line and *1 more*.
+- **A month holds no picked task on any day**, the page's and the route's alike. A task's **deadline**
+  is the mark the range answer gives — from its `start:` to its `due:` — so its drag and its ends are
+  as they were; the pick is set where the week is planned.
+- **A project's marks** are links to its note, kept while Display's project and tag let that note
+  through. They are dates in the project's file, so they are not dragged here and have no item menu
+  (#747 owns that drag).
+- **The week's cell** counts the whole vault, as the header does, not the project or tag Display
+  narrows to. It is a button, which opens the week; dropping a task on it is #747.
+- **Notes are not lines of a month.** On a phone the chosen day says how many were made on it, and the
+  count opens their list (a `details`); the desktop grid draws none, and Display's *Notes* changes
+  nothing there.
+- **Keyboard order** is the DOM's: a week's cell, then day by day its number, what starts on it and
+  *N more*; the CSS grid places each.
+
+Names claimed, grepped first: `dag-cal-weekof*`, `dag-cal-week__cell`, `dag-cal-day__num`,
+`dag-cal-day__month`, `dag-cal-month__word`, `dag-cal-dots__head`, `dag-cal-dots__open`,
+`dag-cal-dots__notes`, `dag-cal-dots__week`, `data-dag-cal-week`, `data-dag-cal-word`,
+`data-dag-cal-project-mark`, `data-dag-cal-dots-notes`, and on a thing `data-mark`, `data-over`,
+`data-all-day` and a sign's `data-sign`.
+
 ### What a range holds (#740)
 
 **One answer for what a day, a week or a month holds** (decisions C1.1, C2.0, C2.3, C3.3 and C4.3):
@@ -1143,7 +1204,7 @@ Calendar page all call `src/calendar/range.ts` over the same listing, so the cal
 |---|---|
 | `src/calendar/range.ts` | the arithmetic, no drawing: `calendarDays` (each day from a first to a last, and the plan of each week that holds one), `calendarRange` (shaped into a day, a week or a month), `weekPlan` (one week's plan), `rangeDays` (the days a range holds). (index, range, zone, week start) → the answer; no clock is read, today is passed in |
 | `server/routes/calendar.ts` · `server/schema/range.ts` | the route, over `Vault.tree()` — the index — with the vault's zone (`zoneOf`), the week start sent or else the person's (`planNow`), and the other calendars' copies over the days and next week |
-| `src/calendar/bridge.ts` | today's calendar drawn from the answer: `itemsOfDays` turns it back into the `CalItem`s the views have always drawn |
+| `src/calendar/bridge.ts` | the page's items drawn from the answer: `itemsOfDays` turns it back into the `CalItem`s the views have always drawn |
 | MCP | `calendar_range {range?, date?, week_start?}`, read only, in the agent's words (`from`, `no_day`, `waiting_in_todo`, `next_week`) |
 
 The rules, held by `test/calendar-range.test.ts` (a fixed today, every rule below) and
@@ -1185,12 +1246,14 @@ The rules, held by `test/calendar-range.test.ts` (a fixed today, every rule belo
   listing kept between answers, and the other calendars' kept copies; it reads no file and writes
   no byte. A month on the bench's largest vault: `vault.50000.calendar.month` in
   `scripts/bench.mjs` (*Resource use and limits*).
-- **Today's calendar reads the answer**, so nothing is lost before wave 2 redraws it: the page runs
+- **The page reads the answer**, so nothing is lost while wave 2 redraws it: the page runs
   `calendarDays` over the listing it already holds live — with what it moved and has not heard back
   about (`pending`) — and `itemsOfDays` draws it exactly as `itemsOf` drew the listing
   (`test/calendar-range.test.ts` holds the two equal over a week, a run of days and a month): a
   deadline is its bar from start to due, a pick gone back to the side is still on its day, and each
-  note made on a day is still a row. A project's marks, the side and next week are wave 2's (#741).
+  note made on a day is still a row. A week and a day draw those items; a month leaves out the picks
+  and the notes and adds the projects' marks (*The month*). The side and next week are the frame's
+  (#741).
   The page computes rather than asks, because a drag's change is drawn before the server has it and a
   fetched answer would put it back for the length of a round trip.
 

@@ -70,7 +70,7 @@ import type { EventChange, NoteEvent } from "@/note/event";
 import type { TurnKind } from "@/note/turn";
 import type { Project, ProjectChange } from "@/note/project";
 import { finished, type Task, type TaskChange } from "@/note/task";
-import { chordFor } from "@/edit/bindings";
+import { chordCaps } from "@/ui/appKeys";
 import { middle, type NewTab } from "./tabs/intent";
 import type { SettingsTab } from "@/settings/tabs";
 import { loadVaults } from "@/vault/api";
@@ -122,8 +122,9 @@ import {
 import { VaultSwitcher } from "./Vaults";
 import { drawn, offsetsOf, scrollFor, windowFor, type Window } from "./virtual";
 import { useTextSize } from "./textSize";
-import { statusTone, statusWords } from "@/sync/status";
+import { rowLine } from "@/sync/status";
 import { useSyncStatus } from "@/sync/useSyncStatus";
+import { useSyncWork } from "@/sync/work";
 import { installUpdate, updateWaiting, useUpdates } from "./updates";
 import { LOCK_HINT, lockedAffordance, refuseLocked, useLocked } from "@/settings/lock";
 import { useFeatures } from "@/features";
@@ -1414,7 +1415,8 @@ export function Sidebar({
     setAway(id, true);
   };
 
-  const searchChord = chordFor("boards");
+  /* Find and run's chord beside its name (#681, decision 6.2): the one that works on every page. */
+  const searchChord = chordCaps("find");
   const hiddenSaid = hiddenWords(hiddenKinds);
   const menuLine = mode?.kind === "menu" ? lines.find((r) => rowKey(r) === mode.key) : undefined;
 
@@ -2163,9 +2165,9 @@ export function Sidebar({
         <button type="button" className="dag-sidebar__act" data-dag-sidebar-search="" onClick={() => ask("search")}>
           <Search {...ICON} aria-hidden="true" />
           <span>Search</span>
-          {searchChord && !sheet ? (
+          {!sheet ? (
             <span className="dag-sidebar__keys" aria-hidden="true">
-              {searchChord.split(" ").map((k) => (
+              {searchChord.map((k) => (
                 <kbd key={k}>{k}</kbd>
               ))}
             </span>
@@ -3122,26 +3124,29 @@ function NameBox({
  */
 /* The foot's three rows — sync, feedback, Settings — are the column's rows, as its places at the
    top are (`dag-sidebar__act`), not `Button`s. */
-/** A linked vault's sync status, one quiet row; nothing at all when it is not linked. */
+/** A linked vault's sync status, one quiet row — and a link in flight (`rowLine` in `sync/status.ts`). */
 function SyncRow({ onOpen }: { onOpen(): void }) {
   const status = useSyncStatus();
-  if (!status?.linked) return null;
-  const Mark = status.state === "syncing" ? RefreshCw : status.state === "idle" && !status.conflicts.length ? Cloud : CloudAlert;
-  const words = statusWords(status);
+  const line = rowLine(status, useSyncWork());
+  if (!line) return null;
+  const Mark = SYNC_MARK[line.mark];
   return (
     <button
       type="button"
       className="dag-sidebar__act dag-sync-row"
-      data-dag-sync-row={status.state}
-      data-tone={statusTone(status)}
-      title={`Sync: ${words}`}
+      data-dag-sync-row={line.state}
+      data-dag-sync-work={line.work}
+      data-tone={line.tone}
+      title={`Sync: ${line.words}`}
       onClick={onOpen}
     >
       <Mark {...ICON} aria-hidden="true" />
-      <span>{words}</span>
+      <span>{line.words}</span>
     </button>
   );
 }
+
+const SYNC_MARK = { busy: RefreshCw, cloud: Cloud, alert: CloudAlert } as const;
 
 /** Send feedback, above Settings: the card is the page's to draw (`feedback/FeedbackCard.tsx`). */
 function FeedbackRow({ onFeedback }: { onFeedback(): void }) {

@@ -59,7 +59,7 @@ import {
 import type { QuizzesRun } from "@/ui/quiz/Gallery";
 import { usePractice } from "@/ui/quiz/practice";
 import { openVault, transferFile, transferFolder, vaultsNow } from "@/vault/api";
-import { GONE, switchVault } from "@/vault/current";
+import { GONE } from "@/vault/current";
 
 import { isLocked, refuseLocked } from "@/settings/lock";
 import { useAi } from "@/settings/useAi";
@@ -71,11 +71,13 @@ import { closeTemplates, createFromTemplate, useTemplatePicker } from "./templat
 import { IconButton } from "@/ui/controls";
 import { closeAssistant, setPanelDocument, usePanel } from "@/assistant/panelState";
 import { AssistantPanel } from "./chunks";
+import { chordName } from "./appKeys";
 import { detailsOwner, useDetails, type DetailsPanel } from "./details";
+import { giveWay, type Asked, type Room } from "./giveWay";
 import { SidePanel } from "./SidePanel";
 import { isArrival, tenantOf, yieldOf, type Tenant, type Wants } from "./sidePanelRule";
 import { storedWidth } from "./sidePanelWidth";
-import { giveWay, type Asked, type Room } from "./giveWay";
+import { useAppKeys } from "./useAppKeys";
 import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
@@ -85,6 +87,8 @@ import { useShellCommands } from "./shellCommands";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
 import { ToastHost } from "./Toast";
 import { TelemetryPrompt } from "@/telemetry/Prompt";
+import { leaveGoneVault } from "@/sync/work";
+import { SyncWorkNotice } from "@/sync/WorkNotice";
 import type { NewTab } from "./tabs/intent";
 import { ancestors, follow, keyOf, leaf, parentOf, rebase, type Change } from "./tree";
 
@@ -640,6 +644,10 @@ export function Shell({
     return () => removeEventListener("keydown", onKey);
   }, [toggle]);
 
+  /* The keys every page shares (#681): find and run, Details, the Assistant, the regions, and Escape
+     on a drawer. */
+  useAppKeys({ assistant: assistantOn, assistantPage: assistantOpen });
+
   /* The lock: its key and the root's attribute, here because this is on every page but a
      snapshot, which is read-only anyway. */
   useLockKey();
@@ -647,9 +655,10 @@ export function Shell({
 
   /* The vault this tab is in was closed — in another tab, or from the terminal — and every request
      is now refused with a 404 that says so. Going home (another open vault, or the picker) is the
-     one answer that does not leave somebody typing into a page whose writes all fail. */
+     one answer that does not leave somebody typing into a page whose writes all fail. A download or a
+     merge started here closes it too, to reopen it under the remote's id: the page follows (#678). */
   useEffect(() => {
-    const home = () => switchVault("");
+    const home = () => void leaveGoneVault();
     addEventListener(GONE, home);
     return () => removeEventListener(GONE, home);
   }, []);
@@ -1126,7 +1135,7 @@ export function Shell({
             className="dag-sidebar-toggle"
             data-dag-sidebar-toggle={mode ?? "away"}
             aria-label={shut ? "Hide the sidebar" : "Show the sidebar"}
-            title={shut ? "Hide the sidebar (Ctrl+\\)" : "Show the sidebar (Ctrl+\\)"}
+            title={`${shut ? "Hide the sidebar" : "Show the sidebar"} (${chordName("sidebar")})`}
             onClick={toggle}
             /* A press does not take the focus, so it stays on the board: a focused button eats the
              canvas's keys — `typing()` counts one — and the `space` that opens a chord would press
@@ -1264,6 +1273,8 @@ export function Shell({
           {/* *Turn into*'s notice and its Undo (#721), from any place that turns a file. */}
           <TurnNotice titles={titles} />
           {tagging ? <TagPopover what={tagging} tags={tags[tagging.name] ?? NO_TAGS} onClose={stopTagging} /> : null}
+          {/* How a link that outlived Settings ended (#678). */}
+          {cloud ? <SyncWorkNotice /> : null}
           {cloud ? <TelemetryPrompt page={asking} /> : null}
         </ToastHost>
       </SidebarContext.Provider>

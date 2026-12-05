@@ -34,7 +34,7 @@ its conformance suite. A change here that makes a file read or write differently
 | [`links.md`](links.md) | Links between items, the rule for when a diagram has a header, and drawing a link with the pointer. |
 | [`free-canvas.md`](free-canvas.md) | `sketch`, `layout=fixed`, geometric shapes, the pen's stroke and pictures. |
 | [`charts.md`](charts.md) | The `chart` dialect: its model, scales, colour, and the pointer's relationship to it. |
-| [`getting-around.md`](getting-around.md) | Pan, zoom and the pan modifier. |
+| [`getting-around.md`](getting-around.md) | Pan, zoom and the pan modifier; the keys every page shares, F6 and Escape's order. |
 | [`settings.md`](settings.md) | Preferences, the Settings modal, and why a snapshot reads none of them. |
 | [`prompt-cards.md`](prompt-cards.md) | A model writes the DSL: the card, the providers (Claude Code, OpenCode, Codex, HTTP), the fix loop, rewriting an existing diagram, and flashcards for a quiz. |
 | [`sidebar.md`](sidebar.md) | The shell, the file tree and its operations, selection, Search, folders, the page foot and the document tabs. |
@@ -65,6 +65,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 |---|---|
 | A git graph's lanes | [`editing.md`](editing.md) |
 | A kept outside event | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
+| A link outlives Settings | [`sync.md`](sync.md) |
 | A reminder | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | An md card's text, in place | [`editing.md`](editing.md) |
 | AnyDag | [`overview.md`](overview.md) |
@@ -85,6 +86,8 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Empty, failed and loading | [`design-and-layout.md`](design-and-layout.md) |
 | Equal to the byte | [`core.md`](core.md) |
 | Equations | [`notes.md`](notes.md) |
+| Escape, one thing at a time | [`getting-around.md`](getting-around.md) |
+| F6, the regions | [`getting-around.md`](getting-around.md) |
 | Feedback | [`feedback.md`](feedback.md) |
 | Find and run | [`search.md`](search.md) |
 | Flashcards from a model | [`prompt-cards.md`](prompt-cards.md) |
@@ -140,6 +143,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The desktop app | [`desktop.md`](desktop.md) |
 | The dock's tooltip | [`getting-around.md`](getting-around.md) |
 | The document tabs | [`sidebar.md`](sidebar.md) |
+| The keys every page shares | [`getting-around.md`](getting-around.md) |
 | The merge queue | [`gate-and-releases.md`](gate-and-releases.md) |
 | The Rust core | [`core.md`](core.md) |
 | The switch and the fallback | [`core.md`](core.md) |

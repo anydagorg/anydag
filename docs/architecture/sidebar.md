@@ -633,8 +633,10 @@ each a column of their own, added side by side: with all of them open a 1440px w
 - **A task's room** for its properties beside the text is measured on `.dag-docs__under` (the page and
   the panel together), never on the page alone, which narrows when the panel opens and would fold the
   panel it had just made room for.
-- **Under 720px** the panel is a sheet over the window, as the Assistant's was; between there and
-  the width that docks it, it is a drawer over the page (*What gives way*, below).
+- **Under 720px** the panel is a sheet over the window, as the Assistant's was, and Escape closes it;
+  between there and the width that docks it, it is a drawer over the page (*What gives way*, below).
+  **Docked, Escape never closes it** (#681): its button, `Ctrl/⌘+Shift+\` (Details) or `Ctrl/⌘+J`
+  (the Assistant) does (*The keys every page shares* in `getting-around.md`).
 
 ### What gives way
 
@@ -764,7 +766,7 @@ nothing to close, and the chord does nothing there; the window closes from its t
 app menu. The letter is read off the key a person typed, as a browser reads it — Ctrl+Y on a Dvorak
 board is redo, though its key is where T is on QWERTY — and off the key's place only when it typed no
 Latin letter. Nothing else in the app binds these: the editors' chords with a digit carry Alt or
-Shift. The shortcut sheet lists them under *Document tabs*.
+Shift. The list of keyboard shortcuts has them under *Document tabs*.
 
 **Reordering** is the page strip's: a drag along the strip (`startDrag`, the tab under the pointer,
 a bar where it would land, no click after the drop) or Shift and an arrow on the focused tab, which
