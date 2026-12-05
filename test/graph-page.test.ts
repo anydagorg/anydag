@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { boundsOf, centreOn, dotZoom, ease, fitTo, zoomAbout, ZOOM_MAX } from "@/graph/camera";
-import { chipsOf, dropRules, legendOf, onlyValue, orphansOf, toggleValue } from "@/graph/legend";
+import { chipsOf, dropRules, heldOf, legendOf, onlyValue, orphansOf, toggleValue } from "@/graph/legend";
 import { read, shown } from "@/graph/model";
 import { paletteOf } from "@/graph/palette";
 import { DEFAULT_FORCES, GROUP_BY_LINKS, simForces, viewOf, type GraphView } from "@/graph/view";
@@ -127,6 +127,16 @@ describe("the legend", () => {
     expect(chipsOf(graph, v)).toEqual([]);
   });
 
+  it("counts what Display holds off the drawing, the field it marks by too, and not the default's attachments", () => {
+    expect(heldOf(graph, view())).toBe(0);
+    expect(heldOf(graph, view({ rules: [{ field: "kind", hide: ["attachment"] }] }))).toBe(0);
+    const v = toggleValue(graph, view({ colourBy: "mood" }), "mood", "wild");
+    expect(heldOf(graph, v)).toBe(1);
+    expect(heldOf(graph, { ...v, colourBy: "kind" })).toBe(1);
+    expect(heldOf(graph, toggleValue(graph, v, "kind", "task"))).toBe(2);
+    expect(heldOf(graph, { ...v, orphans: false })).toBe(2);
+  });
+
   it("counts the files with no links", () => {
     expect(orphansOf(graph)).toBe(1);
   });
@@ -219,9 +229,6 @@ describe("the panel", () => {
         graph,
         view: v,
         palette: paletteOf(graph, v.colourBy),
-        shownFiles: 6,
-        shownLinks: 4,
-        groups: 0,
         onView: () => {},
         onLayout: () => {},
       }),
@@ -231,7 +238,7 @@ describe("the panel", () => {
     return [...select.matchAll(/<option[^>]*>([^<]*)<\/option>/g)].map((m) => m[1]);
   };
 
-  it("offers a field it has never heard of, by its own label, to colour and to group by", () => {
+  it("offers a field it has never heard of, by its own label, to mark and to group by", () => {
     const markup = draw(view({ colourBy: "mood" }));
     expect(options(markup, "data-dag-graph-colour-by")).toEqual(["Kind", "Tag", "Mood"]);
     expect(options(markup, "data-dag-graph-group-by")).toEqual(["Nothing", "Linked clusters", "Kind", "Tag", "Mood"]);

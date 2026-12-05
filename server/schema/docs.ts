@@ -22,7 +22,7 @@ import { route } from "./row";
 import { AnyKind, Diagnostic, Joined, NoteEvent, Project, Relinked, Sha1, Task, TextKind, TrashEntry, Version } from "./shapes";
 import { Rejoined } from "./projects";
 
-const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
+export const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
 
 /** The largest draft `POST /__board/diagnostics` will read. */
 const DRAFT_MAX = 4 * 1024 * 1024;

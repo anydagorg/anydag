@@ -130,6 +130,27 @@ describe("the app's words", () => {
     expect(taskLogWords(t("todo"), t("todo"))).toEqual([]);
   });
 
+  it("says a change of week by the Monday that names it, between the state's line and the owner's (#720)", () => {
+    const w = (week?: string, day?: string, state = "todo") => ({
+      ...t(state)!,
+      ...(week ? { week } : {}),
+      ...(day ? { day } : {}),
+    });
+    expect(taskLogWords(w(), w("2026-W50"))).toEqual(["Planned for the week of 7 Dec 2026"]);
+    expect(taskLogWords(w("2026-W49"), w("2026-W50"))).toEqual(["Moved to the week of 7 Dec 2026"]);
+    expect(taskLogWords(w("2026-W49"), w())).toEqual(["Taken out of the week of 30 Nov 2026"]);
+    /* Across a year's end, by the Monday's own year. */
+    expect(taskLogWords(w("2026-W53"), w("2027-W01"))).toEqual(["Moved to the week of 4 Jan 2027"]);
+    expect(taskLogWords({ ...w("2026-W49"), who: "claude-code" }, w("2026-W50", undefined, "in-progress"))).toEqual([
+      "Todo to In progress",
+      "Moved to the week of 7 Dec 2026",
+      "Back from claude-code",
+    ]);
+    /* A pick inside the week it was already in, and a day taken off, are no change of week. */
+    expect(taskLogWords(w("2026-W49"), w("2026-W49", "2026-12-03"))).toEqual([]);
+    expect(taskLogWords(w("2026-W49", "2026-12-03"), w("2026-W49"))).toEqual([]);
+  });
+
   it("says a move between projects by the project's title", () => {
     const launch = { name: "launch/launch", title: "Launch" };
     const site = { name: "site/site", title: "Launch" };

@@ -207,3 +207,80 @@ test("under 720px the tabs fold into the title and a count, and the count lists 
   await expect(page.locator("[data-dag-welcome]")).toBeVisible();
   await expect(fold).toHaveAttribute("aria-label", "Home: 2 open tabs");
 });
+
+/**
+ * Every place on the page header (#668): Tasks, the calendar, the Graph, Quizzes and the trash draw
+ * their controls on the one header — no bar of their own under it, nothing floating over the page —
+ * so above each there are the same two 40px rows. Their view options are one button called
+ * *Display*, never *Show* or *Colour*, reached by the keyboard as by the pointer, ringed when focused.
+ */
+const PLACES = [
+  { what: "Tasks", url: "/?tasks=1", here: "[data-dag-tasks]", display: "[data-dag-tasks-display-button]" },
+  {
+    what: "the calendar",
+    url: "/?calendar=month&date=2031-03-15",
+    here: "[data-dag-calendar]",
+    display: "[data-dag-calendar-show]",
+  },
+  { what: "the Graph", url: "/?graph=1", here: "[data-dag-graph-page]", display: "[data-dag-graph-display]" },
+  { what: "Quizzes", url: "/?quizzes=1", here: "[data-dag-quizzes]", display: null },
+  { what: "the trash", url: "/?trash=1", here: "[data-dag-trash]", display: null },
+];
+
+/** The focused element's ring: a `box-shadow` in the accent, as `chrome.css` draws it. */
+function ringed(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--dag-color-accent)";
+    document.body.append(probe);
+    const accent = getComputedStyle(probe).color;
+    probe.remove();
+    const el = document.activeElement as HTMLElement | null;
+    return !!el && el.matches(":focus-visible") && getComputedStyle(el).boxShadow.includes(accent);
+  });
+}
+
+for (const { what, url, here, display } of PLACES) {
+  test(`${what} is on the page header: two 40px rows above it at 1440 and 1024px, and Display by the keyboard`, async ({
+    page,
+  }) => {
+    await page.goto(url);
+    await expect(page.locator(here)).toBeVisible({ timeout: 15_000 });
+    for (const width of [1440, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect
+        .poll(() => rowsAbove(page), { message: `${width}px` })
+        .toEqual([
+          { top: 0, height: 40 },
+          { top: 40, height: 40 },
+        ]);
+      const spill = await header(page).evaluate((bar) => {
+        const box = bar.getBoundingClientRect();
+        return Array.from(bar.querySelectorAll<HTMLElement>("button, nav, input, select"))
+          .filter((el) => el.offsetParent !== null)
+          .some((el) => {
+            const r = el.getBoundingClientRect();
+            return r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5 || r.right > box.right + 0.5;
+          });
+      });
+      expect(spill, `${width}px`).toBe(false);
+    }
+    /* No view option goes by another name. */
+    await expect(header(page).getByRole("button", { name: /^(Show|Colour)\b/ })).toHaveCount(0);
+    if (!display) return;
+
+    /* Display: focused from the keyboard it wears the ring, Enter opens it, Escape shuts it. */
+    const button = header(page).locator(display);
+    await expect(button).toHaveAccessibleName(/^Display\b/);
+    await button.focus();
+    await expect.poll(() => ringed(page)).toBe(true);
+    await page.keyboard.press("Enter");
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    /* The card or the menu took the focus, so its first option is the next key away. */
+    await expect(button).not.toBeFocused();
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[role='dialog'], [role='menu']"))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(button).toBeFocused();
+  });
+}

@@ -2,7 +2,7 @@
 
 Generated from `docs/parity.json` by `npm run parity` — edit that file, never this one.
 
-**158 features, 0 gaps, 97 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
+**160 features, 0 gaps, 99 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
 through each of the three ways in: a route the page calls, an `anydag` command, an MCP tool. A name is
 done; ↳ is covered by something more general in that interface; ✗ is refused on purpose; · is outside the
 admin CLI — `anydag` administers vaults, files as whole documents, the trash, sync, logs, pictures and
@@ -89,6 +89,8 @@ above must say so. The one switch today is `cloud`, and no release build says it
 | Change a task's state (one of seven), priority, due date, start date, who, project or milestone, or make a note a task and back | `POST /__board/task` | · | `task_set` |
 | Add a line to a task's log, the last section of its file; the app adds its own on a change of state, project or who | `POST /__board/task/log` | · | `task_log` |
 | Give a task the vault's next number (#31), never one given before, also after its task was trashed | `POST /__board/task/number` | · | ↳ `task_create` `task_set` [13] |
+| Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week | `POST /__board/task/plan` | · | `task_plan` |
+| A week's tasks, with what is carried into this week from a week that ended, left this week, picked for today or overdue — worked out, never written | `GET /__board/week` | · | `task_week` |
 | Make a task a sub-task of another by its number, or of none; a loop through any chain is refused in words | `POST /__board/task/parent` | · | `task_parent` |
 | Say which task a task waits on by its number, or none; a loop through any chain is refused in words | `POST /__board/task/blocked-by` | · | `task_blocked_by` |
 
