@@ -38,6 +38,7 @@
  */
 import { type FrontRead, readFront } from "./front";
 import { cleanTitle } from "./format";
+import { keptOfFront } from "./kept";
 import { kindOfFront } from "./kind";
 import { remindOfFront } from "./remind";
 import { seriesOf, type Series } from "./repeat";
@@ -56,6 +57,9 @@ export interface NoteEvent extends Partial<Series> {
   where?: string;
   /** How long before its start it reminds, `30m` (`remind.ts`, #737). */
   remind?: string;
+  /** Kept from another calendar (`kept.ts`, #739): that calendar's name and the outside event's id. */
+  from?: string;
+  uid?: string;
 }
 
 /**
@@ -145,8 +149,11 @@ export function eventOf(text: string): NoteEvent | undefined {
   return eventOfFront(readFront(text));
 }
 
-/** The kinds whose `start:` is not an event's: a note that says one is never an event. */
-const OTHER_KINDS: ReadonlySet<string | undefined> = new Set(["task", "project"]);
+/**
+ * The kinds whose `start:` is not an event's: a note that says one is never an event. `note` is the
+ * line *Turn into a note* leaves where taking `kind:` out would make a `start:` read as an event (#721).
+ */
+const OTHER_KINDS: ReadonlySet<string | undefined> = new Set(["task", "project", "note"]);
 
 /** {@link eventOf} over a frontmatter read once (`readFront`). */
 export function eventOfFront(front: FrontRead): NoteEvent | undefined {
@@ -165,6 +172,7 @@ export function eventOfFront(front: FrontRead): NoteEvent | undefined {
     ...(where ? { where } : {}),
     ...seriesOf(fields),
     ...remindOfFront(data),
+    ...keptOfFront(data),
   };
 }
 
@@ -182,7 +190,8 @@ function eventChangeFor(text: string, change: EventChange): EventChange {
   if ("kind" in change) return change;
   const front = readFront(text);
   const kind = kindOfFront(front);
-  if (typeof change.start === "string" && !OTHER_KINDS.has(kind) && kind !== "event" && !eventOfFront(front))
+  /* A plain note — no kind, or the `kind: note` *Turn into* writes (#721) — given a start is an event. */
+  if (typeof change.start === "string" && (kind === undefined || kind === "note") && !eventOfFront(front))
     return { kind: "event", ...change };
   if (change.start === null && kind === "event") return { kind: null, ...change };
   return change;

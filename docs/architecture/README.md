@@ -37,7 +37,7 @@ its conformance suite. A change here that makes a file read or write differently
 | [`getting-around.md`](getting-around.md) | Pan, zoom and the pan modifier. |
 | [`settings.md`](settings.md) | Preferences, the Settings modal, and why a snapshot reads none of them. |
 | [`prompt-cards.md`](prompt-cards.md) | A model writes the DSL: the card, the providers (Claude Code, OpenCode, Codex, HTTP), the fix loop, rewriting an existing diagram, and flashcards for a quiz. |
-| [`sidebar.md`](sidebar.md) | The shell, the file tree and its operations, selection, the search dialog, folders, the page foot and the document tabs. |
+| [`sidebar.md`](sidebar.md) | The shell, the file tree and its operations, selection, Search, folders, the page foot and the document tabs. |
 | [`icons.md`](icons.md) | Four vocabularies behind one `icon=` attribute, and where the art lives. |
 | [`editing.md`](editing.md) | Every gesture is a write to the board file: the table of gestures, the leader key, picking inside a diagram, the controls and text emphasis. |
 | [`editing-drag.md`](editing-drag.md) | What a drop means in each dialect, the controls the file needed, and converting a Mermaid paste. |
@@ -64,6 +64,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Section | File |
 |---|---|
 | A git graph's lanes | [`editing.md`](editing.md) |
+| A kept outside event | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | A reminder | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | An md card's text, in place | [`editing.md`](editing.md) |
 | AnyDag | [`overview.md`](overview.md) |
@@ -162,6 +163,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The visual review | [`gate-and-releases.md`](gate-and-releases.md) |
 | Things that will bite | [`things-that-will-bite.md`](things-that-will-bite.md) |
 | Tidy up | [`groups-guides-tidy.md`](groups-guides-tidy.md) |
+| Turn into | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | Turning AI off | [`settings.md`](settings.md) |
 | Vaults | [`server.md`](server.md) |
 | What the server cannot forge | [`sync.md`](sync.md) |

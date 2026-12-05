@@ -172,7 +172,7 @@ const LIST_ROW_STATES = [
   { name: "refused", selector: /\.dag-listrow\[data-refused\]/ },
 ];
 /** The rows that are list rows: `ListRow` itself and the lists that draw one. */
-const LIST_ROWS = /\.dag-(?:listrow|tasks__row|trash__row)\b/;
+const LIST_ROWS = /\.dag-(?:listrow|tasks__row|trash__row|quizzes__row)\b/;
 
 /** Every rule in the chrome's stylesheets, as a selector and its declarations, `@media` blocks opened. */
 function chromeRules() {
@@ -245,7 +245,18 @@ for (const r of rules)
  * 640 or 680 and still look like it follows the rule. Two parts are closed enough to hold: no rule in
  * the chrome types `650px` but that one, and the pages the rule names read the column.
  */
-const COLUMN_READERS = [".dag-home__column", ".dag-state"];
+const COLUMN_READERS = [
+  ".dag-home__column",
+  ".dag-state",
+  /* The pages of #680: the Quizzes list, a quiz's form and its sheet, a practice run, */
+  ".dag-quizzes__column",
+  ".dag-quiz > *",
+  ".dag-quiz-sheet",
+  ".dag-run--page > *",
+  /* an attachment and the Assistant's turns. */
+  ".dag-file__head, .dag-file__body",
+  ".dag-assistant .dag-chat-turns",
+];
 const columnProblems = [];
 for (const r of rules) {
   if (!/\b650px\b/.test(r.decls)) continue;
@@ -261,44 +272,117 @@ for (const reader of COLUMN_READERS)
 /* ---- Every place on the page header, and Display the one name for view options (#668) ---- */
 
 /*
- * DESIGN.md's *Every place on the page header*: the five pages that had a bar of their own hand their
- * controls to the one header, and view options are called Display everywhere. Two parts of that are
- * closed enough to hold: each page is given a `PageHeader` and calls it, and draws no bar of its own;
- * and no control in `src/` is worded with the names the view options had before.
+ * DESIGN.md's *Every place on the page header*: no page draws a bar of its own under the header, and
+ * view options are called Display everywhere. Three parts of that are closed enough to hold: each
+ * page listed with `given` is handed a `PageHeader` and calls it; none of them draws the bar it had
+ * (a quiz's form, whose header the app draws, is held by that alone); and no control in `src/` is
+ * worded with the names the view options had before. A practice run is also asked of the app: every
+ * `<Runner>` in `App.tsx` is handed the header, since a read-only page, with none, keeps the run's own
+ * head.
  */
 const HEADER_PAGES = [
-  { page: "Tasks", file: "src/ui/Tasks.tsx", bar: "dag-tasks__bar" },
-  { page: "the Calendar", file: "src/ui/Calendar.tsx", bar: "dag-calendar__bar" },
-  { page: "the Graph", file: "src/ui/graph/GraphPage.tsx", bar: "dag-graph__hint" },
-  { page: "Quizzes", file: "src/ui/quiz/Gallery.tsx", bar: "dag-quizzes__bar" },
-  { page: "the Trash", file: "src/ui/Trash.tsx", bar: "dag-trash__bar" },
+  { page: "Tasks", file: "src/ui/Tasks.tsx", given: true, bar: "dag-tasks__bar" },
+  { page: "This week", file: "src/ui/ThisWeek.tsx", given: true, bar: null },
+  { page: "the Calendar", file: "src/ui/Calendar.tsx", given: true, bar: "dag-calendar__bar" },
+  { page: "the Graph", file: "src/ui/graph/GraphPage.tsx", given: true, bar: "dag-graph__hint" },
+  { page: "Quizzes", file: "src/ui/quiz/Gallery.tsx", given: true, bar: "dag-quizzes__bar" },
+  { page: "a quiz", file: "src/ui/quiz/Editor.tsx", given: false, bar: "dag-quiz__bar" },
+  { page: "a practice run", file: "src/ui/quiz/Runner.tsx", given: true, bar: null },
+  { page: "the Trash", file: "src/ui/Trash.tsx", given: true, bar: "dag-trash__bar" },
 ];
 /** The words a view option was called before Display, as a control's whole label. */
 const OLD_NAMES = /(?:>\s*|aria-label="|label: ")(Show|Colour|Colour by|Colour and filter)\s*(?:<|")/;
 const headerProblems = [];
-for (const { page, file, bar } of HEADER_PAGES) {
+for (const { page, file, given, bar } of HEADER_PAGES) {
   const text = fs.readFileSync(at(file), "utf8");
-  if (!/header: PageHeader/.test(text) || !/\{header\(\{/.test(text))
+  if (given && (!/header\??: PageHeader/.test(text) || !/header\(\{/.test(text)))
     headerProblems.push(`${page} (${file}) does not hand its controls to the page header through a PageHeader`);
+  if (bar && text.includes(`className="${bar}"`))
+    headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
+}
+/* The two pages that own their header and had a strip under it (#680): each draws the one header. */
+for (const { page, file, bar } of [
+  { page: "a table", file: "src/ui/table/TablePage.tsx", bar: "dag-tablepage__bar" },
+  { page: "the Assistant", file: "src/assistant/Page.tsx", bar: "dag-assistant__head" },
+]) {
+  const text = fs.readFileSync(at(file), "utf8");
+  if (!/<Toolbar\b/.test(text)) headerProblems.push(`${page} (${file}) does not draw the page header`);
   if (text.includes(`className="${bar}"`))
     headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
 }
-(function walk(dir) {
+for (const [element] of fs.readFileSync(at("src", "App.tsx"), "utf8").matchAll(/<Runner\b[^]*?\/>/g))
+  if (!/\bheader=\{/.test(element))
+    headerProblems.push("src/App.tsx draws a <Runner> without the page header, so the run draws a head of its own");
+/** Every file under `dir` whose name passes `wanted`, handed to `visit` with its path. */
+function eachSource(dir, wanted, visit) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) walk(p);
-    else if (e.name.endsWith(".tsx")) {
-      const lines = fs.readFileSync(p, "utf8").split("\n");
-      lines.forEach((line, i) => {
-        const m = OLD_NAMES.exec(line);
-        if (m)
-          headerProblems.push(
-            `${path.relative(root, p)}:${i + 1} names a view option "${m[1]}"; view options are Display on every page`,
-          );
-      });
-    }
+    if (e.isDirectory()) eachSource(p, wanted, visit);
+    else if (wanted(e.name)) visit(p);
   }
-})(at("src"));
+}
+eachSource(
+  at("src"),
+  (name) => name.endsWith(".tsx"),
+  (p) => {
+    const lines = fs.readFileSync(p, "utf8").split("\n");
+    lines.forEach((line, i) => {
+      const m = OLD_NAMES.exec(line);
+      if (m)
+        headerProblems.push(
+          `${path.relative(root, p)}:${i + 1} names a view option "${m[1]}"; view options are Display on every page`,
+        );
+    });
+  },
+);
+
+/* ---- The Calendar's frame (#741) ---- */
+
+/*
+ * DESIGN.md's *The Calendar's frame*: three ranges and nothing else, the range in the header's title
+ * place, the plan's side and its sheet, and no small month. Read off the sources that write them.
+ */
+const calendarProblems = [];
+{
+  const model = fs.readFileSync(at("src", "calendar", "model.ts"), "utf8");
+  const views = /export const VIEWS = \[([^\]]*)\] as const/.exec(model);
+  const ranges = views
+    ? views[1]
+        .split(",")
+        .map((v) => v.trim().replace(/"/g, ""))
+        .filter(Boolean)
+    : [];
+  if (ranges.join(",") !== "day,week,month")
+    calendarProblems.push(`the calendar's ranges are ${ranges.join(", ") || "not found"}; they are day, week and month`);
+  const page = fs.readFileSync(at("src", "ui", "Calendar.tsx"), "utf8");
+  if (!/\bwhere: \{/.test(page)) calendarProblems.push("the Calendar does not hand the header its range as `where`");
+  for (const part of ["<PlanSide", "<PlanSheet", "<RangeSwitch", "<WeekGoing"])
+    if (!page.includes(part)) calendarProblems.push(`the Calendar does not draw ${part.slice(1)}`);
+  eachSource(
+    at("src"),
+    (name) => /\.(tsx?|css)$/.test(name),
+    (p) => {
+      if (/dag-cal-mini|MiniMonth/.test(fs.readFileSync(p, "utf8")))
+        calendarProblems.push(`${path.relative(root, p)} still draws the small month; the range's words open the month`);
+    },
+  );
+  /* *Hours* (#743): offered beside *List*, never less than 09:00 to 18:00, drawn, and never scrolled. */
+  if (!/const CAL_LAYOUTS = \["list", "hours"\] as const/.test(model))
+    calendarProblems.push("a week's and a day's layouts are not List and Hours");
+  if (!/LAYOUTS: [^\n]*= \{ week: CAL_LAYOUTS, day: CAL_LAYOUTS \}/.test(model))
+    calendarProblems.push("a week and a day do not each offer List and Hours");
+  const hours = fs.readFileSync(at("src", "calendar", "hours.ts"), "utf8");
+  if (!/HOURS_AT_LEAST = \{ from: 9, to: 18 \} as const/.test(hours))
+    calendarProblems.push("the hours drawn are not never less than 09:00 to 18:00");
+  if (!page.includes("<CalendarHours")) calendarProblems.push("the Calendar does not draw CalendarHours");
+  const sheet = fs.readFileSync(at("src", "styles", "chrome", "14-calendar.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const [, selector, body] of sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+    if (
+      /\.dag-cal-hrs(?:__body|__column|__gutter)?(?![\w-])/.test(selector) &&
+      /overflow(?:-[xy])?:\s*(?:auto|scroll)/.test(body)
+    )
+      calendarProblems.push(`the Hours grid scrolls (${selector.trim()}); it is fitted to the window`);
+}
 
 /* ---- Find and run is one field, in three groups (#676) ---- */
 
@@ -331,6 +415,57 @@ const findProblems = [];
   }
 }
 
+/* ---- Search is a page in a tab (#677) ---- */
+
+/*
+ * DESIGN.md's *Search, a page*: the page is not a dialog; its results are `ListRow`s grouped under
+ * a file's label in the label voice, and the tab it opens in says the query. Read off the page and
+ * the tab model, which is where the order and the name are written.
+ */
+const searchProblems = [];
+{
+  const file = at("src", "ui", "SearchPage.tsx");
+  const src = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (!src) searchProblems.push("src/ui/SearchPage.tsx is missing");
+  else {
+    if (!/<ListRow\b/.test(src)) searchProblems.push("the page's results are not ListRow");
+    if (!/className="dag-voice-label"/.test(src))
+      searchProblems.push("a file's group heading is not in the label voice (dag-voice-label)");
+    if (/data-dag-boards|BoardBrowser/.test(src)) searchProblems.push("the page still draws the search dialog");
+    if (/from "\.\/Dialog"/.test(src)) searchProblems.push("Search is drawn as a Dialog, not a page");
+  }
+  const tabs = at("src", "ui", "tabs", "model.ts");
+  const tabSrc = fs.existsSync(tabs) ? fs.readFileSync(tabs, "utf8") : "";
+  if (!/q\.has\("search"\)/.test(tabSrc)) searchProblems.push("the address has no search place");
+  if (!/`Search: \$\{query\}`/.test(tabSrc)) searchProblems.push("the tab does not say the query");
+}
+
+/* ---- This week: four bands, three answers, a count told by length (#726) ---- */
+
+/*
+ * DESIGN.md's *This week*: the bands come in one order under one name each, a carried row offers its
+ * three answers in one order, and the header's bar is a `progressbar` that says its value, so the
+ * count is never told by a hue. Read off the model and the page, which is where they are written.
+ */
+const WEEK_BANDS = ["Carried over", "Today", "Left this week", "Done this week"];
+const WEEK_ANSWERS = ["Keep", "Backlog", "Cancel"];
+const weekProblems = [];
+{
+  const read = (file) => (fs.existsSync(at(file)) ? fs.readFileSync(at(file), "utf8") : "");
+  const model = read("src/ui/weekModel.ts");
+  const page = read("src/ui/ThisWeek.tsx");
+  const keys = [...(/BANDS = \[([^\]]*)\]/.exec(model)?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+  const bands = keys.map((k) => new RegExp(`\\b${k}: "([^"]+)"`).exec(model)?.[1]);
+  if (bands.join() !== WEEK_BANDS.join()) weekProblems.push(`the bands are ${bands.join(", ") || "not found"}`);
+  const answers = [...(/const ANSWERS[^=]*= \[([\s\S]*?)\n\];/.exec(page)?.[1] ?? "").matchAll(/label: "([^"]+)"/g)].map(
+    (m) => m[1],
+  );
+  if (answers.join() !== WEEK_ANSWERS.join())
+    weekProblems.push(`a carried row's answers are ${answers.join(", ") || "not found"}`);
+  if (!/role="progressbar"/.test(page) || !/aria-valuenow=/.test(page))
+    weekProblems.push("the header's bar is not a progressbar that says its value");
+}
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
@@ -343,11 +478,21 @@ if (findProblems.length) {
   for (const p of findProblems) console.error(`  ${p}`);
   process.exit(1);
 }
+if (searchProblems.length) {
+  console.error(`Search is not drawn as DESIGN.md says (*Search, a page*):\n`);
+  for (const p of searchProblems) console.error(`  ${p}`);
+  process.exit(1);
+}
 if (rowProblems.length) {
   console.error(`${rowProblems.length} list row problem(s): a state told by hue, a name struck through, a slot or a weight:\n`);
   for (const p of rowProblems) console.error(`  ${p}`);
   console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*), and a");
   console.error("task's row keeps three fixed slots with only what needs the person heavy (*A task's row*).");
+  process.exit(1);
+}
+if (weekProblems.length) {
+  console.error(`This week is not drawn as DESIGN.md says (*This week*):\n`);
+  for (const p of weekProblems) console.error(`  ${p}`);
   process.exit(1);
 }
 if (columnProblems.length) {
@@ -356,6 +501,37 @@ if (columnProblems.length) {
   console.error("\nText pages share one column, written once as --chrome-column (DESIGN.md, *Home*).");
   process.exit(1);
 }
+/*
+ * DESIGN.md's *Details*: the one home for a thing's properties (#670). Every part Details draws is made
+ * of the one property line, so a page cannot grow a grid of labels of its own beside it; the line's
+ * height is the row size; and Settings has no tab for one document's properties.
+ */
+const DETAILS_PARTS = [
+  { what: "a board's own properties", file: "src/ui/BoardDetails.tsx" },
+  { what: "a task's", file: "src/ui/TaskPanel.tsx" },
+  { what: "a project's", file: "src/ui/ProjectBar.tsx" },
+  { what: "an event's", file: "src/ui/EventBar.tsx" },
+  { what: "a note's", file: "src/ui/NoteView.tsx" },
+  { what: "what links here", file: "src/refs/Backlinks.tsx" },
+  { what: "a board item's fields", file: "src/edit/Props.tsx" },
+];
+const detailsProblems = [];
+for (const { what, file } of DETAILS_PARTS) {
+  const text = fs.readFileSync(at(file), "utf8");
+  if (!/<PropLine\b/.test(text)) detailsProblems.push(`${what} (${file}) is not drawn as property lines (PropLine)`);
+  if (/dag-taskpanel__(?:grid|label|value)\b/.test(text))
+    detailsProblems.push(`${what} (${file}) draws the old grid of labels instead of property lines`);
+}
+{
+  const css = fs.readFileSync(at("src/styles/chrome/22-details.css"), "utf8");
+  const rule = css.match(/\.dag-propline\s*\{([^}]*)\}/);
+  if (!rule || !/min-height:\s*var\(--chrome-row-prop\)/.test(rule[1]))
+    detailsProblems.push("a property line (.dag-propline) does not read the row size, --chrome-row-prop");
+  const tabs = fs.readFileSync(at("src/settings/tabs.ts"), "utf8");
+  if (/"board-layout"|board: "This board"/.test(tabs))
+    detailsProblems.push("Settings has a tab for one document's properties (src/settings/tabs.ts): they are in its Details");
+}
+
 if (headerProblems.length) {
   console.error(`${headerProblems.length} page(s) not on the one page header, or a view option not called Display:\n`);
   for (const p of headerProblems) console.error(`  ${p}`);
@@ -364,6 +540,20 @@ if (headerProblems.length) {
   );
   process.exit(1);
 }
+if (detailsProblems.length) {
+  console.error(`${detailsProblems.length} Details problem(s):\n`);
+  for (const p of detailsProblems) console.error(`  ${p}`);
+  console.error("\nDetails is the one home for properties, each one property line (DESIGN.md, *Details*).");
+  process.exit(1);
+}
+if (calendarProblems.length) {
+  console.error(`${calendarProblems.length} calendar frame problem(s):\n`);
+  for (const p of calendarProblems) console.error(`  ${p}`);
+  console.error(
+    "\nThe Calendar is Day, Week and Month, its range in the header, and the plan at the side; Hours is fitted to the window (DESIGN.md, *The Calendar's frame* and *Hours*).",
+  );
+  process.exit(1);
+}
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, and its Hours are fitted to the window and never scroll; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties`,
 );

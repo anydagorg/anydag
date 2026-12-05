@@ -56,11 +56,13 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `table_list` · `table_read` · `table_create` · `table_write` · `table_rename` · `table_duplicate` · `table_delete` · `table_title` · `table_check` | tables, the same way, and `table_check` for the `ET_`/`WT_` codes (with `text`, a draft's) |
 | `table_get` · `table_edit` | a table as data — every tab, column and row with its id, and each cell as written and as read — and edits to its cells, rows, columns and tabs by those ids, which never lose a person's edit to another row |
 | `task_list` · `task_create` · `task_set` · `task_log` | tasks — notes with `kind: task`, a `number` (`#31`), a `state` (one of seven) and maybe a `priority:`, a `due:`, a `start:` and a `who:`; the list narrows to a `number`, a `project`, a `state` or a `tag`; `task_log` adds a line to the task's log |
-| `task_plan` · `task_week` | a task's `week:` (the week it is planned for, `2026-W49`, or `this` / `next`) and `day:` (its pick for one day inside the week, or `today`), set and cleared; a week's tasks with what is carried over from a week that ended, left this week, picked for today or overdue — worked out, never written |
+| `task_plan` · `task_week` | a task's `week:` (the week it is planned for, `2026-W49`, or `this` / `next`) and `day:` (its pick for one day inside the week, or `today`), set and cleared (`task_plan` takes a `state` too, written in the same write: `backlog` with `week: "none"` sends it to Backlog); a week's tasks with what is carried over from a week that ended, left this week, picked for today or overdue — worked out, never written |
 | `task_parent` · `task_blocked_by` | a sub-task's `parent:` and the task a task waits on (`blocked-by:`), each the other task's number or `"none"`; a loop through any chain is refused in words, and `task_list` says each task's `subtasks` count and whether it is `blocked` |
+| `turn_into` | a note, a task, an event or a project turned into another of the four in one step: only its `kind:` line changes, every other line stays (so turning it back restores it), and what the new kind lacks is filled in — a task's number and state, an event's start at the next whole hour on the task's day; a task made a project takes its sub-tasks as the project's tasks |
 | `event_list` · `event_create` · `event_set` | events — notes that say `kind: event`, with a `start:`, maybe an `end:`, a `where:` (an address, or a link) and a `remind:` (`30m`, `1h`, `1d`: how long before its start, or each occurrence's, the app notifies, while it is open); an event across days is one event; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag`. An event that repeats is one file (`repeat`, `until`); **`event_set` on one needs `scope`**: `"this"` with the occurrence's `date` changes that day alone, `"all"` the series |
 | `calendar_range` | what a day, a week or a month holds — the calendar's own answer: each day's marks (a deadline, overdue once passed; a project's milestone or target; an event all day), its events by time and where each is from, the tasks picked for it and how many notes were made on it; a day and a week add the week's tasks with no day yet, how many are done, how many wait in Todo, and what next week holds; a month says each week's count instead of picked tasks. Read only, in the vault's time zone |
 | `calendar_list` | the person's other calendars, by name, and when each was last read. With `since` and `until`, `event_list` adds their events as `outside`: not files, and nothing here changes them. **Never an address**: adding, reading again and removing a calendar are the person's, in Settings, and no tool takes or answers one |
+| `event_keep` · `event_follow` | keep an outside event in the vault, so notes on it have a file: `event_keep` with its `calendar` (name or id) and `uid` (from `outside`; a repeating one's `start` too) makes a `kind: event` note with `from:` (the calendar's name) and `uid:`, drawn as one row with it. When `event_list`'s `kept.state` is `moved`, the note keeps its own time until `event_follow` moves it there; `gone` means the calendar dropped it and the note stays |
 | `project_list` · `project_read` · `project_create` · `project_set` · `project_rename` | projects — notes with `kind: project`, a `state:`, a `target:` and `milestones:`; a task joins one by a `project:` line, and the read says its progress and its tasks |
 | `tag_list` · `tag_apply` · `tag_rename` · `tag_delete` · `tag_color` | tags — a frontmatter `tags:` on any document — with each one's colour and how many documents carry it (with `tag`, which ones); adding and taking them off one document (a tag the vault has never seen is created); renaming or merging one everywhere (**ask first before a merge**); deleting one everywhere, **only when asked**, with `confirm`; and a tag's colour, one of the ten hues. `note_create`, `task_create` and `event_create` take `tags` too |
 | `search` · `refs` · `resolve` | the page's search over every board, note, quiz and table — with a `tag`, only what carries it; references and backlinks; what a `dag:<id>` names |
@@ -130,6 +132,7 @@ anydag tidy plan                       # straighten it, as `space T` does, and w
 | `anydag sync` | this vault's end-to-end encrypted link to a sync server: `anydag sync status`, `anydag sync now`, `anydag sync devices`; `anydag sync pair <server> <code>` then `anydag sync link --upload`, `--download <remote>` or `--merge <remote>`, which ask for the passphrase with no echo (or `--passphrase-file`) — **the person's to run, never an agent's**, and an upload prints the recovery code once. Only in builds with the `cloud` switch on: an off build answers `anydag sync …` with one line saying so, and lists none of it in `anydag --help` |
 | `anydag snapshot` · `anydag tidy` · `anydag board export` · `anydag note export` | the laid-out page — and a note as a PDF: `anydag note export <name> --format pdf -o notes.pdf`, the page's own print of it, embedded boards and all; `--format zip` is the text with every picture and attachment it names beside it |
 | `anydag vault` | `anydag vault ls`, `open <path>`, `create <parent> <name>`, `close <id>` (`--forget` takes it off the list), and `anydag vault transfer <name> --to <id>` — every other command acts in the vault `--vault <path-or-id>` or `ANYDAG_VAULT` names, else the one opened last; nothing here ever deletes a folder |
+| `anydag tasks convert` | a vault written before `kind:` lines — tasks as `status:`, projects as a folder with a `project: active` note — made the new form: `--dry-run` prints every file and line and writes nothing; a file changed while it ran is skipped and named (exit 3, run it again). It rewrites many files with no undo: **run it only when the person asks**, and show them the dry run first |
 | `anydag settings` | the app's preferences and the vault's, as `key=value` |
 | `anydag telemetry` | whether this install sends anonymous logs and where: `anydag telemetry` says, and `on`, `off` or `ask` change it — **the person's answer, never yours to give**; MCP has no tool for it. Only in builds with the `cloud` switch on, like `anydag sync` |
 | `anydag serve` · `anydag mcp` | serve a vault and the page to a browser; run the MCP server over stdio |
@@ -458,7 +461,8 @@ a paragraph of yours they edited comes back unwrapped. That is by design. A writ
 note is open lands in the editor as it stands, and one that crosses theirs is merged line by line.
 
 **A task is a note whose frontmatter says `kind: task`**, and nothing else marks one — **a
-`status:` line means nothing**. It has a `number:`, the vault's count for it (said and typed `#31`),
+`status:` line means nothing** (a vault that still has them is the person's to bring across, with
+`anydag tasks convert`; do not rewrite them one by one unasked). It has a `number:`, the vault's count for it (said and typed `#31`),
 a `state:`, and may have a `priority:`, a `due:` and a `start:` date, and a `who:`, the agent it is
 handed to. It is listed with the notes, drawn with its state in the sidebar, and gathered on the
 Tasks page (a list, and a board of seven columns); its body is its description, written exactly as
@@ -486,13 +490,16 @@ state?, priority?, due?, start?, who?}` (`null` takes a line out; `kind: null` m
 again and leaves every other line in the file, so `kind: "task"` brings it back as it was) or the
 `task_set` tool. **A sub-task is a task with `parent: 31`**, and `blocked-by: 29` says a task waits on
 task 29 — both by number, set with `task_parent` and `task_blocked_by`; a parent's count and
-whether a task is blocked are worked out, never written. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
+whether a task is blocked are worked out, never written. **To change what a note is — a note, a
+task, an event or a project — use `turn_into {name, to}`** rather than editing the `kind:` line: it
+fills in what the new kind needs (a number, a state, a start) and turns a task's sub-tasks into a
+project's tasks when a task becomes a project. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
 unless you name a folder. **Plan with a week and a day, not a date**: `week: 2026-W49` is the week a
 task is planned for (an ISO week label; in a vault whose weeks start on Sunday or Saturday, the week
 that holds that ISO week's Monday) and `day: 2026-12-04` a pick for today inside it — `task_plan`
-writes both, keeping the day inside the week. `due:` is a deadline, and rare. Never write that a task
-is carried over: a task planned for a past week and not finished reads as carried by itself
-(`task_week`). **A task keeps a log**, the last section of its file: `## Log`, then one
+writes both, keeping the day inside the week, and takes a `state` with them. `due:` is a deadline,
+and rare. Never write that a task is carried over: a task planned for a past week, not finished and
+not in `backlog`, reads as carried by itself (`task_week`). **A task keeps a log**, the last section of its file: `## Log`, then one
 line for each entry, `- 2026-12-02 10:05  Todo to In progress` (a date and time in the vault's time
 zone, two spaces, the words). The app writes the lines for a change of state, week, project or `who`; to say
 what you did, `task_log {name, text}` (or `POST /__board/task/log`) adds yours as the file's last line,
@@ -544,6 +551,9 @@ each keeps that wall-clock time in their zone, `monthly` on the 31st falls on a 
 day, and `yearly` on 29 February on 28 February. Never write a file per occurrence. To move one
 day alone, `event_set` with `scope: "this"` and that `date`: it becomes a file of its own and the
 series skips the date; `scope: "all"` changes the series.
+**An event kept from another calendar** carries `from:` — that calendar's name as Settings shows it,
+never its address — and `uid:`, the outside event's id; make one with `event_keep`, not by hand. Its
+own `start:` and `end:` are its time: a refresh of the calendar never rewrites it.
 The Calendar page (`?calendar=1`) draws tasks, events and notes together — a note on the day it was
 made, which is the store's record (`created` in `/__board/list`), never a line in the file.
 

@@ -39,6 +39,10 @@ export const Task = named(
     items: about("Its check items: how many are ticked, of how many.", z.object({ done: z.int(), total: z.int() }).optional()),
     body: about("Present when the note has a body under its frontmatter.", z.literal(true).optional()),
     changed: about("The file's modified time, in ms.", z.number().optional()),
+    doneOn: about(
+      "The day a done task was finished, `YYYY-MM-DD`, off its log's last change of state (#726).",
+      z.string().optional(),
+    ),
   }),
 );
 
@@ -62,7 +66,7 @@ export const Joined = named(
 
 export const NoteEvent = named(
   "Event",
-  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`).",
+  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`). `from` and `uid` say it was kept from another calendar: that calendar's name — never its address — and the outside event's own id.",
   z.object({
     start: z.string(),
     end: z.string().optional(),
@@ -71,6 +75,8 @@ export const NoteEvent = named(
     until: z.string().optional(),
     skip: z.array(z.string()).optional(),
     remind: z.string().optional(),
+    from: z.string().optional(),
+    uid: z.string().optional(),
   }),
 );
 

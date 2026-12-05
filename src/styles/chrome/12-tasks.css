@@ -8,7 +8,7 @@
  * Names claimed, grepped first: `dag-task-*` (`dag-task-priority`, `dag-task-pri`), `data-priority`, `dag-tasks*`, `dag-taskbar*`, `dag-toolbar__make-task`,
  * `dag-sidebar__badge`, `data-dag-task*`, `data-dag-tasks*`, `data-dag-taskbar*`, `data-dag-taskline`,
  * `data-dag-sidebar-task*`, `data-dag-sidebar-new-task`, `data-dag-note-make-task`, the storage key
- * `dag:tasks-view`, and the query key `tasks`.
+ * `dag:tasks-view`, `dag-week*`, `data-dag-week*`, and the query key `tasks`.
  * ------------------------------------------------------------------------------------------------- */
 /* The seven state marks (#723): one inline SVG in `currentColor`, told apart by shape — dotted,
    dashed, open, half, three quarters, full, struck — so the hues below only sort them. To do is slate
@@ -1029,55 +1029,14 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
   color: var(--dag-color-dangerText);
 }
 
-/* A task's own page (#311): the text in its column, the properties as the page's Details, in the
-   side panel beside it (#669), which owns the width and the border. A narrow window, or the window
-   row's Details, folds them into one line of pills under the title (`TaskPropsLine`) — `NoteView`
-   draws one or the other. */
-.dag-taskpanel {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 18px 16px 24px;
-  font-size: var(--chrome-text-md);
-}
-.dag-taskpanel__head { margin: 0 0 10px; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
-.dag-taskpanel__grid { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 2px 8px; }
-.dag-taskpanel__label { min-height: 32px; display: inline-flex; align-items: center; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
-.dag-taskpanel__value { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; min-height: 32px; color: var(--dag-color-ink); }
-.dag-taskpanel__value .dag-tasks__bar-track { width: 96px; }
+/* A task's own page (#311): its properties are the page's Details (#670, `22-details.css`), or —
+   with Details shut or a window too narrow for it — one line of pills under the title
+   (`TaskPropsLine`). `NoteView` draws one or the other. These are the parts both share. */
 .dag-taskpanel__muted { color: var(--dag-color-slate); }
-.dag-taskpanel__none { color: var(--dag-color-slate); }
-.dag-taskpanel__pick {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 6px;
-  margin-left: -6px;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  border-radius: var(--dag-ui-radius-control);
-}
-.dag-taskpanel__pick:hover:not(:disabled) { background: var(--dag-color-paper100); }
-.dag-taskpanel__pick:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.dag-taskpanel__pick:disabled { cursor: default; }
-.dag-taskpanel__chevron { color: var(--dag-color-slate); }
-.dag-taskpanel__pick:disabled .dag-taskpanel__chevron { display: none; }
 .dag-taskpanel__distance { font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
 .dag-taskpanel__distance[data-late] { color: var(--dag-color-dangerText); font-weight: var(--dag-ui-weight-strong); }
-.dag-taskpanel__rule { margin: 14px 0; border: 0; border-top: 1px solid var(--dag-color-outlineSoft); }
-.dag-taskpanel__pick > .dag-project-chip { flex: none; max-width: 150px; }
 /* A task's project line that names no project, or a milestone its project lacks, said in words (#719). */
 .dag-taskpanel__said { display: block; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
-/* No rule under the last section when nothing links here. */
-.dag-taskpanel__rule:last-child { display: none; }
-.dag-taskpanel .dag-taskbar__clear { margin-left: 0; }
-/* The date inputs' own padding, taken back so their text starts on the values' edge. */
-.dag-taskpanel .dag-facts__date { margin-left: -9px; }
-.dag-taskpanel__problem { margin: 0 54px 16px; font-size: var(--chrome-text-sm); color: var(--dag-color-dangerText); }
 
 /* Folded: the properties as pills under the title, the New task dialog's. */
 .dag-taskline-pills { display: flex; margin: 0 54px 24px; padding-bottom: 16px; border-bottom: 1px solid var(--dag-color-outlineSoft); }
@@ -1088,25 +1047,6 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 /* The status mark beside a task's title, in the gutter the text's blocks leave. */
 .dag-note-view__page--write { position: relative; }
 .dag-note-view__mark { position: absolute; left: 20px; top: 52px; }
-
-/* What links here, as a list at the panel's foot. */
-.dag-linked-from__head { margin: 0 0 6px; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
-.dag-linked-from__row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding: 0 6px;
-  margin-left: -6px;
-  font-size: var(--chrome-text-md);
-  color: var(--dag-color-ink);
-  text-decoration: none;
-  border-radius: var(--dag-ui-radius-control);
-}
-.dag-linked-from__row > svg { flex: none; color: var(--dag-color-slate); }
-.dag-linked-from__row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dag-linked-from__row:hover { background: var(--dag-color-paper100); }
-.dag-linked-from__row:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* "2 of 13" and the arrows that step through the Tasks page's order, in a task's top bar. */
 .dag-taskstep { display: inline-flex; align-items: center; gap: 2px; }
@@ -1322,4 +1262,68 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-task-plan { flex: none; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
 .dag-task-plan[data-dag-task-plan="carried"],
 .dag-task-plan[data-dag-taskbar-plan="carried"] { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
-.dag-taskpanel__value .dag-task-plan { margin-left: 8px; }
+.dag-propline__value .dag-task-plan { margin-right: 2px; }
+
+/* ---------------------------------------------------------------------------------------------------
+ * This week (#726, `ThisWeek.tsx`): the week in one column and, while it is pulled, Todo beside it.
+ * Each column is a `.dag-tasks`, so each scrolls alone and its rows lose their slots by its own
+ * width; under 720px of page there is room for one, and Todo stands in the week's place.
+ * ------------------------------------------------------------------------------------------------- */
+.dag-week {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  container: dag-week / inline-size;
+  color: var(--dag-color-ink);
+  background: var(--dag-color-paper);
+}
+.dag-week__columns { display: flex; flex: 1; min-height: 0; }
+.dag-week__main { flex: 1; min-width: 0; }
+.dag-week__todo { flex: 0 0 clamp(280px, 32%, 380px); min-width: 0; border-left: 1px solid var(--dag-color-outlineSoft); }
+@container dag-week (max-width: 719px) {
+  .dag-week[data-dag-week-pulling] .dag-week__main { display: none; }
+  .dag-week__todo { flex: 1; border-left: none; }
+}
+/* The selection's bar stands over the foot of the page, whichever column is showing. */
+.dag-week > .dag-tasks__bulk { position: absolute; left: 50%; translate: -50% 0; margin: 0; }
+/* A band's heading is a group's, with nothing to fold: its name and how many it holds. */
+.dag-tasks__groups .dag-week__head { padding-left: 20px; }
+.dag-week__none { margin: 0; padding: 10px 20px; border-bottom: 1px solid var(--dag-color-outlineSoft); }
+/* *Pull from Todo*, a list row whose plus stands where a state mark does, so its words start with the titles. */
+.dag-week__pull-mark { display: inline-flex; justify-content: center; width: 24px; color: var(--dag-color-slate); }
+.dag-week__waiting { white-space: nowrap; }
+/* A carried row's answers, where its project and priority are; on a narrow list, a line of their own. */
+.dag-week__answers { display: inline-flex; flex: none; gap: 6px; }
+@container dag-tasks (max-width: 719px) {
+  .dag-week__band[data-dag-week-band="carried"] .dag-tasks__row { flex-wrap: wrap; }
+  .dag-week__band[data-dag-week-band="carried"] .dag-listrow__name { flex: 1 1 0; }
+  .dag-week__band[data-dag-week-band="carried"] .dag-listrow__facts:has(.dag-week__answers) {
+    order: 1;
+    flex-basis: 100%;
+    padding: 0 0 8px calc(5ch + 36px);
+  }
+}
+/* Todo's own heading, and the way to shut it. */
+.dag-week__todo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 10px 0 20px;
+  background: var(--dag-color-paper100);
+  border-bottom: 1px solid var(--dag-color-outlineSoft);
+}
+.dag-week__todo-title { margin: 0; font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); }
+/* The header: the days of the week, and *5 of 9 done* beside a bar told by its length. */
+.dag-week__span { white-space: nowrap; }
+.dag-week__count { display: inline-flex; flex: none; align-items: center; gap: 8px; font-size: var(--chrome-text-sm); white-space: nowrap; }
+.dag-week__count .dag-week__bar { width: 96px; }
+.dag-week__bar .dag-tasks__bar-fill { background: var(--dag-color-slate); }
+/* The days fold away with the header's second step (`ThisWeek.tsx`); the bar and the word at phone width. */
+@media (max-width: 719px) {
+  .dag-toolbar .dag-week__bar,
+  .dag-toolbar .dag-week__done-word { display: none; }
+}

@@ -245,21 +245,8 @@ const COLUMN_ICON: Readonly<Record<TaskColumn, ReactNode>> = {
   project: icon(Folder),
 };
 
-/** The Display menu: what the list is grouped by, and which columns a row draws. */
-export const displayRows = (display: TaskDisplay, group: (g: GroupKey) => void, column: (c: TaskColumn) => void): MenuRow[] => [
-  { kind: "heading", key: "h-group", label: "Group by" },
-  ...GROUP_KEYS.map(
-    (g): MenuRow => ({
-      key: `group-${g}`,
-      label: GROUP_LABEL[g],
-      icon: GROUP_ICON[g],
-      checked: display.group === g,
-      data: { "data-dag-tasks-group-by": g },
-      onPick: () => group(g),
-      stay: true,
-    }),
-  ),
-  { kind: "rule", key: "r" },
+/** The Display menu's columns: which of a row's slots are drawn. The due date always is. */
+export const columnRows = (display: TaskDisplay, column: (c: TaskColumn) => void): MenuRow[] => [
   { kind: "heading", key: "h-cols", label: "Columns" },
   ...COLUMNS.map(
     (c): MenuRow => ({
@@ -282,6 +269,24 @@ export const displayRows = (display: TaskDisplay, group: (g: GroupKey) => void, 
     disabled: true,
     onPick: () => {},
   },
+];
+
+/** The Display menu: what the list is grouped by, and which columns a row draws. */
+export const displayRows = (display: TaskDisplay, group: (g: GroupKey) => void, column: (c: TaskColumn) => void): MenuRow[] => [
+  { kind: "heading", key: "h-group", label: "Group by" },
+  ...GROUP_KEYS.map(
+    (g): MenuRow => ({
+      key: `group-${g}`,
+      label: GROUP_LABEL[g],
+      icon: GROUP_ICON[g],
+      checked: display.group === g,
+      data: { "data-dag-tasks-group-by": g },
+      onPick: () => group(g),
+      stay: true,
+    }),
+  ),
+  { kind: "rule", key: "r" },
+  ...columnRows(display, column),
 ];
 
 /** A quiet 24px button of the filter line: Filter, Order, Display. */

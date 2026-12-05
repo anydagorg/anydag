@@ -51,9 +51,11 @@ import { repeatOf, untilOf, withSeries } from "../../src/note/repeat";
 import { occurrences } from "../../src/note/series";
 import type { DayHolds, Mark, RangeAnswer, RangeEvent } from "../../src/calendar/range";
 import { remindProblem, withRemind } from "../../src/note/remind";
+import { matchKept, tieKey, tiesAsked, type KeptRow, type Tie } from "../../src/calendar/kept";
 import type { Plan } from "../../src/note/plan";
 import { plusWeeks } from "../../src/note/week";
 import { joinOf, withJoin } from "../../src/note/project";
+import { TURN_KINDS } from "../../src/note/turn";
 import { FetchRefused, fetchFile, type Fetched } from "../fetch";
 import { endsBeforeItStarts, placed, withTitle } from "../frontmatter";
 import { grammar } from "../grammar";
@@ -276,7 +278,7 @@ async function outsideEvents(kit: Kit, since: string, until: string) {
   const got = await kit.api("GET", `/api/calendars/events?from=${since}&to=${until}`);
   const names = new Map<string, string>((got.calendars as { id: string; name: string }[]).map((c) => [c.id, c.name]));
   return (
-    (got.events as { calendar: string; title: string; start: string; end?: string; where?: string }[])
+    (got.events as { calendar: string; uid: string; title: string; start: string; end?: string; where?: string }[])
       .filter((e) => {
         const [first, last] = eventDays(e);
         return last >= since && first <= until;
@@ -284,6 +286,7 @@ async function outsideEvents(kit: Kit, since: string, until: string) {
       /* Not `eventFields`: an occurrence of another calendar's repeat is no series here, and has no `repeat` to say (#736). */
       .map((e) => ({
         calendar: names.get(e.calendar) ?? null,
+        uid: e.uid,
         title: e.title,
         start: e.start,
         end: e.end ?? null,
@@ -291,6 +294,47 @@ async function outsideEvents(kit: Kit, since: string, until: string) {
         where: e.where ?? null,
       }))
   );
+}
+
+/** How the outside event a kept event names stands (#739), as `event_list` says it: `null` for an event not kept from one. */
+type KeptSaid = {
+  calendar: string;
+  uid: string;
+  state: KeptRow["state"] | "absent" | "repeats";
+  now: { start: string; end: string | null } | null;
+} | null;
+
+/**
+ * Each kept event's tie (#739) and the outside entries a kept file stands for — one entry, not two:
+ * `matchKept`, the calendar's own rule, over the ties `/api/calendars/kept` answers. It reads the copies
+ * the app has and writes nothing.
+ */
+async function keptFor(
+  kit: Kit,
+  events: Record<string, any>,
+  outside: readonly { calendar: string | null; uid: string; start: string; end: string | null }[],
+): Promise<{ said(name: string): KeptSaid; hidden: Set<number> }> {
+  const asked = tiesAsked(events);
+  const answered: ({ from: string; uid: string } & Tie)[] = asked.length
+    ? (await kit.api("POST", "/api/calendars/kept", { body: { kept: asked } })).kept
+    : [];
+  const ties = new Map(answered.map((t) => [tieKey(t), t as Tie]));
+  const ones = outside.flatMap((o, i) =>
+    o.calendar === null
+      ? []
+      : [{ calendar: o.calendar, uid: o.uid, start: o.start, ...(o.end ? { end: o.end } : {}), key: String(i) }],
+  );
+  const { rows, hidden } = matchKept(events, ones, ties);
+  const said = (name: string): KeptSaid => {
+    const e = events[name];
+    if (!e?.from || !e.uid) return null;
+    const row = rows.get(name);
+    const tie = ties.get(tieKey({ from: e.from, uid: e.uid }));
+    const state = row?.state ?? (tie?.state === "repeats" ? "repeats" : "absent");
+    const now = row?.state === "moved" ? { start: row.now.start, end: row.now.end ?? null } : null;
+    return { calendar: e.from, uid: e.uid, state, now };
+  };
+  return { said, hidden: new Set([...hidden].map(Number)) };
 }
 
 function eventDays(event: { start: string; end?: string }): [string, string] {
@@ -1157,6 +1201,15 @@ const templateTools: Tool[] = [
   }),
 ];
 
+/** A `week` and a `day` as `task_plan` takes them, said as the route reads them. `now` is read only for a word that needs it. */
+function planAsked(week: string | undefined, day: string | undefined, now: { thisWeek: string; today: string } | null) {
+  const out: { week?: string | null; day?: string | null } = {};
+  if (week !== undefined)
+    out.week = week === "none" ? null : week === "this" ? now!.thisWeek : week === "next" ? plusWeeks(now!.thisWeek, 1) : week;
+  if (day !== undefined) out.day = day === "none" ? null : day === "today" ? now!.today : day;
+  return out;
+}
+
 const taskTools: Tool[] = [
   tool({
     name: "task_list",
@@ -1254,7 +1307,7 @@ const taskTools: Tool[] = [
     name: "task_set",
     description: withNote(
       "Change a task's state, priority, due date, start date or who — or make a plain note a task by giving it a `state` (it is given the vault's next number). A task with no number yet is given one by any change.\n\n" +
-        '`state` is one of `inbox`, `backlog`, `todo`, `in-progress`, `in-review`, `done`, `cancelled`. `task: false` makes it a plain note again, taking only the `kind:` line out: its state and the rest stay in the file, unread, so `task: true` brings it back as it was. `priority` is `urgent`, `high`, `medium` or `low`, or `"none"` to take it off. `due` and `start` are `YYYY-MM-DD`, or `"none"` to take that date off. `who` names the agent it is handed to, or `"none"` gives it back to the person. `project` puts it in a project by its name — a `project:` line; the file stays where it is — or `"none"` takes it out of any, and its milestone with it; `milestone` names one of the milestones of its project, or `"none"`. Only those lines of the note change.',
+        '`state` is one of `inbox`, `backlog`, `todo`, `in-progress`, `in-review`, `done`, `cancelled`. `task: false` makes it a plain note again, taking only the `kind:` line out: its state and the rest stay in the file, unread, so `task: true` brings it back as it was. `priority` is `urgent`, `high`, `medium` or `low`, or `"none"` to take it off. `due` and `start` are `YYYY-MM-DD`, or `"none"` to take that date off. `who` names the agent it is handed to, or `"none"` gives it back to the person. `project` puts it in a project by its name — a `project:` line; the file stays where it is — or `"none"` takes it out of any, and its milestone with it; `milestone` names one of the milestones of its project, or `"none"`. Only those lines of the note change. To send a task to Backlog and out of its week in one write, use `task_plan`.',
     ),
     write: true,
     input: {
@@ -1293,31 +1346,29 @@ const taskTools: Tool[] = [
     name: "task_plan",
     description: withNote(
       "Plan a task (#720): set or clear its `week` — the week it is planned for — and its `day`, a pick for one day inside that week. A task has a day, not an hour: a thing with an hour is an event.\n\n" +
-        '`week` is an ISO week label (`2026-W49`), `"this"` or `"next"`, or `"none"` to take it off (which takes the day off too). `day` is `YYYY-MM-DD`, `"today"`, or `"none"` to take the pick off; a day sets the week to the one that holds it, and a week that does not hold the task\'s day takes the day off. Weeks start on the day Settings says (*Weeks start on*); in a vault whose weeks start on Sunday or Saturday, `2026-W49` is the week that holds that ISO week\'s Monday. "Today" is in the vault\'s time zone. Only the `week:` and `day:` lines change. A deadline is `task_set`\'s `due`.',
+        '`week` is an ISO week label (`2026-W49`), `"this"` or `"next"`, or `"none"` to take it off (which takes the day off too). `day` is `YYYY-MM-DD`, `"today"`, or `"none"` to take the pick off; a day sets the week to the one that holds it, and a week that does not hold the task\'s day takes the day off. Weeks start on the day Settings says (*Weeks start on*); in a vault whose weeks start on Sunday or Saturday, `2026-W49` is the week that holds that ISO week\'s Monday. "Today" is in the vault\'s time zone.\n\n`state`, sent with them, is written in the same write: `state: "backlog"` with `week: "none"` sends a task to Backlog out of its week, and the log takes one line for it, the change of state — as it does for the way back, a state with the week it had. Only the `week:`, `day:` and `state:` lines change. A deadline is `task_set`\'s `due`.',
     ),
     write: true,
     input: {
       name: z.string(),
       week: z.string().optional(),
       day: z.string().optional(),
+      state: z.enum(STATES).optional(),
       vault,
     },
-    run: async ({ name, week, day, vault: v }, kit) => {
+    run: async ({ name, week, day, state, vault: v }, kit) => {
       kit.needWrite("plan a task");
       if (week === undefined && day === undefined) throw new ToolError("say what to plan: a `week`, a `day`, or both");
       const needNow = week === "this" || week === "next" || day === "today";
       const now = needNow ? await kit.api("GET", "/__board/week", { vault: v }) : null;
-      const body: Record<string, unknown> = { name };
-      if (week !== undefined)
-        body.week = week === "none" ? null : week === "this" ? now.thisWeek : week === "next" ? plusWeeks(now.thisWeek, 1) : week;
-      if (day !== undefined) body.day = day === "none" ? null : day === "today" ? now.today : day;
+      const body = { name, ...planAsked(week, day, now), ...(state === undefined ? {} : { state: stateOf(state) }) };
       return kit.api("POST", "/__board/task/plan", { vault: v, body });
     },
   }),
   tool({
     name: "task_week",
     description: withNote(
-      'A week\'s tasks (#720): every task planned for `week` (an ISO week label such as `2026-W49`, `"next"`, or left out for this week) and, for this week, every task carried into it — planned for a week that ended with it unfinished — each with its `number`, title, `state`, `day` (its pick, or null), `due` and what its plan says today: `carried` (how many weeks it has been carried; null when it is not), `left` (a pick from an earlier day this week, not finished), `today` (picked for today) and `overdue` (its due date has passed, not finished). Carried over is worked out from the `week:` line and today, never written: a carried task stays as it is until the person keeps it in this week (`task_plan` with `week: "this"`), sends it to Backlog or cancels it (`task_set`). The answer says the days the week holds (`first`, `last`, by *Weeks start on*) and today, in the vault\'s time zone.',
+      'A week\'s tasks (#720): every task planned for `week` (an ISO week label such as `2026-W49`, `"next"`, or left out for this week) and, for this week, every task carried into it — planned for a week that ended with it unfinished, or finished during this week (#726) — each with its `number`, title, `state`, `day` (its pick, or null), `due`, `done_on` (the day a done task was finished, off its log; null when none says) and what its plan says today: `carried` (how many weeks it has been carried; null when it is not), `left` (a pick from an earlier day this week, not finished), `today` (picked for today) and `overdue` (its due date has passed, not finished). Carried over is worked out from the `week:` line and today, never written: a carried task stays as it is until the person keeps it in this week (`task_plan` with `week: "this"`), sends it to Backlog (`task_plan` with `state: "backlog"` and `week: "none"`, one write) or cancels it (`task_set`). A task in Backlog is never carried. The answer says the days the week holds (`first`, `last`, by *Weeks start on*) and today, in the vault\'s time zone.',
     ),
     write: false,
     input: { week: z.string().optional(), vault },
@@ -1382,6 +1433,36 @@ const relationTools: Tool[] = [
   }),
 ];
 
+/** *Turn into* (#721): one tool from any kind to any other. */
+const turnTools: Tool[] = [
+  tool({
+    name: "turn_into",
+    description: withNote(
+      'Turn a note into `"note"`, `"task"`, `"event"` or `"project"` in one step, from any of the four. Only its `kind:` line changes — rewritten where it is, or taken out — and every other line stays, unread while it means nothing, so turning it back restores it exactly: a task turned into a note and back is the same file with the same number. Beside the kind, what the new kind needs and the file lacks is filled in: a task gets the vault\'s next number if it never had one and a state if it has no `state:` line (inbox, or todo from an event); an event made a task takes the day the event starts (and that day\'s week); a task made an event starts on its `day`, else its `due` date, else today, at the next whole hour, for an hour (a start the file already has on that day is kept); a note made a project with no state is active, and its name must be no other project\'s; a task made a project takes its sub-tasks with it — each one\'s `parent:` line becomes the project\'s `project:` line, and no file moves. The answer says what it was (`from`), what it is now, and `files`, every note written.',
+    ),
+    write: true,
+    input: { name: z.string(), to: z.enum(TURN_KINDS), vault },
+    run: async ({ name, to, vault: v }, kit) => {
+      kit.needWrite("change a note's kind");
+      const got = (await kit.api("POST", "/__board/turn", { vault: v, body: { name, to } })) as {
+        from: string;
+        to: string;
+        task: Task | null;
+        files: { name: string }[];
+        missed: string[];
+      };
+      return {
+        name,
+        from: got.from,
+        to: got.to,
+        number: got.task?.number ?? null,
+        files: got.files.map((f) => f.name),
+        missed: got.missed,
+      };
+    },
+  }),
+];
+
 /** A task of a week's plan as a route answers it (`/__board/week`, `/__board/calendar`). */
 interface PlanTaskIn {
   name: string;
@@ -1398,6 +1479,7 @@ const planTaskOut = ({ name, title, task, plan }: PlanTaskIn) => ({
   state: task.state,
   day: task.day ?? null,
   due: task.due ?? null,
+  done_on: task.doneOn ?? null,
   carried: plan.carried ?? null,
   left: plan.left === true,
   today: plan.today === true,
@@ -1414,6 +1496,14 @@ const rangeEventOut = (e: RangeEvent) => ({
   where: e.event.where ?? null,
   from: e.outside ? e.outside.calendar : "vault",
   occurrence: e.occurrence ?? null,
+  kept: e.kept ? keptRowOut(e.kept) : null,
+});
+
+/** A kept event's row (#739) as `calendar_range` reports it: its calendar, how it stands, and a moved one's time now — the time it is listed at. */
+const keptRowOut = (k: KeptRow) => ({
+  calendar: k.calendar,
+  state: k.state,
+  now: k.state === "moved" ? { start: k.now.start, end: k.now.end ?? null } : null,
 });
 
 /** A mark of `/__board/calendar`'s answer as `calendar_range` reports it. */
@@ -1486,7 +1576,7 @@ const rangeTools: Tool[] = [
     name: "calendar_range",
     description: withNote(
       "What a day, a week or a month holds — the calendar's own answer (#740), the same the Calendar page and the week's plan read. `range` is `day`, `week` (the default) or `month`; `date` is a day in it (`YYYY-MM-DD`, or left out for today); `week_start` is the day weeks start on (`0` Sunday to `6` Saturday; left out, the person's *Weeks start on*).\n\n" +
-        "Each day lists, in this order: its `marks` — what is fixed: a task's `deadline` (its `due`, `overdue` once passed and not finished, spanning from the task's start when it has one), a task's `start` with no due date, a project's `milestone` or `target` (with the `project`'s name), and an `event` that lasts all day; a mark across several days is listed on each with its `first` and `last` — then its `events` by the time they start, each saying where it is `from` (`vault`, or another calendar's name; one from another calendar has no `name` and cannot be changed), an occurrence of a series with its `occurrence` date; then the `tasks` picked for it (a finished one stays on its day; one not finished leaves its day once the day has passed, for the week's `no_day`); and `notes`, how many notes were made on it (`count`) and their `list`. A note is never one of the plans.\n\n" +
+        "Each day lists, in this order: its `marks` — what is fixed: a task's `deadline` (its `due`, `overdue` once passed and not finished, spanning from the task's start when it has one), a task's `start` with no due date, a project's `milestone` or `target` (with the `project`'s name), and an `event` that lasts all day; a mark across several days is listed on each with its `first` and `last` — then its `events` by the time they start, each saying where it is `from` (`vault`, or another calendar's name; one from another calendar has no `name` and cannot be changed), an occurrence of a series with its `occurrence` date, and `kept` for an event kept from another calendar (#739) whose calendar is here — `same`, `moved` (listed at the outside event's time `now`, the file keeping its own until `event_follow`) or `gone`; the outside entry it was kept from is not listed again; then the `tasks` picked for it (a finished one stays on its day; one not finished leaves its day once the day has passed, for the week's `no_day`); and `notes`, how many notes were made on it (`count`) and their `list`. A note is never one of the plans.\n\n" +
         "A day and a week add `week`, the week's side: its tasks with no day yet (`no_day`: no pick, carried in from a week that ended, or a pick already past and not finished), how many of its tasks are `planned` (all but cancelled) and `done`, and how many tasks wait in Todo for a week (`waiting_in_todo`); and `next_week`: how many tasks are planned for it and its marks. A month's days hold only marks, events and notes — never a picked task — and `weeks` says each week's count (`planned`, and `done` for this week and past ones; `when` is `past`, `this` or `coming`). Every day is read in the vault's time zone (`time_zone`); nothing is written.",
     ),
     write: false,
@@ -1515,7 +1605,8 @@ const eventTools: Tool[] = [
       "Every event — a note that says `kind: event`, or has a `start:` and is no task or project — soonest first, with its title, `start`, `end`, whether it is `all_day`, `where` it is, how it `repeat`s, how long before it the app reminds (`remind`), and the project it is in. An event across days is one entry, and so is an event that repeats: one file is the series.\n\n" +
         "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops — with none, it lasts an hour. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its name or its note — an event is in one when its `project:` line names it — or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.\n\n" +
         "`repeat` is `null`, or the series: its `rule` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included, `null` for never), and the days it `skip`s. Its first occurrence is `start`, and every occurrence keeps that wall-clock time in the vault's time zone; `monthly` on a day a month lacks falls on the month's last day, and `yearly` on 29 February on 28 February. A series is listed when one of its occurrences touches `since`–`until`, and with both given its `occurrences` there are listed too (at most 1,100), each with its `date` — the day to name in `event_set`'s `date`.\n\n" +
-        "With both `since` and `until`, `outside` lists the events of the person's other calendars on those days too (`calendar_list` names them), each occurrence of its own repeats on its own — worked out from its calendar's rule, never a series here: `{calendar, title, start, end, all_day, where}`. They are not files and cannot be changed here: read from the last copy the app has, which may be a few minutes old. They are in no project and carry no tags, so `project` or `tag` (but `none`) leaves them out.",
+        "With both `since` and `until`, `outside` lists the events of the person's other calendars on those days too (`calendar_list` names them), each occurrence of its own repeats on its own — worked out from its calendar's rule, never a series here: `{calendar, uid, title, start, end, all_day, where}`. They are not files and cannot be changed here: read from the last copy the app has, which may be a few minutes old. They are in no project and carry no tags, so `project` or `tag` (but `none`) leaves them out. `event_keep` keeps one in the vault.\n\n" +
+        "`kept` is `null`, or — an event kept from another calendar (`from:` and `uid:` lines) — how that outside event stands: `{calendar, uid, state, now}`. `state` is `same`; `moved`, with `now` its new `{start, end}` (the file keeps its own time until `event_follow` moves it); `gone` from its calendar (the file stays); `absent`, no calendar of that name added on this machine (the file is a plain event); or `repeats`. An outside entry a kept event stands for is left out of `outside`: one entry, not two.",
     ),
     write: false,
     input: {
@@ -1563,7 +1654,13 @@ const eventTools: Tool[] = [
           soonest(a).start.localeCompare(soonest(b).start) ||
           (a.title ?? a.name).localeCompare(b.title ?? b.name),
       );
-      return { events, ...(await outsideFor(kit, { since, until, project, tag })), time_zone: zone };
+      /* A kept event says how its outside event stands, and an outside entry a kept file stands for is
+         left out: one entry, not two (#739). */
+      const near = await outsideFor(kit, { since, until, project, tag });
+      const kept = await keptFor(kit, got.events, near.outside ?? []);
+      const tied = events.map((e) => ({ ...e, kept: kept.said(e.name) }));
+      const outside = near.outside?.filter((_, i) => !kept.hidden.has(i));
+      return { events: tied, ...(outside ? { outside } : {}), time_zone: zone };
     },
   }),
   tool({
@@ -1690,6 +1787,46 @@ const eventTools: Tool[] = [
         );
       const { name: _, ...change } = body;
       return kit.api("POST", "/__board/event/occurrence", { vault: v, body: { name, date, ...change, base: read.base } });
+    },
+  }),
+  tool({
+    name: "event_keep",
+    description: withNote(
+      "Keep an event of another calendar in the vault (#739): a note of its own, `kind: event`, at the outside event's time and place, with `from:` — the calendar's name, never its address — and `uid:`, the outside event's id. Notes on it go in its body (`note_write`). The calendar and `event_list` show one entry for the two.\n\n" +
+        "`calendar` is its name or id (`calendar_list`) and `uid` the event's (`event_list`'s `outside`). For an event that repeats, `start` says which occurrence, as `outside` lists it. The note is named after the event's title, in `folder` if given. Kept already, the note that keeps it is answered with `made: false` and nothing is written. When the outside event moves later, the note keeps its time until `event_follow`; a refresh of the calendar never writes to the vault.",
+    ),
+    write: true,
+    input: {
+      calendar: z.string(),
+      uid: z.string(),
+      start: z.string().optional(),
+      folder: z.string().optional(),
+      vault,
+    },
+    run: async ({ calendar, uid, start, folder, vault: v }, kit) => {
+      kit.needWrite("keep an event");
+      const listed = (await kit.api("GET", "/api/calendars")).calendars as { id: string; name: string }[];
+      const found = listed.find((c) => c.id === calendar) ?? listed.find((c) => c.name === calendar);
+      if (!found)
+        throw new ToolError(`no calendar called \`${calendar}\` is added on this machine: \`calendar_list\` names them`);
+      const got = await kit.api("POST", "/__board/event/keep", {
+        vault: v,
+        body: { calendar: found.id, uid, ...(start !== undefined ? { start } : {}), ...(folder !== undefined ? { folder } : {}) },
+      });
+      return { ...got, url: await kit.url(got.name, "note", v) };
+    },
+  }),
+  tool({
+    name: "event_follow",
+    description: withNote(
+      "Move a kept event to its outside event's new time — the offer the calendar makes when `event_list` says `kept.state` is `moved` (#739). Its `start:` and `end:` become the outside event's, written in the vault's time zone, and nothing else changes. `base` is the sha1 `note_read` gave; left out, the note is read now. A stale one is refused and nothing is written. Refused when the outside event is gone, repeats, or its calendar is not added here; `changed: false` when the times already agree.",
+    ),
+    write: true,
+    input: { name: z.string(), base: z.string().optional(), vault },
+    run: async ({ name, base, vault: v }, kit) => {
+      kit.needWrite("move a kept event");
+      const at = base ?? (await kit.api("GET", "/__board/get", { vault: v, query: { name, kind: "note" } })).base;
+      return kit.api("POST", "/__board/event/kept", { vault: v, body: { name, base: at } });
     },
   }),
 ];
@@ -2515,6 +2652,7 @@ export const TOOLS: Tool[] = [
   ...tableTools,
   ...taskTools,
   ...relationTools,
+  ...turnTools,
   ...eventTools,
   ...rangeTools,
   ...projectTools,

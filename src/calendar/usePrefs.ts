@@ -1,10 +1,22 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { currentZone, localZone, setZone, validZone } from "@/note/zone";
-import { CALENDAR_HIDE, CHANGED, TIME_ZONE, TIME_ZONE_SEEN, WEEK_START, readPref, writePref } from "@/settings/prefs";
+import {
+  CALENDAR_DAY_LAYOUT,
+  CALENDAR_HIDE,
+  CALENDAR_OUTSIDE_OFF,
+  CALENDAR_WEEK_LAYOUT,
+  CHANGED,
+  TIME_ZONE,
+  TIME_ZONE_SEEN,
+  WEEK_START,
+  readPref,
+  writeLocal,
+  writePref,
+} from "@/settings/prefs";
 import { usePref } from "@/settings/usePref";
 
-import { CAL_KINDS, type CalKind } from "./model";
+import { CAL_KINDS, type CalKind, type CalLayout, type LayoutRange, layoutOf } from "./model";
 
 /**
  * The calendar's two person-level preferences — where a week starts and which kinds are off —
@@ -37,6 +49,54 @@ export function useCalendarHidden(): [ReadonlySet<CalKind>, (kind: CalKind, hide
     writePref(CALENDAR_HIDE, next.size ? [...next].sort().join(",") : null, `${CALENDAR_HIDE}:${kind}`);
   }, []);
   return [hidden, set];
+}
+
+/** Where each range's layout is kept (#743): its own key, so each remembers its own. */
+const LAYOUT_KEY: Readonly<Record<LayoutRange, string>> = { week: CALENDAR_WEEK_LAYOUT, day: CALENDAR_DAY_LAYOUT };
+
+/**
+ * A week's layout and a day's, each *List* or *Hours* (C3.2), this browser's; *List* until somebody
+ * chooses, which is also what a snapshot draws, since it reads no preference.
+ */
+export function useLayouts(): [Readonly<Record<LayoutRange, CalLayout>>, (range: LayoutRange, layout: CalLayout) => void] {
+  const [layouts, setLayouts] = useState<Record<LayoutRange, CalLayout>>(() => ({
+    week: layoutOf(readPref(LAYOUT_KEY.week)),
+    day: layoutOf(readPref(LAYOUT_KEY.day)),
+  }));
+  const set = useCallback((range: LayoutRange, layout: CalLayout) => {
+    /* *List* is the default, and is written as nothing. */
+    writeLocal(LAYOUT_KEY[range], layout === "list" ? null : layout);
+    setLayouts((had) => ({ ...had, [range]: layout }));
+  }, []);
+  return [layouts, set];
+}
+
+/** The ids a stored list of other calendars names: anything else is no list. */
+function idsOf(raw: string | null): Set<string> {
+  try {
+    const got: unknown = JSON.parse(raw ?? "[]");
+    return new Set(Array.isArray(got) ? got.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * The other calendars switched off in Display (#741), this browser's (`CALENDAR_OUTSIDE_OFF`): a
+ * calendar off has its events left out of the page, and nothing else changes.
+ */
+export function useOutsideOff(): [ReadonlySet<string>, (id: string, off: boolean) => void] {
+  const [off, setOff] = useState<ReadonlySet<string>>(() => idsOf(readPref(CALENDAR_OUTSIDE_OFF)));
+  const set = useCallback((id: string, hide: boolean) => {
+    setOff((had) => {
+      const next = new Set(had);
+      if (hide) next.add(id);
+      else next.delete(id);
+      writeLocal(CALENDAR_OUTSIDE_OFF, next.size ? JSON.stringify([...next].sort()) : null);
+      return next;
+    });
+  }, []);
+  return [off, set];
 }
 
 /**

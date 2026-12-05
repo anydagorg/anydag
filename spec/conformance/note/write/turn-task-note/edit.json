@@ -1,0 +1,9 @@
+{
+  "about": "A task turned into a note loses its `kind:` line and nothing else: its number, state, priority, week, day and log stay, unread (#721, T3.4).",
+  "turn": {
+    "to": "note",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1
+  }
+}

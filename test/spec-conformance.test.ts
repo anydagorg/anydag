@@ -31,12 +31,15 @@ import { splitNote } from "../src/note/format";
 import { frontBlock, readFront } from "../src/note/front";
 import { isDisplay, remarkMath } from "../src/note/math";
 import { type EventChange, eventOf, type NoteEvent, withEvent } from "../src/note/event";
-import { type JoinChange, joinOf, type ProjectChange, projectOf, withJoin, withProject } from "../src/note/project";
+import { convertNote } from "../src/note/convert";
+import { type JoinChange, joinOf, nameKey, type ProjectChange, projectOf, withJoin, withProject } from "../src/note/project";
 import { type SeriesChange, withSeries } from "../src/note/repeat";
 import { occurrences } from "../src/note/series";
 import { withRemind } from "../src/note/remind";
+import { type Kept, withKept } from "../src/note/kept";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
+import { adoptedBy, turnInto, type TurnKind } from "../src/note/turn";
 import { type RelationChange, withRelations } from "../src/note/relations";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
 import { weekDays, weekHolding, weekOf } from "../src/note/week";
@@ -231,12 +234,32 @@ interface NoteEdit {
   event?: EventChange;
   series?: SeriesChange;
   remind?: string | null;
+  kept?: Kept | null;
   tags?: TagChange;
   title?: string;
   project?: ProjectChange;
   join?: JoinChange;
   log?: { at: string; text: string };
+  turn?: TurnEdit | TurnEdit[];
+  adopt?: { project: string };
+  upgrade?: { number?: number; project?: string; projects?: string[] };
 }
+
+/** *Turning into another kind* (#721): the kind, and what the writer reads beside the text. */
+interface TurnEdit {
+  to: TurnKind;
+  number?: number;
+  now: string;
+  zone?: string;
+  weekStart?: number;
+}
+
+/** Each turn of a list in order: a list is how a round trip is one case. */
+const turned = (text: string, edits: TurnEdit | TurnEdit[]): string =>
+  (Array.isArray(edits) ? edits : [edits]).reduce(
+    (t, e) => turnInto(t, e.to, { number: e.number, now: Date.parse(e.now), zone: e.zone, weekStart: e.weekStart ?? 1 }),
+    text,
+  );
 
 function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.frontmatter) return withKeys(text, edit.frontmatter, Object.keys(edit.frontmatter));
@@ -250,12 +273,18 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.series) return withSeries(text, edit.series);
   /* The reminder's writer, its own line after the event's (#737). */
   if (edit.remind !== undefined) return withRemind(text, edit.remind);
+  /* The two lines an event kept from another calendar names it by (#739). */
+  if (edit.kept !== undefined) return withKept(text, edit.kept);
   if (edit.tags) return withTags(text, edit.tags);
   if (edit.project) return withProject(text, edit.project);
   if (edit.join) return withJoin(text, edit.join);
   if (edit.title !== undefined) return withTitle(text, edit.title, "note");
   /* One line at the end of a task's log (#717): only a task keeps one, and an empty line is none. */
   if (edit.log) return taskOf(text) ? (withLogEntry(text, edit.log) ?? null) : null;
+  if (edit.turn) return turned(text, edit.turn);
+  if (edit.adopt) return adoptedBy(text, edit.adopt.project);
+  /* The lines written before v0.2, made the new ones (#722): refused when there is nothing to write. */
+  if (edit.upgrade) return convertNote(text, { ...edit.upgrade, projects: new Set((edit.upgrade.projects ?? []).map(nameKey)) });
   return null;
 }
 

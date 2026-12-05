@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, openSearch } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { filterTasks, openTaskFilter, shutTaskFilter, tasksLayout } from "./header";
 import { pageMore } from "./more";
@@ -373,7 +373,7 @@ test("a refused create keeps the title, and the lock's pill is what says why", a
   expect(fs.existsSync(path.join(BOARDS, "Tasks", "A refused title.md"))).toBe(false);
 });
 
-test("a task's own page sets its state and its date through the note's save, gives it its number, logs the change, and Not a task makes it a note", async ({
+test("a task's own page sets its state and its date through the note's save, gives it its number, logs the change, and Turn into a note makes it a note", async ({
   page,
 }) => {
   const name = write("own", "Plan the launch", ["kind: task", "state: todo"], "The launch plan.\n\n- [ ] book the room\n");
@@ -405,8 +405,8 @@ test("a task's own page sets its state and its date through the note's save, giv
   /* A date is no line in the log. */
   expect(read("own").endsWith(log)).toBe(true);
 
-  /* The way back is the top bar's `⋯`, not a word among the values. It takes the kind line alone: the
-     rest stays, unread, for the way back (T3.4). */
+  /* The way back is the top bar's `⋯`, *Turn into a note* (#721), not a word among the values. It
+     takes the kind line alone: the rest stays, unread, for the way back (T3.4). */
   await pageMore(page, "data-dag-taskbar-untask");
   await expect
     .poll(() => read("own"))
@@ -414,16 +414,17 @@ test("a task's own page sets its state and its date through the note's save, giv
       `---\ntitle: "Plan the launch"\nnumber: ${number}\nstate: in-progress\n---\nThe launch plan.\n\n- [ ] book the room\n${log}`,
     );
   await expect(bar).toHaveCount(0);
-  /* And the top bar's `⋯` offers the way back, to the state and the number it had. */
+  /* And the top bar's `⋯` offers the way back, *Turn into a task*, to the state and the number it
+     had: the kind line goes back where it was, so the file is the same, byte for byte (#721). */
   await pageMore(page, "data-dag-note-make-task");
   await expect
     .poll(() => read("own"))
     .toBe(
-      `---\ntitle: "Plan the launch"\nnumber: ${number}\nstate: in-progress\nkind: task\n---\nThe launch plan.\n\n- [ ] book the room\n${log}`,
+      `---\ntitle: "Plan the launch"\nkind: task\nnumber: ${number}\nstate: in-progress\n---\nThe launch plan.\n\n- [ ] book the room\n${log}`,
     );
   await expect(page.locator('[data-dag-taskbar="in-progress"]')).toBeVisible();
   await page.locator(".dag-note-view__mark [data-dag-task-status]").click();
-  await expect.poll(() => read("own")).toContain("\nstate: done\nkind: task\n---\n");
+  await expect.poll(() => read("own")).toContain(`\nkind: task\nnumber: ${number}\nstate: done\n---\n`);
   await expect.poll(() => read("own")).toMatch(/\n- \d{4}-\d{2}-\d{2} \d{2}:\d{2} {2}In progress to Done\n$/);
   /* Every line above it is as it was. */
   expect(read("own")).toContain(log);
@@ -492,7 +493,7 @@ test("a task's page: its properties beside the text, what links here, its projec
   await page.locator(`[data-dag-task-open="${b}"]`).click();
   await ready(page);
   await expect(page.locator("[data-dag-taskstep-at]")).toHaveText("2 of 2");
-  const panel = page.locator("aside[data-dag-taskbar]");
+  const panel = page.locator("[data-dag-details]");
   await expect(panel.locator('[data-dag-taskbar-items="1/2"]')).toContainText("1 of 2");
   await expect(panel.locator("[data-dag-taskbar-distance]")).toHaveText("2 days left");
   await expect(panel.locator("[data-dag-linked-from-row]")).toContainText("Plans", { timeout: 15_000 });
@@ -555,7 +556,7 @@ test("a priority is set from the row's mark, from its menu's keys and from the t
     .toMatch(/^---\ntitle: "Fix the leak"\nkind: task\nnumber: \d+\nstate: todo\npriority: low\n---\nWhat it is about\.\n$/);
   await expect(page.locator("[data-dag-taskbar-priority]")).toHaveAttribute("data-dag-taskbar-priority", "low");
 
-  /* Not a task takes the kind line alone: the priority stays with the state, unread, for the way back. */
+  /* Turn into a note takes the kind line alone: the priority stays with the state, unread, for the way back. */
   await pageMore(page, "data-dag-taskbar-untask");
   await expect
     .poll(() => read("pri"))
@@ -919,7 +920,7 @@ test("a sidebar row dropped on the canvas places that task's card where it was l
   await expect(page.locator("[data-dag-inspector]")).toHaveCount(0);
 });
 
-test("the sidebar counts open tasks, opens the Tasks page, and a row's menu makes a note a task", async ({ page }) => {
+test("the sidebar counts open tasks, opens This week, and a row's menu makes a note a task", async ({ page }) => {
   write("counted", "Open one", ["kind: task", "state: todo"]);
   const plain = write("plainrow", "Just a note");
   await page.goto(`/?note=${plain}`);
@@ -930,13 +931,14 @@ test("the sidebar counts open tasks, opens the Tasks page, and a row's menu make
   const row = page.locator(`[data-dag-sidebar-file="${plain}"]`);
   await expect(row).not.toHaveAttribute("data-dag-sidebar-task", /.+/);
   await row.click({ button: "right" });
-  await page.locator('[data-dag-sidebar-menu-item="make-task"]').click();
+  await page.locator('[data-dag-sidebar-menu-item="turn-task"]').click();
   /* A note made a task lands in Inbox, with the vault's next number (#716). */
   await expect.poll(() => read("plainrow")).toMatch(/\nkind: task\nnumber: \d+\nstate: inbox\n---\n/);
   await expect(row).toHaveAttribute("data-dag-sidebar-task", "inbox");
 
+  /* The module opens on This week (#726). */
   await page.locator("[data-dag-sidebar-tasks]").click();
-  await expect(page).toHaveURL(/tasks=1/);
+  await expect(page).toHaveURL(/tasks=week/);
   await expect(page.locator("[data-dag-sidebar-tasks]")).toHaveAttribute("aria-current", "page");
 });
 
@@ -966,22 +968,22 @@ test("#31 in a note opens the task carrying it, and the task's page lists the no
   await link.click();
   await expect(page).toHaveURL(/numbered/);
   await ready(page);
-  await expect(page.locator(`aside[data-dag-taskbar] [data-dag-taskbar-number="${number}"]`)).toHaveText(`#${number}`);
-  await expect(page.locator("aside[data-dag-taskbar] [data-dag-linked-from-row]")).toContainText("Ops log", {
+  await expect(page.locator(`[data-dag-details] [data-dag-taskbar-number="${number}"]`)).toHaveText(`#${number}`);
+  await expect(page.locator("[data-dag-details] [data-dag-linked-from-row]")).toContainText("Ops log", {
     timeout: 15_000,
   });
   /* Following it wrote nothing: the note still says `#31`, not an id. */
   expect(read("asks")).toBe(`---\ntitle: "Ops log"\n---\nBlocked on #${number} until Friday.\n`);
 });
 
-test("#31 typed into find-and-run is the task carrying it, and Enter opens it", async ({ page }) => {
+test("#31 typed into Search is the task carrying it, and Enter opens it", async ({ page }) => {
   const target = write("found", "Rotate the keys");
   const number = await numbered(page, target);
   const plain = write("start", "Somewhere to start");
   await page.goto(`/?note=${plain}`);
   await ready(page);
-  await openBoards(page);
-  const box = page.locator("[data-dag-boards] input");
+  await openSearch(page);
+  const box = page.locator("[data-dag-search-input]");
   await box.fill(`#${number}`);
   await expect(page.locator(`[data-dag-search-numbered="${number}"] [data-dag-search-task="${target}"]`)).toContainText(
     "Rotate the keys",
@@ -991,7 +993,7 @@ test("#31 typed into find-and-run is the task carrying it, and Enter opens it", 
   await expect(page.locator(`[data-dag-taskbar-number="${number}"]`)).toBeVisible();
 
   /* A number no task carries says so, and opens nothing. */
-  await openBoards(page);
+  await openSearch(page);
   await box.fill("#999999999");
   await expect(page.locator("[data-dag-search-task-none]")).toContainText("No task is #999999999");
 });

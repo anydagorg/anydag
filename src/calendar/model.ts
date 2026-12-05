@@ -23,6 +23,7 @@ import type { Task } from "../note/task";
 import { inTemplates } from "../note/template";
 import { currentZone, instantOf, utc, wallOf } from "../note/zone";
 import { collation } from "../locale";
+import type { KeptRow } from "./kept";
 import { eventPlaces, type OutsideIn, outsideKey, placed } from "./range";
 
 /** The three things a calendar holds, in the order the toggles read. */
@@ -66,7 +67,7 @@ export interface CalItem {
    * An event from another calendar (#738): not a file, so `name` is only a key, and it is never
    * opened, moved or renamed here. It says which calendar it is from and when that was read.
    */
-  outside?: OutsideFrom;
+  outside?: OutsideFrom & Pick<OutsideItem, "id" | "uid">;
   /**
    * One occurrence of an event that repeats (#736): the day its series puts it on. `event` is then
    * that occurrence's times, `series` the series' own, and `name` the series' file — which is what
@@ -74,6 +75,12 @@ export interface CalItem {
    */
   occurrence?: string;
   series?: NoteEvent;
+  /**
+   * A file kept from another calendar's event, when that event is there (#739): one row for the two.
+   * `moved` draws it at the outside event's time now, and the file keeps its own until the person
+   * takes the offer; `gone` says the event is gone from its calendar. Absent for any other event.
+   */
+  kept?: KeptRow;
 }
 
 /** Where an outside event is from: its calendar's name and when its copy was read. */
@@ -158,44 +165,116 @@ export function daysFrom(first: string, last: string): string[] {
 
 /* -- views ------------------------------------------------------------------------------------ */
 
-export const VIEWS = ["month", "week", "rows", "days"] as const;
+/**
+ * The three ranges, in the order the switch names them (C3.0): how much time is shown. *Rows* and
+ * *Days*, with its count from 1 to 14, went with #741 — a week turned and a run of days were the week
+ * twice and a day.
+ */
+export const VIEWS = ["day", "week", "month"] as const;
 export type CalView = (typeof VIEWS)[number];
 
-/** How many days a run of days may be — enough for a fortnight, few enough that a column stays readable. */
-export const MAX_DAYS = 14;
+/**
+ * The range an address or this browser's memory names, as one of the three: an old `rows` or `days`,
+ * which were both the week or less, opens the week, and anything else — nothing remembered, a value
+ * this app never wrote — is the week too, where the calendar opens (C3.0).
+ */
+export function viewOf(raw: unknown): CalView {
+  return (VIEWS as readonly unknown[]).includes(raw) ? (raw as CalView) : "week";
+}
+
+/**
+ * How a week and a day can be drawn (C3.2): *List* or *Hours*, each range remembering its own; a month
+ * has one layout and is not listed. Display offers the two, and `hours.ts` is Hours' arithmetic
+ * (#743). *List* is the layout a range opens in until somebody chooses (C1.1: a day is a list).
+ */
+const CAL_LAYOUTS = ["list", "hours"] as const;
+export type CalLayout = (typeof CAL_LAYOUTS)[number];
+export const LAYOUT_LABEL: Readonly<Record<CalLayout, string>> = { list: "List", hours: "Hours" };
+
+/** A range that has a layout to choose. */
+export type LayoutRange = Exclude<CalView, "month">;
+
+/** What each range offers, in the order Display names them. */
+export const LAYOUTS: Readonly<Record<LayoutRange, readonly CalLayout[]>> = { week: CAL_LAYOUTS, day: CAL_LAYOUTS };
+
+/** The layout this browser's memory names: *Hours* when it says so, and *List* for anything else. */
+export const layoutOf = (raw: unknown): CalLayout => (raw === "hours" ? "hours" : "list");
+
+/* A range's words are built from parts, day before month: *Fri 4 Dec*, *30 Nov to 6 Dec*. */
+const RANGE_WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" });
+const RANGE_MONTH = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" });
+const RANGE_MONTH_YEAR = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** A day, day first, with its year when it is not `thisYear`: *4 Dec*, *4 Dec 2031*. */
+function dayMonth(day: string, thisYear: string, year = day.slice(0, 4) !== thisYear): string {
+  const words = `${Number(day.slice(8, 10))} ${RANGE_MONTH.format(calendarDate(day))}`;
+  return year ? `${words} ${day.slice(0, 4)}` : words;
+}
+
+/**
+ * What a range is called at the top of the page (C3.0): *Fri 4 Dec*, *30 Nov to 6 Dec*, *December
+ * 2026* — the year said when the range is not in `thisYear`, and on both ends of a week across two.
+ */
+export function rangeWords(view: CalView, day: string, first: string, last: string, thisYear: string): string {
+  switch (view) {
+    case "month":
+      return RANGE_MONTH_YEAR.format(calendarDate(startOfMonth(day)));
+    case "day":
+      return `${RANGE_WEEKDAY.format(calendarDate(day))} ${dayMonth(day, thisYear)}`;
+    case "week": {
+      if (first.slice(0, 4) !== last.slice(0, 4))
+        return `${dayMonth(first, thisYear, true)} to ${dayMonth(last, thisYear, true)}`;
+      return `${dayMonth(first, thisYear, false)} to ${dayMonth(last, thisYear)}`;
+    }
+    default:
+      return assertNever(view);
+  }
+}
 
 /** The minutes in a day: what a time track's pixels are measured against, on either axis. */
 export const DAY_MINUTES = 1440;
 
-/**
- * The days a view covers around `day`: whole weeks for a month, one week, `count` days from `day`,
- * or the week again with one row to a day (`rows`).
- */
-export function rangeOf(view: CalView, day: string, weekStart: number, count: number): { first: string; last: string } {
-  if (view === "month") {
-    const first = startOfWeek(startOfMonth(day), weekStart);
-    const end = addDays(startOfMonth(addMonths(day, 1)), -1);
-    return { first, last: addDays(startOfWeek(end, weekStart), 6) };
+/** The days a range covers around `day`: the day, its week, or its month's whole weeks. */
+export function rangeOf(view: CalView, day: string, weekStart: number): { first: string; last: string } {
+  switch (view) {
+    case "month": {
+      const first = startOfWeek(startOfMonth(day), weekStart);
+      const end = addDays(startOfMonth(addMonths(day, 1)), -1);
+      return { first, last: addDays(startOfWeek(end, weekStart), 6) };
+    }
+    case "week": {
+      const first = startOfWeek(day, weekStart);
+      return { first, last: addDays(first, 6) };
+    }
+    case "day":
+      return { first: day, last: day };
+    default:
+      return assertNever(view);
   }
-  /* A week and the rows view are the same seven days; only the drawing turns them. */
-  if (view === "week" || view === "rows") {
-    const first = startOfWeek(day, weekStart);
-    return { first, last: addDays(first, 6) };
-  }
-  return { first: day, last: addDays(day, Math.max(1, Math.min(MAX_DAYS, count)) - 1) };
 }
 
 /** The days a month grid draws around `day`: whole weeks, from the week it starts in to the week it ends in. */
 export function monthDays(day: string, weekStart: number): string[] {
-  const { first, last } = rangeOf("month", day, weekStart, 1);
+  const { first, last } = rangeOf("month", day, weekStart);
   return daysFrom(first, last);
 }
 
-/** Where the arrows go from `day`: a month, a week, the run's own length, or the rows' week. */
-export function step(view: CalView, day: string, by: number, count: number): string {
-  if (view === "month") return addMonths(day, by);
-  if (view === "week" || view === "rows") return addDays(day, 7 * by);
-  return addDays(day, Math.max(1, Math.min(MAX_DAYS, count)) * by);
+/** Where the arrows go from `day`: a month, a week or a day. */
+export function step(view: CalView, day: string, by: number): string {
+  switch (view) {
+    case "month":
+      return addMonths(day, by);
+    case "week":
+      return addDays(day, 7 * by);
+    case "day":
+      return addDays(day, by);
+    default:
+      return assertNever(view);
+  }
+}
+
+function assertNever(x: never): never {
+  throw new Error(`not a range: ${String(x)}`);
 }
 
 /* -- the hour track, whichever way it runs ---------------------------------------------------- */
@@ -269,7 +348,7 @@ const RANK: Readonly<Record<CalKind, number>> = { event: 0, task: 1, note: 2 };
 function outsideItem(o: OutsideItem): CalItem {
   /* Its place is the event's, as a vault event's is (#735), so it is said and drawn the same way. */
   const event = o.where ? { ...o.event, where: o.where } : o.event;
-  const outside: OutsideFrom = { calendar: o.calendar, read: o.read };
+  const outside = { calendar: o.calendar, read: o.read, id: o.id, uid: o.uid };
   return { kind: "event", name: outsideKey(o), title: o.title, ...placeEvent(event), event, outside };
 }
 
@@ -329,8 +408,8 @@ export function calOrder(a: CalItem, b: CalItem): number {
 
 /* -- lanes: bars across a run of days --------------------------------------------------------- */
 
-export interface Bar {
-  item: CalItem;
+export interface Bar<T = CalItem> {
+  item: T;
   /** The column it starts in and how many it covers, within the run. */
   col: number;
   span: number;
@@ -344,12 +423,12 @@ export interface Bar {
  * The items that touch `days`, packed into lanes so no two overlap — the lowest lane that is free,
  * in `itemsOf`'s order, which puts the long bars at the top where the eye finds them.
  */
-export function lanes(items: readonly CalItem[], days: readonly string[]): Bar[] {
+export function lanes<T extends { first: string; last: string }>(items: readonly T[], days: readonly string[]): Bar<T>[] {
   if (!days.length) return [];
   const first = days[0]!;
   const last = days[days.length - 1]!;
   const taken: boolean[][] = [];
-  const out: Bar[] = [];
+  const out: Bar<T>[] = [];
   for (const item of items) {
     if (item.last < first || item.first > last) continue;
     const col = Math.max(0, daysBetween(first, item.first));
@@ -377,22 +456,27 @@ export interface Block {
   after: boolean;
 }
 
+/** One timed item cut to a day: its moments there, and where they are on that day's clock. */
+export interface DayCut {
+  item: CalItem;
+  /** The cut moments, in milliseconds. */
+  start: number;
+  end: number;
+  /** Minutes from the day's midnight, by the clock, to where it starts here, and how many it lasts here. */
+  top: number;
+  length: number;
+  /** Whether it started before this day, or goes on after it. */
+  before: boolean;
+  after: boolean;
+}
+
 /**
- * The timed items in one day's hour grid, each cut to the day, and side by side where they overlap:
- * a group of events that overlap one another, directly or through a third, shares the day's width,
- * each in the leftmost column free when it starts.
+ * The timed items of one day, each cut to it, in the order they start, the longer first. Both hour
+ * grids place from this: {@link blocks} side by side, and the Hours layout stacked (`hours.ts`).
  */
-export function blocks(items: readonly CalItem[], day: string): Block[] {
+export function cutDay(items: readonly CalItem[], day: string): DayCut[] {
   const open = momentOf(day).getTime();
   const close = momentOf(addDays(day, 1)).getTime();
-  const cut = items
-    .filter((i) => !i.allDay && i.at && i.at.end > open && i.at.start < close)
-    .map((item) => {
-      const start = Math.max(item.at!.start, open);
-      const end = Math.min(item.at!.end, close);
-      return { item, start, end, before: item.at!.start < open, after: item.at!.end > close };
-    })
-    .sort((a, b) => a.start - b.start || b.end - a.end);
   /* Where a moment is on the day's grid, in wall-clock minutes: the grid is labelled by the clock, and
      a day with a clock change in it is 23 or 25 hours, so minutes since midnight would put every
      block after the change an hour off its label. A cut edge is the grid's own edge. */
@@ -402,6 +486,31 @@ export function blocks(items: readonly CalItem[], day: string): Block[] {
     const at = wallOf(t);
     return at.hour * 60 + at.minute + at.second / 60;
   };
+  return items
+    .filter((i) => !i.allDay && i.at && i.at.end > open && i.at.start < close)
+    .map((item) => {
+      const start = Math.max(item.at!.start, open);
+      const end = Math.min(item.at!.end, close);
+      const top = wall(start);
+      return {
+        item,
+        start,
+        end,
+        top,
+        length: Math.max(1, wall(end) - top),
+        before: item.at!.start < open,
+        after: item.at!.end > close,
+      };
+    })
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+}
+
+/**
+ * The timed items in one day's hour grid, each cut to the day, and side by side where they overlap:
+ * a group of events that overlap one another, directly or through a third, shares the day's width,
+ * each in the leftmost column free when it starts.
+ */
+export function blocks(items: readonly CalItem[], day: string): Block[] {
   const out: Block[] = [];
   let group: (Block & { end: number })[] = [];
   let reach = -Infinity;
@@ -411,7 +520,7 @@ export function blocks(items: readonly CalItem[], day: string): Block[] {
       out.push({ item: b.item, top: b.top, length: b.length, col: b.col, of, before: b.before, after: b.after });
     group = [];
   };
-  for (const c of cut) {
+  for (const c of cutDay(items, day)) {
     if (c.start >= reach && group.length) flush();
     const ends: number[] = [];
     for (const b of group) ends[b.col] = Math.max(ends[b.col] ?? -Infinity, b.end);
@@ -419,8 +528,8 @@ export function blocks(items: readonly CalItem[], day: string): Block[] {
     while (ends[col] !== undefined && ends[col]! > c.start) col++;
     group.push({
       item: c.item,
-      top: wall(c.start),
-      length: Math.max(1, wall(c.end) - wall(c.start)),
+      top: c.top,
+      length: c.length,
       col,
       of: 1,
       before: c.before,

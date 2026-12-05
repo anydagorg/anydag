@@ -342,7 +342,10 @@ test("a locked table is read, and its grid answers a keystroke by drawing the ey
   await page.keyboard.press("Enter");
   await expect(pill(page)).toHaveAttribute("data-dag-readonly-shake", "");
   await expect(page.locator("[data-dag-grid-editing]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-tablepage-new-row]")).toHaveCount(0);
+  await page.locator("[data-dag-page-more]").click();
   await expect(page.locator("[data-dag-tablepage-undo]")).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
   expect(fs.readFileSync(file, "utf8")).toBe(text);
 });

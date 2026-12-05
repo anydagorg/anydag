@@ -185,45 +185,6 @@
 .dag-rewrite-dialog__hint { font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 .dag-rewrite-dialog .dag-feedback__text:focus-visible { box-shadow: var(--focus-ring); border-color: var(--dag-color-accent); }
 
-/* The Layout tab's preview: the flow's own width and gap, drawn at one scale from the two numbers
-   set as custom properties — no DOM measurement, and no literal that claims a board size. The
-   0.06px factor is chrome's: 4000 by 80 reads as a row of cards about 240 wide. */
-.dag-settings__preview {
-  padding: 12px 16px 14px;
-  overflow: hidden;
-}
-.dag-settings__previewRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: calc(var(--board-flow-gap) * 0.06px);
-  width: min(calc(var(--board-flow-width) * 0.06px), 100%);
-  min-width: 30px;
-}
-.dag-settings__previewBox {
-  flex: none;
-  width: 26px;
-  height: 16px;
-  background: var(--dag-color-paper200);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-control);
-}
-.dag-settings__previewBox--warm {
-  background: var(--dag-color-accentSoft);
-  border-color: var(--dag-color-accent);
-}
-.dag-settings__defaults {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  margin: 0 2px;
-  font-size: var(--chrome-text-md);
-  line-height: 1.5;
-  color: var(--dag-color-slate);
-}
-.dag-settings__defaults .dag-settings__reset { margin-left: 0; }
-
 /* The shortcut sheet: a card over the board, `?` to open, Escape or a click outside to close. */
 .dag-shortcuts__scrim {
   position: absolute;
@@ -747,7 +708,7 @@
   .dag-settings-modal__head { padding-right: 52px; }
   .dag-settings-modal .dag-settings__row { flex-direction: column; align-items: stretch; gap: 10px; padding: 12px 14px; }
   .dag-settings-modal .dag-settings__control { max-width: none; justify-content: flex-start; }
-  .dag-settings-modal .dag-settings__control > .dag-select, .dag-settings-modal .dag-textfield, .dag-settings-modal .dag-modelpicker, .dag-settings-modal .dag-effort { width: 100%; }
+  .dag-settings-modal .dag-settings__control > .dag-select, .dag-settings-modal .dag-textfield, .dag-settings-modal .dag-textfield-wrap, .dag-settings-modal .dag-modelpicker, .dag-settings-modal .dag-effort { width: 100%; }
   .dag-settings-modal .dag-settings__actions { flex-wrap: wrap; }
 
   /* Every target is a finger's: 44 by 44 on the element itself, never on a hit area borrowed from a
@@ -776,8 +737,10 @@
     left: 6px;
     width: 32px;
     height: 18px;
-    background: var(--dag-color-outline);
+    background: transparent;
+    border: 1.5px solid var(--dag-color-mutedBorder);
     border-radius: var(--dag-ui-radius-pill);
+    box-sizing: border-box;
     box-shadow: none;
     transition: background-color var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
   }
@@ -788,14 +751,21 @@
     left: 8px;
     width: 14px;
     height: 14px;
-    background: var(--dag-color-card);
+    background: var(--dag-color-slate);
     border-radius: 50%;
-    box-shadow: var(--dag-ui-elevation-raised);
     transition: transform var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
   }
   .dag-settings-modal .dag-switch:checked { background: transparent; }
-  .dag-settings-modal .dag-switch:checked::before { background: var(--dag-color-accent); transform: none; }
-  .dag-settings-modal .dag-switch:checked::after { transform: translateX(14px); }
+  .dag-settings-modal .dag-switch:checked::before {
+    background: var(--dag-color-accent);
+    border-color: var(--dag-color-accent);
+    transform: none;
+  }
+  .dag-settings-modal .dag-switch:checked::after {
+    background: var(--dag-color-card);
+    box-shadow: var(--dag-ui-elevation-raised);
+    transform: translateX(14px);
+  }
 
   /* The tick box has the same shape: a 16×16 square drawn in a 44×44 checkbox. */
   .dag-settings-modal .dag-check { position: relative; width: 44px; height: 44px; background: transparent; border: none; }

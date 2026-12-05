@@ -1,0 +1,9 @@
+{
+  "about": "A task made a project changes its kind line and nothing else; its state, a task's word, reads as planned (#721).",
+  "turn": {
+    "to": "project",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1
+  }
+}

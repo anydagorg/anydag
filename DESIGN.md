@@ -245,9 +245,11 @@ preference is the browser's and the app's home's, never a file in the folder.
   - **The list row**, `ui.row.list`, 36px: a line of a page's list — a task, a result, a file on
     Home, a line in the Trash. Its rule, where it has one, is inside its height.
   - **The sidebar row**, `ui.row.sidebar`, 30px: a row of the sidebar, and a menu's row, which is
-    the same row on a raised card (`dag-more__item`, the tag picker's, the calendar's *Show*).
+    the same row on a raised card (`dag-more__item`, the tag picker's, the calendar's *Display*).
+  - **The property line**, `ui.row.prop`, 32px: one property in Details (below), its name and its
+    value on one line.
 
-  The chrome reads them as `--chrome-row-list` and `--chrome-row-sidebar`, the tokens multiplied by
+  The chrome reads them as `--chrome-row-list`, `--chrome-row-sidebar` and `--chrome-row-prop`, the tokens multiplied by
   the person's **Text size** exactly as `--chrome-text-*` are, so a row at *Large* is as roomy
   around its words as one at *Default*. The sidebar's own `--sidebar-row` is the second, registered
   as a length so `Sidebar.tsx` reads it in px to place the rows it has not drawn. **Under 720px** a
@@ -272,8 +274,8 @@ preference is the browser's and the app's home's, never a file in the folder.
 
 **One row draws every list of a page's things** (#664, decisions 4.0 and 5.0 of the design refresh):
 `ListRow` in `src/ui/ListRow.tsx`, drawn by `dag-listrow` in `src/styles/chrome/04-file-lists.css`.
-A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`) and a row on Home (`dag-home__row`)
-are one today; a search result moves onto it in its own issue. It has four slots, left to right: a **mark**
+A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`), a row on Home (`dag-home__row`)
+and a quiz on the Quizzes page (`dag-quizzes__row`) are one today, and **a search result is one since #677** (`dag-search__row`). It has four slots, left to right: a **mark**
 (`dag-listrow__mark`: a status, a kind), the **name** (`dag-listrow__name`, which grows and
 ellipsises), quiet **facts** (`dag-listrow__facts`, the fact voice), and at the **end** a date or a
 state (`dag-listrow__end`). A list's own stylesheet lays its slots out (its padding, its columns) and
@@ -328,6 +330,34 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
   own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
   (`data-needs`, `data-overdue`).
 
+### This week
+
+Where the Tasks module opens (#726, decisions T3.x, T5.0, T5.4 and T6.3 of the design refresh), in
+`ThisWeekView` (`src/ui/ThisWeek.tsx`). It is always a list: no board, no grouping to choose, and no
+strip of days.
+
+- **Four bands, in this order** (`BANDS`, `src/ui/weekModel.ts`): *Carried over*, only when there is
+  any; *Today*; *Left this week*; *Done this week*. Each is a heading with how many it holds
+  (`data-dag-week-band`), and none folds.
+- **The header says *5 of 9 done* beside a bar** (`data-dag-week-count`), after the days of the week.
+  The bar is a `progressbar` told by its length, filled in `slate`; the words carry the count, and
+  under 720px they are *5 of 9* alone. A week with nothing planned says *Nothing planned*, as the
+  calendar does (`goingWords`), with no bar. A header short of room drops the days before it cuts its title.
+- **A carried row asks, where its project and priority are**: *Keep*, *Backlog*, *Cancel*
+  (`data-dag-week-answer`), always shown, never only under the pointer, and on a narrow list on a line
+  of their own. How long it has been carried is said after its title.
+- **A finished row says the day it was finished** in its date slot: the weekday, or the date for a
+  day before this week.
+- ***Pull from Todo* is the last row of *Left this week*** (`data-dag-week-pull`), a list row saying
+  how many wait. It opens Todo beside the week (`data-dag-week-todo`), under 720px of page in the
+  week's place; Escape or its close button shuts it, and the focus goes back to the row.
+- **Planning is in place, with no mode**: no sheet and no step. A row's menu picks it for today and
+  puts it back, and brings a row of Todo into the week.
+- **A week with nothing in it says so** in the one state form (*States*), with *Pull from Todo* as
+  its action.
+- `npm run check:design` holds three parts of this: the four bands and their order, the three answers
+  and theirs, and a count whose bar is a `progressbar` that says its value.
+
 ## Controls
 
 All of these are in `src/ui/controls.tsx`. They are the browser's own elements underneath (a
@@ -355,12 +385,20 @@ A button with words, and an icon before them if it has one. It has four variants
 | `primary` | Solid `accent`, `paper` text | **The one action a card or dialog is asking for**: Send, Save. At most one per surface. |
 | `secondary` (default) | `card` fill, `outline` border | An ordinary action: Undo, No, Keep mine, Show. |
 | `quiet` | No box, `slate` text, fill on hover | A second action beside a louder one, or words in a row where a box would shout: View trash, What's sent. |
-| `danger` | `dangerText` words, `dangerBorder` | An action that destroys. Confirm it in place, never with a browser `confirm()`. |
+| `danger` | `dangerText` words, `dangerBorder` | An action that destroys. Its **label names the act** (`Empty trash`, `Remove`), and it is only shown **behind a question** — in place or in an alert dialog — before it acts. Never a browser `confirm()`. |
 
 Classes: `dag-button`, `dag-button--<variant>` and `dag-button--<size>`. A bare `dag-button` is
 still drawn as the secondary at `md`, for the screens that have not moved to the component yet.
 `type` is `button` unless the caller says `submit`. When disabled, a button drops to half opacity,
 except `primary`, which keeps its shape on an `accentSoft` tint so it reads as *not yet*.
+
+**Busy holds its width and says what it is doing** (#666, decision 5.0). Pass `busy` and the words
+it says while it works, `busyLabel="Sending…"`; pass `busyLabel` whether or not it is busy. Both
+labels sit in one cell (`dag-button--holds`), the hidden one still laid out, so the box is already
+as wide as the longer label before the press and does not jump when the work starts or ends. While
+busy it says `busyLabel` instead of its label, is `aria-busy`, and is disabled: a second press
+cannot send the same thing twice. The hue of `danger` is depth 7; what tells it now is its words
+and the question before it acts.
 
 ### `IconButton`
 
@@ -382,7 +420,20 @@ tooltip with the native one: use that when a control has to say a sentence rathe
   is a `TextField` that stores one unit and shows another.
 - A choice from a list is a native `<select>` drawn as `dag-select`.
 
+**A control says its state without a hue** (#666, decision 5.0):
+
+| State | Its means |
+|---|---|
+| A switch **off** | An outline track (`dag-switch`) with the knob at the left, in slate. |
+| A switch **on** | A filled track with the knob at the right, in the `card` colour. The input's box stays 32×18: off and on differ in fill and in the knob's place, so either survives greyscale, colour blindness and a printer. |
+| A check **off** | An outline box. |
+| A check **on** | A filled box with a tick. |
+| A field with **focus** | A **heavier border**, 2px of `ink`, in place of the ring — the field is the thing typed in, and the padding gives back the pixel the border takes so the 30px box and its words do not move. |
+| A field **refused** | The same heavy border, and the reason **under** it in heavy `ink` (`dag-textfield__problem`), in the words the hint would have used. The input carries `aria-invalid` and `aria-describedby` pointing at that sentence, and the sentence is `role="alert"`, so a screen reader hears why. Pass it as `problem=`; `TextField` draws the wrapper and the id. |
+| A select with **focus** | The one focus ring, like every other control that is pressed rather than typed into. |
+
 In Settings, under 720px, the switch and the tick box keep their drawn size inside a 44×44 hit area.
+No control's size changes: `sm` is 24, `md` 30, `touch` 44, the switch 32×18 and the check 16×16.
 
 ### What stays a plain `<button>`
 
@@ -428,8 +479,9 @@ window's traffic lights are centred on it.
 
 ### Every place on the page header
 
-No page draws a bar of its own under the header (#668, decisions 3.0 and 4.0). Tasks, the Calendar,
-the Graph, Quizzes and the Trash hand their controls to the one header through `PageHeader`
+No page draws a bar of its own under the header (#668 and #680, decisions 3.0, 4.0 and 5.0). Tasks,
+the Calendar, the Graph, Quizzes, a practice run and the Trash hand their controls to the one header
+through `PageHeader`
 (`src/ui/Toolbar.tsx`): the page is given a function and calls it with its parts, so its controls
 keep living in its own state and are still drawn in the one row.
 
@@ -450,10 +502,79 @@ keep living in its own state and are still drawn in the one row.
   Trash's and Quizzes' filters), except on Tasks, where the field, the tag and the fields in use are
   behind **Filter** (`FilterPopover`, `data-dag-tasks-filters`): decision 3.2's accepted cost.
 - **A page's other actions keep their place in the order**, before Display: the Calendar's range,
-  its two steps and Today; the Trash's *Empty trash*; Quizzes' folder and *Practice the folder*.
+  its two steps and Today (in the title's place, *The Calendar's frame*); the Trash's *Empty trash*; a run's count, *About* and way out.
 
 `npm run check:design` holds the names: no control in `src/` is worded *Show*, *Colour by* or
-*Colour and filter*, and every page above passes its header a `PageHeader`.
+*Colour and filter*, every page above passes its header a `PageHeader`, none of them (a quiz's form
+among them) draws the bar it had, and every run in the app is handed the header.
+
+### The Calendar's frame
+
+The Calendar is the one page whose title is not a name but **the range it shows** (#741, decisions
+C3.0, C4.0 and C4.3). Its frame is the header, the plan's side and Display; what a day, a week or a
+month draws inside it is each range's own.
+
+- **Three ranges, Day, Week and Month, and nothing else** (`VIEWS` in `src/calendar/model.ts`). There
+  is no row view and no count of days. The calendar opens on this week; the range last used is this
+  browser's, and an older Rows or Days it remembered opens the week (`viewOf`).
+- **The range stands where a page's name stands**: the Calendar hands the header `where`, not a
+  title, and the words are the range (*Fri 4 Dec*, *30 Nov to 6 Dec*, *December 2026*, the year said
+  only when it is not this one), then its two arrows and Today (`RangePlace` in
+  `src/ui/CalendarFrame.tsx`). The words open **a month to jump to** (`dag-cal-jump`), a non-modal
+  dialog like a popover: the range's days marked, today ringed, the arrow keys walk the days and Enter
+  takes the page there. There is no small month anywhere else.
+- **How the week is going** comes after the switch (`dag-cal-going`): *5 of 9 done* in words, and a
+  bar that only repeats them. The count is `weekPlan`'s, the one *This week* in Tasks counts, so the
+  two never disagree. It is the header's `others` part, so it folds into Display before New event goes.
+- **The plan's side** (`dag-calside`, 240px, at the left of a day or a week, none beside a month): this
+  week's tasks with a week and no day yet, then *Pull from Todo* with how many wait, then **next week**
+  at its foot, with its count of tasks and what is fixed in it, which opens next week. Its rows are
+  `paper` and take the focus ring inside their edge.
+- **Display holds each range's layout and what is shown**: for a week and for a day a switch, *List*
+  or *Hours* (`data-dag-calendar-layout-choice`, the segmented control the range switch is), each range
+  remembering its own in this browser; then the kinds, **each other calendar by name with when it was
+  last read**, the project and the tag, and *Add a calendar…*. Turning an other calendar off hides its
+  events and nothing else, and is this browser's choice. A month has one layout.
+- **Under 720px the range is a menu** (`dag-calendar__range`, a `select`) and **the side is a sheet**
+  opened from the header's *Plan* button (`dag-calside--sheet`); every control there is 44px.
+
+`npm run check:design` holds the closed parts: the ranges are exactly Day, Week and Month, the
+Calendar hands the header `where` and draws the side and its sheet, and no small month is left in
+`src/`.
+
+### Hours
+
+The second layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2), drawn by
+`CalendarHours` (`dag-cal-hrs`) and placed by `src/calendar/hours.ts`.
+
+- **The hours drawn are the hours the range needs**: from its first event to its last, in whole hours
+  and **never less than 09:00 to 18:00** (`HOURS_AT_LEAST`), **fitted to the window. The grid does
+  not scroll and has no setting**: an hour is as tall as its share of what the window leaves.
+- **A strip above** holds each day's marks and picked tasks, in lines, a mark over several days one
+  bar across them; past `STRIP_LINES` lines a day says how many more it holds, which opens it. In a
+  day the strip is the marks alone, and none is no strip.
+- **Two events that overlap are drawn one over the other, the later one set in**
+  (`--depth`, `--inset`), so both names stay readable. Where two start closer than one line of a name,
+  they stand side by side instead. A block's words run over as many lines as nothing covers. A block
+  too narrow for its hour and its name on one line gives the line to the name — where it stands says
+  when — and the hour is still read to a screen reader and said in the tooltip.
+- **The line of now is on today only** (`dag-cal-hrs__now`), in `ink`, and only while the clock is
+  inside the hours drawn.
+- **Told by shape and weight, never a hue** (C6.0's colours are the calendar's colour issue): a mark
+  is outlined and says its kind in a word, *Overdue* the one heavy word; a task keeps its state mark;
+  an event of the vault is a grey block with a `slate` edge, **one that is over is quiet** (a lighter
+  block, an outline edge, `slate` words), and **one from another calendar is dashed and quiet**.
+- **Today is a filled disc** on its number, a past day's heading is quiet, and **a heading opens its
+  day**.
+- **In a day, the side adds what was picked for it** above the week's: the tasks, a finished one
+  keeping its row and losing its weight, and how many notes were made, a press that lists them. So the
+  page is only time, and **an event shows its place** after its name when it has the room.
+- **Under 720px a week in hours is one day in hours**: the week's seven days stand above, 52px tall,
+  the shown one tinted with a bar under it, and a press shows another.
+
+`npm run check:design` holds it: a week and a day offer *List* and *Hours*, the hours are never less
+than 09:00 to 18:00, the Calendar draws `CalendarHours`, and no rule of `dag-cal-hrs`'s grid
+scrolls.
 
 ## The side panel
 
@@ -472,13 +593,48 @@ it, and anything else that floats over a page (the library, a card) is not docke
   with the sidebar at 272 the page keeps 808. The frame owns the width, the left edge that drags it
   (`data-dag-sidepanel-grip`, a focusable separator) and the `outline` border; a tenant only fills
   it, on `paper`.
-- **Details is the page's, drawn by the window**: a page draws its Details into the panel through
+- **Details is the page's, drawn by the window** (what it holds is *Details*, below): a page draws its Details into the panel through
   `DetailsSlot` (`src/ui/details.ts`), a portal, and says whether it is open with `useDetailsPanel`.
 - **The Assistant's conversation lives above the panel** (`src/assistant/panelState.ts`), so closing
   it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
   is the panel's *Open in Assistant*.
 - **Under 720px** the panel is a sheet over the whole window, closed from its own head, until the
   narrow window's own issue says how it gives way.
+
+## Details
+
+**Details is the one home for properties** (#670, decisions 3.0, 2.3 and 5.0). Whatever a thing
+says about itself that a person can change — a task's status, a project's state, an event's times,
+a note's tags, a board's layout, a selected item's label — is changed in Details, and only there or
+on the thing itself. **Settings holds no document's properties**: it says how the app behaves, and
+has no tab for one file (the board's *Layout* left it for here).
+
+- **The selected thing first, then the file.** On a board, the item picked is on top (the item's
+  panel, `dag-inspector`), and the board's own properties under it, under the board's title. On a
+  note, its kind's section — *Task*, *Project* or *Event* — is on top, and the file's (tags, what
+  links here) under it. Details follows the selection while it is open; with nothing selected it
+  shows the file alone.
+- **A property is one line**, `PropLine` (`src/ui/PropLine.tsx`, `dag-propline`), **32px**
+  (`--chrome-row-prop`), its words' height beyond that: the name quiet on the left
+  (`dag-propline__name`, in `dag-voice-fact`), the value on the right (`dag-propline__value`). A
+  value is changed where it is: a menu's value is pressed (`PropPress`, `dag-propline__press`, with
+  its chevron), a typed one is a field that is quiet until hovered or focused
+  (`dag-propline__field`), and a value that is not set says so (`dag-propline__none`). Why a value
+  was refused, or what it needs, is said under the line (`dag-propline__said`), pointed at by the
+  field's `aria-describedby`.
+- **The same parts everywhere**: the column is `DetailsColumn` (`dag-details`), each part a
+  `PropSection` (`dag-details__section`) under its label (`dag-details__label`, in
+  `dag-voice-label`). A part of Details does not draw a grid of labels of its own.
+- **No new way to write.** Every value writes through the writer it had before: a board through
+  `Editor.setMeta` and the panel's ops (`/__board/patch`), a note through its one save
+  (`/__board/put`). Each write carries the file's sha1 `base`, and a 409 is answered as that writer
+  answers it — the board's ops are put on the new text, a note's change is merged with `merge3` —
+  so another writer's change is kept.
+- **A note's Details takes over the bars under its title** while it is open: each control is on the
+  page once. Shut, or where the window has no room for the panel, the bars come back.
+
+`scripts/check-design.mjs` holds it: every part of Details is drawn as `PropLine`s, the line reads
+`--chrome-row-prop`, and Settings has no tab for one document's properties.
 
 ## A document's pages, at the foot
 
@@ -500,6 +656,37 @@ key on its word — so no `×` sits in the foot. Double-click or F2 starts its n
 drag or Shift and an arrow reorders the pages, one write and one undo entry. Under 720px the foot is
 45px: 44 for a finger's target plus its rule. The page's problem count stays a badge beside its
 name, the one filled mark in the foot.
+
+## A table, an attachment and the Assistant page
+
+**The same parts, nothing new** (#680, decisions 2.4 and 5.0): the page header, the state form, the
+list row and the side panel. None of the three draws a bar of its own under the header.
+
+- **A table** (`dag-tablepage`, `src/ui/table/TablePage.tsx`) is the grid, full width, with its tabs
+  at the foot. The header holds the backlinks, Export, **Display** and **New row**, its main action,
+  which adds the row the grid's own button adds. Display holds the tab's sort and its filter, each
+  under a label in the label voice (`dag-tablepage__option`), and their number is said on the button.
+  *Undo*, *Redo* and *Import CSV* are rows of More. How many rows show, and either why a write was
+  refused or how many problems the file has, are words above the grid in the fact voice
+  (`dag-tablepage__facts`): no rule under them and no fill, because they are not a bar. A table with
+  no tab says so in the state form, and a locked one draws no *New row*.
+- **An attachment** (`dag-file`) is its name, what it is and the file, in the reading column
+  (`dag-file__head`, `dag-file__body`). Its header holds the backlinks and More. A file that has gone
+  says so in the state form. A PDF keeps its viewer's page and zoom controls (`dag-pdf__bar`) over its
+  pages, inside the column: they are the file's, not the page's.
+- **The Assistant as a page** (`dag-assistant`, `src/assistant/Page.tsx`) is the conversation in the
+  reading column with the field at its foot. The header says the conversation's name, which is renamed
+  there (a double-click, or *Rename* in More; a chat is no file of the vault, so the lock leaves it),
+  then **Chats** and **New chat**, its main action. Chats is a popover (`ListPopover`,
+  `data-dag-chat-chats`) of the past ones, a day at a time, as `ListRow`s (`dag-assistant__row`);
+  picking one shuts it. *Delete the chat* is in More and asks first, in a dialog (`dag-chat-sure`).
+  With no chat yet the column is one sentence in the state form over the same field.
+- **What a chat changed is that page's Details** (`dag-chat-changes`, `src/assistant/Changes.tsx`), in
+  the side panel: open by itself over 1100px, and from the window row's button below that. The
+  Assistant panel beside other pages is as it was.
+
+`npm run check:design` holds that the table and the Assistant page draw the one header and neither of
+the bars they had, and that the attachment and the conversation read the reading column.
 
 ## States
 
@@ -544,7 +731,29 @@ for a narrow window and no second column for a wide one.
   fills without the app writing anything — another folder, and an agent. There are no example files
   and no checklist, and nothing is written until the person makes something.
 - `npm run check:design` holds the column: no rule in the chrome types `650px` but `--chrome-column`'s
-  own, and `dag-home__column` and `dag-state` read it.
+  own, and every page named here and under *Quizzes, a quiz and a practice run* reads it.
+
+## Quizzes, a quiz and a practice run
+
+**Each is the page header over a list or a text in the reading column** (#680, decision 5.0): nothing
+new, the parts above put together.
+
+- **Quizzes** (`dag-quizzes`, `src/ui/quiz/Gallery.tsx`): the header holds the filter field and *New
+  quiz*, its main action, which asks the title in a dialog (`NewQuizDialog`) and writes nothing until
+  there is one. The folder is a view option, so it is in **Display**. The body is `ListRow`s
+  (`dag-quizzes__row`) in the column (`dag-quizzes__column`): Mistakes first, the chosen folder's run
+  under it, then each quiz, its title the row's one control and covering it (`dag-quizzes__open`),
+  its folder and counts the facts, *Practice* a quiet `Button` at its end. A vault with no quiz says
+  *No quizzes yet* in the state form, with *New quiz*.
+- **A quiz**: *Practice* is the page's main action, and the form, a question a block, is in the
+  column. A quiz with no question says *No questions yet* in the state form, over the four kinds as
+  tiles; choosing one writes the first question, its prompt ready to type.
+- **A practice run** (`dag-run--page`) is one question in the column and nothing else. The header
+  holds where it is (*Question 2 of 5*, `dag-run__where`), **About** (`AboutPopover`, the quiz's
+  description) and the one way out (`dag-run__leave`); the quiz's exports are in More, not on a button.
+  A question from one of several quizzes, and a
+  flashcard, are said above it in the fact voice (`dag-run__source`). A read-only page (`?view=1`)
+  has no app header and keeps the run's own head and the description beside the question.
 
 ## Overlays and layers
 
@@ -587,8 +796,8 @@ board's dock. It draws at most three toasts; a fourth waits under them.
 
 ### Dialog
 
-`Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, find and run, Search
-and the logs question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
+`Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, find and run and the logs
+question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
 scrim, painted in `--dag-color-scrim`. **A surface that dims the page reads that role**, never
 `color.shadow` or a mix of `ink`. Tab and Shift+Tab stay inside it. Escape and a press on the scrim
 close it, unless the caller is busy. Every key aimed at it stops at its edge. **Everything behind it is `inert`**, except the
@@ -624,6 +833,27 @@ Three surfaces predate the frame. The flashcards dialog has its own scrim, paint
 
 `npm run check:design` holds the order of the three labels, the last row after them, and that the
 field draws its rows with `ListRow` and no other row class.
+
+### Search, a page
+
+**Search is a page in a tab** (#677, decisions 2.2 and 4.0): `SearchPage` in
+`src/ui/SearchPage.tsx`, opened by find and run's last row with the words carried over
+(`?search=`). It is not a dialog: no scrim, no ceiling, and it stays in its tab beside a file.
+
+- **Its header is the page header's** (`Toolbar`): where you are (*Search*), then the query in a
+  field, then the switch by kind. The switch hides rows of one kind and **never re-ranks** them;
+  the server matches and ranks (`GET /__board/search`), and the page draws its order.
+- **Its results are one list, grouped by the file**: the file is a group heading with its name in
+  the label voice (`dag-voice-label`), and each passage is a `ListRow` (`dag-search__row`) whose
+  name is the button, so the one ring is the row's. A file that matched by name and in its text is
+  its passage group, listed once; a file that matched by name only is under *Names* at the end.
+- **A result opens its file at the passage** — the item on a board, the block in a note — as a
+  search result always did. The tab says the query (*Search: export*); typing replaces the entry,
+  and opening a result makes one, so Back returns to the page with its query.
+
+`npm run check:design` holds that the page's results are `ListRow`s, that a file's group heading is
+in the label voice, that the page is not a `Dialog`, and that the tab model names the search place
+and says its query.
 
 ### Popover and menu
 
@@ -709,7 +939,7 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
 - **Nothing loops except work in flight.** The three spinners and the *Saved* tick's fade have a
   period rather than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a
   new task row's highlight (`dag-tasks__row`) are one answer each. Those five values are the
-  chrome-local `--motion-*` names in `22-motion.css`, so **every transition and animation reads a
+  chrome-local `--motion-*` names in `23-motion.css`, so **every transition and animation reads a
   name and no rule types a time**; `check:literals` fails a sixth.
 - **Reduced motion turns movement off.** One `prefers-reduced-motion` block, the last rule in
   `chrome.css`, zeroes both duration tokens and stops the three spinners (#206), so everything that

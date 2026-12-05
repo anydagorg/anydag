@@ -83,7 +83,7 @@ reads `-leading-*`, and a weight is `regular` or `strong` (500 and 700 became 60
 an `em`. `e2e/type.spec.ts` reads one size for `.dag-more__item` in three menus.
 **A row became a size, and type four voices** (#663, decisions 5.1 and 5.2 of the design refresh,
 #652). `ui.row.list` (36) is a line of a page's list and `ui.row.sidebar` (30) a row of the sidebar
-or a menu; the chrome reads them as `--chrome-row-*`, at the person's Text size like the words, and
+or a menu, and `ui.row.prop` (32, #670) one property line in Details; the chrome reads them as `--chrome-row-*`, at the person's Text size like the words, and
 under 720px a row is `--dag-ui-control-touch`. `check-literals.mjs` lists every list the chrome draws
 and fails on a row height typed as a number — a task had been 39px and a Home file 30, with nothing
 saying either. The voices are four classes in `chrome/01-base.css` (`dag-voice-title`, `-label`,
@@ -150,6 +150,20 @@ none is drawn: that is how a control says a sentence rather than a name (*New*'s
 lock's hint). Without a label it renders nothing in development and says why on the console; a build
 renders it anyway, since a missing control is worse than an unnamed one. `test/controls-button.test.ts`
 holds the classes, the pass-through of every `data-dag-*` and the refusal.
+
+**A control says its state without a hue** (#666, decision 5.0). A switch was a grey fill off and
+an accent fill on, so in greyscale only the knob's position told them apart; it is now a 1.5px
+outline off (knob left, slate) and a filled accent track on (knob right, card), in the same 32×18
+box. A check was already an outline against a filled tick and stays so; only its off state became
+transparent inside the outline. A field with focus used the accent ring; it is now a 2px ink border
+whose padding gives back the pixel, so the 30px box does not move. A refused field wears the same
+border and its reason under it (`problem=` on `TextField`), `aria-invalid` and `aria-describedby`
+pointing at the sentence, which is `role="alert"`. `Button` grew `busy` and `busyLabel`: both labels
+sit in one grid cell, so the box is as wide as the longer one before the press and does not jump;
+while busy it is `aria-busy` and disabled. Danger stays its words plus a question before it acts;
+its hue is depth 7. `e2e/controls.spec.ts` reads the computed fill, border and knob; the refused
+field is held in `e2e/board-settings.spec.ts` and `test/controls-textfield.test.ts`; the busy
+width in `e2e/feedback.spec.ts`.
 
 The shell is on them: the sidebar's square tools, its close, the top bar's sidebar toggle,
 Assistant and `⋯`, the home card's *Unlock* and the no-vault card, the dock, the zoom bar, the vault menu's forms and

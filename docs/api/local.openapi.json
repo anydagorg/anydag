@@ -5292,6 +5292,96 @@
       }
     },
     "/__board/task/number": {
+      "get": {
+        "operationId": "nextTaskNumber",
+        "summary": "Read the vault's task count, and the number a new task would get",
+        "description": "Writes nothing and reserves nothing: another writer may take `next` first. For showing what a conversion of old task files would do (`anydag tasks convert --dry-run`).",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "`last` is what `.anydag/tasks.json` holds, `0` with none; `next` is above it and above every task's number.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "last": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "next": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "last",
+                    "next"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "taskNumber",
         "summary": "Mint the vault's next task number",
@@ -6230,7 +6320,7 @@
       "post": {
         "operationId": "taskPlan",
         "summary": "Set or clear a task's week and day",
-        "description": "Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change; a file keeps its line ends and its byte-order mark.",
+        "description": "Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change, and `state:` when it is sent; a file keeps its line ends and its byte-order mark.",
         "tags": [
           "documents"
         ],
@@ -6276,7 +6366,7 @@
             }
           },
           "400": {
-            "description": "A week or a date that does not read; neither sent; a day outside the week sent with it; or a note that is not a task.",
+            "description": "A week, a date or a state that does not read; neither `week` nor `day` sent; a day outside the week sent with it; or a note that is not a task.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6338,7 +6428,7 @@
       "get": {
         "operationId": "week",
         "summary": "A week's tasks",
-        "description": "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
+        "description": "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, or finished during this week, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
         "tags": [
           "documents"
         ],
@@ -7416,6 +7506,176 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/turn": {
+      "post": {
+        "operationId": "turnInto",
+        "summary": "Turn a note into a note, a task, an event or a project",
+        "description": "Rewrites the note's `kind:` line, or takes it out, and keeps every other line, so turning it back restores it. A task gains the vault's next number when it has none and a state when it has no `state:` line (Inbox, Todo from an event); an event made a task takes the day the event starts; a task made an event starts on its day, else its due date, else today, at the next whole hour, for an hour; a note made a project with no state is Active; a task made a project takes its sub-tasks with it — each one's `parent:` line becomes the project's `project:` line, and no file moves.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnIntoBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the note is now, and every file the conversion wrote — the note first, then each sub-task a task made a project took with it. `files` is empty when the note was that kind already. `missed` names a sub-task that kept changing and still names its parent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "$ref": "#/components/schemas/NoteKind"
+                    },
+                    "to": {
+                      "$ref": "#/components/schemas/NoteKind"
+                    },
+                    "task": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Task"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "event": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Event"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "project": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Project"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "joins": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Joined"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TurnedFile"
+                      }
+                    },
+                    "missed": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "from",
+                    "to",
+                    "task",
+                    "event",
+                    "project",
+                    "joins",
+                    "files",
+                    "missed"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `to`; a project's name another project has (`{code: \"project-name-taken\"}`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note changed since `base`, or kept changing underneath the conversion, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
                 }
               }
             }
@@ -10316,6 +10576,348 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/calendars/kept": {
+      "post": {
+        "operationId": "calendarTies",
+        "summary": "How kept events' outside events stand",
+        "description": "For each `{from, uid}` a kept file carries, its event in that calendar's last copy, over the whole calendar. Reads nothing from another host and writes nothing — not to the vault, not to the copies.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TiesBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Each pair asked, in order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kept": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Tie"
+                      }
+                    }
+                  },
+                  "required": [
+                    "kept"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a list of `{from, uid}`, or more than 2000.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/event/keep": {
+      "post": {
+        "operationId": "keepEvent",
+        "summary": "Keep an outside event in the vault",
+        "description": "A note of its own, tied to the outside event by `from:` and `uid:`. The calendar draws one row for the two; a refresh never writes to it.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The note that keeps it, and whether it was made now (`false`: it was kept already).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "event": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Event"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "made": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "id",
+                    "event",
+                    "made"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No calendar or no `uid` sent; a series and no `start`, or one that does not read; a folder that cannot be a name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No calendar with that id (`unknown`), or it has no such event, or no occurrence of it then (`gone`). No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/event/kept": {
+      "post": {
+        "operationId": "followEvent",
+        "summary": "Move a kept event to its outside event's time",
+        "description": "The offer a kept event's row makes when the outside event moved: its `start:` and `end:` become the outside event's, written in the vault's time zone. When they already are, nothing is written.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The event as it is now, and whether it was written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Event"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "changed": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "event",
+                    "changed"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `name` or `base`; a note not kept from another calendar; its calendar not added on this machine (`absent`), or the event repeats (`repeats`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note, or its event is gone from its calendar (`gone`). No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note changed since `base`: nothing was written. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
                 }
               }
             }
@@ -14253,6 +14855,10 @@
           "changed": {
             "description": "The file's modified time, in ms.",
             "type": "number"
+          },
+          "doneOn": {
+            "description": "The day a done task was finished, `YYYY-MM-DD`, off its log's last change of state (#726).",
+            "type": "string"
           }
         },
         "required": [
@@ -14344,12 +14950,18 @@
           },
           "remind": {
             "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
           }
         },
         "required": [
           "start"
         ],
-        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`)."
+        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`). `from` and `uid` say it was kept from another calendar: that calendar's name — never its address — and the outside event's own id."
       },
       "TextKind": {
         "type": "string",
@@ -16195,10 +16807,23 @@
               "null"
             ],
             "description": "Its pick for a day, `YYYY-MM-DD`, or `null` to take the pick off. A task has a day, not an hour."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "inbox",
+              "backlog",
+              "todo",
+              "in-progress",
+              "in-review",
+              "done",
+              "cancelled"
+            ],
+            "description": "Its state, written in the same write as the week and the day. A move into Backlog that takes the week off, and the way back that gives it one, is one line in the log: the change of state."
           }
         },
         "additionalProperties": {},
-        "description": "A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day.",
+        "description": "A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one of `week` and `day` is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day. `state`, sent with them, is written in the same write.",
         "required": [
           "name"
         ]
@@ -16518,11 +17143,53 @@
                   "string",
                   "null"
                 ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "uid": {
+                "type": "string"
               }
             },
             "required": [
               "calendar",
-              "read"
+              "read",
+              "id",
+              "uid"
+            ]
+          },
+          "kept": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "same",
+                  "moved",
+                  "gone"
+                ]
+              },
+              "calendar": {
+                "type": "string"
+              },
+              "now": {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string"
+                  },
+                  "end": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "start"
+                ]
+              }
+            },
+            "required": [
+              "state",
+              "calendar"
             ]
           }
         },
@@ -16534,7 +17201,7 @@
           "last",
           "allDay"
         ],
-        "description": "An event on the days asked: the event, or one occurrence of a series (`occurrence`, the day the series puts it on, with the `series` itself). `first` and `last` are the days it touches in the vault's time zone; `allDay` when it is a date or lasts a day or more, `at` a time's start and end in ms. `outside` when it is from another calendar (#738), which is not a file: `name` is then a key."
+        "description": "An event on the days asked: the event, or one occurrence of a series (`occurrence`, the day the series puts it on, with the `series` itself). `first` and `last` are the days it touches in the vault's time zone; `allDay` when it is a date or lasts a day or more, `at` a time's start and end in ms. `outside` when it is from another calendar (#738), which is not a file: `name` is then a key. `kept` when it is a file kept from another calendar's event and that calendar is here (#739): the two are one row, the outside one left out; `moved` places it at the outside event's time now (`now`), while the file keeps its own until the person says yes."
       },
       "PlanTask": {
         "type": "object",
@@ -16918,6 +17585,69 @@
           "name",
           "by"
         ]
+      },
+      "TurnIntoBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The note's name: its path in the vault without the suffix."
+          },
+          "to": {
+            "type": "string",
+            "enum": [
+              "note",
+              "task",
+              "event",
+              "project"
+            ],
+            "description": "The kind it becomes."
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The sha1 the note was read at. Left out or `null`, the conversion is made over whatever is there; a sha1 that is not the note's now is a 409 with the text that won."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Turn a note into another kind: its `kind:` line is rewritten, or taken out, and nothing else in it changes but what the kind needs and the file lacks.",
+        "required": [
+          "name",
+          "to"
+        ]
+      },
+      "NoteKind": {
+        "type": "string",
+        "enum": [
+          "note",
+          "task",
+          "event",
+          "project"
+        ],
+        "description": "What a note is: a plain note, a task, an event or a project."
+      },
+      "TurnedFile": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "was": {
+            "type": "string"
+          },
+          "base": {
+            "type": "string",
+            "description": "The sha1 of the text, which a write sends back as `base`."
+          }
+        },
+        "required": [
+          "name",
+          "was",
+          "base"
+        ],
+        "description": "A file a conversion wrote: its text before, and the sha1 of what it holds now. Writing `was` back with that `base` undoes it; a file changed since is a 409."
       },
       "MkdirBody": {
         "type": "object",
@@ -17403,6 +18133,132 @@
           "start"
         ],
         "description": "One occurrence of an event from another calendar. `start` and `end` are spelt as a vault event's are: a date is all day and its `end` the last day, inclusive; a time ends in `Z`, or carries no offset when the calendar wrote a floating time. `calendar` is the calendar's id."
+      },
+      "TiesBody": {
+        "type": "object",
+        "properties": {
+          "kept": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "uid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "from",
+                "uid"
+              ]
+            },
+            "description": "The pairs, each once."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Which kept events to ask about: each the `from` (a calendar's name) and `uid` a kept file carries, at most 2000.",
+        "required": [
+          "kept"
+        ]
+      },
+      "Tie": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "absent",
+              "gone",
+              "here",
+              "repeats"
+            ]
+          },
+          "event": {
+            "$ref": "#/components/schemas/TiedEvent"
+          }
+        },
+        "required": [
+          "from",
+          "uid",
+          "state"
+        ],
+        "description": "How the outside event a kept file names stands in its calendar's last copy. `absent`: no calendar of that name is added on this machine, or none has been read — the file is a plain event. `gone`: the calendar no longer has it. `here`: it is there, at `event`'s time. `repeats`: it is a series, matched occurrence by occurrence."
+      },
+      "TiedEvent": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "start"
+        ],
+        "description": "An outside event as a tie answers it: its title, its place, and its time now, spelt as a vault event's is."
+      },
+      "KeepBody": {
+        "type": "object",
+        "properties": {
+          "calendar": {
+            "type": "string",
+            "description": "The calendar's id (`/api/calendars`)."
+          },
+          "uid": {
+            "type": "string",
+            "description": "The outside event's id (`/api/calendars/events`)."
+          },
+          "start": {
+            "type": "string",
+            "description": "For an event that repeats, which occurrence: its `start`, as `/api/calendars/events` answers it."
+          },
+          "folder": {
+            "type": "string",
+            "description": "The folder to make the note in; left out, the vault's top."
+          }
+        },
+        "additionalProperties": {},
+        "description": "An outside event to keep in the vault: a note of its own, `kind: event`, at its time and place, with `from:` (the calendar's name) and `uid:` (the event's id). Kept already, the file that keeps it is answered and nothing is written.",
+        "required": [
+          "calendar",
+          "uid"
+        ]
+      },
+      "FollowBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The kept note's name."
+          },
+          "base": {
+            "type": "string",
+            "description": "The sha1 the note was read at. Required: a stale one is a 409 and nothing is written."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Take the offer a kept event's row makes when its outside event moved: its `start:` and `end:` set to the outside event's, and nothing else.",
+        "required": [
+          "name",
+          "base"
+        ]
       },
       "NewChatBody": {
         "type": "object",

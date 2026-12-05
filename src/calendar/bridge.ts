@@ -34,10 +34,11 @@ function eventItem(e: RangeEvent): CalItem {
     event: e.event,
     ...(e.occurrence ? { occurrence: e.occurrence, series: e.series } : {}),
     ...(e.outside ? { outside: e.outside } : {}),
+    ...(e.kept ? { kept: e.kept } : {}),
   };
 }
 
-const dayItem = (t: PlanTask, day: string): CalItem => ({
+export const dayItem = (t: PlanTask, day: string): CalItem => ({
   kind: "task",
   name: t.name,
   title: t.title,
@@ -49,7 +50,7 @@ const dayItem = (t: PlanTask, day: string): CalItem => ({
 });
 
 /** A mark as today's calendar drew it, with the key it is drawn once under; none for a project's. */
-function markItem(m: Mark): [string, CalItem] | undefined {
+export function markItem(m: Mark): [string, CalItem] | undefined {
   switch (m.kind) {
     case "deadline":
     case "start":

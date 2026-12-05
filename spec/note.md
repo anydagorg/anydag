@@ -63,7 +63,7 @@ none of them.
 |---|---|
 | `title` | the note's title, when it is a string that is not blank, trimmed. Otherwise there is none, and an app may show the file's name. |
 | `id` | the document id ([`vault.md`](vault.md), *Document ids*) |
-| `kind` | what the note is: `task`, `event` or `project` (below) |
+| `kind` | what the note is: `task`, `event`, `project` or `note` (below) |
 | `number` `state` `due` `start` `priority` `who` `week` `day` | a **task** (below), when `kind` is `task` |
 | `parent` `blocked-by` | a task's **sub-task and blocker** lines (below), when `kind` is `task` |
 | `state` `target` `milestones` | a **project** (below), when `kind` is `project` |
@@ -71,6 +71,7 @@ none of them.
 | `start` `end` `where` | an **event** (below), unless the note is a task or a project |
 | `repeat` `until` `skip` | a **series**: an event that repeats (below) |
 | `remind` | an event's **reminder** (below) |
+| `from` `uid` | an event **kept from another calendar** (below) |
 | `tags` | the **tags** (below) |
 
 A `status:` line is not one of them. It is the author's, like any key the table does not name.
@@ -78,14 +79,17 @@ A `status:` line is not one of them. It is the author's, like any key the table 
 #### Kind
 
 `kind` says what a note is. Its value is read when it is a string: trimmed and lower-cased, it is one
-of `task`, `event` and `project`. Anything else, another word or a value that is not a string, is no
+of `task`, `event`, `project` and `note`. Anything else, another word or a value that is not a string, is no
 kind, and the line is the author's. A reader reports the kind, or none.
 
 - `task` makes the note a task (below).
 - `event` makes the note an event when it has a `start:` moment (below).
 - `project` makes the note a project (below).
+- `note` says it is a plain note: never a task, an event or a project, whatever its other lines say.
+  *Turning into another kind* (below) writes it where taking the `kind:` line out would leave a
+  `start:` moment that reads as an event (v0.2, #721).
 
-Cases: `kind-reserved`, `kind-unknown`.
+Cases: `kind-reserved`, `kind-unknown`, `kind-note`.
 
 #### Task
 
@@ -112,7 +116,7 @@ that no other task has it. A task with no `number:` line has none until a writer
 
 Before v0.2 (#716) a note was a task when it had a `status:` of `todo`, `in-progress` or `done`. Such
 a note is a plain note now, or an event when its `start:` is a moment. No reader or writer changes
-it on its own.
+it on its own; a person converts it (*Converting the lines written before v0.2*, below).
 
 Cases: `task`, `task-no-state`, `task-invalid-values`, `not-a-task`, `status-start-is-event`.
 
@@ -142,12 +146,15 @@ against the other.
 
 **What they say today is worked out, never written.** "Today" is a day in the vault's time zone.
 
-- A task that is not finished and planned for a week before this one is **carried over**, by the
+- A task that is not finished, not in `backlog`, and planned for a week before this one is **carried over**, by the
   number of weeks between the two. Nothing is written to its file until the person keeps it in this
   week, sends it to Backlog or cancels it.
 - A task that is not finished whose `day` is an earlier day of this week is **left this week**.
 - A task that is not finished whose `due` is before today is **overdue**, and an app says so in
   words, with the date.
+- **This week** holds the tasks planned for it, the ones carried into it, and one planned for an
+  earlier week that was finished during it. The day a task was finished is read off its log
+  (*The log*, below).
 
 Cases: `task-week-day`, `task-week-invalid`, and `weeks.json` (the labels, the days a week holds,
 and the week that holds a day, for each start).
@@ -174,8 +181,12 @@ entry, oldest first.
 - What an entry says is the writer's: the app writes `Todo to In progress` for a change of state,
   `Handed to <who>` and `Back from <who>` for a change of `who`, `Planned for the week of 7 Dec 2026`,
   `Moved to the week of 7 Dec 2026` or `Taken out of the week of 7 Dec 2026` for a change of `week`
-  (said by the ISO Monday that names it), and `Moved to <project>` or `Moved out of <project>` when
-  its `project:` line comes to name another project, or goes (#719). A reader does not interpret them.
+  (said by the ISO Monday that names it; a write that moves a task into `backlog` and takes its week off,
+  or out of `backlog` and gives it one, writes the change of state alone), and `Moved to <project>` or `Moved out of <project>` when
+  its `project:` line comes to name another project, or goes (#719). A reader does not interpret them,
+  with one exception a reader may make: the day a `done` task was **finished** is the date of the last
+  entry that is a change of state in the app's own words, when that change is to `Done`. A log that
+  has no such entry says no day.
 
 Cases: `task-log`, `task-log-not-last`, `task-log-in-fence`, `log-not-a-task`.
 
@@ -265,8 +276,8 @@ Cases: `joins`, `joins-not`, `project-old-line`.
 
 #### Event
 
-A note is an event when it is **not a task or a project** (its `kind` is neither, #719) and `start`
-is a *moment*. A
+A note is an event when it is **not a task, a project or a note that says so** (its `kind` is none of
+`task`, `project` and `note`, #719, #721) and `start` is a *moment*. A
 note that says `kind: event` is how every writer makes one (v0.2, #735); a note with a `start:` moment
 and no `kind`, as every event was written before, is read as one too. A note that says `kind: event`
 with no `start:` moment is no event: it has nothing to put on a day. A moment is one of:
@@ -290,7 +301,7 @@ space in it. No other scheme is a link, so a file cannot make an app follow `jav
 
 Cases: `event-all-day`, `event-timed`, `event-mismatched-end`, `event-kind`, `event-kind-no-start`,
 `event-across-days`, `event-where-link`, `event-where-blank`, `task-wins-over-event`,
-`status-start-is-event`, `kind-reserved`.
+`status-start-is-event`, `kind-reserved`, `kind-note`.
 
 #### An event that repeats
 
@@ -365,6 +376,26 @@ occurrence's start, so each occurrence has one. A reminder is part of an event o
 no event it means nothing. When an app shows it, and whether it shows one missed, is the app's.
 
 Cases: `event-remind`, `event-remind-spelling`, `event-remind-invalid`.
+
+#### Kept from another calendar
+
+An event kept from another calendar names the event it came from by two keys (v0.2, #739): `from`,
+**the name** the app gives that calendar, and `uid`, the outside event's own id, its calendar file's
+`UID`. Each is read when it is a string: trimmed, it is the value, and a blank one is none. An event
+is kept when **both** read; one alone, or a value that is not a string, ties it to nothing, the event
+is read as it would be without them, and the lines are the author's. The two are part of an event
+only: on a note that is no event they mean nothing.
+
+**`from` is never an address.** A calendar's address usually carries what reads the whole calendar,
+and a vault is synced, shared and exported: it holds only the name. Which calendar a name means is
+the app's, on the machine that reads the file; where no calendar of that name is added the event is
+a plain event at the times it holds, and nothing about it is an error.
+
+**The file's own lines are its time.** An app that has the calendar may show where the outside event
+is now — that it moved, or is gone from its calendar — but a reader reports `start` and `end` as the
+file writes them, and an app writes a moved time to the file only when the person asks.
+
+Cases: `event-kept`, `event-kept-half`, `event-kept-not-string`.
 
 #### Tags
 
@@ -488,8 +519,9 @@ An edit is `{"event": {"kind"?, "start"?, "end"?, "where"?}}`. A field left out 
 `null` takes its line out. The lines are set by *Setting keys*, in the order `kind`, `start`, `end`,
 `where`, with the kind following the start when the edit does not name it:
 
-- **Giving a note a start makes it an event**: when the note is no event yet and its `kind` is not
-  `task`, `kind: event` is written too. Its lines go at the end of the block, the kind first.
+- **Giving a note a start makes it an event**: when the note is no event yet and it has no `kind`, or
+  its `kind` is `note`, `kind: event` is written too (replacing `kind: note` where it is). Its lines go
+  at the end of the block, the kind first.
 - **Taking an event's start out makes it a note**: when its `kind` is `event`, that line goes too.
   Its `where:` stays, unread.
 - **An event with no `kind`**, written before v0.2, that is moved gains no kind line: only the
@@ -536,6 +568,87 @@ An edit is `{"join": {"project"?, "milestone"?}}`. Each is set by *Setting keys*
 writer writes an entry. A new `milestone:` goes right after the `project:` line's lines. Leaving a
 project (`"project": null`) takes the `milestone:` line out too. Cases: `join-set`, `join-leave`.
 
+### Turning into another kind
+
+An edit is `{"turn": {"to", "number"?, "now", "zone"?, "weekStart"?}}`, or a list of them applied in
+order. `to` is `note`, `task`, `event` or `project`. `number` is the number a task with none is given
+(a writer takes it from the vault's count, [`vault.md`](vault.md), *Task numbers*); `now` is the
+moment of the edit, an ISO 8601 instant; `zone` the vault's time zone (an IANA name), in which today
+and an hour are read; `weekStart` the day weeks start on, `0` Sunday to `6` Saturday, `1` when absent.
+
+What a note **is now** is read in this order: a task, a project, an event, else a plain note. Turning a
+note into what it is already changes nothing. Otherwise **only the kind changes** (v0.2, #721), and
+every other line stays, read again if the kind comes back:
+
+- **The kind line** is rewritten where it is. A note that has none gains it right before its
+  `number:` line when it has one, and at the end of the block otherwise; so a task turned into a note
+  and back is the same file, byte for byte.
+- **Into a note**, the `kind:` line is taken out — unless what is left would read as an event (a
+  `start:` moment and no kind, *Event*), and then it is rewritten `kind: note`. An event written with
+  no `kind` gains `kind: note`.
+- **Into a task**, a note with no `state:` line gains `state: inbox`, or `state: todo` when it was an
+  event; a `state:` line it has stays, whatever it says. A note with no task number gains `number`,
+  right after the `kind:` line. An event made a task gains the day its `start` falls on in `zone` as
+  `day:`, and the week that holds that day as `week:` (*A task*'s rule: a day picks its week).
+- **Into an event**, a task starts on its `day`, else its `due` date, else today, and a plain note or a
+  project today. It is given `start:` at the next whole hour after `now` on that day, in `zone`, and
+  `end:` an hour later, both with their offset — unless it has a `start:` moment already that falls on
+  that day (for a plain note or a project, on any day), which is kept with its `end:`.
+- **Into a project**, a note with no `state:` line gains `state: active`.
+
+**A task made a project takes its sub-tasks**: every task whose `parent:` is its number becomes the
+project's task — its `parent:` line goes, and its `project:` is set to the project's name (its title,
+else its file's name) by *A note's project*, a `milestone:` of another project going with it. No file
+moves. An edit of one such task is `{"adopt": {"project"}}`.
+
+A writer writes each file under its own check that nothing changed since it was read ([`vault.md`](vault.md),
+*Writing*), and writes no log entry: a kind changing is none of the log's.
+
+Cases: `turn-task-note`, `turn-task-note-back`, `turn-note-task`, `turn-note-task-number-kept`,
+`turn-start-note`, `turn-task-event`, `turn-task-event-due`, `turn-event-task`, `turn-event-note`,
+`turn-task-project`, `turn-note-project`, `turn-same`, `turn-crlf-bom`, `adopt-subtask`.
+
+### Converting the lines written before v0.2
+
+A vault written before v0.2 marks a task by a `status:`, a project by a `project:` that is a state and
+an event by a `start:` alone. **A person converts it; nothing converts it on opening, reading or
+writing** (v0.2, #722; AnyDag's is `anydag tasks convert`). An edit of one note is `{"upgrade":
+{"number"?, "project"?, "projects"?}}`: `number` is the number an old task is given (from the vault's
+count, [`vault.md`](vault.md), *Task numbers*), `project` the name of the project it is put in, and
+`projects` the names of the projects the vault already has as `kind: project`. A writer that has
+nothing to write refuses.
+
+A note whose `kind` is one of the four is converted already. Otherwise it is read in this order, the
+words compared as the old readers compared them:
+
+| The note has | It becomes | Its lines |
+|---|---|---|
+| a `project:` of `active`, `paused` or `done` (trimmed, any case) that names none of `projects` (as *In a project* compares names) | a **project** | the `project:` line is replaced by `kind: project` and `state:` of the same word, and `hue:` is taken out; a `status:` or `start:` stays, unread |
+| a `status:` of `todo`, `in-progress` or `done` (spelled as a `state` is) | a **task** | the `status:` line is replaced by `kind: task`, `number:` and `state:` of the same word |
+| a `start:` that is a moment | an **event** | `kind: event` is written right above `start:` |
+
+- **No line of the author's is overwritten.** A note whose `kind:` says anything else, a project or a
+  task with a `state:` that says another word, and a task with a `number:` of its own are left as they
+  are. A `kind:`, `state:` or `number:` line with no value counts as none, and goes.
+- A `state:` line that already says the same word stays where it is, and no other is written.
+- A frontmatter a line writer cannot change without changing another key (a flow mapping, a quoted
+  key, YAML that cannot be read) is left.
+- A task, converted by this edit or already `kind: task`, that is given a `project` and has no
+  `project:` line gains one by *A note's project*; one that has a line keeps it.
+- A `due:`, `start:`, `priority:` and every other line stay as they are, and the file is written in the
+  canonical form.
+
+Over a whole vault, **a project was a folder**: of the project notes directly in a folder, the first by
+file name named it, and every document under it, the innermost such folder winning, was in it. The
+conversion gives that project's name to the **tasks** in the folder, old and new, and to nothing else;
+a second project of a name another has (*Project*) is left, and its tasks gain no line. Numbers are
+given to the oldest task first. No file is moved or renamed. A note in the templates folder is
+converted with no `number` and no `project`.
+
+Cases: `upgrade-task`, `upgrade-task-in-project`, `upgrade-member`, `upgrade-project`,
+`upgrade-project-word-taken`, `upgrade-event`, `upgrade-crlf-bom`, `upgrade-twice`,
+`upgrade-not-a-status`, `upgrade-state-in-the-way`.
+
 ### A reminder
 
 An edit is `{"remind": "…" | null}`. A value is written as it is reported (normalised, `30m`), and
@@ -545,6 +658,18 @@ last line, the first present of `skip`, `until`, `repeat`, `where`, `end` and
 has none of them. A writer checks the value first and refuses one that is no reminder, saying why.
 
 Cases: `event-remind`, `event-remind-remove`, `event-remind-series`.
+
+### Kept from another calendar
+
+An edit is `{"kept": {"from", "uid"} | null}`. Each value is trimmed and written as the tags writer
+writes an entry, bare when every YAML reads it back as the same string and as a JSON string
+otherwise; `null` takes both lines out. The lines are set by *Setting keys*; a new `from` goes right
+after the event's last line, the first present of `remind`, `skip`, `until`, `repeat`, `where`, `end`
+and `start`, and a new `uid` right after `from`.
+
+**A new kept event** is its title, `kind: event`, its `start`, its `end` and its `where`, each as the
+outside event has them — an event that had no end is given none — then `from` and `uid`, then its
+body. Cases: `event-kept`, `event-kept-remove`, `event-kept-quoted`.
 
 ### Tags
 

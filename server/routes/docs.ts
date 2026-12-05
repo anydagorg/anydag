@@ -42,7 +42,7 @@ import { relinking } from "../relink";
 import { keepingMembers, projectName, refuseClash } from "../projects";
 import { graphJson, graphOf } from "../graph";
 import { registryOf } from "../tags";
-import { CountRefused, highestIn, keepCounted, mintNumber } from "../tasknumber";
+import { CountRefused, TASKS_FILE, highestIn, keepCounted, lastOf, mintNumber } from "../tasknumber";
 import {
   CreateBody,
   DeleteBody,
@@ -506,6 +506,17 @@ export function titled(asked: string, text: string): { name: string; text: strin
   return { name, text: leafOf(name) === title ? withoutTitle(text) : text };
 }
 
+/** A new note made with `text`, filed under its title in `asked`'s folder (`titled`): the name it settled on. A name the store refuses is a 400. */
+export async function createTitled(s: Session, asked: string, text: string): Promise<string> {
+  const filed = titled(asked, text);
+  try {
+    return await s.vault.create(filed.name, "note", filed.text);
+  } catch (e) {
+    if (e instanceof Refused) throw err(400, e.message);
+    throw e;
+  }
+}
+
 /**
  * `c.json`, written a key at a time with the thread handed back between: the listing of 50,000 files
  * is 9 MB of JSON, and in one `JSON.stringify` that is 50 ms every other request waits (#283). The
@@ -879,6 +890,13 @@ export function docRoutes(app: Hono, s: Session): void {
       "the log",
     );
     return c.json({ name, entry });
+  });
+
+  /* What the next mint would give, read and not written: what a dry run of `anydag tasks convert` shows. */
+  app.get("/__board/task/number", async (c) => {
+    const floor = highestIn((await s.vault.tree()).tasks);
+    const last = lastOf(s.vault.readRaw(TASKS_FILE)?.toString("utf8"));
+    return c.json({ last, next: Math.max(last, floor) + 1 });
   });
 
   app.post("/__board/task/number", async (c) => {

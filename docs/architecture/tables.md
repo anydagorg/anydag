@@ -25,7 +25,7 @@ and a link cell holds a URL or a `dag:` reference.
 | Where | What it does with one |
 |---|---|
 | the sidebar | **New** → *Table* makes `untitled` with one tab, two text columns and three rows, and names it in the top bar; a table's row wears a grid; a folder's `+` makes one in the folder |
-| its page, `?table=` | the grid of one tab; the tab's bar — Sort, Filter, how many rows show of how many, how many problems the file has, undo and redo; the tabs in the page foot when there are two; Import CSV and Export in the top bar. **No Source**: the file's problems are said where they apply (below) |
+| its page, `?table=` | the grid of one tab, full width; in the page header, Export, **Display** (the tab's sort and filter) and **New row**, with Undo, Redo and Import CSV in More; above the grid, as words, how many rows show of how many and how many problems the file has; the tabs in the page foot when there are two. No bar of its own (#680) and **no Source**: the file's problems are said where they apply (below) |
 | a board, or a note, embedding one | a card: its mark, title, tab and row count, then the tab's first rows as the tab shows them — ten on a board, twenty in a note; `#<tab>` picks the tab; Open, or a double-click, opens the table on it |
 | `?view=1` | the grid read-only, the tabs in the foot when there are two |
 | a snapshot | every tab, one after another, each under its name |
@@ -67,7 +67,7 @@ Ten things are load-bearing:
 - **A filter rule is written only when the file reads it back as the same rule.** `col=` is *is
   empty* and `col!=` *is not empty*, so a rule with an operator and no value yet has no spelling:
   written, it came back as one of those tests and lost its value field, and **Add a filter** alone
-  rewrote the heading and hid rows (#404). `src/ui/table/filters.ts` holds the card's rules as
+  rewrote the heading and hid rows (#404). `src/ui/table/filters.ts` holds Display's rules as
   drafts, writes the complete ones and nothing else, and `test/table-filter.test.ts` holds each
   choice: "is" on a fresh line keeps the value field, and an unfinished line writes no byte.
 - **The file is kept by `useDocFile`, the quiz's controller** (`src/ui/docFile.ts`, which both pages
@@ -88,7 +88,7 @@ Ten things are load-bearing:
   unknown heading word, a shared tab id, an open code block) and the **file's** (a table above the first
   tab) in a list above the grid; a **column's** (a shared id, a word that is not a type) on a mark in
   its header; a **row's** (a shared id, too many cells) and its **cells'** (`WT_CELL`, also the cell's
-  `title`) on a mark in its gutter. The bar's status says how many in the whole file and its button goes
+  `title`) on a mark in its gutter. The line above the grid says how many in the whole file and its button goes
   to the first, switching tab, and a tab with problems carries their count beside its word in the foot
   (`PageFoot`'s `flags`, from `countByTab`; the file's own belong to no tab), so one on a tab nobody is
   looking at shows. `WT_NO_ID` and `WT_EMPTY` are not shown: an id is the file's business

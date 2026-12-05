@@ -208,8 +208,9 @@ test("its last row opens Search with what was typed, and space O keeps opening t
   await input.fill("field");
   await page.locator("[data-dag-find-search]").click();
   await expect(page.locator("[data-dag-find]")).toHaveCount(0);
-  await expect(page.locator("[data-dag-boards] .dag-panel__input")).toHaveValue("field");
-  await expect(page.locator('[data-dag-boards] [data-dag-note="Field notes"]')).toBeVisible();
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+  await expect(page.locator("[data-dag-search-input]")).toHaveValue("field");
+  await expect(page.locator('[data-dag-note="Field notes"]')).toBeVisible();
 });
 
 test("at 390px the field fits the window", async ({ page }) => {

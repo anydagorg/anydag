@@ -238,6 +238,30 @@ describe("documents", () => {
     expect(text).not.toMatch(/parent:|blocked-by:/);
   });
 
+  it("turn_into turns a note, a task, an event and a project into each other, the kind alone (#721)", async () => {
+    const c = await connect();
+    const t = (await call(c, "task_create", { title: "Interview customers" })).data;
+    const sub = (await call(c, "task_create", { title: "Call Ana" })).data;
+    await call(c, "task_parent", { name: sub.name, parent: 1 });
+    const read = async (name: string) => (await call(c, "note_read", { name })).data.text as string;
+    const was = await read(t.name);
+    expect((await call(c, "turn_into", { name: t.name, to: "note" })).data).toMatchObject({
+      from: "task",
+      to: "note",
+      number: null,
+    });
+    expect(await read(t.name)).toBe(was.replace("kind: task\n", ""));
+    expect((await call(c, "turn_into", { name: t.name, to: "task" })).data).toMatchObject({ from: "note", number: 1 });
+    expect(await read(t.name)).toBe(was);
+    /* A task that grew: its sub-task is the project's task now. */
+    const grown = (await call(c, "turn_into", { name: t.name, to: "project" })).data;
+    expect(grown.files).toEqual([t.name, sub.name]);
+    expect((await call(c, "project_read", { project: t.name })).data.tasks).toEqual([
+      expect.objectContaining({ name: sub.name }),
+    ]);
+    expect((await call(c, "turn_into", { name: t.name, to: "chore" })).error).toBeDefined();
+  });
+
   it("makes a plain note a task with the next number, and never gives one twice", async () => {
     const c = await connect();
     await call(c, "task_create", { title: "First" });
@@ -264,6 +288,14 @@ describe("documents", () => {
     expect((await call(c, "task_week", { week: "next" })).data.tasks.map((x: any) => x.name)).toEqual([t.name]);
     const off = (await call(c, "task_plan", { name: t.name, week: "none" })).data.task;
     expect(off.week).toBeUndefined();
+    /* A state sent with the week is the same write (#726). */
+    await call(c, "task_plan", { name: t.name, week: "this" });
+    const parked = (await call(c, "task_plan", { name: t.name, week: "none", state: "backlog" })).data.task;
+    expect(parked).toMatchObject({ state: "backlog" });
+    expect(parked.week).toBeUndefined();
+    expect((await call(c, "note_read", { name: t.name })).data.text).toMatch(
+      /Planned for the week of [^\n]+\n- [^\n]+ {2}Todo to Backlog\n$/,
+    );
     expect((await call(c, "task_plan", { name: t.name })).error).toBeDefined();
     expect((await call(c, "task_plan", { name: t.name, week: "soon" })).error).toBeDefined();
   });
@@ -642,6 +674,7 @@ describe("other calendars (#738)", () => {
     expect(both.data.outside).toEqual([
       {
         calendar: "Work",
+        uid: "standup@work",
         title: "Stand-up",
         start: "2026-12-01T09:00:00Z",
         end: "2026-12-01T09:15:00Z",
@@ -650,6 +683,7 @@ describe("other calendars (#738)", () => {
       },
       {
         calendar: "Work",
+        uid: "standup@work",
         title: "Stand-up",
         start: "2026-12-08T09:00:00Z",
         end: "2026-12-08T09:15:00Z",

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, boardId, openBoards } from "./boards";
+import { BOARDS, boardId, openSearch } from "./boards";
 import { auditContrast, type ContrastAudit } from "./contrast";
 import { expect, test, type Page } from "./fixture";
 import { filterTasks, openDisplay, openTaskFilter } from "./header";
@@ -135,11 +135,10 @@ test("chrome text meets contrast on the six pages in Paper and Paper dark", asyn
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await check(page, ".dag-shell", `${theme} / note`);
 
-    /* Search: the filter's placeholder, the count, the kind labels and the folder headings. */
-    await openBoards(page);
-    await page.locator("[data-dag-boards] input").fill(word);
+    /* Search: the page's query, the kind switch, the group headings and the passages. */
+    await openSearch(page, word);
     await expect(page.locator("[data-dag-hit]").first()).toBeVisible({ timeout: 15_000 });
-    await check(page, "[data-dag-boards]", `${theme} / search`, { placeholders: true });
+    await check(page, "[data-dag-search-page]", `${theme} / search`, { placeholders: true });
 
     /* Tasks: the groups, their counts, every row and the quick-add row. */
     await page.goto(`/?tasks=1&theme=${theme}`);
@@ -160,6 +159,13 @@ test("chrome text meets contrast on the six pages in Paper and Paper dark", asyn
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await check(page, ".dag-shell", `${theme} / calendar`);
+
+    /* The week in hours (#743): the headings, the strip, the hour labels and the blocks, over or not. */
+    await page.locator('[data-dag-calendar-layout="week"] [data-dag-calendar-layout-choice="hours"]').click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(`[data-dag-cal-hrs] [data-dag-cal-item="${event()}"]`).first()).toBeVisible();
+    await check(page, ".dag-shell", `${theme} / calendar in hours`);
+    await page.evaluate(() => localStorage.removeItem("dag:calendar-week-layout"));
   }
   expect(failures, "every page").toEqual([]);
 });

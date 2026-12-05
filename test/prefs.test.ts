@@ -4,8 +4,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   ACCOUNT_PREF_KEYS,
+  CALENDAR_DAY_LAYOUT,
   CALENDAR_HIDE,
+  CALENDAR_OUTSIDE_OFF,
   CALENDAR_VIEW,
+  CALENDAR_WEEK_LAYOUT,
   FILE_LIST,
   PREF_KEYS,
   QUIZ_ABOUT,
@@ -138,6 +141,8 @@ const EVENTS = new Set([
   /* The vault's tag list changed: the change feed's event, and this tab's own after it creates,
      recolours or deletes a tag — `onTags`, `onTrash`'s shape. */
   "dag:tags",
+  /* A file was turned into another kind (#721): `Shell`'s notice says so and offers its Undo. */
+  "dag:turned",
   /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the page
      state that says so, and how to get back. */
   "dag:server-lost",
@@ -166,6 +171,9 @@ describe("the preference list", () => {
       QUIZ_ABOUT,
       SETTINGS_TAB,
       CALENDAR_VIEW,
+      /* Whether a week and a day are lists or hours (#743): view state, like the range. */
+      CALENDAR_WEEK_LAYOUT,
+      CALENDAR_DAY_LAYOUT,
       LAST,
       VAULT_STAMP,
       FILE_LIST,
@@ -187,6 +195,9 @@ describe("the preference list", () => {
       REMINDERS_SHOWN,
       /* Whether this browser asked to notify, so it asks once (#737): this browser's alone. */
       NOTIFY_ASKED,
+      /* The other calendars turned off in the calendar's Display (#741): which calendars this machine
+         reads is already this machine's, so hiding one is too. */
+      CALENDAR_OUTSIDE_OFF,
     ]);
     const loose = stored.filter((k) => !accounted.has(k));
     expect(loose, "a `dag:` key nothing accounts for — add it to PREF_KEYS, or to the note above").toEqual([]);
@@ -212,6 +223,8 @@ describe("the preference list", () => {
     /* Nor which view the calendar opens on — but what it shows, and where a week starts, are the
        account's. */
     expect(PREF_KEYS as readonly string[]).not.toContain(CALENDAR_VIEW);
+    expect(PREF_KEYS as readonly string[]).not.toContain(CALENDAR_WEEK_LAYOUT);
+    expect(PREF_KEYS as readonly string[]).not.toContain(CALENDAR_DAY_LAYOUT);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(CALENDAR_HIDE);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(WEEK_START);
     /* Nor which vault this browser was in last, which is what a bare `/` resumes, nor the clock

@@ -94,12 +94,12 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
   "body",                                   // everything after the block, as written
   "title": "…" | null,
   "id": "k3f9x2m1qa" | null | false,        // false: a foreign `id:`
-  "kind": "task" | "event" | "project" | null,
+  "kind": "task" | "event" | "project" | "note" | null,
   "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?, "week"?, "day"?, "parent"?, "blockedBy"?} | null,
   "log"?: [{"at"?, "text"}],                // a task's log, when it has the section
   "project": {"state", "target"?, "milestones"?: [{"name", "date"?}]} | null,
   "joins"?: {"project", "milestone"?},      // only when the note is in a project
-  "event": {"start", "end"?, "where"?, "repeat"?, "until"?, "skip"?, "remind"?} | null,
+  "event": {"start", "end"?, "where"?, "repeat"?, "until"?, "skip"?, "remind"?, "from"?, "uid"?} | null,
   "tags": ["…"],
   "refs": [reference],
   "math": [{"tex", "display": bool, "block": bool}]
@@ -110,8 +110,11 @@ Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "
 "due"?, "start"?, "who"?, "week"?, "day"?}}`, `{"relations": {"parent"?, "blockedBy"?}}`,
 `{"event": {"kind"?, "start"?, "end"?, "where"?}}`, `{"project": {"kind"?, "state"?, "target"?, "milestones"?: [{"name", "date"?}]}}`,
 `{"join": {"project"?, "milestone"?}}` (each a value or `null`), `{"series": {"repeat"?, "until"?,
-"skip"?}}` (`skip` a list of dates, or `null`), `{"remind": "…" | null}`, `{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title":
-"…"}` or `{"log": {"at", "text"}}` (one entry added to a task's log).
+"skip"?}}` (`skip` a list of dates, or `null`), `{"remind": "…" | null}`, `{"kept": {"from", "uid"} | null}`, `{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title":
+"…"}`, `{"log": {"at", "text"}}` (one entry added to a task's log), `{"turn": {"to", "number"?, "now",
+"zone"?, "weekStart"?}}` or a list of them applied in order (*Turning into another kind*), or `{"adopt":
+{"project"}}` (a sub-task taken by the task made that project), or `{"upgrade": {"number"?, "project"?,
+"projects"?}}` (*Converting the lines written before v0.2*: refused when there is nothing to write).
 
 ### Quiz ([`quiz.md`](../quiz.md))
 

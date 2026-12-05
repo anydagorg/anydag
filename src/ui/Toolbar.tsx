@@ -2,7 +2,6 @@ import { Link as LinkMark, Lock, Pencil, Tags } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { FileKind } from "@/board/useBoard";
-import { chordFor } from "@/edit/bindings";
 import { appLink } from "@/refs/link";
 import { LOCK_KEYS, toggleLock, useLocked } from "@/settings/lock";
 
@@ -50,6 +49,12 @@ interface HeaderAction {
  * as a second bar inside it.
  */
 export interface PageHeaderParts {
+  /**
+   * What stands where the page's name is, when the page is a place in time rather than a file: the
+   * Calendar's range, with its arrows and Today (#741). `label` is the words it shows, which the
+   * header measures again when they change; the page's name stays the tab's.
+   */
+  where?: { label: string; node: ReactNode };
   /** The page's rows for the `⋯`, above the bar's own. */
   more?: MoreItem[];
   /** The page's views, right after where it is: the switch that says which of its things it shows (the Tasks page's tabs). */
@@ -68,6 +73,21 @@ export interface PageHeaderParts {
 export type PageHeader = (parts: PageHeaderParts) => ReactNode;
 
 /**
+ * What a title typed in the header is handed to: the page's own `onRename`, or the file's retitle.
+ * `null` where the title is not one to type.
+ */
+function titleWriter(
+  sidebar: ReturnType<typeof useSidebar>,
+  kind: FileKind | undefined,
+  boardName: string | null,
+  onRename: ((next: string) => void) | undefined,
+): ((next: string) => void) | null {
+  if (onRename) return onRename;
+  if (!sidebar || !kind || !boardName) return null;
+  return (next) => sidebar.retitle(kind, boardName, next);
+}
+
+/**
  * The page header: the second of the two rows above every page, under the window row (#667,
  * decisions 3.2 and 5.0). It holds only the page's things, always in one order: where you are (the
  * file's folders and its title), the page's views, then the page's own controls, Display, the main
@@ -80,8 +100,8 @@ export type PageHeader = (parts: PageHeaderParts) => ReactNode;
  * header carries how far it folded as `data-dag-fold`. Under 720px every step is taken, the views
  * take a row of their own, and the rest folds into the `⋯` (Export, as before).
  *
- * **The title is also where a board, a quiz or a table is named**. A press on it opens the
- * search — a reader looking for "what else is there" looks at the name — and
+ * **The title is also where a board, a quiz or a table is named**. A press on it opens Search —
+ * a reader looking for "what else is there" looks at the name — and
  * a double-click, *Rename* in the `⋯`, or a file just made puts the title into a box right where it is
  * drawn. It used to be asked in the file's sidebar row, which meant bringing the column over the page
  * on a narrow window to ask it, and a new note asked it twice.
@@ -97,6 +117,8 @@ export function Toolbar({
   title,
   kind,
   onBoards,
+  onRename,
+  where,
   more = [],
   views,
   others,
@@ -110,17 +132,20 @@ export function Toolbar({
   /** What kind of file is open, when one is: what makes its title renameable here. */
   kind?: FileKind;
   onBoards(): void;
+  /** Name what the page is about, where that is no file of the vault: a chat. A file's title is `kind`'s. */
+  onRename?(next: string): void;
 } & PageHeaderParts) {
-  const chord = chordFor("boards");
   const sidebar = useSidebar();
   const crumbs = boardName ? ancestors(boardName) : [];
   /* With nothing open there is no title to show: the welcome card says what to do, and a title
      reading "Open a board" was a button pretending to be a name. */
   const shown = title ?? (boardName ? (sidebar ? leaf(boardName) : boardName) : null);
   const locked = useLocked();
-  /* Renaming is a change to the file, so the lock takes it; the row stays, greyed, so the
-     menu says what unlocking would give back. */
-  const renameable = Boolean(sidebar && kind && boardName);
+  /* Renaming a file is a change to it, so the lock takes it; the row stays, greyed, so the menu
+     says what unlocking would give back. A chat is no file of the vault, and the lock leaves it. */
+  const write = titleWriter(sidebar, kind, boardName, onRename);
+  const renameable = write !== null;
+  const frozen = locked && !onRename;
   /* What the box starts from while it is open: the title the file was made with, when it was just
      made, or what the bar shows. `null` is shut. */
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -166,7 +191,7 @@ export function Toolbar({
       hook: "data-dag-toolbar-rename",
       onSelect: () => setRenaming(shown ?? ""),
       split: more.length > 0 && !id,
-      disabled: locked,
+      disabled: frozen,
     });
   /* *Tags…* on a board, a quiz or a table — a note has its Tags row under its title (#327). The card
      hangs from the `⋯` the row was in. */
@@ -194,7 +219,7 @@ export function Toolbar({
 
   /* The rows are this page's commands too: find and run lists them while this page is in front. */
   usePageCommands(rows, locked);
-  const { bar, fold } = useFold(foldKeys({ crumbs, action, others, views, shown, renaming }));
+  const { bar, fold } = useFold(foldKeys({ crumbs, action, others, views, shown: where?.label ?? shown, renaming }));
   const folders = sidebar && crumbs.length && !fold.noFolders ? crumbs : [];
 
   return (
@@ -202,36 +227,27 @@ export function Toolbar({
       <div className="dag-toolbar__where">
         {folders.length ? <Crumbs folders={folders} onReveal={(folder) => sidebar?.reveal(folder)} /> : null}
 
-        {renaming !== null && boardName && kind && sidebar ? (
+        {where ? (
+          /* The page's own place, measured as the title is: the part that gives up the rest. */
+          <div className="dag-toolbar__place" data-dag-part="title">
+            {where.node}
+          </div>
+        ) : renaming !== null && write ? (
           <TitleBox
             key={boardName}
             value={renaming}
             onDone={(v) => {
               setRenaming(null);
-              if (v && v !== renaming) sidebar.retitle(kind, boardName, v);
+              if (v && v !== renaming) write(v);
             }}
             onCancel={() => setRenaming(null)}
           />
         ) : shown !== null ? (
-          <button
-            type="button"
-            className="dag-toolbar__board"
-            data-dag-open-boards=""
-            /* The name *and* what pressing it does, because the two are not the same sentence and a
-               screen reader gets only this one. */
-            aria-label={`${shown}: search everything`}
-            title={
-              renameable && !locked
-                ? `Search (${chord ?? "Space O"}). Double-click to rename`
-                : chord
-                  ? `Search (${chord})`
-                  : "Search"
-            }
-            onClick={onBoards}
-            onDoubleClick={renameable && !locked ? () => setRenaming(shown) : undefined}
-          >
-            <span className="dag-toolbar__title">{shown}</span>
-          </button>
+          <TitleButton
+            shown={shown}
+            onBoards={onBoards}
+            onRename={renameable && !frozen ? () => setRenaming(shown) : undefined}
+          />
         ) : null}
       </div>
 
@@ -255,6 +271,25 @@ export function Toolbar({
         {sidebar && locked ? <LockButton /> : null}
       </HeaderEnd>
     </header>
+  );
+}
+
+/** The page's name, which opens search, and a double-click renames when the file can be. */
+function TitleButton({ shown, onBoards, onRename }: { shown: string; onBoards(): void; onRename: (() => void) | undefined }) {
+  return (
+    <button
+      type="button"
+      className="dag-toolbar__board"
+      data-dag-open-boards=""
+      /* The name *and* what pressing it does, because the two are not the same sentence and a
+         screen reader gets only this one. */
+      aria-label={`${shown}: search everything`}
+      title={onRename ? "Search. Double-click to rename" : "Search"}
+      onClick={onBoards}
+      onDoubleClick={onRename}
+    >
+      <span className="dag-toolbar__title">{shown}</span>
+    </button>
   );
 }
 
@@ -465,7 +500,7 @@ function readParts(bar: HTMLElement, kept: Kept, now: Fold): HeaderParts {
 
 /** The title's whole width: the button as drawn, plus whatever of the title its ellipsis is hiding. */
 function titleWidth(bar: HTMLElement): number {
-  const box = bar.querySelector<HTMLElement>(".dag-toolbar__board, .dag-toolbar__name");
+  const box = bar.querySelector<HTMLElement>('[data-dag-part="title"], .dag-toolbar__board, .dag-toolbar__name');
   if (!box) return 0;
   const words = box.querySelector<HTMLElement>(".dag-toolbar__title");
   const hidden = words ? Math.max(0, words.scrollWidth - words.clientWidth) : 0;

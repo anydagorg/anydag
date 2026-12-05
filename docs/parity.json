@@ -389,9 +389,17 @@
       "mcp": {"via": ["task_create", "task_set"], "why": "An agent never asks for a number on its own: making a task, or making a note one, is what mints it, in the same write."}
     },
     {
+      "id": "task.convert",
+      "area": "Tasks",
+      "what": "Convert the task, project and event files written before `kind:` lines, with a dry run that prints every line and writes nothing; only when a person runs it",
+      "rest": ["GET /__board/list", "GET /__board/get", "GET /__board/task/number", "POST /__board/task/number", "POST /__board/put"],
+      "cli": ["tasks convert"],
+      "mcp": {"refused": "A one-off upgrade of a vault that a person runs from a terminal after reading its dry run, with no undo; an agent changes one file with turn_into, task_set or note_write."}
+    },
+    {
       "id": "task.plan",
       "area": "Tasks",
-      "what": "Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week",
+      "what": "Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week, with its state in the same write when one is sent",
       "rest": ["POST /__board/task/plan"],
       "cli": {"admin": false},
       "mcp": ["task_plan"]
@@ -419,6 +427,14 @@
       "rest": ["POST /__board/task/blocked-by"],
       "cli": {"admin": false},
       "mcp": ["task_blocked_by"]
+    },
+    {
+      "id": "kind.turn",
+      "area": "Tasks",
+      "what": "Turn a note into a note, a task, an event or a project in one step; only the kind changes, and a task made a project takes its sub-tasks",
+      "rest": ["POST /__board/turn"],
+      "cli": {"admin": false},
+      "mcp": ["turn_into"]
     },
     {
       "id": "event.list",
@@ -499,6 +515,30 @@
       "rest": ["POST /api/calendars/remove"],
       "cli": {"admin": false},
       "mcp": {"refused": "Adding and removing a calendar are the person's, in Settings, like the address itself (#738)."}
+    },
+    {
+      "id": "calendars.kept",
+      "area": "Events",
+      "what": "How the outside events kept files name stand in their calendars' last copies: there and when, gone, a series, or no such calendar here — reading only, never writing",
+      "rest": ["POST /api/calendars/kept"],
+      "cli": {"admin": false},
+      "mcp": {"via": ["event_list"], "why": "event_list says each kept event's `kept` state and leaves out the outside entry a kept file stands for (#739)."}
+    },
+    {
+      "id": "event.keep",
+      "area": "Events",
+      "what": "Keep an outside event in the vault: a note of its own with from: (the calendar's name) and uid:, drawn as one row with it",
+      "rest": ["POST /__board/event/keep"],
+      "cli": {"admin": false},
+      "mcp": ["event_keep"]
+    },
+    {
+      "id": "event.follow",
+      "area": "Events",
+      "what": "Take the offer a kept event makes when its outside event moved: its start and end set to the outside event's, with the base it was read at",
+      "rest": ["POST /__board/event/kept"],
+      "cli": {"admin": false},
+      "mcp": ["event_follow"]
     },
     {
       "id": "project.list",

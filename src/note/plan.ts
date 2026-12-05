@@ -1,8 +1,8 @@
 /**
  * What a task's week, day and due date say today (#720, T3.1, T3.2) — **worked out, never stored.**
  *
- * - **Carried over**: a task planned for a week that has ended and not finished reads as carried,
- *   with how many weeks, until the person keeps it in this week, sends it to Backlog or cancels it.
+ * - **Carried over**: a task planned for a week that has ended, not finished and not in Backlog,
+ *   reads as carried, with how many weeks, until the person keeps it in this week, sends it to Backlog or cancels it.
  *   Nothing is written to its file until they answer: the count comes from the `week:` line and
  *   today, every time it is read.
  * - **Left this week**: a pick, `day:`, from an earlier day of this week that is not finished reads
@@ -55,6 +55,9 @@ function plannedWeek(task: Pick<Task, "week" | "day">, weekStart: number): strin
   return task.week ?? (task.day ? weekHolding(task.day, weekStart) : undefined);
 }
 
+/** Whether an ended week's task still asks for an answer: Backlog is one, whoever wrote it (#726). */
+const waits = (task: Pick<Task, "state">): boolean => !finished(task.state) && task.state !== "backlog";
+
 /** What `task`'s week, day and due date say on `now.today`. */
 export function planOf(task: Task, now: PlanNow): Plan {
   if (finished(task.state)) return {};
@@ -62,8 +65,9 @@ export function planOf(task: Task, now: PlanNow): Plan {
   const week = plannedWeek(task, now.weekStart);
   const thisWeek = weekHolding(now.today, now.weekStart);
   const behind = week ? weeksBetween(week, thisWeek) : 0;
-  if (behind > 0) out.carried = behind;
-  else if (task.day && task.day < now.today) out.left = true;
+  if (behind > 0) {
+    if (waits(task)) out.carried = behind;
+  } else if (task.day && task.day < now.today) out.left = true;
   else if (task.day === now.today) out.today = true;
   if (task.due && task.due < now.today) out.overdue = true;
   return out;
@@ -141,10 +145,23 @@ export interface WeekTask {
 }
 
 /**
+ * Whether a task planned for a week before `week` belongs to it: only to this week, and only while it
+ * is carried into it — not finished, not in Backlog — or once it has been finished during it (#726): a carried task
+ * marked done stays in the week that finished it, counted as done, and never drops out of the week's
+ * numbers. The day it was finished is the log's ({@link Task.doneOn}); nothing is written.
+ */
+function carriedInto(task: Task, planned: string, week: string, now: PlanNow): boolean {
+  if (planned >= week || week !== weekHolding(now.today, now.weekStart)) return false;
+  if (!finished(task.state)) return waits(task);
+  return task.state === "done" && !!task.doneOn && inWeek(task.doneOn, week, now.weekStart);
+}
+
+/**
  * The tasks a week holds, `week:` by `week:` — and when `week` is this week, every task carried into
- * it from a week that has ended — in the order a week reads: what is carried first (the longest
- * first), then the picks by their day, then the rest of the week by state (`stateRank`). `tasks` is
- * the listing's, by note name; a name `skip` says to leave out (a template) is left out.
+ * it from a week that has ended, finished since or not ({@link carriedInto}) — in the order a week
+ * reads: what is carried first (the longest first), then the picks by their day, then the rest of the
+ * week by state (`stateRank`). `tasks` is the listing's, by note name; a name `skip` says to leave out
+ * (a template) is left out.
  */
 export function weekTasks(
   tasks: Readonly<Record<string, Task>>,
@@ -152,14 +169,12 @@ export function weekTasks(
   now: PlanNow,
   skip: (name: string) => boolean = () => false,
 ): WeekTask[] {
-  const thisWeek = weekHolding(now.today, now.weekStart);
   const out: WeekTask[] = [];
   for (const [name, task] of Object.entries(tasks)) {
     if (skip(name)) continue;
     const planned = plannedWeek(task, now.weekStart);
     if (!planned) continue;
-    const carriedHere = week === thisWeek && planned < week && !finished(task.state);
-    if (planned !== week && !carriedHere) continue;
+    if (planned !== week && !carriedInto(task, planned, week, now)) continue;
     out.push({ name, task, plan: planOf(task, now) });
   }
   return out.sort(

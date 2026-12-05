@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { expectAccessible } from "./axe";
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, openSearch } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { openSidebar } from "./sidebar";
 
@@ -90,7 +90,8 @@ test.describe("the shell passes axe", { tag: "@smoke" }, () => {
     await page.goto(`/?board=${board()}`);
     await ready(page);
     await openSidebar(page);
-    await openBoards(page);
+    await openSearch(page, "hi");
+    await expect(page.locator("[data-dag-hit]").first()).toBeVisible({ timeout: 15_000 });
     await expectAccessible(page);
   });
 });

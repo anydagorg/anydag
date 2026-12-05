@@ -20,7 +20,7 @@ import { createPortal } from "react-dom";
  *
  * The card is the caller's: its class, its label, its contents. `scrim` carries the data attributes
  * the suite and the page already look for on the outer element (`data-dag-settings`,
- * `data-dag-boards`, `data-dag-feedback`).
+ * `data-dag-find`, `data-dag-feedback`).
  */
 export function Dialog({
   onClose,

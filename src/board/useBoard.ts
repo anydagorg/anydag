@@ -15,6 +15,7 @@ import type { Board } from "./types";
 import { eventText, type EventChange, type NoteEvent } from "../note/event";
 import type { SeriesChange } from "../note/repeat";
 import { UNTITLED } from "../note/format";
+import type { PlanChange } from "../note/plan";
 import type { JoinChange, Joined, Project, ProjectChange } from "../note/project";
 import type { Task, TaskChange, TaskState } from "../note/task";
 import { blankTable } from "../table/write";
@@ -625,6 +626,7 @@ const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
   a?.parent === b?.parent &&
   a?.blockedBy === b?.blockedBy &&
   a?.body === b?.body &&
+  a?.doneOn === b?.doneOn &&
   a?.items?.done === b?.items?.done &&
   a?.items?.total === b?.items?.total &&
   Math.abs((a?.changed ?? 0) - (b?.changed ?? 0)) < 60_000;
@@ -635,7 +637,9 @@ const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean 
   a?.repeat === b?.repeat &&
   a?.until === b?.until &&
   (a?.skip ?? []).join() === (b?.skip ?? []).join() &&
-  a?.remind === b?.remind;
+  a?.remind === b?.remind &&
+  a?.from === b?.from &&
+  a?.uid === b?.uid;
 const sameTags = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
   (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((t, i) => t === b?.[i]);
 const sameProject = (a: Project | undefined, b: Project | undefined): boolean =>
@@ -1140,6 +1144,17 @@ export const retitleFile = (name: string, title: string, kind: FileKind = "board
 export const setTask = async (name: string, change: TaskChange & JoinChange): Promise<Task | null | undefined> => {
   const done = await boardCall<{ task?: Task | null }>("task", { name, ...change });
   return done.ok ? (done.data.task ?? null) : undefined;
+};
+
+/**
+ * Set or clear a task's week and day, through `POST /__board/task/plan` (#720): a day picks its week,
+ * a week moved away from the day takes it off, and the log takes a line for a change of week. A
+ * `state` sent with them is written in the same write (#726). Resolves to the task as it is now, or
+ * `undefined` when the write was refused.
+ */
+export const planTask = async (name: string, change: PlanChange & { state?: TaskState }): Promise<Task | undefined> => {
+  const done = await boardCall<{ task?: Task | null }>("task/plan", { name, ...change });
+  return done.ok ? (done.data.task ?? undefined) : undefined;
 };
 
 /**

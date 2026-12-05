@@ -65,6 +65,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/retitle`](#op-retitle) | Set a document's title |
 | `POST` | [`/__board/task`](#op-task) | Set a task's state, dates, priority or who, or make a note a task |
 | `POST` | [`/__board/task/log`](#op-tasklog) | Add a line to a task's log |
+| `GET` | [`/__board/task/number`](#op-nexttasknumber) | Read the vault's task count, and the number a new task would get |
 | `POST` | [`/__board/task/number`](#op-tasknumber) | Mint the vault's next task number |
 | `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, where it is, how it repeats, and its reminder |
 | `POST` | [`/__board/event/occurrence`](#op-eventoccurrence) | Move or change one occurrence of an event that repeats |
@@ -83,6 +84,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/project/rename`](#op-renameproject) | Rename a project, and the line in each of its tasks |
 | `POST` | [`/__board/task/parent`](#op-taskparent) | Make a task a sub-task of another, or of none |
 | `POST` | [`/__board/task/blocked-by`](#op-taskblockedby) | Say which task a task waits on, or none |
+| `POST` | [`/__board/turn`](#op-turninto) | Turn a note into a note, a task, an event or a project |
 | `POST` | [`/__board/mkdir`](#op-mkdir) | Make a folder |
 | `POST` | [`/__board/rmdir`](#op-rmdir) | Move a folder to the trash |
 | `POST` | [`/__board/mvdir`](#op-mvdir) | Move or rename a folder |
@@ -109,6 +111,9 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/api/calendars/read`](#op-readcalendars) | Read the other calendars again |
 | `POST` | [`/api/calendars/remove`](#op-removecalendar) | Forget another calendar |
 | `GET` | [`/api/calendars/events`](#op-calendarevents) | The other calendars' events between two days |
+| `POST` | [`/api/calendars/kept`](#op-calendarties) | How kept events' outside events stand |
+| `POST` | [`/__board/event/keep`](#op-keepevent) | Keep an outside event in the vault |
+| `POST` | [`/__board/event/kept`](#op-followevent) | Move a kept event to its outside event's time |
 | `GET` | [`/__board/chats`](#op-chats) | The chats |
 | `GET` | [`/__board/chat/models`](#op-chatmodels) | Which harnesses are installed, and their models |
 | `POST` | [`/__board/chat`](#op-newchat) | Start a chat |
@@ -639,6 +644,23 @@ Body (`application/json`): [`TaskLogBody`](#schema-tasklogbody).
 | 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the line. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
+<a id="op-nexttasknumber"></a>
+
+### `GET /__board/task/number`
+
+**Read the vault's task count, and the number a new task would get.** Writes nothing and reserves nothing: another writer may take `next` first. For showing what a conversion of old task files would do (`anydag tasks convert --dry-run`).
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `nextTaskNumber`.
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { last: integer; next: integer } | `last` is what `.anydag/tasks.json` holds, `0` with none; `next` is above it and above every task's number. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
+| 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
 <a id="op-tasknumber"></a>
 
 ### `POST /__board/task/number`
@@ -829,7 +851,7 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 
 ### `POST /__board/task/plan`
 
-**Set or clear a task's week and day.** Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change; a file keeps its line ends and its byte-order mark.
+**Set or clear a task's week and day.** Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change, and `state:` when it is sent; a file keeps its line ends and its byte-order mark.
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `taskPlan`.
 
@@ -838,7 +860,7 @@ Body (`application/json`): [`PlanBody`](#schema-planbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; task: [`Task`](#schema-task) } | The task as it is now. |
-| 400 | [`Refusal`](#schema-refusal) | A week or a date that does not read; neither sent; a day outside the week sent with it; or a note that is not a task. |
+| 400 | [`Refusal`](#schema-refusal) | A week, a date or a state that does not read; neither `week` nor `day` sent; a day outside the week sent with it; or a note that is not a task. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -849,7 +871,7 @@ Body (`application/json`): [`PlanBody`](#schema-planbody).
 
 ### `GET /__board/week`
 
-**A week's tasks.** The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.
+**A week's tasks.** The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, or finished during this week, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `week`.
 
@@ -1010,6 +1032,26 @@ Body (`application/json`): [`TaskBlockedByBody`](#schema-taskblockedbybody).
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-turninto"></a>
+
+### `POST /__board/turn`
+
+**Turn a note into a note, a task, an event or a project.** Rewrites the note's `kind:` line, or takes it out, and keeps every other line, so turning it back restores it. A task gains the vault's next number when it has none and a state when it has no `state:` line (Inbox, Todo from an event); an event made a task takes the day the event starts; a task made an event starts on its day, else its due date, else today, at the next whole hour, for an hour; a note made a project with no state is Active; a task made a project takes its sub-tasks with it — each one's `parent:` line becomes the project's `project:` line, and no file moves.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `turnInto`.
+
+Body (`application/json`): [`TurnIntoBody`](#schema-turnintobody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; from: [`NoteKind`](#schema-notekind); to: [`NoteKind`](#schema-notekind); task: [`Task`](#schema-task), or `null`; event: [`Event`](#schema-event), or `null`; project: [`Project`](#schema-project), or `null`; joins: [`Joined`](#schema-joined), or `null`; files: list of [`TurnedFile`](#schema-turnedfile); missed: list of string } | What the note is now, and every file the conversion wrote — the note first, then each sub-task a task made a project took with it. `files` is empty when the note was that kind already. `missed` names a sub-task that kept changing and still names its parent. |
+| 400 | [`Refusal`](#schema-refusal) | No `to`; a project's name another project has (`{code: "project-name-taken"}`). |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`ConflictOrRefusal`](#schema-conflictorrefusal) | The note changed since `base`, or kept changing underneath the conversion, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 <a id="op-events"></a>
@@ -1621,6 +1663,65 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-calendarties"></a>
+
+### `POST /api/calendars/kept`
+
+**How kept events' outside events stand.** For each `{from, uid}` a kept file carries, its event in that calendar's last copy, over the whole calendar. Reads nothing from another host and writes nothing — not to the vault, not to the copies.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `calendarTies`.
+
+Body (`application/json`): [`TiesBody`](#schema-tiesbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { kept: list of [`Tie`](#schema-tie) } | Each pair asked, in order. |
+| 400 | [`Refusal`](#schema-refusal) | Not a list of `{from, uid}`, or more than 2000. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-keepevent"></a>
+
+### `POST /__board/event/keep`
+
+**Keep an outside event in the vault.** A note of its own, tied to the outside event by `from:` and `uid:`. The calendar draws one row for the two; a refresh never writes to it.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `keepEvent`.
+
+Body (`application/json`): [`KeepBody`](#schema-keepbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; id: string, or `null`; event: [`Event`](#schema-event), or `null`; made: boolean } | The note that keeps it, and whether it was made now (`false`: it was kept already). |
+| 400 | [`Refusal`](#schema-refusal) | No calendar or no `uid` sent; a series and no `start`, or one that does not read; a folder that cannot be a name. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No calendar with that id (`unknown`), or it has no such event, or no occurrence of it then (`gone`). No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-followevent"></a>
+
+### `POST /__board/event/kept`
+
+**Move a kept event to its outside event's time.** The offer a kept event's row makes when the outside event moved: its `start:` and `end:` become the outside event's, written in the vault's time zone. When they already are, nothing is written.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `followEvent`.
+
+Body (`application/json`): [`FollowBody`](#schema-followbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; event: [`Event`](#schema-event), or `null`; changed: boolean } | The event as it is now, and whether it was written. |
+| 400 | [`Refusal`](#schema-refusal) | No `name` or `base`; a note not kept from another calendar; its calendar not added on this machine (`absent`), or the event repeats (`repeats`). |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note, or its event is gone from its calendar (`gone`). No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`ConflictOrRefusal`](#schema-conflictorrefusal) | The note changed since `base`: nothing was written. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 ## settings
@@ -2934,6 +3035,7 @@ A note that is a task — its frontmatter says `kind: task` — with what the li
 | `items.total` | integer | yes |  |
 | `body` | `true` | no | Present when the note has a body under its frontmatter. |
 | `changed` | number | no | The file's modified time, in ms. |
+| `doneOn` | string | no | The day a done task was finished, `YYYY-MM-DD`, off its log's last change of state (#726). |
 
 <a id="schema-project"></a>
 
@@ -2973,7 +3075,7 @@ The project a note says it is in — its `project:` line — and the milestone i
 
 ### `Event`
 
-A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`).
+A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`). `from` and `uid` say it was kept from another calendar: that calendar's name — never its address — and the outside event's own id.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -2984,6 +3086,8 @@ A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) 
 | `until` | string | no |  |
 | `skip` | list of string | no |  |
 | `remind` | string | no |  |
+| `from` | string | no |  |
+| `uid` | string | no |  |
 
 <a id="schema-textkind"></a>
 
@@ -3555,13 +3659,14 @@ A board's fences as the format reads them (`src/board/fences.ts`): each one's in
 
 ### `PlanBody`
 
-A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day.
+A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one of `week` and `day` is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day. `state`, sent with them, is written in the same write.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `name` | string | yes | The task's note name. |
 | `week` | string, or `null` | no | The week it is planned for, an ISO week label (`2026-W49`), or `null` to take it (and the day) off. In a vault whose weeks start on Sunday or Saturday it is the week that holds that ISO week's Monday. |
 | `day` | string, or `null` | no | Its pick for a day, `YYYY-MM-DD`, or `null` to take the pick off. A task has a day, not an hour. |
+| `state` | `"inbox"` or `"backlog"` or `"todo"` or `"in-progress"` or `"in-review"` or `"done"` or `"cancelled"` | no | Its state, written in the same write as the week and the day. A move into Backlog that takes the week off, and the way back that gives it one, is one line in the log: the change of state. |
 
 <a id="schema-plan"></a>
 
@@ -3652,7 +3757,7 @@ One of:
 
 ### `RangeEvent`
 
-An event on the days asked: the event, or one occurrence of a series (`occurrence`, the day the series puts it on, with the `series` itself). `first` and `last` are the days it touches in the vault's time zone; `allDay` when it is a date or lasts a day or more, `at` a time's start and end in ms. `outside` when it is from another calendar (#738), which is not a file: `name` is then a key.
+An event on the days asked: the event, or one occurrence of a series (`occurrence`, the day the series puts it on, with the `series` itself). `first` and `last` are the days it touches in the vault's time zone; `allDay` when it is a date or lasts a day or more, `at` a time's start and end in ms. `outside` when it is from another calendar (#738), which is not a file: `name` is then a key. `kept` when it is a file kept from another calendar's event and that calendar is here (#739): the two are one row, the outside one left out; `moved` places it at the outside event's time now (`now`), while the file keeps its own until the person says yes.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -3667,9 +3772,17 @@ An event on the days asked: the event, or one occurrence of a series (`occurrenc
 | `at.end` | number | yes |  |
 | `occurrence` | string | no |  |
 | `series` | [`Event`](#schema-event) | no |  |
-| `outside` | { calendar, read } | no |  |
+| `outside` | { calendar, read, id, uid } | no |  |
 | `outside.calendar` | string | yes |  |
 | `outside.read` | string, or `null` | yes |  |
+| `outside.id` | string | yes |  |
+| `outside.uid` | string | yes |  |
+| `kept` | { state, calendar, now } | no |  |
+| `kept.state` | `"same"` or `"moved"` or `"gone"` | yes |  |
+| `kept.calendar` | string | yes |  |
+| `kept.now` | { start, end } | no |  |
+| `kept.now.start` | string | yes |  |
+| `kept.now.end` | string | no |  |
 
 <a id="schema-plantask"></a>
 
@@ -3777,6 +3890,38 @@ Say which task a task waits on, or that it waits on none. The task is given the 
 |---|---|---|---|
 | `name` | string | yes | The task's note's name. |
 | `by` | integer or string, or `null` | yes | The task it waits on, by its number (`31` or `"#31"`); `null` takes the line out. |
+
+<a id="schema-turnintobody"></a>
+
+### `TurnIntoBody`
+
+Turn a note into another kind: its `kind:` line is rewritten, or taken out, and nothing else in it changes but what the kind needs and the file lacks.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The note's name: its path in the vault without the suffix. |
+| `to` | `"note"` or `"task"` or `"event"` or `"project"` | yes | The kind it becomes. |
+| `base` | string, or `null` | no | The sha1 the note was read at. Left out or `null`, the conversion is made over whatever is there; a sha1 that is not the note's now is a 409 with the text that won. |
+
+<a id="schema-notekind"></a>
+
+### `NoteKind`
+
+What a note is: a plain note, a task, an event or a project.
+
+`"note"` or `"task"` or `"event"` or `"project"`
+
+<a id="schema-turnedfile"></a>
+
+### `TurnedFile`
+
+A file a conversion wrote: its text before, and the sha1 of what it holds now. Writing `was` back with that `base` undoes it; a file changed since is a 409.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes |  |
+| `was` | string | yes |  |
+| `base` | string | yes | The sha1 of the text, which a write sends back as `base`. |
 
 <a id="schema-mkdirbody"></a>
 
@@ -3988,6 +4133,68 @@ One occurrence of an event from another calendar. `start` and `end` are spelt as
 | `where` | string | no |  |
 | `start` | string | yes |  |
 | `end` | string | no |  |
+
+<a id="schema-tiesbody"></a>
+
+### `TiesBody`
+
+Which kept events to ask about: each the `from` (a calendar's name) and `uid` a kept file carries, at most 2000.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kept` | list of { from, uid } | yes | The pairs, each once. |
+| `kept[].from` | string | yes |  |
+| `kept[].uid` | string | yes |  |
+
+<a id="schema-tie"></a>
+
+### `Tie`
+
+How the outside event a kept file names stands in its calendar's last copy. `absent`: no calendar of that name is added on this machine, or none has been read — the file is a plain event. `gone`: the calendar no longer has it. `here`: it is there, at `event`'s time. `repeats`: it is a series, matched occurrence by occurrence.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `from` | string | yes |  |
+| `uid` | string | yes |  |
+| `state` | `"absent"` or `"gone"` or `"here"` or `"repeats"` | yes |  |
+| `event` | [`TiedEvent`](#schema-tiedevent) | no |  |
+
+<a id="schema-tiedevent"></a>
+
+### `TiedEvent`
+
+An outside event as a tie answers it: its title, its place, and its time now, spelt as a vault event's is.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `title` | string | yes |  |
+| `where` | string | no |  |
+| `start` | string | yes |  |
+| `end` | string | no |  |
+
+<a id="schema-keepbody"></a>
+
+### `KeepBody`
+
+An outside event to keep in the vault: a note of its own, `kind: event`, at its time and place, with `from:` (the calendar's name) and `uid:` (the event's id). Kept already, the file that keeps it is answered and nothing is written.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `calendar` | string | yes | The calendar's id (`/api/calendars`). |
+| `uid` | string | yes | The outside event's id (`/api/calendars/events`). |
+| `start` | string | no | For an event that repeats, which occurrence: its `start`, as `/api/calendars/events` answers it. |
+| `folder` | string | no | The folder to make the note in; left out, the vault's top. |
+
+<a id="schema-followbody"></a>
+
+### `FollowBody`
+
+Take the offer a kept event's row makes when its outside event moved: its `start:` and `end:` set to the outside event's, and nothing else.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The kept note's name. |
+| `base` | string | yes | The sha1 the note was read at. Required: a stale one is a 409 and nothing is written. |
 
 <a id="schema-newchatbody"></a>
 

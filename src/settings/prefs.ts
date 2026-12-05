@@ -165,10 +165,26 @@ export const TIME_ZONE = "dag:time-zone";
  */
 export const TIME_ZONE_SEEN = "dag:time-zone-seen";
 /**
- * Which view a bare `?calendar=1` opens, and how many days a run of days is — this
- * browser's, for `TASKS_VIEW`'s reason: which way somebody looks at their time is view state.
+ * Which range a bare `?calendar=1` opens — Day, Week or Month, as `{"view": …}` — this browser's,
+ * for `TASKS_VIEW`'s reason: which way somebody looks at their time is view state. An older app
+ * wrote *Rows* or *Days* with a count here; both open the week now (`viewOf`).
  */
 export const CALENDAR_VIEW = "dag:calendar-view";
+/**
+ * How a week and a day are drawn (#743, decision C3.2), each remembered on its own: `hours` once
+ * somebody chooses *Hours* in Display, absent for *List*. **This browser's, not in `PREF_KEYS`**, for
+ * {@link CALENDAR_VIEW}'s reason: which way somebody looks at their time is view state. Written with
+ * {@link writeLocal}.
+ */
+export const CALENDAR_WEEK_LAYOUT = "dag:calendar-week-layout";
+export const CALENDAR_DAY_LAYOUT = "dag:calendar-day-layout";
+/**
+ * The other calendars the calendar is not showing (#741): a JSON list of their ids. **This
+ * browser's, not in `PREF_KEYS`**: the calendars themselves are this computer's (#738), kept in the
+ * app's home and never synced, so which of them are drawn cannot follow the person either. Written
+ * with {@link writeLocal}. A list of what is off, so a calendar added later is shown.
+ */
+export const CALENDAR_OUTSIDE_OFF = "dag:calendar-outside-off";
 /**
  * The reminders this browser has shown in this vault (#737), as `{id: moment}`: what keeps a reload in
  * the same minute, or a second tab, from showing one again. **Not a preference** and kept per vault,
