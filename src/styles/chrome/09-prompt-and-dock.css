@@ -115,7 +115,7 @@
  * What is wrong with the board, at the bottom of it rather than on it.
  *
  * Bottom centre, the mirror of the selection bar at top centre: clear of the board list on the
- * left and the inspector and library on the right, and never over the page tabs, which are a
+ * left and the inspector and library on the right, and never over the page foot, which is a
  * sibling of `.dag-body` rather than inside it. A column, so the notification or the list sits
  * directly above the count that stands for it.
  */
@@ -267,7 +267,7 @@
  * What replaced it floats over the board: `position: absolute` inside `.dag-body`, which is what
  * `.dag-selbar` has always been — so neither of these takes a place in the flex tree, and
  * `.dag-viewport`'s `flex: 1; min-width: 0` contract is untouched. `.dag-body` is a *sibling* of
- * `.dag-pagebar`, so `bottom` here already clears the page tabs; nothing needs to know they exist.
+ * `.dag-pagefoot`, so `bottom` here already clears the document's pages; nothing needs to know they exist.
  *
  * Names grepped before they were written — `dag-dock`, `dag-more`, `dag-zoombar` and their
  * `data-dag-*` twins were all free. `chrome.css` loads before `nodes.css` and the diagram wins any
