@@ -350,6 +350,18 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* The week of the pinned *now* in hours (#743): the headings, the strip, an event and the line of now. */
+    name: "calendar-hours",
+    open: async (page, theme) => {
+      await page.addInitScript(() => localStorage.setItem("dag:calendar-week-layout", "hours"));
+      await go(page, theme, "calendar=week&date=2031-03-11");
+      await expect(page.locator('[data-dag-cal-item="launch/Launch review"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator("[data-dag-cal-hrs-now]")).toBeVisible();
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
     name: "graph",
     open: async (page, theme) => {
       await go(page, theme, "graph=1");

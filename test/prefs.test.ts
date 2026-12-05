@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   ACCOUNT_PREF_KEYS,
+  CALENDAR_DAY_LAYOUT,
   CALENDAR_HIDE,
   CALENDAR_OUTSIDE_OFF,
   CALENDAR_VIEW,
+  CALENDAR_WEEK_LAYOUT,
   FILE_LIST,
   PREF_KEYS,
   QUIZ_ABOUT,
@@ -169,6 +171,9 @@ describe("the preference list", () => {
       QUIZ_ABOUT,
       SETTINGS_TAB,
       CALENDAR_VIEW,
+      /* Whether a week and a day are lists or hours (#743): view state, like the range. */
+      CALENDAR_WEEK_LAYOUT,
+      CALENDAR_DAY_LAYOUT,
       LAST,
       VAULT_STAMP,
       FILE_LIST,
@@ -218,6 +223,8 @@ describe("the preference list", () => {
     /* Nor which view the calendar opens on — but what it shows, and where a week starts, are the
        account's. */
     expect(PREF_KEYS as readonly string[]).not.toContain(CALENDAR_VIEW);
+    expect(PREF_KEYS as readonly string[]).not.toContain(CALENDAR_WEEK_LAYOUT);
+    expect(PREF_KEYS as readonly string[]).not.toContain(CALENDAR_DAY_LAYOUT);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(CALENDAR_HIDE);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(WEEK_START);
     /* Nor which vault this browser was in last, which is what a bare `/` resumes, nor the clock
