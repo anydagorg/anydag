@@ -8,7 +8,7 @@ import { STATE_LABEL, STATES, type TaskState } from "@/note/task";
 import type { Spot } from "@/calendar/menu";
 
 import { Button } from "./controls";
-import { LineFact, LineItem, LineWord } from "./FileLine";
+import { LineFact, LineItem, LineWord, shutMenu } from "./FileLine";
 import { PropLine, PropNone, PropPress, PropSection } from "./PropLine";
 import { dueText, TaskGlyph } from "./TaskGlyph";
 import { dueRows, showDatePicker } from "./taskMenus";
@@ -138,7 +138,7 @@ export function ProjectWords({
           label={menu.of === "state" ? "Project state" : "Target date"}
           data={{ "data-dag-projectbar-menu": menu.of }}
           opener={menu.opener}
-          onClose={() => setMenu(null)}
+          onClose={() => shutMenu(menu.opener, () => setMenu(null))}
           rows={rows}
         />
       ) : null}

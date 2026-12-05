@@ -28,7 +28,13 @@ export function TagWords({
   if (!tags.length && locked) return null;
   const open = card.open;
   const editor = open ? (
-    <LineCard label="Tags" anchor={open.anchor} hook={{ "data-dag-fileline-card": "tags" }} onClose={card.close}>
+    <LineCard
+      label="Tags"
+      anchor={open.anchor}
+      hook={{ "data-dag-fileline-card": "tags" }}
+      focus="[data-dag-tag-input]"
+      onClose={card.close}
+    >
       <TagEditor tags={tags} editable={editable} variant="pop" onChange={onChange} />
     </LineCard>
   ) : null;

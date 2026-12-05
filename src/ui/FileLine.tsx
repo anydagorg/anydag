@@ -98,6 +98,7 @@ export function LineCard({
   label,
   anchor,
   hook,
+  focus,
   onClose,
   children,
 }: {
@@ -105,6 +106,8 @@ export function LineCard({
   /** The word it hangs from, which takes the focus back when it shuts. */
   anchor: HTMLElement | null;
   hook: Readonly<Record<`data-${string}`, string>>;
+  /** Which control takes the focus as it opens, when it is not the first: the tags' field. */
+  focus?: string;
   onClose(): void;
   children: ReactNode;
 }) {
@@ -132,8 +135,10 @@ export function LineCard({
   const placed = at !== null;
   useEffect(() => {
     if (!placed) return;
-    card.current?.querySelector<HTMLElement>("input:not([disabled]), select, button:not([disabled]), [tabindex='0']")?.focus();
-  }, [placed]);
+    card.current
+      ?.querySelector<HTMLElement>(focus ?? "input:not([disabled]), select, button:not([disabled]), [tabindex='0']")
+      ?.focus();
+  }, [placed, focus]);
 
   useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -167,6 +172,17 @@ export function LineCard({
       {children}
     </div>
   );
+}
+
+/**
+ * What a menu opened from a word does as it shuts: a pick made from the keyboard gives the focus back
+ * to the word, so the next Tab goes on along the line rather than from the top of the page. A press
+ * elsewhere leaves the focus where that press put it.
+ */
+export function shutMenu(opener: HTMLElement, close: () => void): void {
+  const fromMenu = document.activeElement?.closest("[role='menu']");
+  close();
+  if (fromMenu) requestAnimationFrame(() => opener.isConnected && opener.focus());
 }
 
 /** Which word's card is open, and the word, so the card hangs from it and gives it the focus back. */

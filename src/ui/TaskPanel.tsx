@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 import type { Spot } from "@/calendar/menu";
 import { numberText, PRIORITY_LABEL, STATE_LABEL, overdue, type Task, type TaskChange, type TaskFacts } from "@/note/task";
 
-import { LineItem, LineWord } from "./FileLine";
+import { LineItem, LineWord, shutMenu } from "./FileLine";
 import { ProjectChip } from "./ProjectBar";
 import { PropLine, PropNone, PropPress, PropSection } from "./PropLine";
 import { dueText, overdueText, PriorityMark, TaskGlyph } from "./TaskGlyph";
@@ -119,7 +119,7 @@ function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
       }
       data={{ "data-dag-taskbar-menu": menu.field }}
       opener={menu.opener}
-      onClose={() => setMenu(null)}
+      onClose={() => shutMenu(menu.opener, () => setMenu(null))}
       rows={rows(menu.field)}
     />
   ) : null;

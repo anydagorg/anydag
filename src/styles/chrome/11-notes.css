@@ -40,8 +40,8 @@
 .dag-note-view__page--write {
   display: flex;
   flex-direction: column;
-  min-height: 100%;
-  box-sizing: border-box;
+  /* The window's height less the 48px above the title: the page's box is the column's (`content-box`). */
+  min-height: calc(100% - 48px);
   padding-bottom: 0;
 }
 .dag-note-view__page--write > .dag-note-view__editor:not([hidden]) {
