@@ -33,11 +33,13 @@ import { RELATION_ROUTES } from "./schema/relations";
 import type { LocalRoute } from "./schema/row";
 import { TAG_ROUTES } from "./schema/tags";
 import { VAULT_ROUTES } from "./schema/vaults";
+import { WEEK_ROUTES } from "./schema/week";
 
 export const ROUTES: LocalRoute[] = [
   ...META_ROUTES,
   ...VAULT_ROUTES,
   ...DOC_ROUTES,
+  ...WEEK_ROUTES,
   ...PROJECT_ROUTES,
   ...RELATION_ROUTES,
   ...FOLDER_ROUTES,

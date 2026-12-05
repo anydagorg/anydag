@@ -617,6 +617,25 @@ async function drag(page: Page, from: { x: number; y: number }, dx: number, dy: 
   await page.mouse.up();
 }
 
+test("a task is drawn on the day it is picked for, and its deadline on its due date", async ({ page }) => {
+  const ship = write("ship", "Ship it", ["kind: task", "state: todo", "week: 2031-W11", "day: 2031-03-12", "due: 2031-03-14"]);
+  await calendar(page, "calendar=month&date=2031-03-15", ship);
+  const items = page.locator(`[data-dag-cal-item="${ship}"]`);
+  await expect(items).toHaveCount(2);
+  const onDay = page.locator(`[data-dag-cal-item="${ship}"][data-dag-cal-as="day"]`);
+  const deadline = page.locator(`[data-dag-cal-item="${ship}"][data-dag-cal-as="deadline"]`);
+  await expect(onDay).toHaveAttribute("title", /Picked for 2031-03-12/);
+  await expect(deadline).toHaveAttribute("title", /Due 2031-03-14/);
+  /* The day sits in Wednesday's column, the deadline in Friday's: two columns apart. */
+  const a = (await onDay.boundingBox())!;
+  const b = (await deadline.boundingBox())!;
+  const cell = async (d: string) => (await page.locator(`.dag-cal-month [data-dag-cal-day="${d}"]`).boundingBox())!;
+  expect(Math.round(b.x - a.x)).toBe(Math.round((await cell("2031-03-14")).x - (await cell("2031-03-12")).x));
+  /* A pick is set where the week is planned, not dragged; the deadline moves as a task's dates do. */
+  await expect(onDay).not.toHaveAttribute("data-movable", "");
+  await expect(deadline).toHaveAttribute("data-movable", "");
+});
+
 test("a drag moves an event along the days, and a task with both its dates", async ({ page }) => {
   const trip = write("trip", "Conference", ["start: 2031-03-12", "end: 2031-03-14"]);
   const ship = write("ship", "Ship it", ["kind: task", "state: todo", "start: 2031-03-10", "due: 2031-03-11"]);

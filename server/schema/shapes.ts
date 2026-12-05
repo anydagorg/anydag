@@ -32,6 +32,8 @@ export const Task = named(
     due: about("`YYYY-MM-DD`.", z.string().optional()),
     start: about("`YYYY-MM-DD`.", z.string().optional()),
     priority: z.enum(PRIORITIES).optional(),
+    week: about("The week it is planned for, an ISO week label such as `2026-W49` (#720).", z.string().optional()),
+    day: about("Its pick for a day inside the week, `YYYY-MM-DD` (#720).", z.string().optional()),
     parent: about("The number of the task it is a sub-task of (`parent:`).", z.int().optional()),
     blockedBy: about("The number of the task it waits on (`blocked-by:`).", z.int().optional()),
     items: about("Its check items: how many are ticked, of how many.", z.object({ done: z.int(), total: z.int() }).optional()),

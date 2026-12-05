@@ -6,6 +6,7 @@ import { expect, test, type Page } from "./fixture";
 import { filterTasks, openTaskFilter, shutTaskFilter, tasksLayout } from "./header";
 import { pageMore } from "./more";
 import { openSidebar } from "./sidebar";
+import { plusWeeks, weekHolding } from "../src/note/week";
 
 /**
  * Tasks. A task is a note whose frontmatter says `kind: task` (#716), and every
@@ -426,6 +427,51 @@ test("a task's own page sets its state and its date through the note's save, giv
   await expect.poll(() => read("own")).toMatch(/\n- \d{4}-\d{2}-\d{2} \d{2}:\d{2} {2}In progress to Done\n$/);
   /* Every line above it is as it was. */
   expect(read("own")).toContain(log);
+});
+
+test("a week and a day: carried over and left this week are read, never written, overdue says its date, and the page plans both", async ({
+  page,
+}) => {
+  /* Weeks start on Monday until Settings says otherwise; today is this machine's, as `day` is. */
+  const thisWeek = weekHolding(day(0), 1);
+  const carried = write("carried", "Reply to beta feedback", ["kind: task", "state: todo", `week: ${plusWeeks(thisWeek, -2)}`]);
+  const late = write("late", "Fix the export", ["kind: task", "state: todo", `due: ${day(-3)}`]);
+  /* A pick from yesterday, in this week's plan: left this week today. */
+  const left = write("left", "Send the release note", ["kind: task", "state: todo", `week: ${thisWeek}`, `day: ${day(-1)}`]);
+  const before = { carried: read("carried"), left: read("left") };
+  await tasksPage(page, carried);
+
+  await expect(page.locator(`[data-dag-task-row="${carried}"] [data-dag-task-plan]`)).toHaveAttribute(
+    "data-dag-task-plan",
+    "carried",
+  );
+  await expect(page.locator(`[data-dag-task-row="${carried}"] [data-dag-task-plan]`)).toHaveText("Carried 2 weeks");
+  await expect(page.locator(`[data-dag-task-row="${left}"] [data-dag-task-plan]`)).toHaveText("Left this week");
+  await expect(page.locator(`[data-dag-task-row="${late}"] [data-dag-task-due]`)).toHaveText(/^Overdue, /);
+  /* Worked out from the lines and today: neither file was written. */
+  expect(read("carried")).toBe(before.carried);
+  expect(read("left")).toBe(before.left);
+
+  /* The task's page: the week from its menu, then today as its day, then no week, which is no day. */
+  await page.goto(`/?note=${late}`);
+  await ready(page);
+  const bar = page.locator("[data-dag-taskbar]");
+  await bar.locator("[data-dag-taskbar-week]").click();
+  await page.locator('[data-dag-task-menu-week="this"]').click();
+  await expect.poll(() => read("late")).toContain(`\nweek: ${thisWeek}\n---\n`);
+  await bar.locator("[data-dag-taskbar-day]").click();
+  await page.locator('[data-dag-task-menu-day="today"]').click();
+  await expect.poll(() => read("late")).toContain(`\nweek: ${thisWeek}\nday: ${day(0)}\n---\n`);
+  await expect(bar.locator("[data-dag-taskbar-plan]")).toHaveText("Today");
+  await bar.locator("[data-dag-taskbar-week]").click();
+  await page.locator('[data-dag-task-menu-week="none"]').click();
+  await expect.poll(() => read("late")).not.toMatch(/\n(week|day):/);
+  /* The log says the week came and went (#717), and nothing for the day picked inside it. */
+  await expect
+    .poll(() => read("late"))
+    .toMatch(
+      /\n## Log\n- [\d-]+ [\d:]+ {2}Planned for the week of [^\n]+\n- [\d-]+ [\d:]+ {2}Taken out of the week of [^\n]+\n$/,
+    );
 });
 
 test("a task's page: its properties beside the text, what links here, its project line, the panel folded, and the steps through the list", async ({

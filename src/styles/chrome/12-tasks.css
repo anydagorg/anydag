@@ -1302,3 +1302,10 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 /* A sidebar row held over the canvas, which is where it would land. */
 .dag-viewport[data-dag-drop-file] { outline: 2px dashed var(--dag-color-accent); outline-offset: -6px; }
 
+
+/* -- a task's plan (#720): carried over, left this week, today — worked out, never written ------- */
+
+.dag-task-plan { flex: none; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
+.dag-task-plan[data-dag-task-plan="carried"],
+.dag-task-plan[data-dag-taskbar-plan="carried"] { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
+.dag-taskpanel__value .dag-task-plan { margin-left: 8px; }

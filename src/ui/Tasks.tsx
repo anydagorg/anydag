@@ -79,6 +79,7 @@ import {
   filterValue,
 } from "./TasksBar";
 import { DueLabel, PriorityMark, StatusButton, TaskGlyph } from "./TaskGlyph";
+import { PlanMark, usePlanNow } from "./TaskPlan";
 import { countLine, onTab, rememberOrder, sinceText, TAB_LABEL, TABS, type Counted, type TaskTab } from "./taskModel";
 import { TaskPicker } from "./TaskPicker";
 import { restoreFromTrash } from "./trashApi";
@@ -1330,6 +1331,7 @@ function TaskRow({
   }, [fresh]);
   const items = r.task.items;
   const changed = r.task.changed;
+  const now = usePlanNow();
   return (
     <ListRow
       rowRef={ref}
@@ -1396,6 +1398,7 @@ function TaskRow({
             </span>
           ) : null}
           <TagChips tags={r.tags} />
+          <PlanMark task={r.task} now={now} />
           <RelationWords related={r.related} />
         </>
       }
@@ -1740,6 +1743,7 @@ function Columns({
   locked: boolean;
 }) {
   const board = useRef<HTMLDivElement>(null);
+  const now = usePlanNow();
 
   const onPress = (row: Row) => (e: ReactPointerEvent<HTMLDivElement>) => {
     const card = e.currentTarget;
@@ -1833,6 +1837,7 @@ function Columns({
                           {r.task.items.done}/{r.task.items.total}
                         </span>
                       ) : null}
+                      <PlanMark task={r.task} now={now} />
                       <span className="dag-tasks__card-due">
                         <DueLabel task={r.task} />
                       </span>
