@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { CalendarClock, Clock, ExternalLink, MapPin, Sun } from "lucide-react";
+import { CalendarClock, Clock, ExternalLink, MapPin, Repeat, Sun } from "lucide-react";
 
-import { fieldsOf, whenWords, withAllDay, withEnd, withStart } from "@/calendar/model";
+import { fieldsOf, repeatWords, whenWords, withAllDay, withEnd, withStart } from "@/calendar/model";
 import { useZone } from "@/calendar/usePrefs";
 import { isDay, momentOf, whereLink, type EventChange, type NoteEvent } from "@/note/event";
 import { currentZone, zoneName } from "@/note/zone";
@@ -142,6 +142,19 @@ export function EventBar({
       <span className="dag-facts__value dag-eventbar__where">
         <WhereField id={whereId} where={event.where} editable={editable} onChange={(where) => onChange({ where })} />
       </span>
+      {/* How it repeats (#736), as words: the file's `repeat:` line says it, and the page reads it. The
+          series is this page, so every change above is to all of it. */}
+      {event.repeat ? (
+        <>
+          <span className="dag-facts__label" data-dag-eventbar-label="repeat">
+            <Repeat size={14} strokeWidth={2} aria-hidden="true" />
+            Repeats
+          </span>
+          <span className="dag-facts__value" data-dag-eventbar-repeat={event.repeat}>
+            {repeatWords(event)}
+          </span>
+        </>
+      ) : null}
       {children}
     </div>
   );
@@ -255,6 +268,12 @@ export function EventLine({ event }: { event: NoteEvent }) {
       <CalendarClock size={14} strokeWidth={2} aria-hidden="true" />
       <span>{whenWords(event)}</span>
       {zone ? <span className="dag-eventbar__zone">{zone}</span> : null}
+      {event.repeat ? (
+        <>
+          <Repeat size={14} strokeWidth={2} aria-hidden="true" />
+          <span data-dag-eventline-repeat={event.repeat}>{repeatWords(event)}</span>
+        </>
+      ) : null}
       {event.where ? (
         <>
           <MapPin size={14} strokeWidth={2} aria-hidden="true" />

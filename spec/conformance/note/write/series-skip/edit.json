@@ -1,0 +1,1 @@
+{"about": "Adding a date to a block-list `skip:` writes the line again in its place, as a flow list; every other line is kept.", "series": {"skip": ["2026-12-25", "2026-12-11"]}}

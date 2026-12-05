@@ -68,6 +68,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/task/number`](#op-tasknumber) | Mint the vault's next task number |
 | `POST` | [`/__board/project`](#op-project) | Set a project's status or colour |
 | `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, and where it is |
+| `POST` | [`/__board/event/occurrence`](#op-eventoccurrence) | Move or change one occurrence of an event that repeats |
 | `GET` | [`/__board/table`](#op-table) | A table, read |
 | `POST` | [`/__board/table`](#op-edittable) | Edit a table |
 | `POST` | [`/__board/quiz`](#op-editquiz) | Edit a quiz's questions |
@@ -675,11 +676,31 @@ Body (`application/json`): [`EventBody`](#schema-eventbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; event: [`Event`](#schema-event), or `null` } | The event as it is now; `null` when the note is no event. |
-| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start. |
+| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
-| 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 409 | [`ConflictOrRefusal`](#schema-conflictorrefusal) | The note changed since `base`, or kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-eventoccurrence"></a>
+
+### `POST /__board/event/occurrence`
+
+**Move or change one occurrence of an event that repeats.** The answer *this one*: a new note for that day, and the day added to the series' `skip`. *All* is `/__board/event` on the series' note.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `eventOccurrence`.
+
+Body (`application/json`): [`OccurrenceBody`](#schema-occurrencebody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; event: [`Event`](#schema-event); copy: string; id: string, or `null`; occurrence: [`Event`](#schema-event) } | The series as it is now, and the note the occurrence became. |
+| 400 | [`Refusal`](#schema-refusal) | A date or a time that does not read; a note that is no event or does not repeat; no occurrence on that date; an end in the other form, or before the start. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`ConflictOrRefusal`](#schema-conflictorrefusal) | The series changed since `base`, or while the occurrence was being made; nothing was written. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 <a id="op-table"></a>
@@ -2652,13 +2673,16 @@ One of the ten hues a tag or a project is drawn in.
 
 ### `Event`
 
-A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event.
+A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `start` | string | yes |  |
 | `end` | string | no |  |
 | `where` | string | no |  |
+| `repeat` | string | no |  |
+| `until` | string | no |  |
+| `skip` | list of string | no |  |
 
 <a id="schema-textkind"></a>
 
@@ -3055,6 +3079,25 @@ When a note that is an event starts and ends, and where it is. A field left out 
 | `start` | string, or `null` | no | A date (`YYYY-MM-DD`, all day) or a time. |
 | `end` | string, or `null` | no | In `start`'s form: a date for an all-day event, a time for a timed one. |
 | `where` | string, or `null` | no | Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none. |
+| `repeat` | string, or `null` | no | How it repeats: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`. `null` makes it one event again, its `until` and `skip` going too. |
+| `until` | string, or `null` | no | The last day a series can fall on (`YYYY-MM-DD`, included). |
+| `skip` | list of string, or `null` | no | The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none. |
+| `base` | string, or `null` | no | The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `""` included — is a 409 with the text that won. |
+
+<a id="schema-occurrencebody"></a>
+
+### `OccurrenceBody`
+
+One occurrence of an event that repeats, moved or changed alone — the answer *this one*. The occurrence on `date` becomes a file of its own, the series' file without its `repeat`, `until` and `skip`, at the times and place given (a field left out is the occurrence's own; an `end` left out keeps its length), and the series is given `date` in its `skip`. Two writes; when the second is refused the first is taken back, and nothing is left written. A time with no offset is read in the vault's time zone.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The series' note's name. |
+| `date` | string | yes | Which occurrence: the day the series puts it on (`YYYY-MM-DD`). |
+| `start` | string | no | Its new start: a date (`YYYY-MM-DD`, all day) or a time. |
+| `end` | string, or `null` | no | Its new end, in `start`'s form; `null` for none. |
+| `where` | string, or `null` | no | Its own place; `null` or blank for none. |
+| `base` | string, or `null` | no | The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `""` included — is a 409 with the text that won. |
 
 <a id="schema-table"></a>
 
