@@ -6,7 +6,15 @@
  */
 
 /** The routes about the app rather than one vault: they answer with no vault open. */
-const UNSCOPED = ["/api/health", "/api/vaults", "/api/settings", "/api/auth/me", "/api/telemetry", "/api/openapi.json"];
+const UNSCOPED = [
+  "/api/health",
+  "/api/vaults",
+  "/api/settings",
+  "/api/auth/me",
+  "/api/telemetry",
+  "/api/openapi.json",
+  "/api/calendars",
+];
 
 /** Whether a request to `path` runs inside a vault. */
 export const scoped = (path: string): boolean =>
