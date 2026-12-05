@@ -64,6 +64,8 @@
 :root {
   --chrome-row-list: calc(var(--dag-ui-row-list) * var(--text-scale));
   --chrome-row-sidebar: calc(var(--dag-ui-row-sidebar) * var(--text-scale));
+  /* A property line in Details (#670): its name on the left, its value on the right. */
+  --chrome-row-prop: calc(var(--dag-ui-row-prop) * var(--text-scale));
 }
 
 /*

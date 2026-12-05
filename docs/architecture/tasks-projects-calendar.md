@@ -55,7 +55,7 @@ the task's file, and a sidebar row dropped on the canvas places it.
 - **`#31` names a task** (`TASK_REF` in `src/refs/wikilinks.ts`): `#` and one to nine digits, not
   inside a word, code, a link's text or a wikilink. It is a reference like a wikilink — `refsInMarkdown`
   reports `{id: "", task: 31}` and the index resolves it to the task carrying that number
-  (`WikiIndex.task`, the shortest name of two that both do), so the task's *Linked from* lists the note.
+  (`WikiIndex.task`, the shortest name of two that both do), so the task's *Backlinks* line lists the note.
   The editor holds it as a `ref` with a `task:` href and writes it back as typed. Unresolved, it is
   drawn as the text it is. Typed alone into the find-and-run card (`#31`), the card offers that task
   and Enter opens it.
@@ -182,7 +182,7 @@ Names claimed, grepped first: `dag-task-plan`, `data-dag-task-plan`, `data-dag-t
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
 | the Tasks page, `?tasks=1` | one page header (#668): *Tasks*, the tabs — *Open*, *Done*, *All* (All tasks), each with its count — then the count (*13 open, 2 overdue*), **Filter**, **Display**, **New task** and More, over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and on *All* Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
-| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then *Linked from* — which the window row's *Details*, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Turn into a note*, *an event* and *a project*, and a plain note's *Turn into a task* |
+| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then the file's *Tags* and *Backlinks* — all of it its **Details** in the side panel, one property line each (#670, *Details* below), which the window row's *Details*, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Turn into a note*, *an event* and *a project*, and a plain note's *Turn into a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the number, state, priority and date on a line above the text |
 
@@ -249,9 +249,9 @@ Twelve things are load-bearing:
   another project in the panel writes the line through the note's own save (`withJoin`, `NoteView`'s
   `changeJoin`) and takes out a `milestone:` the old project had; *No project* takes both lines out.
   The file stays where it is. A line that names no project, or a milestone its project lacks, is
-  said under the *Project* row in words (`joinProblem`, `data-dag-taskbar-project-problem`). The panel or the line is drawn,
+  said under the *Project* row in words (`joinProblem`, `data-dag-taskbar-project-problem`). Details or the line is drawn,
   never both (`ResizeObserver` on the page, 900px), so each control is on the page once; folded is
-  `dag:task-panel`, this browser's. The steps (*2 of 13*) are the order the Tasks page last drew,
+  `dag:task-panel`, this browser's — a task's Details is open until it is folded. The steps (*2 of 13*) are the order the Tasks page last drew,
   kept in `taskModel.ts` for this tab, or — opened from anywhere else — the open tasks in the page's
   default order.
 - **The listing carries three facts that are never a line in the file**: `items`, the check items
@@ -538,7 +538,7 @@ anywhere: a folder means nothing, and moving a file changes no project. The spec
 | Where | What it does with one |
 |---|---|
 | the sidebar | a project note wears a briefcase; a note's menu has *Turn into a project* (`kind: project`, and `state: active` when it has no state), a project's *Turn into a note*, *a task* or *an event* (*Turn into*) |
-| the project's own page | a bar under the title: the state as five choices, the target, how far along it is (*3 of 5 done*) and how many tasks are in each state, *Open tasks*, *Open calendar*, and each problem in words (`data-dag-projectbar-problem`) |
+| the project's own page | a bar under the title: the state as five choices, the target, how far along it is (*3 of 5 done*) and how many tasks are in each state, *Open tasks*, *Open calendar*, and each problem in words (`data-dag-projectbar-problem`). With its Details open (#670) the bar steps aside and the same things are property lines there (`ProjectDetails`): *State* pressed to a menu of the five (`data-dag-projectbar-state-pick`), *Target*, *Tasks*, the problems, the two buttons, then the file's *Tags* and *Backlinks* |
 | a task's own page | the *Project* row writes its `project:` line; a line naming no project, or a milestone its project lacks, is said under it |
 | the Tasks page | the Filter button's *Project* — any number of projects, or none — and one project, or none alone, carried as `project=<id>` or `project=none`; a row names its project with a chip; a task typed in while filtered carries the project's line |
 | the Calendar | the Tasks page's project filter; an event made while it is on carries the line, beside the project's note |
@@ -587,6 +587,17 @@ What is load-bearing:
   which (#721): a project's page offers *Turn into a task*, and a task that grew made a project takes
   its sub-tasks as its tasks.
 
+**Details holds a document's properties (#670).** A note's page draws its Details through
+`NoteDetails` in `NoteView.tsx`: the kind's section first — `TaskPanel`, `ProjectDetails` or
+`EventDetails` — then the file's, under its title: *Tags* and *Backlinks* (`BacklinksLine`). Each is
+a `PropLine`, and each writes through the writer the bar under the title used — `changeTask`,
+`changeProject`, `changeEvent`, `changeTags`, all the note's one save on `/__board/put` with the
+file's `base`, a 409 merged by `merge3` — so there is no second way to write. While Details is open
+the bars under the title (`UnderTitle`) are not drawn: each control is on the page once. A task's
+Details is open until folded (`dag:task-panel`); a project's, an event's and a plain note's open from
+the window row's *Details* and are shut on a new page. Details needs the room it always did (900px
+of page beside it), so on a narrow window the bars stay.
+
 Names claimed, grepped first: `dag-project*`, `dag-projectbar*`, `dag-sidebar__project`,
 `dag-tasks__project`, `dag-taskpanel__said`, `data-dag-project*`, `data-dag-projectbar*` (`-state`, `-target`,
 `-progress`, `-counts`, `-problem`), `data-dag-projectline`, `data-dag-taskbar-project-problem`,
@@ -613,7 +624,7 @@ every file through the ordinary write path, and creation where the tag is used.
 
 | Where | What it does with one |
 |---|---|
-| a note's, a task's or an event's own page | a *Tags* row with the other properties under the title (a plain note has one too; a task's is the last row of its properties panel, or a bar under its line of pills while the panel is folded): chips, and an editor that suggests tags and creates one inline |
+| a note's, a task's or an event's own page | a *Tags* row with the other properties under the title (a plain note has one too; a task's is a bar under its line of pills while Details is folded): chips, and an editor that suggests tags and creates one inline. **With Details open the tag bar steps aside**: the tags are the *Tags* line of the file's section of Details, under the kind's own (#670) |
 | a board, a quiz, a table | *Tags…* in the top bar's `⋯`, which opens the editor in a popover |
 | the sidebar | *Tags…* in every document row's menu, the same popover |
 | Settings → This vault → Tags | the tag manager: every tag with its colour and count, *Unused* last; recolour, rename (a rename onto an existing tag merges), delete |
@@ -796,7 +807,7 @@ remembered `{"view":"rows"}` opens the week (`viewOf`), and `days=` is dropped w
 |---|---|
 | the sidebar | **Calendar** opens the page; **New event** makes `untitled` at the next whole hour, an hour long, and names it in its title; an event's row wears a calendar clock; a row's menu has *Turn into* an event, or from one a note, a task or a project |
 | the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a day as an all-day row over an hour grid, with the plan's side at the left; the range's words, arrows and Today in the header, and a month to jump to from the words; how the week is going; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
-| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, *Repeats* when it does (words, read-only: the file's `repeat:` line says it), and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; the top bar's `⋯` has *Turn into a note*, *a task* and *a project*, and a plain note's *Turn into an event* |
+| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, *Repeats* when it does (words, read-only: the file's `repeat:` line says it), and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; with Details open (#670) the bar steps aside and the same controls are its *Event* lines (`EventDetails`, one hook, `useEventControls`, for both), the zone said under *Ends*; the top bar's `⋯` has *Turn into a note*, *a task* and *a project*, and a plain note's *Turn into an event* |
 | a task's own page | a *Starts* date beside *Due* |
 | a board | a placed event's card says *Event* and when |
 | a project's bar | *Open calendar*, filtered to it |

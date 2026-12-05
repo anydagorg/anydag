@@ -3,9 +3,9 @@ import { useRef, useState, type ReactNode } from "react";
 
 import type { Spot } from "@/calendar/menu";
 import { numberText, PRIORITY_LABEL, STATE_LABEL, overdue, type Task, type TaskChange, type TaskFacts } from "@/note/task";
-import { LinkedFrom } from "@/refs/Backlinks";
 
 import { ProjectChip, ProjectGlyph } from "./ProjectBar";
+import { PropLine, PropNone, PropPress, PropSection } from "./PropLine";
 import { dueText, PriorityMark, TaskGlyph, WhoMark } from "./TaskGlyph";
 import { dueRows, priorityRows, projectRows, showDatePicker, statusRows, type ProjectChoice } from "./taskMenus";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
@@ -14,10 +14,10 @@ import { dayRows, PlanMark, usePlanNow, weekRows, weekSpan, weekWords } from "./
 import { planChangeFor, type PlanChange, type PlanNow } from "@/note/plan";
 
 /**
- * A task's properties on its own page (#311), two ways: **a panel beside the text** — status,
- * priority, project, the two dates, then what the listing knows (check items, when it changed),
- * then what links here — or, folded by the top bar's panel button or by a window too narrow for it,
- * **one line of pills above the text**, the New task dialog's. Both write through the note's own
+ * A task's properties on its own page (#311), two ways: **in Details** (#670), one property line
+ * each — status, priority, project, the plan, the two dates, then what the listing knows (check
+ * items, when it changed) — or, with Details shut or a window too narrow for it, **one line of pills
+ * above the text**, the New task dialog's. Both write through the note's own
  * save (`changeTask` in `NoteView`), the project too: choosing one writes the task's `project:` line,
  * and the file stays where it is (#719).
  */
@@ -36,8 +36,6 @@ export interface TaskProps {
   facts?: TaskFacts;
   /** The note's id, for what links here. */
   id?: string | null;
-  /** The Tags row's editor (#327), the last of the panel's properties; absent, no row. */
-  tags?: ReactNode;
   /** The task it is a sub-task of (#718), from the listing: its title, or `null` when it is gone. */
   parent?: ParentLine;
 }
@@ -138,181 +136,97 @@ function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
   return { open, element, pickers, now };
 }
 
-/** The panel beside a task's text. */
+/**
+ * A task's properties in Details (#670): one property line each, in the task model's order (T2 and
+ * T3) — its number and parent, status, priority, project, who, week and day, the two dates, its tags,
+ * then what the listing knows (check items, when it changed). Every value is pressed to change it and
+ * writes through the note's own save, as the line of pills above the text does.
+ */
 export function TaskPanel(props: TaskProps) {
-  const { task, editable, onChange, projects, project, facts, id, tags, parent } = props;
+  const { task, editable, onChange, projects, project, facts, parent } = props;
   const { open, element, now } = useMenus(props);
   const chosen = project ? projects.find((p) => p.name === project) : undefined;
-  const late = overdue(task);
   const pick = (field: Field, value: string, children: ReactNode, label: string) => (
-    <button
-      type="button"
-      className="dag-taskpanel__pick"
-      {...{ [`data-dag-taskbar-${field}`]: value }}
-      aria-haspopup="menu"
-      aria-label={label}
-      disabled={!editable}
-      onClick={open(field)}
-    >
+    <PropPress {...{ [`data-dag-taskbar-${field}`]: value }} aria-label={label} disabled={!editable} onClick={open(field)}>
       {children}
-      <ChevronDown size={12} strokeWidth={2} className="dag-taskpanel__chevron" aria-hidden="true" />
-    </button>
+    </PropPress>
   );
   return (
-    <aside className="dag-taskpanel" data-dag-taskbar={task.state} aria-label="Properties">
-      <h2 className="dag-taskpanel__head">Properties</h2>
-      <div className="dag-taskpanel__grid">
-        {task.number ? (
+    <PropSection label="Task" hook="task" data={{ "data-dag-taskbar": task.state }}>
+      {task.number ? (
+        <PropLine name="Number" hook="number">
+          <span data-dag-taskbar-number={task.number}>{numberText(task.number)}</span>
+        </PropLine>
+      ) : null}
+      {parent ? (
+        <PropLine name="Parent" hook="parent">
+          <ParentWords parent={parent} />
+        </PropLine>
+      ) : null}
+      <PropLine name="Status" hook="status">
+        {pick(
+          "status",
+          task.state,
           <>
-            <span className="dag-taskpanel__label">Number</span>
-            <span className="dag-taskpanel__value" data-dag-taskbar-number={task.number}>
-              {numberText(task.number)}
-            </span>
-          </>
-        ) : null}
-        {parent ? (
+            <TaskGlyph state={task.state} />
+            {STATE_LABEL[task.state]}
+          </>,
+          `Status: ${STATE_LABEL[task.state]}`,
+        )}
+      </PropLine>
+      <PropLine name="Priority" hook="priority">
+        {pick(
+          "priority",
+          task.priority ?? "none",
           <>
-            <span className="dag-taskpanel__label">Parent</span>
-            <span className="dag-taskpanel__value">
-              <ParentWords parent={parent} />
-            </span>
-          </>
-        ) : null}
-        <span className="dag-taskpanel__label">Status</span>
-        <span className="dag-taskpanel__value">
-          {pick(
-            "status",
-            task.state,
-            <>
-              <TaskGlyph state={task.state} />
-              {STATE_LABEL[task.state]}
-            </>,
-            `Status: ${STATE_LABEL[task.state]}`,
-          )}
-        </span>
-        <span className="dag-taskpanel__label">Priority</span>
-        <span className="dag-taskpanel__value">
-          {pick(
-            "priority",
-            task.priority ?? "none",
-            <>
-              <PriorityMark priority={task.priority} size={14} />
-              {task.priority ? PRIORITY_LABEL[task.priority] : <span className="dag-taskpanel__none">None</span>}
-            </>,
-            `Priority: ${task.priority ? PRIORITY_LABEL[task.priority] : "none"}`,
-          )}
-        </span>
-        <span className="dag-taskpanel__label">Project</span>
-        <span className="dag-taskpanel__value">
-          {pick(
-            "project",
-            project ?? "",
-            chosen ? (
-              <ProjectChip project={chosen.project} title={chosen.title} />
-            ) : (
-              <span className="dag-taskpanel__none">None</span>
-            ),
-            `Project: ${chosen ? chosen.title : "none"}`,
-          )}
-          {props.problem ? (
-            <span className="dag-taskpanel__said" data-dag-taskbar-project-problem="" role="note">
-              {props.problem}
-            </span>
-          ) : null}
-        </span>
-        {task.who ? (
-          <>
-            <span className="dag-taskpanel__label">Who</span>
-            <span className="dag-taskpanel__value" data-dag-taskbar-who={task.who}>
-              {task.who}
-            </span>
-          </>
-        ) : null}
-        <PlanRows task={task} now={now} pick={pick} />
-        <span className="dag-taskpanel__label">Starts</span>
-        <span className="dag-taskpanel__value dag-facts__value">
-          <DateField
-            value={task.start}
-            max={task.due}
-            editable={editable}
-            hook="data-dag-taskbar-start"
-            label="Start date"
-            onChange={(start) => onChange({ start })}
-          />
-        </span>
-        <span className="dag-taskpanel__label">Due</span>
-        <span className="dag-taskpanel__value dag-facts__value">
-          <DateField
-            value={task.due}
-            min={task.start}
-            editable={editable}
-            hook="data-dag-taskbar-due"
-            label="Due date"
-            late={late}
-            onChange={(due) => onChange({ due })}
-          />
-          {task.due ? (
-            <>
-              <span className="dag-taskpanel__distance" data-late={late ? "" : undefined} data-dag-taskbar-distance="">
-                {dueDistance(task.due, task.state)}
-              </span>
-              <button
-                type="button"
-                className="dag-taskbar__clear"
-                data-dag-taskbar-clear-due=""
-                aria-label="Take the due date off"
-                disabled={!editable}
-                onClick={() => onChange({ due: null })}
-              >
-                <X size={14} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </>
-          ) : null}
-        </span>
-        {tags ? (
-          <>
-            <span className="dag-taskpanel__label">Tags</span>
-            <span className="dag-taskpanel__value" data-dag-note-tags="">
-              {tags}
-            </span>
-          </>
-        ) : null}
-      </div>
-      <hr className="dag-taskpanel__rule" />
-      <div className="dag-taskpanel__grid">
-        <span className="dag-taskpanel__label">Check items</span>
-        <span
-          className="dag-taskpanel__value"
-          data-dag-taskbar-items={facts?.items ? `${facts.items.done}/${facts.items.total}` : ""}
-        >
-          {facts?.items ? (
-            <>
-              <span className="dag-tasks__bar-track" aria-hidden="true">
-                <span className="dag-tasks__bar-fill" style={{ width: `${(facts.items.done / facts.items.total) * 100}%` }} />
-              </span>
-              {facts.items.done} of {facts.items.total}
-            </>
-          ) : (
-            <span className="dag-taskpanel__none">None</span>
-          )}
-        </span>
-        <span className="dag-taskpanel__label">Changed</span>
-        <span className="dag-taskpanel__value dag-taskpanel__muted">
+            <PriorityMark priority={task.priority} size={14} />
+            {task.priority ? PRIORITY_LABEL[task.priority] : <PropNone />}
+          </>,
+          `Priority: ${task.priority ? PRIORITY_LABEL[task.priority] : "none"}`,
+        )}
+      </PropLine>
+      <PropLine
+        name="Project"
+        hook="project"
+        said={props.problem ? <span data-dag-taskbar-project-problem="">{props.problem}</span> : undefined}
+      >
+        {pick(
+          "project",
+          project ?? "",
+          chosen ? <ProjectChip project={chosen.project} title={chosen.title} /> : <PropNone />,
+          `Project: ${chosen ? chosen.title : "none"}`,
+        )}
+      </PropLine>
+      {task.who ? (
+        <PropLine name="Who" hook="who">
+          <span data-dag-taskbar-who={task.who}>{task.who}</span>
+        </PropLine>
+      ) : null}
+      <PlanRows task={task} now={now} pick={pick} />
+      <PropLine name="Starts" hook="start" htmlFor={`${props.id ?? "task"}-start`}>
+        <DateField
+          id={`${props.id ?? "task"}-start`}
+          value={task.start}
+          max={task.due}
+          editable={editable}
+          hook="data-dag-taskbar-start"
+          label="Start date"
+          onChange={(start) => onChange({ start })}
+        />
+      </PropLine>
+      <DueLine task={task} editable={editable} id={`${props.id ?? "task"}-due`} onChange={onChange} />
+      <ItemsLine facts={facts} />
+      <PropLine name="Changed" hook="changed">
+        <span className="dag-propline__none">
           {facts?.changed ? (
             <span title={new Date(facts.changed).toLocaleString()}>{changedWords(facts.changed)}</span>
           ) : (
             "just now"
           )}
         </span>
-      </div>
-      {id ? (
-        <>
-          <hr className="dag-taskpanel__rule" />
-          <LinkedFrom id={id} />
-        </>
-      ) : null}
+      </PropLine>
       {element}
-    </aside>
+    </PropSection>
   );
 }
 
@@ -414,26 +328,89 @@ export function TaskPropsLine(props: TaskProps) {
 type PickFn = (field: Field, value: string, children: ReactNode, label: string) => ReactNode;
 type PillFn = (field: Field, value: string, isSet: boolean, children: ReactNode, label: string) => ReactNode;
 
-/** None, quiet, where a property has no value. */
-const none = <span className="dag-taskpanel__none">None</span>;
+/** The *Due* line: how far off it is, the date, and the way to take it off. */
+function DueLine({
+  task,
+  editable,
+  id,
+  onChange,
+}: {
+  task: Task;
+  editable: boolean;
+  id: string;
+  onChange(change: TaskChange): void;
+}) {
+  const late = overdue(task);
+  return (
+    <PropLine name="Due" hook="due" htmlFor={id}>
+      {task.due ? (
+        <span className="dag-taskpanel__distance" data-late={late ? "" : undefined} data-dag-taskbar-distance="">
+          {dueDistance(task.due, task.state)}
+        </span>
+      ) : null}
+      <DateField
+        id={id}
+        value={task.due}
+        min={task.start}
+        editable={editable}
+        hook="data-dag-taskbar-due"
+        label="Due date"
+        late={late}
+        onChange={(due) => onChange({ due })}
+      />
+      {task.due ? (
+        <button
+          type="button"
+          className="dag-taskbar__clear"
+          data-dag-taskbar-clear-due=""
+          aria-label="Take the due date off"
+          disabled={!editable}
+          onClick={() => onChange({ due: null })}
+        >
+          <X size={14} strokeWidth={2} aria-hidden="true" />
+        </button>
+      ) : null}
+    </PropLine>
+  );
+}
 
-/** The panel's *Week* and *Day* rows (#720), and what the plan says today beside the week. */
+/** The *Check items* line: how many of the note's check items are ticked, as a bar and in words. */
+function ItemsLine({ facts }: { facts?: TaskFacts }) {
+  return (
+    <PropLine name="Check items" hook="items">
+      <span data-dag-taskbar-items={facts?.items ? `${facts.items.done}/${facts.items.total}` : ""}>
+        {facts?.items ? (
+          <>
+            <span className="dag-tasks__bar-track" aria-hidden="true">
+              <span className="dag-tasks__bar-fill" style={{ width: `${(facts.items.done / facts.items.total) * 100}%` }} />
+            </span>
+            {facts.items.done} of {facts.items.total}
+          </>
+        ) : (
+          <PropNone />
+        )}
+      </span>
+    </PropLine>
+  );
+}
+
+/** The *Week* and *Day* lines (#720), and what the plan says today beside the week. */
 function PlanRows({ task, now, pick }: { task: Task; now: PlanNow; pick: PickFn }) {
   const week = task.week ? (
     <span title={`${task.week}, ${weekSpan(task.week, now.weekStart)}`}>{weekWords(task.week, now)}</span>
   ) : (
-    none
+    <PropNone />
   );
-  const day = task.day ? <span>{dueText(task.day, now.today)}</span> : none;
+  const day = task.day ? <span>{dueText(task.day, now.today)}</span> : <PropNone />;
   return (
     <>
-      <span className="dag-taskpanel__label">Week</span>
-      <span className="dag-taskpanel__value">
-        {pick("week", task.week ?? "", week, `Week: ${task.week ?? "none"}`)}
+      <PropLine name="Week" hook="week">
         <PlanMark task={task} now={now} hook="data-dag-taskbar-plan" />
-      </span>
-      <span className="dag-taskpanel__label">Day</span>
-      <span className="dag-taskpanel__value">{pick("day", task.day ?? "", day, `Day: ${task.day ?? "none"}`)}</span>
+        {pick("week", task.week ?? "", week, `Week: ${task.week ?? "none"}`)}
+      </PropLine>
+      <PropLine name="Day" hook="day">
+        {pick("day", task.day ?? "", day, `Day: ${task.day ?? "none"}`)}
+      </PropLine>
     </>
   );
 }
@@ -478,6 +455,7 @@ function PlanPills({ task, now, pill }: { task: Task; now: PlanNow; pill: PillFn
  * colour of a value. An overdue one is marked in the input itself.
  */
 function DateField({
+  id,
   value,
   max,
   min,
@@ -487,6 +465,7 @@ function DateField({
   late,
   onChange,
 }: {
+  id?: string;
   value?: string | null;
   max?: string;
   min?: string;
@@ -499,7 +478,9 @@ function DateField({
   return (
     <span className={value ? "dag-facts__date" : "dag-facts__date dag-facts__date--empty"} data-late={late ? "" : undefined}>
       <input
+        id={id}
         type="date"
+        className="dag-propline__field"
         value={value ?? ""}
         max={max}
         min={min}

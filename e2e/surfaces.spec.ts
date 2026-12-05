@@ -408,7 +408,6 @@ const PANES: SettingsTab[] = [
   "export",
   "sync",
   "agent-access",
-  "board-layout",
   "privacy",
   "about",
 ];
@@ -416,7 +415,7 @@ const PANES: SettingsTab[] = [
 for (const theme of THEMES) {
   for (const tab of PANES) {
     test(`settings › ${tab} · ${theme}`, async ({ page }) => {
-      /* From a board, which is what draws the *This board* tab. */
+      /* From a board: what Settings shows over one is the same as anywhere (#670). */
       await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
       await boardReady(page);
       await openSettings(page);
