@@ -57,7 +57,7 @@ const chat = (page: Page) => page.locator("[data-dag-assistant-panel]");
 /** Every panel that has ever claimed the right edge, as it is drawn now: each one's box. */
 async function rightPanels(page: Page): Promise<{ what: string; x: number; width: number }[]> {
   return page.evaluate(() =>
-    [".dag-inspector", "[data-dag-assistant-panel]", "aside[data-dag-taskbar]", "[data-dag-library]"].flatMap((what) =>
+    ["[data-dag-details]", "[data-dag-assistant-panel]", "[data-dag-library]"].flatMap((what) =>
       Array.from(document.querySelectorAll(what))
         .map((el) => el.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.height > 0)
@@ -165,11 +165,11 @@ test("a task's properties are its Details: in the side panel, stepping aside whi
   await page.goto(`/?note=${name("job")}`);
   await expect(page.locator(`[data-dag-note-view="${name("job")}"][data-dag-ready]`)).toBeVisible({ timeout: 10_000 });
   await openSidebar(page);
-  const props = page.locator("aside[data-dag-taskbar]");
+  const props = page.locator("[data-dag-details] [data-dag-taskbar]");
   const pills = page.locator(".dag-taskline-pills [data-dag-taskbar-status]");
 
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
-  await expect(frame(page).locator("aside[data-dag-taskbar]")).toBeVisible();
+  await expect(frame(page).locator("[data-dag-details] [data-dag-taskbar]")).toBeVisible();
   await expect(details(page)).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(808);
 
@@ -182,14 +182,14 @@ test("a task's properties are its Details: in the side panel, stepping aside whi
 
   /* Closed, they come back where they were: what this browser chose was never touched. */
   await assistant(page).click();
-  await expect(frame(page).locator("aside[data-dag-taskbar]")).toBeVisible();
+  await expect(frame(page).locator("[data-dag-details] [data-dag-taskbar]")).toBeVisible();
 
   /* And Details over the Assistant swaps them. */
   await assistant(page).click();
   await expect(props).toHaveCount(0);
   await details(page).click();
   await expect(chat(page)).toHaveCount(0);
-  await expect(frame(page).locator("aside[data-dag-taskbar]")).toBeVisible();
+  await expect(frame(page).locator("[data-dag-details] [data-dag-taskbar]")).toBeVisible();
   expect(await rightPanels(page)).toHaveLength(1);
 });
 

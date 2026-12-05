@@ -2,10 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { SETTINGS_TAB } from "@/settings/prefs";
 import {
-  BOARD_TABS,
   CLOUD_TABS,
   FOOT_TABS,
   GROUPS,
+  SCOPE_LABEL,
   SECTIONS,
   TABS,
   TAB_LABEL,
@@ -15,7 +15,6 @@ import {
   rememberTab,
   scopeOf,
   stepTab,
-  withoutBoardTab,
   withoutCloudTabs,
 } from "@/settings/tabs";
 
@@ -63,7 +62,7 @@ describe("the tab list", () => {
   });
 
   it("groups the settings by where they are kept", () => {
-    expect(GROUPS.map((g) => g.group)).toEqual(["you", "computer", "vault", "board"]);
+    expect(GROUPS.map((g) => g.group)).toEqual(["you", "computer", "vault"]);
     /* The person's, in every vault: the theme and the AI choices since #191. */
     for (const tab of ["appearance", "ai", "calendar", "quizzes"] as const) expect(scopeOf(tab), tab).toBe("you");
     /* This machine's. */
@@ -71,30 +70,12 @@ describe("the tab list", () => {
     /* Stored with the vault. */
     for (const tab of ["vault-general", "vault-files", "tags", "export", "sync", "agent-access"] as const)
       expect(scopeOf(tab), tab).toBe("vault");
-    /* Stored in the board's own file, and drawn only while one is open. */
-    expect(scopeOf("board-layout")).toBe("board");
   });
 
-  it("draws This board after This vault and before the foot, only with a board", () => {
-    expect(BOARD_TABS).toEqual(["board-layout"]);
-    const withBoard = withoutBoardTab(SECTIONS, true);
-    expect(withBoard.map((s) => s.group)).toEqual(["you", "computer", "vault", "board", "foot"]);
-    const without = withoutBoardTab(SECTIONS, false);
-    expect(without.map((s) => s.group)).toEqual(["you", "computer", "vault", "foot"]);
-    expect(without.flatMap((s) => s.tabs)).not.toContain("board-layout");
-    /* The two switches compose in draw order. */
-    expect(drawnSections(SECTIONS, { cloud: false, board: true }).map((s) => s.group)).toEqual([
-      "you",
-      "computer",
-      "vault",
-      "board",
-      "foot",
-    ]);
-    expect(
-      drawnSections(SECTIONS, { cloud: true, board: false })
-        .flatMap((s) => s.tabs)
-        .includes("board-layout"),
-    ).toBe(false);
+  it("has no tab for one document's properties: a board's layout is in its Details (#670)", () => {
+    expect(isTab("board-layout")).toBe(false);
+    expect(Object.keys(SCOPE_LABEL)).toEqual(["you", "computer", "vault"]);
+    expect(drawnSections(SECTIONS, { cloud: false }).map((s) => s.group)).toEqual(["you", "computer", "vault", "foot"]);
   });
 
   it("draws the reference pages at the foot, outside the groups and after every group", () => {
@@ -119,7 +100,7 @@ describe("the tab list", () => {
     /* Privacy is every build's now (#326): off, it is the logs toggle and its one sentence. */
     expect(drawn).toContain("privacy");
     expect(off.find((s) => s.group === "foot")?.tabs).toEqual(["privacy", "shortcuts", "about"]);
-    expect(off.map((s) => s.group)).toEqual(["you", "computer", "vault", "board", "foot"]);
+    expect(off.map((s) => s.group)).toEqual(["you", "computer", "vault", "foot"]);
     expect(drawn).toContain("ai");
     expect(withoutCloudTabs(SECTIONS, true)).toEqual(SECTIONS);
   });
@@ -135,10 +116,9 @@ describe("the arrow keys", () => {
   it("cross from one group into the next as though the heading were not there", () => {
     const lastOfYou = GROUPS[0]!.tabs[GROUPS[0]!.tabs.length - 1]!;
     expect(stepTab(lastOfYou, "ArrowDown")).toBe(GROUPS[1]!.tabs[0]);
-    /* Into This board, and out of it into the foot links. */
+    /* Out of This vault into the foot links. */
     const lastOfVault = GROUPS[2]!.tabs[GROUPS[2]!.tabs.length - 1]!;
-    expect(stepTab(lastOfVault, "ArrowDown")).toBe("board-layout");
-    expect(stepTab("board-layout", "ArrowDown")).toBe(FOOT_TABS[0]);
+    expect(stepTab(lastOfVault, "ArrowDown")).toBe(FOOT_TABS[0]);
   });
 
   it("go to either end on Home and End, and leave every other key alone", () => {
@@ -185,15 +165,9 @@ describe("the tab it opens on", () => {
     expect(lastTab()).toBe(TABS[0]);
   });
 
-  it("falls back from a remembered board tab when no board is open", () => {
+  it("falls back from the board's Layout, which left Settings for the board's Details (#670)", () => {
     stub({ [SETTINGS_TAB]: "board-layout" });
-    /* The id is real, but this page cannot draw it without a board. */
-    expect(isTab("board-layout")).toBe(true);
     expect(lastTab()).toBe(TABS[0]);
-    /* With one, the remembered tab is drawn and comes back. */
-    expect(lastTab(true)).toBe("board-layout");
-    stub({ [SETTINGS_TAB]: "ai" });
-    expect(lastTab(true)).toBe("ai");
   });
 
   it("is not read or written under a snapshot", () => {

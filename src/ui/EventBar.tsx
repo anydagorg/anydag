@@ -8,6 +8,7 @@ import { isDay, momentOf, whereLink, type EventChange, type NoteEvent } from "@/
 import { currentZone, zoneName } from "@/note/zone";
 
 import { Switch } from "./controls";
+import { PropLine, PropSection } from "./PropLine";
 
 /**
  * How an event's time is drawn on its own page: a bar under the title
@@ -28,8 +29,104 @@ import { Switch } from "./controls";
 const zoneAt = (at: Date): string => zoneName(at);
 
 /**
+ * The controls an event's properties are changed with, drawn by the bar under its title and by its
+ * Details (#670) alike, so a fix lands in both: all day or not, the start's day and time, the end's,
+ * the zone those are in, and where it is. Moving the start keeps how long it is. The visible label is
+ * the control's name as well as its pointer: `htmlFor` on the date, and `aria-labelledby` on the time
+ * a label cannot carry itself — `ids` are those labels'.
+ */
+function useEventControls(event: NoteEvent, onChange: (change: EventChange) => void, editable: boolean, line: boolean) {
+  useZone();
+  const f = fieldsOf(event);
+  const zone = f.allDay ? "" : zoneAt(momentOf(event.start));
+  const id = useId();
+  const ids = {
+    allDay: `${id}all-day`,
+    start: `${id}start`,
+    startDay: `${id}start-day`,
+    end: `${id}end`,
+    endDay: `${id}end-day`,
+    where: `${id}where`,
+  };
+  /* In a property line a field reads as text until it is pressed; in the bar it is the bar's own. */
+  const fieldClass = line ? "dag-propline__field" : undefined;
+  const timeClass = line ? "dag-propline__field dag-propline__field--time" : undefined;
+  const allDay = (
+    <Switch
+      id={ids.allDay}
+      checked={f.allDay}
+      disabled={!editable}
+      data-dag-eventbar-allday=""
+      onChange={(e) => onChange(withAllDay(event, e.target.checked))}
+    />
+  );
+  const start = (
+    <>
+      <input
+        id={ids.startDay}
+        type="date"
+        className={fieldClass}
+        value={f.startDay}
+        disabled={!editable}
+        data-dag-eventbar-start-day=""
+        onChange={(e) => e.target.value && onChange(withStart(event, e.target.value))}
+      />
+      {f.allDay ? null : (
+        <input
+          type="time"
+          step={900}
+          className={timeClass}
+          value={f.startTime}
+          disabled={!editable}
+          aria-labelledby={ids.start}
+          data-dag-eventbar-start-time=""
+          onChange={(e) => e.target.value && onChange(withStart(event, f.startDay, e.target.value))}
+        />
+      )}
+    </>
+  );
+  const end = (
+    <>
+      <input
+        id={ids.endDay}
+        type="date"
+        className={fieldClass}
+        value={f.endDay}
+        min={f.startDay}
+        disabled={!editable}
+        data-dag-eventbar-end-day=""
+        onChange={(e) => e.target.value && onChange(withEnd(event, e.target.value))}
+      />
+      {f.allDay ? null : (
+        <input
+          type="time"
+          step={900}
+          className={timeClass}
+          value={f.endTime}
+          disabled={!editable}
+          aria-labelledby={ids.end}
+          data-dag-eventbar-end-time=""
+          onChange={(e) => e.target.value && onChange(withEnd(event, f.endDay, e.target.value))}
+        />
+      )}
+    </>
+  );
+  const zoneTitle = `Shown in ${currentZone().replace(/_/g, " ")}, and written with its offset. Settings → Calendar changes the time zone.`;
+  const where = (
+    <WhereField
+      id={ids.where}
+      where={event.where}
+      editable={editable}
+      field={line}
+      onChange={(next) => onChange({ where: next })}
+    />
+  );
+  return { f, zone, zoneTitle, ids, allDay, start, end, where };
+}
+
+/**
  * The bar at the top of an event's own page: all day or not, when it starts, when it ends, the zone
- * those are in, and where it is. Moving the start keeps how long it is.
+ * those are in, and where it is.
  */
 export function EventBar({
   event,
@@ -43,105 +140,37 @@ export function EventBar({
   /** Rows after the event's own: the Tags row. */
   children?: ReactNode;
 }) {
-  useZone();
-  const f = fieldsOf(event);
-  const zone = f.allDay ? "" : zoneAt(momentOf(event.start));
-  /* The visible label is the control's name as well as its pointer: `htmlFor` on the date, and
-     `aria-labelledby` on the time a label cannot carry itself. */
-  const id = useId();
-  const allDayId = `${id}all-day`;
-  const startId = `${id}start`;
-  const startDayId = `${id}start-day`;
-  const startTimeId = `${id}start-time`;
-  const endId = `${id}end`;
-  const endDayId = `${id}end-day`;
-  const endTimeId = `${id}end-time`;
-  const whereId = `${id}where`;
+  const c = useEventControls(event, onChange, editable, false);
   const labelClass = editable ? "dag-facts__label dag-eventbar__label" : "dag-facts__label";
   return (
-    <div className="dag-taskbar dag-eventbar dag-facts" data-dag-eventbar={f.allDay ? "all-day" : "timed"}>
-      <label className={labelClass} htmlFor={allDayId} data-dag-eventbar-label="all-day">
+    <div className="dag-taskbar dag-eventbar dag-facts" data-dag-eventbar={c.f.allDay ? "all-day" : "timed"}>
+      <label className={labelClass} htmlFor={c.ids.allDay} data-dag-eventbar-label="all-day">
         <Sun size={14} strokeWidth={2} aria-hidden="true" />
         All day
       </label>
-      <span className="dag-facts__value">
-        <Switch
-          id={allDayId}
-          checked={f.allDay}
-          disabled={!editable}
-          data-dag-eventbar-allday=""
-          onChange={(e) => onChange(withAllDay(event, e.target.checked))}
-        />
-      </span>
-      <label id={startId} className={labelClass} htmlFor={startDayId} data-dag-eventbar-label="start">
+      <span className="dag-facts__value">{c.allDay}</span>
+      <label id={c.ids.start} className={labelClass} htmlFor={c.ids.startDay} data-dag-eventbar-label="start">
         <CalendarClock size={14} strokeWidth={2} aria-hidden="true" />
         Starts
       </label>
-      <span className="dag-facts__value dag-eventbar__when">
-        <input
-          id={startDayId}
-          type="date"
-          value={f.startDay}
-          disabled={!editable}
-          data-dag-eventbar-start-day=""
-          onChange={(e) => e.target.value && onChange(withStart(event, e.target.value))}
-        />
-        {f.allDay ? null : (
-          <input
-            id={startTimeId}
-            type="time"
-            step={900}
-            value={f.startTime}
-            disabled={!editable}
-            aria-labelledby={startId}
-            data-dag-eventbar-start-time=""
-            onChange={(e) => e.target.value && onChange(withStart(event, f.startDay, e.target.value))}
-          />
-        )}
-      </span>
-      <label id={endId} className={labelClass} htmlFor={endDayId} data-dag-eventbar-label="end">
+      <span className="dag-facts__value dag-eventbar__when">{c.start}</span>
+      <label id={c.ids.end} className={labelClass} htmlFor={c.ids.endDay} data-dag-eventbar-label="end">
         <Clock size={14} strokeWidth={2} aria-hidden="true" />
         Ends
       </label>
       <span className="dag-facts__value dag-eventbar__when">
-        <input
-          id={endDayId}
-          type="date"
-          value={f.endDay}
-          min={f.startDay}
-          disabled={!editable}
-          data-dag-eventbar-end-day=""
-          onChange={(e) => e.target.value && onChange(withEnd(event, e.target.value))}
-        />
-        {f.allDay ? null : (
-          <input
-            id={endTimeId}
-            type="time"
-            step={900}
-            value={f.endTime}
-            disabled={!editable}
-            aria-labelledby={endId}
-            data-dag-eventbar-end-time=""
-            onChange={(e) => e.target.value && onChange(withEnd(event, f.endDay, e.target.value))}
-          />
-        )}
-        {zone ? (
-          <span
-            className="dag-eventbar__zone"
-            data-dag-eventbar-zone=""
-            title={`Shown in ${currentZone().replace(/_/g, " ")}, and written with its offset. Settings → Calendar changes the time zone.`}
-          >
-            {zone}
+        {c.end}
+        {c.zone ? (
+          <span className="dag-eventbar__zone" data-dag-eventbar-zone="" title={c.zoneTitle}>
+            {c.zone}
           </span>
         ) : null}
       </span>
-      <label className={labelClass} htmlFor={whereId} data-dag-eventbar-label="where">
+      <label className={labelClass} htmlFor={c.ids.where} data-dag-eventbar-label="where">
         <MapPin size={14} strokeWidth={2} aria-hidden="true" />
         Where
       </label>
-      <span className="dag-facts__value dag-eventbar__where">
-        <WhereField id={whereId} where={event.where} editable={editable} onChange={(where) => onChange({ where })} />
-      </span>
+      <span className="dag-facts__value dag-eventbar__where">{c.where}</span>
       {/* How it repeats (#736), as words: the file's `repeat:` line says it, and the page reads it. The
           series is this page, so every change above is to all of it. */}
       {event.repeat ? (
@@ -161,6 +190,56 @@ export function EventBar({
 }
 
 /**
+ * An event's properties in Details (#670): one property line each — all day or not, when it starts,
+ * when it ends (with the zone those are in), where, and how it repeats. The bar's controls, laid out
+ * as lines, writing through the same `onChange`: the note's one save, with its `base`.
+ */
+export function EventDetails({
+  event,
+  onChange,
+  editable,
+}: {
+  event: NoteEvent;
+  onChange(change: EventChange): void;
+  editable: boolean;
+}) {
+  const c = useEventControls(event, onChange, editable, true);
+  return (
+    <PropSection label="Event" hook="event" data={{ "data-dag-eventbar": c.f.allDay ? "all-day" : "timed" }}>
+      <PropLine name="All day" hook="all-day" htmlFor={c.ids.allDay}>
+        {c.allDay}
+      </PropLine>
+      <PropLine name="Starts" hook="start" htmlFor={c.ids.startDay} nameId={c.ids.start}>
+        {c.start}
+      </PropLine>
+      <PropLine
+        name="Ends"
+        hook="end"
+        htmlFor={c.ids.endDay}
+        nameId={c.ids.end}
+        said={
+          c.zone ? (
+            <span data-dag-eventbar-zone="" title={c.zoneTitle}>
+              Times in {c.zone}
+            </span>
+          ) : undefined
+        }
+      >
+        {c.end}
+      </PropLine>
+      <PropLine name="Where" hook="where" htmlFor={c.ids.where}>
+        {c.where}
+      </PropLine>
+      {event.repeat ? (
+        <PropLine name="Repeats" hook="repeat">
+          <span data-dag-eventbar-repeat={event.repeat}>{repeatWords(event)}</span>
+        </PropLine>
+      ) : null}
+    </PropSection>
+  );
+}
+
+/**
  * The place, as a field that reads as text until it is pressed — the property list's way — and is
  * written when it is left or Enter is pressed, never a keystroke at a time; Escape puts it back. A
  * link has a button beside it that opens it, in a tab of its own (the desktop's browser in the app).
@@ -169,11 +248,14 @@ function WhereField({
   id,
   where,
   editable,
+  field,
   onChange,
 }: {
   id: string;
   where: string | undefined;
   editable: boolean;
+  /** Drawn as a property line's field, in Details. */
+  field?: boolean;
   onChange(where: string | null): void;
 }) {
   const [draft, setDraft] = useState(where ?? "");
@@ -203,7 +285,7 @@ function WhereField({
       <input
         id={id}
         type="text"
-        className="dag-eventbar__where-input"
+        className={field ? "dag-propline__field dag-propline__field--wide" : "dag-eventbar__where-input"}
         value={draft}
         placeholder="Empty"
         disabled={!editable}

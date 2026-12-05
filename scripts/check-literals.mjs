@@ -304,6 +304,8 @@ const CHROME_ROWS = [
   ".dag-quizzes__row",
   /* Find and run's rows (#676): list rows, laid out by the field. */
   ".dag-find__row",
+  /* A property line in Details (#670): `--chrome-row-prop`. */
+  ".dag-propline",
 ];
 /** A selector with its attribute and pseudo-class parts taken off, which do not change which box it is. */
 const bare = (selector) =>
