@@ -32,3 +32,20 @@ export function byDocument(hits: readonly Found[], named: ReadonlySet<string>): 
   }
   return { hits: rest, inText };
 }
+
+/**
+ * The passages of one answer, grouped by the file they are in — the Search page's list (#677).
+ * The files keep the order the server ranked them in, and so do their passages; grouping never
+ * changes what search matched or how it ranked it.
+ */
+export function groupsOf(hits: readonly Found[]): Found[][] {
+  const out = new Map<string, Found[]>();
+  for (const h of hits) {
+    if (h.what === "title") continue;
+    const key = docKey(h);
+    const at = out.get(key);
+    if (at) at.push(h);
+    else out.set(key, [h]);
+  }
+  return [...out.values()];
+}
