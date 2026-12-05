@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
-import { expect, test, type Page } from "./fixture";
+import { expect, test, type Locator, type Page } from "./fixture";
 import { suiteVault } from "./vault";
 
 /**
@@ -27,6 +27,10 @@ test.beforeEach(async ({ page }, info) => {
   );
   fs.writeFileSync(path.join(BOARDS, folder, "b.board.md"), "---\ntitle: B\n---\n\n```md {#b x=0 y=0 w=320}\nB\n```\n");
   fs.writeFileSync(path.join(BOARDS, folder, "idea.note.md"), "---\ntitle: Idea\n---\n# Idea\n\nStart.\n");
+  fs.writeFileSync(
+    path.join(BOARDS, folder, "drill.quiz.md"),
+    "---\ntitle: Drill\n---\n\nShort.\n\n## Yes? {#qyes}\n- [x] y\n- [ ] n\n",
+  );
   const vault = await suiteVault(page.request);
   await expect
     .poll(
@@ -285,3 +289,74 @@ for (const { what, url, here, display } of PLACES) {
     await expect(button).toBeFocused();
   });
 }
+
+/**
+ * What a page drew as a top bar of its own: a strip right under the page header, nearly as wide,
+ * holding a control and ruled off at its foot.
+ */
+function ownBars(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const frame = document.querySelector(".dag-docs__page:not([data-dag-docs-away])");
+    const app = (frame ?? document).querySelector(".dag-app")!;
+    const header = app.querySelector(":scope > header")!;
+    const under = header.getBoundingClientRect();
+    return Array.from(app.querySelectorAll<HTMLElement>("*"))
+      .filter((el) => !header.contains(el))
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        if (Math.abs(r.top - under.bottom) > 1 || r.width < under.width * 0.9 || r.height < 20 || r.height > 64) return false;
+        return parseFloat(getComputedStyle(el).borderBottomWidth) > 0 && !!el.querySelector("button, input, select");
+      })
+      .map((el) => el.className);
+  });
+}
+
+test("no page draws a top bar of its own: Quizzes, a quiz, a practice run and the places under the one header", async ({
+  page,
+}) => {
+  const pages = [
+    ...PLACES.map(({ url, here }) => ({ url, here })),
+    { url: `/?quiz=${name("drill")}`, here: "[data-dag-quiz-question]" },
+    { url: `/?quiz=${name("drill")}&run=1`, here: '[data-dag-run="asking"]' },
+    { url: `/?quizzes=1&run=${encodeURIComponent(`folder:${folder}`)}`, here: '[data-dag-run="asking"]' },
+  ];
+  for (const { url, here } of pages) {
+    await page.goto(url);
+    await expect(page.locator(here).first()).toBeVisible({ timeout: 15_000 });
+    await expect.poll(() => rowsAbove(page), { message: url }).toHaveLength(2);
+    expect(await ownBars(page), url).toEqual([]);
+  }
+});
+
+test("a quiz's controls are in the page header and reached by the keyboard, ring and all", async ({ page }) => {
+  const reach = async (control: Locator) => {
+    await control.focus();
+    await expect.poll(() => ringed(page)).toBe(true);
+  };
+
+  /* New quiz asks the title first: shut without one, nothing is written. */
+  await page.goto("/?quizzes=1");
+  const make = header(page).locator("[data-dag-quizzes-make]");
+  await reach(make);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-quizzes-new]")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-quizzes-dialog]")).toHaveCount(0);
+
+  await page.goto(`/?quiz=${name("drill")}`);
+  const practise = header(page).locator("[data-dag-quiz-practice]");
+  await expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 15_000 });
+  await reach(practise);
+  await page.keyboard.press("Enter");
+  await expect(page.locator('[data-dag-run="asking"]')).toBeVisible();
+
+  const about = header(page).locator("[data-dag-run-about-show]");
+  await reach(about);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-run-about]")).toContainText("Short.");
+  await page.keyboard.press("Escape");
+  await expect(about).toBeFocused();
+  await reach(header(page).locator("[data-dag-run-exit]"));
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-quiz-question]")).toBeVisible();
+});

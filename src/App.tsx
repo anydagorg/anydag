@@ -1,7 +1,6 @@
 import {
   CalendarPlus,
   FilePlus2,
-  Pencil,
   SlidersHorizontal,
   Play,
   SquareCheckBig,
@@ -1836,8 +1835,8 @@ function CalendarApp({
 const quizText = (title: string): string => `---\ntitle: ${JSON.stringify(title)}\n---\n`;
 
 /**
- * The Quizzes page: every quiz as a card with Mistakes first — `?quizzes=1` — and the
- * Mistakes run it starts, `?quizzes=1&run=mistakes`.
+ * The Quizzes page: every quiz as a list row with Mistakes first — `?quizzes=1` — and the
+ * runs it starts, `?quizzes=1&run=mistakes` and `run=folder:<path>`.
  */
 function QuizzesApp({
   query,
@@ -1868,13 +1867,12 @@ function QuizzesApp({
   );
   return (
     <div className="dag-app dag-app--quizzes" data-snapshot={snapshot ? "1" : undefined}>
-      {/* A run's header has nothing of the gallery's: the gallery hands its own its field and folder. */}
-      {running || folder !== null ? header({}) : null}
       {running ? (
-        <MistakesRun list={list} onExit={() => openQuizzes()} />
+        <MistakesRun header={header} list={list} onExit={() => openQuizzes()} />
       ) : folder !== null ? (
         <FolderRun
           key={folder}
+          header={header}
           folder={folder}
           list={list}
           locked={locked}
@@ -1898,6 +1896,16 @@ function QuizzesApp({
   );
 }
 
+/** A run whose questions are being read: its header bare, and the quiet line (#665). */
+function RunLoading({ header }: { header: PageHeader }) {
+  return (
+    <>
+      {header({})}
+      <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
+    </>
+  );
+}
+
 /**
  * The Mistakes run: every question in Mistakes, from every quiz, in the order the server asks them
  * (streak, then longest since last seen).
@@ -1907,7 +1915,7 @@ function QuizzesApp({
  * one. What the run asks is fetched here: the pool names quizzes by id, the list turns ids into
  * names, and only the quizzes the pool names are read.
  */
-function MistakesRun({ list, onExit }: { list: BoardTree; onExit(): void }) {
+function MistakesRun({ header, list, onExit }: { header: PageHeader; list: BoardTree; onExit(): void }) {
   const [questions, setQuestions] = useState<RunQuestion[] | null>(null);
   const [graduate, setGraduateState] = useState(2);
   const ids = useRef(list.ids);
@@ -1977,12 +1985,10 @@ function MistakesRun({ list, onExit }: { list: BoardTree; onExit(): void }) {
     if (questions === null) void load();
   }, [list.ids, questions, load]);
 
-  if (questions === null)
-    return (
-      <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
-    );
+  if (questions === null) return <RunLoading header={header} />;
   return (
     <Runner
+      header={header}
       questions={questions}
       title="Mistakes"
       showSource
@@ -2016,12 +2022,14 @@ function MistakesRun({ list, onExit }: { list: BoardTree; onExit(): void }) {
  * questions that have none are still asked and not recorded.
  */
 function FolderRun({
+  header,
   folder,
   list,
   locked,
   onExit,
   onMistakes,
 }: {
+  header: PageHeader;
   folder: string;
   list: BoardTree;
   locked: boolean;
@@ -2069,12 +2077,10 @@ function FolderRun({
     };
   }, [key, list.fresh, questions, locked]);
 
-  if (questions === null)
-    return (
-      <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
-    );
+  if (questions === null) return <RunLoading header={header} />;
   return (
     <Runner
+      header={header}
       questions={questions}
       title={folderLabel(folder)}
       showSource
@@ -2093,6 +2099,21 @@ function FolderRun({
         wrong ? `${wrong} ${wrong === 1 ? "question" : "questions"} went into Mistakes.` : "Nothing went into Mistakes."
       }
     />
+  );
+}
+
+/** The question of two writers on a quiz, under the page header: the same questions, changed twice. */
+function QuizConflict({ onKeep, onTheirs }: { onKeep(): void; onTheirs(): void }) {
+  return (
+    <div className="dag-quiz__conflict" role="alert" data-dag-quiz-conflict="">
+      <span>Somebody changed the same questions while you were editing.</span>
+      <button type="button" data-dag-quiz-keep="" onClick={onKeep}>
+        Keep mine
+      </button>
+      <button type="button" data-dag-quiz-theirs="" onClick={onTheirs}>
+        Use theirs
+      </button>
+    </div>
   );
 }
 
@@ -2167,6 +2188,55 @@ function QuizApp({
   );
 
   const problem = file.state.status === "problem" ? file.state.problem : null;
+  /* A run that has its questions draws the header itself, with the count and its way out. */
+  const asking = running && !problem && file.state.status !== "loading" && runFrom !== null;
+  /* What the header says the page is, which a file with a problem cannot. */
+  const where = problem ? { boardName: null } : { boardName: name, title, kind: "quiz" as const };
+  /* A run's header is the count and a way out; the exports stay in More. */
+  const exportMenu = id && !asking ? <ExportButton key={name} what="quiz" options={QUIZ_EXPORTS} onExport={exportQuiz} /> : null;
+  /* The header, and under it the question of two writers: the form's, and a run's own parts (#680). */
+  const pageHeader: PageHeader = (parts) => (
+    <>
+      {snapshot ? null : (
+        <Toolbar
+          {...where}
+          onBoards={openBrowser}
+          more={!problem && id ? exportRows(QUIZ_EXPORTS, exportQuiz) : []}
+          action={parts.action}
+        >
+          {parts.children}
+          <Backlinks id={id} />
+          {exportMenu}
+        </Toolbar>
+      )}
+      {file.state.status === "conflict" ? <QuizConflict onKeep={file.keepMine} onTheirs={file.useTheirs} /> : null}
+    </>
+  );
+  /* *Practice* is the page's main action while the quiz is not being run. */
+  const practiceAction: PageHeaderParts["action"] =
+    file.state.status === "ready" && !running
+      ? {
+          label: "Practice",
+          verb: "Practice",
+          render: (words) => (
+            <Button
+              variant="primary"
+              size="sm"
+              data-dag-quiz-practice=""
+              disabled={askableCount === 0}
+              title={
+                askableCount === 0
+                  ? "Add a question with a prompt and a correct option first"
+                  : "Answer the questions, one at a time"
+              }
+              onClick={() => void practise()}
+            >
+              <Play size={14} strokeWidth={2} aria-hidden="true" />
+              {words}
+            </Button>
+          ),
+        }
+      : undefined;
   let body: ReactNode;
   if (file.state.status === "loading")
     body = <PageLoading label={`Reading “${title}”…`} className="dag-quiz dag-quiz--loading" />;
@@ -2202,6 +2272,7 @@ function QuizApp({
         <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
       ) : (
         <Runner
+          header={pageHeader}
           questions={runQuestions}
           title={title}
           record={(q, correct) => id && q.question.id && answer({ quiz: id, question: q.question.id, correct, run: "quiz" })}
@@ -2228,53 +2299,7 @@ function QuizApp({
 
   return (
     <div className="dag-app dag-app--quiz" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && (
-        <Toolbar
-          boardName={problem ? null : name}
-          title={problem ? undefined : title}
-          kind={problem ? undefined : "quiz"}
-          onBoards={openBrowser}
-          more={!problem && id ? exportRows(QUIZ_EXPORTS, exportQuiz) : []}
-        >
-          <Backlinks id={id} />
-          {file.state.status === "ready" ? (
-            running ? (
-              <button type="button" className="dag-toolbar__practice" data-dag-quiz-edit="" onClick={() => setQuery("run", null)}>
-                <Pencil size={14} strokeWidth={2} aria-hidden="true" />
-                <span>Edit</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="dag-toolbar__practice"
-                data-dag-quiz-practice=""
-                disabled={askableCount === 0}
-                title={
-                  askableCount === 0
-                    ? "Add a question with a prompt and a correct option first"
-                    : "Answer the questions, one at a time"
-                }
-                onClick={() => void practise()}
-              >
-                <Play size={14} strokeWidth={2} aria-hidden="true" />
-                <span>Practice</span>
-              </button>
-            )
-          ) : null}
-          {id ? <ExportButton key={name} what="quiz" options={QUIZ_EXPORTS} onExport={exportQuiz} /> : null}
-        </Toolbar>
-      )}
-      {file.state.status === "conflict" ? (
-        <div className="dag-quiz__conflict" role="alert" data-dag-quiz-conflict="">
-          <span>Somebody changed the same questions while you were editing.</span>
-          <button type="button" data-dag-quiz-keep="" onClick={file.keepMine}>
-            Keep mine
-          </button>
-          <button type="button" data-dag-quiz-theirs="" onClick={file.useTheirs}>
-            Use theirs
-          </button>
-        </div>
-      ) : null}
+      {asking ? null : pageHeader({ action: practiceAction })}
       {body}
       {cards}
     </div>
