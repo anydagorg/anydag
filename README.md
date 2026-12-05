@@ -113,11 +113,11 @@ Open it in another editor, back it up, put it in git. Nothing leaves your comput
 
 If AnyDag ever stops being free, the code you already have still is.
 
-- **Licence:** MIT.
-- **Account:** none.
-- **Cloud:** none.
-- **Paywall:** none planned.
-- **Files:** Markdown, in your folder.
+- **Licence:** MIT
+- **Account:** None
+- **Cloud:** None
+- **Paywall:** None planned
+- **Files:** Markdown, in your folder
 
 ## Your agent can write it too.
 
@@ -142,17 +142,21 @@ claude mcp add anydag -- anydag mcp --vault ~/Notes
 Version 0.9.0, MIT licensed. Prefer the terminal? `anydag serve ~/Notes` opens the same workspace in
 your browser.
 
+Download the file for your system from the [latest release](https://github.com/mouhcineToumi/anydag/releases/latest):
+
 | System | File |
 |---|---|
-| Linux (x64) | [`AnyDag.AppImage`](https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag.AppImage) |
-| Windows (x64) | [`AnyDag-Setup.exe`](https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-Setup.exe) |
-| macOS, Apple Silicon | [`AnyDag-arm64.dmg`](https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-arm64.dmg) |
-| macOS, Intel | [`AnyDag-x64.dmg`](https://github.com/mouhcineToumi/anydag/releases/latest/download/AnyDag-x64.dmg) |
+| Linux (x64) | `AnyDag-<version>.AppImage` |
+| Windows (x64) | `AnyDag-Setup-<version>.exe` |
+| macOS, Apple Silicon | `AnyDag-<version>-arm64.dmg` |
+| macOS, Intel | `AnyDag-<version>-x64.dmg` |
 
 The builds are not signed with a certificate yet, so Windows and macOS ask once before they open the
 app. [Getting started](docs/guide/getting-started.md#install) has the steps for each system.
 
 **Light or dark:** four themes, Paper, Paper Dark, Neutral and Neutral Dark.
+
+<a id="for-developers"></a>
 
 ## Build from source
 
