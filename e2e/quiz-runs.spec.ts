@@ -190,12 +190,18 @@ test("a folder of quizzes is one run, every answer recorded against its own quiz
   const [ia, ib] = [await idOf(page, a), await idOf(page, b)];
   const sent = recording(page);
   await page.goto(`/?quizzes=1&run=${encodeURIComponent(`folder:${folder}/course`)}`);
-  await expect(page.locator(".dag-run__where")).toHaveText("2 · Joins · Question 1 of 2");
+  await expect(page.locator(".dag-run__where")).toHaveText("Question 1 of 2");
+  await expect(page.locator("[data-dag-run-source]")).toHaveText("2 · Joins");
+  await page.locator("[data-dag-run-about-show]").click();
   await expect(page.locator("[data-dag-run-about]")).toContainText("About joins.");
+  await page.keyboard.press("Escape");
+  /* Escape handed the focus back to the button; a press on the page gives Enter back to the run. */
+  await page.locator("[data-dag-run-source]").click();
   await page.keyboard.press("1");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
-  await expect(page.locator(".dag-run__where")).toHaveText("10 · Windows · Question 2 of 2");
+  await expect(page.locator(".dag-run__where")).toHaveText("Question 2 of 2");
+  await expect(page.locator("[data-dag-run-source]")).toHaveText("10 · Windows");
   await page.keyboard.press("1");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
@@ -209,6 +215,7 @@ test("a folder of quizzes is one run, every answer recorded against its own quiz
 
   /* And the Quizzes page offers it once the folder is chosen. */
   await page.goto("/?quizzes=1");
+  await page.locator(".dag-toolbar [data-dag-display]").click();
   await page.locator("[data-dag-quizzes-folder]").selectOption(`${folder}/course`);
   await page.locator(`[data-dag-quizzes-practice-folder="${folder}/course"]`).click();
   await expect(page.locator('[data-dag-run="asking"]')).toBeVisible();
