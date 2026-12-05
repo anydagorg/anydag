@@ -1,0 +1,7 @@
+{
+  "about": "An entry is one line: its line breaks are folded into spaces, and it is trimmed.",
+  "log": {
+    "at": "2026-12-04 11:20",
+    "text": "  Two calls done.\nBoth stopped at\r\n\r\nthe CSV step.  "
+  }
+}

@@ -95,6 +95,7 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
   "id": "k3f9x2m1qa" | null | false,        // false: a foreign `id:`
   "kind": "task" | "event" | "project" | null,
   "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?} | null,
+  "log"?: [{"at"?, "text"}],                // a task's log, when it has the section
   "project": {"status", "hue"?} | null,
   "event": {"start", "end"?} | null,
   "tags": ["…"],
@@ -104,8 +105,8 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
 ```
 
 Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "state"?, "priority"?,
-"due"?, "start"?, "who"?}}` (each a value or `null`), `{"tags": {"add"?, "remove"?, "rename"?}}` or
-`{"title": "…"}`.
+"due"?, "start"?, "who"?}}` (each a value or `null`), `{"tags": {"add"?, "remove"?, "rename"?}}`,
+`{"title": "…"}` or `{"log": {"at", "text"}}` (one entry added to a task's log).
 
 ### Quiz ([`quiz.md`](../quiz.md))
 

@@ -227,7 +227,10 @@ describe("POST /__board/task", () => {
     await json("/__board/task", { name: "n", state: "in-review" });
     const note = await json("/__board/task", { name: "n", kind: null });
     expect(note.task).toBeNull();
-    expect(readText(env.root, "n.md")).toBe("---\ntitle: N\nnumber: 1\nstate: in-review\n---\nbody\n");
+    /* The state's change left its line in the log (#717), and taking the kind out leaves the log too. */
+    expect(readText(env.root, "n.md")).toMatch(
+      /^---\ntitle: N\nnumber: 1\nstate: in-review\n---\nbody\n\n## Log\n- \d{4}-\d{2}-\d{2} \d{2}:\d{2} {2}Inbox to In review\n$/,
+    );
     /* Back again: the same number and the state it had, and no second number spent. */
     const again = await json("/__board/task", { name: "n", kind: "task" });
     expect(again.task).toMatchObject({ state: "in-review", number: 1 });

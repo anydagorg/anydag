@@ -15,9 +15,11 @@ import { setImmediate as yieldNow } from "node:timers/promises";
 import type { Context, Hono } from "hono";
 
 import { isDay, eventOf, withEvent } from "../../src/note/event";
-import { projectOf, withProject } from "../../src/note/project";
+import { logStamp, withLogEntry } from "../../src/note/log";
+import { projectFolders, projectFor, projectOf, withProject } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
 import { indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
+import { projectLogWords, taskLogWords } from "../../src/note/tasklog";
 import { inTemplates } from "../../src/note/template";
 import { resolveWikiRefs, titleOf, type Ref } from "../../src/refs/extract";
 import { type WikiCandidate, type WikiIndex, wikiIndexer } from "../../src/refs/wikilinks";
@@ -50,6 +52,7 @@ import {
   RetitleBody,
   TableBody,
   TaskBody,
+  TaskLogBody,
 } from "../schema/docs";
 
 const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
@@ -316,6 +319,31 @@ function keepTaskCounted(s: Session, numbers: readonly number[]): void {
   }
 }
 
+/** `text` with an entry for each of `words` at the end of its log, stamped `at` (`src/note/log.ts`, #717). */
+function logged(text: string, words: readonly string[], at: string): string {
+  return words.reduce((t, w) => withLogEntry(t, { at, text: w }) ?? t, text);
+}
+
+/**
+ * A task just moved from `from` to `to`: when that put it in another project — a project is the folder
+ * its note is in — its log says so (#717). `before` is the listing from before the move, which is
+ * where both projects are read: moving a task moves no project. A line that cannot be written
+ * (the file kept changing, or went) is not the move's failure, which has happened.
+ */
+async function movedLog(s: Session, before: Tree, from: string, to: string): Promise<void> {
+  if (from === to || !before.tasks[from]) return;
+  const folders = projectFolders(before.projects);
+  const named = (note: string | undefined) => (note ? { name: note, title: before.titles[note] ?? leafOf(note) } : undefined);
+  const words = projectLogWords(named(projectFor(from, folders)), named(projectFor(to, folders)));
+  if (!words) return;
+  const at = logStamp(Date.now(), zoneOf(s));
+  try {
+    await recompute(s.vault, to, "note", (t) => (taskOf(t) ? logged(t, [words], at) : t), "the log");
+  } catch {
+    /* The move stands without its line. */
+  }
+}
+
 /** A note just copied: a task in it is given a number of its own, in place of the one it was copied with. */
 async function renumbered(s: Session, name: string): Promise<void> {
   const v = await s.vault.read(name, "note");
@@ -570,8 +598,10 @@ export function docRoutes(app: Hono, s: Session): void {
         if (kind === "note") await renumbered(s, settled);
         return c.json({ name: settled, id: await s.vault.peekId(settled, kind) });
       }
+      const before = kind === "note" ? await s.vault.tree() : null;
       // A rename keeps the vault's `[[wikilinks]]` to it naming it (`server/relink.ts`).
       const { result: settled, relinked } = await relinking(s, () => s.vault.rename(name, kind, to));
+      if (before) await movedLog(s, before, name, settled);
       return c.json({ name: settled, id: await s.vault.peekId(settled, kind), relinked });
     } catch (e) {
       if (e instanceof Refused) throw err(400, e.message);
@@ -626,6 +656,7 @@ export function docRoutes(app: Hono, s: Session): void {
        reuses it rather than spending another. */
     let number: number | undefined;
     const highest = highestIn((await s.vault.tree()).tasks);
+    const stamp = logStamp(Date.now(), zoneOf(s));
     const text = await recompute(
       s.vault,
       name,
@@ -637,11 +668,32 @@ export function docRoutes(app: Hono, s: Session): void {
         let next = withTask(t, taskChangeFor(t, change));
         const now = taskOf(next);
         if (now && now.number === undefined) next = withTask(next, { number: (number ??= mintSync(s, highest)) });
-        return next;
+        /* The log's line for a change of state or owner, in the same write (#717): recomputed with
+           the rest, so a line somebody added meanwhile stays above it. */
+        return logged(next, taskLogWords(was, now), stamp);
       },
       "the task",
     );
     return c.json({ name, task: indexedTask(text, Date.now()) ?? null });
+  });
+
+  app.post("/__board/task/log", async (c) => {
+    // One line at the end of the task's log, a person's or an agent's words (#717): recomputed over
+    // the text that beat it on a conflict, so two lines added at once both land.
+    const body = await bodyAs(c, TaskLogBody);
+    const name = str(body.name);
+    const entry = { at: logStamp(Date.now(), zoneOf(s)), text: body.text };
+    await recompute(
+      s.vault,
+      name,
+      "note",
+      (t) => {
+        if (!taskOf(t)) throw err(400, `\`${name}\` is not a task: only a task keeps a log`);
+        return withLogEntry(t, entry) ?? t;
+      },
+      "the log",
+    );
+    return c.json({ name, entry });
   });
 
   app.post("/__board/task/number", async (c) => {

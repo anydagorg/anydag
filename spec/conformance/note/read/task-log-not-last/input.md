@@ -1,0 +1,11 @@
+---
+title: Interview customers
+kind: task
+number: 31
+state: in-progress
+---
+## Log
+- 2026-12-02 10:05  Todo to In progress
+
+## Notes
+More.

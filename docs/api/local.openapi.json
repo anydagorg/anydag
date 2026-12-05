@@ -5145,6 +5145,126 @@
         }
       }
     },
+    "/__board/task/log": {
+      "post": {
+        "operationId": "taskLog",
+        "summary": "Add a line to a task's log",
+        "description": "One line at the end of the file, `- YYYY-MM-DD HH:MM  text`, stamped in the vault's time zone, and every other byte as it was; the first line makes the `## Log` section. Recomputed over the text that beat it on a conflict, so a line somebody else adds at the same moment lands too.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskLogBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The line as written: its stamp and its text.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "entry": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "text"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "entry"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No text, or a note that is not a task.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note kept changing underneath the line. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
     "/__board/task/number": {
       "post": {
         "operationId": "taskNumber",
@@ -13605,6 +13725,25 @@
         "description": "What to change of a note that is a task. A field left out stays as it is; `null` takes its line out. At least one is sent. A task with no number is given the vault's next one in the same write.",
         "required": [
           "name"
+        ]
+      },
+      "TaskLogBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The task's note name."
+          },
+          "text": {
+            "type": "string",
+            "description": "What to say. Line breaks are folded into spaces, so it is one line; it must keep a character."
+          }
+        },
+        "additionalProperties": {},
+        "description": "One line to add at the end of a task's log (#717). The server stamps it with the date and time in the vault's time zone.",
+        "required": [
+          "name",
+          "text"
         ]
       },
       "ProjectBody": {
