@@ -24,6 +24,7 @@ function HeaderPopover({
   icon: Icon,
   held = 0,
   hook,
+  mark,
   card,
   title,
   children,
@@ -34,6 +35,8 @@ function HeaderPopover({
   held?: number;
   /** The page's own attributes for the button and for the card, kept from the controls it replaced. */
   hook?: { button?: `data-${string}`; card?: `data-${string}` };
+  /** The button's attribute that says which header control it is, whatever the page calls it. */
+  mark?: `data-${string}`;
   /** What a screen reader hears the card called, when it is more than the word. */
   card?: string;
   title?: string;
@@ -79,6 +82,7 @@ function HeaderPopover({
         aria-label={held ? `${label}, ${held} on` : label}
         title={title}
         data-on={held ? "" : undefined}
+        {...(mark ? { [mark]: "" } : {})}
         {...(hook?.button ? { [hook.button]: "" } : {})}
         onClick={() => setOpen((v) => !v)}
       >
@@ -122,7 +126,7 @@ export function DisplayPopover({
   children: ReactNode;
 }) {
   return (
-    <HeaderPopover label="Display" icon={SlidersHorizontal} held={held} hook={{ button: "data-dag-display", ...hook }}>
+    <HeaderPopover label="Display" icon={SlidersHorizontal} held={held} mark="data-dag-display" hook={hook}>
       {folded ? <div className="dag-headerpop__folded">{folded}</div> : null}
       {children}
     </HeaderPopover>

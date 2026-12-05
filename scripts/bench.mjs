@@ -888,7 +888,10 @@ async function graphPageOne(b, label, v) {
       window.__dagGraph.finish = true;
     });
     const f0 = (await g()).frames;
+    /* Reset is in the header's Display (#668): open it, press, and shut it so the card is not drawn over the frames. */
+    await page.locator("[data-dag-graph-display]").click();
     await page.locator("[data-dag-graph-reset]").click();
+    await page.locator("[data-dag-graph-display]").click();
     await page
       .waitForFunction(() => document.querySelector('[data-dag-graph="settling"]'), null, { timeout: 10_000 })
       .catch(() => {});

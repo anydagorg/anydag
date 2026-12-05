@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS, openBoards } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks, openTaskFilter, shutTaskFilter, tasksLayout } from "./header";
 import { pageMore } from "./more";
 import { openSidebar } from "./sidebar";
 
@@ -73,7 +74,7 @@ async function lockFirst(page: Page) {
 /** The Tasks page, narrowed to this test's folder, once its rows have arrived. */
 async function tasksPage(page: Page, expectRow: string) {
   await page.goto("/?tasks=1");
-  await page.locator("[data-dag-tasks-filter]").fill(folder);
+  await filterTasks(page, folder);
   await expect(page.locator(`[data-dag-task-row="${expectRow}"], [data-dag-task-card="${expectRow}"]`)).toBeVisible({
     timeout: 15_000,
   });
@@ -155,7 +156,7 @@ test("a note of kind task is on the Tasks page, in its group, and one click on i
 test("on the board, a card dragged into another column takes that status, and the layout is remembered", async ({ page }) => {
   const one = write("one", "Write the copy", ["kind: task", "state: todo"]);
   await tasksPage(page, one);
-  await page.locator('[data-dag-tasks-layout="board"]').click();
+  await tasksLayout(page, "board");
   const card = page.locator(`[data-dag-tasks-column="todo"] [data-dag-task-card="${one}"]`);
   await expect(card).toBeVisible();
 
@@ -173,10 +174,12 @@ test("on the board, a card dragged into another column takes that status, and th
   /* Which layout is this browser's, and it is still the board the next time the page opens. */
   await page.goto("/?tasks=1");
   await expect(page.locator('[data-dag-tasks="board"]')).toBeVisible();
-  await page.locator('[data-dag-tasks-layout="list"]').click();
+  await tasksLayout(page, "list");
 });
 
-test("a board card carries its priority, check items and due date, and the Order button orders each column", async ({ page }) => {
+test("a board card carries its priority, check items and due date, and the Order under Display orders each column", async ({
+  page,
+}) => {
   /* The order is a preference that follows the person: kept in this page (see the list's test). */
   await page.route("**/api/settings", (route) =>
     route.request().method() === "PUT" ? route.fulfill({ status: 200, body: "{}" }) : route.continue(),
@@ -184,7 +187,7 @@ test("a board card carries its priority, check items and due date, and the Order
   const a = write("a", "Alpha", ["kind: task", "state: todo", "priority: low", `due: ${day(2)}`], "- [x] one\n- [ ] two\n");
   const b = write("b", "Bravo", ["kind: task", "state: todo", "priority: urgent"]);
   await tasksPage(page, a);
-  await page.locator('[data-dag-tasks-layout="board"]').click();
+  await tasksLayout(page, "board");
   const card = page.locator(`[data-dag-task-card="${a}"]`);
   await expect(card.locator("[data-dag-task-priority]")).toHaveAttribute("data-dag-task-priority", "low");
   await expect(card.locator("[data-dag-task-items]")).toHaveAttribute("data-dag-task-items", "1/2");
@@ -193,13 +196,14 @@ test("a board card carries its priority, check items and due date, and the Order
     page
       .locator('[data-dag-tasks-column="todo"] [data-dag-task-card]')
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-dag-task-card")));
-  /* By due date, soonest first and the undated last, until the Order button says priority. */
+  /* By due date, soonest first and the undated last, until the Order row under Display says priority. */
   await expect.poll(column).toEqual([a, b]);
+  await page.locator("[data-dag-tasks-display-button]").click();
   await page.locator("[data-dag-tasks-order-button]").click();
   await page.locator('[data-dag-tasks-order="priority"]').click();
   await page.keyboard.press("Escape");
   await expect.poll(column).toEqual([b, a]);
-  await page.locator('[data-dag-tasks-layout="list"]').click();
+  await tasksLayout(page, "list");
 });
 
 test("a group's + presets the New task row to that status, and the pills write their lines into the new file", async ({
@@ -263,7 +267,7 @@ test("the New task row: N puts the caret in it, Enter makes the task and tints i
   const file = path.join(BOARDS, "Tasks", `${leaf}.md`);
   made.push(file);
   /* The page was narrowed to this test's folder; a quick add makes at the top level, so widen it. */
-  await page.locator("[data-dag-tasks-filter]").fill("");
+  await filterTasks(page, "");
   await box.fill(leaf);
   await box.press("Enter");
   await expect
@@ -291,7 +295,7 @@ test("the New task dialog makes a task with a description, keeps itself open for
   for (const t of [first, second]) made.push(path.join(BOARDS, "Tasks", `${t}.md`));
 
   /* C opens it, the caret in the title. */
-  await page.locator("[data-dag-tasks-filter]").evaluate((el) => (el as HTMLElement).blur());
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("c");
   const dialog = page.locator("[data-dag-task-dialog]");
   const title = page.locator("[data-dag-task-dialog-title]");
@@ -530,6 +534,8 @@ test("the list's Order, Display and Filter, the keys, and the bar that changes e
 
   /* Grouped by status and ordered by due date, soonest first, until somebody says otherwise. */
   await expect.poll(order).toEqual([c, a, b]);
+  /* The order is a row of Display (#668), opening the same menu it opened as a button of its own. */
+  await page.locator("[data-dag-tasks-display-button]").click();
   await page.locator("[data-dag-tasks-order-button]").click();
   await page.locator('[data-dag-tasks-order="priority"]').click();
   await expect.poll(order).toEqual([b, a, c]);
@@ -552,7 +558,8 @@ test("the list's Order, Display and Filter, the keys, and the bar that changes e
   await page.locator('[data-dag-tasks-column-toggle="changed"]').click();
   await page.keyboard.press("Escape");
 
-  /* Filter: a field, a value with its count, a chip that clears it. */
+  /* Filter: a field, a value with its count, a chip that clears it — all inside the header's Filter card. */
+  await openTaskFilter(page);
   await page.locator("[data-dag-tasks-filter-button]").click();
   await page.locator('[data-dag-tasks-filter-field="priority"]').click();
   await page.locator('[data-dag-tasks-filter-value="priority:urgent"]').click();
@@ -562,6 +569,7 @@ test("the list's Order, Display and Filter, the keys, and the bar that changes e
   await expect(page.locator(`[data-dag-task-row="${b}"]`)).toBeVisible();
   await page.locator('[data-dag-tasks-chip-clear="priority"]').click();
   await expect(page.locator(`[data-dag-task-row="${a}"]`)).toBeVisible();
+  await shutTaskFilter(page);
 
   /* The keys: X selects, J walks, and the bar's priority menu changes every selected task. */
   await page.locator(`[data-dag-task-open="${a}"]`).focus();

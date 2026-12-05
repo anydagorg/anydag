@@ -405,13 +405,16 @@ keep living in its own state and are still drawn in the one row.
 - **Display is the one name for view options, on every page.** No page names them *Show*, *Colour*
   or a bare mark. Display is a quiet `sm` `Button` with its mark and its word (`data-dag-display`,
   `DisplayPopover` in `src/ui/HeaderPopover.tsx`), and a card under it holds the options of any kind:
-  a switch, a select, a slider. Tasks' Display is its menu (`TasksMenu`), whose rows are all choices.
+  a switch, a select, a slider. Tasks' Display is its menu (`TasksMenu`), whose rows are all choices;
+  Escape there gives the focus back to Display too.
 - **Options held back are said on the button, as a number** (`dag-headerpop__held`): what the card
   holds is out of sight, so the button says it is doing something. A number and the `ink` word, never
   a hue or a dot.
 - **A popover is a non-modal dialog** (`dag-headerpop__card`, `role="dialog"`): opening it puts the
   focus on its first control, Escape shuts it and gives the focus back to its button once nothing
   inside has taken the key, and a press outside shuts it. A menu opened from inside the card does not.
+  It hangs from its button, right-aligned; under 720px it hangs from the whole header inside the
+  16px gutters, since a button in the middle of a phone's line would put half of it off the screen.
 - **A field the page filters by is the header's own control** (the Graph's *Find a file*, the
   Trash's and Quizzes' filters), except on Tasks, where the field, the tag and the fields in use are
   behind **Filter** (`FilterPopover`, `data-dag-tasks-filters`): decision 3.2's accepted cost.

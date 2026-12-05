@@ -285,7 +285,7 @@ type MenuFor =
   | { of: "status" | "priority" | "due" | "project"; rows: Row[]; at: Spot }
   | { of: "filter"; at: Spot }
   | { of: "filter-values"; field: FilterField; at: Spot }
-  | { of: "order" | "display"; at: Spot };
+  | { of: "order" | "display"; at: Spot; from?: HTMLElement };
 
 /** A message at the foot of the window: what a change to several tasks did, and its Undo. */
 interface Notice {
@@ -836,7 +836,14 @@ export function TasksView({
           setDisplay(doneOrder ? { ...display, done: o, doneTie: t } : { ...display, order: o, tie: t }),
         );
       case "display":
-        return displayMenuRows(layout, onLayout, order, () => setMenu({ of: "order", at: { ...m.at } }), display, setDisplay);
+        return displayMenuRows(
+          layout,
+          onLayout,
+          order,
+          () => setMenu({ of: "order", at: { ...m.at }, from: m.from }),
+          display,
+          setDisplay,
+        );
     }
   };
   const menuLabel = (m: MenuFor): string => {
@@ -955,7 +962,12 @@ export function TasksView({
                 </div>
               ) : null}
               <div className="dag-tasks__filter-acts">
-                <LineButton kind="filter" label="Add a filter" onOpen={(el) => setMenu({ of: "filter", at: at(el) })} />
+                <LineButton
+                  kind="filter"
+                  label="Add a filter"
+                  expanded={menu?.of === "filter"}
+                  onOpen={(el) => setMenu({ of: "filter", at: at(el) })}
+                />
                 {inUse.length >= 2 ? (
                   <Button variant="quiet" size="sm" data-dag-tasks-clear-all="" onClick={() => changeFilters(NO_FILTERS)}>
                     Clear all
@@ -973,7 +985,14 @@ export function TasksView({
             </FilterPopover>
           </>
         ),
-        display: () => <LineButton kind="display" label="Display" onOpen={(el) => setMenu({ of: "display", at: at(el) })} />,
+        display: () => (
+          <LineButton
+            kind="display"
+            label="Display"
+            expanded={menu?.of === "display" || menu?.of === "order"}
+            onOpen={(el) => setMenu({ of: "display", at: at(el), from: el })}
+          />
+        ),
         action: {
           label: "New task",
           verb: "New",
@@ -1090,6 +1109,7 @@ export function TasksView({
             label={menuLabel(menu)}
             data={{ "data-dag-task-menu": "rows" in menu && menu.rows.length === 1 ? menu.rows[0]!.name : menu.of }}
             onClose={() => setMenu(null)}
+            opener={"from" in menu ? menu.from : undefined}
             rows={menuRows(menu)}
           />
         ) : null}

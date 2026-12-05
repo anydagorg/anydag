@@ -215,7 +215,10 @@ found file go. The zoom bar is the board's.
 `PageHeader` and calls it with the counts (*12 of 40 files · 9 links*, quiet words), *Find a file*
 (the header's field, whose matches hang under it as a card) and **Display**, a popover from the header
 whose card is what the floating panel was (`Panel.tsx`). Display says how many filters are on as a
-number after its word, which is what the panel's chips said at a glance. The hint line at the foot
+number after its word (`heldOf` in `legend.ts`): each field whose rules leave a value out and are not
+the default's, the field it marks by included since the shut card hides its legend, and the files
+with no links while they are hidden. The default's hidden attachments are the view at rest and count
+nothing. The hint line at the foot
 went with the floating cards; the zoom bar stays and the keys are as before. The scene's `inset` is
 `0` now that no card covers the paper's right edge.
 

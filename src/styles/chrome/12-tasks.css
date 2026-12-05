@@ -755,6 +755,8 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   border: none;
 }
 .dag-tasks__filter:focus { outline: none; }
+/* The field's box wears the ring (`:focus-within` above); the card's ring on the input inside would be a second. */
+.dag-headerpop__card .dag-tasks__filter:focus-visible { box-shadow: none; }
 .dag-tasks__filter::placeholder { color: var(--dag-color-slate); }
 .dag-tasks__chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .dag-tasks__filter-acts { display: flex; align-items: center; gap: 6px; }

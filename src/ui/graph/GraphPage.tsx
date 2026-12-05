@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { clusters, numbered } from "@/graph/clusters";
-import { chipsOf } from "@/graph/legend";
+import { heldOf } from "@/graph/legend";
 import { groupsOf, shown, type Graph, type Shown } from "@/graph/model";
 import { colours } from "@/graph/palette";
 import { GROUP_BY_LINKS, simForces, type GraphView } from "@/graph/view";
@@ -353,7 +353,7 @@ export function GraphPage({
   const empty = graph && view ? (graph.n === 0 ? "vault" : n === 0 ? "filtered" : null) : null;
   const groupCount = view?.groupBy != null ? (groups?.sizes.length ?? 0) : 0;
   /* The filters in force, said on Display as a number: they are inside it now. */
-  const held = useMemo(() => (graph && view ? chipsOf(graph, view).length : 0), [graph, view]);
+  const held = useMemo(() => (graph && view ? heldOf(graph, view) : 0), [graph, view]);
 
   return (
     <>

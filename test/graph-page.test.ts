@@ -11,7 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { boundsOf, centreOn, dotZoom, ease, fitTo, zoomAbout, ZOOM_MAX } from "@/graph/camera";
-import { chipsOf, dropRules, legendOf, onlyValue, orphansOf, toggleValue } from "@/graph/legend";
+import { chipsOf, dropRules, heldOf, legendOf, onlyValue, orphansOf, toggleValue } from "@/graph/legend";
 import { read, shown } from "@/graph/model";
 import { paletteOf } from "@/graph/palette";
 import { DEFAULT_FORCES, GROUP_BY_LINKS, simForces, viewOf, type GraphView } from "@/graph/view";
@@ -125,6 +125,16 @@ describe("the legend", () => {
   it("puts no chip on a rule that leaves nothing of this vault out", () => {
     const v = view({ colourBy: "mood", rules: [{ field: "kind", hide: ["attachment"] }] });
     expect(chipsOf(graph, v)).toEqual([]);
+  });
+
+  it("counts what Display holds off the drawing, the field it marks by too, and not the default's attachments", () => {
+    expect(heldOf(graph, view())).toBe(0);
+    expect(heldOf(graph, view({ rules: [{ field: "kind", hide: ["attachment"] }] }))).toBe(0);
+    const v = toggleValue(graph, view({ colourBy: "mood" }), "mood", "wild");
+    expect(heldOf(graph, v)).toBe(1);
+    expect(heldOf(graph, { ...v, colourBy: "kind" })).toBe(1);
+    expect(heldOf(graph, toggleValue(graph, v, "kind", "task"))).toBe(2);
+    expect(heldOf(graph, { ...v, orphans: false })).toBe(2);
   });
 
   it("counts the files with no links", () => {

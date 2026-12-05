@@ -3,9 +3,10 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks, openDisplay, openTaskFilter, tasksLayout } from "./header";
 
 /**
- * Filtering by tag (#327): the Tag select on the Tasks page and in the Calendar's Show menu, held in
+ * Filtering by tag (#327): the Tag select on the Tasks page (in its Filter) and in the Calendar's Display, held in
  * the address as `tag=`; a Tasks row's chips and its *+n*; and a task typed in while one tag is
  * showing, which is made carrying it — read back from the **file**.
  *
@@ -54,7 +55,7 @@ function write(leaf: string, title: string, lines: string[] = []): string {
 /** The Tasks page, narrowed by words to this test's folder, once `row` is drawn. */
 async function tasksPage(page: Page, row: string, query = "") {
   await page.goto(`/?tasks=1${query}`);
-  await page.locator("[data-dag-tasks-filter]").fill(folder);
+  await filterTasks(page, folder);
   await expect(page.locator(`[data-dag-task-row="${row}"]`)).toBeVisible({ timeout: 15_000 });
 }
 
@@ -69,6 +70,7 @@ test("the Tag select keeps the tasks carrying one tag, or none, and says so in t
   await expect(row(page, b)).toBeVisible();
   await expect(row(page, c)).toBeVisible();
 
+  await openTaskFilter(page);
   const select = page.locator("[data-dag-tasks-tag]");
   await expect(select).toHaveAccessibleName("Show the tasks tagged");
   await select.selectOption(pricing.toUpperCase());
@@ -80,6 +82,7 @@ test("the Tag select keeps the tasks carrying one tag, or none, and says so in t
   /* Case is ignored: the address may say it either way. */
   await tasksPage(page, a, `&tag=${pricing}`);
   await expect(row(page, b)).toHaveCount(0);
+  await openTaskFilter(page);
   await expect(select).toHaveValue(pricing.toUpperCase());
 
   await select.selectOption({ label: "No tag" });
@@ -128,12 +131,12 @@ test("a row shows two chips, then a +n that names the rest and opens them", asyn
   await expect(page).toHaveURL(/tasks=1/);
 
   /* On the board a card is pressed to drag and to open: +n is still its own. */
-  await page.locator('[data-dag-tasks-layout="board"]').click();
+  await tasksLayout(page, "board");
   const cardMore = page.locator(`[data-dag-task-card="${a}"] [data-dag-tags-more]`);
   await cardMore.click();
   await expect(card.locator("[data-dag-tag]")).toHaveText([tags[2]!, tags[3]!]);
   await expect(page).toHaveURL(/tasks=1/);
-  await page.locator('[data-dag-tasks-layout="list"]').click();
+  await tasksLayout(page, "list");
 });
 
 test("a task typed in while a tag is showing carries it", async ({ page }, info) => {
@@ -152,7 +155,7 @@ test("a task typed in while a tag is showing carries it", async ({ page }, info)
     .toMatch(new RegExp(`^---\\nkind: task\\nnumber: \\d+\\nstate: todo\\ntags: \\[${ops}\\]\\nid: [0-9a-z]{10}\\n---\\n$`));
   await expect(box).toHaveValue("");
   /* It is in view: the page shows that tag, and the words filter is what hides it. */
-  await page.locator("[data-dag-tasks-filter]").fill(title);
+  await filterTasks(page, title);
   await expect(page.locator(`[data-dag-task-row="Tasks/${title}"]`)).toBeVisible();
 });
 
@@ -168,12 +171,13 @@ test("under 720px +n is a 44px target, and a tap opens the tags it hides", async
   expect(box.height).toBeGreaterThanOrEqual(44);
   await more.click();
   await expect(page.locator("[data-dag-tags-more-card] [data-dag-tag]")).toHaveText([tags[2]!]);
-  /* A press elsewhere shuts it. */
-  await page.locator("[data-dag-tasks-count]").click();
+  /* A press elsewhere shuts it: on the empty page under the row (the count is not drawn on a phone). */
+  const main = (await page.locator("[data-dag-tasks]").boundingBox())!;
+  await page.mouse.click(main.x + main.width / 2, main.y + main.height - 10);
   await expect(page.locator("[data-dag-tags-more-card]")).toHaveCount(0);
 });
 
-test("the Calendar's Show menu has the same Tag select, over tasks, events and notes", async ({ page }) => {
+test("the Calendar's Display has the same Tag select, over tasks, events and notes", async ({ page }) => {
   const meeting = tag("meeting");
   const project = write("project", "Calendar tags", ["project: active"]);
   const review = write("review", "Design review", ["start: 2031-03-12", `tags: [${meeting}]`]);
@@ -191,7 +195,7 @@ test("the Calendar's Show menu has the same Tag select, over tasks, events and n
   await expect(item(review)).toBeVisible({ timeout: 15_000 });
   await expect(item(lunch)).toBeVisible();
 
-  await page.locator("[data-dag-calendar-show]").click();
+  await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");
   const select = page.locator("[data-dag-calendar-tag]");
   await expect(select).toHaveAccessibleName("Show the calendar tagged");
   await select.selectOption(meeting);
@@ -199,8 +203,9 @@ test("the Calendar's Show menu has the same Tag select, over tasks, events and n
   await expect(item(review)).toBeVisible();
   await expect(item(task)).toBeVisible();
   await expect(item(lunch)).toHaveCount(0);
-  /* The Show button says a filter is on: the project and the tag. */
-  await expect(page.locator("[data-dag-calendar-show] .dag-calendar__held")).toHaveAccessibleName("2 filters on");
+  /* Display says two of its options are on: the project and the tag — as a number, never a hue. */
+  await expect(page.locator("[data-dag-calendar-show]")).toHaveAccessibleName("Display, 2 on");
+  await expect(page.locator("[data-dag-calendar-show] .dag-headerpop__held")).toHaveText("2");
 
   await select.selectOption({ label: "No tag" });
   await expect(item(lunch)).toBeVisible();

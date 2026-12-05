@@ -291,11 +291,14 @@ export function LineButton({
   label,
   onOpen,
   pressed,
+  expanded,
 }: {
   kind: "filter" | "order" | "display";
   label: string;
   onOpen(el: HTMLElement): void;
   pressed?: boolean;
+  /** Whether the menu it opens is open: said to a screen reader, as every header toggle says it. */
+  expanded?: boolean;
 }) {
   const Icon = kind === "filter" ? ListFilter : kind === "order" ? ArrowUpDown : SlidersHorizontal;
   return (
@@ -304,9 +307,11 @@ export function LineButton({
       size="sm"
       className="dag-tasks__line-button"
       aria-haspopup="menu"
+      aria-expanded={expanded ?? false}
       aria-label={label}
       data-on={pressed ? "" : undefined}
       {...{ [`data-dag-tasks-${kind}-button`]: "" }}
+      data-dag-display={kind === "display" ? "" : undefined}
       onClick={(e) => onOpen(e.currentTarget)}
     >
       <Icon size={14} strokeWidth={2} aria-hidden="true" />
