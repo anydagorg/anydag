@@ -41,6 +41,7 @@ import { finished, stateRank, type Task } from "../note/task";
 import { inTemplates } from "../note/template";
 import { inWeek, plusDays, plusWeeks, weekDays, weekHolding, weeksBetween } from "../note/week";
 import { instantOf } from "../note/zone";
+import { type KeptRow, matchKept, movedTo, type Tie } from "./kept";
 
 /** The three ranges an answer is asked for. */
 export const RANGES = ["day", "week", "month"] as const;
@@ -79,6 +80,11 @@ export interface RangeIndex {
   templates?: string | null;
   /** The other calendars' occurrences over the days asked, and a day either side. */
   outside?: readonly OutsideIn[];
+  /**
+   * How the outside events the kept files name stand (#739), by `tieKey`: a kept file and the outside
+   * event it was kept from are one row, not two (`matchKept`). Absent, every kept file is a plain event.
+   */
+  ties?: ReadonlyMap<string, Tie>;
 }
 
 /** A task as the plan reads it: its note, its title, the task and what its plan says today. */
@@ -103,8 +109,13 @@ export interface RangeEvent {
   /** The day the series puts this occurrence on, and the series' own lines (#736). */
   occurrence?: string;
   series?: NoteEvent;
-  /** From another calendar (#738): not a file. Absent, from the vault. */
-  outside?: { calendar: string; read: string | null };
+  /** From another calendar (#738): not a file — its calendar's name and id, and the event's `UID`. Absent, from the vault. */
+  outside?: { calendar: string; read: string | null; id: string; uid: string };
+  /**
+   * A file kept from another calendar's event, whose calendar is here (#739): `same`, `moved` — drawn at
+   * the outside event's time now, the file keeping its own until the person says yes — or `gone`.
+   */
+  kept?: KeptRow;
 }
 
 /** What a mark is. */
@@ -377,7 +388,8 @@ export function eventPlaces(
 /** An outside occurrence, placed as a vault event is. */
 function outsidePlace(o: OutsideIn, zone: string): RangeEvent {
   const event = o.where ? { ...o.event, where: o.where } : o.event;
-  return { name: outsideKey(o), title: o.title, event, ...placed(event, zone), outside: { calendar: o.calendar, read: o.read } };
+  const outside = { calendar: o.calendar, read: o.read, id: o.id, uid: o.uid };
+  return { name: outsideKey(o), title: o.title, event, ...placed(event, zone), outside };
 }
 
 /** The days being filled: each by its date, the first and the last, and what is left out (templates). */
@@ -422,15 +434,23 @@ function putProjects(f: Filling, index: RangeIndex): void {
 
 /**
  * The vault's events and the other calendars': all day as a mark, timed as an event, on each day it
- * touches. An event whose days as written are further than a day from the range is not placed.
+ * touches. An event whose days as written are further than a day from the range is not placed. A kept
+ * file stands for the outside occurrences it was kept from, which are left out (#739, `matchKept`), and
+ * one whose outside event moved is placed at that event's time now.
  */
 function putEvents(f: Filling, index: RangeIndex, now: RangeNow): void {
+  const outside = index.outside ?? [];
+  const ones = outside.map((o) => ({ calendar: o.calendar, uid: o.uid, ...o.event, key: outsideKey(o) }));
+  const { rows, hidden } = index.ties ? matchKept(index.events ?? {}, ones, index.ties) : { rows: undefined, hidden: undefined };
   const placedEvents: RangeEvent[] = [];
-  for (const [name, event] of Object.entries(index.events ?? {})) {
+  for (const [name, written] of Object.entries(index.events ?? {})) {
+    const kept = rows?.get(name);
+    const event = kept?.state === "moved" ? movedTo(written, kept.now) : written;
     if (index.tasks?.[name] || f.skip(name) || (!event.repeat && writtenFar(event, f.near))) continue;
-    placedEvents.push(...eventPlaces(name, titleOf(index, name), event, f.first, f.last, now.zone));
+    const places = eventPlaces(name, titleOf(index, name), event, f.first, f.last, now.zone);
+    placedEvents.push(...(kept ? places.map((p) => ({ ...p, kept })) : places));
   }
-  for (const o of index.outside ?? []) placedEvents.push(outsidePlace(o, now.zone));
+  for (const o of outside) if (!hidden?.has(outsideKey(o))) placedEvents.push(outsidePlace(o, now.zone));
   for (const item of placedEvents) {
     if (!item.allDay) onDays(f, item.first, item.last, (d) => d.events.push(item));
     else {

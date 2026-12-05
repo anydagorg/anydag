@@ -506,6 +506,17 @@ export function titled(asked: string, text: string): { name: string; text: strin
   return { name, text: leafOf(name) === title ? withoutTitle(text) : text };
 }
 
+/** A new note made with `text`, filed under its title in `asked`'s folder (`titled`): the name it settled on. A name the store refuses is a 400. */
+export async function createTitled(s: Session, asked: string, text: string): Promise<string> {
+  const filed = titled(asked, text);
+  try {
+    return await s.vault.create(filed.name, "note", filed.text);
+  } catch (e) {
+    if (e instanceof Refused) throw err(400, e.message);
+    throw e;
+  }
+}
+
 /**
  * `c.json`, written a key at a time with the thread handed back between: the listing of 50,000 files
  * is 9 MB of JSON, and in one `JSON.stringify` that is 50 ms every other request waits (#283). The

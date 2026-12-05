@@ -35,6 +35,7 @@ import { type JoinChange, joinOf, type ProjectChange, projectOf, withJoin, withP
 import { type SeriesChange, withSeries } from "../src/note/repeat";
 import { occurrences } from "../src/note/series";
 import { withRemind } from "../src/note/remind";
+import { type Kept, withKept } from "../src/note/kept";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
 import { type RelationChange, withRelations } from "../src/note/relations";
@@ -231,6 +232,7 @@ interface NoteEdit {
   event?: EventChange;
   series?: SeriesChange;
   remind?: string | null;
+  kept?: Kept | null;
   tags?: TagChange;
   title?: string;
   project?: ProjectChange;
@@ -250,6 +252,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.series) return withSeries(text, edit.series);
   /* The reminder's writer, its own line after the event's (#737). */
   if (edit.remind !== undefined) return withRemind(text, edit.remind);
+  /* The two lines an event kept from another calendar names it by (#739). */
+  if (edit.kept !== undefined) return withKept(text, edit.kept);
   if (edit.tags) return withTags(text, edit.tags);
   if (edit.project) return withProject(text, edit.project);
   if (edit.join) return withJoin(text, edit.join);

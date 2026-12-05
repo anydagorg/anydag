@@ -3,11 +3,13 @@
  * `src/calendar/range.ts`'s `calendarRange`, the page's own, worked out over the listing the server
  * keeps (`Vault.tree()`, the index) — no file is read to answer it. This reads the three things only
  * the server knows here: today in the vault's time zone (`zoneOf`), the person's *Weeks start on* when
- * the caller does not say one, and the other calendars' copies (#738) over the days asked.
+ * the caller does not say one, the other calendars' copies (#738) over the days asked, and how the
+ * outside events the kept files name stand in them (#739), so a kept file and its event are one row.
  */
 
 import type { Hono } from "hono";
 
+import { type Tie, tieKey, tiesAsked } from "../../src/calendar/kept";
 import { calendarRange, type OutsideIn, RANGES, type RangeKind, rangeDays } from "../../src/calendar/range";
 import { todayIn } from "../../src/note/plan";
 import { dueOf } from "../../src/note/task";
@@ -31,6 +33,11 @@ function outsideOver(s: Session, first: string, last: string): OutsideIn[] {
   }));
 }
 
+/** How the outside events the vault's kept files name stand (#739), by `tieKey`: read off the copies the app has. */
+function tiesOf(s: Session, events: Parameters<typeof tiesAsked>[0]): Map<string, Tie> {
+  return new Map(tiesAsked(events).map((k) => [tieKey(k), s.calendars.tie(k.from, k.uid)]));
+}
+
 export function calendarRangeRoutes(app: Hono, s: Session): void {
   app.get("/__board/calendar", async (c) => {
     const rawRange = c.req.query("range");
@@ -50,7 +57,11 @@ export function calendarRangeRoutes(app: Hono, s: Session): void {
     const over = rangeDays(range === "month" ? "month" : "week", date, weekStart);
     const outside = outsideOver(s, over.first, range === "month" ? over.last : plusDays(over.last, 7));
     return c.json(
-      calendarRange({ ...tree, templates: s.vault.templatesFolder(), outside }, { range, date }, { today, weekStart, zone }),
+      calendarRange(
+        { ...tree, templates: s.vault.templatesFolder(), outside, ties: tiesOf(s, tree.events) },
+        { range, date },
+        { today, weekStart, zone },
+      ),
     );
   });
 }

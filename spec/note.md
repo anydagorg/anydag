@@ -71,6 +71,7 @@ none of them.
 | `start` `end` `where` | an **event** (below), unless the note is a task or a project |
 | `repeat` `until` `skip` | a **series**: an event that repeats (below) |
 | `remind` | an event's **reminder** (below) |
+| `from` `uid` | an event **kept from another calendar** (below) |
 | `tags` | the **tags** (below) |
 
 A `status:` line is not one of them. It is the author's, like any key the table does not name.
@@ -372,6 +373,26 @@ no event it means nothing. When an app shows it, and whether it shows one missed
 
 Cases: `event-remind`, `event-remind-spelling`, `event-remind-invalid`.
 
+#### Kept from another calendar
+
+An event kept from another calendar names the event it came from by two keys (v0.2, #739): `from`,
+**the name** the app gives that calendar, and `uid`, the outside event's own id, its calendar file's
+`UID`. Each is read when it is a string: trimmed, it is the value, and a blank one is none. An event
+is kept when **both** read; one alone, or a value that is not a string, ties it to nothing, the event
+is read as it would be without them, and the lines are the author's. The two are part of an event
+only: on a note that is no event they mean nothing.
+
+**`from` is never an address.** A calendar's address usually carries what reads the whole calendar,
+and a vault is synced, shared and exported: it holds only the name. Which calendar a name means is
+the app's, on the machine that reads the file; where no calendar of that name is added the event is
+a plain event at the times it holds, and nothing about it is an error.
+
+**The file's own lines are its time.** An app that has the calendar may show where the outside event
+is now — that it moved, or is gone from its calendar — but a reader reports `start` and `end` as the
+file writes them, and an app writes a moved time to the file only when the person asks.
+
+Cases: `event-kept`, `event-kept-half`, `event-kept-not-string`.
+
 #### Tags
 
 Tags are read **from the lines of the frontmatter, not from YAML**, so a block YAML cannot read can
@@ -551,6 +572,18 @@ last line, the first present of `skip`, `until`, `repeat`, `where`, `end` and
 has none of them. A writer checks the value first and refuses one that is no reminder, saying why.
 
 Cases: `event-remind`, `event-remind-remove`, `event-remind-series`.
+
+### Kept from another calendar
+
+An edit is `{"kept": {"from", "uid"} | null}`. Each value is trimmed and written as the tags writer
+writes an entry, bare when every YAML reads it back as the same string and as a JSON string
+otherwise; `null` takes both lines out. The lines are set by *Setting keys*; a new `from` goes right
+after the event's last line, the first present of `remind`, `skip`, `until`, `repeat`, `where`, `end`
+and `start`, and a new `uid` right after `from`.
+
+**A new kept event** is its title, `kind: event`, its `start`, its `end` and its `where`, each as the
+outside event has them — an event that had no end is given none — then `from` and `uid`, then its
+body. Cases: `event-kept`, `event-kept-remove`, `event-kept-quoted`.
 
 ### Tags
 

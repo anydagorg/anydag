@@ -1,0 +1,4 @@
+{
+  "about": "`from:` goes after the event's last line (here its reminder) and `uid:` after it; every other byte stays (#739).",
+  "kept": {"from": " Work ", "uid": "7f3a9c@calendar.example.com"}
+}
