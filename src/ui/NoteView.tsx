@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject, type R
 import { useBlockEditor, type NoteEditor } from "@/blocks";
 import { concerns, onNote } from "@/board/events";
 import { openDoc } from "@/board/prefetch";
-import { mintTaskNumber, moveBoard, retitleFile, type LoadProblem } from "@/board/useBoard";
+import { logTask, mintTaskNumber, moveBoard, retitleFile, type LoadProblem } from "@/board/useBoard";
 import { joinNote, pageTitle, splitNote } from "@/note/format";
 import { blockAt, load, plan, saved, settle, type Loaded, type NoteBlock } from "@/note/markdown";
 import { anchorsOf } from "@/note/anchors";
@@ -14,6 +14,7 @@ import { useTabActive } from "@/ui/tabs/keep";
 import { merge3 } from "@/note/merge";
 import { folderOf, projectFolders, projectFor, projectOf, withProject, type Project, type ProjectChange } from "@/note/project";
 import { taskChangeFor, taskOf, withTask, type Task, type TaskChange, type TaskFacts } from "@/note/task";
+import { taskLogWords } from "@/note/tasklog";
 import { tagsOf, withTags, type TagChange } from "@/note/tags";
 import type { Hue } from "@/dsl/ir";
 import { NoteMarkdown, resolverFor } from "@/view/NoteRead";
@@ -27,6 +28,7 @@ import { typing } from "@/edit/useEditor";
 import { Button } from "@/ui/controls";
 
 import { EventBar, EventLine } from "./EventBar";
+import { PageLoading } from "./StateForm";
 import { FileProblem } from "./FileProblem";
 import { NoteTitle, NoteTitleRead, takeNaming } from "./NoteTitle";
 import { registerPendingWrites } from "./pendingWrites";
@@ -354,6 +356,9 @@ export function NoteView({
   const writing = useRef<Promise<void> | null>(null);
   /** The wait before the next retry of a failed save; back to the first on any save that lands. */
   const backoff = useRef(RETRY_FIRST_MS);
+  /* Whether the last save that had something to write landed: a task's log line follows only a
+     change the file took (#717). */
+  const saveLanded = useRef(true);
   /** `flush` as of the last render, for the retry timer — a callback cannot name itself. */
   const again = useRef<(leaving?: boolean) => Promise<void>>(async () => {});
   const applying = useRef(false);
@@ -511,6 +516,7 @@ export function NoteView({
           timer.current = setTimeout(() => void again.current(false), wait);
         };
         const put = await putNote(name, text, h.base, leaving);
+        saveLanded.current = put.ok;
         if (put.ok) {
           backoff.current = RETRY_FIRST_MS;
           /* The frontmatter the page holds *now*, not the one this save started from: a bar pressed
@@ -538,6 +544,7 @@ export function NoteView({
           return;
         }
         const second = await putNote(name, merged, theirs.base);
+        saveLanded.current = second.ok;
         /* Retried from the top: `held` still names the base before theirs, so the next attempt meets
          the same 409 and merges again, against whatever the file holds by then. */
         if (!second.ok) return failed(second);
@@ -673,11 +680,18 @@ export function NoteView({
         if (!h) return;
         const front = withTask(h.front, taskChangeFor(h.front, asked));
         if (front === h.front) return;
+        const words = taskLogWords(taskOf(h.front), taskOf(front));
         held.current = { ...h, front };
         tell(taskOf(front));
         /* A note made a task is no event, so an event's bar gives way to the task's. */
         tellEvent(eventOf(front));
-        void flush(false);
+        /* The log's line for a change of state or owner (#717) once the change is in the file: the
+           server appends it, an outside write this page adopts like any other, and the line is never
+           in the editor's way — the frontmatter this page writes is not where it goes. */
+        void flush(false).then(async () => {
+          if (!saveLanded.current) return;
+          for (const w of words) await logTask(nameRef.current, w);
+        });
       };
       const h = held.current;
       if (!h) return;
@@ -1060,6 +1074,10 @@ export function NoteView({
         </Toast>
       ) : null}
 
+      {/* The page is the note's frame; its body is blank for the beat, then one quiet line says
+          what is being read (#665, decision 5.4). */}
+      <NoteLoading status={status} opened={opened} name={name} />
+
       {snapshot ? (
         body !== null ? (
           <>
@@ -1170,6 +1188,11 @@ export function NoteView({
       {sidePanel && taskProps ? <TaskPanel {...taskProps} tags={taskTags} /> : null}
     </main>
   );
+}
+
+/** The note's page while it is read: blank for the beat, then one quiet line (#665). */
+function NoteLoading({ status, opened, name }: { status: Status; opened: Opened | null; name: string }) {
+  return status.kind === "loading" && !opened ? <PageLoading label={`Reading “${name}”…`} /> : null;
 }
 
 const NO_TAGS: string[] = [];

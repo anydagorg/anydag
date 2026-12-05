@@ -1,0 +1,15 @@
+{
+  "about": "Only a task keeps a log: a plain note's `## Log` is its own text, and no `log` is reported.",
+  "bom": false,
+  "frontmatter": "title: Meeting",
+  "body": "## Log\n- 2026-12-02 10:05  We met.\n",
+  "title": "Meeting",
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

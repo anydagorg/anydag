@@ -19,7 +19,8 @@ conformance/
   <kind>/write/<case>/edit.json        an edit
   <kind>/write/<case>/output.<ext>     the bytes the writer leaves, exactly
   <kind>/write/<case>/expected.json    instead of output: {"refused": true}, nothing written
-  vault/paths.json  vault/names.json  vault/ids.json  references/resolve.json  note/weeks.json
+  vault/paths.json  vault/names.json  vault/ids.json  references/resolve.json
+  note/weeks.json  note/occurrences.json
   grammar/<type>/<case>/input.dsl      a fence's body
   grammar/<type>/<case>/fence.json     optional: the fence's dir, aspect, layout
   grammar/<type>/<case>/expected.json  the model a reader of that grammar reports
@@ -95,8 +96,9 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
   "id": "k3f9x2m1qa" | null | false,        // false: a foreign `id:`
   "kind": "task" | "event" | "project" | null,
   "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?, "week"?, "day"?} | null,
+  "log"?: [{"at"?, "text"}],                // a task's log, when it has the section
   "project": {"status", "hue"?} | null,
-  "event": {"start", "end"?, "where"?} | null,
+  "event": {"start", "end"?, "where"?, "repeat"?, "until"?, "skip"?} | null,
   "tags": ["…"],
   "refs": [reference],
   "math": [{"tex", "display": bool, "block": bool}]
@@ -105,7 +107,9 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
 
 Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "state"?, "priority"?,
 "due"?, "start"?, "who"?, "week"?, "day"?}}`, `{"event": {"kind"?, "start"?, "end"?, "where"?}}` (each a
-value or `null`), `{"tags": {"add"?, "remove"?, "rename"?}}` or `{"title": "…"}`.
+value or `null`), `{"series": {"repeat"?, "until"?, "skip"?}}` (`skip` a list of dates, or `null`),
+`{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title": "…"}` or `{"log": {"at", "text"}}` (one
+entry added to a task's log).
 
 ### Quiz ([`quiz.md`](../quiz.md))
 
@@ -160,6 +164,7 @@ already, so no case relies on a random id.
 | `note/weeks.json`, `labels` | `value`, a `week:` value | the week it reads as, `YYYY-Www`, or `null` for none |
 | `note/weeks.json`, `days` | `week`, a label, and `weekStart`, `0` Sunday to `6` Saturday | `{"first", "last"}`, the days the week holds |
 | `note/weeks.json`, `holding` | `day`, a date, and `weekStart` | the label of the week that holds it |
+| `note/occurrences.json` | `event`, a series as a reader reports it, the days `first` to `last` and the vault's `zone` (an IANA name) | the occurrences that touch those days, earliest first: `[{"date", "start", "end"?}]` |
 
 ## Changing the suite
 

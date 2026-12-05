@@ -13,8 +13,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../server/app";
 import { Session } from "../../server/context";
 import { writePrefs } from "../../server/routes/prefs";
+import { logOf } from "../../src/note/log";
 import { todayIn } from "../../src/note/plan";
-import { plusDays, plusWeeks, weekHolding } from "../../src/note/week";
+import { isoMonday, plusDays, plusWeeks, weekHolding } from "../../src/note/week";
 import { makeEnv, readText, sweepTemps, write, type Env } from "./helpers";
 
 let env: Env;
@@ -46,6 +47,16 @@ const ok = async (res: Response | Promise<Response>) => {
 const today = () => todayIn("UTC");
 const thisWeek = (start = 1) => weekHolding(today(), start);
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** `2026-W49` as the log says it: `the week of 30 Nov 2026`, by its ISO Monday. */
+const weekSaid = (week: string) => {
+  const [y, m, d] = isoMonday(week).split("-").map(Number) as [number, number, number];
+  return `the week of ${d} ${MONTHS[m - 1]} ${y}`;
+};
+/** What the task's log says, its words only: the stamps are the clock's. */
+const logged = (name: string) => (logOf(readText(env.root, name)) ?? []).map((e) => e.text);
+const front = (text: string) => text.slice(0, text.indexOf("\n## Log"));
+
 /** Every file under the vault, with its bytes: what "writes nothing" is held to. */
 function snapshot(root: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -65,7 +76,8 @@ describe("POST /__board/task/plan", () => {
     write(env.root, "t.md", "---\nkind: task\nnumber: 1\nstate: todo\n---\nbody\n");
     const week = thisWeek();
     expect((await ok(post("/__board/task/plan", { name: "t", week }))).task).toMatchObject({ week });
-    expect(readText(env.root, "t.md")).toBe(`---\nkind: task\nnumber: 1\nstate: todo\nweek: ${week}\n---\nbody\n`);
+    expect(front(readText(env.root, "t.md"))).toBe(`---\nkind: task\nnumber: 1\nstate: todo\nweek: ${week}\n---\nbody\n`);
+    expect(readText(env.root, "t.md")).toMatch(/\n## Log\n- \d{4}-\d\d-\d\d \d\d:\d\d {2}Planned for the week of .+\n$/);
     const picked = (await ok(post("/__board/task/plan", { name: "t", day: today() }))).task;
     expect(picked).toMatchObject({ week, day: today() });
     expect(((await ok(get("/__board/list"))) as any).tasks.t).toMatchObject({ week, day: today() });
@@ -73,7 +85,9 @@ describe("POST /__board/task/plan", () => {
     const off = (await ok(post("/__board/task/plan", { name: "t", week: null }))).task;
     expect(off.week).toBeUndefined();
     expect(off.day).toBeUndefined();
-    expect(readText(env.root, "t.md")).toBe("---\nkind: task\nnumber: 1\nstate: todo\n---\nbody\n");
+    expect(front(readText(env.root, "t.md"))).toBe("---\nkind: task\nnumber: 1\nstate: todo\n---\nbody\n");
+    /* The log says the week came and went, and nothing for the pick inside it (#717). */
+    expect(logged("t.md")).toEqual([`Planned for ${weekSaid(week)}`, `Taken out of ${weekSaid(week)}`]);
   });
 
   it("a day sets the week that holds it, by the person's week start; moving the week takes the day off", async () => {
@@ -87,13 +101,14 @@ describe("POST /__board/task/plan", () => {
     const moved = (await ok(post("/__board/task/plan", { name: "t", week: "2026-W51" }))).task;
     expect(moved).toMatchObject({ week: "2026-W51" });
     expect(moved.day).toBeUndefined();
+    expect(logged("t.md")).toEqual(["Planned for the week of 7 Dec 2026", "Moved to the week of 14 Dec 2026"]);
   });
 
   it("reads a CRLF file with a byte-order mark, and the store writes it as every write is written (#649)", async () => {
     write(env.root, "t.md", "\uFEFF---\r\nkind: task\r\nstate: todo\r\n---\r\nbody\r\n");
     await ok(post("/__board/task/plan", { name: "t", week: "2026-W49" }));
     /* `withTask` keeps the CRLF and the mark (test/plan.test.ts); the store's write is LF with none. */
-    expect(readText(env.root, "t.md")).toBe("---\nkind: task\nstate: todo\nweek: 2026-W49\n---\nbody\n");
+    expect(front(readText(env.root, "t.md"))).toBe("---\nkind: task\nstate: todo\nweek: 2026-W49\n---\nbody\n");
   });
 
   it("refuses what does not read, a plain note, and nothing to do — and writes nothing", async () => {

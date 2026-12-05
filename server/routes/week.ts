@@ -2,20 +2,21 @@
  * A task's week and day (#720): `POST /__board/task/plan` sets and clears them, `GET /__board/week`
  * lists a week. The rules are `src/note/plan.ts`'s and `src/note/week.ts`'s, the page's own; this
  * reads the two things only the server knows here — the vault's time zone (`zoneOf`, *The time
- * zone*) for today, and the person's *Weeks start on* out of the app's preferences.
+ * zone*) for today, and the person's *Weeks start on* out of the app's preferences. A change of week
+ * writes its line in the task's log (#717, `src/note/tasklog.ts`).
  */
 
 import type { Hono } from "hono";
 
 import { planChangeFor, todayIn, weekTasks, type PlanNow } from "../../src/note/plan";
-import { indexedTask, taskOf, withTask } from "../../src/note/task";
+import { withTask } from "../../src/note/task";
 import { inTemplates } from "../../src/note/template";
 import { weekDays, weekHolding, weekOf, weekStartOf } from "../../src/note/week";
 import type { Session } from "../context";
-import { bodyAs, err, recompute } from "../http";
+import { bodyAs, err } from "../http";
 import { PlanBody } from "../schema/week";
+import { taskWrite, zoneOf } from "./docs";
 import { readPrefs } from "./prefs";
-import { zoneOf } from "./docs";
 
 /** `dag:week-start` (`src/settings/prefs.ts`): the person's, so the app's bundle, else the vault's. */
 const WEEK_START = "dag:week-start";
@@ -37,22 +38,16 @@ export function weekRoutes(app: Hono, s: Session): void {
       ...("day" in body ? { day: body.day ?? null } : {}),
     };
     const { weekStart } = planNow(s);
-    const text = await recompute(
-      s.vault,
-      name,
-      "note",
-      (t) => {
-        const was = taskOf(t);
+    return c.json(
+      await taskWrite(s, name, (t, was) => {
         if (!was) throw err(400, `\`${name}\` is not a task: give it a state first`);
         try {
           return withTask(t, planChangeFor(was, asked, weekStart));
         } catch (e) {
           throw err(400, (e as Error).message);
         }
-      },
-      "the task",
+      }),
     );
-    return c.json({ name, task: indexedTask(text, Date.now()) ?? null });
   });
 
   app.get("/__board/week", async (c) => {

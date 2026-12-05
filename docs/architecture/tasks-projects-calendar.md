@@ -322,7 +322,54 @@ of a task's own (a task carries tags as every document does, *Tags* below, and a
 about, never who does it or how urgent it is); a state set of a person's own (seven fixed words are what the
 columns are and what both parsers can be held to); sub-tasks as files (a check item in the
 description is one); and a manual order within a column (nothing stores one). Tasks are reached
-over MCP too: `task_list`, `task_create`, `task_set`.
+over MCP too: `task_list`, `task_create`, `task_set`, `task_log`.
+
+### The log (#717)
+
+A task remembers what happened to it in its own file (T2.3): the **last section is `## Log`**, one
+line for each entry, a local date and time with no zone in the vault's time zone (*The time zone*:
+`zoneOf` on the server), two spaces, then the words.
+
+    ## Log
+    - 2026-11-30 09:12  Inbox to Todo
+    - 2026-12-02 10:05  Todo to In progress
+    - 2026-12-03 16:30  Two calls done. Both stopped at the CSV step.
+
+- **One reader and one writer, `src/note/log.ts`**, format code the server and the CLI bundle.
+  `logOf` reads the entries when the last level-one-or-two heading outside a fence is `## Log`;
+  `withLogEntry` **adds one line at the end of the file and changes no byte before it** — the result
+  starts with the text it was given, the new line takes the line break the file's last one has, and a
+  last line with no break is ended first. A task with no entry has no section; the first entry makes
+  it, behind a blank line. What the store then writes is the canonical form, as for every write (#649).
+  The log is not the task's body: `taskFactsOf` stops at it, so a task whose only text is its log has
+  no page mark, and a box in the log is no check item.
+- **The app writes a line when the state, the week, the project or the owner changes**
+  (`src/note/tasklog.ts`): `Todo to In progress`, `Moved to Launch` and `Moved out of Launch`,
+  `Handed to claude-code` and `Back from claude-code`. Nothing for a note becoming a task or a task a
+  note, and nothing for a priority or a date. **A change of week** (#720) is `Planned for the week of
+  7 Dec 2026`, `Moved to the week of 14 Dec 2026` or `Taken out of the week of 7 Dec 2026`, written
+  between the state's line and the owner's. A week is said by the ISO Monday that names it, which is
+  in that week whatever day weeks start on, so the line stays true when the person changes *Weeks
+  start on*. A day picked inside the week it was already in is no change of week, and carried over
+  is worked out, so it writes nothing.
+- **Where each line is written.** `POST /__board/task` appends the state's and the owner's lines in
+  the same write as the change, inside `recompute`, so the Tasks page, a card, a row's menu and
+  `task_set` all log; `POST /__board/task/plan` does the same for the week's, so `task_plan` logs. A move is `POST /__board/rename`: when it takes a task into another project
+  (read off the listing from before the move) the route appends `Moved to …` after it; a line that
+  cannot be written does not undo the move. **The task's own page** writes its frontmatter itself
+  (above), so once that save has landed it asks `POST /__board/task/log` for the line, and adopts the
+  server's append like any outside write — the line is never in the editor's way.
+- **`POST /__board/task/log {name, text}`** is a person's or an agent's line, stamped by the server;
+  `task_log` is the MCP tool, and its line is the file's last exactly as a typed one is. A blank text,
+  or a note that is not a task, is a 400. The person also types lines in the editor.
+- **Two lines added at the same moment both land.** Every one is an append at the end. A route that
+  meets a moved file recomputes from the text that beat it (`recompute`), so its line goes under the
+  other; the note's own save that meets an append merges two appends — theirs, then ours — instead of
+  asking (`bothAppended` in `src/note/merge.ts`), where a line merge would see both changing the end.
+- **An old entry is changed or taken out by editing the text**, and nothing else does it. How the log
+  is drawn on the task's page, and its *Add a line* field, are #727's.
+
+Names claimed, grepped first: `POST /__board/task/log`, the MCP tool `task_log`, and the `## Log` heading.
 
 ## Projects
 
@@ -540,8 +587,8 @@ or `days` — `1` for the view this browser used last — with `date=` and `days
 | Where | What it does |
 |---|---|
 | the sidebar | **Calendar** opens the page; **New event** makes `untitled` at the next whole hour, an hour long, and names it in its title; an event's row wears a calendar clock; a row's menu makes a plain note an event, or an event a note |
-| the Calendar page | an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a run of 1–14 days as an all-day row over an hour grid, or the same week as rows — one day to a row with the hours across — with a small month beside it; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
-| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; the top bar's `⋯` has *Not an event*, and a plain note's has *Make it an event* |
+| the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a run of 1–14 days as an all-day row over an hour grid, or the same week as rows — one day to a row with the hours across — with a small month beside it; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
+| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, *Repeats* when it does (words, read-only: the file's `repeat:` line says it), and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; the top bar's `⋯` has *Not an event*, and a plain note's has *Make it an event* |
 | a task's own page | a *Starts* date beside *Due* |
 | a board | a placed event's card says *Event* and when |
 | a project's bar | *Open calendar*, filtered to it |
@@ -576,6 +623,47 @@ Sixteen things are load-bearing:
 - **An event across days is one event**: one file, one entry in `/__board/list`'s `events` and the
   index, one row in `event_list` — never one a day — and `itemsOf` gives it a first and a last day,
   which the month and the all-day row draw as one bar across them.
+- **An event repeats by three lines, and one file is the series** (#736, C2.1): `repeat:` — `daily`,
+  `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`, read by `repeatOf`, no `rrule:` — `until:`,
+  the last day it can fall on, **included**, and `skip:`, the dates it does not happen, written as a
+  flow list earliest first (`withSeries`, `src/note/repeat.ts`; `until:` and `skip:` are read only on a
+  series). The occurrences are **worked out for a range and never stored**, by one pure function,
+  `occurrences` in `src/note/series.ts` (series + range + zone → occurrences), which the calendar's
+  `itemsOf` (through `occurrencesOf`), `event_list` and the occurrence route all call. Its rules,
+  held by `test/series.test.ts` and `spec/conformance/note/occurrences.json`:
+  - **The start is the first occurrence** and each later one is a step **counted from the start**,
+    never from the one before — so a short month drags no later one back.
+  - **`monthly` on a day the month lacks falls on the month's last day**: 31 January → 28 (29)
+    February → 31 March → 30 April. **`yearly` on 29 February falls on 28 February** in a year
+    without one. `weekdays` is the start, whatever day it is, then each Monday to Friday after it.
+  - **An occurrence keeps the series' wall-clock time in the vault's zone** (*The time zone*): the
+    start's clock reading there, on the occurrence's date, with that day's offset — a weekly nine
+    o'clock is at nine across both Europe's and the United States' changes. A time inside a
+    spring-forward gap is an hour on (`instantOf`'s rule); a time written with no offset stays one.
+    The server reads it in the vault's zone, the page in the viewer's — which is the vault's unless
+    a person chose another.
+  - **It jumps to the range**: `firstStep` is arithmetic — days, weeks, months or years from the
+    start to the range — so a range a year away from a series ten years old costs what the range
+    holds. `weekdays` walks the range's own days. At most `MOST_OCCURRENCES` (1,100) per call.
+  - An occurrence's **date** is what `skip:` names and what `until:` is compared with.
+- **Moving or changing one occurrence asks *this one* or *all*.** On the calendar, an occurrence
+  (`CalItem.occurrence`, its series in `CalItem.series`, `name` the series' file — so a click opens the
+  series) is dragged like any event, and **where it is let go a menu asks** — `ScopeMenu`, the item
+  menu's own control (`MenuCard`): *This one* or *All*, Escape writing nothing. **All** writes the one
+  file: `seriesMoved` carries the occurrence's move back to the series' first — its start and end
+  keeping their clock, and `until:` and `skip:` moved the same days, so every occurrence follows and
+  none falls off the end. **This one** is `POST /__board/event/occurrence`: the server checks the
+  date is an occurrence of the file as it read it, writes **a new file** — the series' text, body
+  and place included, without `repeat:`, `until:` and `skip:` (`detachedText`), at the new times,
+  titled as the series and named `<title> <date>` — and then **the series with the date in its
+  `skip:`, over the sha1 it read**. If that second write is refused the server deletes the copy and
+  answers 409, *nothing was written*; if even that fails it says, in words, which two files to look
+  at. The page shows a refusal in a toast (`data-dag-calendar-refused`). In MCP, `event_set` takes
+  `scope: "this" | "all"` — **required when the event repeats** — and `date` for *this one*;
+  `event_create` takes `repeat` and `until`, and `event_list` reports `repeat` (rule, `until`,
+  `skip`) and, given `since` and `until`, each series' `occurrences` there. An event's own page is
+  its series: what it changes is *all*, and it says how the event repeats, read-only
+  (`data-dag-eventbar-repeat`).
 - **One parser reads it**, `eventOf` from `src/note/event.ts`, which the server imports, held to
   `test/fixtures/events.json` — the moments too (`whenOf`), lenient in spelling only: a space or a `t` for the `T`,
   `+0200` and `+02` for `+02:00`. **They check the form and never the order**: whether an end comes
@@ -681,7 +769,9 @@ Names claimed, grepped first: `dag-calendar*`, `dag-cal-*`, `dag-cal-mini*`, `da
 `dag-eventbar*` (since #735 `dag-eventbar__where*`, `dag-eventbar__open` and `dag-eventbar__place`
 too), `dag-eventline`, `dag-sidebar__event`, `data-dag-calendar*`, `data-dag-cal-*` (`data-dag-cal-place`),
 `data-dag-cal-mini*`, `data-dag-cal-rows`, `data-dag-cal-row`, `data-dag-cal-start`,
-`data-dag-eventbar*` (`data-dag-eventbar-where`, `data-dag-eventbar-open`, `data-dag-eventbar-place`),
+`data-dag-eventbar*` (`data-dag-eventbar-where`, `data-dag-eventbar-open`, `data-dag-eventbar-place`, and since #736
+`data-dag-eventbar-repeat`), `data-dag-eventline-repeat`, `dag-calendar__repeat`, `data-dag-cal-occurrence`,
+`data-dag-cal-scope`, `data-dag-cal-scope-item`, `data-dag-calendar-refused`,
 `data-dag-eventline`, `data-dag-sidebar-calendar`, `data-dag-sidebar-new-event`,
 `data-dag-sidebar-event`, `data-dag-note-make-event`, `data-dag-projectbar-calendar`, and for the
 menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-moving`,
@@ -722,8 +812,8 @@ gets that date's offset.
 Names claimed, grepped first: `data-dag-setting-time-zone` and the storage keys `dag:time-zone` and
 `dag:time-zone-seen`.
 
-**Out, and why:** Google Calendar sync, reminders and notifications; recurring events (a small
-language of its own, and the first thing that would need a time zone per event rather than an
-offset); attendees (the description holds them; C2.0 left guests out);
+**Out, and why:** Google Calendar sync, reminders and notifications; the calendar standard's
+repeat rules (`rrule:`, rejected at C2.1 — they say *the third Thursday* and nobody writes them by
+hand), and repeating tasks (T2.0); attendees (the description holds them; C2.0 left guests out);
 a colour per event (a project's is the colour); and quizzes and boards on the calendar
 (a board's created date is already in the listing).

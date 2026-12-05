@@ -2,7 +2,7 @@
 
 Generated from `docs/parity.json` by `npm run parity` — edit that file, never this one.
 
-**149 features, 0 gaps, 88 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
+**151 features, 0 gaps, 90 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
 through each of the three ways in: a route the page calls, an `anydag` command, an MCP tool. A name is
 done; ↳ is covered by something more general in that interface; ✗ is refused on purpose; · is outside the
 admin CLI — `anydag` administers vaults, files as whole documents, the trash, sync, logs, pictures and
@@ -87,6 +87,7 @@ above must say so. The one switch today is `cloud`, and no release build says it
 | Every task, with its number, state, priority, due date, who, project and tags; one number, project, state or tag | `GET /__board/list` | · | `task_list` |
 | Make a task, with the vault's next number, in the vault's tasks folder or a project's | `POST /__board/create` | · | `task_create` |
 | Change a task's state (one of seven), priority, due date, start date or who, or make a note a task and back | `POST /__board/task` | · | `task_set` |
+| Add a line to a task's log, the last section of its file; the app adds its own on a change of state, project or who | `POST /__board/task/log` | · | `task_log` |
 | Give a task the vault's next number (#31), never one given before, also after its task was trashed | `POST /__board/task/number` | · | ↳ `task_create` `task_set` [13] |
 | Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week | `POST /__board/task/plan` | · | `task_plan` |
 | A week's tasks, with what is carried into this week from a week that ended, left this week, picked for today or overdue — worked out, never written | `GET /__board/week` | · | `task_week` |
@@ -95,9 +96,10 @@ above must say so. The one switch today is `cloud`, and no release build says it
 
 | Feature | REST | CLI | MCP |
 |---|---|---|---|
-| Every event, with when it starts and ends and where it is, soonest first; one project or tag | `GET /__board/list` | · | `event_list` |
-| Make an event: a note that says kind: event, with a start, an end and a place | `POST /__board/create` | · | `event_create` |
-| Move an event, say where it is, or make a note an event and back | `POST /__board/event` | · | `event_set` |
+| Every event, with when it starts and ends, where it is and how it repeats — a series once, with its occurrences in a range — soonest first; one project or tag | `GET /__board/list` | · | `event_list` |
+| Make an event: a note that says kind: event, with a start, an end, a place, and how it repeats | `POST /__board/create` | · | `event_create` |
+| Move an event, say where it is, make it repeat (`repeat`, `until`, `skip`), or make a note an event and back | `POST /__board/event` | · | `event_set` |
+| Move or change one occurrence of an event that repeats alone (this one): a file of its own, and the date in the series' skip | `POST /__board/event/occurrence` | · | `event_set` |
 
 ## Projects
 

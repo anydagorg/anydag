@@ -1,8 +1,6 @@
 import {
   CalendarPlus,
   FileText,
-  FolderOpen,
-  FolderPlus,
   GraduationCap,
   LibraryBig,
   LockOpen,
@@ -22,6 +20,7 @@ import { chordFor } from "@/edit/bindings";
 import { finished, overdue, today } from "@/note/task";
 import { lockedAffordance, refuseLocked, setLocked } from "@/settings/lock";
 
+import { StateForm } from "./StateForm";
 import { Button } from "@/ui/controls";
 
 import { Logo } from "./Logo";
@@ -413,37 +412,43 @@ export function NoVault() {
 
   return (
     <div className="dag-novault" data-dag-novault="">
-      <section className="dag-welcome" aria-label="No vault open">
-        <Logo size={28} />
-        <h1 className="dag-welcome__title">{asking === "create" ? "Create a vault" : "Open a vault"}</h1>
-        <p className="dag-welcome__hint">
-          {asking === "create"
+      <StateForm
+        title={asking === "create" ? "Create a vault" : "Open a vault"}
+        sentence={
+          asking === "create"
             ? "Give it a name and say which folder it lives in. A vault is that folder — its boards, notes and files."
-            : "A vault is a folder of boards, notes and files. Open one you have, or start a new one."}
-        </p>
+            : "A vault is a folder of boards, notes and files. Open one you have, or start a new one."
+        }
+        actions={
+          asking
+            ? []
+            : [
+                {
+                  label: "Open folder…",
+                  onClick: () => void open(),
+                  data: { "data-dag-welcome-open-folder": "" },
+                },
+                {
+                  label: "Create vault…",
+                  onClick: () => setAsking("create"),
+                  data: { "data-dag-welcome-create-vault": "" },
+                },
+              ]
+        }
+        data={{ "data-dag-novault-state": "" }}
+      >
         {asking === "open" ? (
           <OpenFolderForm onCancel={() => setAsking(null)} />
         ) : asking === "create" ? (
           <CreateVaultForm onCancel={() => setAsking(null)} />
-        ) : (
-          <div className="dag-welcome__acts">
-            <Button variant="primary" data-dag-welcome-open-folder="" onClick={() => void open()}>
-              <FolderOpen {...ICON} aria-hidden="true" />
-              <span>Open folder…</span>
-            </Button>
-            <Button data-dag-welcome-create-vault="" onClick={() => setAsking("create")}>
-              <FolderPlus {...ICON} aria-hidden="true" />
-              <span>Create vault…</span>
-            </Button>
-          </div>
-        )}
+        ) : null}
         {problem ? (
           <p className="dag-vault__problem" role="alert" data-dag-vault-problem="">
             {problem}
           </p>
         ) : null}
         <RecentVaults />
-      </section>
+      </StateForm>
     </div>
   );
 }
