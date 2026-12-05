@@ -3,14 +3,13 @@ import {
   ArrowUpRight,
   CalendarClock,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
   ExternalLink,
   FileText,
-  ListFilter,
   Lock,
+  Plus,
   Repeat,
   Sun,
   Trash2,
@@ -93,7 +92,9 @@ import { withVault } from "@/vault/current";
 
 import { startDrag } from "./pointerDrag";
 import { TaskGlyph } from "./TaskGlyph";
-import { IconButton, Switch } from "./controls";
+import { Button, IconButton, Switch } from "./controls";
+import { DisplayPopover } from "./HeaderPopover";
+import type { PageHeader } from "./Toolbar";
 import { NO_PROJECT, type ProjectFilter } from "./projectFilter";
 import { tagMatches, type TagFilter } from "./tagFilter";
 import { TagSelect } from "./tags/TagFilter";
@@ -337,6 +338,7 @@ function useScope(settle: (name: string, got: Moved | null) => void) {
 }
 
 export function CalendarView({
+  header,
   list,
   view,
   day,
@@ -354,6 +356,8 @@ export function CalendarView({
   onTrash,
   locked = false,
 }: {
+  /** The page header, which this page hands its views, its range, Today, Display and New event (#668). */
+  header: PageHeader;
   list: BoardTree;
   view: CalView;
   /** The day the view is around — the address's `date`, today when it has none. */
@@ -548,84 +552,77 @@ export function CalendarView({
 
   const scopeValue = scope.kind === "project" ? scope.name : scope.kind === "none" ? NO_PROJECT : "";
 
+  const held = heldBack(hidden, scope, tagFilter);
+  /* *New event*: the card a click on an empty day opens, for today when it is in view, else the day the view is on. */
+  const newEvent = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    ask(inRange(today, first, last) ? today : day, null, r.left, r.bottom);
+  };
+
   return (
-    <main
-      className="dag-calendar"
-      data-dag-calendar={view}
-      data-dag-calendar-first={first}
-      data-dag-calendar-last={last}
-      onDragOver={dropped.onDragOver}
-      onDrop={dropped.onDrop}
-    >
-      {/* The title on the left and every control in one cluster on the right: the day's
-          arrows were on the left, the views in the middle and the filters on the right, so moving a
-          week and changing what showed were three trips across the page. */}
-      <div className="dag-calendar__bar">
-        <h1 className="dag-calendar__title" data-dag-calendar-title="">
-          {titleOf(view, day, first, last)}
-        </h1>
-        <div className="dag-calendar__cluster">
-          <span className="dag-calendar__move">
-            <button type="button" className="dag-calendar__today" data-dag-calendar-today="" onClick={() => onGo({ day: null })}>
-              Today
-            </button>
-            <span className="dag-calendar__step">
+    <>
+      {header({
+        views: (
+          <div className="dag-calendar__views" role="radiogroup" aria-label="View">
+            {VIEWS.map((v) => (
               <button
+                key={v}
                 type="button"
-                className="dag-icon"
+                role="radio"
+                aria-checked={view === v}
+                className="dag-tasks__layout-choice"
+                data-dag-calendar-view={v}
+                onClick={() => onGo({ view: v })}
+              >
+                {VIEW_LABEL[v]}
+              </button>
+            ))}
+          </div>
+        ),
+        others: daysCount(view, count, onGo),
+        children: (
+          /* The range and its two steps, then Today: moving a week and reading which week it is are
+             one place. */
+          <span className="dag-calendar__move">
+            <h1 className="dag-calendar__title" data-dag-calendar-title="">
+              {titleOf(view, day, first, last)}
+            </h1>
+            <span className="dag-calendar__step">
+              <IconButton
+                size="sm"
                 aria-label="Earlier"
-                title="Earlier"
                 data-dag-calendar-prev=""
                 onClick={() => onGo({ day: stepTo(view, day, -1, count) })}
               >
                 <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="dag-icon"
+              </IconButton>
+              <IconButton
+                size="sm"
                 aria-label="Later"
-                title="Later"
                 data-dag-calendar-next=""
                 onClick={() => onGo({ day: stepTo(view, day, 1, count) })}
               >
                 <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
+              </IconButton>
             </span>
+            <Button
+              variant="quiet"
+              size="sm"
+              className="dag-calendar__today"
+              data-dag-calendar-today=""
+              onClick={() => onGo({ day: null })}
+            >
+              Today
+            </Button>
           </span>
-          <span className="dag-calendar__look">
-            <div className="dag-calendar__views" role="radiogroup" aria-label="Show">
-              {VIEWS.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="radio"
-                  aria-checked={view === v}
-                  className="dag-tasks__layout-choice"
-                  data-dag-calendar-view={v}
-                  onClick={() => onGo({ view: v })}
-                >
-                  {VIEW_LABEL[v]}
-                </button>
-              ))}
-            </div>
-            {view === "days" ? (
-              <label className="dag-calendar__count">
-                <input
-                  type="number"
-                  min={1}
-                  max={MAX_DAYS}
-                  value={count}
-                  aria-label="How many days"
-                  data-dag-calendar-count=""
-                  onChange={(e) => {
-                    const n = Math.round(Number(e.target.value));
-                    if (Number.isFinite(n) && n >= 1) onGo({ count: Math.min(MAX_DAYS, n) });
-                  }}
-                />
-                <span>days</span>
-              </label>
-            ) : null}
-            <ShowMenu
+        ),
+        display: (folded) => (
+          <DisplayPopover
+            folded={folded}
+            held={held}
+            hook={{ button: "data-dag-calendar-show", card: "data-dag-calendar-show-menu" }}
+          >
+            <DisplayOptions
               hidden={hidden}
               onHidden={onHidden}
               projects={projects}
@@ -636,68 +633,124 @@ export function CalendarView({
               tagFilter={tagFilter}
               onTagFilter={(next) => onTagFilter?.(next)}
             />
-          </span>
-        </div>
-      </div>
-      <Stale calendars={outside.calendars} />
-      <Dropped said={dropped.said} />
-      {view === "month" && phone ? (
-        <DotMonth
-          first={first}
-          last={last}
-          month={day.slice(0, 7)}
-          around={day}
-          today={today}
-          items={items}
-          onOpen={open}
-          onMenu={openMenu}
-        />
-      ) : view === "month" ? (
-        <Month
-          first={first}
-          last={last}
-          month={day.slice(0, 7)}
-          today={today}
-          items={items}
-          onOpen={open}
-          onMenu={openMenu}
-          onAsk={ask}
-          onWrite={locked ? undefined : onWrite}
-          onDay={(d) => onGo({ view: "days", day: d, count: 1 })}
-        />
-      ) : (
-        /* The week — down its columns, or across the rows view — or the run of days, with a small
+          </DisplayPopover>
+        ),
+        action: {
+          label: "New event",
+          verb: "New",
+          render: (words) => (
+            <Button
+              variant="primary"
+              size="sm"
+              className="dag-calendar__make"
+              data-dag-calendar-make=""
+              onClick={(e) => newEvent(e.currentTarget)}
+            >
+              <Plus size={14} strokeWidth={2} aria-hidden="true" />
+              {words}
+            </Button>
+          ),
+        },
+      })}
+      <main
+        className="dag-calendar"
+        data-dag-calendar={view}
+        data-dag-calendar-first={first}
+        data-dag-calendar-last={last}
+        onDragOver={dropped.onDragOver}
+        onDrop={dropped.onDrop}
+      >
+        <Stale calendars={outside.calendars} />
+        <Dropped said={dropped.said} />
+        {view === "month" && phone ? (
+          <DotMonth
+            first={first}
+            last={last}
+            month={day.slice(0, 7)}
+            around={day}
+            today={today}
+            items={items}
+            onOpen={open}
+            onMenu={openMenu}
+          />
+        ) : view === "month" ? (
+          <Month
+            first={first}
+            last={last}
+            month={day.slice(0, 7)}
+            today={today}
+            items={items}
+            onOpen={open}
+            onMenu={openMenu}
+            onAsk={ask}
+            onWrite={locked ? undefined : onWrite}
+            onDay={(d) => onGo({ view: "days", day: d, count: 1 })}
+          />
+        ) : (
+          /* The week — down its columns, or across the rows view — or the run of days, with a small
            month beside it: the whole month is what a week does not say, and it stays while the grid
            scrolls. */
-        <div className="dag-calendar__body">
-          {view === "rows" ? (
-            <Rows
-              days={daysFrom(first, last)}
-              today={today}
-              items={items}
-              onOpen={open}
-              onMenu={openMenu}
-              onAsk={ask}
-              onWrite={locked ? undefined : onWrite}
-            />
-          ) : (
-            <Columns
-              days={daysFrom(first, last)}
-              today={today}
-              items={items}
-              onOpen={open}
-              onMenu={openMenu}
-              onAsk={ask}
-              onWrite={locked ? undefined : onWrite}
-            />
-          )}
-          <MiniMonth day={day} first={first} last={last} today={today} weekStart={weekStart} onGo={(d) => onGo({ day: d })} />
-        </div>
-      )}
-      {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
-      {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
-      <ScopeAsk question={question} />
-    </main>
+          <div className="dag-calendar__body">
+            {view === "rows" ? (
+              <Rows
+                days={daysFrom(first, last)}
+                today={today}
+                items={items}
+                onOpen={open}
+                onMenu={openMenu}
+                onAsk={ask}
+                onWrite={locked ? undefined : onWrite}
+              />
+            ) : (
+              <Columns
+                days={daysFrom(first, last)}
+                today={today}
+                items={items}
+                onOpen={open}
+                onMenu={openMenu}
+                onAsk={ask}
+                onWrite={locked ? undefined : onWrite}
+              />
+            )}
+            <MiniMonth day={day} first={first} last={last} today={today} weekStart={weekStart} onGo={(d) => onGo({ day: d })} />
+          </div>
+        )}
+        {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
+        {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
+        <ScopeAsk question={question} />
+      </main>
+    </>
+  );
+}
+
+/** Held back from the calendar, said on Display: the kinds switched off, a project, a tag. */
+const heldBack = (hidden: ReadonlySet<CalKind>, scope: ProjectFilter, tag: TagFilter): number =>
+  hidden.size + (scope.kind === "all" ? 0 : 1) + (tag.kind === "all" ? 0 : 1);
+
+const inRange = (day: string, first: string, last: string): boolean => day >= first && day <= last;
+
+/**
+ * How many days a run of days is, beside the views while the run is shown: the header's other view
+ * control, which moves into Display when the header is short of room (#668). Nothing on another view.
+ */
+function daysCount(view: CalView, count: number, onGo: (next: { count: number }) => void): ReactNode | undefined {
+  if (view !== "days") return undefined;
+  return (
+    <label className="dag-calendar__count">
+      <input
+        type="number"
+        min={1}
+        max={MAX_DAYS}
+        value={count}
+        aria-label="How many days"
+        data-dag-calendar-count=""
+        onChange={(e) => {
+          const n = Math.round(Number(e.target.value));
+          if (Number.isFinite(n) && n >= 1) onGo({ count: Math.min(MAX_DAYS, n) });
+        }}
+      />
+      <span>days</span>
+    </label>
   );
 }
 
@@ -774,11 +827,12 @@ function usePhone(): boolean {
 }
 
 /**
- * What the calendar shows, behind one button: the three kinds and the project. They were
- * five controls across the bar, switched rarely and read never; the button says when anything is
- * held back, so a calendar with notes switched off does not pass for an empty one.
+ * What the calendar shows, inside the header's Display (#668): the three kinds, the project and the
+ * tag. They were five controls across the bar, switched rarely and read never; Display says when
+ * anything is held back, so a calendar with notes switched off does not pass for an empty one. The
+ * button was called *Show*; every page's view options are *Display* now.
  */
-function ShowMenu({
+function DisplayOptions({
   hidden,
   onHidden,
   projects,
@@ -799,110 +853,64 @@ function ShowMenu({
   tagFilter: TagFilter;
   onTagFilter(next: TagFilter): void;
 }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setOpen(false);
-      toggle.current?.focus();
-    };
-    addEventListener("pointerdown", away);
-    addEventListener("keydown", esc, true);
-    return () => {
-      removeEventListener("pointerdown", away);
-      removeEventListener("keydown", esc, true);
-    };
-  }, [open]);
-  const held = hidden.size + (scope.kind === "all" ? 0 : 1) + (tagFilter.kind === "all" ? 0 : 1);
   /* The tags of what the calendar can draw: tasks, events and notes, whichever are on. */
   const tagged = useMemo(() => list.notes.filter((n) => list.tags[n]?.length), [list.notes, list.tags]);
   return (
-    <div className="dag-calendar__show" ref={box}>
-      <button
-        ref={toggle}
-        type="button"
-        className="dag-calendar__today dag-calendar__show-toggle"
-        data-dag-calendar-show=""
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title={held ? "Some of the calendar is hidden" : "What the calendar shows"}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <ListFilter size={15} strokeWidth={2} aria-hidden="true" />
-        <span>Show</span>
-        {held ? <span className="dag-calendar__held" aria-label={`${held} filters on`} /> : null}
-        <ChevronDown size={14} strokeWidth={2} aria-hidden="true" className="dag-calendar__chev" />
-      </button>
-      {open ? (
-        <div
-          className="dag-calendar__show-menu"
-          role="dialog"
-          aria-label="What the calendar shows"
-          data-dag-calendar-show-menu=""
+    <div className="dag-calendar__display">
+      <p className="dag-calendar__show-head dag-voice-label">Kinds</p>
+      {CAL_KINDS.map((k) => (
+        <button
+          key={k}
+          type="button"
+          role="checkbox"
+          aria-checked={!hidden.has(k)}
+          aria-pressed={!hidden.has(k)}
+          className="dag-calendar__kind"
+          data-dag-calendar-kind={k}
+          onClick={() => onHidden(k, !hidden.has(k))}
         >
-          <p className="dag-calendar__show-head dag-voice-label">Show</p>
-          {CAL_KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="checkbox"
-              aria-checked={!hidden.has(k)}
-              aria-pressed={!hidden.has(k)}
-              className="dag-calendar__kind"
-              data-dag-calendar-kind={k}
-              onClick={() => onHidden(k, !hidden.has(k))}
-            >
-              <span className="dag-calendar__tick" aria-hidden="true">
-                {hidden.has(k) ? null : <Check size={12} strokeWidth={2.5} />}
-              </span>
-              <KindMark kind={k} />
-              <span>{CAL_LABEL[k]}</span>
-            </button>
-          ))}
-          {projects.length || scope.kind !== "all" ? (
-            <>
-              <p className="dag-calendar__show-head dag-voice-label">Project</p>
-              <select
-                className="dag-select dag-tasks__project"
-                aria-label="Show the calendar of"
-                value={scopeValue}
-                data-dag-calendar-project=""
-                onChange={(e) => {
-                  const v = e.target.value;
-                  onScope(v === "" ? { kind: "all" } : v === NO_PROJECT ? { kind: "none" } : { kind: "project", name: v });
-                }}
-              >
-                <option value="">All projects</option>
-                {projects.map((p) => (
-                  <option key={p.name} value={p.name}>
-                    {p.project.state === "active" ? p.title : `${p.title} (${p.project.state})`}
-                  </option>
-                ))}
-                <option value={NO_PROJECT}>No project</option>
-              </select>
-            </>
-          ) : null}
-          {tagged.length || tagFilter.kind !== "all" ? (
-            <>
-              <p className="dag-calendar__show-head dag-voice-label">Tag</p>
-              <TagSelect
-                list={list}
-                names={tagged}
-                filter={tagFilter}
-                onFilter={onTagFilter}
-                label="Show the calendar tagged"
-                hook={{ "data-dag-calendar-tag": "" }}
-              />
-            </>
-          ) : null}
-        </div>
+          <span className="dag-calendar__tick" aria-hidden="true">
+            {hidden.has(k) ? null : <Check size={12} strokeWidth={2.5} />}
+          </span>
+          <KindMark kind={k} />
+          <span>{CAL_LABEL[k]}</span>
+        </button>
+      ))}
+      {projects.length || scope.kind !== "all" ? (
+        <>
+          <p className="dag-calendar__show-head dag-voice-label">Project</p>
+          <select
+            className="dag-select dag-tasks__project"
+            aria-label="Show the calendar of"
+            value={scopeValue}
+            data-dag-calendar-project=""
+            onChange={(e) => {
+              const v = e.target.value;
+              onScope(v === "" ? { kind: "all" } : v === NO_PROJECT ? { kind: "none" } : { kind: "project", name: v });
+            }}
+          >
+            <option value="">All projects</option>
+            {projects.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.project.state === "active" ? p.title : `${p.title} (${p.project.state})`}
+              </option>
+            ))}
+            <option value={NO_PROJECT}>No project</option>
+          </select>
+        </>
+      ) : null}
+      {tagged.length || tagFilter.kind !== "all" ? (
+        <>
+          <p className="dag-calendar__show-head dag-voice-label">Tag</p>
+          <TagSelect
+            list={list}
+            names={tagged}
+            filter={tagFilter}
+            onFilter={onTagFilter}
+            label="Show the calendar tagged"
+            hook={{ "data-dag-calendar-tag": "" }}
+          />
+        </>
       ) : null}
     </div>
   );

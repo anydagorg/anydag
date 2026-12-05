@@ -7,7 +7,6 @@ import {
   SquareCheckBig,
   CircleSlash,
   CalendarX2,
-  Plus,
   ChevronUp,
   ChevronDown,
   Trash2,
@@ -127,8 +126,6 @@ import {
   CalendarView,
   FeedbackCard,
   GraphPage,
-  LayoutToggle,
-  TaskTabs,
   QuizEditor,
   QuizzesView,
   Settings,
@@ -170,7 +167,7 @@ import { useBottomBars } from "@/ui/bottomBars";
 import { planRepair } from "@/edit/repair";
 import { listProblems, type Problem } from "@/ui/problemList";
 import { Problems } from "@/ui/Problems";
-import { Toolbar } from "@/ui/Toolbar";
+import { Toolbar, type PageHeader, type PageHeaderParts } from "@/ui/Toolbar";
 import type { MoreItem } from "@/ui/PageMore";
 import { useGroups, useMeasures, usePublishReady, useSolo } from "@/view/drawing";
 import { usePublishDrawn } from "@/view/drawn";
@@ -1390,6 +1387,32 @@ function usePageChrome({
 }
 
 /**
+ * The page header of a page that hands it its own controls (#668): Tasks, the Calendar, the Graph,
+ * Quizzes and the Trash. The page calls it with its parts; a snapshot draws none.
+ */
+function usePageHeader(snapshot: boolean, title: string, onBoards: () => void): PageHeader {
+  return useCallback(
+    (parts: PageHeaderParts) => (snapshot ? null : <Toolbar boardName={null} title={title} onBoards={onBoards} {...parts} />),
+    [snapshot, title, onBoards],
+  );
+}
+
+/** What every page of the app is handed. */
+interface PageProps {
+  query: URLSearchParams;
+  setQuery: SetQuery;
+  list: BoardTree;
+  open: OpenFile;
+}
+
+/** A page with nothing but its header and the cards every page carries: the Graph, the Trash. */
+function useHeaderPage(props: PageProps, title: string) {
+  const snapshot = props.query.get("snapshot") === "1";
+  const chrome = usePageChrome(props);
+  return { snapshot, header: usePageHeader(snapshot, title, chrome.openBrowser), ...chrome };
+}
+
+/**
  * The Tasks page: every note that is a task, as a list or a board — `?tasks=1`.
  *
  * A third page beside the note and the board, for the note page's reason: nothing on it is a
@@ -1412,6 +1435,7 @@ function TasksApp({
   const locked = useLocked() && !snapshot;
   const [layout, setLayout] = useState<TasksLayout>(readLayout);
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const header = usePageHeader(snapshot, "Tasks", openBrowser);
 
   const chooseLayout = useCallback((next: TasksLayout) => {
     setLayout(next);
@@ -1450,33 +1474,11 @@ function TasksApp({
 
   return (
     <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && (
-        <Toolbar
-          boardName={null}
-          title="Tasks"
-          onBoards={openBrowser}
-          views={<TaskTabs tab={tab} list={list} board={layout === "board"} onTab={chooseTab} />}
-        >
-          <Button
-            variant="primary"
-            size="sm"
-            className="dag-tasks__new"
-            data-dag-tasks-new=""
-            title={locked ? undefined : "New task (C)"}
-            onClick={() => (locked ? refuseLocked() : setAsking(true))}
-          >
-            <Plus size={14} strokeWidth={2} aria-hidden="true" />
-            New task
-            <kbd className="dag-tasks-kbd" aria-hidden="true">
-              C
-            </kbd>
-          </Button>
-          <LayoutToggle layout={layout} onLayout={chooseLayout} />
-        </Toolbar>
-      )}
       <TasksView
+        header={header}
         list={list}
         layout={layout}
+        onLayout={chooseLayout}
         onOpen={(name) => open("note", name)}
         scope={scope}
         onScope={chooseScope}
@@ -1500,25 +1502,13 @@ function TasksApp({
  * its own (`ui/chunks.tsx`), and so is its worker, made only while it is open. A file is opened by
  * following its id (`follow`), as a reference is, so Back comes back here with the graph as it was.
  */
-function GraphApp({
-  query,
-  setQuery,
-  list,
-  open,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-}) {
-  const snapshot = query.get("snapshot") === "1";
-  const { themeName, openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+function GraphApp(props: PageProps) {
+  const { snapshot, themeName, header, cards } = useHeaderPage(props, "Graph");
   const theme = THEMES[themeName] ?? THEMES[DEFAULT_THEME]!;
   const onOpen = useCallback((id: string) => followRef(hrefFor(id)), []);
   return (
     <div className="dag-app dag-app--graph" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Graph" onBoards={openBrowser} />}
-      <GraphPage theme={theme} onOpen={onOpen} />
+      <GraphPage header={header} theme={theme} onOpen={onOpen} />
       {cards}
     </div>
   );
@@ -1529,23 +1519,11 @@ function GraphApp({
  * without a canvas, for the Tasks page's reason; restoring a file puts it back in the sidebar, and
  * "Open it" opens it.
  */
-function TrashApp({
-  query,
-  setQuery,
-  list,
-  open,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-}) {
-  const snapshot = query.get("snapshot") === "1";
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+function TrashApp(props: PageProps) {
+  const { snapshot, header, cards } = useHeaderPage(props, "Trash");
   return (
     <div className="dag-app dag-app--trash" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Trash" onBoards={openBrowser} />}
-      <TrashView onOpen={open} />
+      <TrashView header={header} onOpen={props.open} />
       {cards}
     </div>
   );
@@ -1617,6 +1595,7 @@ function CalendarApp({
   const locked = useLocked() && !snapshot;
   const sidebar = useSidebar();
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const header = usePageHeader(snapshot, "Calendar", openBrowser);
   const [last] = useState(readCalendarView);
   const rawView = query.get("calendar");
   const view: CalView = (VIEWS as readonly string[]).includes(rawView ?? "") ? (rawView as CalView) : last.view;
@@ -1661,8 +1640,8 @@ function CalendarApp({
 
   return (
     <div className="dag-app dag-app--calendar" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && <Toolbar boardName={null} title="Calendar" onBoards={openBrowser} />}
       <CalendarView
+        header={header}
         list={list}
         view={view}
         day={day}
@@ -1709,6 +1688,7 @@ function QuizzesApp({
   const running = query.get("run") === "mistakes";
   const folder = folderOfRun(query.get("run"));
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const header = usePageHeader(snapshot, running ? "Mistakes" : folder !== null ? folderLabel(folder) : "Quizzes", openBrowser);
   const practice = usePractice(!snapshot);
   const locked = useLocked() && !snapshot;
   const create = useCallback(
@@ -1720,13 +1700,8 @@ function QuizzesApp({
   );
   return (
     <div className="dag-app dag-app--quizzes" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && (
-        <Toolbar
-          boardName={null}
-          title={running ? "Mistakes" : folder !== null ? folderLabel(folder) : "Quizzes"}
-          onBoards={openBrowser}
-        />
-      )}
+      {/* A run's header has nothing of the gallery's: the gallery hands its own its field and folder. */}
+      {running || folder !== null ? header({}) : null}
       {running ? (
         <MistakesRun list={list} onExit={() => openQuizzes()} />
       ) : folder !== null ? (
@@ -1740,6 +1715,7 @@ function QuizzesApp({
         />
       ) : (
         <QuizzesView
+          header={header}
           list={list}
           practice={practice}
           onOpen={(name) => open("quiz", name)}

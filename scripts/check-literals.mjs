@@ -292,7 +292,7 @@ const CHROME_ROWS = [
   ".dag-vault__item",
   ".dag-more__item",
   ".dag-tagedit__opt",
-  ".dag-calendar__show-menu .dag-calendar__kind",
+  ".dag-calendar__display .dag-calendar__kind",
   ".dag-modelpicker__option",
   ".dag-board",
   /* List rows: a task, a result, a file on Home, a line in the Trash, and the one they are (#664). */

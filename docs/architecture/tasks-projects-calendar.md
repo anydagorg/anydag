@@ -126,7 +126,7 @@ Names claimed, grepped first: `dag-task-plan`, `data-dag-task-plan`, `data-dag-t
 | the sidebar | **Tasks** (with the open count) opens the Tasks page; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: todo` and names it in its title; a task's row wears its state; a row's menu makes a note a task, marks it done or reopens it, or makes it a note again |
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
-| the Tasks page, `?tasks=1` | tabs in the top bar — *Open*, *Done*, *All*, each with its count — over a list grouped by the seven states (the finished two on *Done* and *All*), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in the Order button's order; a filter line — the words field, a chip for each filter in use, **Filter**, the count (*13 open, 2 overdue*), **Order** and **Display**; the list's keys and a bar for the selected tasks (below); a row is the priority mark (a menu of the four and none), the status mark (the checkbox), the title, a page mark when it has a body, its tags, its check items ticked of all, its project, its due date — bold on the day, bold red and *Overdue, Tue 1 Dec* in words once late, plain when finished — and when it last changed; a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the top bar's primary button) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
+| the Tasks page, `?tasks=1` | one page header (#668): *Tasks*, the tabs — *Open*, *Done*, *All*, each with its count — then the count (*13 open, 2 overdue*), **Filter**, **Display**, **New task** and More, over a list grouped by the seven states (the finished two on *Done* and *All*), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the priority mark (a menu of the four and none), the status mark (the checkbox), the title, a page mark when it has a body, its tags, its check items ticked of all, its project, its due date — bold on the day, bold red and *Overdue, Tue 1 Dec* in words once late, plain when finished — and when it last changed; a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
 | the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then *Linked from* — which the window row's *Details*, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Not a task*, and a plain note's has *Make it a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the number, state, priority and date on a line above the text |
@@ -220,8 +220,8 @@ Twelve things are load-bearing:
 Which layout the Tasks page shows is `dag:tasks-view`, and which tab `dag:tasks-tab`, this browser's
 and not the app's — view state, like which folders are open — written with `writeLocal`. The list
 reads what is being worked on first and the board's columns run the way work moves, so the seven
-states come in two orders. The tabs count every task the vault lists, whatever the filter line
-narrows the list to; the board shows every state, so there no tab is pressed and a press goes back
+states come in two orders. The tabs count every task the vault lists, whatever the filters narrow
+the list to; the board shows every state, so there no tab is pressed and a press goes back
 to the list. *Done* is ordered by what changed last. When the page narrows its columns leave in this
 order — last changed, check items, project — and the due date stays (a container query on
 `.dag-tasks`, so a docked sidebar narrows it too). A filter that matches nothing says what it
@@ -230,15 +230,22 @@ holds the rules with no drawing in them (`test/task-model.test.ts`), and `TasksM
 one menu — the calendar's item menu written once.
 
 **Order, Display, Filter, selection and the keys** (#311). The rules are `src/ui/taskView.ts`, with
-no drawing in them (`test/task-view.test.ts`); the menus and the bar are `TasksBar.tsx`.
+no drawing in them (`test/task-view.test.ts`); the menus and the bar are `TasksBar.tsx`. **They live
+in the page header** (#668, decisions 3.2 and 4.0): there is no filter line under it. `TasksView` is
+handed a `PageHeader` and calls it with its tabs, its count, Filter (`FilterPopover`, a card: the
+field, the chips, the tag), Display (`TasksMenu`: *List* or *Board* as two radio rows, then *Order:
+…*, a row that opens the Order menu in its place as a filter field opens its values, then on the list
+the groups and the columns) and *New task*, which shortens to *New* when the header is short of room.
+Filter says how many filters are on as a number after its word, since its chips are inside it. *Show
+tasks as* (the List/Board switch at the header's end) and the Order button are gone into Display.
 
 - **Order** is a key — priority, due date, start date, project, last changed, title — a direction in
   that key's words (*Highest first*, *Soonest first*, *A to Z*, *Newest first*) and a *Then by* for
   ties; the title and then the name end every comparison so it is total. A task with no value for the
   key goes last **either way**: *Lowest first* is low before urgent, not nothing before everything.
   *Done* has an order of its own, most recently finished first, so choosing one for *Open* does not
-  reorder what was finished. The board's columns take *Open*'s order; it has no Display menu, since
-  its columns are its grouping.
+  reorder what was finished. The board's columns take *Open*'s order; its Display menu has the layout
+  and the order and no grouping, since its columns are its grouping.
 - **Display** groups by state (stored as `status`, the preference's word since #311), priority, due date (*Overdue*, *Today*, *Next 7 days*, *Later*,
   *No date*, and *Earlier* for a done task whose date has passed, which is never overdue), project,
   or nothing, and switches the priority, check items, project and last-changed columns; the due date
@@ -531,7 +538,7 @@ every file through the ordinary write path, and creation where the tag is used.
 | the sidebar | *Tags…* in every document row's menu, the same popover |
 | Settings → This vault → Tags | the tag manager: every tag with its colour and count, *Unused* last; recolour, rename (a rename onto an existing tag merges), delete |
 | the Tasks page | a *Tag* filter beside **Filter**, `tag=<name>` or `tag=none`; a row shows up to two chips and an accessible *+n* |
-| the Calendar | the same filter, in its *Show* menu, over tasks, events and notes; no chips on items |
+| the Calendar | the same filter, in its Display, over tasks, events and notes; no chips on items |
 | search | `tag=` keeps only hits in documents carrying the tag, and with no words lists them all; the card shows the filter as a chip |
 | `?view=1`, a snapshot, the PDF | the chips, read only, on the line above the text |
 
@@ -662,6 +669,16 @@ Tasks, events and notes on one timeline, at `?calendar=month`, `week`, `rows`
 or `days` — `1` for the view this browser used last — with `date=` and `days=` beside it. **Not
 `view=`**, which is the read-only page's key. **The week has two layouts**: down its columns, and
 *rows* — one row per day with the hours of the day across it.
+
+**One header, no bar of its own** (#668, decisions 3.0 and 4.0). `CalendarView` is handed a
+`PageHeader` and calls it with, in order: the views as one switch (*Month, Week, Rows, Days*), the
+number of days beside it on *Days* (the header's other view controls, which move into Display when
+the header is short of room), then the range (*December 2026*) with its two steps and *Today*,
+**Display** (what was *Show*: the three kinds, the project, the tag, with how many are held back as a
+number after its word) and **New event**, which opens the card a click on an empty day opens, for
+today when today is in view and otherwise the day the view is on. Under 720px the range, its steps
+and Today take a line of their own under the views. #741 replaces *Rows* and *Days* later
+(decision C3.0); this page keeps every view it had.
 
     ---
     title: Team offsite

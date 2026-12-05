@@ -3,14 +3,13 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { openDisplay } from "./header";
 import { pageMore } from "./more";
 import { newFile, openSettings, openSidebar } from "./sidebar";
 
-/** Open the calendar's Show menu — the kinds and the project — unless it is open. */
+/** Open the calendar's Display card — the kinds, the project and the tag — unless it is open. */
 async function showMenu(page: import("@playwright/test").Page): Promise<void> {
-  if (await page.locator("[data-dag-calendar-show-menu]").isVisible()) return;
-  await page.locator("[data-dag-calendar-show]").click();
-  await expect(page.locator("[data-dag-calendar-show-menu]")).toBeVisible();
+  await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");
 }
 
 /**
@@ -133,7 +132,7 @@ test("a note is on the day it was made, and each kind switches off at once and s
   await expect(page.locator(`[data-dag-cal-item="${idea}"]`)).toHaveAttribute("data-kind", "note");
   await expect(page.locator(`[data-dag-cal-item="${event}"]`)).toBeVisible();
 
-  /* The three kinds are behind Show, with the project, in the one cluster at the right. */
+  /* The three kinds are behind Display, with the project and the tag, on the page header (#668). */
   await showMenu(page);
   await page.locator('[data-dag-calendar-kind="note"]').click();
   await expect(page.locator('[data-dag-calendar-kind="note"]')).toHaveAttribute("aria-pressed", "false");
@@ -144,8 +143,8 @@ test("a note is on the day it was made, and each kind switches off at once and s
   await page.reload();
   await expect(page.locator(`[data-dag-cal-item="${event}"]`)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(`[data-dag-cal-item="${idea}"]`)).toHaveCount(0);
-  /* And Show says that something is held back. */
-  await expect(page.locator("[data-dag-calendar-show] .dag-calendar__held")).toBeVisible();
+  /* And Display says, as a number, what it holds back: the kind, and the project the test is in. */
+  await expect(page.locator("[data-dag-calendar-show]")).toHaveAccessibleName("Display, 2 on");
   await showMenu(page);
   await page.locator('[data-dag-calendar-kind="note"]').click();
   await expect(page.locator(`[data-dag-cal-item="${idea}"]`)).toBeVisible();
@@ -477,6 +476,23 @@ test("a click on a month's day asks for an all-day event on it, and Escape leave
   await card.locator("[data-dag-calendar-new-make]").click();
   await expect.poll(() => read("Retreat")).toMatch(joined("kind: event\\nstart: 2031-03-19\\nend: 2031-03-21\\n"));
   expect(fs.readdirSync(dir).sort()).toEqual(["Retreat.md", "anchor.note.md", "project.note.md"]);
+});
+
+test("the header's New event asks for an all-day event on the day in view, from the keyboard too", async ({ page }) => {
+  write("anchor", "Anchor", ["start: 2031-03-03"]);
+  await calendar(page, "calendar=month&date=2031-03-15", `${folder}/anchor`);
+  /* The page header's main action (#668): today is not in view, so it is the day the view is on. */
+  const make = page.locator("[data-dag-pageheader] [data-dag-calendar-make]");
+  await expect(make).toHaveAccessibleName(/New( event)?/);
+  await make.focus();
+  await page.keyboard.press("Enter");
+  const card = page.locator("[data-dag-calendar-new]");
+  await expect(card.locator("[data-dag-calendar-new-when]")).toContainText("Sat, Mar 15, 2031");
+  await expect(card.locator("[data-dag-calendar-new-title]")).toBeFocused();
+  await card.locator("[data-dag-calendar-new-title]").fill("Kickoff");
+  await card.locator("[data-dag-calendar-new-title]").press("Enter");
+  await expect(card).toHaveCount(0);
+  await expect.poll(() => read("Kickoff")).toMatch(joined("kind: event\\nstart: 2031-03-15\\n"));
 });
 
 test("an event made with a title shows it on its page, and editing starts from it", async ({ page }) => {

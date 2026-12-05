@@ -34,12 +34,13 @@
   background: var(--dag-color-paper);
   color: var(--dag-color-ink);
 }
-.dag-quizzes__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 1040px; margin: 0 auto 16px; }
-.dag-select.dag-quizzes__folder { flex: 0 1 200px; min-width: 0; }
+/* The field, the folder and *Practice the folder* are the page header's (#668), where a bar of their own used to be. */
+.dag-select.dag-quizzes__folder { flex: none; width: 180px; min-width: 0; }
 .dag-quizzes__filter {
-  flex: 0 1 280px;
+  flex: none;
+  width: 200px;
   min-width: 0;
-  height: 30px;
+  height: 28px;
   padding: 0 10px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -118,7 +119,7 @@
 .dag-quizzes__practice:disabled { color: var(--dag-color-muted); background: var(--dag-color-paper200); cursor: default; }
 .dag-quizzes__practice:focus-visible { box-shadow: var(--focus-ring); }
 /* The bar's: every quiz in the chosen folder as one run. */
-.dag-quizzes__practice-folder { margin-top: 0; align-self: center; }
+.dag-quizzes__practice-folder { margin-top: 0; align-self: center; padding-block: 3px; }
 .dag-quizzes__count { font-weight: var(--dag-ui-weight-regular); color: var(--dag-color-slate); }
 .dag-quizzes__new { display: flex; align-items: center; gap: 8px; color: var(--dag-color-slate); }
 .dag-quizzes__new input {
@@ -840,3 +841,10 @@ button.dag-quiz__pin:disabled { opacity: 0.5; cursor: default; }
 }
 .dag-embed__quiz-practice:hover { text-decoration: underline; }
 
+
+/* The gallery's header on a phone: the field and the folder share the line with the title (#668). */
+@media (max-width: 719px) {
+  .dag-quizzes__filter { width: 112px; min-height: 40px; font-size: var(--chrome-text-lg); }
+  .dag-select.dag-quizzes__folder { width: 104px; min-height: 40px; }
+  .dag-toolbar .dag-quizzes__count { display: none; }
+}

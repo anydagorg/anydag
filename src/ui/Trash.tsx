@@ -9,6 +9,7 @@ import { lockedAffordance, refuseLocked, setLocked, useLocked } from "@/settings
 import { ListRow } from "./ListRow";
 import { daysLeft, deleteForever, emptyTrash, readTrash, restoreFromTrash, type TrashList } from "./trashApi";
 import { PageLoading, StateForm } from "./StateForm";
+import type { PageHeader } from "./Toolbar";
 import { counted, leaf, parentOf } from "./tree";
 
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -174,7 +175,14 @@ function RowActs({
  * It hears `dag:trash`, which the change feed sends when the trash changes anywhere — another tab,
  * the CLI, an agent — so it never offers to restore what somebody already has.
  */
-export function TrashView({ onOpen }: { onOpen(kind: FileKind, name: string): void }) {
+export function TrashView({
+  header,
+  onOpen,
+}: {
+  /** The page header, which the trash hands its field and *Empty trash* (#668). */
+  header: PageHeader;
+  onOpen(kind: FileKind, name: string): void;
+}) {
   const [list, setList] = useState<TrashList | null>(null);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState("");
@@ -253,150 +261,155 @@ export function TrashView({ onOpen }: { onOpen(kind: FileKind, name: string): vo
   const count = list?.entries.length ?? 0;
 
   return (
-    <main className="dag-trash" data-dag-trash="">
-      <div className="dag-trash__bar">
-        <input
-          className="dag-trash__filter"
-          type="search"
-          placeholder="Filter the trash"
-          aria-label="Filter the trash"
-          data-dag-trash-filter=""
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        />
-        {count ? (
-          <button
-            type="button"
-            className="dag-trash__empty"
-            data-dag-trash-empty=""
-            {...lockedAffordance(locked)}
-            disabled={!locked && busy.has("empty")}
-            onClick={() => (locked ? refuseLocked() : setAsking("empty"))}
-          >
-            <Trash2 {...SMALL} aria-hidden="true" />
-            Empty trash
-          </button>
+    <>
+      {header({
+        children: (
+          <>
+            <input
+              className="dag-trash__filter"
+              type="search"
+              placeholder="Filter the trash"
+              aria-label="Filter the trash"
+              data-dag-trash-filter=""
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+            {count ? (
+              <button
+                type="button"
+                className="dag-trash__empty"
+                data-dag-trash-empty=""
+                {...lockedAffordance(locked)}
+                disabled={!locked && busy.has("empty")}
+                onClick={() => (locked ? refuseLocked() : setAsking("empty"))}
+              >
+                <Trash2 {...SMALL} aria-hidden="true" />
+                Empty trash
+              </button>
+            ) : null}
+          </>
+        ),
+      })}
+      <main className="dag-trash" data-dag-trash="">
+        {days ? (
+          <p className="dag-trash__intro" data-dag-trash-days={days}>
+            Deleted items go for good after {counted(days, ["day", "days"])}.
+          </p>
         ) : null}
-      </div>
 
-      {days ? (
-        <p className="dag-trash__intro" data-dag-trash-days={days}>
-          Deleted items go for good after {counted(days, ["day", "days"])}.
-        </p>
-      ) : null}
+        {locked && count ? (
+          <p className="dag-trash__said" data-dag-trash-locked="">
+            Read only: unlock to restore or delete anything here.{" "}
+            <button type="button" className="dag-trash__link" data-dag-trash-unlock="" onClick={() => setLocked(false)}>
+              Unlock
+            </button>
+          </p>
+        ) : null}
 
-      {locked && count ? (
-        <p className="dag-trash__said" data-dag-trash-locked="">
-          Read only: unlock to restore or delete anything here.{" "}
-          <button type="button" className="dag-trash__link" data-dag-trash-unlock="" onClick={() => setLocked(false)}>
-            Unlock
-          </button>
-        </p>
-      ) : null}
-
-      {asking === "empty" && !locked ? (
-        <div className="dag-trash__ask" role="alertdialog" aria-label="Empty the trash" data-dag-trash-empty-ask="">
-          <span>Delete the {counted(count, ["item", "items"])} in the trash for good? This cannot be undone.</span>
-          <button
-            type="button"
-            className="dag-trash__danger"
-            data-dag-trash-empty-confirm=""
-            autoFocus
-            onClick={() => void empty()}
-          >
-            Delete for good
-          </button>
-          <button type="button" className="dag-trash__plain" onClick={() => setAsking(null)}>
-            Cancel
-          </button>
-        </div>
-      ) : null}
-
-      {said?.back ? (
-        <p className="dag-trash__said" role="status" data-dag-trash-restored={said.back.name}>
-          Restored “{nameOf(said.back)}”{parentOf(said.back.name) ? ` to ${parentOf(said.back.name)}` : ""}.
-          {said.back.kind !== "folder" ? (
+        {asking === "empty" && !locked ? (
+          <div className="dag-trash__ask" role="alertdialog" aria-label="Empty the trash" data-dag-trash-empty-ask="">
+            <span>Delete the {counted(count, ["item", "items"])} in the trash for good? This cannot be undone.</span>
             <button
               type="button"
-              className="dag-trash__link"
-              data-dag-trash-open=""
-              onClick={() => onOpen(said.back!.kind as FileKind, said.back!.name)}
+              className="dag-trash__danger"
+              data-dag-trash-empty-confirm=""
+              autoFocus
+              onClick={() => void empty()}
             >
-              Open it
+              Delete for good
             </button>
-          ) : null}
-        </p>
-      ) : null}
-      {said?.problem ? (
-        <p className="dag-trash__said dag-trash__said--problem" role="alert" data-dag-trash-problem="">
-          {said.problem}
-        </p>
-      ) : null}
+            <button type="button" className="dag-trash__plain" onClick={() => setAsking(null)}>
+              Cancel
+            </button>
+          </div>
+        ) : null}
 
-      <TrashState
-        failed={failed}
-        list={list}
-        count={count}
-        shown={shown.length}
-        filter={filter}
-        onRetry={() => void load()}
-        onClear={() => setFilter("")}
-      />
-      {shown.length ? (
-        <div className="dag-trash__days">
-          {byDay(shown).map(([day, entries]) => (
-            <section key={day} className="dag-trash__day" data-dag-trash-day={day}>
-              <h3 className="dag-trash__heading">
-                <span>{day.charAt(0).toUpperCase() + day.slice(1)}</span>
-                <span className="dag-trash__left">{left(entries[0]!.expires)}</span>
-              </h3>
-              <ul className="dag-trash__rows" aria-label={`Deleted ${day}`}>
-                {entries.map((e) => {
-                  const where = parentOf(e.name);
-                  const what = e.kind === "folder" ? holding(e) : KIND_WORD[e.kind];
-                  const pending = busy.has(e.id);
-                  return (
-                    <ListRow
-                      as="li"
-                      key={e.id}
-                      className="dag-trash__row"
-                      data-dag-trash-entry={e.name}
-                      data-dag-trash-id={e.id}
-                      data-dag-trash-kind={e.kind}
-                      refused={locked ? "Read only" : undefined}
-                      mark={<Mark entry={e} />}
-                      name={
-                        <span className="dag-trash__title" title={e.name}>
-                          {nameOf(e)}
-                        </span>
-                      }
-                      facts={
-                        <span className="dag-trash__meta">
-                          {what}
-                          {where ? ` · in ${where}` : ""}
-                        </span>
-                      }
-                      end={
-                        <RowActs
-                          entry={e}
-                          locked={locked}
-                          asking={asking === e.id}
-                          pending={pending}
-                          onRestore={() => void restore(e)}
-                          onAsk={() => setAsking(e.id)}
-                          onForget={() => void forget(e)}
-                          onKeep={() => setAsking(null)}
-                        />
-                      }
-                    />
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
-      ) : null}
-    </main>
+        {said?.back ? (
+          <p className="dag-trash__said" role="status" data-dag-trash-restored={said.back.name}>
+            Restored “{nameOf(said.back)}”{parentOf(said.back.name) ? ` to ${parentOf(said.back.name)}` : ""}.
+            {said.back.kind !== "folder" ? (
+              <button
+                type="button"
+                className="dag-trash__link"
+                data-dag-trash-open=""
+                onClick={() => onOpen(said.back!.kind as FileKind, said.back!.name)}
+              >
+                Open it
+              </button>
+            ) : null}
+          </p>
+        ) : null}
+        {said?.problem ? (
+          <p className="dag-trash__said dag-trash__said--problem" role="alert" data-dag-trash-problem="">
+            {said.problem}
+          </p>
+        ) : null}
+
+        <TrashState
+          failed={failed}
+          list={list}
+          count={count}
+          shown={shown.length}
+          filter={filter}
+          onRetry={() => void load()}
+          onClear={() => setFilter("")}
+        />
+        {shown.length ? (
+          <div className="dag-trash__days">
+            {byDay(shown).map(([day, entries]) => (
+              <section key={day} className="dag-trash__day" data-dag-trash-day={day}>
+                <h3 className="dag-trash__heading">
+                  <span>{day.charAt(0).toUpperCase() + day.slice(1)}</span>
+                  <span className="dag-trash__left">{left(entries[0]!.expires)}</span>
+                </h3>
+                <ul className="dag-trash__rows" aria-label={`Deleted ${day}`}>
+                  {entries.map((e) => {
+                    const where = parentOf(e.name);
+                    const what = e.kind === "folder" ? holding(e) : KIND_WORD[e.kind];
+                    const pending = busy.has(e.id);
+                    return (
+                      <ListRow
+                        as="li"
+                        key={e.id}
+                        className="dag-trash__row"
+                        data-dag-trash-entry={e.name}
+                        data-dag-trash-id={e.id}
+                        data-dag-trash-kind={e.kind}
+                        refused={locked ? "Read only" : undefined}
+                        mark={<Mark entry={e} />}
+                        name={
+                          <span className="dag-trash__title" title={e.name}>
+                            {nameOf(e)}
+                          </span>
+                        }
+                        facts={
+                          <span className="dag-trash__meta">
+                            {what}
+                            {where ? ` · in ${where}` : ""}
+                          </span>
+                        }
+                        end={
+                          <RowActs
+                            entry={e}
+                            locked={locked}
+                            asking={asking === e.id}
+                            pending={pending}
+                            onRestore={() => void restore(e)}
+                            onAsk={() => setAsking(e.id)}
+                            onForget={() => void forget(e)}
+                            onKeep={() => setAsking(null)}
+                          />
+                        }
+                      />
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+          </div>
+        ) : null}
+      </main>
+    </>
   );
 }
 
