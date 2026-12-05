@@ -1,7 +1,6 @@
 import {
   CalendarPlus,
   FilePlus2,
-  Pencil,
   SlidersHorizontal,
   Play,
   SquareCheckBig,
@@ -169,7 +168,7 @@ import {
   writeFlag,
   writeLocal,
 } from "@/settings/prefs";
-import { MAX_DAYS, VIEWS, type CalView } from "@/calendar/model";
+import { type CalView, viewOf } from "@/calendar/model";
 import { useCalendarHidden, useWeekStart } from "@/calendar/usePrefs";
 import { dayOf, eventOf, momentOf, nextHourEvent, type NoteEvent } from "@/note/event";
 import { Dock } from "@/ui/Dock";
@@ -519,7 +518,7 @@ function pagesOf(query: URLSearchParams, assistantOn: boolean) {
      the fourth and fifth: each exclusive with the others, as the first two are with each other. */
   const inbox = query.get("inbox") === "1";
   const tasks = !inbox && query.get("tasks") === "1";
-  /* `?calendar=` is the Calendar page — `month`, `week`, `days`, or `1` for the view this
+  /* `?calendar=` is the Calendar page — `day`, `week`, `month`, or `1` for the range this
      browser used last — exclusive with the rest as they are with each other. */
   const calendar = !inbox && !tasks && !!query.get("calendar");
   /* `?graph=1` is the Graph page: the vault drawn as dots and lines (#459), exclusive with the rest. */
@@ -825,7 +824,7 @@ export function App() {
   /* While a reference is being resolved the page draws nothing — but the sidebar stays, where the
      whole window used to go blank for the round trip. Keyed by its tab, so a tab brought to the
      front draws its own page rather than taking over the last tab's. */
-  const common = { goSet, list, open, openQuizzes, openTrash, openSearch, goHome };
+  const common = { goSet, list, open, openQuizzes, openTasks, openTrash, openSearch, goHome };
   const page = ref ? null : <TabPage shown={shown} query={query} setQuery={setQuery} {...common} />;
   /* The notes kept mounted behind it (`ui/tabs/keep.ts`): the most recently in front, up to
      `LIVE_NOTES`. Each is drawn from its own place, and what it sets goes to its tab, not the address. */
@@ -1138,6 +1137,7 @@ type TabPageProps = {
   list: BoardTree;
   open: OpenFile;
   openQuizzes(run?: QuizzesRun): void;
+  openTasks(): void;
   openTrash(): void;
   goHome(): void;
 };
@@ -1156,10 +1156,21 @@ function TabPage(props: TabPageProps) {
  * has always read it. One `if` a page keeps the branch shallow enough to read, where the nested
  * ternary it replaced grew one level per page.
  */
-function PageInFront({ shown, query, setQuery, goSet, list, open, openQuizzes, openTrash, goHome }: TabPageProps): ReactNode {
+function PageInFront({
+  shown,
+  query,
+  setQuery,
+  goSet,
+  list,
+  open,
+  openQuizzes,
+  openTasks,
+  openTrash,
+  goHome,
+}: TabPageProps): ReactNode {
   if (shown.inbox) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} inbox />;
   if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} />;
-  if (shown.calendar) return <CalendarApp query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.calendar) return <CalendarApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />;
   if (shown.graph) return <GraphApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.quizzes) return <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />;
   if (shown.trash) return <TrashApp query={query} setQuery={setQuery} list={list} open={open} />;
@@ -1541,23 +1552,7 @@ function TasksApp({
     [layout, chooseLayout],
   );
 
-  /* `project=` is the id of the project's note, so a link to a project's tasks survives
-     the project being renamed or moved; the page turns it into the name it is listed under now. */
-  const wanted = query.get("project");
-  const scope = useMemo<ProjectFilter>(() => {
-    if (!wanted) return { kind: "all" };
-    if (wanted === NO_PROJECT) return { kind: "none" };
-    const name = Object.keys(list.ids).find((n) => list.ids[n] === wanted);
-    return name ? { kind: "project", name } : { kind: "all" };
-  }, [wanted, list.ids]);
-  const chooseScope = useCallback(
-    (next: ProjectFilter) =>
-      setQuery("project", next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null)),
-    [setQuery, list.ids],
-  );
-  /* `tag=` is the tag's name: a tag has no id, and a rename rewrites every document anyway. */
-  const tagFilter = useMemo(() => tagFilterOf(query.get("tag")), [query]);
-  const chooseTag = useCallback((next: TagFilter) => setQuery("tag", tagParam(next)), [setQuery]);
+  const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list);
 
   return (
     <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
@@ -1722,72 +1717,13 @@ function AssistantApp({ query, setQuery, list, open }: ListingProps) {
   );
 }
 
-/** Which view a bare `?calendar=1` opens, and how many days a run is — this browser's last (`CALENDAR_VIEW`). */
-function readCalendarView(): { view: CalView; days: number } {
-  try {
-    const raw = JSON.parse(readPref(CALENDAR_VIEW) ?? "{}") as { view?: unknown; days?: unknown };
-    const view = (VIEWS as readonly unknown[]).includes(raw.view) ? (raw.view as CalView) : "month";
-    const days = typeof raw.days === "number" && raw.days >= 1 && raw.days <= MAX_DAYS ? Math.round(raw.days) : 3;
-    return { view, days };
-  } catch {
-    return { view: "month", days: 3 };
-  }
-}
-
 /**
- * The Calendar page: tasks, events and notes on one timeline — `?calendar=`, whose value is
- * the view (`month`, `week`, `rows`, `days`; `1` is this browser's last), with the day and the count
- * beside it (`date=`, `days=`) so a reload and a link land where they were, and `project=` the Tasks
- * page's filter, by the project note's id. **Not `view=`**, which is the read-only page's key: one
- * name meaning two things is the hazard `docs/architecture/things-that-will-bite.md` records.
- *
- * A page without a canvas, for the Tasks page's reason. **What it shows and where a week starts are
- * the account's** (`CALENDAR_HIDE`, `WEEK_START`), read through `usePref` so the
- * Settings card moving one redraws the page under it.
+ * The project and the tag a page is narrowed to, from its address — the Tasks page's and the
+ * Calendar's. `project=` is the id of the project's note, so a link to a project's tasks survives the
+ * project being renamed or moved; the page turns it into the name it is listed under now. `tag=` is
+ * the tag's name: a tag has no id, and a rename rewrites every document anyway.
  */
-function CalendarApp({
-  query,
-  setQuery,
-  list,
-  open,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-}) {
-  const snapshot = query.get("snapshot") === "1";
-  const locked = useLocked() && !snapshot;
-  const sidebar = useSidebar();
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, "Calendar", openBrowser);
-  const [last] = useState(readCalendarView);
-  const rawView = query.get("calendar");
-  const view: CalView = (VIEWS as readonly string[]).includes(rawView ?? "") ? (rawView as CalView) : last.view;
-  const rawDays = Number(query.get("days"));
-  const count = Number.isFinite(rawDays) && rawDays >= 1 ? Math.min(MAX_DAYS, Math.round(rawDays)) : last.days;
-  const rawDate = query.get("date");
-  const day = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : dayOf(new Date());
-
-  const [weekStart] = useWeekStart();
-  const [hidden, onHidden] = useCalendarHidden();
-  useReminderFocus();
-
-  const onGo = useCallback(
-    (next: { view?: CalView; day?: string | null; count?: number }) => {
-      const v = next.view ?? view;
-      const n = next.count ?? count;
-      writeLocal(CALENDAR_VIEW, JSON.stringify({ view: v, days: n }));
-      setQuery({
-        calendar: v,
-        days: v === "days" ? String(n) : null,
-        ...(next.day !== undefined ? { date: next.day } : {}),
-      });
-    },
-    [view, count, setQuery],
-  );
-
-  /* `project=` is the project note's id, as on the Tasks page. */
+function useScopeAndTag(query: URLSearchParams, setQuery: SetQuery, list: BoardTree) {
   const wanted = query.get("project");
   const scope = useMemo<ProjectFilter>(() => {
     if (!wanted) return { kind: "all" };
@@ -1800,9 +1736,74 @@ function CalendarApp({
       setQuery("project", next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null)),
     [setQuery, list.ids],
   );
-  /* `tag=` is the tag's name: a tag has no id, and a rename rewrites every document anyway. */
   const tagFilter = useMemo(() => tagFilterOf(query.get("tag")), [query]);
   const chooseTag = useCallback((next: TagFilter) => setQuery("tag", tagParam(next)), [setQuery]);
+  return { scope, chooseScope, tagFilter, chooseTag };
+}
+
+/**
+ * Which range a bare `?calendar=1` opens — this browser's last (`CALENDAR_VIEW`), the week when it
+ * has none. What an older app wrote, `{view, days}` with *Rows* or a run of days, opens the week.
+ */
+function readCalendarView(): CalView {
+  try {
+    return viewOf((JSON.parse(readPref(CALENDAR_VIEW) ?? "{}") as { view?: unknown }).view);
+  } catch {
+    return "week";
+  }
+}
+
+/**
+ * The Calendar page: tasks, events and notes on one timeline — `?calendar=`, whose value is
+ * the range (`day`, `week`, `month`; `1` is this browser's last, and an old `rows` or `days` the
+ * week), with the day beside it (`date=`) so a reload and a link land where they were, and `project=`
+ * the Tasks page's filter, by the project note's id. **Not `view=`**, which is the read-only page's
+ * key: one name meaning two things is the hazard `docs/architecture/things-that-will-bite.md` records.
+ *
+ * A page without a canvas, for the Tasks page's reason. **What it shows and where a week starts are
+ * the account's** (`CALENDAR_HIDE`, `WEEK_START`), read through `usePref` so the
+ * Settings card moving one redraws the page under it.
+ */
+function CalendarApp({
+  query,
+  setQuery,
+  list,
+  open,
+  openTasks,
+}: {
+  query: URLSearchParams;
+  setQuery: SetQuery;
+  list: BoardTree;
+  open: OpenFile;
+  /** *Pull from Todo*, on the plan's side: the Tasks page, where Todo is. */
+  openTasks(): void;
+}) {
+  const snapshot = query.get("snapshot") === "1";
+  const locked = useLocked() && !snapshot;
+  const sidebar = useSidebar();
+  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const header = usePageHeader(snapshot, "Calendar", openBrowser);
+  const [last] = useState(readCalendarView);
+  const rawView = query.get("calendar");
+  const view: CalView = rawView === "1" || !rawView ? last : viewOf(rawView);
+  const rawDate = query.get("date");
+  const day = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : dayOf(new Date());
+
+  const [weekStart] = useWeekStart();
+  const [hidden, onHidden] = useCalendarHidden();
+  useReminderFocus();
+
+  const onGo = useCallback(
+    (next: { view?: CalView; day?: string | null }) => {
+      const v = next.view ?? view;
+      writeLocal(CALENDAR_VIEW, JSON.stringify({ view: v }));
+      /* `days=` was a run of days' count: an address that still carries one loses it here. */
+      setQuery({ calendar: v, days: null, ...(next.day !== undefined ? { date: next.day } : {}) });
+    },
+    [view, setQuery],
+  );
+
+  const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list);
 
   return (
     <div className="dag-app dag-app--calendar" data-snapshot={snapshot ? "1" : undefined}>
@@ -1811,7 +1812,6 @@ function CalendarApp({
         list={list}
         view={view}
         day={day}
-        count={count}
         weekStart={weekStart}
         hidden={hidden}
         onHidden={onHidden}
@@ -1823,6 +1823,7 @@ function CalendarApp({
         onOpen={(name, tab) => open("note", name, { tab })}
         onDuplicate={(name) => sidebar?.duplicate("note", name)}
         onTrash={(name) => sidebar?.trash("note", name)}
+        onTasks={openTasks}
         locked={locked}
       />
       {cards}
@@ -1834,8 +1835,8 @@ function CalendarApp({
 const quizText = (title: string): string => `---\ntitle: ${JSON.stringify(title)}\n---\n`;
 
 /**
- * The Quizzes page: every quiz as a card with Mistakes first — `?quizzes=1` — and the
- * Mistakes run it starts, `?quizzes=1&run=mistakes`.
+ * The Quizzes page: every quiz as a list row with Mistakes first — `?quizzes=1` — and the
+ * runs it starts, `?quizzes=1&run=mistakes` and `run=folder:<path>`.
  */
 function QuizzesApp({
   query,
@@ -1866,13 +1867,12 @@ function QuizzesApp({
   );
   return (
     <div className="dag-app dag-app--quizzes" data-snapshot={snapshot ? "1" : undefined}>
-      {/* A run's header has nothing of the gallery's: the gallery hands its own its field and folder. */}
-      {running || folder !== null ? header({}) : null}
       {running ? (
-        <MistakesRun list={list} onExit={() => openQuizzes()} />
+        <MistakesRun header={header} list={list} onExit={() => openQuizzes()} />
       ) : folder !== null ? (
         <FolderRun
           key={folder}
+          header={header}
           folder={folder}
           list={list}
           locked={locked}
@@ -1896,6 +1896,16 @@ function QuizzesApp({
   );
 }
 
+/** A run whose questions are being read: its header bare, and the quiet line (#665). */
+function RunLoading({ header }: { header: PageHeader }) {
+  return (
+    <>
+      {header({})}
+      <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
+    </>
+  );
+}
+
 /**
  * The Mistakes run: every question in Mistakes, from every quiz, in the order the server asks them
  * (streak, then longest since last seen).
@@ -1905,7 +1915,7 @@ function QuizzesApp({
  * one. What the run asks is fetched here: the pool names quizzes by id, the list turns ids into
  * names, and only the quizzes the pool names are read.
  */
-function MistakesRun({ list, onExit }: { list: BoardTree; onExit(): void }) {
+function MistakesRun({ header, list, onExit }: { header: PageHeader; list: BoardTree; onExit(): void }) {
   const [questions, setQuestions] = useState<RunQuestion[] | null>(null);
   const [graduate, setGraduateState] = useState(2);
   const ids = useRef(list.ids);
@@ -1975,12 +1985,10 @@ function MistakesRun({ list, onExit }: { list: BoardTree; onExit(): void }) {
     if (questions === null) void load();
   }, [list.ids, questions, load]);
 
-  if (questions === null)
-    return (
-      <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
-    );
+  if (questions === null) return <RunLoading header={header} />;
   return (
     <Runner
+      header={header}
       questions={questions}
       title="Mistakes"
       showSource
@@ -2014,12 +2022,14 @@ function MistakesRun({ list, onExit }: { list: BoardTree; onExit(): void }) {
  * questions that have none are still asked and not recorded.
  */
 function FolderRun({
+  header,
   folder,
   list,
   locked,
   onExit,
   onMistakes,
 }: {
+  header: PageHeader;
   folder: string;
   list: BoardTree;
   locked: boolean;
@@ -2067,12 +2077,10 @@ function FolderRun({
     };
   }, [key, list.fresh, questions, locked]);
 
-  if (questions === null)
-    return (
-      <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
-    );
+  if (questions === null) return <RunLoading header={header} />;
   return (
     <Runner
+      header={header}
       questions={questions}
       title={folderLabel(folder)}
       showSource
@@ -2091,6 +2099,21 @@ function FolderRun({
         wrong ? `${wrong} ${wrong === 1 ? "question" : "questions"} went into Mistakes.` : "Nothing went into Mistakes."
       }
     />
+  );
+}
+
+/** The question of two writers on a quiz, under the page header: the same questions, changed twice. */
+function QuizConflict({ onKeep, onTheirs }: { onKeep(): void; onTheirs(): void }) {
+  return (
+    <div className="dag-quiz__conflict" role="alert" data-dag-quiz-conflict="">
+      <span>Somebody changed the same questions while you were editing.</span>
+      <button type="button" data-dag-quiz-keep="" onClick={onKeep}>
+        Keep mine
+      </button>
+      <button type="button" data-dag-quiz-theirs="" onClick={onTheirs}>
+        Use theirs
+      </button>
+    </div>
   );
 }
 
@@ -2165,6 +2188,55 @@ function QuizApp({
   );
 
   const problem = file.state.status === "problem" ? file.state.problem : null;
+  /* A run that has its questions draws the header itself, with the count and its way out. */
+  const asking = running && !problem && file.state.status !== "loading" && runFrom !== null;
+  /* What the header says the page is, which a file with a problem cannot. */
+  const where = problem ? { boardName: null } : { boardName: name, title, kind: "quiz" as const };
+  /* A run's header is the count and a way out; the exports stay in More. */
+  const exportMenu = id && !asking ? <ExportButton key={name} what="quiz" options={QUIZ_EXPORTS} onExport={exportQuiz} /> : null;
+  /* The header, and under it the question of two writers: the form's, and a run's own parts (#680). */
+  const pageHeader: PageHeader = (parts) => (
+    <>
+      {snapshot ? null : (
+        <Toolbar
+          {...where}
+          onBoards={openBrowser}
+          more={!problem && id ? exportRows(QUIZ_EXPORTS, exportQuiz) : []}
+          action={parts.action}
+        >
+          {parts.children}
+          <Backlinks id={id} />
+          {exportMenu}
+        </Toolbar>
+      )}
+      {file.state.status === "conflict" ? <QuizConflict onKeep={file.keepMine} onTheirs={file.useTheirs} /> : null}
+    </>
+  );
+  /* *Practice* is the page's main action while the quiz is not being run. */
+  const practiceAction: PageHeaderParts["action"] =
+    file.state.status === "ready" && !running
+      ? {
+          label: "Practice",
+          verb: "Practice",
+          render: (words) => (
+            <Button
+              variant="primary"
+              size="sm"
+              data-dag-quiz-practice=""
+              disabled={askableCount === 0}
+              title={
+                askableCount === 0
+                  ? "Add a question with a prompt and a correct option first"
+                  : "Answer the questions, one at a time"
+              }
+              onClick={() => void practise()}
+            >
+              <Play size={14} strokeWidth={2} aria-hidden="true" />
+              {words}
+            </Button>
+          ),
+        }
+      : undefined;
   let body: ReactNode;
   if (file.state.status === "loading")
     body = <PageLoading label={`Reading “${title}”…`} className="dag-quiz dag-quiz--loading" />;
@@ -2200,6 +2272,7 @@ function QuizApp({
         <PageLoading label="Reading the questions…" className="dag-run dag-run--loading" data={{ "data-dag-run": "loading" }} />
       ) : (
         <Runner
+          header={pageHeader}
           questions={runQuestions}
           title={title}
           record={(q, correct) => id && q.question.id && answer({ quiz: id, question: q.question.id, correct, run: "quiz" })}
@@ -2226,53 +2299,7 @@ function QuizApp({
 
   return (
     <div className="dag-app dag-app--quiz" data-snapshot={snapshot ? "1" : undefined}>
-      {!snapshot && (
-        <Toolbar
-          boardName={problem ? null : name}
-          title={problem ? undefined : title}
-          kind={problem ? undefined : "quiz"}
-          onBoards={openBrowser}
-          more={!problem && id ? exportRows(QUIZ_EXPORTS, exportQuiz) : []}
-        >
-          <Backlinks id={id} />
-          {file.state.status === "ready" ? (
-            running ? (
-              <button type="button" className="dag-toolbar__practice" data-dag-quiz-edit="" onClick={() => setQuery("run", null)}>
-                <Pencil size={14} strokeWidth={2} aria-hidden="true" />
-                <span>Edit</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="dag-toolbar__practice"
-                data-dag-quiz-practice=""
-                disabled={askableCount === 0}
-                title={
-                  askableCount === 0
-                    ? "Add a question with a prompt and a correct option first"
-                    : "Answer the questions, one at a time"
-                }
-                onClick={() => void practise()}
-              >
-                <Play size={14} strokeWidth={2} aria-hidden="true" />
-                <span>Practice</span>
-              </button>
-            )
-          ) : null}
-          {id ? <ExportButton key={name} what="quiz" options={QUIZ_EXPORTS} onExport={exportQuiz} /> : null}
-        </Toolbar>
-      )}
-      {file.state.status === "conflict" ? (
-        <div className="dag-quiz__conflict" role="alert" data-dag-quiz-conflict="">
-          <span>Somebody changed the same questions while you were editing.</span>
-          <button type="button" data-dag-quiz-keep="" onClick={file.keepMine}>
-            Keep mine
-          </button>
-          <button type="button" data-dag-quiz-theirs="" onClick={file.useTheirs}>
-            Use theirs
-          </button>
-        </div>
-      ) : null}
+      {asking ? null : pageHeader({ action: practiceAction })}
       {body}
       {cards}
     </div>
