@@ -1,5 +1,5 @@
 import { collation } from "@/locale";
-import { compareTasks, finished, numberOf, numberText, today, type Task, type TaskState } from "@/note/task";
+import { compareTasks, finished, numberOf, numberText, overdue, today, type Task, type TaskState } from "@/note/task";
 
 /**
  * The Tasks module's rules with no drawing in them (#311): how its count line is said, and how a
@@ -26,6 +26,12 @@ export function countLine(c: Counted, filtered: boolean): string {
   const head = filtered ? `${c.shown} of ${c.all} ${noun}` : `${c.all} ${noun}`;
   return c.late ? `${head}, ${c.late} overdue` : head;
 }
+
+/** Work that came back and waits for the person (T6.2): in review, and not past its date. */
+export const waitingOn = (task: Task, now: string = today()): boolean => task.state === "in-review" && !overdue(task, now);
+
+/** What makes a task need the person (#723): a date that has passed, or work that came back. */
+export const needsYou = (task: Task, now: string = today()): boolean => overdue(task, now) || waitingOn(task, now);
 
 /**
  * How far a due date is, in words, for a task's page: *Due today*, *1 day left*, *7 days left*,
