@@ -66,7 +66,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/task`](#op-task) | Set a task's state, dates, priority or who, or make a note a task |
 | `POST` | [`/__board/task/log`](#op-tasklog) | Add a line to a task's log |
 | `POST` | [`/__board/task/number`](#op-tasknumber) | Mint the vault's next task number |
-| `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, and where it is |
+| `POST` | [`/__board/event`](#op-event) | Set when an event starts and ends, where it is, how it repeats, and its reminder |
 | `POST` | [`/__board/event/occurrence`](#op-eventoccurrence) | Move or change one occurrence of an event that repeats |
 | `GET` | [`/__board/table`](#op-table) | A table, read |
 | `POST` | [`/__board/table`](#op-edittable) | Edit a table |
@@ -74,6 +74,9 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `GET` | [`/__board/diagnostics`](#op-diagnostics) | What the grammar says about a document |
 | `POST` | [`/__board/diagnostics`](#op-diagnosedraft) | What the grammar says about a draft |
 | `GET` | [`/__board/fences`](#op-fences) | A board's fences |
+| `POST` | [`/__board/task/plan`](#op-taskplan) | Set or clear a task's week and day |
+| `GET` | [`/__board/week`](#op-week) | A week's tasks |
+| `GET` | [`/__board/calendar`](#op-calendarrange) | What a day, a week or a month holds |
 | `GET` | [`/__board/project`](#op-readproject) | Read a project, its progress and its tasks |
 | `POST` | [`/__board/project`](#op-project) | Set a project's state, target or milestones, or make a note a project |
 | `POST` | [`/__board/project/create`](#op-createproject) | Make a project |
@@ -101,6 +104,11 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/tags/rename`](#op-renametag) | Rename a tag in every document |
 | `POST` | [`/__board/tags/delete`](#op-deletetag) | Take a tag off every document |
 | `POST` | [`/__board/tags/color`](#op-colortag) | Set a tag's colour |
+| `GET` | [`/api/calendars`](#op-calendars) | The other calendars |
+| `POST` | [`/api/calendars/add`](#op-addcalendar) | Add another calendar |
+| `POST` | [`/api/calendars/read`](#op-readcalendars) | Read the other calendars again |
+| `POST` | [`/api/calendars/remove`](#op-removecalendar) | Forget another calendar |
+| `GET` | [`/api/calendars/events`](#op-calendarevents) | The other calendars' events between two days |
 | `GET` | [`/__board/chats`](#op-chats) | The chats |
 | `GET` | [`/__board/chat/models`](#op-chatmodels) | Which harnesses are installed, and their models |
 | `POST` | [`/__board/chat`](#op-newchat) | Start a chat |
@@ -652,7 +660,7 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 
 ### `POST /__board/event`
 
-**Set when an event starts and ends, and where it is.**
+**Set when an event starts and ends, where it is, how it repeats, and its reminder.**
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `event`.
 
@@ -661,7 +669,7 @@ Body (`application/json`): [`EventBody`](#schema-eventbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; event: [`Event`](#schema-event), or `null` } | The event as it is now; `null` when the note is no event. |
-| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat. |
+| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat; a reminder with no start, or one that does not read. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -814,6 +822,72 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
 | 404 | [`Refusal`](#schema-refusal) | No such board. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-taskplan"></a>
+
+### `POST /__board/task/plan`
+
+**Set or clear a task's week and day.** Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change; a file keeps its line ends and its byte-order mark.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `taskPlan`.
+
+Body (`application/json`): [`PlanBody`](#schema-planbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; task: [`Task`](#schema-task) } | The task as it is now. |
+| 400 | [`Refusal`](#schema-refusal) | A week or a date that does not read; neither sent; a day outside the week sent with it; or a note that is not a task. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-week"></a>
+
+### `GET /__board/week`
+
+**A week's tasks.** The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `week`.
+
+| Parameter | In | Type | Required | Description |
+|---|---|---|---|---|
+| `week` | query | string | no | The week, `2026-W49`; left out, this week. |
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { week: string; first: string; last: string; thisWeek: string; today: string; weekStart: integer; tasks: list of { name, title, task, plan } } | The week and its tasks, carried first, then by day. |
+| 400 | [`Refusal`](#schema-refusal) | A `week` that is not an ISO week label. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
+| 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-calendarrange"></a>
+
+### `GET /__board/calendar`
+
+**What a day, a week or a month holds.** One answer for the calendar, an agent and the week's plan: each day's marks (a deadline, which says overdue once passed; a project's milestone or target; an event all day), its events by time — each occurrence of a series, and the other calendars' — the tasks picked for it, and how many notes were made on it. A day and a week add the week's side (its tasks with no day yet, how many are done, how many tasks wait in Todo) and what next week already holds; a month holds no picked task on any day and says each week's count instead. Worked out from the index in the vault's time zone; nothing is read from the files and nothing is written.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `calendarRange`.
+
+| Parameter | In | Type | Required | Description |
+|---|---|---|---|---|
+| `range` | query | `"day"` or `"week"` or `"month"` | no | `day`, `week` or `month`; left out, `week`. |
+| `date` | query | string | no | A day in the range, `YYYY-MM-DD`, or `today`; left out, today in the vault's time zone. |
+| `weekStart` | query | string | no | The day weeks start on, `0` Sunday to `6` Saturday; left out, the person's *Weeks start on*. |
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { range: `"day"` or `"week"` or `"month"`; date: string; first: string; last: string; today: string; weekStart: integer; zone: string; days: list of [`DayHolds`](#schema-dayholds); week: { week: string; first: string; last: string; noDay: list of [`PlanTask`](#schema-plantask); planned: integer; done: integer; waiting: integer }; next: { week: string; first: string; last: string; tasks: integer; marks: list of [`Mark`](#schema-mark) }; weeks: list of { week, first, last, when, planned, done } } | The range and what each of its days holds. |
+| 400 | [`Refusal`](#schema-refusal) | A `range`, `date` or `weekStart` that does not read. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
+| 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
@@ -1446,6 +1520,106 @@ Token: `token` (This launch's token: what `anydag serve` prints, kept in the app
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+## calendars
+
+Other calendars, read by address: this machine's, kept in the app's home and never answered with their addresses.
+
+<a id="op-calendars"></a>
+
+### `GET /api/calendars`
+
+**The other calendars.** This machine's, the same for every vault. Never their addresses.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `calendars`.
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { calendars: list of [`Calendar`](#schema-calendar) } | Every calendar. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-addcalendar"></a>
+
+### `POST /api/calendars/add`
+
+**Add another calendar.** By its address, which is read at once over `https:` only, from a public address only, under a size and a time limit — or from a file's text. What cannot be read is not kept.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `addCalendar`.
+
+Body (`application/json`): [`AddCalendarBody`](#schema-addcalendarbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { calendar: [`Calendar`](#schema-calendar) } | The calendar added. |
+| 400 | [`Refusal`](#schema-refusal) | Not an address, not `https:` or `webcal:`, a name or password in it, an address on this machine or its network (`private`), or a file that is not a calendar or is too large. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 409 | [`Refusal`](#schema-refusal) | There are already 50 calendars: `full`. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+| 502 | [`Refusal`](#schema-refusal) | The address could not be read: `resolve`, `redirects`, `status`, `too-large`, `timeout`, `network` or `not-a-calendar`. |
+
+<a id="op-readcalendars"></a>
+
+### `POST /api/calendars/read`
+
+**Read the other calendars again.** With `id`, that calendar now. Without, every calendar not read in the last few minutes: what opening the calendar does. A read that fails keeps the last copy and says why in `problem`.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `readCalendars`.
+
+Body (`application/json`): [`ReadCalendarBody`](#schema-readcalendarbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { calendars: list of [`Calendar`](#schema-calendar) } | Every calendar, as read. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No calendar has that id. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-removecalendar"></a>
+
+### `POST /api/calendars/remove`
+
+**Forget another calendar.** Its address and its copy, from this machine.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `removeCalendar`.
+
+Body (`application/json`): [`RemoveCalendarBody`](#schema-removecalendarbody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { calendars: list of [`Calendar`](#schema-calendar) } | The calendars left. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No calendar has that id. |
+| 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-calendarevents"></a>
+
+### `GET /api/calendars/events`
+
+**The other calendars' events between two days.** From each calendar's last copy, repeats worked out. At most 400 days.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `calendarEvents`.
+
+| Parameter | In | Type | Required | Description |
+|---|---|---|---|---|
+| `from` | query | string | yes | The first day, `YYYY-MM-DD`. |
+| `to` | query | string | yes | The last day, `YYYY-MM-DD`, inclusive. |
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { events: list of [`OutsideEvent`](#schema-outsideevent); calendars: list of [`Calendar`](#schema-calendar) } | The occurrences, soonest first, and the calendars they are from. |
+| 400 | [`Refusal`](#schema-refusal) | A day that is not one, or a range backwards or longer than 400 days. |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
@@ -2751,6 +2925,8 @@ A note that is a task — its frontmatter says `kind: task` — with what the li
 | `due` | string | no | `YYYY-MM-DD`. |
 | `start` | string | no | `YYYY-MM-DD`. |
 | `priority` | `"urgent"` or `"high"` or `"medium"` or `"low"` | no |  |
+| `week` | string | no | The week it is planned for, an ISO week label such as `2026-W49` (#720). |
+| `day` | string | no | Its pick for a day inside the week, `YYYY-MM-DD` (#720). |
 | `parent` | integer | no | The number of the task it is a sub-task of (`parent:`). |
 | `blockedBy` | integer | no | The number of the task it waits on (`blocked-by:`). |
 | `items` | { done, total } | no | Its check items: how many are ticked, of how many. |
@@ -2797,7 +2973,7 @@ The project a note says it is in — its `project:` line — and the milestone i
 
 ### `Event`
 
-A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`.
+A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`).
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -2807,6 +2983,7 @@ A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) 
 | `repeat` | string | no |  |
 | `until` | string | no |  |
 | `skip` | list of string | no |  |
+| `remind` | string | no |  |
 
 <a id="schema-textkind"></a>
 
@@ -3203,7 +3380,7 @@ One line to add at the end of a task's log (#717). The server stamps it with the
 
 ### `EventBody`
 
-When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.
+When a note that is an event starts and ends, where it is, and how long before it reminds. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -3214,6 +3391,7 @@ When a note that is an event starts and ends, and where it is. A field left out 
 | `repeat` | string, or `null` | no | How it repeats: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`. `null` makes it one event again, its `until` and `skip` going too. |
 | `until` | string, or `null` | no | The last day a series can fall on (`YYYY-MM-DD`, included). |
 | `skip` | list of string, or `null` | no | The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none. |
+| `remind` | string, or `null` | no | How long before its start the app reminds, while it is open: a number and `m`, `h` or `d` (`30m`, `1h`, `1d`). An all-day event's start is the start of its day. |
 | `base` | string, or `null` | no | The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `""` included — is a 409 with the text that won. |
 
 <a id="schema-occurrencebody"></a>
@@ -3372,6 +3550,139 @@ A board's fences as the format reads them (`src/board/fences.ts`): each one's in
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `fences` | list of {  } | yes |  |
+
+<a id="schema-planbody"></a>
+
+### `PlanBody`
+
+A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The task's note name. |
+| `week` | string, or `null` | no | The week it is planned for, an ISO week label (`2026-W49`), or `null` to take it (and the day) off. In a vault whose weeks start on Sunday or Saturday it is the week that holds that ISO week's Monday. |
+| `day` | string, or `null` | no | Its pick for a day, `YYYY-MM-DD`, or `null` to take the pick off. A task has a day, not an hour. |
+
+<a id="schema-plan"></a>
+
+### `Plan`
+
+What a task's week, day and due date say today — worked out, never stored.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `carried` | integer | no | How many weeks ago the week it was planned for ended, when it is not finished. |
+| `left` | `true` | no | Its pick is an earlier day of this week, and it is not finished. |
+| `today` | `true` | no | Its pick is today. |
+| `overdue` | `true` | no | Its due date has passed and it is not finished. |
+
+<a id="schema-dayholds"></a>
+
+### `DayHolds`
+
+What one day holds: its marks, its events by the time they start, the tasks picked for it — a finished one stays, one not finished leaves once its day has passed — and how many notes were made on it, with their list.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `day` | string | yes |  |
+| `marks` | list of [`Mark`](#schema-mark) | yes |  |
+| `events` | list of [`RangeEvent`](#schema-rangeevent) | yes |  |
+| `tasks` | list of [`PlanTask`](#schema-plantask) | yes |  |
+| `notes` | { count, list } | yes |  |
+| `notes.count` | integer | yes |  |
+| `notes.list` | list of { name, title } | yes |  |
+| `notes.list[].name` | string | yes |  |
+| `notes.list[].title` | string | yes |  |
+
+<a id="schema-mark"></a>
+
+### `Mark`
+
+What is fixed on a day, listed on each day it covers. `deadline`: a task's `due:` — from its `start:` when it has one — `overdue` once today is after it and the task is not finished. `start`: a task's `start:` with no `due:`. `milestone` and `target`: a project's dates; `name` is the project's note and `title` its name. `event`: one that lasts all day.
+
+One of:
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `"deadline"` | yes |  |
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+| `due` | string | yes |  |
+| `overdue` | boolean | yes |  |
+| `task` | [`Task`](#schema-task) | yes |  |
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `"start"` | yes |  |
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+| `task` | [`Task`](#schema-task) | yes |  |
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `"milestone"` | yes |  |
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+| `milestone` | string | yes |  |
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `"target"` | yes |  |
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `kind` | `"event"` | yes |  |
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+| `item` | [`RangeEvent`](#schema-rangeevent) | yes |  |
+
+<a id="schema-rangeevent"></a>
+
+### `RangeEvent`
+
+An event on the days asked: the event, or one occurrence of a series (`occurrence`, the day the series puts it on, with the `series` itself). `first` and `last` are the days it touches in the vault's time zone; `allDay` when it is a date or lasts a day or more, `at` a time's start and end in ms. `outside` when it is from another calendar (#738), which is not a file: `name` is then a key.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `event` | [`Event`](#schema-event) | yes |  |
+| `first` | string | yes |  |
+| `last` | string | yes |  |
+| `allDay` | boolean | yes |  |
+| `at` | { start, end } | no |  |
+| `at.start` | number | yes |  |
+| `at.end` | number | yes |  |
+| `occurrence` | string | no |  |
+| `series` | [`Event`](#schema-event) | no |  |
+| `outside` | { calendar, read } | no |  |
+| `outside.calendar` | string | yes |  |
+| `outside.read` | string, or `null` | yes |  |
+
+<a id="schema-plantask"></a>
+
+### `PlanTask`
+
+A task as the week's plan reads it: its note, its title, the task, and what its plan says today.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes |  |
+| `title` | string | yes |  |
+| `task` | [`Task`](#schema-task) | yes |  |
+| `plan` | [`Plan`](#schema-plan) | yes |  |
 
 <a id="schema-projectread"></a>
 
@@ -3615,6 +3926,68 @@ A tag's colour, which registers it.
 |---|---|---|---|
 | `tag` | string, matching `[\p{L}]` | yes | The tag. |
 | `hue` | `"indigo"` or `"teal"` or `"coral"` or `"spruce"` or `"ochre"` or `"violet"` or `"magenta"` or `"moss"` or `"crimson"` or `"bronze"`, or `null` | yes | One of the ten hues, or `null` for the default its name hashes to. |
+
+<a id="schema-calendar"></a>
+
+### `Calendar`
+
+Another calendar, as the page and an agent see it: never its address. `read` is when the copy drawn was read, `tried` when it was last tried, and `problem` why that failed (`null` when it landed).
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | yes |  |
+| `name` | string | yes |  |
+| `from` | `"address"` or `"file"` | yes |  |
+| `read` | string, or `null` | yes |  |
+| `tried` | string, or `null` | yes |  |
+| `problem` | `"address"` or `"scheme"` or `"credentials"` or `"private"` or `"resolve"` or `"redirects"` or `"status"` or `"too-large"` or `"timeout"` or `"network"` or `"not-a-calendar"`, or `null` | yes |  |
+
+<a id="schema-addcalendarbody"></a>
+
+### `AddCalendarBody`
+
+A calendar to add: `address`, which is read at once and kept only if it reads, or `text`, a calendar file's contents, read once. Never both.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | no | What to call it; left out, what the calendar calls itself. |
+| `address` | string | no | Where the calendar is published: `https://` or `webcal://`. Kept on this machine and never answered again. |
+| `text` | string | no | A calendar file's contents, at most 5 MB. |
+
+<a id="schema-readcalendarbody"></a>
+
+### `ReadCalendarBody`
+
+Which calendar to read again now; left out, every one not read lately.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | no | The calendar's id. |
+
+<a id="schema-removecalendarbody"></a>
+
+### `RemoveCalendarBody`
+
+Which calendar to forget, its copy with it.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `id` | string | no | The calendar's id. |
+
+<a id="schema-outsideevent"></a>
+
+### `OutsideEvent`
+
+One occurrence of an event from another calendar. `start` and `end` are spelt as a vault event's are: a date is all day and its `end` the last day, inclusive; a time ends in `Z`, or carries no offset when the calendar wrote a floating time. `calendar` is the calendar's id.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `calendar` | string | yes |  |
+| `uid` | string | yes |  |
+| `title` | string | yes |  |
+| `where` | string | no |  |
+| `start` | string | yes |  |
+| `end` | string | no |  |
 
 <a id="schema-newchatbody"></a>
 

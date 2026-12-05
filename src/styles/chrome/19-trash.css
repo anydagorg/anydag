@@ -14,12 +14,13 @@
 }
 .dag-trash > * { max-width: 880px; margin-inline: auto; }
 /* A state is the 650 px reading column, not the page's 880 (#665). */
-.dag-trash .dag-state { max-width: 650px; }
-.dag-trash__bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.dag-trash .dag-state { max-width: var(--chrome-column); }
+/* The field and *Empty trash* are the page header's (#668), where a bar of their own used to be. */
 .dag-trash__filter {
-  flex: 0 1 280px;
+  flex: none;
+  width: 220px;
   min-width: 0;
-  height: 30px;
+  height: 28px;
   padding: 0 10px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -58,7 +59,8 @@
 .dag-trash .dag-icon.dag-trash__danger { color: var(--dag-color-dangerText); }
 .dag-trash__plain:disabled,
 .dag-trash__empty:disabled { opacity: 0.5; cursor: default; }
-.dag-trash button:focus-visible { box-shadow: var(--focus-ring); }
+.dag-trash button:focus-visible,
+.dag-trash__empty:focus-visible { box-shadow: var(--focus-ring); }
 .dag-trash__link {
   margin-left: 6px;
   padding: 0;
@@ -126,8 +128,8 @@
 .dag-trash__forget:hover { color: var(--dag-color-dangerText); }
 @media (max-width: 719px) {
   .dag-trash { padding: 16px 12px 96px; }
-  .dag-trash__bar { flex-wrap: wrap; }
-  .dag-trash__filter { flex: 1 1 140px; min-height: 40px; font-size: var(--chrome-text-lg); }
+  .dag-trash__filter { width: 132px; min-height: 40px; font-size: var(--chrome-text-lg); }
+  .dag-trash__empty { min-height: 44px; }
   /* A phone's row is two lines: the name and its actions, then what it was and where. */
   .dag-trash__row { flex-wrap: wrap; align-content: center; row-gap: 0; padding: 6px 4px; }
   .dag-trash__row .dag-listrow__name { flex: 1 1 0; }

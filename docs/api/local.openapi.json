@@ -40,6 +40,10 @@
       "description": "Note templates."
     },
     {
+      "name": "calendars",
+      "description": "Other calendars, read by address: this machine's, kept in the app's home and never answered with their addresses."
+    },
+    {
       "name": "settings",
       "description": "The app's preferences, the vault's, and what the page keeps between launches."
     },
@@ -5376,7 +5380,7 @@
     "/__board/event": {
       "post": {
         "operationId": "event",
-        "summary": "Set when an event starts and ends, and where it is",
+        "summary": "Set when an event starts and ends, where it is, how it repeats, and its reminder",
         "tags": [
           "documents"
         ],
@@ -5429,7 +5433,7 @@
             }
           },
           "400": {
-            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat.",
+            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat; a reminder with no start, or one that does not read.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6195,6 +6199,567 @@
           },
           "404": {
             "description": "No such board. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/task/plan": {
+      "post": {
+        "operationId": "taskPlan",
+        "summary": "Set or clear a task's week and day",
+        "description": "Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change; a file keeps its line ends and its byte-order mark.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "task": {
+                      "$ref": "#/components/schemas/Task"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "task"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A week or a date that does not read; neither sent; a day outside the week sent with it; or a note that is not a task.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/week": {
+      "get": {
+        "operationId": "week",
+        "summary": "A week's tasks",
+        "description": "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "week",
+            "in": "query",
+            "description": "The week, `2026-W49`; left out, this week.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The week and its tasks, carried first, then by day.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "week": {
+                      "type": "string"
+                    },
+                    "first": {
+                      "type": "string",
+                      "description": "The first day the week holds, by *Weeks start on*."
+                    },
+                    "last": {
+                      "type": "string"
+                    },
+                    "thisWeek": {
+                      "type": "string"
+                    },
+                    "today": {
+                      "type": "string",
+                      "description": "Today, in the vault's time zone."
+                    },
+                    "weekStart": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The day weeks start on, `0` Sunday to `6` Saturday."
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "task": {
+                            "$ref": "#/components/schemas/Task"
+                          },
+                          "plan": {
+                            "$ref": "#/components/schemas/Plan"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "title",
+                          "task",
+                          "plan"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "week",
+                    "first",
+                    "last",
+                    "thisWeek",
+                    "today",
+                    "weekStart",
+                    "tasks"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A `week` that is not an ISO week label.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/calendar": {
+      "get": {
+        "operationId": "calendarRange",
+        "summary": "What a day, a week or a month holds",
+        "description": "One answer for the calendar, an agent and the week's plan: each day's marks (a deadline, which says overdue once passed; a project's milestone or target; an event all day), its events by time — each occurrence of a series, and the other calendars' — the tasks picked for it, and how many notes were made on it. A day and a week add the week's side (its tasks with no day yet, how many are done, how many tasks wait in Todo) and what next week already holds; a month holds no picked task on any day and says each week's count instead. Worked out from the index in the vault's time zone; nothing is read from the files and nothing is written.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "range",
+            "in": "query",
+            "description": "`day`, `week` or `month`; left out, `week`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ]
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "description": "A day in the range, `YYYY-MM-DD`, or `today`; left out, today in the vault's time zone.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "weekStart",
+            "in": "query",
+            "description": "The day weeks start on, `0` Sunday to `6` Saturday; left out, the person's *Weeks start on*.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The range and what each of its days holds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "range": {
+                      "type": "string",
+                      "enum": [
+                        "day",
+                        "week",
+                        "month"
+                      ]
+                    },
+                    "date": {
+                      "type": "string"
+                    },
+                    "first": {
+                      "type": "string",
+                      "description": "The first day the answer holds: a month's is the first day of its first week."
+                    },
+                    "last": {
+                      "type": "string"
+                    },
+                    "today": {
+                      "type": "string",
+                      "description": "Today, in the vault's time zone."
+                    },
+                    "weekStart": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "zone": {
+                      "type": "string",
+                      "description": "The time zone every day is read in."
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DayHolds"
+                      }
+                    },
+                    "week": {
+                      "description": "A day's and a week's side: the tasks on no day of the week yet, how many are planned and done, and how many tasks wait in Todo for a week.",
+                      "type": "object",
+                      "properties": {
+                        "week": {
+                          "type": "string",
+                          "description": "An ISO week label, `2026-W49`."
+                        },
+                        "first": {
+                          "type": "string",
+                          "description": "The first day the week holds, by *Weeks start on*."
+                        },
+                        "last": {
+                          "type": "string"
+                        },
+                        "noDay": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/PlanTask"
+                          }
+                        },
+                        "planned": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "done": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "waiting": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "week",
+                        "first",
+                        "last",
+                        "noDay",
+                        "planned",
+                        "done",
+                        "waiting"
+                      ]
+                    },
+                    "next": {
+                      "description": "What next week already holds: how many tasks are planned for it, and its marks.",
+                      "type": "object",
+                      "properties": {
+                        "week": {
+                          "type": "string",
+                          "description": "An ISO week label, `2026-W49`."
+                        },
+                        "first": {
+                          "type": "string",
+                          "description": "The first day the week holds, by *Weeks start on*."
+                        },
+                        "last": {
+                          "type": "string"
+                        },
+                        "tasks": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "marks": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/Mark"
+                          }
+                        }
+                      },
+                      "required": [
+                        "week",
+                        "first",
+                        "last",
+                        "tasks",
+                        "marks"
+                      ]
+                    },
+                    "weeks": {
+                      "description": "A month's weeks: how many tasks are planned for each, and for this week and the past ones how many are done.",
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "week": {
+                            "type": "string",
+                            "description": "An ISO week label, `2026-W49`."
+                          },
+                          "first": {
+                            "type": "string",
+                            "description": "The first day the week holds, by *Weeks start on*."
+                          },
+                          "last": {
+                            "type": "string"
+                          },
+                          "when": {
+                            "type": "string",
+                            "enum": [
+                              "past",
+                              "this",
+                              "coming"
+                            ]
+                          },
+                          "planned": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "done": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "week",
+                          "first",
+                          "last",
+                          "when",
+                          "planned"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "range",
+                    "date",
+                    "first",
+                    "last",
+                    "today",
+                    "weekStart",
+                    "zone",
+                    "days"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A `range`, `date` or `weekStart` that does not read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9258,6 +9823,495 @@
           },
           "409": {
             "description": "The tag list does not read. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/calendars": {
+      "get": {
+        "operationId": "calendars",
+        "summary": "The other calendars",
+        "description": "This machine's, the same for every vault. Never their addresses.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every calendar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "calendars": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Calendar"
+                      }
+                    }
+                  },
+                  "required": [
+                    "calendars"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/calendars/add": {
+      "post": {
+        "operationId": "addCalendar",
+        "summary": "Add another calendar",
+        "description": "By its address, which is read at once over `https:` only, from a public address only, under a size and a time limit — or from a file's text. What cannot be read is not kept.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddCalendarBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The calendar added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "calendar": {
+                      "$ref": "#/components/schemas/Calendar"
+                    }
+                  },
+                  "required": [
+                    "calendar"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not an address, not `https:` or `webcal:`, a name or password in it, an address on this machine or its network (`private`), or a file that is not a calendar or is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "There are already 50 calendars: `full`. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          },
+          "502": {
+            "description": "The address could not be read: `resolve`, `redirects`, `status`, `too-large`, `timeout`, `network` or `not-a-calendar`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/calendars/read": {
+      "post": {
+        "operationId": "readCalendars",
+        "summary": "Read the other calendars again",
+        "description": "With `id`, that calendar now. Without, every calendar not read in the last few minutes: what opening the calendar does. A read that fails keeps the last copy and says why in `problem`.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadCalendarBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Every calendar, as read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "calendars": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Calendar"
+                      }
+                    }
+                  },
+                  "required": [
+                    "calendars"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No calendar has that id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/calendars/remove": {
+      "post": {
+        "operationId": "removeCalendar",
+        "summary": "Forget another calendar",
+        "description": "Its address and its copy, from this machine.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveCalendarBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The calendars left.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "calendars": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Calendar"
+                      }
+                    }
+                  },
+                  "required": [
+                    "calendars"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No calendar has that id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/api/calendars/events": {
+      "get": {
+        "operationId": "calendarEvents",
+        "summary": "The other calendars' events between two days",
+        "description": "From each calendar's last copy, repeats worked out. At most 400 days.",
+        "tags": [
+          "calendars"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "The first day, `YYYY-MM-DD`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "The last day, `YYYY-MM-DD`, inclusive.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The occurrences, soonest first, and the calendars they are from.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OutsideEvent"
+                      }
+                    },
+                    "calendars": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Calendar"
+                      }
+                    }
+                  },
+                  "required": [
+                    "events",
+                    "calendars"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A day that is not one, or a range backwards or longer than 400 days.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13151,6 +14205,14 @@
               "low"
             ]
           },
+          "week": {
+            "description": "The week it is planned for, an ISO week label such as `2026-W49` (#720).",
+            "type": "string"
+          },
+          "day": {
+            "description": "Its pick for a day inside the week, `YYYY-MM-DD` (#720).",
+            "type": "string"
+          },
           "parent": {
             "description": "The number of the task it is a sub-task of (`parent:`).",
             "type": "integer",
@@ -13279,12 +14341,15 @@
             "items": {
               "type": "string"
             }
+          },
+          "remind": {
+            "type": "string"
           }
         },
         "required": [
           "start"
         ],
-        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`."
+        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`)."
       },
       "TextKind": {
         "type": "string",
@@ -14626,6 +15691,13 @@
             ],
             "description": "The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none."
           },
+          "remind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How long before its start the app reminds, while it is open: a number and `m`, `h` or `d` (`30m`, `1h`, `1d`). An all-day event's start is the start of its day."
+          },
           "base": {
             "type": [
               "string",
@@ -14635,7 +15707,7 @@
           }
         },
         "additionalProperties": {},
-        "description": "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
+        "description": "When a note that is an event starts and ends, where it is, and how long before it reminds. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
         "required": [
           "name"
         ]
@@ -15102,6 +16174,391 @@
           "fences"
         ],
         "description": "A board's fences as the format reads them (`src/board/fences.ts`): each one's info line, where it is, and what it holds."
+      },
+      "PlanBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The task's note name."
+          },
+          "week": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The week it is planned for, an ISO week label (`2026-W49`), or `null` to take it (and the day) off. In a vault whose weeks start on Sunday or Saturday it is the week that holds that ISO week's Monday."
+          },
+          "day": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its pick for a day, `YYYY-MM-DD`, or `null` to take the pick off. A task has a day, not an hour."
+          }
+        },
+        "additionalProperties": {},
+        "description": "A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day.",
+        "required": [
+          "name"
+        ]
+      },
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "carried": {
+            "description": "How many weeks ago the week it was planned for ended, when it is not finished.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "left": {
+            "description": "Its pick is an earlier day of this week, and it is not finished.",
+            "type": "boolean",
+            "const": true
+          },
+          "today": {
+            "description": "Its pick is today.",
+            "type": "boolean",
+            "const": true
+          },
+          "overdue": {
+            "description": "Its due date has passed and it is not finished.",
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "description": "What a task's week, day and due date say today — worked out, never stored."
+      },
+      "DayHolds": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "marks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Mark"
+            }
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RangeEvent"
+            }
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlanTask"
+            }
+          },
+          "notes": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "list": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "title"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "count",
+              "list"
+            ]
+          }
+        },
+        "required": [
+          "day",
+          "marks",
+          "events",
+          "tasks",
+          "notes"
+        ],
+        "description": "What one day holds: its marks, its events by the time they start, the tasks picked for it — a finished one stays, one not finished leaves once its day has passed — and how many notes were made on it, with their list."
+      },
+      "Mark": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "deadline"
+              },
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "due": {
+                "type": "string"
+              },
+              "overdue": {
+                "type": "boolean"
+              },
+              "task": {
+                "$ref": "#/components/schemas/Task"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "title",
+              "first",
+              "last",
+              "due",
+              "overdue",
+              "task"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "start"
+              },
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "task": {
+                "$ref": "#/components/schemas/Task"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "title",
+              "first",
+              "last",
+              "task"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "milestone"
+              },
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "milestone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "title",
+              "first",
+              "last",
+              "milestone"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "target"
+              },
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "title",
+              "first",
+              "last"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "event"
+              },
+              "name": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "first": {
+                "type": "string"
+              },
+              "last": {
+                "type": "string"
+              },
+              "item": {
+                "$ref": "#/components/schemas/RangeEvent"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "title",
+              "first",
+              "last",
+              "item"
+            ]
+          }
+        ],
+        "description": "What is fixed on a day, listed on each day it covers. `deadline`: a task's `due:` — from its `start:` when it has one — `overdue` once today is after it and the task is not finished. `start`: a task's `start:` with no `due:`. `milestone` and `target`: a project's dates; `name` is the project's note and `title` its name. `event`: one that lasts all day."
+      },
+      "RangeEvent": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "event": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "first": {
+            "type": "string"
+          },
+          "last": {
+            "type": "string"
+          },
+          "allDay": {
+            "type": "boolean"
+          },
+          "at": {
+            "type": "object",
+            "properties": {
+              "start": {
+                "type": "number"
+              },
+              "end": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "start",
+              "end"
+            ]
+          },
+          "occurrence": {
+            "type": "string"
+          },
+          "series": {
+            "$ref": "#/components/schemas/Event"
+          },
+          "outside": {
+            "type": "object",
+            "properties": {
+              "calendar": {
+                "type": "string"
+              },
+              "read": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "calendar",
+              "read"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "event",
+          "first",
+          "last",
+          "allDay"
+        ],
+        "description": "An event on the days asked: the event, or one occurrence of a series (`occurrence`, the day the series puts it on, with the `series` itself). `first` and `last` are the days it touches in the vault's time zone; `allDay` when it is a date or lasts a day or more, `at` a time's start and end in ms. `outside` when it is from another calendar (#738), which is not a file: `name` is then a key."
+      },
+      "PlanTask": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/Plan"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "task",
+          "plan"
+        ],
+        "description": "A task as the week's plan reads it: its note, its title, the task, and what its plan says today."
       },
       "ProjectRead": {
         "type": "object",
@@ -15813,6 +17270,139 @@
           "tag",
           "hue"
         ]
+      },
+      "Calendar": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "enum": [
+              "address",
+              "file"
+            ]
+          },
+          "read": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tried": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "address",
+                  "scheme",
+                  "credentials",
+                  "private",
+                  "resolve",
+                  "redirects",
+                  "status",
+                  "too-large",
+                  "timeout",
+                  "network",
+                  "not-a-calendar"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "from",
+          "read",
+          "tried",
+          "problem"
+        ],
+        "description": "Another calendar, as the page and an agent see it: never its address. `read` is when the copy drawn was read, `tried` when it was last tried, and `problem` why that failed (`null` when it landed)."
+      },
+      "AddCalendarBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What to call it; left out, what the calendar calls itself."
+          },
+          "address": {
+            "type": "string",
+            "description": "Where the calendar is published: `https://` or `webcal://`. Kept on this machine and never answered again."
+          },
+          "text": {
+            "type": "string",
+            "description": "A calendar file's contents, at most 5 MB."
+          }
+        },
+        "additionalProperties": {},
+        "description": "A calendar to add: `address`, which is read at once and kept only if it reads, or `text`, a calendar file's contents, read once. Never both."
+      },
+      "ReadCalendarBody": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The calendar's id."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Which calendar to read again now; left out, every one not read lately."
+      },
+      "RemoveCalendarBody": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The calendar's id."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Which calendar to forget, its copy with it."
+      },
+      "OutsideEvent": {
+        "type": "object",
+        "properties": {
+          "calendar": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "calendar",
+          "uid",
+          "title",
+          "start"
+        ],
+        "description": "One occurrence of an event from another calendar. `start` and `end` are spelt as a vault event's are: a date is all day and its `end` the last day, inclusive; a time ends in `Z`, or carries no offset when the calendar wrote a floating time. `calendar` is the calendar's id."
       },
       "NewChatBody": {
         "type": "object",

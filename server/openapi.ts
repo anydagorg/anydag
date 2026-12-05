@@ -20,6 +20,7 @@
 
 import { type Json, openapi } from "../api/openapi/document";
 import type { Features } from "./features";
+import { CALENDAR_ROUTES } from "./schema/calendars";
 import { CHAT_ROUTES } from "./schema/chat";
 import { CLOUD_ROUTES } from "./schema/cloud";
 import { DOC_ROUTES } from "./schema/docs";
@@ -28,20 +29,25 @@ import { FILE_ROUTES } from "./schema/files";
 import { FOLDER_ROUTES } from "./schema/folders";
 import { META_ROUTES } from "./schema/meta";
 import { PROJECT_ROUTES } from "./schema/projects";
+import { RANGE_ROUTES } from "./schema/range";
 import { RELATION_ROUTES } from "./schema/relations";
 import type { LocalRoute } from "./schema/row";
 import { TAG_ROUTES } from "./schema/tags";
 import { VAULT_ROUTES } from "./schema/vaults";
+import { WEEK_ROUTES } from "./schema/week";
 
 export const ROUTES: LocalRoute[] = [
   ...META_ROUTES,
   ...VAULT_ROUTES,
   ...DOC_ROUTES,
+  ...WEEK_ROUTES,
+  ...RANGE_ROUTES,
   ...PROJECT_ROUTES,
   ...RELATION_ROUTES,
   ...FOLDER_ROUTES,
   ...FILE_ROUTES,
   ...TAG_ROUTES,
+  ...CALENDAR_ROUTES,
   ...CHAT_ROUTES,
   ...CLOUD_ROUTES,
 ];
@@ -74,6 +80,11 @@ const TAGS = [
   { name: "files", description: "Attachments, a board's pasted images, and the change feed." },
   { name: "tags", description: "Tags across the vault, and their colours." },
   { name: "templates", description: "Note templates." },
+  {
+    name: "calendars",
+    description:
+      "Other calendars, read by address: this machine's, kept in the app's home and never answered with their addresses.",
+  },
   { name: "settings", description: "The app's preferences, the vault's, and what the page keeps between launches." },
   { name: "library", description: "The component library, icons and the grammar's reference." },
   { name: "models", description: "Prompt cards: the person's model, through their own login or key." },

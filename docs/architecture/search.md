@@ -16,10 +16,10 @@ the sidebar's.
 **The ways in.** The sidebar's *Search* row (`askPage("search")`, heard by every page's
 `useChromeRequests`) and `space O` — on a board through the leader table (`boards`, which toggles the
 field), on every other page through `usePageKeys` — open the field. That chord is the one it has
-until depth 6 of #652 chooses one. The top bar's name (`data-dag-open-boards`), a file that could not
-be opened (`FileProblem`'s *Search*) and the welcome card open the field too: one picker, and its
-last row is the deep end. **Search itself has no second door** — it is a page in a tab, opened with
-the words, and Back returns to it.
+until depth 6 of #652 chooses one. The top bar's name (`data-dag-open-boards`), Home's header title, a file that could not be opened
+(`FileProblem`'s *Search*) and the welcome card open **Search itself** — the page in a tab, with no
+words in it — as the card they opened before #677 did. The field's last row is the other door, with
+the words, and Back returns to the page.
 
 **Every command the app has is published, not listed** (`src/ui/commands.ts`). There is no command
 table: a board's chords are `BINDINGS`, a page's are its top bar's `⋯` rows (`MoreItem`, Export's

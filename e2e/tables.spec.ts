@@ -4,7 +4,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
-import { openMore } from "./more";
+import { openMore, pageMore } from "./more";
 import { openSidebar } from "./sidebar";
 import { suiteVault } from "./vault";
 
@@ -227,14 +227,18 @@ test("a new row is written with an id, its menu deletes it, and ctrl+Z brings it
   await expect.poll(() => read("pipeline")).toBe(withRow);
 });
 
-test("the tabs are the strip along the bottom: one is added, renamed and opened", async ({ page }) => {
+test("the tabs are words in the foot: one is added, renamed and opened", async ({ page }) => {
   const name = write("pipeline");
   await open(page, name);
   await page.locator('[data-dag-page="people"]').click();
   await expect(page).toHaveURL(/tab=people/);
   expect(await names(page)).toEqual(["Ada"]);
 
-  await page.locator("[data-dag-page-add]").click();
+  /* *Add tab* is a word like the pages, and the foot is 32px of them. */
+  const add = page.locator("[data-dag-page-add]");
+  await expect(add).toHaveText("Add tab");
+  expect((await page.locator("[data-dag-pagefoot]").boundingBox())!.height).toBe(32);
+  await add.click();
   await expect.poll(() => read("pipeline")).toContain("## Tab 3 {#tab-3}");
   await expect(page).toHaveURL(/tab=tab-3/);
   await page.locator('[data-dag-page="tab-3"]').dblclick();
@@ -243,6 +247,32 @@ test("the tabs are the strip along the bottom: one is added, renamed and opened"
   await expect.poll(() => read("pipeline")).toContain("## Leads {#tab-3}");
   /* Every tab before it is byte for byte what it was. */
   expect(read("pipeline").startsWith(TABLE)).toBe(true);
+});
+
+test("a one-tab table draws no foot, and its second tab is made from the header's More", async ({ page }) => {
+  const one = `---
+title: One sheet
+---
+
+## Deals {#deals}
+
+| Name {#name} |
+| --- |
+| Acme {#racme} |
+`;
+  const name = write("single", one);
+  await open(page, name);
+  await expect(page.locator("[data-dag-pagefoot]")).toHaveCount(0);
+
+  const app = (await page.locator(".dag-app--table").boundingBox())!;
+  const scroll = (await page.locator(".dag-tablepage__scroll").boundingBox())!;
+  /* The grid takes the height the foot would have cost. */
+  expect(scroll.y + scroll.height).toBe(app.y + app.height);
+
+  await pageMore(page, "data-dag-tablepage-add-tab");
+  await expect(page.locator("[data-dag-pagefoot]")).toHaveCount(1);
+  await expect(page.locator("[data-dag-page]")).toHaveText(["Deals", "Tab 2"]);
+  await expect.poll(() => read("single")).toContain("## Tab 2 {#tab-2}");
 });
 
 test("there is no Source: two rows with one id are marked on the second, refused with a word, and mended with a button", async ({
@@ -352,7 +382,7 @@ test("a row with too many cells is marked, and widening the table keeps them", a
   await expect(page.locator("[data-dag-grid-flag]")).toHaveCount(0);
 });
 
-test("a tab with problems shows their count in the strip, and loses it when they are mended", async ({ page }) => {
+test("a tab with problems shows their count in the foot, and loses it when they are mended", async ({ page }) => {
   const wide = TABLE.replace("| Ada {#rada1} | Engineer |", "| Ada {#rada1} | Engineer | Paris |");
   const name = write("pipeline", wide);
   await open(page, name);

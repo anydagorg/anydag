@@ -6,6 +6,7 @@ import { localZone } from "@/note/zone";
 import { CALENDAR_HIDE, TIME_ZONE, WEEK_START, resetPrefs } from "../prefs";
 
 import { Switch } from "@/ui/controls";
+import { askedBefore, askToNotify, type NotifyState, useNotifyState } from "@/ui/notify";
 
 import { Field, Group, Reset } from "./common";
 
@@ -34,6 +35,47 @@ function zoneNames(keep: string | null): string[] {
   all.add(localZone());
   if (keep) all.add(keep);
   return [...all].sort();
+}
+
+/** What the reminders row says of the notifications here, for each state (#737). */
+const NOTIFY_WORDS: Readonly<Record<NotifyState, string>> = {
+  desktop: "Shown as the system's notifications.",
+  granted: "Allowed in this browser.",
+  denied: "Blocked in this browser: allow notifications for this site in the browser's settings to see them.",
+  default: "This browser has not been allowed to show them yet.",
+  unsupported: "This browser cannot show notifications.",
+};
+
+/**
+ * Reminders (#737, C2.2): what they do, said plainly — **silent while the app is closed** — and
+ * whether this browser may show them. A browser is asked once, at the first reminder; one that was
+ * never answered has the button here, which is a press, the one ask every browser allows.
+ */
+function Reminders() {
+  const state = useNotifyState();
+  const asked = askedBefore();
+  return (
+    <Group title="Reminders">
+      <Field
+        label="Reminders"
+        hint={
+          <>
+            An event with a <code>remind:</code> line, such as <code>remind: 30m</code>, notifies that long before it starts, only
+            while AnyDag is open. When the app is closed nothing is shown, then or later.{" "}
+            <span data-dag-setting-reminders-state={state}>{NOTIFY_WORDS[state]}</span>
+          </>
+        }
+        plain
+        data-dag-setting-reminders=""
+      >
+        {state === "default" ? (
+          <button type="button" className="dag-button" data-dag-setting-reminders-allow="" onClick={() => void askToNotify()}>
+            {asked ? "Ask again" : "Allow notifications"}
+          </button>
+        ) : undefined}
+      </Field>
+    </Group>
+  );
 }
 
 /**
@@ -101,6 +143,8 @@ export function CalendarPane() {
           </Field>
         ))}
       </Group>
+
+      <Reminders />
 
       <Reset what="Calendar" onReset={() => resetPrefs([TIME_ZONE, WEEK_START, CALENDAR_HIDE])} />
     </>

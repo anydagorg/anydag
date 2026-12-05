@@ -97,7 +97,7 @@ is not also in the document Claude reads. `src/edit/useEditor.ts` turns gestures
 | the item view's hue, and Hidden and Id under Advanced | `hue=` on an `md`, a note or an image, `hidden`, and `#id` plus every `edges` reference to it (through `/put`) |
 | `bold` · `italic` on a node statement | the title drawn at the theme's bold weight, or slanted — and **measured** that way, so the card is laid out at the width it draws at |
 | the item view's Detach · Re-layout | `layout=fixed` and every card's `x=`/`y=` · both of those gone |
-| the page tabs: `+`, double-click, `×` | `pages:` in the frontmatter, and `page=` on whatever moved |
+| the page foot: a word's click · double-click or F2 · *Add page* · its menu's Rename and Remove · Shift+arrow | `pages:` in the frontmatter, and `page=` on whatever moved |
 | a tab dragged past another, or shift+←/→ | `pages:` in the new order — one write, one undo entry, no item touched |
 | the panel's Page select | `page=` on that item |
 | the panel's Convert, on a Mermaid paste | the fence's type and its whole body, rewritten |
@@ -266,6 +266,12 @@ an edge says had to be typed into a fence. A **pick** is that missing thing: `pi
   double-click moved it; the pick is now, and with the box gone (#145) nothing else feeds it. A
   control that makes a statement hands its line to `pickFromLine`, with the panel's **draft**,
   because what a person is looking at may be a quarter of a second ahead of the file.
+- **The panel is the board's Details** (#669): drawn in the side panel, the window's one right-hand
+  column, which it shares with the Assistant one at a time (*The side panel* in
+  [`sidebar.md`](sidebar.md)). `App` renders it inside `DetailsSlot`, a portal, so it keeps the board's
+  React tree and editor while its DOM is beside the page rather than inside `.dag-body`. Opening the
+  Assistant closes it (`editor.close`, which flushes the draft as unmounting always has); its width is
+  the side panel's, and it has no grip of its own.
 - **The panel is controls, with no Source tab** (#145, decided on #132: removed, not hidden behind
   a setting). It was Properties and Source for a diagram, with the half showing kept as a
   preference, `dag:inspector-mode`; the tab, the preference, the `mode` and `reveal` the editor kept
@@ -628,7 +634,7 @@ Four things a person could only change by typing, each now a control (`feat(canv
   by hook and label: `data-dag-prop-hue` is the node's, `data-dag-frame-hue` the frame's.
 - **The board's frontmatter** — `flow: {width, gap}` — is *Settings → This board → Layout*,
   which the top bar's `⋯` opens (`src/settings/panes/BoardLayout.tsx`), written through
-  `Editor.setMeta`, one `MetaOp` and one undo entry, as the page tabs write `pages:`. Only what
+  `Editor.setMeta`, one `MetaOp` and one undo entry, as the page foot writes `pages:`. Only what
   differs from `FLOW_DEFAULT` is written and `flow:` leaves the file when both are the default, so a
   board nobody changed stays as short as it was; a number outside `FLOW_RANGE` is not written, stays
   in the box and its row says the range. **There is no theme row**: a theme is the reader's, never

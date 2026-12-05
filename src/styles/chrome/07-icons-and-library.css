@@ -31,7 +31,7 @@
 .dag-iconpick__input { flex: 1; min-width: 0; }
 
 /* Mode as three chips, the inspector's own tab rule — a pressed one is underlined, because a
-   background change alone did not read as *the* mode for the page tabs either. */
+   background change alone did not read as *the* mode for the page foot either. */
 .dag-iconpick__modes { display: flex; gap: 2px; }
 .dag-iconpick__mode {
   font: inherit;
@@ -597,7 +597,7 @@
    text on the board lights up under the pointer's path. A grip's own drag is the exception: it says
    `ew-resize`, and it sets the second attribute for exactly as long as it runs. */
 html[data-dag-dragging], html[data-dag-dragging] * { cursor: grabbing !important; user-select: none; }
-html[data-dag-dragging][data-dag-assistant-sizing], html[data-dag-dragging][data-dag-assistant-sizing] * { cursor: ew-resize !important; }
+html[data-dag-dragging][data-dag-sidepanel-sizing], html[data-dag-dragging][data-dag-sidepanel-sizing] * { cursor: ew-resize !important; }
 .dag-item[data-dag-drop] { outline: 2px dashed var(--dag-color-accent); outline-offset: 6px; content-visibility: visible; }
 
 /*

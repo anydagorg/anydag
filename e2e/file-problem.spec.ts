@@ -68,7 +68,7 @@ test("a missing note draws the same page, with the same two actions", async ({ p
   for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
 
   await page.locator('[data-dag-file-problem-act="search"]').click();
-  await expect(page.locator("[data-dag-find]")).toBeVisible();
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
 });
 
 test("a missing quiz and a missing table are the same card", async ({ page }, info) => {

@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -70,6 +71,9 @@ import { closeTemplates, createFromTemplate, useTemplatePicker } from "./templat
 import { IconButton } from "@/ui/controls";
 import { closeAssistant, setPanelDocument, usePanel } from "@/assistant/panelState";
 import { AssistantPanel } from "./chunks";
+import { detailsOwner, useDetails } from "./details";
+import { SidePanel } from "./SidePanel";
+import { tenantOf, yieldOf, type Wants } from "./sidePanelRule";
 import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
@@ -307,6 +311,7 @@ export function Shell({
   openAssistant,
   openHome,
   open,
+  row,
   children,
 }: {
   boards: string[];
@@ -371,6 +376,9 @@ export function Shell({
   /** A document from a row or the search: a new history entry. `replace` is what a rename, a move
       or a delete of the file already open does — the same place under another name, or none. */
   open(kind: FileKind, name: string | null, options?: { replace?: boolean; tab?: NewTab }): void;
+  /** The window row (`ui/tabs/WindowRow.tsx`): over the page and the side panel both. */
+  row: ReactNode;
+  /** The pages, one per tab kept, and what floats over them. */
   children: ReactNode;
 }) {
   /* The Assistant's panel, down the right of whatever page is open (`space A`). Turning the
@@ -381,6 +389,30 @@ export function Shell({
   useEffect(() => {
     if (!assistantOn) closeAssistant();
   }, [assistantOn]);
+  /* The side panel's one tenant (#669, `ui/sidePanelRule.ts`): the Assistant here — never on its own page,
+     which is the same chat full width — or the page in front's Details. When a change has put both
+     in, the one that did not just ask gives the column up, before the frame is painted, so two
+     panels are never drawn side by side even for a frame. */
+  const details = useDetails();
+  const wants: Wants = {
+    details: details?.open ?? false,
+    assistant: panel.open && assistantOn && !assistantOpen,
+    page: detailsOwner(),
+  };
+  const tenant = tenantOf(wants);
+  const seen = useRef<Wants>(wants);
+  useLayoutEffect(() => {
+    const was = seen.current;
+    seen.current = wants;
+    switch (yieldOf(was, wants)) {
+      case "details":
+        return details?.close?.();
+      case "assistant":
+        return closeAssistant();
+      case null:
+        return;
+    }
+  });
   const [docked, setDocked] = useState(() => readFlag(SIDEBAR, true));
   const narrow = useNarrow();
   /* Over the page, for a hover or for a narrow window's click. Two flags rather than one, because
@@ -426,24 +458,9 @@ export function Shell({
 
   const mode: "docked" | "overlay" | null = !narrow && docked ? "docked" : peeking || pinned ? "overlay" : null;
 
-  /* On a phone the sidebar is the home screen: with nothing open there is no page to show,
-     and the files are what somebody opens the app to reach. Brought up each time the page becomes
-     empty — a delete, a workspace switch, a cold load — and put away as anything is opened. */
-  const nothing =
-    !board &&
-    !note &&
-    !quiz &&
-    !table &&
-    !file &&
-    !tasksOpen &&
-    !calendarOpen &&
-    !graphOpen &&
-    !quizzesOpen &&
-    !trashOpen &&
-    !assistantOpen;
-  useEffect(() => {
-    if (narrow && nothing) setPinned(true);
-  }, [narrow, nothing]);
+  /* On a phone the sidebar used to be the home screen, brought up over the page whenever nothing
+     was open, because the card that stood there said little. Home is a page now (#675, decision
+     4.1: one layout at 390px as at 1440), so a phone shows it, and the sheet is the toggle away. */
 
   const setFolders = useCallback((next: (had: Set<string>) => Set<string>) => setOpenFolders(next), []);
   const rememberFolders = useCallback((kept: Set<string>) => writeLocal(SIDEBAR_FOLDERS, JSON.stringify([...kept].sort())), []);
@@ -1120,14 +1137,6 @@ export function Shell({
                 dismiss();
               }}
               assistantOpen={assistantOpen}
-              onAssistant={
-                assistantOn
-                  ? () => {
-                      openAssistant();
-                      dismiss();
-                    }
-                  : undefined
-              }
               trashOpen={trashOpen}
               onTrash={() => {
                 openTrash();
@@ -1157,10 +1166,19 @@ export function Shell({
               sheet={narrow}
             />
           ) : null}
-          {children}
-          {panel.open && assistantOn && !assistantOpen ? (
-            <AssistantPanel onOpen={open} onPage={openAssistant} beside={panelDocument} />
-          ) : null}
+          {/* The page's column: the window row over the page and the side panel (#669). The pages
+              are a column of their own so a note kept mounted behind the one in front lies where the
+              page is, and never under the panel. */}
+          <div className="dag-docs">
+            {row}
+            <div className="dag-docs__under">
+              <div className="dag-docs__pages">{children}</div>
+              <SidePanel
+                tenant={tenant}
+                assistant={<AssistantPanel onOpen={open} onPage={openAssistant} beside={panelDocument} />}
+              />
+            </div>
+          </div>
           {picker.open ? (
             <TemplatePicker
               folder={picker.folder ?? parentOf(board ?? note ?? quiz ?? table ?? file ?? "")}

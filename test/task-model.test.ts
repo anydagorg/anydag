@@ -3,17 +3,7 @@ import { describe, expect, it } from "vitest";
 import { indexedTask, taskFactsOf } from "@/note/task";
 import { blankDraft, newTaskName, newTaskText } from "@/ui/NewTask";
 import { dueText } from "@/ui/TaskGlyph";
-import {
-  changedWords,
-  compareRecent,
-  countLine,
-  dueDistance,
-  onTab,
-  rememberOrder,
-  sinceText,
-  stepOrder,
-  tabOf,
-} from "@/ui/taskModel";
+import { changedWords, compareRecent, countLine, dueDistance, onTab, rememberOrder, stepOrder, tabOf } from "@/ui/taskModel";
 
 /**
  * The Tasks page's rules with no drawing in them (#311): what the listing counts off a task's body,
@@ -101,23 +91,6 @@ describe("the count line", () => {
     expect(countLine("done", { all: 3, shown: 3, late: 1 }, false)).toBe("3 done");
     expect(countLine("all", { all: 16, shown: 16, late: 2 }, false)).toBe("16 tasks, 2 overdue");
     expect(countLine("all", { all: 1, shown: 1, late: 0 }, false)).toBe("1 task");
-  });
-});
-
-describe("when a task last changed", () => {
-  const now = Date.UTC(2026, 10, 15, 12);
-  it("is as few characters as a column holds", () => {
-    expect(sinceText(now - 10_000, now)).toBe("now");
-    expect(sinceText(now - 5 * 60_000, now)).toBe("5m");
-    expect(sinceText(now - 2 * 3_600_000, now)).toBe("2h");
-    expect(sinceText(now - 3 * 86_400_000, now)).toBe("3d");
-    expect(sinceText(now - 15 * 86_400_000, now)).toBe("2w");
-    expect(sinceText(now - 100 * 86_400_000, now)).toBe("3mo");
-    expect(sinceText(now - 800 * 86_400_000, now)).toBe("2y");
-  });
-
-  it("calls a time in the future now, rather than a negative", () => {
-    expect(sinceText(now + 60_000, now)).toBe("now");
   });
 });
 

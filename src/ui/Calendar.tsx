@@ -3,14 +3,13 @@ import {
   ArrowUpRight,
   CalendarClock,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
   ExternalLink,
   FileText,
-  ListFilter,
   Lock,
+  Plus,
   Repeat,
   Sun,
   Trash2,
@@ -28,6 +27,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type DragEvent as ReactDragEvent,
   type ReactNode,
   type RefObject,
   useSyncExternalStore,
@@ -49,10 +49,10 @@ import {
   daysBetween,
   daysFrom,
   fieldsOf,
-  itemsOf,
   lanes,
   minutesAt,
   momentAt,
+  momentWords,
   monthDays,
   placeEvent,
   rangeOf,
@@ -75,7 +75,12 @@ import {
   type CalItem,
   type CalKind,
   type CalView,
+  type OutsideItem,
 } from "@/calendar/model";
+import { itemsOfDays } from "@/calendar/bridge";
+import { calendarDays } from "@/calendar/range";
+import { PROBLEM_WORDS, addCalendar, type OutsideCalendar } from "@/calendar/outside";
+import { useOutside } from "@/calendar/useOutside";
 import { menuKey, menuWithin } from "@/calendar/menu";
 import { useZone } from "@/calendar/usePrefs";
 import { dayOf, momentOf, timeOf, type NoteEvent } from "@/note/event";
@@ -88,7 +93,9 @@ import { withVault } from "@/vault/current";
 
 import { startDrag } from "./pointerDrag";
 import { TaskGlyph } from "./TaskGlyph";
-import { IconButton, Switch } from "./controls";
+import { Button, IconButton, Switch } from "./controls";
+import { DisplayPopover } from "./HeaderPopover";
+import type { PageHeader } from "./Toolbar";
 import { NO_PROJECT, type ProjectFilter } from "./projectFilter";
 import { tagMatches, type TagFilter } from "./tagFilter";
 import { TagSelect } from "./tags/TagFilter";
@@ -165,8 +172,13 @@ const isFinished = (task: Task | undefined): boolean => task !== undefined && fi
 const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean =>
   !!a && !!b && a.start === b.start && a.end === b.end;
 
-/** Whether an item moves when it is dragged: an event or a task, never a note, whose day is the store's. */
-const movable = (item: CalItem): boolean => item.kind === "event" || item.kind === "task";
+/**
+ * Whether an item moves when it is dragged: an event or a task's dates — never a note, whose day is
+ * the store's, nor an event from another calendar, which is not this app's to change, nor a task's
+ * pick for a day (#720), which is set where it is planned.
+ */
+const movable = (item: CalItem): boolean =>
+  (item.kind === "event" && !item.outside) || (item.kind === "task" && item.as !== "day");
 
 /** Which end of a bar or a block a press was on: its start (left, or top) or its end (right, or bottom). */
 type Edge = "start" | "end";
@@ -210,8 +222,12 @@ interface Asking {
   at: At;
 }
 
-/** What tells one occurrence of a series from another, where both are drawn: its date. */
-const itemKey = (item: CalItem): string => `${item.kind}:${item.name}${item.occurrence ? `@${item.occurrence}` : ""}`;
+/**
+ * What tells one occurrence of a series from another, where both are drawn: its date — and a task on
+ * its day from the same task on its due date (#720).
+ */
+const itemKey = (item: CalItem): string =>
+  `${item.kind}:${item.name}${item.occurrence ? `@${item.occurrence}` : ""}${item.as === "day" ? ":day" : ""}`;
 
 /** A bar's or a block's item, and whether it is cut at either end of what is drawn. */
 const cutOf = ({ item, before, after }: { item: CalItem; before: boolean; after: boolean }) => ({ item, before, after });
@@ -323,6 +339,7 @@ function useScope(settle: (name: string, got: Moved | null) => void) {
 }
 
 export function CalendarView({
+  header,
   list,
   view,
   day,
@@ -340,6 +357,8 @@ export function CalendarView({
   onTrash,
   locked = false,
 }: {
+  /** The page header, which this page hands its views, its range, Today, Display and New event (#668). */
+  header: PageHeader;
   list: BoardTree;
   view: CalView;
   /** The day the view is around — the address's `date`, today when it has none. */
@@ -411,9 +430,36 @@ export function CalendarView({
     return { ...list, tasks, events };
   }, [list, pending]);
 
+  /* The other calendars' events over these days (#738): read when the calendar opens, drawn among
+     the vault's, and never a file. */
+  const outside = useOutside(first, last);
+  const dropped = useCalendarDrop();
+  const outsideItems = useMemo(() => {
+    const byId = new Map(outside.calendars.map((c) => [c.id, c]));
+    return outside.events.map(
+      (e): OutsideItem => ({
+        id: e.calendar,
+        uid: e.uid,
+        title: e.title,
+        calendar: byId.get(e.calendar)?.name ?? "Another calendar",
+        read: byId.get(e.calendar)?.read ?? null,
+        ...(e.where ? { where: e.where } : {}),
+        event: { start: e.start, ...(e.end ? { end: e.end } : {}) },
+      }),
+    );
+  }, [outside]);
+  const withOutside = useMemo(() => ({ ...listing, outside: outsideItems }), [listing, outsideItems]);
+
   const shown = useMemo(() => new Set(CAL_KINDS.filter((k) => !hidden.has(k))), [hidden]);
-  /* `zone` is not an argument: `itemsOf` reads it through `src/note/zone.ts`. */
-  const items = useMemo(() => itemsOf(listing, shown, first, last, inScope), [listing, shown, first, last, inScope, zone]);
+  /* What these days hold is the range answer `GET /__board/calendar` gives (#740), worked out here by
+     the same function over the listing this page already holds live — with what it has moved and not
+     heard back about yet — and then drawn as these views have always drawn it (`itemsOfDays`). Every
+     moment is placed in the zone the page shows, which is why `zone` is a dependency. */
+  const answer = useMemo(
+    () => calendarDays(withOutside, first, last, { today, weekStart, zone: currentZone() }),
+    [withOutside, first, last, today, weekStart, zone],
+  );
+  const items = useMemo(() => itemsOfDays(answer, shown, first, last, inScope), [answer, shown, first, last, inScope]);
 
   /* What this page has moved, until the list says so too — or, `null`, what the list says. */
   const settle = useCallback(
@@ -511,77 +557,77 @@ export function CalendarView({
 
   const scopeValue = scope.kind === "project" ? scope.name : scope.kind === "none" ? NO_PROJECT : "";
 
+  const held = heldBack(hidden, scope, tagFilter);
+  /* *New event*: the card a click on an empty day opens, for today when it is in view, else the day the view is on. */
+  const newEvent = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    ask(inRange(today, first, last) ? today : day, null, r.left, r.bottom);
+  };
+
   return (
-    <main className="dag-calendar" data-dag-calendar={view} data-dag-calendar-first={first} data-dag-calendar-last={last}>
-      {/* The title on the left and every control in one cluster on the right: the day's
-          arrows were on the left, the views in the middle and the filters on the right, so moving a
-          week and changing what showed were three trips across the page. */}
-      <div className="dag-calendar__bar">
-        <h1 className="dag-calendar__title" data-dag-calendar-title="">
-          {titleOf(view, day, first, last)}
-        </h1>
-        <div className="dag-calendar__cluster">
-          <span className="dag-calendar__move">
-            <button type="button" className="dag-calendar__today" data-dag-calendar-today="" onClick={() => onGo({ day: null })}>
-              Today
-            </button>
-            <span className="dag-calendar__step">
+    <>
+      {header({
+        views: (
+          <div className="dag-calendar__views" role="radiogroup" aria-label="View">
+            {VIEWS.map((v) => (
               <button
+                key={v}
                 type="button"
-                className="dag-icon"
+                role="radio"
+                aria-checked={view === v}
+                className="dag-tasks__layout-choice"
+                data-dag-calendar-view={v}
+                onClick={() => onGo({ view: v })}
+              >
+                {VIEW_LABEL[v]}
+              </button>
+            ))}
+          </div>
+        ),
+        others: daysCount(view, count, onGo),
+        children: (
+          /* The range and its two steps, then Today: moving a week and reading which week it is are
+             one place. */
+          <span className="dag-calendar__move">
+            <h1 className="dag-calendar__title" data-dag-calendar-title="">
+              {titleOf(view, day, first, last)}
+            </h1>
+            <span className="dag-calendar__step">
+              <IconButton
+                size="sm"
                 aria-label="Earlier"
-                title="Earlier"
                 data-dag-calendar-prev=""
                 onClick={() => onGo({ day: stepTo(view, day, -1, count) })}
               >
                 <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className="dag-icon"
+              </IconButton>
+              <IconButton
+                size="sm"
                 aria-label="Later"
-                title="Later"
                 data-dag-calendar-next=""
                 onClick={() => onGo({ day: stepTo(view, day, 1, count) })}
               >
                 <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
-              </button>
+              </IconButton>
             </span>
+            <Button
+              variant="quiet"
+              size="sm"
+              className="dag-calendar__today"
+              data-dag-calendar-today=""
+              onClick={() => onGo({ day: null })}
+            >
+              Today
+            </Button>
           </span>
-          <span className="dag-calendar__look">
-            <div className="dag-calendar__views" role="radiogroup" aria-label="Show">
-              {VIEWS.map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="radio"
-                  aria-checked={view === v}
-                  className="dag-tasks__layout-choice"
-                  data-dag-calendar-view={v}
-                  onClick={() => onGo({ view: v })}
-                >
-                  {VIEW_LABEL[v]}
-                </button>
-              ))}
-            </div>
-            {view === "days" ? (
-              <label className="dag-calendar__count">
-                <input
-                  type="number"
-                  min={1}
-                  max={MAX_DAYS}
-                  value={count}
-                  aria-label="How many days"
-                  data-dag-calendar-count=""
-                  onChange={(e) => {
-                    const n = Math.round(Number(e.target.value));
-                    if (Number.isFinite(n) && n >= 1) onGo({ count: Math.min(MAX_DAYS, n) });
-                  }}
-                />
-                <span>days</span>
-              </label>
-            ) : null}
-            <ShowMenu
+        ),
+        display: (folded) => (
+          <DisplayPopover
+            folded={folded}
+            held={held}
+            hook={{ button: "data-dag-calendar-show", card: "data-dag-calendar-show-menu" }}
+          >
+            <DisplayOptions
               hidden={hidden}
               onHidden={onHidden}
               projects={projects}
@@ -592,66 +638,184 @@ export function CalendarView({
               tagFilter={tagFilter}
               onTagFilter={(next) => onTagFilter?.(next)}
             />
-          </span>
-        </div>
-      </div>
-      {view === "month" && phone ? (
-        <DotMonth
-          first={first}
-          last={last}
-          month={day.slice(0, 7)}
-          around={day}
-          today={today}
-          items={items}
-          onOpen={open}
-          onMenu={openMenu}
-        />
-      ) : view === "month" ? (
-        <Month
-          first={first}
-          last={last}
-          month={day.slice(0, 7)}
-          today={today}
-          items={items}
-          onOpen={open}
-          onMenu={openMenu}
-          onAsk={ask}
-          onWrite={locked ? undefined : onWrite}
-          onDay={(d) => onGo({ view: "days", day: d, count: 1 })}
-        />
-      ) : (
-        /* The week — down its columns, or across the rows view — or the run of days, with a small
+          </DisplayPopover>
+        ),
+        action: {
+          label: "New event",
+          verb: "New",
+          render: (words) => (
+            <Button
+              variant="primary"
+              size="sm"
+              className="dag-calendar__make"
+              data-dag-calendar-make=""
+              onClick={(e) => newEvent(e.currentTarget)}
+            >
+              <Plus size={14} strokeWidth={2} aria-hidden="true" />
+              {words}
+            </Button>
+          ),
+        },
+      })}
+      <main
+        className="dag-calendar"
+        data-dag-calendar={view}
+        data-dag-calendar-first={first}
+        data-dag-calendar-last={last}
+        onDragOver={dropped.onDragOver}
+        onDrop={dropped.onDrop}
+      >
+        <Stale calendars={outside.calendars} />
+        <Dropped said={dropped.said} />
+        {view === "month" && phone ? (
+          <DotMonth
+            first={first}
+            last={last}
+            month={day.slice(0, 7)}
+            around={day}
+            today={today}
+            items={items}
+            onOpen={open}
+            onMenu={openMenu}
+          />
+        ) : view === "month" ? (
+          <Month
+            first={first}
+            last={last}
+            month={day.slice(0, 7)}
+            today={today}
+            items={items}
+            onOpen={open}
+            onMenu={openMenu}
+            onAsk={ask}
+            onWrite={locked ? undefined : onWrite}
+            onDay={(d) => onGo({ view: "days", day: d, count: 1 })}
+          />
+        ) : (
+          /* The week — down its columns, or across the rows view — or the run of days, with a small
            month beside it: the whole month is what a week does not say, and it stays while the grid
            scrolls. */
-        <div className="dag-calendar__body">
-          {view === "rows" ? (
-            <Rows
-              days={daysFrom(first, last)}
-              today={today}
-              items={items}
-              onOpen={open}
-              onMenu={openMenu}
-              onAsk={ask}
-              onWrite={locked ? undefined : onWrite}
-            />
-          ) : (
-            <Columns
-              days={daysFrom(first, last)}
-              today={today}
-              items={items}
-              onOpen={open}
-              onMenu={openMenu}
-              onAsk={ask}
-              onWrite={locked ? undefined : onWrite}
-            />
-          )}
-          <MiniMonth day={day} first={first} last={last} today={today} weekStart={weekStart} onGo={(d) => onGo({ day: d })} />
-        </div>
-      )}
-      {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
-      {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
-      <ScopeAsk question={question} />
-    </main>
+          <div className="dag-calendar__body">
+            {view === "rows" ? (
+              <Rows
+                days={daysFrom(first, last)}
+                today={today}
+                items={items}
+                onOpen={open}
+                onMenu={openMenu}
+                onAsk={ask}
+                onWrite={locked ? undefined : onWrite}
+              />
+            ) : (
+              <Columns
+                days={daysFrom(first, last)}
+                today={today}
+                items={items}
+                onOpen={open}
+                onMenu={openMenu}
+                onAsk={ask}
+                onWrite={locked ? undefined : onWrite}
+              />
+            )}
+            <MiniMonth day={day} first={first} last={last} today={today} weekStart={weekStart} onGo={(d) => onGo({ day: d })} />
+          </div>
+        )}
+        {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
+        {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
+        <ScopeAsk question={question} />
+      </main>
+    </>
+  );
+}
+
+/** Held back from the calendar, said on Display: the kinds switched off, a project, a tag. */
+const heldBack = (hidden: ReadonlySet<CalKind>, scope: ProjectFilter, tag: TagFilter): number =>
+  hidden.size + (scope.kind === "all" ? 0 : 1) + (tag.kind === "all" ? 0 : 1);
+
+const inRange = (day: string, first: string, last: string): boolean => day >= first && day <= last;
+
+/**
+ * How many days a run of days is, beside the views while the run is shown: the header's other view
+ * control, which moves into Display when the header is short of room (#668). Nothing on another view.
+ */
+function daysCount(view: CalView, count: number, onGo: (next: { count: number }) => void): ReactNode | undefined {
+  if (view !== "days") return undefined;
+  return (
+    <label className="dag-calendar__count">
+      <input
+        type="number"
+        min={1}
+        max={MAX_DAYS}
+        value={count}
+        aria-label="How many days"
+        data-dag-calendar-count=""
+        onChange={(e) => {
+          const n = Math.round(Number(e.target.value));
+          if (Number.isFinite(n) && n >= 1) onGo({ count: Math.min(MAX_DAYS, n) });
+        }}
+      />
+      <span>days</span>
+    </label>
+  );
+}
+
+/** Whether a dropped file is a calendar file, by its type or its name. */
+const isCalendarFile = (f: File): boolean => f.type === "text/calendar" || /\.ics$/i.test(f.name);
+
+/**
+ * A calendar file dropped on the calendar is read the same way an address is, once (#738, C2.0): it
+ * becomes another calendar, named what it calls itself or after the file, listed in Settings. Any
+ * other drop is left alone. What it says is a line under the header, the server's words on a refusal.
+ */
+/** What a calendar file dropped on the calendar came to: added, or the server's refusal. */
+function Dropped({ said }: { said: string | null }) {
+  if (!said) return null;
+  return (
+    <p className="dag-calendar__stale dag-voice-fact" data-dag-cal-dropped="" role="status">
+      {said}
+    </p>
+  );
+}
+
+function useCalendarDrop() {
+  const [said, setSaid] = useState<string | null>(null);
+  const onDragOver = useCallback((e: ReactDragEvent<HTMLElement>) => {
+    if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+  }, []);
+  const onDrop = useCallback((e: ReactDragEvent<HTMLElement>) => {
+    const files = Array.from(e.dataTransfer.files).filter(isCalendarFile);
+    if (!files.length) return;
+    e.preventDefault();
+    void (async () => {
+      for (const f of files) {
+        const text = await f.text();
+        const name = /^X-WR-CALNAME:/im.test(text) ? "" : f.name.replace(/\.ics$/i, "");
+        const got = await addCalendar({ name, text }).then(
+          (c) => `Added ${c.name}, read once from the file. Settings lists it under Other calendars.`,
+          (err: Error) => `${err.message} Nothing was added.`,
+        );
+        setSaid(got);
+      }
+    })();
+  }, []);
+  return { said, onDragOver, onDrop };
+}
+
+/**
+ * A line for each other calendar whose last read failed: its last copy is what is drawn, and it says
+ * when that was read (#738). Nothing when every calendar read.
+ */
+function Stale({ calendars }: { calendars: readonly OutsideCalendar[] }) {
+  const stale = calendars.filter((c) => c.problem && c.read);
+  if (!stale.length) return null;
+  return (
+    <p className="dag-calendar__stale dag-voice-fact" data-dag-cal-stale="" role="status">
+      {stale.map((c) => (
+        <span key={c.id} data-dag-cal-stale-calendar={c.id}>
+          {c.name} could not be read just now ({PROBLEM_WORDS[c.problem!]}): showing the copy read {momentWords(c.read!)}.
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -668,11 +832,12 @@ function usePhone(): boolean {
 }
 
 /**
- * What the calendar shows, behind one button: the three kinds and the project. They were
- * five controls across the bar, switched rarely and read never; the button says when anything is
- * held back, so a calendar with notes switched off does not pass for an empty one.
+ * What the calendar shows, inside the header's Display (#668): the three kinds, the project and the
+ * tag. They were five controls across the bar, switched rarely and read never; Display says when
+ * anything is held back, so a calendar with notes switched off does not pass for an empty one. The
+ * button was called *Show*; every page's view options are *Display* now.
  */
-function ShowMenu({
+function DisplayOptions({
   hidden,
   onHidden,
   projects,
@@ -693,110 +858,64 @@ function ShowMenu({
   tagFilter: TagFilter;
   onTagFilter(next: TagFilter): void;
 }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      setOpen(false);
-      toggle.current?.focus();
-    };
-    addEventListener("pointerdown", away);
-    addEventListener("keydown", esc, true);
-    return () => {
-      removeEventListener("pointerdown", away);
-      removeEventListener("keydown", esc, true);
-    };
-  }, [open]);
-  const held = hidden.size + (scope.kind === "all" ? 0 : 1) + (tagFilter.kind === "all" ? 0 : 1);
   /* The tags of what the calendar can draw: tasks, events and notes, whichever are on. */
   const tagged = useMemo(() => list.notes.filter((n) => list.tags[n]?.length), [list.notes, list.tags]);
   return (
-    <div className="dag-calendar__show" ref={box}>
-      <button
-        ref={toggle}
-        type="button"
-        className="dag-calendar__today dag-calendar__show-toggle"
-        data-dag-calendar-show=""
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title={held ? "Some of the calendar is hidden" : "What the calendar shows"}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <ListFilter size={15} strokeWidth={2} aria-hidden="true" />
-        <span>Show</span>
-        {held ? <span className="dag-calendar__held" aria-label={`${held} filters on`} /> : null}
-        <ChevronDown size={14} strokeWidth={2} aria-hidden="true" className="dag-calendar__chev" />
-      </button>
-      {open ? (
-        <div
-          className="dag-calendar__show-menu"
-          role="dialog"
-          aria-label="What the calendar shows"
-          data-dag-calendar-show-menu=""
+    <div className="dag-calendar__display">
+      <p className="dag-calendar__show-head dag-voice-label">Kinds</p>
+      {CAL_KINDS.map((k) => (
+        <button
+          key={k}
+          type="button"
+          role="checkbox"
+          aria-checked={!hidden.has(k)}
+          aria-pressed={!hidden.has(k)}
+          className="dag-calendar__kind"
+          data-dag-calendar-kind={k}
+          onClick={() => onHidden(k, !hidden.has(k))}
         >
-          <p className="dag-calendar__show-head dag-voice-label">Show</p>
-          {CAL_KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              role="checkbox"
-              aria-checked={!hidden.has(k)}
-              aria-pressed={!hidden.has(k)}
-              className="dag-calendar__kind"
-              data-dag-calendar-kind={k}
-              onClick={() => onHidden(k, !hidden.has(k))}
-            >
-              <span className="dag-calendar__tick" aria-hidden="true">
-                {hidden.has(k) ? null : <Check size={12} strokeWidth={2.5} />}
-              </span>
-              <KindMark kind={k} />
-              <span>{CAL_LABEL[k]}</span>
-            </button>
-          ))}
-          {projects.length || scope.kind !== "all" ? (
-            <>
-              <p className="dag-calendar__show-head dag-voice-label">Project</p>
-              <select
-                className="dag-select dag-tasks__project"
-                aria-label="Show the calendar of"
-                value={scopeValue}
-                data-dag-calendar-project=""
-                onChange={(e) => {
-                  const v = e.target.value;
-                  onScope(v === "" ? { kind: "all" } : v === NO_PROJECT ? { kind: "none" } : { kind: "project", name: v });
-                }}
-              >
-                <option value="">All projects</option>
-                {projects.map((p) => (
-                  <option key={p.name} value={p.name}>
-                    {p.project.state === "active" ? p.title : `${p.title} (${p.project.state})`}
-                  </option>
-                ))}
-                <option value={NO_PROJECT}>No project</option>
-              </select>
-            </>
-          ) : null}
-          {tagged.length || tagFilter.kind !== "all" ? (
-            <>
-              <p className="dag-calendar__show-head dag-voice-label">Tag</p>
-              <TagSelect
-                list={list}
-                names={tagged}
-                filter={tagFilter}
-                onFilter={onTagFilter}
-                label="Show the calendar tagged"
-                hook={{ "data-dag-calendar-tag": "" }}
-              />
-            </>
-          ) : null}
-        </div>
+          <span className="dag-calendar__tick" aria-hidden="true">
+            {hidden.has(k) ? null : <Check size={12} strokeWidth={2.5} />}
+          </span>
+          <KindMark kind={k} />
+          <span>{CAL_LABEL[k]}</span>
+        </button>
+      ))}
+      {projects.length || scope.kind !== "all" ? (
+        <>
+          <p className="dag-calendar__show-head dag-voice-label">Project</p>
+          <select
+            className="dag-select dag-tasks__project"
+            aria-label="Show the calendar of"
+            value={scopeValue}
+            data-dag-calendar-project=""
+            onChange={(e) => {
+              const v = e.target.value;
+              onScope(v === "" ? { kind: "all" } : v === NO_PROJECT ? { kind: "none" } : { kind: "project", name: v });
+            }}
+          >
+            <option value="">All projects</option>
+            {projects.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.project.state === "active" ? p.title : `${p.title} (${p.project.state})`}
+              </option>
+            ))}
+            <option value={NO_PROJECT}>No project</option>
+          </select>
+        </>
+      ) : null}
+      {tagged.length || tagFilter.kind !== "all" ? (
+        <>
+          <p className="dag-calendar__show-head dag-voice-label">Tag</p>
+          <TagSelect
+            list={list}
+            names={tagged}
+            filter={tagFilter}
+            onFilter={onTagFilter}
+            label="Show the calendar tagged"
+            hook={{ "data-dag-calendar-tag": "" }}
+          />
+        </>
       ) : null}
     </div>
   );
@@ -909,14 +1028,19 @@ function KindMark({ kind, item }: { kind: CalKind; item?: CalItem }) {
   return <Icon size={12} strokeWidth={2} aria-hidden="true" className="dag-calendar__mark" />;
 }
 
-/** What an item's tooltip says after its title: when it is, and — an event — where (#735). */
+/**
+ * What an item's tooltip says after its title: when it is — a task's day it is picked for, or its
+ * dates, *Due* for its deadline (#720) — and, an event, where (#735).
+ */
 function itemWords(item: CalItem): string {
-  const words = item.event
-    ? whenWords(item.event)
-    : item.task
-      ? `${item.first === item.last ? item.last : `${item.first} – ${item.last}`}`
-      : "Made that day";
-  const placed = item.event?.where ? `${words} · ${item.event.where}` : words;
+  if (!item.event) {
+    if (!item.task) return "Made that day";
+    if (item.as === "day") return `Picked for ${item.first}`;
+    const days = item.first === item.last ? item.last : `${item.first} – ${item.last}`;
+    return item.as === "deadline" ? `Due ${days}` : days;
+  }
+  const words = whenWords(item.event);
+  const placed = item.event.where ? `${words} · ${item.event.where}` : words;
   /* An occurrence says its series repeats, and how (#736). */
   return item.series?.repeat ? `${placed} · ${repeatWords(item.series)}` : placed;
 }
@@ -934,22 +1058,8 @@ function ItemPlace({ item }: { item: CalItem }) {
   ) : null;
 }
 
-/**
- * One thing on the calendar, as a link to its note: its mark, a timed event's hour, and its title.
- * The press is stopped, so it is never the start of a range somebody meant to draw. A right-click,
- * and `shift+F10` or the context-menu key on its focus, ask the page for its menu.
- */
-function ItemLink({
-  item,
-  style,
-  before,
-  after,
-  short,
-  grab,
-  axis,
-  onOpen,
-  onMenu,
-}: {
+/** What every item on the calendar is drawn with. */
+interface ItemProps {
   item: CalItem;
   style?: CSSProperties;
   before?: boolean;
@@ -963,7 +1073,21 @@ function ItemLink({
   onOpen(name: string): void;
   /** The item's menu, at the pointer or under it. Absent where there is none to offer. */
   onMenu?: AskMenu;
-}) {
+}
+
+/** One thing on the calendar: a file's, as a link to it, or another calendar's, which is no file. */
+function ItemLink(props: ItemProps) {
+  const { item } = props;
+  if (item.outside) return <OutsideLink {...props} from={item.outside} />;
+  return <FileLink {...props} />;
+}
+
+/**
+ * One thing on the calendar that is a file, as a link to its note: its mark, a timed event's hour,
+ * and its title. The press is stopped, so it is never the start of a range somebody meant to draw. A
+ * right-click, and `shift+F10` or the context-menu key on its focus, ask the page for its menu.
+ */
+function FileLink({ item, style, before, after, short, grab, axis, onOpen, onMenu }: ItemProps) {
   /* Set when the press became a drag, and cleared when the next press starts — never in `onClick`,
      which a drop that ends somewhere else never sends (the sidebar's lesson). */
   const moved = useRef(false);
@@ -977,6 +1101,7 @@ function ItemLink({
       data-dag-cal-item={item.name}
       data-dag-cal-occurrence={item.occurrence}
       data-kind={item.kind}
+      data-dag-cal-as={item.as}
       data-done={isFinished(item.task) ? "" : undefined}
       data-before={before ? "" : undefined}
       data-after={after ? "" : undefined}
@@ -1040,6 +1165,42 @@ function ItemLink({
         <span className="dag-calendar__edge" data-dag-cal-edge="end" data-axis={axis} aria-hidden="true" />
       ) : null}
     </a>
+  );
+}
+
+/**
+ * An event from another calendar (#738): drawn where a vault event would be, told apart by its shape —
+ * a dashed outline, slate words, no fill (C6.0) — and inert. It is not a link, because it is no file;
+ * it is not picked up, because it is not this app's to move; it has no menu yet (*Keep in the vault*
+ * is #739). Its words say which calendar it is from and when that was read. **Everything it says is
+ * text**: the title and the place are a stranger's, and React draws them as text, nothing more.
+ */
+function OutsideLink({ item, from, style, before, after, short }: ItemProps & { from: NonNullable<CalItem["outside"]> }) {
+  const time = item.at && !item.allDay ? clock(item.at.start) : null;
+  const words = `${item.title} — ${itemWords(item)}. From ${from.calendar}${from.read ? `, read ${momentWords(from.read)}` : ""}`;
+  return (
+    <span
+      className="dag-calendar__item"
+      data-dag-cal-item={item.name}
+      data-kind="event"
+      data-outside=""
+      data-before={before ? "" : undefined}
+      data-after={after ? "" : undefined}
+      data-short={short ? "" : undefined}
+      style={style}
+      title={words}
+      aria-label={words}
+      role="note"
+      /* A keyboard reaches it, to hear what it is and which calendar it is from. */
+      tabIndex={0}
+      /* Never the start of a range somebody meant to draw, nor of a drag. */
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <KindMark kind="event" item={item} />
+      {time ? <span className="dag-calendar__time">{time}</span> : null}
+      <span className="dag-calendar__name">{item.title}</span>
+      {short ? null : <ItemPlace item={item} />}
+    </span>
   );
 }
 

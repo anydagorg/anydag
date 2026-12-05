@@ -7,10 +7,11 @@ import { expect, test, type Page } from "./fixture";
 /**
  * Choosing a board, now that find and run is the one field (#676) and Search is a page (#677).
  *
- * What is still this app's: the top bar's name opens the field, a keyword finds the file by its name
- * without its separators remembered, Enter opens the row left standing, and a search that finds
- * nothing offers to make it. The list itself — the tree, the folders, the current row's fill — is
- * the sidebar's now, and `sidebar.spec.ts` and `search.spec.ts` hold their halves.
+ * What is still this app's: the page header's title opens Search, the sidebar's *Search* row and
+ * `space O` open find and run, a keyword finds the file by its name without its separators
+ * remembered, Enter opens the row left standing, and a search that finds nothing offers to make
+ * it. The list itself — the tree, the folders, the current row's fill — is the sidebar's now, and
+ * `sidebar.spec.ts` and `search.spec.ts` hold their halves.
  *
  * Each test writes its own board into `boards/`, as `edit.spec.ts` and `navigate.spec.ts` do: the
  * suite runs in parallel against one directory, so a search has to be for a name no other worker
@@ -42,8 +43,11 @@ async function open(page: Page, board = "demo") {
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 }
 
-test("the top bar's name opens find and run", { tag: "@smoke" }, async ({ page }) => {
+test("the page header's title opens Search, and find and run is the field", { tag: "@smoke" }, async ({ page }) => {
   await open(page);
+  await page.locator("[data-dag-pageheader] [data-dag-open-boards]").click();
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+
   await openFind(page);
   /* With nothing typed it is the recent files, not the vault: the tree is the sidebar's. */
   await expect(page.locator("[data-dag-find]")).toBeVisible();
@@ -85,19 +89,18 @@ test("the chord opens find and run, and a click outside puts it away", async ({ 
   await expect(page.locator("[data-dag-find]")).toHaveCount(0);
 });
 
-test("with no board in the URL there is no board, and the welcome card says what to do about it", async ({ page }) => {
+test("with no board in the URL there is no board, and Home says what to do about it", async ({ page }) => {
   await page.goto("/");
 
   /* The fallback used to be `boards[0]` — whichever file sorted first, which on this checkout is
-     somebody's reference fixture. Nothing is open now, and nothing is drawn. */
+     somebody's reference fixture. Nothing is open now, and nothing is drawn: Home is a page (#675). */
   await expect(page.locator("[data-dag-welcome]")).toBeVisible();
   await expect(page.locator(".dag-item")).toHaveCount(0);
-  /* No title pretending to be one: the card is what says what to do. */
-  await expect(page.locator("[data-dag-open-boards]")).toHaveCount(0);
-
-  /* The card's Open is the field, the one picker; Search is a row below it. */
-  await page.locator("[data-dag-welcome-open]").click();
-  await expect(page.locator("[data-dag-find]")).toBeVisible();
+  /* The page header says where you are, as a listing page's does, and opens Search. */
+  const title = page.locator("[data-dag-pageheader] [data-dag-open-boards]");
+  await expect(title).toHaveText("Home");
+  await title.click();
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
 });
 
 test("start drawing makes a board and opens it", async ({ page }) => {

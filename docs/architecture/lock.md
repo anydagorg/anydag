@@ -40,7 +40,7 @@ The things that are load-bearing:
   shakes to answer it; the point is that it no longer *looks* like a button that will work. A locked
   board keeps its dock, so its tools do not vanish without a reason: the pen and the make and
   history controls wear that state, the select and hand tools still read, and the *Locked* chip
-  unlocks in place. `Welcome` and
+  unlocks in place. `Home` and
   `EmptyBoard` take `locked` as a prop, say the app is read-only, keep New board/New note/A note/the
   library/describe visibly unavailable, and offer Unlock in place; the empty-board card is no longer
   hidden when locked, which used to leave an empty page with no explanation at all. The Tasks

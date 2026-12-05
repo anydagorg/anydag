@@ -66,7 +66,7 @@ export function shortPath(path: string, home: string): string {
 
 /**
  * The mark a vault wears: two letters on a tint of the hue its id picks out, ringed in that hue.
- * The two custom properties are the mark's own, like `--inspector-w` — a theme owns the hues, not
+ * The two custom properties are the mark's own, like `--sidepanel-w` — a theme owns the hues, not
  * the distance from a letter to its tile.
  */
 export function Mark({ id, name }: Pick<Vault, "id" | "name">) {

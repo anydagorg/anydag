@@ -1,10 +1,13 @@
 /**
- * What the app writes in a task's log (#717, T2.3): one line when the state, the project or the
- * owner changes, in words a person reads months later — `Todo to In progress`, `Moved to Launch`,
- * `Handed to claude-code`. The log itself, its reader and its one-line writer, is `log.ts`.
+ * What the app writes in a task's log (#717, T2.3): one line when the state, the week, the project or
+ * the owner changes, in words a person reads months later — `Todo to In progress`, `Moved to the week
+ * of 7 Dec 2026`, `Moved to Launch`, `Handed to claude-code`. The log itself, its reader and its
+ * one-line writer, is `log.ts`.
  *
- * A change of week is the fourth (T2.3) and waits for the week to exist (#720): whichever of the two
- * lands second adds its line in {@link taskLogWords}, beside the state's.
+ * A week is said by the Monday that names it (#720, `week.ts`): the week of that Monday is the same
+ * days whatever day the person's weeks start on, so the line stays true when they change it. A
+ * carried task writes nothing — carried is worked out, never written — and a day picked inside the
+ * week it was already in is no change of week.
  *
  * Nothing here is written for a note becoming a task or a task a note: neither is a change of state,
  * project or owner, and *Made, in Inbox* (the drawing's first line) is not in #717's list.
@@ -13,16 +16,33 @@
  */
 import { type Joined, memberOf, nameKey } from "./project";
 import { STATE_LABEL, type Task } from "./task";
+import { isoMonday } from "./week";
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** `2026-W50` as a person reads it: `the week of 7 Dec 2026`, by the ISO Monday that names it. */
+function weekWords(week: string): string {
+  const [y, m, d] = isoMonday(week).split("-").map(Number) as [number, number, number];
+  return `the week of ${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+/** The entry a change of week gives: planned for one, moved to another, taken out of one. */
+function weekLogWords(before: string | undefined, after: string | undefined): string | undefined {
+  if (before === after) return undefined;
+  if (!after) return `Taken out of ${weekWords(before!)}`;
+  return before ? `Moved to ${weekWords(after)}` : `Planned for ${weekWords(after)}`;
+}
 
 /**
  * The entries a change from `before` to `after` gives, in the order they are written: the state,
- * then the owner. Nothing when either is no task, or when nothing the log follows changed.
+ * the week, then the owner. Nothing when either is no task, or when nothing the log follows changed.
  */
 export function taskLogWords(before: Task | undefined, after: Task | undefined): string[] {
   if (!before || !after) return [];
   const out: string[] = [];
   if (before.state !== after.state) out.push(`${STATE_LABEL[before.state]} to ${STATE_LABEL[after.state]}`);
-  /* #720: a change of week goes here, `Moved to the week of 7 Dec` or the words it settles on. */
+  const week = weekLogWords(before.week, after.week);
+  if (week) out.push(week);
   if (before.who !== after.who) out.push(after.who ? `Handed to ${after.who}` : `Back from ${before.who}`);
   return out;
 }

@@ -308,33 +308,17 @@
 
 /* ---- the editor panel ---- */
 
+/* The board's Details, as the side panel's tenant (#669): it fills the frame, which owns the width,
+   the edge that drags it and the border (`dag-sidepanel`, `02-tabs.css`). */
 .dag-inspector {
   position: relative;
   display: flex;
   flex-direction: column;
-  flex: none;
-  /* Set from the panel, which remembers what the reader pulled it to. Deliberately *not* a
-     `--dag-*` name: that prefix means "a theme said so", and no theme has an opinion about how wide
-     somebody dragged their editor — the same argument that keeps this whole file out of the theme
-     layer. `check-theme.mjs` reads the prefix literally and would demand a key in all three. */
-  width: var(--inspector-w, 400px);
+  flex: 1;
+  min-width: 0;
   min-height: 0;
-  border-left: 1px solid var(--dag-color-outline);
   background: var(--dag-color-paper);
 }
-/* The grab strip, sitting over the border rather than beside it: a panel edge is where a person
-   already aims, and taking a column of the layout for it would move the whole panel. */
-.dag-inspector__grip {
-  position: absolute;
-  left: -3px;
-  top: 0;
-  bottom: 0;
-  width: 7px;
-  z-index: 2;
-  cursor: ew-resize;
-  touch-action: none;
-}
-.dag-inspector__grip:hover, .dag-inspector__grip:active { background: var(--dag-color-accentSoft); }
 .dag-inspector__head {
   display: flex;
   align-items: center;

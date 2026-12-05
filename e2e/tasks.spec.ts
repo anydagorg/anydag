@@ -3,8 +3,10 @@ import path from "node:path";
 
 import { BOARDS, openSearch } from "./boards";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks, openTaskFilter, shutTaskFilter, tasksLayout } from "./header";
 import { pageMore } from "./more";
 import { openSidebar } from "./sidebar";
+import { plusWeeks, weekHolding } from "../src/note/week";
 
 /**
  * Tasks. A task is a note whose frontmatter says `kind: task` (#716), and every
@@ -73,7 +75,7 @@ async function lockFirst(page: Page) {
 /** The Tasks page, narrowed to this test's folder, once its rows have arrived. */
 async function tasksPage(page: Page, expectRow: string) {
   await page.goto("/?tasks=1");
-  await page.locator("[data-dag-tasks-filter]").fill(folder);
+  await filterTasks(page, folder);
   await expect(page.locator(`[data-dag-task-row="${expectRow}"], [data-dag-task-card="${expectRow}"]`)).toBeVisible({
     timeout: 15_000,
   });
@@ -155,7 +157,7 @@ test("a note of kind task is on the Tasks page, in its group, and one click on i
 test("on the board, a card dragged into another column takes that status, and the layout is remembered", async ({ page }) => {
   const one = write("one", "Write the copy", ["kind: task", "state: todo"]);
   await tasksPage(page, one);
-  await page.locator('[data-dag-tasks-layout="board"]').click();
+  await tasksLayout(page, "board");
   const card = page.locator(`[data-dag-tasks-column="todo"] [data-dag-task-card="${one}"]`);
   await expect(card).toBeVisible();
 
@@ -173,10 +175,12 @@ test("on the board, a card dragged into another column takes that status, and th
   /* Which layout is this browser's, and it is still the board the next time the page opens. */
   await page.goto("/?tasks=1");
   await expect(page.locator('[data-dag-tasks="board"]')).toBeVisible();
-  await page.locator('[data-dag-tasks-layout="list"]').click();
+  await tasksLayout(page, "list");
 });
 
-test("a board card carries its priority, check items and due date, and the Order button orders each column", async ({ page }) => {
+test("a board card carries its priority, check items and due date, and the Order under Display orders each column", async ({
+  page,
+}) => {
   /* The order is a preference that follows the person: kept in this page (see the list's test). */
   await page.route("**/api/settings", (route) =>
     route.request().method() === "PUT" ? route.fulfill({ status: 200, body: "{}" }) : route.continue(),
@@ -184,7 +188,7 @@ test("a board card carries its priority, check items and due date, and the Order
   const a = write("a", "Alpha", ["kind: task", "state: todo", "priority: low", `due: ${day(2)}`], "- [x] one\n- [ ] two\n");
   const b = write("b", "Bravo", ["kind: task", "state: todo", "priority: urgent"]);
   await tasksPage(page, a);
-  await page.locator('[data-dag-tasks-layout="board"]').click();
+  await tasksLayout(page, "board");
   const card = page.locator(`[data-dag-task-card="${a}"]`);
   await expect(card.locator("[data-dag-task-priority]")).toHaveAttribute("data-dag-task-priority", "low");
   await expect(card.locator("[data-dag-task-items]")).toHaveAttribute("data-dag-task-items", "1/2");
@@ -193,13 +197,14 @@ test("a board card carries its priority, check items and due date, and the Order
     page
       .locator('[data-dag-tasks-column="todo"] [data-dag-task-card]')
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-dag-task-card")));
-  /* By due date, soonest first and the undated last, until the Order button says priority. */
+  /* By due date, soonest first and the undated last, until the Order row under Display says priority. */
   await expect.poll(column).toEqual([a, b]);
+  await page.locator("[data-dag-tasks-display-button]").click();
   await page.locator("[data-dag-tasks-order-button]").click();
   await page.locator('[data-dag-tasks-order="priority"]').click();
   await page.keyboard.press("Escape");
   await expect.poll(column).toEqual([b, a]);
-  await page.locator('[data-dag-tasks-layout="list"]').click();
+  await tasksLayout(page, "list");
 });
 
 test("a group's + presets the New task row to that status, and the pills write their lines into the new file", async ({
@@ -263,7 +268,7 @@ test("the New task row: N puts the caret in it, Enter makes the task and tints i
   const file = path.join(BOARDS, "Tasks", `${leaf}.md`);
   made.push(file);
   /* The page was narrowed to this test's folder; a quick add makes at the top level, so widen it. */
-  await page.locator("[data-dag-tasks-filter]").fill("");
+  await filterTasks(page, "");
   await box.fill(leaf);
   await box.press("Enter");
   await expect
@@ -291,7 +296,7 @@ test("the New task dialog makes a task with a description, keeps itself open for
   for (const t of [first, second]) made.push(path.join(BOARDS, "Tasks", `${t}.md`));
 
   /* C opens it, the caret in the title. */
-  await page.locator("[data-dag-tasks-filter]").evaluate((el) => (el as HTMLElement).blur());
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await page.keyboard.press("c");
   const dialog = page.locator("[data-dag-task-dialog]");
   const title = page.locator("[data-dag-task-dialog-title]");
@@ -424,6 +429,51 @@ test("a task's own page sets its state and its date through the note's save, giv
   expect(read("own")).toContain(log);
 });
 
+test("a week and a day: carried over and left this week are read, never written, overdue says its date, and the page plans both", async ({
+  page,
+}) => {
+  /* Weeks start on Monday until Settings says otherwise; today is this machine's, as `day` is. */
+  const thisWeek = weekHolding(day(0), 1);
+  const carried = write("carried", "Reply to beta feedback", ["kind: task", "state: todo", `week: ${plusWeeks(thisWeek, -2)}`]);
+  const late = write("late", "Fix the export", ["kind: task", "state: todo", `due: ${day(-3)}`]);
+  /* A pick from yesterday, in this week's plan: left this week today. */
+  const left = write("left", "Send the release note", ["kind: task", "state: todo", `week: ${thisWeek}`, `day: ${day(-1)}`]);
+  const before = { carried: read("carried"), left: read("left") };
+  await tasksPage(page, carried);
+
+  await expect(page.locator(`[data-dag-task-row="${carried}"] [data-dag-task-plan]`)).toHaveAttribute(
+    "data-dag-task-plan",
+    "carried",
+  );
+  await expect(page.locator(`[data-dag-task-row="${carried}"] [data-dag-task-plan]`)).toHaveText("Carried 2 weeks");
+  await expect(page.locator(`[data-dag-task-row="${left}"] [data-dag-task-plan]`)).toHaveText("Left this week");
+  await expect(page.locator(`[data-dag-task-row="${late}"] [data-dag-task-due]`)).toHaveText(/^Overdue, /);
+  /* Worked out from the lines and today: neither file was written. */
+  expect(read("carried")).toBe(before.carried);
+  expect(read("left")).toBe(before.left);
+
+  /* The task's page: the week from its menu, then today as its day, then no week, which is no day. */
+  await page.goto(`/?note=${late}`);
+  await ready(page);
+  const bar = page.locator("[data-dag-taskbar]");
+  await bar.locator("[data-dag-taskbar-week]").click();
+  await page.locator('[data-dag-task-menu-week="this"]').click();
+  await expect.poll(() => read("late")).toContain(`\nweek: ${thisWeek}\n---\n`);
+  await bar.locator("[data-dag-taskbar-day]").click();
+  await page.locator('[data-dag-task-menu-day="today"]').click();
+  await expect.poll(() => read("late")).toContain(`\nweek: ${thisWeek}\nday: ${day(0)}\n---\n`);
+  await expect(bar.locator("[data-dag-taskbar-plan]")).toHaveText("Today");
+  await bar.locator("[data-dag-taskbar-week]").click();
+  await page.locator('[data-dag-task-menu-week="none"]').click();
+  await expect.poll(() => read("late")).not.toMatch(/\n(week|day):/);
+  /* The log says the week came and went (#717), and nothing for the day picked inside it. */
+  await expect
+    .poll(() => read("late"))
+    .toMatch(
+      /\n## Log\n- [\d-]+ [\d:]+ {2}Planned for the week of [^\n]+\n- [\d-]+ [\d:]+ {2}Taken out of the week of [^\n]+\n$/,
+    );
+});
+
 test("a task's page: its properties beside the text, what links here, its project line, the panel folded, and the steps through the list", async ({
   page,
 }, info) => {
@@ -530,6 +580,8 @@ test("the list's Order, Display and Filter, the keys, and the bar that changes e
 
   /* Grouped by status and ordered by due date, soonest first, until somebody says otherwise. */
   await expect.poll(order).toEqual([c, a, b]);
+  /* The order is a row of Display (#668), opening the same menu it opened as a button of its own. */
+  await page.locator("[data-dag-tasks-display-button]").click();
   await page.locator("[data-dag-tasks-order-button]").click();
   await page.locator('[data-dag-tasks-order="priority"]').click();
   await expect.poll(order).toEqual([b, a, c]);
@@ -542,17 +594,18 @@ test("the list's Order, Display and Filter, the keys, and the bar that changes e
   /* Display: grouped by priority, and a column switched off. */
   await page.locator("[data-dag-tasks-display-button]").click();
   await page.locator('[data-dag-tasks-group-by="priority"]').click();
-  await page.locator('[data-dag-tasks-column-toggle="changed"]').click();
+  await page.locator('[data-dag-tasks-column-toggle="items"]').click();
   await page.keyboard.press("Escape");
   await expect(page.locator(`[data-dag-tasks-group="urgent"] [data-dag-task-row="${b}"]`)).toBeVisible();
   await expect(page.locator(`[data-dag-tasks-group="none"] [data-dag-task-row="${c}"]`)).toBeVisible();
-  await expect(page.locator("[data-dag-tasks]")).toHaveAttribute("data-hide-changed", "");
+  await expect(page.locator("[data-dag-tasks]")).toHaveAttribute("data-hide-items", "");
   await page.locator("[data-dag-tasks-display-button]").click();
   await page.locator('[data-dag-tasks-group-by="status"]').click();
-  await page.locator('[data-dag-tasks-column-toggle="changed"]').click();
+  await page.locator('[data-dag-tasks-column-toggle="items"]').click();
   await page.keyboard.press("Escape");
 
-  /* Filter: a field, a value with its count, a chip that clears it. */
+  /* Filter: a field, a value with its count, a chip that clears it — all inside the header's Filter card. */
+  await openTaskFilter(page);
   await page.locator("[data-dag-tasks-filter-button]").click();
   await page.locator('[data-dag-tasks-filter-field="priority"]').click();
   await page.locator('[data-dag-tasks-filter-value="priority:urgent"]').click();
@@ -562,6 +615,7 @@ test("the list's Order, Display and Filter, the keys, and the bar that changes e
   await expect(page.locator(`[data-dag-task-row="${b}"]`)).toBeVisible();
   await page.locator('[data-dag-tasks-chip-clear="priority"]').click();
   await expect(page.locator(`[data-dag-task-row="${a}"]`)).toBeVisible();
+  await shutTaskFilter(page);
 
   /* The keys: X selects, J walks, and the bar's priority menu changes every selected task. */
   await page.locator(`[data-dag-task-open="${a}"]`).focus();
@@ -614,13 +668,23 @@ test("a row's states are each told by their own means, not by hue: a tick, an ou
     row(name).evaluate((el) => {
       const s = getComputedStyle(el);
       const title = getComputedStyle(el.querySelector("[data-dag-task-open]")!);
-      return { shadow: s.boxShadow, fill: s.backgroundColor, weight: title.fontWeight, line: title.textDecorationLine };
+      const date = el.querySelector("[data-dag-task-slot=date] > *");
+      return {
+        shadow: s.boxShadow,
+        fill: s.backgroundColor,
+        weight: title.fontWeight,
+        dateWeight: date ? getComputedStyle(date).fontWeight : "",
+        line: title.textDecorationLine,
+      };
     });
   const rest = await look(a);
 
-  /* Needs you: the words, and the heavy weight; nothing else in the list is heavy. */
+  /* Needs you: the words *Overdue*, heavy, and nothing else in the row (#723) — the title stays
+     regular, as every other title and date in the list does. */
   await expect(row(b).locator("[data-dag-task-due]")).toHaveText(/^Overdue, /);
-  expect(Number((await look(b)).weight)).toBeGreaterThan(Number(rest.weight));
+  const late = await look(b);
+  expect(Number(late.dateWeight)).toBeGreaterThan(Number(rest.dateWeight));
+  expect(late.weight).toBe(rest.weight);
 
   /* Selected as one of several: a tick, a fill and an outline, with nothing else changed. */
   await page.locator(`[data-dag-task-open="${a}"]`).click({ modifiers: ["Control"] });
@@ -646,11 +710,157 @@ test("a row's states are each told by their own means, not by hue: a tick, an ou
   await expect(row(c)).toHaveAttribute("data-done", "");
   expect((await look(c)).line).toBe("none");
 
-  /* Cancelled (#716) is finished as done is: quiet, no line through it, and its own mark (a cross). */
+  /* Cancelled (#716) is finished as done is: quiet, no line through it, and its own mark (struck).
+     All tasks folds it to its heading until it is opened (#723). */
   await page.locator('[data-dag-tasks-tab="all"]').click();
+  await page.locator('[data-dag-tasks-twisty="cancelled"]').click();
   await expect(row(d)).toHaveAttribute("data-done", "");
   await expect(row(d).locator("[data-dag-task-status]")).toHaveAttribute("data-dag-task-status", "cancelled");
   expect((await look(d)).line).toBe("none");
+});
+
+test("All tasks puts what needs you first, and folds Done and Cancelled to a heading that says how many it holds", async ({
+  page,
+}) => {
+  const back = write("all-back", "Read the draft", ["kind: task", "state: in-review"]);
+  const doing = write("all-doing", "Ship the pricing page", ["kind: task", "state: in-progress"]);
+  const next = write("all-next", "Write the copy", ["kind: task", "state: todo", `due: ${day(2)}`]);
+  const late = write("all-late", "Send the invoice", ["kind: task", "state: todo", `due: ${day(-2)}`]);
+  const done1 = write("all-done1", "Book the room", ["kind: task", "state: done"]);
+  write("all-done2", "Pay the hosting", ["kind: task", "state: done"]);
+  const gone = write("all-gone", "Hire a band", ["kind: task", "state: cancelled"]);
+  await tasksPage(page, back);
+  await page.locator('[data-dag-tasks-tab="all"]').click();
+
+  /* The states in the order that needs the person first (#723, T5.0). */
+  await expect
+    .poll(() =>
+      page.locator("[data-dag-tasks-group]").evaluateAll((els) => els.map((e) => e.getAttribute("data-dag-tasks-group"))),
+    )
+    .toEqual(["in-review", "in-progress", "todo", "inbox", "backlog", "done", "cancelled"]);
+  await expect(page.locator(`[data-dag-tasks-group="in-progress"] [data-dag-task-row="${doing}"]`)).toBeVisible();
+  /* The overdue task is first in Todo. */
+  await expect
+    .poll(() =>
+      page
+        .locator('[data-dag-tasks-group="todo"] [data-dag-task-row]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute("data-dag-task-row"))),
+    )
+    .toEqual([late, next]);
+
+  /* What came back says *Waiting for you*, heavy: it needs the person. */
+  const waiting = page.locator(`[data-dag-task-row="${back}"] [data-dag-task-waiting]`);
+  await expect(waiting).toHaveText("Waiting for you");
+  await expect(page.locator(`[data-dag-task-row="${back}"]`)).toHaveAttribute("data-needs", "");
+  expect(Number(await waiting.evaluate((el) => getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(600);
+  /* And nothing else is heavy: no title, and no date that has not passed. */
+  const titles = await page
+    .locator("[data-dag-task-open]")
+    .evaluateAll((els) => els.map((e) => Number(getComputedStyle(e).fontWeight)));
+  expect(Math.max(...titles)).toBeLessThan(600);
+  expect(
+    Number(
+      await page.locator(`[data-dag-task-row="${next}"] [data-dag-task-due]`).evaluate((el) => getComputedStyle(el).fontWeight),
+    ),
+  ).toBeLessThan(600);
+
+  /* Done and Cancelled are folded, each heading saying how many it holds. */
+  const doneHead = page.locator('[data-dag-tasks-twisty="done"]');
+  const goneHead = page.locator('[data-dag-tasks-twisty="cancelled"]');
+  await expect(doneHead).toHaveAttribute("aria-expanded", "false");
+  await expect(doneHead).toContainText("Done");
+  await expect(doneHead.locator(".dag-tasks__n")).toHaveText("2");
+  await expect(goneHead).toHaveAttribute("aria-expanded", "false");
+  await expect(goneHead.locator(".dag-tasks__n")).toHaveText("1");
+  await expect(page.locator(`[data-dag-task-row="${done1}"]`)).toHaveCount(0);
+
+  /* The pointer opens and folds one. */
+  await doneHead.click();
+  await expect(doneHead).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(`[data-dag-tasks-group="done"] [data-dag-task-row="${done1}"]`)).toBeVisible();
+  await doneHead.click();
+  await expect(page.locator(`[data-dag-task-row="${done1}"]`)).toHaveCount(0);
+
+  /* So does the keyboard, with the ring on the heading. */
+  await goneHead.focus();
+  await page.keyboard.press("Enter");
+  await expect(goneHead).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(`[data-dag-tasks-group="cancelled"] [data-dag-task-row="${gone}"]`)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(goneHead).toHaveAttribute("aria-expanded", "false");
+});
+
+test("a row's three slots keep their place: every date starts at one x, an empty slot keeps its room, and 390px keeps the date", async ({
+  page,
+}) => {
+  const a = write("slot-a", "Plan the offsite", ["kind: task", "state: todo", "priority: high", `due: ${day(4)}`]);
+  const b = write("slot-b", "Pay the venue", ["kind: task", "number: 97231", "state: todo", `due: ${day(-3)}`]);
+  const c = write("slot-c", "Read the contract", ["kind: task", "state: in-review"]);
+  const d = write("slot-d", "Book the train", ["kind: task", "state: in-progress", "priority: low"]);
+  await tasksPage(page, a);
+  const names = [a, b, c, d];
+  const left = (slot: string) =>
+    Promise.all(
+      names.map((n) =>
+        page
+          .locator(`[data-dag-task-row="${n}"] [data-dag-task-slot="${slot}"]`)
+          .evaluate((el) => el.getBoundingClientRect().left),
+      ),
+    );
+  /* The date slot starts at one x down the list, filled or empty, and so does the priority's. */
+  for (const slot of ["project", "priority", "date"]) {
+    const xs = await left(slot);
+    expect(new Set(xs.map((x) => Math.round(x))).size, slot).toBe(1);
+  }
+  /* The words in it start at its left edge, so every date starts together. */
+  const words = await Promise.all(
+    [a, b].map((n) =>
+      page.locator(`[data-dag-task-row="${n}"] [data-dag-task-due]`).evaluate((el) => el.getBoundingClientRect().left),
+    ),
+  );
+  expect(Math.round(words[0]!)).toBe(Math.round(words[1]!));
+  await expect(page.locator(`[data-dag-task-row="${a}"] [data-dag-task-slot="priority"]`)).toContainText("High");
+
+  /* At 390px a row keeps its mark, its number, its title and its date; the project and priority go. */
+  await page.setViewportSize({ width: 390, height: 800 });
+  const row = page.locator(`[data-dag-task-row="${b}"]`);
+  await expect(row.locator("[data-dag-task-status]")).toBeVisible();
+  await expect(row.locator("[data-dag-task-number]")).toHaveText("#97231");
+  await expect(row.locator("[data-dag-task-number]")).toBeVisible();
+  await expect(row.locator("[data-dag-task-open]")).toBeVisible();
+  await expect(row.locator("[data-dag-task-due]")).toBeVisible();
+  await expect(row.locator("[data-dag-task-due]")).toBeInViewport({ ratio: 1 });
+  await expect(row.locator('[data-dag-task-slot="priority"]')).toBeHidden();
+  await expect(row.locator('[data-dag-task-slot="project"]')).toBeHidden();
+});
+
+test("the seven state marks, at a row's size and in one colour with the colour taken out, are each told from the other six", async ({
+  page,
+}) => {
+  const name = write("marks", "Cut the release", ["kind: task", "state: todo"]);
+  await tasksPage(page, name);
+  /* The status menu draws all seven; copy them into one strip, every one in the same ink and greyscale,
+     so nothing but the shape is left to tell them apart. */
+  await page.locator(`[data-dag-task-row="${name}"]`).click({ button: "right", position: { x: 200, y: 10 } });
+  const states = ["inbox", "backlog", "todo", "in-progress", "in-review", "done", "cancelled"];
+  for (const s of states) await expect(page.locator(`[data-dag-task-menu-status="${s}"] .dag-task-glyph`)).toBeVisible();
+  await page.evaluate((all) => {
+    const strip = document.createElement("div");
+    strip.id = "e2e-marks";
+    strip.style.cssText =
+      "position:fixed;top:8px;left:8px;z-index:99999;display:flex;gap:8px;padding:8px;background:var(--dag-color-paper);filter:grayscale(1)";
+    for (const s of all) {
+      const svg = document.querySelector(`[data-dag-task-menu-status="${s}"] .dag-task-glyph`)!.cloneNode(true) as SVGElement;
+      svg.setAttribute("data-e2e-mark", s);
+      svg.style.color = "var(--dag-color-ink)";
+      strip.append(svg);
+    }
+    document.body.append(strip);
+  }, states);
+  await page.keyboard.press("Escape");
+  const shots = await Promise.all(states.map((s) => page.locator(`[data-e2e-mark="${s}"]`).screenshot()));
+  for (const s of shots) expect(s.length).toBeGreaterThan(0);
+  expect(new Set(shots.map((b) => b.toString("base64"))).size).toBe(states.length);
 });
 
 test("the read-only view draws a task's state, date and who, and nothing to change them with", async ({ page }) => {

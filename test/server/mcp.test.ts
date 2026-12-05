@@ -13,7 +13,8 @@ import { Session } from "../../server/context";
 import { inProcess } from "../../server/mcp/backend";
 import { buildMcp } from "../../server/mcp/server";
 import { TOOLS } from "../../server/mcp/tools";
-import { BOARD, makeEnv, sweepTemps, type Env } from "./helpers";
+import { writePrefs } from "../../server/routes/prefs";
+import { BOARD, makeEnv, sweepTemps, write, type Env } from "./helpers";
 
 let env: Env;
 let session: Session;
@@ -244,6 +245,27 @@ describe("documents", () => {
     await call(c, "task_set", { name: note.name, state: "todo" });
     const rows = (await call(c, "task_list")).data.tasks;
     expect(rows.map((r: any) => r.number).sort()).toEqual([1, 2]);
+  });
+
+  it("task_plan sets and clears a week and a day, task_week lists the week, task_list says both (#720)", async () => {
+    writePrefs(session, "app", { "dag:time-zone": "UTC" });
+    const c = await connect();
+    const t = (await call(c, "task_create", { title: "Plan it" })).data;
+    const now = (await call(c, "task_week")).data;
+    expect(now.week).toBe(now.this_week);
+    const planned = (await call(c, "task_plan", { name: t.name, day: "today" })).data;
+    expect(planned.task).toMatchObject({ week: now.this_week, day: now.today });
+    expect((await call(c, "task_week")).data.tasks).toEqual([
+      expect.objectContaining({ name: t.name, number: 1, day: now.today, today: true, carried: null }),
+    ]);
+    expect((await call(c, "task_list")).data.tasks[0]).toMatchObject({ week: now.this_week, day: now.today });
+    const next = (await call(c, "task_plan", { name: t.name, week: "next" })).data.task;
+    expect(next.day).toBeUndefined();
+    expect((await call(c, "task_week", { week: "next" })).data.tasks.map((x: any) => x.name)).toEqual([t.name]);
+    const off = (await call(c, "task_plan", { name: t.name, week: "none" })).data.task;
+    expect(off.week).toBeUndefined();
+    expect((await call(c, "task_plan", { name: t.name })).error).toBeDefined();
+    expect((await call(c, "task_plan", { name: t.name, week: "soon" })).error).toBeDefined();
   });
 
   it("task_log adds the agent's line as the file's last, exactly as a person's would be (#717)", async () => {
@@ -584,5 +606,64 @@ describe("changing tags over MCP (#327)", () => {
   it("refuses every tag write when read only", async () => {
     const c = await connect(true);
     expect((await call(c, "tag_color", { tag: "x", hue: "coral" })).error).toMatch(/read-only/);
+  });
+});
+
+describe("other calendars (#738)", () => {
+  const ICS = [
+    "BEGIN:VCALENDAR",
+    "X-WR-CALNAME:Work",
+    "BEGIN:VEVENT",
+    "UID:standup@work",
+    "SUMMARY:Stand-up",
+    "DTSTART:20261201T090000Z",
+    "DTEND:20261201T091500Z",
+    "RRULE:FREQ=WEEKLY;COUNT=3",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+
+  it("calendar_list names them and answers no address; event_list adds their events as `outside`", async () => {
+    session.calendars.addFile("Work", ICS);
+    /* As if added by address: an address in the home that no tool may answer. */
+    const file = path.join(env.homeDir, "calendars.json");
+    const kept = JSON.parse(fs.readFileSync(file, "utf8"));
+    kept.calendars[0].address = "https://cal.example/private/s3cr3t/basic.ics";
+    fs.writeFileSync(file, JSON.stringify(kept));
+    const c = await connect();
+    const listed = await call(c, "calendar_list");
+    expect(listed.data.calendars).toEqual([expect.objectContaining({ name: "Work", from: "address" })]);
+    expect(JSON.stringify(listed)).not.toContain("s3cr3t");
+    expect(JSON.stringify(listed)).not.toContain("cal.example");
+
+    write(env.root, "review.md", "---\nstart: 2026-12-08T10:00:00Z\n---\n");
+    const both = await call(c, "event_list", { since: "2026-12-01", until: "2026-12-10" });
+    expect(both.data.events.map((e: any) => e.name)).toEqual(["review"]);
+    expect(both.data.outside).toEqual([
+      {
+        calendar: "Work",
+        title: "Stand-up",
+        start: "2026-12-01T09:00:00Z",
+        end: "2026-12-01T09:15:00Z",
+        all_day: false,
+        where: null,
+      },
+      {
+        calendar: "Work",
+        title: "Stand-up",
+        start: "2026-12-08T09:00:00Z",
+        end: "2026-12-08T09:15:00Z",
+        all_day: false,
+        where: null,
+      },
+    ]);
+    expect((await call(c, "event_list", {})).data.outside).toBeUndefined();
+    expect((await call(c, "event_list", { since: "2026-12-01", until: "2026-12-10", tag: "x" })).data.outside).toBeUndefined();
+  });
+
+  it("offers no tool that adds, reads or removes a calendar", async () => {
+    const c = await connect();
+    const names = (await c.listTools()).tools.map((t) => t.name);
+    expect(names.filter((n) => n.startsWith("calendar"))).toEqual(["calendar_list", "calendar_range"]);
   });
 });

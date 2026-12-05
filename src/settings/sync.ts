@@ -86,7 +86,8 @@ function adoptVault(b: Record<string, unknown>): void {
  * `null` and `{}` are different answers on purpose — see the server's `GET /api/settings`. A
  * browser that has never saved anything is the case where what is on this machine is the only
  * thing anybody has chosen, and throwing it away to adopt an emptiness nobody picked would lose a
- * person's setup the first time they open the app.
+ * person's setup the first time they open the app. For the vault's half that holds only when this
+ * browser has chosen something there (its stamp): a vault opened and nothing more is not written to.
  *
  * **Last write wins, and the loser is usually the server.** A person toggles the library and
  * reloads before the debounce has fired; the saved copy is still the older one, and adopting it
@@ -114,8 +115,13 @@ export async function pull(): Promise<void> {
   if (account === null || atOf(account) < stamp("account")) push("account");
   else adoptAll(account, "account");
 
+  /* **A vault with no saved copy gains one only once this browser has chosen something in it.**
+     Pushing on every first open wrote `.anydag/settings.json` — the defaults, stamped 0 — into a
+     folder the person had only opened, which breaks the rule that opening a vault writes no byte
+     of it (#675). With nothing chosen there is nothing to keep: the defaults are what any browser
+     reads when none is saved, and the first change pushes as every change does. */
   if (space === null) {
-    push("vault");
+    if (stamp("vault") > 0) push("vault");
   } else if (atOf(space) < stamp("vault")) push("vault");
   else adoptVault(space);
 

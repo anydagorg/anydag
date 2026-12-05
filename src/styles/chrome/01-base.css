@@ -67,6 +67,15 @@
 }
 
 /*
+ * ---- One reading column (#675, decision 4.0) -----------------------------------------
+ *
+ * Text pages share one column, 650px wide and centred in what the page has, the same at 1440, 1024
+ * and 390px: Home, and the state form every empty, failed and refused page says itself in. **The
+ * width is written here once**; `check-design.mjs` refuses `650px` anywhere else in `chrome/`.
+ */
+:root { --chrome-column: 650px; }
+
+/*
  * ---- Type has four voices (#663, decision 5.2) -----------------------------------------
  *
  * Each with one job, told apart by weight and tone rather than by size, and all from the steps the
@@ -113,7 +122,7 @@
  * arrive wearing the browser's own black one. `:where()` keeps this at no specificity: every rule
  * below still wins, and a row that needs the inset ring says so itself.
  */
-:where(.dag-toolbar, .dag-sidebar, .dag-pagebar, .dag-windowrow, .dag-dock, .dag-zoombar, .dag-library)
+:where(.dag-toolbar, .dag-sidebar, .dag-pagefoot, .dag-windowrow, .dag-dock, .dag-zoombar, .dag-library)
   :where(button, a[href], input, select, textarea, summary):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);

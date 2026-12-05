@@ -674,7 +674,7 @@ export interface Editor {
   setAttrs(id: string, attrs: Record<string, AttrValue | null>): void;
   /**
    * Set keys in the board's frontmatter, `null` removing one — `theme:` and `flow:`, which the
-   * Settings modal's This board → Layout tab writes, beside the `pages:` the page tabs do. One patch,
+   * Settings modal's This board → Layout tab writes, beside the `pages:` the page foot does. One patch,
    * so one undo entry. Resolves to whether it was written.
    */
   setMeta(meta: Record<string, unknown>): Promise<boolean>;
@@ -4296,13 +4296,13 @@ export function useEditor({
          itself rather than on a control — so without this an arrow or a Delete pressed there moved
          or deleted what is selected on the board behind it. Its Escape and `ctrl+,` are its own.
          Every dialog in the app's frame (`ui/Dialog.tsx`) and every toast (`ui/Toast.tsx`) is the
-         same rule: a key aimed at one of their controls must not reach the board. The Assistant
+         same rule: a key aimed at one of their controls must not reach the board. The side
          panel's grip is here for its arrows: it is focusable and a separator, so it is not
          `typing()`, and Left/Right must move the panel's edge rather than a selected item. */
       if (
         e.target instanceof Element &&
         e.target.closest(
-          "[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-telemetry-ask],[data-dag-feedback],[data-dag-assistant-grip]",
+          "[data-dag-settings],[data-dag-dialog],[data-dag-toast],[data-dag-telemetry-ask],[data-dag-feedback],[data-dag-sidepanel-grip]",
         )
       )
         return;

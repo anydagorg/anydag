@@ -32,6 +32,8 @@ export const Task = named(
     due: about("`YYYY-MM-DD`.", z.string().optional()),
     start: about("`YYYY-MM-DD`.", z.string().optional()),
     priority: z.enum(PRIORITIES).optional(),
+    week: about("The week it is planned for, an ISO week label such as `2026-W49` (#720).", z.string().optional()),
+    day: about("Its pick for a day inside the week, `YYYY-MM-DD` (#720).", z.string().optional()),
     parent: about("The number of the task it is a sub-task of (`parent:`).", z.int().optional()),
     blockedBy: about("The number of the task it waits on (`blocked-by:`).", z.int().optional()),
     items: about("Its check items: how many are ticked, of how many.", z.object({ done: z.int(), total: z.int() }).optional()),
@@ -60,7 +62,7 @@ export const Joined = named(
 
 export const NoteEvent = named(
   "Event",
-  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`.",
+  "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`. `remind` is how long before its start (each occurrence's) the app reminds, while it is open (`30m`).",
   z.object({
     start: z.string(),
     end: z.string().optional(),
@@ -68,6 +70,7 @@ export const NoteEvent = named(
     repeat: z.string().optional(),
     until: z.string().optional(),
     skip: z.array(z.string()).optional(),
+    remind: z.string().optional(),
   }),
 );
 

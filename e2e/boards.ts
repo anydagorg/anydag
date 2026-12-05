@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { openSidebar } from "./sidebar";
+
 /**
  * Where the suite's fixtures go.
  *
@@ -46,18 +48,19 @@ export const BOARDS = path.join(ROOT, "boards", handle());
 /**
  * Open find and run (#676).
  *
- * The one field is the app's picker now (#677): the top bar's name opens it, the sidebar's *Search*
- * row and `space O` too, and its last row opens the Search page. A spec that wants a file types its
- * name and presses the row.
+ * The sidebar's *Search* row and `space O` are the field's doors; the page header's title opens
+ * Search itself (#677). A spec that wants a file docks the sidebar, presses its *Search* row, types
+ * the name and presses the row.
  *
- * Idempotent, and retried as a pair, for the two reasons `openMore` states: the button is a toggle
- * on a board, so a second click on an open field would shut it; and the toolbar re-renders whenever
- * the board does, so a click can land between the press and the field appearing.
+ * Idempotent, and retried as a pair, for the two reasons `openMore` states: a second press on an
+ * open field would shut it, and the row re-renders whenever the list does, so a press can land
+ * between the click and the field appearing.
  */
 export async function openFind(page: Page): Promise<void> {
+  await openSidebar(page);
   await expect(async () => {
     if (await page.locator("[data-dag-find]").isVisible()) return;
-    await page.locator("[data-dag-open-boards]").click({ timeout: 1_000 });
+    await page.locator("[data-dag-sidebar-search]").click({ timeout: 1_000 });
     await expect(page.locator("[data-dag-find]")).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 15_000 });
 }

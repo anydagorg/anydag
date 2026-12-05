@@ -20,6 +20,7 @@ import type { Spot } from "@/calendar/menu";
 import { FileIcon as AttachmentIcon } from "@/files/FileIcon";
 import { IconButton } from "@/ui/controls";
 import { startDrag } from "@/ui/pointerDrag";
+import { tablistKeyDown } from "@/ui/tablistKeys";
 import { TasksMenu } from "@/ui/TasksMenu";
 
 import { middle } from "./intent";
@@ -73,7 +74,7 @@ interface Props {
 /**
  * The document tabs, in the window row — the window's documents, as a browser's tabs are.
  *
- * **Not the page tabs.** A board's pages are `PageBar` along the bottom, and they own `dag-tab*` and
+ * **Not the page foot.** A board's pages are `PageFoot` along the bottom, and they own `dag-pagefoot*` and
  * `data-dag-page*`; these are `dag-doctabs*` and `data-dag-doctab*`, grepped first.
  *
  * **Always drawn, from one tab** (#667, decision 3.2). The strip used to wait for a second tab, so
@@ -85,7 +86,7 @@ export function DocTabs({ tabs, active, titles, onSwitch, onClose, onCloseOthers
   const scroll = useRef<HTMLDivElement>(null);
   /* The tab whose menu is open, and where. */
   const [menu, setMenu] = useState<{ id: string; at: Spot; from: HTMLElement } | null>(null);
-  /* Whether the press that is ending was a drag, so its click does not also switch (`PageBar`). */
+  /* Whether the press that is ending was a drag, so its click does not also switch (`PageFoot`). */
   const dragged = useRef(false);
 
   /* The tab in front stays in view: the strip scrolls rather than squeezing its tabs — and it shares
@@ -107,45 +108,25 @@ export function DocTabs({ tabs, active, titles, onSwitch, onClose, onCloseOthers
 
   const focusTab = (id: string) => scroll.current?.querySelector<HTMLElement>(`[data-dag-doctab="${CSS.escape(id)}"]`)?.focus();
 
-  /* Plain arrows rove the tablist, as the page strip's do: the WAI pattern. Shift and an arrow move
-     the tab, which is the reorder without a pointer; Shift+F10 or the menu key opens its menu. */
-  const onKeyDown = (id: string, at: number) => (e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if ((e.key === "F10" && e.shiftKey) || e.key === "ContextMenu") {
-      e.preventDefault();
-      const r = e.currentTarget.getBoundingClientRect();
-      setMenu({ id, at: { x: r.left, y: r.bottom }, from: e.currentTarget });
-      return;
-    }
-    /* Delete closes the focused tab, the WAI pattern's key for a tab that can be closed; the focus
-       goes to the tab that takes its place. */
-    if (e.key === "Delete" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      /* Not the board's Delete as well, which would take its selection with it. */
-      e.preventDefault();
-      e.stopPropagation();
-      const after = tabs.list[at + 1] ?? tabs.list[at - 1];
-      onClose(id);
-      if (after) requestAnimationFrame(() => focusTab(after.id));
-      return;
-    }
-    const dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!dir) return;
-    e.preventDefault();
-    if (e.shiftKey) {
-      onMove(id, at + dir);
-      /* The same button, moved: it keeps the focus, which a drawn-again strip would lose. */
-      requestAnimationFrame(() => focusTab(id));
-      return;
-    }
-    const next = tabs.list[at + dir];
-    if (next) focusTab(next.id);
-  };
+  /* Plain arrows rove the tablist, Shift and an arrow moves the tab, Delete closes it and
+     Shift+F10 opens its menu: the tablist's keys, shared with the page foot (`tablistKeys.ts`). */
+  const onKeyDown = tablistKeyDown({
+    ids: tabs.list.map((t) => t.id),
+    focus: focusTab,
+    openMenu: (id, from) => {
+      const r = from.getBoundingClientRect();
+      setMenu({ id, at: { x: r.left, y: r.bottom }, from });
+    },
+    move: onMove,
+    close: onClose,
+  });
 
   const clearMarks = () => {
     for (const el of scroll.current?.querySelectorAll<HTMLElement>("[data-dag-doctab-drop]") ?? [])
       delete el.dataset.dagDoctabDrop;
   };
 
-  /* A drag along the strip puts the tab where it is let go: the `PageBar` gesture, whose notes hold. */
+  /* A drag along the strip puts the tab where it is let go: the `PageFoot` gesture, whose notes hold. */
   const onPointerDown = (id: string) => (e: React.PointerEvent<HTMLButtonElement>) => {
     dragged.current = false;
     const wrap = e.currentTarget.closest<HTMLElement>(".dag-doctabs__wrap");

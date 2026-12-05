@@ -7,9 +7,9 @@ import { expect, test, type Page } from "./fixture";
 import { suiteVault } from "./vault";
 
 /**
- * Home: the AnyDag logo goes back to the welcome card.
+ * Home: the page an address that names no page draws (#675), and the AnyDag logo going back to it.
  *
- * The welcome card is what the page shows when the address names no page — and, before this,
+ * Home is what the page shows when the address names no page — and, before this,
  * nothing took you back to it once anything was open. The logo now does: the column's own while it
  * is docked, the toolbar's while the column is away. Going home clears every page's key from the
  * address and **pushes** the history entry, so Back returns to the page that was left — the same
@@ -55,10 +55,10 @@ const note = () => `${folder}/idea`;
 const quiz = () => `${folder}/drill`;
 const table = () => `${folder}/grid`;
 
-/** Tomorrow, written as a task's `due:` is — what "due soon" has to include. */
-function tomorrow(): string {
+/** A day `by` days from today, here, written as a task's `due:` is. */
+function day(by: number): string {
   const at = new Date();
-  at.setDate(at.getDate() + 1);
+  at.setDate(at.getDate() + by);
   return `${at.getFullYear()}-${String(at.getMonth() + 1).padStart(2, "0")}-${String(at.getDate()).padStart(2, "0")}`;
 }
 
@@ -255,29 +255,108 @@ test("opening three files and going home lists them newest first", async ({ page
   await expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 10_000 });
 });
 
-test("a task due this week is on Home, and a done one is not", async ({ page }) => {
-  const due = tomorrow();
-  const task = (name: string, title: string, state: string) =>
+test("what is overdue and due today is under Today; tomorrow's and a done one are not", async ({ page }) => {
+  const task = (name: string, title: string, state: string, due: string) =>
     fs.writeFileSync(
       path.join(BOARDS, `${folder}/${name}.note.md`),
       `---\ntitle: ${title}\nkind: task\nstate: ${state}\ndue: ${due}\n---\n`,
     );
-  task("rent", "Pay rent", "todo");
-  task("settled", "Already settled", "done");
+  task("rent", "Pay rent", "todo", day(0));
+  task("late", "File the taxes", "todo", day(-2));
+  task("soon", "Book the train", "todo", day(1));
+  task("settled", "Already settled", "done", day(0));
 
   await page.goto("/");
-  /* The watcher may report the two files a moment after the page's first listing; the row arrives
-     when the list does, which is what `useBoardList` redraws on. Other workers share the vault, so
-     this looks for its own two rows rather than counting the list. */
-  const dueRow = page.locator(`[data-dag-home-due-item="${folder}/rent"]`);
-  await expect(dueRow).toBeVisible({ timeout: 10_000 });
-  await expect(dueRow).toContainText("Pay rent");
+  /* The watcher may report the files a moment after the page's first listing; the row arrives when
+     the list does, which is what `useBoardList` redraws on. Other workers share the vault, so this
+     looks for its own rows rather than counting the list. */
+  const today = page.locator('[data-dag-home-section="today"]');
+  const due = today.locator(`[data-dag-home-due-item="${folder}/rent"]`);
+  await expect(due).toBeVisible({ timeout: 10_000 });
+  await expect(due).toContainText("Pay rent");
+  await expect(due).toContainText("Due today");
+  /* Overdue is said in words and weight, and comes first. */
+  const late = today.locator(`[data-dag-home-due-item="${folder}/late"]`);
+  await expect(late).toContainText("Overdue");
+  await expect(late).toHaveAttribute("data-needs", "");
+  const order = await today
+    .locator("[data-dag-home-due-item]")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-home-due-item")));
+  expect(order.indexOf(`${folder}/late`)).toBeLessThan(order.indexOf(`${folder}/rent`));
+  await expect(page.locator(`[data-dag-home-due-item="${folder}/soon"]`)).toHaveCount(0);
   await expect(page.locator(`[data-dag-home-due-item="${folder}/settled"]`)).toHaveCount(0);
+
+  /* A row opens what it names. */
+  await due.click();
+  await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(`${folder}/rent`);
 });
 
-test("an empty vault says so, offers every kind, and no Search", async ({ page }) => {
+test("Home is headed by the date, in one column the same at 1440, 1024 and 390 px", async ({ page }) => {
+  await page.goto("/");
+  const date = page.locator("[data-dag-home-date]");
+  await expect(date).toBeVisible({ timeout: 10_000 });
+  const iso = await date.getAttribute("data-dag-home-date");
+  expect(iso).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  const words = await page.evaluate(
+    (d) =>
+      new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(
+        new Date(`${d}T12:00:00Z`),
+      ),
+    iso!,
+  );
+  await expect(date).toHaveText(words);
+  await expect(page.locator("[data-dag-pageheader] [data-dag-open-boards]")).toHaveText("Home");
+
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const column = page.locator(".dag-home__column");
+    const box = (await column.boundingBox())!;
+    const page_ = (await page.locator(".dag-home").boundingBox())!;
+    /* 650 px at most, centred in what the page has: the same column, never a second layout. */
+    expect(box.width).toBeLessThanOrEqual(650.5);
+    if (page_.width > 650) expect(Math.abs(box.x - page_.x - (page_.width - box.width) / 2)).toBeLessThan(1.5);
+    else expect(box.width).toBeCloseTo(page_.width, 0);
+    /* No sideways scroll at any width. */
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});
+
+test("the keyboard reaches a row on Home and Start, and the focus ring shows on each", async ({ page }) => {
+  await page.goto(`/?note=${note()}`);
+  await expect(page.locator(".dag-note-view")).toBeVisible({ timeout: 10_000 });
+  await page.goto("/");
+  const row = page.locator(`[data-dag-home-recent-item="${note()}"]`);
+  await expect(row).toBeVisible({ timeout: 10_000 });
+
+  const open = row.locator(".dag-home__open");
+  await open.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(open).toBeFocused();
+  await expect.poll(() => row.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+
+  const board = page.locator('[data-dag-home-section="start"] [data-dag-welcome-new]');
+  await board.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(board).toBeFocused();
+  await expect.poll(() => board.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+
+  /* Enter on the row opens what it names. */
+  await open.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".dag-note-view")).toBeVisible({ timeout: 10_000 });
+});
+
+/**
+ * A vault of its own, made under the system's temp folder and forgotten after: what the checks on
+ * the empty vault and on a vault of boards need, since the suite's own is shared with every worker.
+ * Opening a vault makes it the server's default, so the suite's own is put back at once, as
+ * `vaults.spec.ts` does.
+ */
+async function ownVault(page: Page, run: (dir: string, id: string) => Promise<void>): Promise<void> {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-e2e-home-"));
-  const name = `empty-${test
+  const name = `own-${test
     .info()
     .testId.toLowerCase()
     .replace(/[^a-z0-9]+/g, "")}`;
@@ -285,20 +364,10 @@ test("an empty vault says so, offers every kind, and no Search", async ({ page }
   try {
     const r = await page.request.post("/api/vaults/create", { data: { parent, name } });
     expect(r.ok(), await r.text()).toBe(true);
-    made = ((await r.json()) as { vault: { id: string } }).vault.id;
-    /* Opening a vault makes it the server's default, and a page that names no vault lands there.
-       The suite's own is put back at once, as `vaults.spec.ts` does. */
+    const vault = ((await r.json()) as { vault: { id: string; path: string } }).vault;
+    made = vault.id;
     await page.request.post("/api/vaults/open", { data: { path: fs.realpathSync(BOARDS) } });
-
-    await page.goto(`/?vault=${made}`);
-    await expect(welcome(page)).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("[data-dag-welcome-empty]")).toBeVisible();
-    await expect(welcome(page)).toContainText("This vault is empty");
-
-    /* Every kind is a tile, and Search — which can find nothing — is not offered. */
-    await expect(page.locator("[data-dag-welcome-start]")).toHaveCount(6);
-    await expect(page.locator("[data-dag-welcome-open]")).toHaveCount(0);
-    await expect(page.getByText("Nothing here yet")).toHaveCount(0);
+    await run(vault.path, made);
   } finally {
     /* Off the page first: closing the vault a tab is in sends it elsewhere, with a 404 on the way. */
     await page.goto("about:blank").catch(() => undefined);
@@ -306,4 +375,105 @@ test("an empty vault says so, offers every kind, and no Search", async ({ page }
     if (made) await page.request.post("/api/vaults/close", { data: { id: made, forget: true } }).catch(() => undefined);
     fs.rmSync(parent, { recursive: true, force: true });
   }
+}
+
+/** Every file and folder under `dir`, with each file's bytes — what "writes nothing" is compared on. */
+function tree(dir: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const walk = (at: string) => {
+    for (const e of fs.readdirSync(at, { withFileTypes: true })) {
+      const full = path.join(at, e.name);
+      const rel = path.relative(dir, full);
+      if (e.isDirectory()) {
+        out[`${rel}/`] = "";
+        walk(full);
+      } else out[rel] = fs.readFileSync(full).toString("base64");
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+test("an empty vault is Home with Start grown, writes no byte, and shows a file another program writes", async ({ page }) => {
+  await ownVault(page, async (dir, id) => {
+    const before = tree(dir);
+
+    await page.goto(`/?vault=${id}`);
+    await expect(welcome(page)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("[data-dag-welcome-empty]")).toBeVisible();
+    await expect(welcome(page)).toContainText("This vault is empty");
+
+    /* Every kind is a row that says what it is for, and the two ways a vault fills by itself. */
+    const starts = page.locator('[data-dag-home-section="start"] [data-dag-welcome-start]');
+    await expect(starts).toHaveCount(6);
+    await expect(page.locator('[data-dag-home-section="start"] .dag-listrow')).toHaveCount(6);
+    await expect(page.locator('[data-dag-home-section="start"]')).toContainText("A reading list or a tracker.");
+    await expect(page.locator("[data-dag-home-open-folder]")).toBeVisible();
+    await expect(page.locator("[data-dag-home-agent]")).toBeVisible();
+    /* Only Start, with no date and no empty section; the tree says nothing of its own. */
+    await expect(page.locator("[data-dag-home-section]")).toHaveCount(2);
+    await expect(page.locator("[data-dag-home-date]")).toHaveCount(0);
+    await expect(page.getByText("Nothing here yet")).toHaveCount(0);
+
+    /* Opening it wrote nothing: the folder is what it was, byte for byte — after the page has had
+       a moment more than a listing, the change feed and the tabs' half-second save take. */
+    await page.waitForTimeout(1_500);
+    expect(tree(dir)).toEqual(before);
+
+    /* Another program writes a note into the folder: it is on Home without a reload. */
+    fs.writeFileSync(path.join(dir, "From the agent.md"), "# From the agent\n\nWritten outside.\n");
+    const row = page.locator('[data-dag-home-new-item="From the agent"]');
+    await expect(row).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("[data-dag-welcome-empty]")).toHaveCount(0);
+    await expect(page.locator("[data-dag-home-date]")).toBeVisible();
+  });
+});
+
+test("a vault with no tasks, events or quizzes shows no empty section", async ({ page }) => {
+  await ownVault(page, async (dir, id) => {
+    fs.writeFileSync(path.join(dir, "map.board.md"), BOARD);
+    await page.goto(`/?vault=${id}`);
+    await expect(page.locator('[data-dag-home-new-item="map"]')).toBeVisible({ timeout: 15_000 });
+    /* Continue and Start, and nothing else: no Today, no Practise, not even as a heading. */
+    await expect(page.locator("[data-dag-home-section]")).toHaveCount(2);
+    expect(
+      await page
+        .locator("[data-dag-home-section]")
+        .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-home-section"))),
+    ).toEqual(["continue", "start"]);
+  });
+});
+
+test("a quiz with questions in Mistakes is under Practise, and its row starts the practice", async ({ page }) => {
+  await ownVault(page, async (dir, id) => {
+    fs.writeFileSync(path.join(dir, "drill.quiz.md"), QUIZ);
+    let quizId = "";
+    await expect
+      .poll(
+        async () => {
+          const body = (await (await page.request.get("/__board/list", { params: { vault: id } })).json()) as {
+            ids: Record<string, string>;
+          };
+          quizId = body.ids.drill ?? "";
+          return quizId;
+        },
+        { timeout: 10_000 },
+      )
+      .not.toBe("");
+    const r = await page.request.post("/api/practice", {
+      params: { vault: id },
+      data: { events: [{ quiz: quizId, question: "qvac", correct: false, run: "quiz" }] },
+    });
+    expect(r.ok(), await r.text()).toBe(true);
+
+    await page.goto(`/?vault=${id}`);
+    const row = page.locator('[data-dag-home-section="practise"] [data-dag-home-practise-item="drill"]');
+    await expect(row).toBeVisible({ timeout: 15_000 });
+    await expect(row).toContainText("Drill");
+    await expect(row).toContainText("1 question");
+    await row.click();
+    await expect.poll(() => new URL(page.url()).searchParams.get("run")).toBe("1");
+    await expect(page.getByRole("heading", { name: "What does VACUUM reclaim?" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("Question 1 of 1")).toBeVisible();
+  });
 });

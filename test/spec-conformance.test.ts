@@ -34,10 +34,12 @@ import { type EventChange, eventOf, type NoteEvent, withEvent } from "../src/not
 import { type JoinChange, joinOf, type ProjectChange, projectOf, withJoin, withProject } from "../src/note/project";
 import { type SeriesChange, withSeries } from "../src/note/repeat";
 import { occurrences } from "../src/note/series";
+import { withRemind } from "../src/note/remind";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
 import { type RelationChange, withRelations } from "../src/note/relations";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
+import { weekDays, weekHolding, weekOf } from "../src/note/week";
 import { logOf, withLogEntry } from "../src/note/log";
 import { applyQuizOps } from "../src/quiz/ops";
 import { parseQuiz, pinned } from "../src/quiz/parse";
@@ -228,6 +230,7 @@ interface NoteEdit {
   relations?: RelationChange;
   event?: EventChange;
   series?: SeriesChange;
+  remind?: string | null;
   tags?: TagChange;
   title?: string;
   project?: ProjectChange;
@@ -245,6 +248,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.event) return withEvent(text, edit.event);
   /* A series' three lines (#736). */
   if (edit.series) return withSeries(text, edit.series);
+  /* The reminder's writer, its own line after the event's (#737). */
+  if (edit.remind !== undefined) return withRemind(text, edit.remind);
   if (edit.tags) return withTags(text, edit.tags);
   if (edit.project) return withProject(text, edit.project);
   if (edit.join) return withJoin(text, edit.join);
@@ -434,6 +439,14 @@ describe("spec conformance: vault", () => {
   it("refuses names", () => jsonCases("vault/names.json", "cases", (c) => refusal(c.name as string) !== null));
   it("reads document ids", () => jsonCases("vault/ids.json", "front", (c) => frontId(c.text as string)));
   it("checks id shapes", () => jsonCases("vault/ids.json", "valid", (c) => validId(c.value)));
+});
+
+describe("spec conformance: a task's week (#720)", () => {
+  it("reads week labels", () => jsonCases("note/weeks.json", "labels", (c) => weekOf(c.value) ?? null));
+  it("says the days a week holds", () =>
+    jsonCases("note/weeks.json", "days", (c) => weekDays(c.week as string, c.weekStart as number)));
+  it("finds the week that holds a day", () =>
+    jsonCases("note/weeks.json", "holding", (c) => weekHolding(c.day as string, c.weekStart as number)));
 });
 
 describe("spec conformance: a series' occurrences", () => {

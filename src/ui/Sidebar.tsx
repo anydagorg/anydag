@@ -49,7 +49,6 @@ import {
   RefreshCw,
   Search,
   Settings2,
-  Sparkles,
   SquareCheckBig,
   Star,
   StarOff,
@@ -456,7 +455,6 @@ export function Sidebar({
   onQuizzes,
   onPracticeFolder,
   assistantOpen = false,
-  onAssistant,
   trashOpen = false,
   onTrash,
   onHome,
@@ -534,9 +532,10 @@ export function Sidebar({
   onQuizzes?(): void;
   /** Every quiz under a folder as one run: the folder's menu offers it when it holds one. */
   onPracticeFolder?(folder: string): void;
-  /** Whether the Assistant page is what is open, and the way there. */
+  /** Whether the Assistant page is what is open, so Home is not marked current under it. The
+      Assistant has no row here (#669, decision 2.4): it is a tool beside the page, opened from the
+      window row's *Assistant*, and its full page from a control inside that panel. */
   assistantOpen?: boolean;
-  onAssistant?(): void;
   /** Whether the Trash page is what is open, and the way there. */
   trashOpen?: boolean;
   onTrash?(): void;
@@ -2212,19 +2211,6 @@ export function Sidebar({
           <Plus {...ICON} aria-hidden="true" />
           <span>New</span>
         </button>
-        {onAssistant ? (
-          <button
-            type="button"
-            className="dag-sidebar__act"
-            data-dag-sidebar-assistant=""
-            aria-current={assistantOpen ? "page" : undefined}
-            title="Ask your AI about this vault, or have it make a change"
-            onClick={onAssistant}
-          >
-            <Sparkles {...ICON} aria-hidden="true" />
-            <span>Assistant</span>
-          </button>
-        ) : null}
         <input
           ref={picker}
           type="file"

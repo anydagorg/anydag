@@ -1,4 +1,4 @@
-import { forwardRef, useMemo } from "react";
+import { useMemo } from "react";
 import { X } from "lucide-react";
 
 import { chipsOf, dropRules, legendOf, onlyValue, orphansOf, toggleValue } from "@/graph/legend";
@@ -10,8 +10,9 @@ import { Button } from "@/ui/controls";
 import { slotColour } from "./look";
 
 /**
- * The Graph page's panel (#459): what colours the graph, which of its values are shown, and how it is
- * laid out. **It names no field**: *Colour by* and *Group by* list whatever fields the server sent,
+ * What the Graph page's Display holds (#459, #668): what marks the graph's files, which of its values
+ * are shown, and how it is laid out. It was a panel floating over the paper's top right; under the one
+ * header it is Display's card, and the counts it opened with are quiet words in the header. **It names no field**: *Mark by* and *Group by* list whatever fields the server sent,
  * by their own labels, so a field added to the server later appears here with no change. Every
  * control is a real control with a name.
  */
@@ -40,20 +41,13 @@ export interface PanelProps {
   graph: Graph;
   view: GraphView;
   palette: Palette | null;
-  /** What is shown, and the groups the layout has. */
-  shownFiles: number;
-  shownLinks: number;
-  groups: number;
   /** A change to what is shown or how it is coloured. */
   onView(next: GraphView): void;
   /** A change to the layout: forces and groups. `reset` says it was *Reset the layout*. */
   onLayout(next: GraphView, reset?: boolean): void;
 }
 
-export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
-  { graph, view, palette, shownFiles, shownLinks, groups, onView, onLayout },
-  ref,
-) {
+export function Panel({ graph, view, palette, onView, onLayout }: PanelProps) {
   const rows = useMemo(() => (palette ? legendOf(graph, view, palette) : []), [graph, view, palette]);
   const chips = useMemo(() => chipsOf(graph, view), [graph, view]);
   const orphans = useMemo(() => orphansOf(graph), [graph]);
@@ -83,12 +77,7 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
   };
 
   return (
-    <aside ref={ref} className="dag-graph__panel" data-dag-graph-panel="" aria-label="Graph settings">
-      <h2 className="dag-graph__title">Graph</h2>
-      <p className="dag-graph__counts" data-dag-graph-counts="">
-        {count(shownFiles)} of {count(graph.n)} files · {count(shownLinks)} links
-        {groups ? ` · ${count(groups)} groups` : ""}
-      </p>
+    <div className="dag-graph__panel">
       {chips.length ? (
         <div className="dag-graph__chips">
           {chips.map((c) => (
@@ -112,9 +101,9 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
       ) : null}
 
       <details className="dag-graph__section" open>
-        <summary className="dag-graph__summary">Colour and filter</summary>
+        <summary className="dag-graph__summary">Mark and filter</summary>
         <label className="dag-graph__field">
-          <span>Colour by</span>
+          <span>Mark by</span>
           <select
             className="dag-select"
             data-dag-graph-colour-by=""
@@ -199,6 +188,6 @@ export const Panel = forwardRef<HTMLElement, PanelProps>(function Panel(
           Reset the layout
         </Button>
       </details>
-    </aside>
+    </div>
   );
-});
+}

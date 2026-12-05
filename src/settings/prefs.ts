@@ -170,6 +170,20 @@ export const TIME_ZONE_SEEN = "dag:time-zone-seen";
  */
 export const CALENDAR_VIEW = "dag:calendar-view";
 /**
+ * The reminders this browser has shown in this vault (#737), as `{id: moment}`: what keeps a reload in
+ * the same minute, or a second tab, from showing one again. **Not a preference** and kept per vault,
+ * since an id names one of its notes; written with {@link writeLocal}, so it never travels.
+ */
+export const REMINDERS_SHOWN = "dag:reminders-shown";
+
+/**
+ * Whether this browser has asked for permission to notify (#737): `"1"` once it has. **Not a
+ * preference**, and this browser's alone: the page asks once, at the first event with a reminder, and
+ * never again on a load, whatever the answer — a refusal is the browser's to remember and Settings
+ * says it.
+ */
+export const NOTIFY_ASKED = "dag:notify-asked";
+/**
  * The folder a vault puts new attachments in, relative to its root (`attachments` when unset). The
  * vault's: it travels in the vault's bundle, `<vault>/.anydag/settings.json`, which the server reads
  * when the vault opens and again whenever that bundle is written.
@@ -197,17 +211,15 @@ export const TASKS_FOLDER = "dag:tasks-folder";
  */
 export const UPDATE_LINKS = "dag:update-links";
 /**
- * How wide somebody dragged the editor panel. It had a sibling, `dag:inspector-mode` — which half,
- * Properties or Source, was showing — retired with the Source tab (#145); a value left behind in a
- * browser or a home is read by nothing.
+ * How wide somebody dragged the side panel, Details or the Assistant (#669): one width for both
+ * tenants, so switching between them never moves the page. The person's, in every vault: it says
+ * how this person reads beside a page, not what the vault holds. `src/ui/sidePanelWidth.ts` owns the
+ * bounds and the accessor. It replaced two keys, `dag:inspector-w` (the board's editor panel) and
+ * `dag:assistant-w` (the Assistant's), when the two became one panel; a value left behind in a
+ * browser or a home is read by nothing. The editor panel had a sibling before that,
+ * `dag:inspector-mode`, retired with the Source tab (#145).
  */
-export const INSPECTOR_WIDTH = "dag:inspector-w";
-/**
- * How wide somebody dragged the Assistant's panel. The person's, in every vault, for
- * {@link INSPECTOR_WIDTH}'s reason: it says how this person reads beside a page, not what the vault
- * holds. `src/assistant/width.ts` owns the bounds and the accessor.
- */
-export const ASSISTANT_WIDTH = "dag:assistant-w";
+export const SIDE_PANEL_WIDTH = "dag:side-panel-w";
 
 /**
  * Every preference that is not the settings object.
@@ -221,8 +233,7 @@ export const PREF_KEYS = [
   TEXT_SIZE,
   AI,
   LIBRARY,
-  INSPECTOR_WIDTH,
-  ASSISTANT_WIDTH,
+  SIDE_PANEL_WIDTH,
   SIDEBAR,
   SIDEBAR_WIDTH,
   PLACES_AWAY,
@@ -268,6 +279,7 @@ const PER_VAULT = new Set<string>([
   VAULT_STAMP,
   FILE_LIST,
   RECENT_FILES,
+  REMINDERS_SHOWN,
 ]);
 
 /** Where `key` is kept in `localStorage` for this tab: scoped to the vault when it is a vault's. */

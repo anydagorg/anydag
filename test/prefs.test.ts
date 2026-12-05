@@ -23,6 +23,8 @@ import {
   WEEK_START,
   VAULT_PREF_KEYS,
   VAULT_STAMP,
+  NOTIFY_ASKED,
+  REMINDERS_SHOWN,
 } from "@/settings/prefs";
 import { LOCKED } from "@/settings/lock";
 import { STORE } from "@/settings/store";
@@ -139,6 +141,13 @@ const EVENTS = new Set([
   /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the page
      state that says so, and how to get back. */
   "dag:server-lost",
+  /* The other calendars changed in Settings — one added, read again or removed — so a calendar
+     that is open asks for their events again (#738). The addresses are the server's, never here. */
+  "dag:calendars",
+  /* This page asked for permission to notify, so Settings redraws the answer (#737). */
+  "dag:notify",
+  /* A reminder's notification was pressed: the calendar puts that event in front (#737). */
+  "dag:reminder-focus",
 ]);
 
 describe("the preference list", () => {
@@ -174,6 +183,10 @@ describe("the preference list", () => {
       /* `anydag serve`'s secret path, this origin's alone and never a preference: syncing it would
          carry it to another machine, where it opens nothing, and out of the origin it guards (#339). */
       SECRET,
+      /* The reminders this browser showed in a vault, so one is shown once (#737): bookkeeping. */
+      REMINDERS_SHOWN,
+      /* Whether this browser asked to notify, so it asks once (#737): this browser's alone. */
+      NOTIFY_ASKED,
     ]);
     const loose = stored.filter((k) => !accounted.has(k));
     expect(loose, "a `dag:` key nothing accounts for — add it to PREF_KEYS, or to the note above").toEqual([]);
@@ -233,10 +246,10 @@ describe("the preference list", () => {
     ]);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:theme");
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:ai");
-    /* The Assistant's panel width is how this person reads beside a page, like the inspector's:
+    /* The side panel's width (Details or the Assistant) is how this person reads beside a page:
        it travels with them, and another vault does not have its own. */
-    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:assistant-w");
-    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:assistant-w");
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:side-panel-w");
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:side-panel-w");
     /* How big this person reads their notes and the app is theirs too, in every vault (#325). */
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:text-size");
     expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:text-size");

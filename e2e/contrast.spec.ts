@@ -4,6 +4,7 @@ import path from "node:path";
 import { BOARDS, boardId, openSearch } from "./boards";
 import { auditContrast, type ContrastAudit } from "./contrast";
 import { expect, test, type Page } from "./fixture";
+import { filterTasks, openDisplay, openTaskFilter } from "./header";
 
 /**
  * Text in the chrome, measured rather than eyeballed.
@@ -141,19 +142,20 @@ test("chrome text meets contrast on the six pages in Paper and Paper dark", asyn
 
     /* Tasks: the groups, their counts, every row and the quick-add row. */
     await page.goto(`/?tasks=1&theme=${theme}`);
-    await page.locator("[data-dag-tasks-filter]").fill(folder);
+    await filterTasks(page, folder);
     await expect(page.locator(`[data-dag-task-row="${folder}/task"]`)).toBeVisible({ timeout: 15_000 });
+    /* The Filter card open, so its field's placeholder and its tag select are read too (#668). */
+    await openTaskFilter(page);
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await check(page, ".dag-shell", `${theme} / tasks`, { placeholders: true });
 
-    /* The calendar: day names, the hour gutter, the Show menu and the items on the week. */
+    /* The calendar: day names, the hour gutter, the Display card and the items on the week. */
     const id = await boardId(page, project());
     await page.goto(`/?project=${id}&calendar=week&date=2031-03-15&theme=${theme}`);
     await expect(page.locator("[data-dag-calendar]")).toBeVisible();
     await expect(page.locator(`[data-dag-cal-item="${event()}"]`).first()).toBeVisible({ timeout: 15_000 });
-    await page.locator("[data-dag-calendar-show]").click();
-    await expect(page.locator("[data-dag-calendar-show-menu]")).toBeVisible();
+    await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await check(page, ".dag-shell", `${theme} / calendar`);
