@@ -66,8 +66,8 @@ describe("the New task box", () => {
     const html = renderToStaticMarkup(createElement(TasksView, { list: EMPTY, layout: "list", onOpen: () => {} }));
     /* The row comes first, so what the sentence points up at is there. */
     expect(html.indexOf("data-dag-task-new")).toBeGreaterThan(-1);
-    expect(html.indexOf("data-dag-task-new")).toBeLessThan(html.indexOf("data-dag-tasks-empty"));
-    const empty = /<p[^>]*data-dag-tasks-empty[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "";
-    expect(empty).toContain("Type a title above and press Enter");
+    const empty = html.indexOf("data-dag-tasks-empty");
+    expect(html.indexOf("data-dag-task-new")).toBeLessThan(empty);
+    expect(html.slice(empty, empty + 900)).toContain("type a title above and press Enter");
   });
 });

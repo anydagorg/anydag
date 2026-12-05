@@ -68,6 +68,7 @@ none of them.
 | `state` `target` `milestones` | a **project** (below), when `kind` is `project` |
 | `project` `milestone` | the project a note is **in** (below), unless the note is a project |
 | `start` `end` `where` | an **event** (below), unless the note is a task or a project |
+| `repeat` `until` `skip` | a **series**: an event that repeats (below) |
 | `tags` | the **tags** (below) |
 
 A `status:` line is not one of them. It is the author's, like any key the table does not name.
@@ -219,6 +220,66 @@ Cases: `event-all-day`, `event-timed`, `event-mismatched-end`, `event-kind`, `ev
 `event-across-days`, `event-where-link`, `event-where-blank`, `task-wins-over-event`,
 `status-start-is-event`, `kind-reserved`.
 
+#### An event that repeats
+
+An event is a **series** when its `repeat` is one of these words (v0.2, #736):
+
+| `repeat` | Falls on |
+|---|---|
+| `daily` | every day |
+| `weekdays` | every Monday to Friday |
+| `weekly` | every week, on the start's weekday |
+| `every N weeks` | every `N` weeks, `N` a whole number from 1 to 5218 (`every 1 week` is `weekly`) |
+| `monthly` | every month, on the start's day of the month |
+| `yearly` | every year, on the start's day and month |
+
+The value is trimmed and lower-cased, and each run of white space is one space, before it is
+compared; `week` means `weeks`. It is reported as the table writes it: `every 3 weeks`, and `weekly`
+for one. Any other value is no series: the event happens once, and the line is the author's. There
+is no rule for *the third Thursday*, and no `rrule:`.
+
+`until` is the last day a series can fall on, **included**: a calendar date, as for a task.
+`skip` is the days it does not happen: a YAML list of dates, or one date. Each entry that is not a
+date is dropped, and the rest are reported earliest first, each once; a list with none is no skip.
+Both are read only on a series. On an event that does not repeat they are the author's lines.
+
+**One file is the series.** Its occurrences are worked out for the days somebody asks about and
+are never written anywhere. They are, in order:
+
+- **The start is the first occurrence**, whatever the rule; nothing falls before it.
+- Each later one is a **step from the start**, never from the one before: `daily` and
+  `every N weeks` add a fixed number of days, `weekdays` takes each Monday to Friday after the start,
+  `monthly` takes the start's day of each later month and `yearly` the start's day and month of each
+  later year.
+- **A day the month lacks** falls on the month's last day: a series that starts on 31 January falls
+  on 28 (or 29) February, 31 March and 30 April. **29 February** falls on 28 February in a year that
+  has none.
+- An occurrence's **date** is the day its step lands on. A date after `until`, or in `skip`, is no
+  occurrence.
+- An occurrence of an all-day event is all day on its date, and ends as many days after it as the
+  series' `end` is after its `start`.
+- **An occurrence of a timed event keeps the series' wall-clock time in the vault's time zone**: the
+  start's clock reading there, on the occurrence's date, written with the offset that zone keeps that
+  day. A weekly call at nine is at nine the week the clocks change too. A time no clock showed —
+  inside a spring-forward gap — is read as the time the clocks show an hour on; in an overlap, the
+  first of the two. Its end is the series' `end`'s clock reading, as many days after its date as the
+  series' end's day is after its start's. A time written with no offset stays one with none.
+- An occurrence **touches** the days `first` to `last` when its date is on or before `last` and its
+  end's day (its date, with no `end`) is on or after `first`.
+
+An app answers a range without walking every occurrence since the start: the first step that can
+touch it is a matter of arithmetic. A series ten years old asked about next year costs what next
+year holds.
+
+Moving or changing **one** occurrence is the app's question, *this one* or *all*. *All* changes the
+series' file. *This one* makes the occurrence a file of its own — the series' text without its
+`repeat`, `until` and `skip`, at the occurrence's new times — and adds the date to the series'
+`skip`. Those are two writes, and an app that makes the first and cannot make the second takes the
+first back.
+
+Cases: `event-repeats`, `event-repeat-unread`, `event-repeat-unknown`, `event-repeat-word`, and
+the occurrences, `occurrences.json`.
+
 #### Tags
 
 Tags are read **from the lines of the frontmatter, not from YAML**, so a block YAML cannot read can
@@ -341,6 +402,16 @@ offset of the vault's time zone at that moment. One made with a date and no end 
 that one day.
 
 Cases: `event-make`, `event-unmake`, `event-where`, `event-move-unkinded`.
+
+### A series
+
+An edit is `{"series": {"repeat"?, "until"?, "skip"?}}`. A field left out stays as it is, and `null`
+takes its line out. The lines are set by *Setting keys*, in the order `repeat`, `until`, `skip`, at
+the end of the block when they are new. `repeat` and `until` are written as they are reported.
+`skip` is written as a flow list of its dates, earliest first and each once —
+`skip: [2026-12-25, 2027-01-01]` — whatever form the line had; an empty list takes the line out.
+Taking all three out makes the series one event again. Cases: `series-make`, `series-skip`,
+`series-unmake`.
 
 ### A project
 

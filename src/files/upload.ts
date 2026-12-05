@@ -86,13 +86,21 @@ export async function uploadFile(file: File, folder = "", title?: string): Promi
  * Upload several, one after another — a drop of ten files is ten requests, never ten at once over a
  * connection the page shares with everything else — and say what became of each.
  */
-export async function uploadFiles(files: readonly File[], folder = ""): Promise<{ done: Uploaded[]; errors: string[] }> {
+export async function uploadFiles(
+  files: readonly File[],
+  folder = "",
+  /** Called after each file, so a list with a length can show a count and a bar (#665). */
+  onProgress?: (done: number, total: number) => void,
+): Promise<{ done: Uploaded[]; errors: string[] }> {
   const done: Uploaded[] = [];
   const errors: string[] = [];
+  let sent = 0;
   for (const f of files) {
     const got = await uploadFile(f, folder);
     if ("error" in got) errors.push(got.error);
     else done.push(got);
+    sent += 1;
+    onProgress?.(sent, files.length);
   }
   return { done, errors };
 }

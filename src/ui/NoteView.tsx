@@ -39,6 +39,7 @@ import { typing } from "@/edit/useEditor";
 import { Button } from "@/ui/controls";
 
 import { EventBar, EventLine } from "./EventBar";
+import { PageLoading } from "./StateForm";
 import { FileProblem } from "./FileProblem";
 import { NoteTitle, NoteTitleRead, takeNaming } from "./NoteTitle";
 import { registerPendingWrites } from "./pendingWrites";
@@ -1089,6 +1090,10 @@ export function NoteView({
         </Toast>
       ) : null}
 
+      {/* The page is the note's frame; its body is blank for the beat, then one quiet line says
+          what is being read (#665, decision 5.4). */}
+      <NoteLoading status={status} opened={opened} name={name} />
+
       {snapshot ? (
         body !== null ? (
           <>
@@ -1194,6 +1199,11 @@ export function NoteView({
       {sidePanel && taskProps ? <TaskPanel {...taskProps} tags={taskTags} /> : null}
     </main>
   );
+}
+
+/** The note's page while it is read: blank for the beat, then one quiet line (#665). */
+function NoteLoading({ status, opened, name }: { status: Status; opened: Opened | null; name: string }) {
+  return status.kind === "loading" && !opened ? <PageLoading label={`Reading “${name}”…`} /> : null;
 }
 
 const NO_TAGS: string[] = [];

@@ -30,8 +30,10 @@ import type { Attrs } from "../src/board/attrs";
 import { splitNote } from "../src/note/format";
 import { frontBlock, readFront } from "../src/note/front";
 import { isDisplay, remarkMath } from "../src/note/math";
-import { type EventChange, eventOf, withEvent } from "../src/note/event";
+import { type EventChange, eventOf, type NoteEvent, withEvent } from "../src/note/event";
 import { type JoinChange, joinOf, type ProjectChange, projectOf, withJoin, withProject } from "../src/note/project";
+import { type SeriesChange, withSeries } from "../src/note/repeat";
+import { occurrences } from "../src/note/series";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
@@ -223,6 +225,7 @@ interface NoteEdit {
   frontmatter?: Record<string, string | null>;
   task?: TaskChange;
   event?: EventChange;
+  series?: SeriesChange;
   tags?: TagChange;
   title?: string;
   project?: ProjectChange;
@@ -236,6 +239,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.task) return withTask(text, taskChangeFor(text, edit.task));
   /* The event writer: the page's, the server's and every agent's, with making an event's kind (#735). */
   if (edit.event) return withEvent(text, edit.event);
+  /* A series' three lines (#736). */
+  if (edit.series) return withSeries(text, edit.series);
   if (edit.tags) return withTags(text, edit.tags);
   if (edit.project) return withProject(text, edit.project);
   if (edit.join) return withJoin(text, edit.join);
@@ -425,6 +430,16 @@ describe("spec conformance: vault", () => {
   it("refuses names", () => jsonCases("vault/names.json", "cases", (c) => refusal(c.name as string) !== null));
   it("reads document ids", () => jsonCases("vault/ids.json", "front", (c) => frontId(c.text as string)));
   it("checks id shapes", () => jsonCases("vault/ids.json", "valid", (c) => validId(c.value)));
+});
+
+describe("spec conformance: a series' occurrences", () => {
+  it("works out every case's", () =>
+    jsonCases(
+      "note/occurrences.json",
+      "cases",
+      (c) =>
+        occurrences(c.event as unknown as NoteEvent, c.first as string, c.last as string, c.zone as string) as unknown as Json,
+    ));
 });
 
 describe("spec conformance: wikilink resolution", () => {

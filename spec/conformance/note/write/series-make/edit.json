@@ -1,0 +1,1 @@
+{"about": "A series' lines go after the event's, in the order `repeat`, `until`, `skip`; `skip` is a flow list of its dates, earliest first and each once.", "series": {"repeat": "weekly", "until": "2027-03-26", "skip": ["2027-01-01", "2026-12-25", "2027-01-01"]}}
