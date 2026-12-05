@@ -245,7 +245,7 @@ for (const r of rules)
  * 640 or 680 and still look like it follows the rule. Two parts are closed enough to hold: no rule in
  * the chrome types `650px` but that one, and the pages the rule names read the column.
  */
-const COLUMN_READERS = [".dag-home__column", ".dag-state"];
+const COLUMN_READERS = [".dag-home__column", ".dag-state", ".dag-file__head, .dag-file__body", ".dag-assistant .dag-chat-turns"];
 const columnProblems = [];
 for (const r of rules) {
   if (!/\b650px\b/.test(r.decls)) continue;
@@ -280,6 +280,16 @@ for (const { page, file, bar } of HEADER_PAGES) {
   const text = fs.readFileSync(at(file), "utf8");
   if (!/header: PageHeader/.test(text) || !/\{header\(\{/.test(text))
     headerProblems.push(`${page} (${file}) does not hand its controls to the page header through a PageHeader`);
+  if (text.includes(`className="${bar}"`))
+    headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
+}
+/* The two pages that own their header and had a strip under it (#680): each draws the one header. */
+for (const { page, file, bar } of [
+  { page: "a table", file: "src/ui/table/TablePage.tsx", bar: "dag-tablepage__bar" },
+  { page: "the Assistant", file: "src/assistant/Page.tsx", bar: "dag-assistant__head" },
+]) {
+  const text = fs.readFileSync(at(file), "utf8");
+  if (!/<Toolbar\b/.test(text)) headerProblems.push(`${page} (${file}) does not draw the page header`);
   if (text.includes(`className="${bar}"`))
     headerProblems.push(`${page} (${file}) draws a bar of its own under the header: ${bar}`);
 }

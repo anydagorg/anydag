@@ -522,6 +522,37 @@ drag or Shift and an arrow reorders the pages, one write and one undo entry. Und
 45px: 44 for a finger's target plus its rule. The page's problem count stays a badge beside its
 name, the one filled mark in the foot.
 
+## A table, an attachment and the Assistant page
+
+**The same parts, nothing new** (#680, decisions 2.4 and 5.0): the page header, the state form, the
+list row and the side panel. None of the three draws a bar of its own under the header.
+
+- **A table** (`dag-tablepage`, `src/ui/table/TablePage.tsx`) is the grid, full width, with its tabs
+  at the foot. The header holds the backlinks, Export, **Display** and **New row**, its main action,
+  which adds the row the grid's own button adds. Display holds the tab's sort and its filter, each
+  under a label in the label voice (`dag-tablepage__option`), and their number is said on the button.
+  *Undo*, *Redo* and *Import CSV* are rows of More. How many rows show, and either why a write was
+  refused or how many problems the file has, are words above the grid in the fact voice
+  (`dag-tablepage__facts`): no rule under them and no fill, because they are not a bar. A table with
+  no tab says so in the state form, and a locked one draws no *New row*.
+- **An attachment** (`dag-file`) is its name, what it is and the file, in the reading column
+  (`dag-file__head`, `dag-file__body`). Its header holds the backlinks and More. A file that has gone
+  says so in the state form. A PDF keeps its viewer's page and zoom controls (`dag-pdf__bar`) over its
+  pages, inside the column: they are the file's, not the page's.
+- **The Assistant as a page** (`dag-assistant`, `src/assistant/Page.tsx`) is the conversation in the
+  reading column with the field at its foot. The header says the conversation's name, which is renamed
+  there (a double-click, or *Rename* in More; a chat is no file of the vault, so the lock leaves it),
+  then **Chats** and **New chat**, its main action. Chats is a popover (`ListPopover`,
+  `data-dag-chat-chats`) of the past ones, a day at a time, as `ListRow`s (`dag-assistant__row`);
+  picking one shuts it. *Delete the chat* is in More and asks first, in a dialog (`dag-chat-sure`).
+  With no chat yet the column is one sentence in the state form over the same field.
+- **What a chat changed is that page's Details** (`dag-chat-changes`, `src/assistant/Changes.tsx`), in
+  the side panel: open by itself over 1100px, and from the window row's button below that. The
+  Assistant panel beside other pages is as it was.
+
+`npm run check:design` holds that the table and the Assistant page draw the one header and neither of
+the bars they had, and that the attachment and the conversation read the reading column.
+
 ## States
 
 **One form says every state** (#665, decisions 5.0 and 5.4): a heading that says the state, one
