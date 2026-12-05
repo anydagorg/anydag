@@ -13,9 +13,16 @@
 .dag-task-glyph { flex: none; }
 /* To do is slate and in progress the darker amber (#311): the mark is a checkbox, a control a person
    has to find, and muted (2.5:1) and warning (1.9:1) were both under 3:1 on paper. */
-.dag-task-glyph[data-status="todo"] { color: var(--dag-color-slate); }
-.dag-task-glyph[data-status="in-progress"] { color: var(--dag-color-warningText); }
+.dag-task-glyph[data-status="inbox"],
+.dag-task-glyph[data-status="backlog"],
+.dag-task-glyph[data-status="todo"],
+.dag-task-glyph[data-status="cancelled"] { color: var(--dag-color-slate); }
+.dag-task-glyph[data-status="in-progress"],
+.dag-task-glyph[data-status="in-review"] { color: var(--dag-color-warningText); }
 .dag-task-glyph[data-status="done"] { color: var(--dag-color-successText); }
+/* Who a task is handed to (#716), after its date in the lines that fold the properties panel: a fact
+   (`dag-voice-fact`, #663), kept on one line. */
+.dag-task-who { white-space: nowrap; }
 
 .dag-task-status,
 .dag-task-pri {
@@ -163,7 +170,8 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-facts__label > svg { flex: none; color: var(--dag-color-muted); }
 .dag-facts__value { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 32px; min-width: 0; color: var(--dag-color-ink); }
 .dag-facts__value input[type="date"],
-.dag-facts__value input[type="time"] {
+.dag-facts__value input[type="time"],
+.dag-facts__value input[type="text"] {
   font: inherit;
   font-size: var(--chrome-text-md);
   color: var(--dag-color-ink);
@@ -1300,7 +1308,7 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-embed--task .dag-embed__title { padding: 0; font-size: var(--chrome-text-lg); border-bottom: none; overflow-wrap: anywhere; }
 .dag-embed--task .dag-embed__title:hover { background: transparent; text-decoration: underline; text-decoration-color: var(--dag-color-outline); }
 .dag-embed__task-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
-.dag-embed--task[data-dag-embed-task="done"] .dag-embed__title { color: var(--dag-color-slate); }
+.dag-embed--task:is([data-dag-embed-task="done"], [data-dag-embed-task="cancelled"]) .dag-embed__title { color: var(--dag-color-slate); }
 
 /* A note, a task or a board placed on a board: one fixed height whatever it holds — the
    kind's mark, the title on one line, what it is under it, and the button that opens it. The width is
@@ -1321,7 +1329,7 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-embed__what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dag-embed__name { font-size: var(--chrome-text-lg); font-weight: var(--dag-ui-weight-strong); line-height: 1.3; color: var(--dag-color-ink); }
 .dag-embed__what { font-size: var(--chrome-text-sm); line-height: 1.3; color: var(--dag-color-slate); }
-.dag-embed--placed[data-dag-embed-task="done"] .dag-embed__name { color: var(--dag-color-slate); }
+.dag-embed--placed:is([data-dag-embed-task="done"], [data-dag-embed-task="cancelled"]) .dag-embed__name { color: var(--dag-color-slate); }
 .dag-embed--placed[data-dag-embed-missing] .dag-embed__name,
 .dag-embed--placed[data-dag-embed-missing] .dag-embed__mark { color: var(--dag-color-slate); }
 /* Two classes deep, so it outranks `.dag-md a` on the card it sits in. */

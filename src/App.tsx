@@ -176,7 +176,7 @@ import { printAs } from "@/export/print";
 import { splitNote } from "@/note/format";
 import { folderOf, projectFolders, projectOf, within, type Project } from "@/note/project";
 import { collation } from "@/locale";
-import { compareTasks, STATUSES, taskOf, titleStem, type Task, type TaskStatus } from "@/note/task";
+import { compareTasks, finished, STATES, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
 import { tagsOf } from "@/note/tags";
 import { folderLabel, folderOfRun, folderQuizzes } from "@/quiz/folder";
 import { askable, parseQuiz, type Question } from "@/quiz/parse";
@@ -826,6 +826,7 @@ export function App() {
       titles={list.titles}
       ids={list.ids}
       tasks={list.tasks}
+      taskFolder={list.taskFolder}
       projects={list.projects}
       events={list.events}
       tags={list.tags}
@@ -2260,7 +2261,7 @@ function NoteApp({
     if (!task) return [];
     return stepOrder(name, () => {
       const rows = Object.entries(list.tasks).map(([n, t]) => ({ name: n, task: t, title: list.titles[n] ?? leaf(n) }));
-      const open = rows.filter((r) => r.task.status !== "done");
+      const open = rows.filter((r) => !finished(r.task.state));
       return (open.some((r) => r.name === name) ? open : rows).sort(compareTasks).map((r) => r.name);
     });
   }, [task, name, list.tasks, list.titles]);
@@ -2272,12 +2273,12 @@ function NoteApp({
    */
   const members = useMemo<ProjectMembers | undefined>(() => {
     if (!project) return undefined;
-    const counts = Object.fromEntries(STATUSES.map((s) => [s, 0])) as Record<TaskStatus, number>;
+    const counts = Object.fromEntries(STATES.map((s) => [s, 0])) as Record<TaskState, number>;
     const folder = folderOf(name);
     if (!folder) return { counts, why: "A project is the folder its note is in. Move this note into a folder to make it one." };
     const owner = projectFolders(list.projects).get(folder);
     if (owner && owner !== name) return { counts, why: `${list.titles[owner] ?? leaf(owner)} is this folder's project already.` };
-    for (const [n, t] of Object.entries(list.tasks)) if (within(n, folder)) counts[t.status]++;
+    for (const [n, t] of Object.entries(list.tasks)) if (within(n, folder)) counts[t.state]++;
     const id = list.ids[name];
     return {
       counts,
@@ -2434,8 +2435,8 @@ function NoteApp({
                           label: "Make it a task",
                           icon: SquareCheckBig,
                           hook: "data-dag-note-make-task",
-                          title: "Give this note a status, and it is listed on the Tasks page",
-                          onSelect: () => noteHandle.current?.task({ status: "todo" }),
+                          title: "Make this note a task, with the vault's next number, and it is listed on the Tasks page",
+                          onSelect: () => noteHandle.current?.task({ kind: "task" }),
                         }),
                         writes({
                           key: "make-event",
@@ -2457,7 +2458,8 @@ function NoteApp({
                           icon: CircleSlash,
                           hook: "data-dag-taskbar-untask",
                           split: true,
-                          onSelect: () => noteHandle.current?.task({ status: null, due: null, start: null, priority: null }),
+                          /* The kind line alone (T3.4): its state and the rest stay, unread, for the way back. */
+                          onSelect: () => noteHandle.current?.task({ kind: null }),
                         }),
                       ]
                     : []),
@@ -3138,7 +3140,7 @@ function BoardApp({
    * the way `data-zoom` and `data-pan` are: a ResizeObserver touches one element's style, where
    * React state would re-render every child of `App` — and `Item` is memoised precisely so that
    * does not happen. The names carry no `--dag-` prefix on purpose: that prefix is a *theme token*
-   * and `check-theme.mjs` reads it literally, so this would demand a key in all three themes for
+   * and `check-theme.mjs` reads it literally, so this would demand a key in every theme for
    * something no theme has an opinion about. `--inspector-w` is the same argument, already made.
    */
   useEffect(() => {

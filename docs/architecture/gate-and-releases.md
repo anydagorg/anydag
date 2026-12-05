@@ -194,7 +194,10 @@ steadier channel installs an older version only after the person confirms it (*U
 **The file names are the updater's URLs**, so none has a space: `AnyDag-<v>.AppImage`,
 `AnyDag-Setup-<v>.exe`, `AnyDag-<v>-<arm64|x64>.dmg` and `.zip`. electron-builder's default
 Windows name has spaces, which GitHub turns into dots on upload, and `latest.yml` would then name a
-file the release does not have.
+file the release does not have. **The landing page's names have no version**: a stable release also
+holds `AnyDag.AppImage`, `AnyDag-Setup.exe` and `AnyDag-<arm64|x64>.dmg`, copies that `release.yml`
+makes with `scripts/stable-downloads.mjs`, because `site/` links `releases/latest/download/<name>`
+and asks GitHub's API nothing. `test/site-downloads.test.ts` holds the page's links to those names.
 
 ## Gate
 

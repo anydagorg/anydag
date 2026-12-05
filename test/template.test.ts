@@ -69,8 +69,8 @@ describe("fillTemplate", () => {
   });
 
   it("makes a task or an event when the template carries the line", () => {
-    const task = fillTemplate("---\nstatus: todo\ndue: {{date:YYYY-MM-DD}}\n---\n# {{title}}\n", vars());
-    expect(taskOf(task)).toEqual({ status: "todo", due: "2026-11-14" });
+    const task = fillTemplate("---\nkind: task\nstate: todo\ndue: {{date:YYYY-MM-DD}}\n---\n# {{title}}\n", vars());
+    expect(taskOf(task)).toEqual({ state: "todo", due: "2026-11-14" });
     const event = fillTemplate("---\nstart: {{date}}\n---\n", vars());
     expect(eventOf(event)).toEqual({ start: "2026-11-14" });
   });

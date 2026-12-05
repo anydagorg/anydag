@@ -9,6 +9,11 @@
  * list — the server for the index (and so the backlinks), the page for drawing — through one
  * function, `resolveWiki`, so the two cannot come to disagree about what `[[Plan]]` means.
  *
+ * **`#31` is a link too** (#716): a task named by the vault's number for it. Written in a note's text
+ * it is drawn and followed like a wikilink, and resolved the same way — by whoever has the list, here
+ * — so it is in the task's backlinks. An inline `#tag` is not a tag in this format (tags are a line
+ * in the frontmatter), so a `#` and digits are free to mean a task.
+ *
  * Browser-free and alias-free: `extract.ts` imports it, and the grammar runs that.
  */
 import type { Nodes, Parent, PhrasingContent, Root } from "mdast";
@@ -55,6 +60,58 @@ export function wikilinksIn(text: string): Wikilink[] {
   return out;
 }
 
+/* -- `#31`, a task by its number -------------------------------------------------------------- */
+
+/**
+ * `#` and one to nine digits, standing on their own: not after a letter, a digit, `_`, `&` (an HTML
+ * entity, `&#31;`), `#`, `/` or `\` (a path or a URL's fragment, an escape), and not followed by a
+ * letter, a digit or `_` (`#31a`, a colour like `#1e1e1e`).
+ */
+const TASK_REF = /(?<![\p{L}\p{N}_&#/\\])#(\d{1,9})(?![\p{L}\p{N}_])/gu;
+
+/** One `#31` in a text: the number, exactly what was written, and where. */
+export interface TaskRef {
+  number: number;
+  raw: string;
+  index: number;
+}
+
+/** Every `#31` in a run of plain text, in order. */
+export function taskRefsIn(text: string): TaskRef[] {
+  const out: TaskRef[] = [];
+  for (const m of text.matchAll(TASK_REF)) {
+    const number = Number(m[1]);
+    if (number >= 1) out.push({ number, raw: m[0], index: m.index! });
+  }
+  return out;
+}
+
+const TASK_PROTOCOL = "task:";
+
+/** What the remark plugin puts on the link a `#31` becomes. */
+export const taskUrl = (number: number): string => `${TASK_PROTOCOL}${number}`;
+
+/** The number a `task:` URL names, or `null` for any other URL. */
+export function parseTaskUrl(url: string): number | null {
+  const m = /^task:(\d{1,9})$/.exec(url);
+  return m ? Number(m[1]) : null;
+}
+
+/** Whether a reference's URL is one written by name or number — a wikilink or a `#31` — which goes back as typed. */
+export const typedRef = (href: string): boolean => parseWikiUrl(href) !== null || parseTaskUrl(href) !== null;
+
+/** A wikilink or a `#31`, as one run of text holds them, in order: what the plugin and the writer walk. */
+type Found = ({ type: "wiki" } & Wikilink) | ({ type: "task" } & TaskRef);
+
+export function linksIn(text: string): Found[] {
+  const wikis = wikilinksIn(text).map((w) => ({ type: "wiki" as const, ...w }));
+  /* A `#31` inside a `[[…]]` is part of what the wikilink names (`[[Plan#31]]`), never a link of its own. */
+  const tasks = taskRefsIn(text)
+    .filter((t) => !wikis.some((w) => t.index >= w.index && t.index < w.index + w.raw.length))
+    .map((t) => ({ type: "task" as const, ...t }));
+  return [...wikis, ...tasks].sort((a, b) => a.index - b.index);
+}
+
 /* -- the URL a drawn wikilink carries ---------------------------------------------------------- */
 
 const PROTOCOL = "wiki:";
@@ -82,25 +139,39 @@ export function parseWikiUrl(url: string): { target: string; part?: string } | n
 export const wikiLabel = (w: Pick<Wikilink, "target" | "part" | "alias">): string =>
   w.alias ?? (w.part ? (w.target ? `${w.target} › ${w.part}` : w.part) : w.target);
 
-/** One text node's value as the phrasing it stands for: text, and a link or an image per wikilink. */
+/** One text node's value as the phrasing it stands for: text, and a link or an image per wikilink or `#31`. */
 function split(value: string): PhrasingContent[] | null {
-  const found = wikilinksIn(value);
-  if (!found.length) return null;
+  const found = linksIn(value);
+  return found.length ? around(value, found, drawn) : null;
+}
+
+/** What a wikilink or a `#31` is drawn as: a link, or an image for an embed. */
+function drawn(w: Found): PhrasingContent {
+  if (w.type === "task")
+    return {
+      type: "link",
+      url: taskUrl(w.number),
+      children: [{ type: "text", value: w.raw }],
+      data: { hProperties: { "data-dag-task-ref": String(w.number) } },
+    };
+  const url = wikiUrl(w.target, w.part);
+  return w.embed
+    ? { type: "image", url, alt: w.alias ?? w.target, data: { hProperties: { "data-dag-wiki": w.raw } } }
+    : {
+        type: "link",
+        url,
+        children: [{ type: "text", value: wikiLabel(w) }],
+        data: { hProperties: { "data-dag-wiki": w.raw } },
+      };
+}
+
+/** `value` as phrasing: the text between the links `found` in it, and `each` of them made a node. */
+function around(value: string, found: readonly Found[], each: (w: Found) => PhrasingContent): PhrasingContent[] {
   const out: PhrasingContent[] = [];
   let at = 0;
   for (const w of found) {
     if (w.index > at) out.push({ type: "text", value: value.slice(at, w.index) });
-    const url = wikiUrl(w.target, w.part);
-    out.push(
-      w.embed
-        ? { type: "image", url, alt: w.alias ?? w.target, data: { hProperties: { "data-dag-wiki": w.raw } } }
-        : {
-            type: "link",
-            url,
-            children: [{ type: "text", value: wikiLabel(w) }],
-            data: { hProperties: { "data-dag-wiki": w.raw } },
-          },
-    );
+    out.push(each(w));
     at = w.index + w.raw.length;
   }
   if (at < value.length) out.push({ type: "text", value: value.slice(at) });
@@ -108,7 +179,8 @@ function split(value: string): PhrasingContent[] | null {
 }
 
 /**
- * Turns every `[[…]]` in text into a link, and every `![[…]]` into an image, both with a `wiki:` URL.
+ * Turns every `[[…]]` in text into a link, and every `![[…]]` into an image, both with a `wiki:` URL,
+ * and every `#31` into a link with a `task:` one.
  * Code is code: an inline code span or a fenced block is a different node and is never looked in. A
  * link's own text is not either — `[see [[x]]](https://…)` is one link, not two.
  */
@@ -144,6 +216,8 @@ export interface WikiCandidate {
   name: string;
   kind: string;
   title?: string | null;
+  /** A task's own fields: its number is what a `#31` names. */
+  task?: { number?: number } | null;
 }
 
 const fold = (s: string): string =>
@@ -168,6 +242,8 @@ interface Entry<D> {
  */
 export interface WikiIndex<D extends WikiCandidate> {
   resolve(target: string): D | undefined;
+  /** The task a `#31` names: the one carrying that number — the shortest name of two that both do. */
+  task(number: number): D | undefined;
 }
 
 const push = <D>(m: Map<string, Entry<D>[]>, k: string, e: Entry<D>) => {
@@ -190,6 +266,7 @@ export function wikiIndexer<D extends WikiCandidate>(): WikiIndex<D> & { add(doc
   const names = new Map<string, Entry<D>[]>();
   const tails = new Map<string, Entry<D>[]>();
   const titles = new Map<string, Entry<D>[]>();
+  const numbers = new Map<string, Entry<D>[]>();
   let count = 0;
   const add = (doc: D) => {
     const e = { doc, at: count++ };
@@ -197,6 +274,7 @@ export function wikiIndexer<D extends WikiCandidate>(): WikiIndex<D> & { add(doc
     push(names, n, e);
     for (let i = n.indexOf("/"); i >= 0; i = n.indexOf("/", i + 1)) push(tails, n.slice(i + 1), e);
     if (doc.title) push(titles, fold(doc.title), e);
+    if (doc.task?.number) push(numbers, String(doc.task.number), e);
   };
   /* The shortest path wins a tie, then the first by name, then the first in the list. */
   const pick = (m: Map<string, Entry<D>[]>, wants: Set<string>): D | undefined => {
@@ -221,6 +299,9 @@ export function wikiIndexer<D extends WikiCandidate>(): WikiIndex<D> & { add(doc
       const bare = t.replace(/\.md$/, "").replace(/\.(?:note|board|quiz|table)$/, "");
       const wants = new Set([t, bare]);
       return pick(names, wants) ?? pick(tails, wants) ?? pick(titles, wants);
+    },
+    task(number) {
+      return pick(numbers, new Set([String(number)]));
     },
   };
 }
@@ -250,23 +331,20 @@ export function resolveWiki<D extends WikiCandidate>(target: string, docs: reado
   return indexOf(docs).resolve(target);
 }
 
+/** The task `#number` names in `docs`, through the same kept index as {@link resolveWiki}. */
+export function resolveTask<D extends WikiCandidate>(number: number, docs: readonly D[]): D | undefined {
+  return indexOf(docs).task(number);
+}
+
 /* -- writing them back --------------------------------------------------------------------------- */
 
 /**
- * A run of text as mdast that keeps every wikilink exactly as written. `remark-stringify` escapes a
- * `[` in text, so a block somebody edited in the note editor came back `\[\[Plan]]` — a link nobody
- * else can follow any more. An `html` node is printed verbatim, which is what a wikilink needs.
+ * A run of text as mdast that keeps every wikilink and every `#31` exactly as written.
+ * `remark-stringify` escapes a `[` in text, so a block somebody edited in the note editor came back
+ * `\[\[Plan]]` — a link nobody else can follow any more — and a `#` that starts a line comes back
+ * `\#31`. An `html` node is printed verbatim, which is what both need.
  */
 export function keepWikilinks(value: string): PhrasingContent[] {
-  const found = wikilinksIn(value);
-  if (!found.length) return [{ type: "text", value }];
-  const out: PhrasingContent[] = [];
-  let at = 0;
-  for (const w of found) {
-    if (w.index > at) out.push({ type: "text", value: value.slice(at, w.index) });
-    out.push({ type: "html", value: w.raw });
-    at = w.index + w.raw.length;
-  }
-  if (at < value.length) out.push({ type: "text", value: value.slice(at) });
-  return out;
+  const found = linksIn(value);
+  return found.length ? around(value, found, (w) => ({ type: "html", value: w.raw })) : [{ type: "text", value }];
 }

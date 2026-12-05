@@ -23,7 +23,7 @@ beforeEach(async () => {
   write(env.root, "work/Onboarding.md", NOTE);
   write(env.root, "work/twice.md", "---\ntitle: The md one\n---\n");
   write(env.root, "work/twice.note.md", "---\ntitle: The note.md one\n---\n");
-  write(env.root, "work/deep/task.md", "---\ntitle: Ship\nstatus: todo\ndue: 2026-01-02\n---\n# Ship\n");
+  write(env.root, "work/deep/task.md", "---\ntitle: Ship\nkind: task\nstate: todo\ndue: 2026-01-02\n---\n# Ship\n");
   write(env.root, "attachments/spec.pdf", PDF);
   write(env.root, "untitled.md", "no frontmatter at all\n");
   /* Watched from the start (`ANYDAG_TEST_WATCH`), the vault began subscribing before these were
@@ -90,7 +90,7 @@ describe("the kept listing", () => {
     let t = await same();
     expect(t.folders).toEqual(expect.arrayContaining(["new", "new/inner", "moved", "empty"]));
     expect(t.notes).toContain("moved/task");
-    expect(t.tasks["moved/task"]).toEqual({ status: "todo", due: "2026-01-02", body: true, changed: expect.any(Number) });
+    expect(t.tasks["moved/task"]).toEqual({ state: "todo", due: "2026-01-02", body: true, changed: expect.any(Number) });
     fs.rmSync(at("work"), { recursive: true });
     t = await same();
     expect(t.folders).not.toContain("work");
@@ -240,7 +240,7 @@ describe("the kept listing", () => {
      project or event — in the kept listing as in the walk, and again when the folder itself moves. */
   it("a template is no task in the kept listing, and a templates folder made by hand is a walk", async () => {
     fs.mkdirSync(at("Templates"));
-    write(env.root, "Templates/daily.md", "---\ntitle: {{date}}\nstatus: todo\n---\n");
+    write(env.root, "Templates/daily.md", "---\ntitle: {{date}}\nkind: task\nstate: todo\n---\n");
     const t = await same(true);
     expect(t.notes).toContain("Templates/daily");
     expect(t.titles["Templates/daily"]).toBe("daily");
@@ -252,7 +252,7 @@ describe("the kept listing", () => {
     await env.vault.subscribeRaw((rels) => {
       if (rels.includes("Templates/daily.md")) heard();
     });
-    fs.writeFileSync(at("Templates/daily.md"), "---\ntitle: Day {{date}}\nproject: planning\nstatus: doing\n---\n");
+    fs.writeFileSync(at("Templates/daily.md"), "---\ntitle: Day {{date}}\nproject: planning\nkind: task\nstate: doing\n---\n");
     await said;
     const after = await same();
     expect(after.tasks["Templates/daily"]).toBeUndefined();

@@ -78,7 +78,7 @@ describe("a note whose body opens with a rule (#397)", () => {
 
   it("grows a frontmatter above the rules on a write, and keeps every byte of the body", () => {
     const writes = [
-      withTask(RULED, { status: "todo" }),
+      withTask(RULED, { kind: "task", state: "todo" }),
       withEvent(RULED, { start: "2026-11-17" }),
       withProject(RULED, { project: "active" }),
       withTags(RULED, { add: ["pricing"] }),
@@ -91,14 +91,14 @@ describe("a note whose body opens with a rule (#397)", () => {
       expect(f.front).not.toBe("");
       expect(f.body).toBe(RULED);
     }
-    expect(taskOf(writes[0]!)).toEqual({ status: "todo" });
+    expect(taskOf(writes[0]!)).toEqual({ state: "todo" });
     expect(tagsOf(writes[3]!)).toEqual(["pricing"]);
     expect(titleOf(writes[4]!)).toBe("Plan");
     expect(frontId(writes[5]!)).toBe("0123456789");
   });
 
   it("is left alone by a writer with nothing to take out", () => {
-    expect(withTask(RULED, { status: null })).toBe(RULED);
+    expect(withTask(RULED, { kind: null })).toBe(RULED);
     expect(withTags(RULED, { remove: ["pricing"] })).toBe(RULED);
     expect(withoutTitle(RULED)).toBe(RULED);
   });
@@ -125,11 +125,11 @@ describe("behind a byte-order mark (#394 with #397)", () => {
   const BOM = "﻿";
 
   it("finds a frontmatter behind the mark, and carries the mark in front", () => {
-    const text = `${BOM}---\ntitle: Plan\nstatus: todo\n---\nbody\n`;
-    expect(frontBlock(text)?.[0]).toBe(`${BOM}---\ntitle: Plan\nstatus: todo\n---\n`);
+    const text = `${BOM}---\ntitle: Plan\nkind: task\nstate: todo\n---\nbody\n`;
+    expect(frontBlock(text)?.[0]).toBe(`${BOM}---\ntitle: Plan\nkind: task\nstate: todo\n---\n`);
     const f = splitNote(text);
-    expect(f).toEqual({ front: `${BOM}---\ntitle: Plan\nstatus: todo\n---\n`, body: "body\n", title: "Plan" });
-    expect(taskOf(text)).toEqual({ status: "todo" });
+    expect(f).toEqual({ front: `${BOM}---\ntitle: Plan\nkind: task\nstate: todo\n---\n`, body: "body\n", title: "Plan" });
+    expect(taskOf(text)).toEqual({ state: "todo" });
     expect(titleOf(text)).toBe("Plan");
   });
 
@@ -145,7 +145,7 @@ describe("behind a byte-order mark (#394 with #397)", () => {
   it("grows a frontmatter behind the mark and above the rules, every byte of the body kept", () => {
     const text = BOM + RULED;
     for (const out of [
-      withTask(text, { status: "todo" }),
+      withTask(text, { kind: "task" }),
       withTags(text, { add: ["pricing"] }),
       withTitle(text, "Plan", "note"),
       withId(text, "0123456789"),

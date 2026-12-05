@@ -76,7 +76,7 @@ The fields today:
 | `folder` | one, tree | the parent folder's path; none at the top | the path | none |
 | `tag` | many | `tagKey` | the tag list's spelling, else the one most documents use | the tag list's hue, else `defaultHue` |
 | `project` | one | the project note's id; membership is a path (`projectFor`) | its title | its `hue:` |
-| `status` | one | a task's status | *To do*, *In progress*, *Done* | none |
+| `status` | one | a task's state (the field keeps its key; #716 renamed the line) | *Inbox*, *Backlog*, *Todo*, *In progress*, *In review*, *Done*, *Cancelled* | none |
 
 A template has no task, project, event or tags here, as everywhere (`indexAnswer`). Values are only
 those some document has; a rule naming one that is gone passes over it.

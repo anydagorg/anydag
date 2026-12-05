@@ -350,9 +350,12 @@ export function RecentVaults() {
 }
 
 /**
- * The vault this tab is in, and the way to another: the first thing in the sidebar. A press opens a
- * menu of the recent vaults, the one this tab is in ticked and a missing one greyed with "not found";
- * below them opening a folder, making a vault, closing this one and its settings.
+ * The vault this tab is in, and the way to another: housekeeping at the sidebar's foot (#674). A
+ * press opens a menu of the recent vaults, the one this tab is in ticked and a missing one greyed
+ * with "not found"; below them opening a folder, making a vault, closing this one and its settings.
+ *
+ * **`menuSide` is the foot's**: the default drops the menu down from the switcher, and `"up"` opens
+ * it above, since there is no room below the last row of the column.
  *
  * **Switching is a page load** (`switchVault`), never state: every subscription, cache and preference
  * on the page belongs to the vault it was opened in, and starting again is the one way none of them
@@ -362,7 +365,7 @@ export function RecentVaults() {
  *
  * Names grepped first: `dag-vault*` and `data-dag-vault*` were nobody's.
  */
-export function VaultSwitcher({ onSettings }: { onSettings(): void }) {
+export function VaultSwitcher({ onSettings, menuSide = "down" }: { onSettings(): void; menuSide?: "down" | "up" }) {
   const all = useVaults();
   const home = useHome();
   const here = currentOf(all);
@@ -460,7 +463,14 @@ export function VaultSwitcher({ onSettings }: { onSettings(): void }) {
       </button>
 
       {open ? (
-        <div ref={menu} className="dag-sidebar__menu dag-vault__menu" role="menu" aria-label="Vaults" data-dag-vault-menu="">
+        <div
+          ref={menu}
+          className="dag-sidebar__menu dag-vault__menu"
+          role="menu"
+          aria-label="Vaults"
+          data-dag-vault-menu=""
+          data-side={menuSide}
+        >
           <p className="dag-sidebar__menu-who" aria-hidden="true">
             Vaults
           </p>

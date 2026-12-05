@@ -152,18 +152,18 @@ describe("placing", () => {
   });
 
   it("puts a task from its start to its due date, or on the one it has", () => {
-    expect(placeTask({ status: "todo", start: "2026-09-28", due: "2026-10-03" })).toEqual({
+    expect(placeTask({ state: "todo", start: "2026-09-28", due: "2026-10-03" })).toEqual({
       first: "2026-09-28",
       last: "2026-10-03",
     });
-    expect(placeTask({ status: "todo", due: "2026-10-03" })).toEqual({ first: "2026-10-03", last: "2026-10-03" });
-    expect(placeTask({ status: "todo", start: "2026-09-28" })).toEqual({ first: "2026-09-28", last: "2026-09-28" });
+    expect(placeTask({ state: "todo", due: "2026-10-03" })).toEqual({ first: "2026-10-03", last: "2026-10-03" });
+    expect(placeTask({ state: "todo", start: "2026-09-28" })).toEqual({ first: "2026-09-28", last: "2026-09-28" });
     /* A start after the due date is the due date. */
-    expect(placeTask({ status: "todo", start: "2026-10-05", due: "2026-10-03" })).toEqual({
+    expect(placeTask({ state: "todo", start: "2026-10-05", due: "2026-10-03" })).toEqual({
       first: "2026-10-03",
       last: "2026-10-03",
     });
-    expect(placeTask({ status: "todo" })).toBeUndefined();
+    expect(placeTask({ state: "todo" })).toBeUndefined();
   });
 });
 
@@ -172,8 +172,8 @@ describe("items", () => {
     notes: ["task", "event", "note", "project/note", "plain-task", "old"],
     titles: { task: "Ship", event: "Offsite", note: "Idea" },
     tasks: {
-      task: { status: "todo" as const, start: "2026-10-01", due: "2026-10-03" },
-      "plain-task": { status: "done" as const },
+      task: { state: "todo" as const, start: "2026-10-01", due: "2026-10-03" },
+      "plain-task": { state: "done" as const },
     },
     events: { event: { start: "2026-10-02" } },
     created: {
@@ -434,12 +434,12 @@ describe("changing one", () => {
   });
 
   it("moves a task's start and due date together, and only the ones it has", () => {
-    expect(shiftTask({ status: "todo", start: "2026-10-01", due: "2026-10-03" }, 5)).toEqual({
+    expect(shiftTask({ state: "todo", start: "2026-10-01", due: "2026-10-03" }, 5)).toEqual({
       start: "2026-10-06",
       due: "2026-10-08",
     });
-    expect(shiftTask({ status: "done", due: "2026-10-31" }, 1)).toEqual({ due: "2026-11-01" });
-    expect(shiftTask({ status: "todo", start: "2026-10-01" }, -1)).toEqual({ start: "2026-09-30" });
+    expect(shiftTask({ state: "done", due: "2026-10-31" }, 1)).toEqual({ due: "2026-11-01" });
+    expect(shiftTask({ state: "todo", start: "2026-10-01" }, -1)).toEqual({ start: "2026-09-30" });
   });
 
   it("pulls an event's edge, the other kept, never past it", () => {
@@ -466,13 +466,13 @@ describe("changing one", () => {
   });
 
   it("pulls a task's start or due date, never past the other", () => {
-    const task = { status: "todo" as const, start: "2026-10-05", due: "2026-10-07" };
+    const task = { state: "todo" as const, start: "2026-10-05", due: "2026-10-07" };
     expect(taskEdge(task, "end", "2026-10-09")).toEqual({ due: "2026-10-09" });
     expect(taskEdge(task, "end", "2026-10-01")).toEqual({ due: "2026-10-05", start: null });
     expect(taskEdge(task, "start", "2026-10-02")).toEqual({ start: "2026-10-02" });
     expect(taskEdge(task, "start", "2026-10-30")).toEqual({ start: null });
-    expect(taskEdge({ status: "todo", due: "2026-10-07" }, "start", "2026-10-04")).toEqual({ start: "2026-10-04" });
-    expect(taskEdge({ status: "todo", start: "2026-10-07" }, "end", "2026-10-09")).toEqual({ due: "2026-10-09" });
+    expect(taskEdge({ state: "todo", due: "2026-10-07" }, "start", "2026-10-04")).toEqual({ start: "2026-10-04" });
+    expect(taskEdge({ state: "todo", start: "2026-10-07" }, "end", "2026-10-09")).toEqual({ due: "2026-10-09" });
   });
 
   it("turns an event all day where it is dropped, over the days it touched, or timed at the hour it is dropped at", () => {

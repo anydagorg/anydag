@@ -37,12 +37,12 @@ function fill(): void {
   write(
     env.root,
     "work/deep/task.md",
-    "---\ntitle: Ship\nstatus: in-progress\ndue: 2026-01-02\nstart: 2025-12-30\npriority: high\ntags: [launch, Q1]\n---\n- [x] one\n- [ ] two\n",
+    "---\ntitle: Ship\nkind: task\nstate: in-progress\ndue: 2026-01-02\nstart: 2025-12-30\npriority: high\ntags: [launch, Q1]\n---\n- [x] one\n- [ ] two\n",
   );
-  write(env.root, "work/deep/quick.md", "---\nstatus: todo\n---\n");
+  write(env.root, "work/deep/quick.md", "---\nkind: task\nstate: todo\n---\n");
   write(env.root, "work/deep/project.md", "---\nproject: active\nhue: coral\n---\n# P\n");
   write(env.root, "work/deep/event.md", "---\nstart: 2026-10-12T09:30\nend: 2026-10-12T11:00+02:00\n---\n# E\n");
-  write(env.root, "Templates/Chore.md", "---\ntitle: Chore {{date}}\nstatus: todo\n---\n");
+  write(env.root, "Templates/Chore.md", "---\ntitle: Chore {{date}}\nkind: task\nstate: todo\n---\n");
   write(env.root, "drill.quiz.md", QUIZ);
   write(env.root, "empty.quiz.md", "---\ntitle: Nothing asked\n---\n");
   write(env.root, "deals.table.md", TABLE);
@@ -184,7 +184,7 @@ describe("the stored fronts", () => {
     fs.renameSync(at("swap.tmp"), at("b.md"));
     fs.rmSync(at("drill.quiz.md"));
     fs.renameSync(at("work/deep/task.md"), at("moved-task.md"));
-    write(env.root, "work/made.md", "---\ntitle: Made\nstatus: done\n---\n");
+    write(env.root, "work/made.md", "---\ntitle: Made\nkind: task\nstate: done\n---\n");
     start();
 
     const again = await answers(env);
@@ -194,7 +194,7 @@ describe("the stored fronts", () => {
     expect(tree.titles.a).toBe("BBBB");
     expect(tree.titles.b).toBe("AAAA");
     expect(tree.titles["moved-task"]).toBe("Ship");
-    expect(tree.tasks["work/made"]).toMatchObject({ status: "done" });
+    expect(tree.tasks["work/made"]).toMatchObject({ state: "done" });
     expect(again).toEqual(await readingEverything());
 
     // And the rows now hold what was read: a third start answers the same again.

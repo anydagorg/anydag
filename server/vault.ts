@@ -37,6 +37,7 @@ import { canonical } from "../src/board/eol";
 import type { NoteEvent } from "../src/note/event";
 import type { Project } from "../src/note/project";
 import type { Task } from "../src/note/task";
+import { TASKS_FOLDER_DEFAULT } from "../src/note/task";
 import { TEMPLATES_DEFAULT, cleanFolder, inTemplates } from "../src/note/template";
 import { titleOf } from "../src/refs/extract";
 import type { DocRow, Home } from "./home";
@@ -220,6 +221,8 @@ export interface VaultOptions {
   attachments?: string;
   /** The folder the vault's note templates are in, as Settings names it; unset is `Templates`, when that exists. */
   templates?: string;
+  /** The folder new tasks are made in, as Settings names it; unset is `Tasks` (#716). */
+  tasks?: string;
   /** When a file was born, for a test that needs two devices' clocks apart; `null` asks the disk. */
   born?: (abs: string) => Date | null;
 }
@@ -232,6 +235,8 @@ export class Vault {
   attachments: string;
   /** The templates folder Settings names, or `""` for none named — see {@link templatesFolder}. */
   templates: string;
+  /** The tasks folder Settings names, or `""` for none named — see {@link tasksFolder}. */
+  tasks: string;
   private readonly born: ((abs: string) => Date | null) | null;
   private fronts = new Map<string, Front>();
   /** The listing's own reads, kept between listings — used when there is no worker to list on. */
@@ -327,6 +332,7 @@ export class Vault {
     this.types = new Set((opts.types ?? DEFAULT_TYPES).map((t) => t.toLowerCase()));
     this.attachments = opts.attachments ?? "attachments";
     this.templates = cleanFolder(opts.templates ?? "");
+    this.tasks = cleanFolder(opts.tasks ?? "");
     this.born = opts.born ?? null;
     this.id = vaultId(this.root);
     this.lister = new Lister(this.root, home.dir);
@@ -458,6 +464,14 @@ export class Vault {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * The folder a new task is made in: the one Settings names, else `Tasks` — which the first task
+   * made in it creates, never opening the vault (#716).
+   */
+  tasksFolder(): string {
+    return this.tasks || TASKS_FOLDER_DEFAULT;
   }
 
   /** What a text's frontmatter says, read only when its stat moved. */

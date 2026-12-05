@@ -24,6 +24,7 @@ import { layoutChart, niceScale } from "@/layout/chart";
 import { layoutKey } from "@/layout/client";
 import { fontOf, setMeasurer, TableMeasurer } from "@/layout/measure";
 import type { Bar, Box, ChartLabel, ChartPlaced } from "@/layout/types";
+import neutralDark from "../themes/neutral-dark/theme.json";
 import dark from "../themes/paper-dark/theme.json";
 import neutral from "../themes/neutral/theme.json";
 import theme from "../themes/paper/theme.json";
@@ -1074,7 +1075,7 @@ describe("layoutChart · colour is the theme's", () => {
   });
 
   it("holds every theme to the same chart metrics, so a layout survives a theme switch", () => {
-    const themes = [T, neutral as unknown as Theme, dark as unknown as Theme];
+    const themes = [T, neutral as unknown as Theme, neutralDark as unknown as Theme, dark as unknown as Theme];
     const shape = (t: Theme) =>
       JSON.stringify([
         t.metric.chart,

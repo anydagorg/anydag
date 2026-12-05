@@ -92,7 +92,7 @@ function flatten(s: Settings): Record<string, unknown> {
   };
 }
 
-const THEMES = ["paper", "paper-dark", "neutral"];
+const THEMES = ["paper", "paper-dark", "neutral", "neutral-dark"];
 
 export const APP: Command[] = [
   {

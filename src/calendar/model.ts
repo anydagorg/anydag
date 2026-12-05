@@ -17,7 +17,7 @@
  * "The viewer's zone" is `src/note/zone.ts`'s: the person's choice, or the machine's.
  * So nothing here reads a `Date`'s local getters, which only ever know the machine's.
  */
-import { dayOf, isDay, momentOf, timeOf, type NoteEvent } from "../note/event";
+import { dayOf, EVENT_LENGTH_MS, isDay, momentOf, timeOf, type NoteEvent } from "../note/event";
 import type { Task } from "../note/task";
 import { inTemplates } from "../note/template";
 import { currentZone, instantOf, utc, wallOf } from "../note/zone";
@@ -29,8 +29,11 @@ export type CalKind = (typeof CAL_KINDS)[number];
 
 export const CAL_LABEL: Readonly<Record<CalKind, string>> = { task: "Tasks", event: "Events", note: "Notes" };
 
-/** How long an event with no end lasts on the calendar — the length a calendar gives a new one. */
-export const HOUR = 3_600_000;
+/**
+ * How long an event with no end lasts on the calendar — the length a calendar gives a new one: the
+ * format's working number (`EVENT_LENGTH_MS`, #735), which every writer of a new event uses too.
+ */
+export const HOUR = EVENT_LENGTH_MS;
 const DAY = 86_400_000;
 
 /** One thing on the calendar. */
@@ -58,15 +61,16 @@ export interface CalItem {
   outside?: OutsideFrom;
 }
 
-/** Where an outside event is from: its calendar's name, when its copy was read, and its place. */
+/** Where an outside event is from: its calendar's name and when its copy was read. */
 interface OutsideFrom {
   calendar: string;
   read: string | null;
-  where?: string;
 }
 
 /** An occurrence of an event from another calendar, as the calendar places it. */
 export interface OutsideItem extends OutsideFrom {
+  /** Where it is, as its calendar says: put on its event, as a vault event's place is (#735). */
+  where?: string;
   /** Its calendar's id and the event's own, which with its start make a key no file can have. */
   id: string;
   uid: string;
@@ -247,8 +251,10 @@ const RANK: Readonly<Record<CalKind, number>> = { event: 0, task: 1, note: 2 };
 
 /** An event from another calendar, placed as an event is, under a key no file has. */
 function outsideItem(o: OutsideItem): CalItem {
-  const outside: OutsideFrom = { calendar: o.calendar, read: o.read, ...(o.where ? { where: o.where } : {}) };
-  return { kind: "event", name: outsideKey(o), title: o.title, ...placeEvent(o.event), event: o.event, outside };
+  /* Its place is the event's, as a vault event's is (#735), so it is said and drawn the same way. */
+  const event = o.where ? { ...o.event, where: o.where } : o.event;
+  const outside: OutsideFrom = { calendar: o.calendar, read: o.read };
+  return { kind: "event", name: outsideKey(o), title: o.title, ...placeEvent(event), event, outside };
 }
 
 /**

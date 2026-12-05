@@ -173,15 +173,53 @@ describe("documents", () => {
   it("task_create makes a task, task_set changes it, task_list finds it", async () => {
     const c = await connect();
     const t = (await call(c, "task_create", { title: "Ship it", due: "2026-12-01" })).data;
-    await call(c, "task_set", { name: t.name, status: "done" });
-    const list = (await call(c, "task_list", { status: "done" })).data.tasks;
-    expect(list).toEqual([expect.objectContaining({ name: t.name, status: "done", due: "2026-12-01" })]);
+    /* In the vault's tasks folder, with the vault's first number (#716). */
+    expect(t.name).toBe("Tasks/Ship it");
+    expect(t.task).toEqual({ state: "todo", number: 1, due: "2026-12-01" });
+    await call(c, "task_set", { name: t.name, state: "done" });
+    const list = (await call(c, "task_list", { state: "done" })).data.tasks;
+    expect(list).toEqual([expect.objectContaining({ name: t.name, number: 1, state: "done", due: "2026-12-01" })]);
+    expect((await call(c, "task_list", { number: "#1" })).data.tasks.map((x: any) => x.name)).toEqual([t.name]);
+    expect((await call(c, "task_list", { number: 2 })).data.tasks).toEqual([]);
+    expect((await call(c, "task_list", { number: "one" })).error).toBeDefined();
+  });
+
+  it("sets each of the seven states and reads it back, and hands a task to an agent (#716)", async () => {
+    const c = await connect();
+    const t = (await call(c, "task_create", { title: "Seven", state: "inbox", who: "codex" })).data;
+    expect(t.task).toEqual({ state: "inbox", number: 1, who: "codex" });
+    for (const state of ["inbox", "backlog", "todo", "in-progress", "in-review", "done", "cancelled"]) {
+      await call(c, "task_set", { name: t.name, state });
+      const [row] = (await call(c, "task_list")).data.tasks;
+      expect(row).toMatchObject({ name: t.name, state, number: 1, who: "codex" });
+    }
+    await call(c, "task_set", { name: t.name, who: "none" });
+    expect((await call(c, "task_list")).data.tasks[0].who).toBeNull();
+    /* `task: false` takes the kind line alone out; `task: true` brings the task back as it was. */
+    await call(c, "task_set", { name: t.name, task: false });
+    const text = (await call(c, "note_read", { name: t.name })).data.text as string;
+    expect(text).not.toContain("kind:");
+    expect(text).toContain("\nnumber: 1\n");
+    expect(text).toContain("\nstate: cancelled\n");
+    expect((await call(c, "task_list")).data.tasks).toEqual([]);
+    await call(c, "task_set", { name: t.name, task: true });
+    expect((await call(c, "task_list")).data.tasks[0]).toMatchObject({ state: "cancelled", number: 1 });
+    expect((await call(c, "task_set", { name: t.name, task: false, state: "todo" })).error).toBeDefined();
+  });
+
+  it("makes a plain note a task with the next number, and never gives one twice", async () => {
+    const c = await connect();
+    await call(c, "task_create", { title: "First" });
+    const note = (await call(c, "note_create", { title: "Plain" })).data;
+    await call(c, "task_set", { name: note.name, state: "todo" });
+    const rows = (await call(c, "task_list")).data.tasks;
+    expect(rows.map((r: any) => r.number).sort()).toEqual([1, 2]);
   });
 
   it("task_create and task_set take a priority, task_list says it, and none takes the line out", async () => {
     const c = await connect();
     const t = (await call(c, "task_create", { title: "Fix the leak", priority: "urgent" })).data;
-    expect(t.task).toEqual({ status: "todo", priority: "urgent" });
+    expect(t.task).toEqual({ state: "todo", number: 1, priority: "urgent" });
     const text = async () => (await call(c, "note_read", { name: t.name })).data.text as string;
     expect(await text()).toContain("\npriority: urgent\n");
     let list = (await call(c, "task_list")).data.tasks;
@@ -196,8 +234,9 @@ describe("documents", () => {
 
     expect((await call(c, "task_set", { name: t.name, priority: "p1" })).error).toBeDefined();
     await call(c, "task_set", { name: t.name, priority: "high" });
-    await call(c, "task_set", { name: t.name, status: "none" });
-    expect(await text()).not.toMatch(/status:|priority:/);
+    await call(c, "task_set", { name: t.name, task: false });
+    expect(await text()).not.toMatch(/kind:/);
+    expect(await text()).toContain("\npriority: high\n");
   });
 });
 
@@ -341,7 +380,7 @@ describe("the rest of the table", () => {
 describe("tags (#327)", () => {
   it("tag_list answers the tag list, and the list, read and task tools report a document's tags", async () => {
     fs.writeFileSync(path.join(env.root, "plan.md"), "---\ntags: [meeting]\n---\nbody\n");
-    fs.writeFileSync(path.join(env.root, "chore.md"), "---\nstatus: todo\ntags: [meeting, ops]\n---\n");
+    fs.writeFileSync(path.join(env.root, "chore.md"), "---\nkind: task\nstate: todo\ntags: [meeting, ops]\n---\n");
     fs.writeFileSync(path.join(env.root, "arch.board.md"), "---\ntags: [design]\n---\n\n```md {#one}\nhi\n```\n");
     const c = await connect(true);
     const list = await call(c, "tag_list");
@@ -361,9 +400,9 @@ describe("tags (#327)", () => {
 
 describe("filtering by tag over MCP (#327)", () => {
   it("task_list and event_list take a `tag`, any case, or `none`", async () => {
-    fs.writeFileSync(path.join(env.root, "a.md"), "---\nstatus: todo\ntags: [Pricing, q4]\n---\n");
-    fs.writeFileSync(path.join(env.root, "b.md"), "---\nstatus: done\ntags: [q4]\n---\n");
-    fs.writeFileSync(path.join(env.root, "c.md"), "---\nstatus: todo\n---\n");
+    fs.writeFileSync(path.join(env.root, "a.md"), "---\nkind: task\nstate: todo\ntags: [Pricing, q4]\n---\n");
+    fs.writeFileSync(path.join(env.root, "b.md"), "---\nkind: task\nstate: done\ntags: [q4]\n---\n");
+    fs.writeFileSync(path.join(env.root, "c.md"), "---\nkind: task\nstate: todo\n---\n");
     fs.writeFileSync(path.join(env.root, "d.md"), "---\nstart: 2026-10-03\ntags: [pricing]\n---\n");
     fs.writeFileSync(path.join(env.root, "e.md"), "---\nstart: 2026-10-04\n---\n");
     const c = await connect(true);
@@ -371,7 +410,7 @@ describe("filtering by tag over MCP (#327)", () => {
     expect(await tasks({ tag: "pricing" })).toEqual(["a"]);
     expect((await tasks({ tag: "Q4" })).sort()).toEqual(["a", "b"]);
     expect(await tasks({ tag: "none" })).toEqual(["c"]);
-    expect(await tasks({ tag: "q4", status: "done" })).toEqual(["b"]);
+    expect(await tasks({ tag: "q4", state: "done" })).toEqual(["b"]);
     const events = async (args: Record<string, unknown>) =>
       (await call(c, "event_list", args)).data.events.map((e: any) => e.name);
     expect(await events({ tag: "PRICING" })).toEqual(["d"]);

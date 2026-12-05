@@ -5,6 +5,8 @@ A document points at another in one of two ways:
 - **By id**, with a Markdown link to `dag:<id>`. This survives a rename or a move, because the id is in
   the target's frontmatter ([`vault.md`](vault.md), *Document ids*).
 - **By name**, with a `[[wikilink]]`, which an app resolves against the vault's names and titles.
+- **By task number**, with `#31`, which names the task whose `number:` is 31
+  ([`note.md`](note.md), *Task*).
 
 Either way, a link is a **link** and an image is an **embed**: `[words](dag:k3f9x2m1qa)` and
 `[[Plan]]` point at a document, while `![caption](dag:k3f9x2m1qa)` and `![[diagram.png]]` draw it
@@ -24,7 +26,7 @@ wikilink inside a link's own text is not one either. Cases:
 [`conformance/references/read/`](conformance/references/read), [`code-and-link-text`](conformance/references/read/code-and-link-text).
 
 Each reference the reader finds is reported in document order as
-`{"id", "wiki"?, "type": "link" | "embed", "part"?, "text"}`.
+`{"id", "wiki"?, "task"?, "type": "link" | "embed", "part"?, "text"}`.
 
 ### `dag:` references
 
@@ -51,6 +53,20 @@ same note) is not a reference to another document and is not reported. The repor
 alias, else `target › part` when there is a part, else the target. An embed's text is the alias,
 else the target. A wikilink reference has `id: ""` and `wiki` set to the target. Case: `wikilinks`.
 
+### Task numbers
+
+In text, a task number matches `(?<![\p{L}\p{N}_&#/\\])#(\d{1,9})(?![\p{L}\p{N}_])`: a `#` and one
+to nine digits, with no letter, digit, `_`, `&`, `#`, `/` or `\` just before it and no letter, digit
+or `_` just after. So `#31` is one, and `a#31`, `#31a`, `C#`, `##31` and a heading's `# 31` are not.
+The same places as a wikilink's hold none: code, an equation, a link's own text, and a wikilink
+(`[[#14]]` is a heading in this note). It is a link, never an embed, reported as `{"id": "", "task":
+31, "type": "link", "text": "#31"}`. Case: `task-numbers`.
+
+A task number resolves to the task in the vault whose `number` is it. When two tasks carry the same
+number (*Task numbers* in [`vault.md`](vault.md) says how that can happen), the wikilink tie-break
+below picks one: the shortest name, then the lesser name. One that names no task resolves to
+nothing, and an app draws it as the text it is.
+
 ### Resolving a wikilink
 
 Resolution needs the vault's list of documents, each with a `name` ([`vault.md`](vault.md): the
@@ -76,6 +92,8 @@ lesser name by UTF-16 code unit, then the one listed first. Cases:
   `[<title>](dag:<id>)`, or `![<title>](dag:<id>)` for an embed. If the target has no id yet, it
   mints one and writes it into the target's frontmatter in the same write ([`vault.md`](vault.md),
   *Writing*).
+- **A task number is written as typed**, `#31`, and a writer never rewrites it: renaming or
+  moving the task changes nothing about it.
 - **A rename changes no `dag:` reference.** An app that renames a document may rewrite the wikilinks
   that named it by its old name. Which wikilinks it rewrites is the app's choice and outside the format.
 - An embed alone on its line draws the target. Anywhere else, an app may draw it as a one-line card.

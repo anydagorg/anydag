@@ -82,7 +82,7 @@ import { useZone } from "@/calendar/usePrefs";
 import { dayOf, momentOf, timeOf, type NoteEvent } from "@/note/event";
 import { currentZone, wallOf, zoneName } from "@/note/zone";
 import { folderOf, projectFolders, projectFor, within, type Project } from "@/note/project";
-import { titleStem, type Task, type TaskChange } from "@/note/task";
+import { finished, titleStem, type Task, type TaskChange } from "@/note/task";
 import { LOCK_HINT, refuseLocked, setLocked } from "@/settings/lock";
 import { withVault } from "@/vault/current";
 
@@ -158,8 +158,9 @@ interface Moved {
   task?: Task;
   event?: NoteEvent;
 }
-const sameTask = (a: Task | undefined, b: Task): boolean =>
-  !!a && a.status === b.status && a.due === b.due && a.start === b.start;
+const sameTask = (a: Task | undefined, b: Task): boolean => !!a && a.state === b.state && a.due === b.due && a.start === b.start;
+/** A task that is done or cancelled: drawn struck through. */
+const isFinished = (task: Task | undefined): boolean => task !== undefined && finished(task.state);
 const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean =>
   !!a && !!b && a.start === b.start && a.end === b.end;
 
@@ -901,9 +902,32 @@ function MiniMonth({
 
 /** Each kind's mark: a clock for an event, a page for a note, and a task's own status. */
 function KindMark({ kind, item }: { kind: CalKind; item?: CalItem }) {
-  if (kind === "task") return <TaskGlyph status={item?.task?.status ?? "todo"} size={12} />;
+  if (kind === "task") return <TaskGlyph state={item?.task?.state ?? "todo"} size={12} />;
   const Icon = kind === "event" ? CalendarClock : FileText;
   return <Icon size={12} strokeWidth={2} aria-hidden="true" className="dag-calendar__mark" />;
+}
+
+/** What an item's tooltip says after its title: when it is, and — an event — where (#735). */
+function itemWords(item: CalItem): string {
+  const words = item.event
+    ? whenWords(item.event)
+    : item.task
+      ? `${item.first === item.last ? item.last : `${item.first} – ${item.last}`}`
+      : "Made that day";
+  return item.event?.where ? `${words} · ${item.event.where}` : words;
+}
+
+/**
+ * Where an event is (#735), as written, after its title. The item is a link to its note, so a place
+ * that is a link opens from the event's own page; here it is its words.
+ */
+function ItemPlace({ item }: { item: CalItem }) {
+  const where = item.event?.where;
+  return where ? (
+    <span className="dag-calendar__place" data-dag-cal-place="">
+      {where}
+    </span>
+  ) : null;
 }
 
 /** What every item on the calendar is drawn with. */
@@ -941,24 +965,20 @@ function FileLink({ item, style, before, after, short, grab, axis, onOpen, onMen
   const moved = useRef(false);
   const canMove = !!grab && movable(item);
   const time = item.at && !item.allDay ? clock(item.at.start) : null;
-  const words = item.event
-    ? whenWords(item.event)
-    : item.task
-      ? `${item.first === item.last ? item.last : `${item.first} – ${item.last}`}`
-      : "Made that day";
+  const said = itemWords(item);
   return (
     <a
       href={hrefOf(item.name)}
       className="dag-calendar__item"
       data-dag-cal-item={item.name}
       data-kind={item.kind}
-      data-done={item.task?.status === "done" ? "" : undefined}
+      data-done={isFinished(item.task) ? "" : undefined}
       data-before={before ? "" : undefined}
       data-after={after ? "" : undefined}
       data-short={short ? "" : undefined}
       data-movable={canMove ? "" : undefined}
       style={style}
-      title={canMove ? `${item.title} — ${words}. Drag to move it, or pull an end.` : `${item.title} — ${words}`}
+      title={canMove ? `${item.title} — ${said}. Drag to move it, or pull an end.` : `${item.title} — ${said}`}
       /* A link the browser would otherwise drag as a URL, which ends the pointer's gesture. */
       draggable={canMove ? false : undefined}
       onPointerDown={(e) => {
@@ -1004,6 +1024,7 @@ function FileLink({ item, style, before, after, short, grab, axis, onOpen, onMen
       <KindMark kind={item.kind} item={item} />
       {time ? <span className="dag-calendar__time">{time}</span> : null}
       <span className="dag-calendar__name">{item.title}</span>
+      {short ? null : <ItemPlace item={item} />}
       {/* Its ends, to pull — not an end that is off the page or cut at midnight, which is
           not where it ends. */}
       {canMove && axis && !before ? (
@@ -1025,13 +1046,7 @@ function FileLink({ item, style, before, after, short, grab, axis, onOpen, onMen
  */
 function OutsideLink({ item, from, style, before, after, short }: ItemProps & { from: NonNullable<CalItem["outside"]> }) {
   const time = item.at && !item.allDay ? clock(item.at.start) : null;
-  const words = [
-    `${item.title} — ${item.event ? whenWords(item.event) : ""}`,
-    from.where ? `at ${from.where}` : null,
-    `From ${from.calendar}${from.read ? `, read ${momentWords(from.read)}` : ""}`,
-  ]
-    .filter(Boolean)
-    .join(". ");
+  const words = `${item.title} — ${itemWords(item)}. From ${from.calendar}${from.read ? `, read ${momentWords(from.read)}` : ""}`;
   return (
     <span
       className="dag-calendar__item"
@@ -1053,6 +1068,7 @@ function OutsideLink({ item, from, style, before, after, short }: ItemProps & { 
       <KindMark kind="event" item={item} />
       {time ? <span className="dag-calendar__time">{time}</span> : null}
       <span className="dag-calendar__name">{item.title}</span>
+      {short ? null : <ItemPlace item={item} />}
     </span>
   );
 }

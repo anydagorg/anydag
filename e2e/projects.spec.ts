@@ -65,8 +65,8 @@ async function idOf(page: Page, name: string): Promise<string> {
 }
 
 test("a folder's menu makes it a project, and the project's bar writes its status and colour", async ({ page }) => {
-  const anchor = write("copy", "Write the launch copy", ["status: todo"]);
-  write("research/ask", "Interview five customers", ["status: in-progress"]);
+  const anchor = write("copy", "Write the launch copy", ["kind: task", "state: todo"]);
+  write("research/ask", "Interview five customers", ["kind: task", "state: in-progress"]);
   await page.goto(`/?note=${anchor}`);
   await ready(page);
   await openSidebar(page);
@@ -102,9 +102,9 @@ test("a folder's menu makes it a project, and the project's bar writes its statu
 test("Open tasks shows only the project's tasks, and one typed in there is made in its folder", async ({ page }, info) => {
   /* The project is a folder inside this test's own, so a task beside it is outside the project. */
   const project = write("proj/launch", "Launch", ["project: active", "hue: teal"]);
-  const inside = write("proj/copy", "Write the launch copy", ["status: todo"]);
-  const deeper = write("proj/research/ask", "Interview five customers", ["status: in-progress"]);
-  const outside = write("other", "Something unrelated", ["status: todo"]);
+  const inside = write("proj/copy", "Write the launch copy", ["kind: task", "state: todo"]);
+  const deeper = write("proj/research/ask", "Interview five customers", ["kind: task", "state: in-progress"]);
+  const outside = write("other", "Something unrelated", ["kind: task", "state: todo"]);
   const id = await idOf(page, project);
 
   await page.goto(`/?note=${project}`);
@@ -121,7 +121,7 @@ test("Open tasks shows only the project's tasks, and one typed in there is made 
   const box = page.locator('[data-dag-task-add="todo"]');
   await box.fill(title);
   await box.press("Enter");
-  await expect.poll(() => read(`proj/${title}`)).toMatch(/^---\nstatus: todo\nid: [0-9a-z]{10}\n---\n$/);
+  await expect.poll(() => read(`proj/${title}`)).toMatch(/^---\nkind: task\nnumber: \d+\nstate: todo\nid: [0-9a-z]{10}\n---\n$/);
 
   /* Every project: a row names its project with a chip, and one outside every project has none. */
   await page.locator('[data-dag-tasks-chip-clear="project"]').click();
