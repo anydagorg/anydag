@@ -121,6 +121,7 @@
 .dag-sidebar-toggle[data-dag-sidebar-toggle="docked"]:hover { background: var(--dag-color-paper200); }
 .dag-sidebar-toggle-slot { flex: none; width: 30px; height: 30px; }
 
+.dag-sidebar__places,
 .dag-sidebar__acts,
 .dag-sidebar__foot {
   display: flex;
@@ -129,7 +130,9 @@
   flex: none;
   padding: 4px 8px;
 }
-.dag-sidebar__foot { padding: 8px; border-top: 1px solid var(--dag-color-outlineSoft); }
+/* The four kinds are divided by a label and space, never by a line (decision 5.2): the foot is set
+   off from the Tools above it by 12px of air, the same space the labels open with. */
+.dag-sidebar__foot { padding: 12px 8px 8px; }
 
 .dag-sidebar__act {
   display: flex;
@@ -223,6 +226,20 @@
 .dag-sidebar__line:hover > .dag-sidebar__tools,
 .dag-sidebar__line:focus-within > .dag-sidebar__tools { display: flex; }
 .dag-sidebar__line--on > .dag-sidebar__tools { display: flex; background: var(--dag-color-accentSoft); }
+/* A place leaves the room its own ⋯ takes under a pointer, so the name ends in an ellipsis before
+   the tool rather than under it — the file row's rule, for the same reason. */
+.dag-sidebar__line--place > .dag-sidebar__act { padding-right: 32px; }
+/* Its one menu, hung under the row: Put away (decision 2.1). A card, the arrow keys' own, and
+   Escape puts the focus back on the ⋯. */
+.dag-sidebar__menu--place {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 4px;
+  bottom: auto;
+  left: auto;
+  min-width: 168px;
+  z-index: var(--dag-ui-layer-popover);
+}
 /* `IconButton size="sm"`: the size, corner and colour are the component's. The hover is not the
    usual `paper100`, which is the row's own ground under a hovered row, so the tool would vanish. */
 .dag-sidebar__tool:hover { color: var(--dag-color-ink); background: var(--dag-color-outlineSoft); }
@@ -613,6 +630,12 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   box-shadow: inset 0 0 0 1px var(--vault-h);
 }
 .dag-vault__menu { top: calc(100% + 4px); bottom: auto; left: 8px; right: 8px; z-index: var(--dag-ui-layer-popover); max-height: 70vh; overflow-y: auto; }
+/* At the foot the switcher has no room below it, so its menu opens upward — the account menu's
+   direction, which the foot has always used. */
+.dag-vault__menu[data-side="up"] { top: auto; bottom: calc(100% + 4px); }
+/* Housekeeping's first row: the foot is already inset, so the switcher does not add its own. */
+.dag-sidebar__foot .dag-vault { padding: 0; margin-bottom: 4px; }
+.dag-sidebar__foot .dag-vault__menu { left: 0; right: 0; }
 /* Two classes deep: a menu item's every `span` is `flex: 1`, and the mark is a span. */
 .dag-vault__item > .dag-vault__mark { flex: none; }
 .dag-vault__item { height: auto; min-height: var(--chrome-row-list); padding: 4px 8px; }
@@ -821,8 +844,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
  * finger can hit, and its own way out. The toggle that brings it is the top bar's; the sheet covers
  * it, which is why it has a close button of its own.
  */
-.dag-sidebar__sheethead { display: flex; align-items: center; gap: 4px; flex: none; padding: 8px 8px 4px 0; }
-.dag-sidebar__sheethead .dag-vault { flex: 1; min-width: 0; padding-top: 0; }
+.dag-sidebar__sheethead { display: flex; align-items: center; justify-content: flex-end; flex: none; padding: 8px 8px 4px; }
 .dag-sidebar__close { flex: none; }
 .dag-sidebar[data-sheet] {
   position: fixed;
@@ -856,6 +878,8 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar[data-sheet] .dag-sidebar__filter-row,
 .dag-sidebar[data-sheet] .dag-sidebar__filter-all { min-height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); }
 .dag-sidebar[data-sheet] .dag-sidebar__row:has(+ .dag-sidebar__tools) { padding-right: 52px; }
+/* A place's ⋯ is always there on a phone, so its row leaves the room too. */
+.dag-sidebar[data-sheet] .dag-sidebar__act:has(+ .dag-sidebar__tools) { padding-right: 52px; }
 .dag-sidebar[data-sheet] .dag-sidebar__tool[data-dag-sidebar-add] { display: none; }
 .dag-sidebar[data-sheet] .dag-sidebar__name-input,
 .dag-sidebar[data-sheet] .dag-sidebar__move { height: 44px; font-size: var(--chrome-text-lg); }

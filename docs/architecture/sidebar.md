@@ -6,12 +6,28 @@
 
 `src/ui/Shell.tsx` and `src/ui/Sidebar.tsx`. A column the full height
 of the window: the lockup beside the toggle — which goes home, one press from any page back to the
-welcome card — the vault switcher, then Search, Tasks, Calendar,
-Graph (the vault drawn as dots and links, [`graph.md`](graph.md)), Quizzes and
-one **New** row whose menu makes every kind, then Favourites, then the files as a tree,
-then Settings at the foot. The sidebar is "in Notion
+welcome card — then **four kinds, in this
+order**. **Places** — Home, Tasks, Calendar, Quizzes, Graph — are named rows under their own label.
+**Files** are the favourites and the tree, under theirs. **Tools** are find and run (still the
+Search control until #676), New — one row whose menu makes every kind — and the Assistant, under
+theirs. **Housekeeping** is at the foot: the vault switcher's menu, Trash, Sync, Send feedback and
+Settings. Each label is the `dag-voice-label` (#663), and the space above it divides one kind from
+the next: there is no rule between them (decision 5.2). A place can be put away from its own menu
+and brought back from Settings → Appearance; it is `dag:sidebar-places`, a preference of the
+person's in `PREF_KEYS`, and find and run still reaches it. Opening a vault still writes no byte of
+it. The sidebar is "in Notion
 style", the place people "find their way to most of what the app has to offer"; Notion is the
 model for the tree and the peek.
+
+**A place is put away, not deleted.** The five places are `PLACES` in `src/ui/places.ts`, one list
+for the column and for find and run. A place's `⋯` (`data-dag-sidebar-place-more`), a right-click or
+`shift+F10` opens one menu whose entry is *Put away*; the preference is `dag:sidebar-places` in
+`PREF_KEYS` — a comma list of what is away, so a place added later is drawn by default, read with
+`readPref` so a snapshot reads none of it and synced with the person's other browsers. Settings →
+Appearance → *Places in the sidebar* draws one switch per place (`data-dag-setting-place`) and puts
+it back; find and run still lists it. The vault switcher moved to the foot with the rest of
+housekeeping, and its menu opens upward there. **Opening the vault is still a read**: the
+preference is the browser's and the app's home's, never a file in the folder.
 
 **It reverses the earlier call on its own terms.** The board list's permanent 232px column had been
 taken away because a list consulted for two seconds had no business costing canvas on every board.
@@ -261,8 +277,9 @@ floors, at 390×844 and 1440×900.
 
 Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, `data-dag-crumb`,
 `dag-toolbar__crumb*`, `data-dag-sidebar-sheet-home`, the storage keys
-`dag:sidebar`, `dag:sidebar-w`, `dag:sidebar-open`, `dag:sidebar-hidden` and
-`dag:favourites`, and the event `dag:chrome` — and for the folder-delete modal `dag-purge*`, `data-dag-purge*`
+`dag:sidebar`, `dag:sidebar-w`, `dag:sidebar-open`, `dag:sidebar-hidden`, `dag:sidebar-places` and
+`dag:favourites`, the find-and-run and Settings hooks `data-dag-search-place` and
+`data-dag-setting-place`, and the event `dag:chrome` — and for the folder-delete modal `dag-purge*`, `data-dag-purge*`
 and `data-dag-sidebar-dialog` — and for the drag ghost and the cached list `dag-sidebar-ghost`, `data-dag-sidebar-ghost`,
 `data-dag-sidebar-lifted`, `data-dag-sidebar-loading`, `dag-sidebar__failed*`, `dag-sidebar__retry`,
 `data-dag-sidebar-failed`, `data-dag-sidebar-stale`, the storage keys `dag:file-list` and
@@ -357,6 +374,11 @@ dropdown could not:
 - **Focus roves over real buttons** rather than an `aria-activedescendant` combobox. Enter and
   space already open a button, so the only thing left to write is which one an arrow key moves to.
   Enter in the search box opens the first match.
+
+**Since #674 it also names the places**, above the files: the same `PLACES` the sidebar draws,
+matched by the same words, with a *Places* label. That is how a place put away from the column is
+still opened from find and run — and the only part of #676's field that lands here: the field, the
+commands and the passages are that issue's.
 
 **The list used to own the file**, and the sidebar's rows do now. `+` made a board, and
 every row carried rename, move, duplicate and delete behind a hover — `/create` had existed since the import work with no way to reach it that
