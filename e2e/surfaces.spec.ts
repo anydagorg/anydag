@@ -379,6 +379,8 @@ const PAGES: PageSurface[] = [
       await openSidebar(page);
       await page.locator("[data-dag-week-pull]").click();
       await expect(page.locator('[data-dag-week-todo] [data-dag-task-row="Renew the domain"]')).toBeVisible();
+      /* The rows moved under the pointer as Todo opened: none of them is hovered in the picture. */
+      await page.mouse.move(0, 0);
       await blur(page);
     },
   },
