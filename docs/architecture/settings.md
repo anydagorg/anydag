@@ -158,7 +158,7 @@ edge (`.dag-prompt`), so a person who has made a prompt card sees where its mode
 the edge and the heading change; the rows inside are every tab's rows. A status is a dot and a word,
 never the word alone: the providers' pills, the model picker's *Ready* / *Not set up*, and Sync's
 *State* (`data-dag-sync-tone`: the sidebar mark's `ok`, `busy`, `warn`, and `off` when nothing is
-linked). `settings-ai-<theme>.png` holds the look in all three themes.
+linked). `settings-ai-<theme>.png` holds the look in all four themes.
 
 **The words name the control.** Every `Field` row gives its name and hint ids and puts them on the
 control as `aria-labelledby`/`aria-describedby`, because a `plain` row is a `<div>` and the visible
@@ -287,13 +287,13 @@ about how big one person reads.
 dialog, the delete questions), so a change to one of its rules is a change to all of them.
 The CSS is chrome and lives in `chrome.css`; beside the colours every card reads, it asks the theme for
 `--dag-color-shadow`, the translucent elevation colour every dialog and floating card draws with —
-because a shadow is a colour the theme owns while how wide a dialog is is not. In `paper-dark` it is
-black, so the card sits on a dark edge rather than glowing; in `paper` and `neutral` it is a soft
-tint of ink. The geometry is `--dag-ui-elevation-modal`, and the Settings modal, the board browser,
+because a shadow is a colour the theme owns while how wide a dialog is is not. In `paper-dark` and
+`neutral-dark` it is black, so the card sits on a dark edge rather than glowing; in `paper` and
+`neutral` it is a soft tint of ink. The geometry is `--dag-ui-elevation-modal`, and the Settings modal, the board browser,
 the rewrite dialog and the welcome card all read it. What a dialog dims the page with is its own
 role, `--dag-color-scrim` (#684).
 
-**Contrast is a token choice, not a theme edit.** `muted` is 2.6:1 on Neutral's white card and 2.4:1
+**Contrast is a token choice, not a theme edit.** `muted` is 2.8:1 on Neutral's white card and 2.5:1
 on its panel, so text a person must read inside `[data-dag-settings]` — headings, hints,
 descriptions, placeholders and unit suffixes — takes `slate`, which every theme carries. The group
 headings are the exception in the other direction: they are `ink`, because they are the scopes the
@@ -302,8 +302,8 @@ is capped at 68ch with `text-wrap: pretty`. `muted` remains for disabled control
 rest of the chrome followed the same rule in #202 — its keycaps, counts, hints and placeholders take
 `slate`, and `check-literals.mjs` refuses a `muted` text colour there — while only a disabled control,
 a separator or a decorative glyph may keep it. `e2e/settings-contrast.spec.ts` measures every tab, the
-group headers and the Layout pane in all three themes against WCAG,
-`::placeholder` included; no colour in `themes/*/theme.json` changed.
+group headers and the Layout pane in all four themes against WCAG,
+`::placeholder` included; the two Neutrals were recoloured in #708, and the ratios above are theirs.
 
 **Deliberately out**: a lossy quality slider (there is nothing to compress, and the content is text);
 a config file the server reads (it would put a person's preference into every visual baseline, and

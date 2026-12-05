@@ -8,7 +8,12 @@ import { TEXT_SIZE, THEME } from "../prefs";
 import { Field, Group, Reset } from "./common";
 
 /** What a theme is called for a person; its folder name is what a link and a board say. */
-const THEME_LABEL: Record<string, string> = { paper: "Light", "paper-dark": "Dark", neutral: "Neutral" };
+const THEME_LABEL: Record<string, string> = {
+  paper: "Light",
+  "paper-dark": "Dark",
+  neutral: "Neutral",
+  "neutral-dark": "Neutral Dark",
+};
 const themeLabel = (t: string): string => THEME_LABEL[t] ?? t.replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 /**

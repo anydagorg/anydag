@@ -57,7 +57,8 @@ or grow the next card with its arrow already attached. The full grammar of each 
 
 ## Themes
 
-Every board follows the app's theme: **paper** (light), **paper-dark** and **neutral**. Colours come
+Every board follows the app's theme: **paper** (light), **paper-dark**, **neutral** (monochrome,
+light) and **neutral-dark**. Colours come
 from the theme, never from the file, so a board looks right in all three.
 
 ## Exporting

@@ -21,4 +21,9 @@ describe("paperTheme", () => {
       expect(metricsHash(paper)).toBe(metricsHash(t));
     }
   });
+
+  it("pairs each dark theme with its own light twin, so the typeface and metrics survive", () => {
+    expect(paperTheme(THEMES["paper-dark"]!).name).toBe("paper");
+    expect(paperTheme(THEMES["neutral-dark"]!).name).toBe("neutral");
+  });
 });

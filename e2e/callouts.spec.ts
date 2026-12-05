@@ -52,7 +52,7 @@ title: Callouts on a board
 \`\`\`
 `;
 
-const THEMES = ["paper", "neutral", "paper-dark"] as const;
+const THEMES = ["paper", "neutral", "neutral-dark", "paper-dark"] as const;
 
 let note = "";
 let board = "";
