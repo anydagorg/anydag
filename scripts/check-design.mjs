@@ -218,10 +218,10 @@ for (const r of rules)
 /*
  * DESIGN.md's *Colour roles* and *The map from each surface to its role*: the accent has one job —
  * the primary action, the focus ring, a selection, a drop target and a link — and where you are is
- * grey and weight. The four surfaces the map names are closed here: a current row, the current tab
- * and the switch's choice do not read the accent (a focus ring may), a row under the pointer is
- * `paper200` on a strip and `paper100` on the page, and a selected list row draws its outline and
- * tick in the accent.
+ * grey and weight. The map's surfaces are closed here: a current row and the current tab do not
+ * read the accent (a focus ring may), a row under the pointer is `paper200` on a strip and
+ * `paper100` on the page, and a selected list row draws its outline and tick in the accent. The
+ * header's segmented switch already reads `paper200` for its choice; the toggle keeps #666's fill.
  */
 const colourProblems = [];
 const hasDeclaration = (match, declaration) => rules.some((r) => match(r.selector) && r.decls.includes(declaration));
@@ -253,11 +253,6 @@ for (const current of [
     colourProblems.push(`${current.name} is not heavy`);
   if (own.some(accentOutsideFocus)) colourProblems.push(`${current.name} reads the accent; the accent means act`);
 }
-if (!hasDeclaration((s) => /\.dag-switch:checked/.test(s), "background: var(--dag-color-paper200)"))
-  colourProblems.push("the switch's choice is not drawn on --dag-color-paper200");
-for (const r of rules)
-  if (/\.dag-switch:checked/.test(r.selector) && accentOutsideFocus(r))
-    colourProblems.push("the switch's choice reads the accent; it is where you are, not an act");
 for (const hover of [
   {
     name: "a row under the pointer in the sidebar",
@@ -269,6 +264,10 @@ for (const hover of [
 ])
   if (!hasDeclaration(hover.match, `background: var(${hover.fill})`))
     colourProblems.push(`${hover.name} is not drawn on ${hover.fill}`);
+/* The header's segmented switch is the map's fourth surface; the `dag-switch` toggle is a setting. */
+for (const choice of ['.dag-tasks__layout-choice[aria-checked="true"]', '.dag-tasks__tab[aria-selected="true"]'])
+  if (!hasDeclaration((s) => s.includes(choice), "background: var(--dag-color-paper200)"))
+    colourProblems.push(`a segmented switch's chosen view (${choice}) is not drawn on --dag-color-paper200`);
 if (!hasDeclaration((s) => s.includes(".dag-listrow[data-current]"), "background: var(--dag-color-paper200)"))
   colourProblems.push("a current list row is not drawn on --dag-color-paper200");
 if (!hasDeclaration((s) => s.includes(".dag-listrow[data-selected]"), "1px var(--dag-color-accent)"))

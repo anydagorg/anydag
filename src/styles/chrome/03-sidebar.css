@@ -228,6 +228,9 @@
 .dag-sidebar__line:hover > .dag-sidebar__tools,
 .dag-sidebar__line:focus-within > .dag-sidebar__tools { display: flex; }
 .dag-sidebar__line--on > .dag-sidebar__tools { display: flex; background: var(--dag-color-card); }
+/* A selected row's ground is the accent's tint, and its tools sit on that ground — not on the card
+   the current row's tools wear when one row is both. */
+.dag-sidebar__line[aria-selected="true"] > .dag-sidebar__tools { background: var(--dag-color-accentSoft); }
 /* A place leaves the room its own ⋯ takes under a pointer, so the name ends in an ellipsis before
    the tool rather than under it — the file row's rule, for the same reason. */
 .dag-sidebar__line--place > .dag-sidebar__act { padding-right: 32px; }
@@ -301,8 +304,8 @@
 
 /*
  * A selection: a row picked with ctrl, ⌘ or shift wears the accent's tint and a hairline of
- * the accent — the open file's tint without its cap, so the two read apart when they are one row — and
- * the bar under the tree says how many and what can be done to them.
+ * the accent — apart from the current row's `card` and heavy weight, so the two read apart when
+ * they are one row — and the bar under the tree says how many and what can be done to them.
  */
 .dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row,
 .dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row:hover { color: var(--dag-color-ink); background: var(--dag-color-accentSoft); box-shadow: inset 0 0 0 1px var(--dag-color-accent); }

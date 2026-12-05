@@ -50,7 +50,7 @@ text sits somewhere new.
 | The page behind everything | `--dag-color-paper` | The board's ground, and the chrome's ground too. |
 | A raised surface: a card, a menu, a dialog, a toast, an input | `--dag-color-card` | White in the light themes. The current row on a strip comes forward to it. |
 | A recessed strip: the sidebar, a settings nav, a hover fill | `--dag-color-paper100` | The surface container: the sidebar's rows sit on it, and a row under the pointer on the page wears it. |
-| A pressed or selected fill one step deeper; hover on `paper100` | `--dag-color-paper200` | `dag-icon--on`, a row under the pointer on a strip, and the switch's choice. |
+| A pressed or selected fill one step deeper; hover on `paper100` | `--dag-color-paper200` | `dag-icon--on`, a row under the pointer on a strip, and the chosen view of a segmented switch (`dag-tasks__layout-choice`, `dag-tasks__tab`). |
 | Text you must read | `--dag-color-ink` | Titles, values, a selected row. |
 | Secondary text, and every icon at rest | `--dag-color-slate` | Hints, descriptions, a button's glyph, quiet buttons. |
 | Never text: a disabled control, a separator, a decorative glyph | `--dag-color-muted` | **Below 4.5:1 everywhere**, see below. `check:literals` refuses it as text in `chrome.css`; what keeps it is listed with its reason in `scripts/chrome-muted-allowlist.json` (#202). |
@@ -73,7 +73,8 @@ Rules that follow from these roles:
   and 7.1). It is on the primary action, the focus ring, a selected row's outline, tick and tint, a
   drop target and a link, and nowhere else. **Where you are is grey and weight**: the current row on
   a strip is `card` with the heavy weight, the current tab is `paper` so it joins the page, and the
-  switch's choice is `paper200`. **Current is grey and weight; selected is accent.** The map from
+  chosen view of a segmented switch is `paper200`. **Current is grey and weight; selected is
+  accent.** The map from
   each surface to its role is [below](#the-map-from-each-surface-to-its-role).
 - **`accent` on `accentSoft` is forbidden.** It measured 4.0:1 in Paper before #204. It clears the
   floor since #684 (4.83 in Paper, 5.27 in Paper Dark, 14.50 in Neutral and 12.04 in Neutral Dark),
@@ -107,11 +108,12 @@ Neutral reads as Paper.
 | A list row on the page (`dag-listrow`) | `paper200` and the heavy weight on its name | `paper100` | `accentSoft`, a 1px `accent` outline inside the row, and an `accent` tick in its gutter |
 | A row on a strip, the sidebar (`dag-sidebar__row`, a place's `dag-sidebar__act`) | `card` and the heavy weight | `paper200` | `accentSoft` with a 1px `accent` hairline (`.dag-sidebar__line`) |
 | A tab on the window row (`dag-doctabs__tab`) | `paper`, joined to the page, and the heavy weight | `paper200` | — |
-| The switch's choice (`dag-switch`) | `paper200` with the knob at the right | — | — |
+| The chosen view in a segmented switch (`dag-tasks__layout-choice`, `dag-tasks__tab`) | `paper200` and `ink` words | — | — |
 
-`npm run check:design` holds the map: no rule for a current row, a current tab or the switch reads
-`--dag-color-accent`, a row under the pointer on a strip is `paper200` and on the page `paper100`,
-and a selected list row draws its outline and its tick in the accent.
+`npm run check:design` holds the map: no rule for a current row, a current tab or a segmented
+switch's choice reads `--dag-color-accent`, a row under the pointer on a strip is `paper200` and on
+the page `paper100`, and a selected list row draws its outline and its tick in the accent. A
+`dag-switch` toggle is a setting, not this segmented choice: its on track keeps #666's accent fill.
 
 ### Contrast, measured
 
@@ -448,7 +450,7 @@ tooltip with the native one: use that when a control has to say a sentence rathe
 | State | Its means |
 |---|---|
 | A switch **off** | An outline track (`dag-switch`) with the knob at the left, in slate. |
-| A switch **on** | A `paper200` track with the knob at the right, in the `card` colour. The input's box stays 32×18: off and on differ in fill and in the knob's place, so either survives greyscale, colour blindness and a printer. |
+| A switch **on** | A filled `accent` track with the knob at the right, in the `card` colour. The input's box stays 32×18: off and on differ in fill and in the knob's place, so either survives greyscale, colour blindness and a printer. |
 | A check **off** | An outline box. |
 | A check **on** | A filled box with a tick. |
 | A field with **focus** | A **heavier border**, 2px of `ink`, in place of the ring — the field is the thing typed in, and the padding gives back the pixel the border takes so the 30px box and its words do not move. |

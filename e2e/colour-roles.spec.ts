@@ -3,15 +3,16 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
-import { openSettings, openSidebar } from "./sidebar";
+import { openSidebar } from "./sidebar";
 
 /**
  * **The accent means act** (#683, decisions 7.0 and 7.1 of the design refresh): the accent is on
  * what can be acted on and what the keyboard is on — the primary action, the focus ring, a selected
  * row's outline, tick and tint, a drop target and a link. Where you are is grey and weight: the
- * current row on a strip is `card` with the heavy weight, the current tab is `paper`, and the
- * switch's choice is `paper200`; a row under the pointer is `paper200` on a strip and `paper100` on
- * the page. Current is grey and weight; selected is accent.
+ * current row on a strip is `card` with the heavy weight, the current tab is `paper`, and a
+ * segmented switch's chosen view is `paper200`; a row under the pointer is `paper200` on a strip and
+ * `paper100` on the page. Current is grey and weight; selected is accent. A toggle is a setting,
+ * not the segmented switch, so its on state keeps #666's accent fill.
  *
  * Read from computed styles, because the point is the role each surface wears rather than the exact
  * value: every check compares against the theme's own `--dag-color-*`, so it holds in Paper, Paper
@@ -81,26 +82,6 @@ test("the current row and the current tab keep their roles at 1440 and 1024", as
   }
 });
 
-test("on a phone the switch's choice is still paper200, drawn on its 44px track", async ({ page }) => {
-  /* Settings under 720px draws the 32×18 switch inside a 44px box, its track on `::before`
-     (`08-guides-and-groups.css`); the role is the same as on the desktop. */
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/?theme=paper&board=${encodeURIComponent(name)}`);
-  await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
-  await page.keyboard.press("Control+Comma");
-  await expect(page.locator("[data-dag-settings]")).toBeVisible();
-  await page.locator('[data-dag-settings-tab-button="ai"]').click();
-  const on = page.locator('[data-dag-setting-feature="ai"]');
-  await expect(on).toBeChecked();
-  const track = await on.evaluate((el) => {
-    const before = getComputedStyle(el, "::before");
-    return { background: before.backgroundColor, border: before.borderTopColor };
-  });
-  const paper200 = await token(page, "--dag-color-paper200");
-  expect(track.background).toBe(paper200);
-  expect(track.border).toBe(paper200);
-});
-
 for (const theme of ["paper", "paper-dark", "neutral"]) {
   test(`current is grey and weight, the accent is for what acts · ${theme}`, async ({ page }) => {
     await openBoard(page, theme);
@@ -125,14 +106,6 @@ for (const theme of ["paper", "paper-dark", "neutral"]) {
     expect(await tab.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("600");
     const accent = await token(page, "--dag-color-accent", "color");
     expect(await tab.evaluate((el) => getComputedStyle(el).boxShadow)).not.toContain(accent);
-
-    /* The switch's choice is the deeper grey, not the accent. */
-    await openSettings(page, "ai");
-    const on = page.locator('[data-dag-setting-feature="ai"]');
-    await expect(on).toBeChecked();
-    expect(await on.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await token(page, "--dag-color-paper200"));
-    expect(await on.evaluate((el) => getComputedStyle(el).borderTopColor)).toBe(await token(page, "--dag-color-paper200"));
-    await page.keyboard.press("Escape");
 
     /* A list row under the pointer on the page is the lightest fill, and the open file is the
        deeper one and heavy — the same two steps, in the page's own order. */
