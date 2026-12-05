@@ -1,6 +1,6 @@
 # Tasks, projects and the calendar
 
-> A note with `kind: task`, a folder with a `project:`, a `tags:` on any document, an event with a `start:`, and the calendar that draws them; the time-zone rules.
+> A note with `kind: task`, a folder with a `project:`, a `tags:` on any document, a note with `kind: event` — a start, an end and a place — and the calendar that draws them; the time-zone rules.
 
 ## Tasks
 
@@ -25,8 +25,8 @@ the task's file, and a sidebar row dropped on the canvas places it.
 ### The kind, the number, the seven states and who (#716)
 
 - **The kind is its own line** (`src/note/kind.ts`), read before anything else: `task` makes a task,
-  `event` and `project` are reserved — known words that read as nothing more until #735 and #719 move
-  those kinds onto the key — and any other value is the author's. A note becomes a task by gaining
+  `event` an event (#735, *The calendar* below), `project` is reserved — a known word that reads as
+  nothing more until #719 moves that kind onto the key — and any other value is the author's. A note becomes a task by gaining
   the line and a note again by losing it, **and nothing else changes**: *Not a task* takes the kind
   line alone out, so the state, the number and the rest stay in the file, unread, and *Make it a
   task* brings the task back as it was (T3.4). A note made a task with no state of its own lands in
@@ -518,31 +518,52 @@ or `days` — `1` for the view this browser used last — with `date=` and `days
 
     ---
     title: Team offsite
+    kind: event
     start: 2026-10-03T09:00+02:00
     end: 2026-10-03T17:00+02:00
+    where: 12 Rue Tarik Ibn Ziad
     ---
-    Agenda, the address, who is bringing what.
+    Agenda, who is bringing what.
 
 | Where | What it does |
 |---|---|
 | the sidebar | **Calendar** opens the page; **New event** makes `untitled` at the next whole hour, an hour long, and names it in its title; an event's row wears a calendar clock; a row's menu makes a plain note an event, or an event a note |
-| the Calendar page | a month of week rows whose bars span days, or a week or a run of 1–14 days as an all-day row over an hour grid, or the same week as rows — one day to a row with the hours across — with a small month beside it; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
-| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, each label acting on the value beside it; the top bar's `⋯` has *Not an event*, and a plain note's has *Make it an event* |
+| the Calendar page | an event's place after its title, in the hour grid on a line of its own; a month of week rows whose bars span days, or a week or a run of 1–14 days as an all-day row over an hour grid, or the same week as rows — one day to a row with the hours across — with a small month beside it; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a drag or a click on empty time opens a card for the event's title, start and end, all-day and description, and Enter makes it; a drag on an event or a task moves it, pulls one of its ends, or takes it between the all-day row and the hour grid |
+| an event's own page | its properties under the title — all day, the start, the end and the zone they are shown in, and *Where*, a field written when it is left, with a button that opens a place that is a link — each label acting on the value beside it; the top bar's `⋯` has *Not an event*, and a plain note's has *Make it an event* |
 | a task's own page | a *Starts* date beside *Due* |
 | a board | a placed event's card says *Event* and when |
 | a project's bar | *Open calendar*, filtered to it |
-| `?view=1`, a snapshot, the PDF | the event's time on a line above the text, in the reader's zone |
+| `?view=1`, a snapshot, the PDF | the event's time on a line above the text, in the reader's zone, and its place — a link that opens, or an address as written |
 | Settings | *Weeks start on*, the person's |
 
-Thirteen things are load-bearing:
+Sixteen things are load-bearing:
 
-- **An event is a note with a `start:` that is not a task.** A date is all day and a time is a time —
-  there is no `all-day:` key, a second key that could disagree with the first. An all-day `end:` is
-  the last day, inclusive; a timed one the moment it stops; an end in the other form is none; with no
-  end an all-day event is a day and a timed one an hour. The kind decides first: a note that says
+- **An event is a note that says `kind: event` and has a `start:`** (#735, C2.0). A date is all day
+  and a time is a time — there is no `all-day:` key, a second key that could disagree with the first.
+  An all-day `end:` is the last day, inclusive; a timed one the moment it stops; an end in the other
+  form is none; with no end an all-day event is a day and a timed one an hour (`EVENT_LENGTH_MS`, a
+  working number, which the calendar's `HOUR` is). The kind decides first: a note that says
   `kind: task` is a task, whose `start:` is its start date, so the page never offers *Make it a task*
-  on an event. A `status:` decides nothing since #716: a note written as a task before it, with a
-  `start:`, is an event until #722.
+  on an event. `kind: event` with no `start:` is no event: nothing puts it on a day. **A note with a
+  `start:` and no kind is still an event** — every event written before #735 is one, and a
+  `status:` decides nothing since #716, so a task written before it with a `start:` is one too —
+  until #722 converts them; whether one is read after that is the maintainer's to say.
+- **The kind follows the start** (`eventChangeFor`, `taskChangeFor`'s twin, inside `withEvent`): a
+  plain note given a start is written `kind: event` with it — *Make it an event* on the page and in
+  the sidebar, `event_set`, the route — and an event whose start is taken out loses that line with
+  its times, its `where:` left in the file, unread. An event written before #735 that is moved gains
+  no kind line: only the lines asked for change. **A new event is written once, by `eventText`** —
+  title, kind, start, end, place, body — which the page's `blankEventText` and `event_create` both
+  call, so an agent's and the page's are the same bytes (`test/server/events.test.ts`); a time with
+  no end is given one an hour on, in the vault's zone on the server and the viewer's on the page.
+- **A place is a line, `where:`**: an address, shown as written, or a link, which opens — on the
+  event's own page (a button beside the field) and its read-only line. `whereLink` is the one rule:
+  a single absolute `http`/`https` URL, so no file can make the page follow `javascript:`. On the
+  calendar it is the item's words after its title (`dag-calendar__place`), because the item is
+  already a link to the note. It is written by `scalarOf`, the tags writer's rule.
+- **An event across days is one event**: one file, one entry in `/__board/list`'s `events` and the
+  index, one row in `event_list` — never one a day — and `itemsOf` gives it a first and a last day,
+  which the month and the all-day row draw as one bar across them.
 - **One parser reads it**, `eventOf` from `src/note/event.ts`, which the server imports, held to
   `test/fixtures/events.json` — the moments too (`whenOf`), lenient in spelling only: a space or a `t` for the `T`,
   `+0200` and `+02` for `+02:00`. **They check the form and never the order**: whether an end comes
@@ -645,9 +666,10 @@ Thirteen things are load-bearing:
 
 Names claimed, grepped first: `dag-calendar*`, `dag-cal-*`, `dag-cal-mini*`, `dag-cal-rows*`,
 `dag-cal-row*`, `dag-app--calendar`,
-`dag-eventbar*`, `dag-eventline`, `dag-sidebar__event`, `data-dag-calendar*`, `data-dag-cal-*`,
+`dag-eventbar*` (since #735 `dag-eventbar__where*`, `dag-eventbar__open` and `dag-eventbar__place`
+too), `dag-eventline`, `dag-sidebar__event`, `data-dag-calendar*`, `data-dag-cal-*` (`data-dag-cal-place`),
 `data-dag-cal-mini*`, `data-dag-cal-rows`, `data-dag-cal-row`, `data-dag-cal-start`,
-`data-dag-eventbar*`,
+`data-dag-eventbar*` (`data-dag-eventbar-where`, `data-dag-eventbar-open`, `data-dag-eventbar-place`),
 `data-dag-eventline`, `data-dag-sidebar-calendar`, `data-dag-sidebar-new-event`,
 `data-dag-sidebar-event`, `data-dag-note-make-event`, `data-dag-projectbar-calendar`, and for the
 menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-moving`,
@@ -690,6 +712,6 @@ Names claimed, grepped first: `data-dag-setting-time-zone` and the storage keys 
 
 **Out, and why:** Google Calendar sync, reminders and notifications; recurring events (a small
 language of its own, and the first thing that would need a time zone per event rather than an
-offset); attendees and a location (the description holds them);
+offset); attendees (the description holds them; C2.0 left guests out);
 a colour per event (a project's is the colour); and quizzes and boards on the calendar
 (a board's created date is already in the listing).

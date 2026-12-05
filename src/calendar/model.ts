@@ -18,7 +18,7 @@
  * "The viewer's zone" is `src/note/zone.ts`'s: the person's choice, or the machine's.
  * So nothing here reads a `Date`'s local getters, which only ever know the machine's.
  */
-import { dayOf, isDay, momentOf, timeOf, type NoteEvent } from "../note/event";
+import { dayOf, EVENT_LENGTH_MS, isDay, momentOf, timeOf, type NoteEvent } from "../note/event";
 import type { Task } from "../note/task";
 import { inTemplates } from "../note/template";
 import { currentZone, instantOf, utc, wallOf } from "../note/zone";
@@ -30,8 +30,11 @@ export type CalKind = (typeof CAL_KINDS)[number];
 
 export const CAL_LABEL: Readonly<Record<CalKind, string>> = { task: "Tasks", event: "Events", note: "Notes" };
 
-/** How long an event with no end lasts on the calendar — the length a calendar gives a new one. */
-export const HOUR = 3_600_000;
+/**
+ * How long an event with no end lasts on the calendar — the length a calendar gives a new one: the
+ * format's working number (`EVENT_LENGTH_MS`, #735), which every writer of a new event uses too.
+ */
+export const HOUR = EVENT_LENGTH_MS;
 const DAY = 86_400_000;
 
 /** One thing on the calendar. */

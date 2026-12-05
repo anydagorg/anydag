@@ -5348,7 +5348,7 @@
     "/__board/event": {
       "post": {
         "operationId": "event",
-        "summary": "Set when an event starts and ends",
+        "summary": "Set when an event starts and ends, and where it is",
         "tags": [
           "documents"
         ],
@@ -5401,7 +5401,7 @@
             }
           },
           "400": {
-            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end with no start, in the other form, or before the start.",
+            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12699,12 +12699,15 @@
           },
           "end": {
             "type": "string"
+          },
+          "where": {
+            "type": "string"
           }
         },
         "required": [
           "start"
         ],
-        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset."
+        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event."
       },
       "TextKind": {
         "type": "string",
@@ -13953,10 +13956,17 @@
               "null"
             ],
             "description": "In `start`'s form: a date for an all-day event, a time for a timed one."
+          },
+          "where": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none."
           }
         },
         "additionalProperties": {},
-        "description": "When a note that is an event starts and ends. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone.",
+        "description": "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
         "required": [
           "name"
         ]

@@ -37,7 +37,7 @@ if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
   console.log(`usage: node scripts/snapshot.mjs <board> [--item <id>] [--theme <name>] [--out <file.png>] [--port <n>] [--tidy]
   <board>   the board name as in boards/<name>.board.md, e.g. reference/architecture
   --item    fit one item rather than the whole board
-  --theme   paper (default) · neutral · paper-dark
+  --theme   paper (default) · neutral · paper-dark · neutral-dark
   --scale   device scale factor (default 2)
   --out     where to write the PNG (default: snapshots/<board>[-<item>].png under the repo)
   --tidy    tidy the board up first (writes the board file), then photograph it

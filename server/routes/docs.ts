@@ -14,7 +14,7 @@ import { setImmediate as yieldNow } from "node:timers/promises";
 
 import type { Context, Hono } from "hono";
 
-import { isDay, eventOf, withEvent } from "../../src/note/event";
+import { isDay, eventOf, whereOf, withEvent, type EventChange } from "../../src/note/event";
 import { projectOf, withProject } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
 import { indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
@@ -674,7 +674,7 @@ export function docRoutes(app: Hono, s: Session): void {
   app.post("/__board/event", async (c) => {
     const body = await bodyAs(c, EventBody);
     const name = str(body.name);
-    const change: Record<string, string | null> = {};
+    const change: EventChange = {};
     const zone = zoneOf(s);
     for (const key of ["start", "end"] as const) {
       if (!(key in body)) continue;
@@ -688,7 +688,9 @@ export function docRoutes(app: Hono, s: Session): void {
         }
       }
     }
-    if (!Object.keys(change).length) throw err(400, "expected `start` or `end`");
+    /* A place is a line, as written: an address, or a link the page opens (#735). A blank one is none. */
+    if ("where" in body) change.where = whereOf(body.where) ?? null;
+    if (!Object.keys(change).length) throw err(400, "expected `start`, `end` or `where`");
     const text = await recompute(
       s.vault,
       name,
@@ -700,10 +702,12 @@ export function docRoutes(app: Hono, s: Session): void {
         const asked = { ...change };
         const was = eventOf(t);
         if (asked.start && !("end" in asked) && was?.end !== undefined && isDay(was.end) !== isDay(asked.start)) asked.end = null;
+        /* A plain note made an event is written `kind: event` with its start (`eventChangeFor`), and an
+           event made a plain note again loses that line with its times — its place stays, unread. */
         const next = withEvent(t, asked);
         const event = eventOf(next);
-        if (Object.values(asked).some((v) => v !== null) && !event)
-          throw err(400, `\`${name}\` is not an event: give it a start as well as an end`);
+        if ((asked.start || asked.end || asked.where) && !event)
+          throw err(400, `\`${name}\` is not an event: give it a start as well`);
         if (event && asked.end && event.end !== asked.end) {
           throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
         }

@@ -1,0 +1,6 @@
+{
+  "about": "An event written before `kind: event` that is moved gains no kind line: only the lines asked for change.",
+  "event": {
+    "start": "2026-12-05"
+  }
+}

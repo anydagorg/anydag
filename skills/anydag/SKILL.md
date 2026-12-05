@@ -57,7 +57,7 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `table_get` · `table_edit` | a table as data — every tab, column and row with its id, and each cell as written and as read — and edits to its cells, rows, columns and tabs by those ids, which never lose a person's edit to another row |
 | `task_list` · `task_create` · `task_set` | tasks — notes with `kind: task`, a `number` (`#31`), a `state` (one of seven) and maybe a `priority:`, a `due:`, a `start:` and a `who:`; the list narrows to a `number`, a `project`, a `state` or a `tag` |
 | `task_plan` · `task_week` | a task's `week:` (the week it is planned for, `2026-W49`, or `this` / `next`) and `day:` (its pick for one day inside the week, or `today`), set and cleared; a week's tasks with what is carried over from a week that ended, left this week, picked for today or overdue — worked out, never written |
-| `event_list` · `event_create` · `event_set` | events — notes with a `start:` and maybe an `end:`; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag` |
+| `event_list` · `event_create` · `event_set` | events — notes that say `kind: event`, with a `start:`, maybe an `end:` and a `where:` (an address, or a link); an event across days is one event; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag` |
 | `project_list` · `project_create` · `project_set` | projects — a folder whose note has a `project:` |
 | `tag_list` · `tag_apply` · `tag_rename` · `tag_delete` · `tag_color` | tags — a frontmatter `tags:` on any document — with each one's colour and how many documents carry it (with `tag`, which ones); adding and taking them off one document (a tag the vault has never seen is created); renaming or merging one everywhere (**ask first before a merge**); deleting one everywhere, **only when asked**, with `confirm`; and a tag's colour, one of the ten hues. `note_create`, `task_create` and `event_create` take `tags` too |
 | `search` · `refs` · `resolve` | the page's search over every board, note, quiz and table — with a `tag`, only what carries it; references and backlinks; what a `dag:<id>` names |
@@ -192,10 +192,11 @@ both and tell the person rather than deleting either.
    anydag board export <name> --item <id> -o out.svg     # one diagram as a standalone SVG
    ```
 
-   Three themes: `paper` is the default, `paper-dark` is the dark one, and `neutral` is
-   cool greys and system fonts. `--theme <name>` renders in another. A theme is the reader's
-   setting, never part of a board: a `theme:` in frontmatter is ignored, so do not write one.
-   They share every metric, so switching costs no re-layout.
+   Four themes: `paper` is the default, `paper-dark` is the dark one, `neutral` is the monochrome
+   light one and `neutral-dark` its dark twin; both Neutrals use system fonts. `--theme <name>`
+   renders in another. A theme is the reader's setting, never part of a board: a `theme:` in
+   frontmatter is ignored, so do not write one. They share every metric, so switching costs no
+   re-layout.
 4. **Read what it printed.** `anydag snapshot` exits `4` when the board has errors and prints one line per
    diagnostic: a stable code, the line in *your* board file, and a message.
 
@@ -490,21 +491,30 @@ is carried over: a task planned for a past week and not finished reads as carrie
 it is a backlink on the task. On a board, a task's embed card draws its state as a button that
 changes the file.
 
-**An event is a note with a `start:` that is not a task**, and an optional `end:`. A date is all day and
-a time is a time — there is no `all-day:` key — and an all-day `end:` is the last day, inclusive:
+**An event is a note that says `kind: event`**, with a `start:`, an optional `end:` and an optional
+`where:`. A date is all day and a time is a time — there is no `all-day:` key — and an all-day `end:`
+is the last day, inclusive. An event across days is **one** file, drawn on each day:
 
     ---
     title: Team offsite
+    kind: event
     start: 2026-10-03T09:00+02:00
     end: 2026-10-03T17:00+02:00
+    where: 12 Rue Tarik Ibn Ziad
     ---
-    Agenda, the address, who is bringing what.
+    Agenda, who is bringing what.
 
     ---
     title: Conference
+    kind: event
     start: 2026-10-12
     end: 2026-10-14
+    where: https://conf.example.com/live
     ---
+
+`where:` is an address, shown as written, or an `http`/`https` link, which the page opens. A note
+with a `start:` and no `kind:` (written before `kind: event`) is still an event; write the kind on a
+new one, which `event_create` does.
 
 **Through the route, a tool or the CLI, write the time the person asked for and no offset** —
 `2026-10-03T09:00` — and it is written with the offset of **their** time zone on that date: the one
@@ -514,8 +524,10 @@ for `+00:00` on 2026-09-20 — and a wrong guess draws the event an hour off. An
 kept as the moment it names; a time without one is given the zone this machine is in. **In a file
 written by hand, write the offset** (`+02:00`, or `Z`): one without is read as that wall-clock time
 wherever it is viewed. The calendar shows every time in the viewer's zone. An `end:` in the other form from its `start:` is no end; without one, a timed event
-is an hour. `kind: task` makes the note a task instead, whose `start:` is its start date.
-`POST /__board/event {name, start?, end?}` or the `event_set` tool changes it without touching the text.
+is an hour, and `event_create` writes that hour as its `end:`. `kind: task` makes the note a task
+instead, whose `start:` is its start date. `POST /__board/event {name, start?, end?, where?}` or the
+`event_set` tool changes it without touching the text; a `start` given to a plain note writes
+`kind: event` too, and `start: null` (`"none"` to the tool) takes it out with the times.
 The Calendar page (`?calendar=1`) draws tasks, events and notes together — a note on the day it was
 made, which is the store's record (`created` in `/__board/list`), never a line in the file.
 

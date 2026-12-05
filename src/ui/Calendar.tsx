@@ -812,13 +812,29 @@ function KindMark({ kind, item }: { kind: CalKind; item?: CalItem }) {
   return <Icon size={12} strokeWidth={2} aria-hidden="true" className="dag-calendar__mark" />;
 }
 
-/** What an item's title says after its name: when an event is, a task's day or its dates, a note's day. */
-function wordsOf(item: CalItem): string {
-  if (item.event) return whenWords(item.event);
+/**
+ * What an item's tooltip says after its title: when it is — a task's day it is picked for, or its
+ * dates, *Due* for its deadline (#720) — and, an event, where (#735).
+ */
+function itemWords(item: CalItem): string {
+  if (item.event) return item.event.where ? `${whenWords(item.event)} · ${item.event.where}` : whenWords(item.event);
   if (!item.task) return "Made that day";
   if (item.as === "day") return `Picked for ${item.first}`;
   const days = item.first === item.last ? item.last : `${item.first} – ${item.last}`;
   return item.as === "deadline" ? `Due ${days}` : days;
+}
+
+/**
+ * Where an event is (#735), as written, after its title. The item is a link to its note, so a place
+ * that is a link opens from the event's own page; here it is its words.
+ */
+function ItemPlace({ item }: { item: CalItem }) {
+  const where = item.event?.where;
+  return where ? (
+    <span className="dag-calendar__place" data-dag-cal-place="">
+      {where}
+    </span>
+  ) : null;
 }
 
 /** A bar or a block's link, keyed so a task on its day and on its due date are two (#720). */
@@ -865,7 +881,7 @@ function ItemLink({
   const moved = useRef(false);
   const canMove = !!grab && movable(item);
   const time = item.at && !item.allDay ? clock(item.at.start) : null;
-  const words = wordsOf(item);
+  const said = itemWords(item);
   return (
     <a
       href={hrefOf(item.name)}
@@ -879,7 +895,7 @@ function ItemLink({
       data-short={short ? "" : undefined}
       data-movable={canMove ? "" : undefined}
       style={style}
-      title={canMove ? `${item.title} — ${words}. Drag to move it, or pull an end.` : `${item.title} — ${words}`}
+      title={canMove ? `${item.title} — ${said}. Drag to move it, or pull an end.` : `${item.title} — ${said}`}
       /* A link the browser would otherwise drag as a URL, which ends the pointer's gesture. */
       draggable={canMove ? false : undefined}
       onPointerDown={(e) => {
@@ -925,6 +941,7 @@ function ItemLink({
       <KindMark kind={item.kind} item={item} />
       {time ? <span className="dag-calendar__time">{time}</span> : null}
       <span className="dag-calendar__name">{item.title}</span>
+      {short ? null : <ItemPlace item={item} />}
       {/* Its ends, to pull — not an end that is off the page or cut at midnight, which is
           not where it ends. */}
       {canMove && axis && !before ? (

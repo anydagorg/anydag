@@ -399,7 +399,7 @@
     {
       "id": "event.list",
       "area": "Events",
-      "what": "Every event, with when it starts and ends, soonest first; one project or tag",
+      "what": "Every event, with when it starts and ends and where it is, soonest first; one project or tag",
       "rest": ["GET /__board/list"],
       "cli": {"admin": false},
       "mcp": ["event_list"]
@@ -407,7 +407,7 @@
     {
       "id": "event.create",
       "area": "Events",
-      "what": "Make an event: a note with a start and an end",
+      "what": "Make an event: a note that says kind: event, with a start, an end and a place",
       "rest": ["POST /__board/create"],
       "cli": {"admin": false},
       "mcp": ["event_create"]
@@ -415,7 +415,7 @@
     {
       "id": "event.set",
       "area": "Events",
-      "what": "Move an event, or make a note an event and back",
+      "what": "Move an event, say where it is, or make a note an event and back",
       "rest": ["POST /__board/event"],
       "cli": {"admin": false},
       "mcp": ["event_set"]

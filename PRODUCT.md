@@ -67,7 +67,7 @@ loop (write, map, test, plan) without moving their work between apps, and can le
 - Two writers on one file: the person in the app, and an agent or another editor on disk. The app
   shows the other writer's change without a reload.
 - The keyboard matters: a leader key on the board, browser-style tab keys, a block editor.
-- Three themes ship: Paper (light), Paper Dark and Neutral.
+- Four themes ship: Paper (light), Paper Dark, Neutral (monochrome, light) and Neutral Dark.
 
 ## Capabilities and Constraints
 
@@ -97,7 +97,7 @@ The *inspector* is the board's properties panel. The *library* is the board's co
 - The name is AnyDag. The mark and its provenance are in `icons/`.
 - Voice is in `DESIGN.md` (*Voice*): sentence case, a button says what happens, full forms over
   contractions, British spelling, no "Oops", no exclamation mark, plain words over product words.
-- The three themes ship as they are. The design refresh changes structure, not colour.
+- The four themes ship as they are. The design refresh changes structure more than colour.
 
 ## Evidence on Hand
 
