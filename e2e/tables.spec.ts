@@ -4,6 +4,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
+import { openDisplay } from "./header";
 import { openMore, pageMore } from "./more";
 import { openSidebar } from "./sidebar";
 import { suiteVault } from "./vault";
@@ -140,10 +141,10 @@ test("a select edits in its options, and a column's menu retypes, sorts and rena
   await expect.poll(() => read("pipeline")).toContain("| Company {#name link} |");
 });
 
-test("the Filter card writes the tab's filter, and the bar says how many rows show", async ({ page }) => {
+test("Display's filter writes the tab's filter, and the line above the grid says how many rows show", async ({ page }) => {
   const name = write("pipeline");
   await open(page, name);
-  await page.locator("[data-dag-tablepage-filter]").click();
+  await openDisplay(page, "data-dag-display", "data-dag-tablepage-display");
   await page.locator("[data-dag-tablepage-filter-add]").click();
   const rule = page.locator('[data-dag-tablepage-rule="0"]');
   await rule.locator("select").first().selectOption("amount");
@@ -158,7 +159,7 @@ test("the Filter card writes the tab's filter, and the bar says how many rows sh
 test('a fresh filter rule takes "is" and "is not", and one with no value yet writes nothing', async ({ page }) => {
   const name = write("pipeline");
   await open(page, name);
-  await page.locator("[data-dag-tablepage-filter]").click();
+  await openDisplay(page, "data-dag-display", "data-dag-tablepage-display");
   await page.locator("[data-dag-tablepage-filter-add]").click();
   const rule = page.locator('[data-dag-tablepage-rule="0"]');
 
@@ -225,6 +226,20 @@ test("a new row is written with an id, its menu deletes it, and ctrl+Z brings it
   await page.locator("[data-dag-grid-wrap]").focus();
   await page.keyboard.press("Control+z");
   await expect.poll(() => read("pipeline")).toBe(withRow);
+});
+
+test("the header's New row adds the row the grid's button adds, and More undoes and redoes it", async ({ page }) => {
+  const name = write("pipeline");
+  await open(page, name);
+  await page.locator("[data-dag-pageheader] [data-dag-tablepage-new-row]").click();
+  await expect(page.locator('[data-dag-grid-at="3:0"]')).toHaveAttribute("data-dag-grid-active", "");
+  await expect(page.locator("[data-dag-tablepage-count]")).toHaveText("4 rows");
+  await expect.poll(() => read("pipeline")).toMatch(/\| Initech \{#rinit\} \| 900 \| Lost \| \[ \] \|\n\| \{#r[0-9a-z]{5}\} \|/);
+
+  await pageMore(page, "data-dag-tablepage-undo");
+  await expect.poll(() => read("pipeline")).toBe(TABLE);
+  await pageMore(page, "data-dag-tablepage-redo");
+  await expect(page.locator("[data-dag-tablepage-count]")).toHaveText("4 rows");
 });
 
 test("the tabs are words in the foot: one is added, renamed and opened", async ({ page }) => {

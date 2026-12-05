@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { StateForm } from "@/ui/StateForm";
+
 import { AssistantError, answerStep, grantVault, makeChat, sayTurn, stopTurn, undoBlock } from "./api";
+import { Changes } from "./Changes";
 import { Composer, type Choice } from "./Composer";
 import type { ChipDoc } from "./DocChip";
 import type { MentionDoc } from "./mentions";
@@ -8,10 +11,16 @@ import { BlockCard, Empty, Turns, type Actions } from "./Thread";
 import type { Mode } from "./types";
 import { useChat, useModels } from "./useChat";
 
+const GREETING = "What can I help you with?";
+
+/** The greeting's one sentence: about the document open beside the panel, or about the vault. */
+const askAbout = (subject: ChipDoc | null): string =>
+  subject ? `Ask about “${subject.title}”, or ask for a change.` : "Ask about this vault, or ask for a change.";
+
 /**
  * One chat as a column: the thread, then the composer. The panel and the page both draw it, which is
- * what keeps them one chat in two sizes — the page adds a history on one side and the Changes on the
- * other, and the state is the same `useChat` either way.
+ * what keeps them one chat in two sizes — the page draws it in the reading column and lists what it
+ * changed as its Details, and the state is the same `useChat` either way.
  *
  * It does the sending, and with it the one thing a new chat needs: **the chat is made by its first
  * message**, from what the composer was showing, so nobody has to press New and then type.
@@ -22,7 +31,7 @@ export function ChatSurface({
   onId,
   onOpen,
   autofocus,
-  changes,
+  page,
   welcome,
   beside,
 }: {
@@ -32,9 +41,9 @@ export function ChatSurface({
   onId(id: string): void;
   onOpen(kind: "board" | "note" | "quiz" | "table", name: string): void;
   autofocus?: boolean;
-  /** Draw the chat's blocks in a column of their own beside the thread — the page's, not the panel's. */
-  changes?: boolean;
-  /** A page with no chat yet: greet the person and centre the composer, rather than show an empty thread. */
+  /** The Assistant page rather than the panel: the chat's changes are its Details, and its greeting is a page's. */
+  page?: boolean;
+  /** No chat yet: say what can be asked here, rather than show an empty thread. */
   welcome?: boolean;
   /** The document open beside a panel: what a chat started here works on (#323). The page has none. */
   beside?: ChipDoc | null;
@@ -193,68 +202,62 @@ export function ChatSurface({
       onDropSubject={() => setDropped(true)}
     />
   );
-  const column = (
+  const line = askAbout(subject);
+  const thread = (
     <div
-      className={first ? "dag-chat dag-chat--welcome" : "dag-chat"}
+      className="dag-chat__scroll"
+      ref={scroller}
+      data-dag-chat-scroll=""
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+      }}
+    >
+      {first ? (
+        <StateForm title={GREETING} sentence={line} data={{ "data-dag-chat-welcome": "" }} />
+      ) : empty ? (
+        <Empty />
+      ) : (
+        <Turns turns={chat.turns} live={chat.live} typing={chat.typing} undos={chat.undos} device={chat.device} a={actions} />
+      )}
+    </div>
+  );
+  /* The panel's greeting is centred with its field under it; the page keeps one shape from the first
+     paint, so its field is at the foot from the start and is never re-mounted. */
+  const centred = first && !page;
+  return (
+    <div
+      className={centred ? "dag-chat dag-chat--welcome" : "dag-chat"}
       data-dag-chat={id ?? "new"}
       data-dag-chat-running={running ? "" : undefined}
     >
-      {first ? (
+      {centred ? (
         <div className="dag-chat-welcome" data-dag-chat-welcome="">
-          <h1 className="dag-chat-welcome__title">What can I help you with?</h1>
-          <p className="dag-chat-welcome__line">
-            {subject ? `Ask about “${subject.title}”, or ask for a change.` : "Ask about this vault, or ask for a change."}
-          </p>
+          <h1 className="dag-chat-welcome__title">{GREETING}</h1>
+          <p className="dag-chat-welcome__line">{line}</p>
           {noticeLine}
           {composer}
         </div>
       ) : (
         <>
-          <div
-            className="dag-chat__scroll"
-            ref={scroller}
-            data-dag-chat-scroll=""
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-            }}
-          >
-            {empty ? (
-              <Empty />
-            ) : (
-              <Turns
-                turns={chat.turns}
-                live={chat.live}
-                typing={chat.typing}
-                undos={chat.undos}
-                device={chat.device}
-                a={actions}
-              />
-            )}
-          </div>
+          {thread}
           {noticeLine}
           {composer}
         </>
       )}
-    </div>
-  );
-  /* A page with no chat yet has nothing to change, and a Changes column beside a greeting is furniture. */
-  if (!changes || first) return column;
-  return (
-    <div className="dag-chat-with-changes">
-      {column}
-      <aside className="dag-chat-changes" aria-label="Changes" data-dag-chat-changes="">
-        <h2>Changes</h2>
-        {blocks.length ? (
-          blocks.map(({ turn, block }) => (
-            <BlockCard key={block.id} turn={turn} block={block} undos={chat.undos} a={actions} hook="change" />
-          ))
-        ) : (
-          <p className="dag-chat-changes__none" data-dag-chat-changes-none="">
-            Nothing changed yet. Each change the Assistant makes is listed here, and can be undone.
-          </p>
-        )}
-      </aside>
+      {page ? (
+        <Changes begun={!first}>
+          {blocks.length ? (
+            blocks.map(({ turn, block }) => (
+              <BlockCard key={block.id} turn={turn} block={block} undos={chat.undos} a={actions} hook="change" />
+            ))
+          ) : (
+            <p className="dag-chat-changes__none" data-dag-chat-changes-none="">
+              Nothing changed yet. Each change the Assistant makes is listed here, and can be undone.
+            </p>
+          )}
+        </Changes>
+      ) : null}
     </div>
   );
 }

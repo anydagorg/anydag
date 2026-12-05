@@ -297,13 +297,11 @@ test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 
   await expect(page.locator("[data-dag-page]")).toHaveCount(2);
   await expect(page.locator("[data-dag-page-add]")).toBeVisible();
   await measure(page, "a table at 1440", [".dag-app--table"], 24);
-  /* Sort and Filter ask in a card of selects and fields. */
-  await page.locator("[data-dag-tablepage-sort]").click();
-  await expect(page.locator("[data-dag-tablepage-sorts]")).toBeVisible();
-  await measure(page, "a table's Sort card at 1440", [".dag-app--table"], 24);
-  await page.keyboard.press("Escape");
-  await page.locator("[data-dag-tablepage-filter]").click();
-  await expect(page.locator("[data-dag-tablepage-filters]")).toBeVisible();
-  await measure(page, "a table's Filter card at 1440", [".dag-app--table"], 24);
+  /* Sort and filter ask in Display's card, of selects and fields. */
+  await openDisplay(page, "data-dag-display", "data-dag-tablepage-display");
+  await page.locator("[data-dag-tablepage-sort-add]").click();
+  await page.locator("[data-dag-tablepage-filter-add]").click();
+  await expect(page.locator("[data-dag-tablepage-rule]")).toHaveCount(2);
+  await measure(page, "a table's Display card at 1440", [".dag-app--table"], 24);
   await page.keyboard.press("Escape");
 });

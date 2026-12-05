@@ -9,8 +9,13 @@ OpenCode or Codex — their subscription, signed in on this machine — that ans
 makes and reorganises documents. There is no Ask/Edit switch: the chat's own vault is always read and
 change, every change can be undone, and the scope menu grants another vault Read or Read and change
 (#75). A panel down the right of any page (`space A`, the window
-row's *Assistant*) and a full page at `?chat=<id>|new|1` with every chat down the side and the
-chat's change blocks in a Changes column. **The panel is a tenant of the side panel** (#669,
+row's *Assistant*) and a full page at `?chat=<id>|new|1`. **The page is the page header over the
+chat in the reading column, with the field at its foot** (#680, decision 2.4): the header says the
+chat's name — renamed there, through `Toolbar`'s `onRename`, which the lock does not take — and has
+*Chats*, every past one in a popover, and *New chat*; *Delete the chat* is in More and asks first.
+**The chat's change blocks are the page's Details** (`src/assistant/Changes.tsx`), drawn in the side
+panel through `DetailsSlot`: open by itself over 1100px, as the column it replaced was, shut below
+until the window row's *Details* opens it, and refused there until the first message. **The panel is a tenant of the side panel** (#669,
 decision 2.4; *The side panel* in [`sidebar.md`](sidebar.md)): it shares the window's one right-hand
 column with Details, one at a time, so opening it shuts Details and Details opening shuts it. It has
 no row in the sidebar; its full page is the panel's *Open in Assistant* (`data-dag-assistant-panel-page`)
@@ -36,11 +41,12 @@ drawn. At 360px the composer's foot is a few pixels short, so in the panel its t
 vault, the model, the effort — each cut their words with an ellipsis down to a floor that keeps their
 marks whole.
 
-**The page with no chat is a welcome, not an empty thread.** `?chat=new`, or `?chat=1` in a vault
-with none, draws a short greeting with the composer centred under it, focused, and no title:
-the history's New chat row is the only control that says those words. The first message makes the
-chat, the URL becomes its id, and the page turns into the ordinary thread with the heading showing
-its title and the composer at the foot. **The history is every open vault's**, not only this tab's:
+**The page with no chat is a greeting, not an empty thread.** `?chat=new`, or `?chat=1` in a vault
+with none, says one sentence about what can be asked, in the state form, over the composer, focused;
+the header says *Assistant*. The first message makes the chat, the URL becomes its id, the header
+takes its title and the thread takes the sentence's place. The composer is the same element
+throughout (`ChatSurface` keeps one shape on the page), so nothing re-mounts it under a hand: the
+panel keeps its centred welcome. **The history is every open vault's**, not only this tab's:
 `listChats` asks `/__board/chats?all=1`, so a chat started from the panel of a note in another
 vault is there, and its row names that vault. `Assistant.locate` finds a chat by its id in any open
 vault when the one this tab names does not hold it, which is what lets such a row open and keep
@@ -50,7 +56,7 @@ working.
 document it was chosen on: closing the panel and opening it again on the same document keeps it,
 and moving to another document — another file, a list, Home — starts a new one. So the sparkle on a
 note cannot continue a conversation about another file by mistake, while the older chats stay one
-click away in the page's history, which is never filtered by document. **Opening the panel writes
+click away in the page's *Chats*, which is never filtered by document. **Opening the panel writes
 nothing**: the chat is made by its first message (or by a grant), so an empty one is never saved.
 What the panel holds lives in `src/assistant/panelState.ts` for this window only; a reload starts
 again on a new chat, and none of it is a preference (`test/prefs.test.ts`).
@@ -251,7 +257,7 @@ Codex's own default. A Codex whose catalog cannot be read is unavailable rather 
 
 Nothing here draws under `?snapshot=1`, and the canvas never learns a chat exists: a turn's writes
 reach an open board through the change feed like any other writer's. Deleting a chat emits a `gone`
-event on the chat stream, so every open history drops the row at once and a page on that chat goes to
+event on the chat stream, so every open list of chats drops the row at once and a page on that chat goes to
 New chat; the panel's open state and the chat it holds are not remembered across a reload (its width
 is, above), and
 Settings → AI holds the default engine and model.
