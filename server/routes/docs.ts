@@ -14,12 +14,14 @@ import { setImmediate as yieldNow } from "node:timers/promises";
 
 import type { Context, Hono } from "hono";
 
-import { isDay, eventOf, whereOf, withEvent, type EventChange } from "../../src/note/event";
+import { isDay, eventOf, whereOf, withEvent, type EventChange, type NoteEvent } from "../../src/note/event";
+import { logStamp, withLogEntry } from "../../src/note/log";
 import { repeatOf, untilOf, withSeries, withSkipped, type SeriesChange } from "../../src/note/repeat";
 import { detachedText, endKept, occurrences } from "../../src/note/series";
-import { projectOf, withProject } from "../../src/note/project";
+import { projectFolders, projectFor, projectOf, withProject } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
 import { dueOf, indexedTask, taskChangeFor, taskOf, withTask, type TaskChange } from "../../src/note/task";
+import { projectLogWords, taskLogWords } from "../../src/note/tasklog";
 import { inTemplates } from "../../src/note/template";
 import { resolveWikiRefs, titleOf, type Ref } from "../../src/refs/extract";
 import { type WikiCandidate, type WikiIndex, wikiIndexer } from "../../src/refs/wikilinks";
@@ -53,6 +55,7 @@ import {
   RetitleBody,
   TableBody,
   TaskBody,
+  TaskLogBody,
 } from "../schema/docs";
 
 const str = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : String(v));
@@ -349,6 +352,39 @@ async function skipOrTakeBack(s: Session, read: { name: string; text: string; ba
   }
 }
 
+/** The `start` and `end` an event write asks for, each read in the vault's zone; `null` takes one out. */
+function timesOf(body: { start?: unknown; end?: unknown }, zone: string): EventChange {
+  const change: EventChange = {};
+  for (const key of ["start", "end"] as const) {
+    if (!(key in body)) continue;
+    const raw = body[key];
+    if (raw === null) {
+      change[key] = null;
+      continue;
+    }
+    try {
+      change[key] = placed(key, raw, zone);
+    } catch (e) {
+      throw err(400, (e as Error).message);
+    }
+  }
+  return change;
+}
+
+/** What an event write must leave true of the file it wrote: refused with the reason when it does not. */
+function eventCheck(name: string, event: NoteEvent | undefined, asked: EventChange, series: SeriesChange): void {
+  if ((asked.start || asked.end || asked.where || series.repeat) && !event)
+    throw err(400, `\`${name}\` is not an event: give it a start as well`);
+  /* `until:` and `skip:` belong to a series: on an event that does not repeat they would be lines nobody reads. */
+  if ((series.until || series.skip?.length) && !event?.repeat)
+    throw err(400, `\`${name}\` does not repeat: give it a \`repeat\` as well as \`until\` or \`skip\``);
+  if (!event) return;
+  if (asked.end && event.end !== asked.end)
+    throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
+  if ((asked.start || asked.end) && endsBeforeItStarts(event))
+    throw err(400, `\`${event.end}\` is before \`${event.start}\`: an event ends after it starts — send \`end\` too`);
+}
+
 /**
  * The series lines a body asks for, each checked: a `repeat` that is one of the words, an `until`
  * that is a date, a `skip` of dates. `repeat: null` makes it one event again, its `until` and `skip`
@@ -406,6 +442,31 @@ function keepTaskCounted(s: Session, numbers: readonly number[]): void {
   } catch (e) {
     if (e instanceof CountRefused) throw err(409, e.message);
     throw e;
+  }
+}
+
+/** `text` with an entry for each of `words` at the end of its log, stamped `at` (`src/note/log.ts`, #717). */
+function logged(text: string, words: readonly string[], at: string): string {
+  return words.reduce((t, w) => withLogEntry(t, { at, text: w }) ?? t, text);
+}
+
+/**
+ * A task just moved from `from` to `to`: when that put it in another project — a project is the folder
+ * its note is in — its log says so (#717). `before` is the listing from before the move, which is
+ * where both projects are read: moving a task moves no project. A line that cannot be written
+ * (the file kept changing, or went) is not the move's failure, which has happened.
+ */
+async function movedLog(s: Session, before: Tree, from: string, to: string): Promise<void> {
+  if (from === to || !before.tasks[from]) return;
+  const folders = projectFolders(before.projects);
+  const named = (note: string | undefined) => (note ? { name: note, title: before.titles[note] ?? leafOf(note) } : undefined);
+  const words = projectLogWords(named(projectFor(from, folders)), named(projectFor(to, folders)));
+  if (!words) return;
+  const at = logStamp(Date.now(), zoneOf(s));
+  try {
+    await recompute(s.vault, to, "note", (t) => (taskOf(t) ? logged(t, [words], at) : t), "the log");
+  } catch {
+    /* The move stands without its line. */
   }
 }
 
@@ -663,8 +724,10 @@ export function docRoutes(app: Hono, s: Session): void {
         if (kind === "note") await renumbered(s, settled);
         return c.json({ name: settled, id: await s.vault.peekId(settled, kind) });
       }
+      const before = kind === "note" ? await s.vault.tree() : null;
       // A rename keeps the vault's `[[wikilinks]]` to it naming it (`server/relink.ts`).
       const { result: settled, relinked } = await relinking(s, () => s.vault.rename(name, kind, to));
+      if (before) await movedLog(s, before, name, settled);
       return c.json({ name: settled, id: await s.vault.peekId(settled, kind), relinked });
     } catch (e) {
       if (e instanceof Refused) throw err(400, e.message);
@@ -719,6 +782,7 @@ export function docRoutes(app: Hono, s: Session): void {
        reuses it rather than spending another. */
     let number: number | undefined;
     const highest = highestIn((await s.vault.tree()).tasks);
+    const stamp = logStamp(Date.now(), zoneOf(s));
     const text = await recompute(
       s.vault,
       name,
@@ -730,11 +794,32 @@ export function docRoutes(app: Hono, s: Session): void {
         let next = withTask(t, taskChangeFor(t, change));
         const now = taskOf(next);
         if (now && now.number === undefined) next = withTask(next, { number: (number ??= mintSync(s, highest)) });
-        return next;
+        /* The log's line for a change of state or owner, in the same write (#717): recomputed with
+           the rest, so a line somebody added meanwhile stays above it. */
+        return logged(next, taskLogWords(was, now), stamp);
       },
       "the task",
     );
     return c.json({ name, task: indexedTask(text, Date.now()) ?? null });
+  });
+
+  app.post("/__board/task/log", async (c) => {
+    // One line at the end of the task's log, a person's or an agent's words (#717): recomputed over
+    // the text that beat it on a conflict, so two lines added at once both land.
+    const body = await bodyAs(c, TaskLogBody);
+    const name = str(body.name);
+    const entry = { at: logStamp(Date.now(), zoneOf(s)), text: body.text };
+    await recompute(
+      s.vault,
+      name,
+      "note",
+      (t) => {
+        if (!taskOf(t)) throw err(400, `\`${name}\` is not a task: only a task keeps a log`);
+        return withLogEntry(t, entry) ?? t;
+      },
+      "the log",
+    );
+    return c.json({ name, entry });
   });
 
   app.post("/__board/task/number", async (c) => {
@@ -767,20 +852,7 @@ export function docRoutes(app: Hono, s: Session): void {
   app.post("/__board/event", async (c) => {
     const body = await bodyAs(c, EventBody);
     const name = str(body.name);
-    const change: EventChange = {};
-    const zone = zoneOf(s);
-    for (const key of ["start", "end"] as const) {
-      if (!(key in body)) continue;
-      const raw = body[key];
-      if (raw === null) change[key] = null;
-      else {
-        try {
-          change[key] = placed(key, raw, zone);
-        } catch (e) {
-          throw err(400, (e as Error).message);
-        }
-      }
-    }
+    const change = timesOf(body, zoneOf(s));
     /* A place is a line, as written: an address, or a link the page opens (#735). A blank one is none. */
     if ("where" in body) change.where = whereOf(body.where) ?? null;
     const series = seriesChangeOf(body);
@@ -805,18 +877,7 @@ export function docRoutes(app: Hono, s: Session): void {
         /* A plain note made an event is written `kind: event` with its start (`eventChangeFor`), and an
            event made a plain note again loses that line with its times — its place stays, unread. */
         const next = withSeries(withEvent(t, asked), series);
-        const event = eventOf(next);
-        if ((asked.start || asked.end || asked.where || series.repeat) && !event)
-          throw err(400, `\`${name}\` is not an event: give it a start as well`);
-        /* `until:` and `skip:` belong to a series: on an event that does not repeat they would be lines nobody reads. */
-        if ((series.until || series.skip?.length) && !event?.repeat)
-          throw err(400, `\`${name}\` does not repeat: give it a \`repeat\` as well as \`until\` or \`skip\``);
-        if (event && asked.end && event.end !== asked.end) {
-          throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
-        }
-        if (event && (asked.start || asked.end) && endsBeforeItStarts(event)) {
-          throw err(400, `\`${event.end}\` is before \`${event.start}\`: an event ends after it starts — send \`end\` too`);
-        }
+        eventCheck(name, eventOf(next), asked, series);
         return next;
       },
       "the event",

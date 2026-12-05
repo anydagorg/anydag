@@ -35,6 +35,7 @@ import {
   withTask,
 } from "../../src/note/task";
 import { eventText } from "../../src/note/event";
+import { logText } from "../../src/note/log";
 import { repeatOf, untilOf, withSeries } from "../../src/note/repeat";
 import { occurrences } from "../../src/note/series";
 import { FetchRefused, fetchFile, type Fetched } from "../fetch";
@@ -1161,6 +1162,20 @@ const taskTools: Tool[] = [
           "say what to change: a `state`, a `priority`, a `due` date, a `start` date, `who`, `task`, or more than one",
         );
       return kit.api("POST", "/__board/task", { vault: v, body });
+    },
+  }),
+  tool({
+    name: "task_log",
+    description: withNote(
+      "Add a line to a task's log: say what you did, found or decided, in a sentence a person reads later — `Two calls done. Both stopped at the CSV step.`\n\n" +
+        "The log is the last section of the task's file, `## Log`, one line for each entry, `- 2026-12-02 10:05  text`, stamped with the date and time in the vault's time zone. Your line is added at the end of the file, exactly as a line the person types there, and nothing else in the file changes; the first line makes the section. The app adds its own lines when the state, the project or `who` changes, so do not log those. Line breaks in `text` are folded into spaces. To change or take out an old line, edit the note's text.",
+    ),
+    write: true,
+    input: { name: z.string(), text: z.string(), vault },
+    run: ({ name, text, vault: v }, kit) => {
+      kit.needWrite("add to a task's log");
+      if (!logText(text)) throw new ToolError("say something: `text` is empty");
+      return kit.api("POST", "/__board/task/log", { vault: v, body: { name, text } });
     },
   }),
 ];

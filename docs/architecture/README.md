@@ -21,7 +21,7 @@ its conformance suite. A change here that makes a file read or write differently
 | [`things-that-will-bite.md`](things-that-will-bite.md) | The long list of traps found the hard way, each with the defect that found it. Read before touching the area it names. |
 | [`design-and-layout.md`](design-and-layout.md) | Design rules, the three ELK knobs and the six layouts that are not ELK's, what `data-dag-ready` means, and what was refused. |
 | [`notes.md`](notes.md) | The `.note.md` format, the block editor that never writes a byte, the two writers and the merge; TeX between dollars. |
-| [`tasks-projects-calendar.md`](tasks-projects-calendar.md) | A note with `kind: task` (its number, seven states, who), a folder with a `project:`, a `tags:` on any document, an event with a `start:`, and the calendar that draws them; the time-zone rules. |
+| [`tasks-projects-calendar.md`](tasks-projects-calendar.md) | A note with `kind: task` (its number, seven states, who, its log), a folder with a `project:`, a `tags:` on any document, an event with a `start:`, and the calendar that draws them; the time-zone rules. |
 | [`quizzes.md`](quizzes.md) | The `.quiz.md` format, the runner, Mistakes and the practice record. |
 | [`tables.md`](tables.md) | The `.table.md` format: tabs, typed cells, the smallest-span writers, sort and filter, CSV. |
 | [`attachments.md`](attachments.md) | Any file kept in the vault: ids, previews, what the server serves inline, the zip export. |
@@ -149,6 +149,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The library | [`library.md`](library.md) |
 | The local server | [`server.md`](server.md) |
 | The lock | [`lock.md`](lock.md) |
+| The log | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | The page tabs | [`sidebar.md`](sidebar.md) |
 | The pen's stroke | [`free-canvas.md`](free-canvas.md) |
 | The sidebar | [`sidebar.md`](sidebar.md) |

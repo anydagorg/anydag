@@ -2,7 +2,7 @@
 
 Generated from `docs/parity.json` by `npm run parity` — edit that file, never this one.
 
-**148 features, 0 gaps, 87 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
+**149 features, 0 gaps, 88 outside the admin CLI.** Each row is one thing the backend can do, and what reaches it
 through each of the three ways in: a route the page calls, an `anydag` command, an MCP tool. A name is
 done; ↳ is covered by something more general in that interface; ✗ is refused on purpose; · is outside the
 admin CLI — `anydag` administers vaults, files as whole documents, the trash, sync, logs, pictures and
@@ -87,6 +87,7 @@ above must say so. The one switch today is `cloud`, and no release build says it
 | Every task, with its number, state, priority, due date, who, project and tags; one number, project, state or tag | `GET /__board/list` | · | `task_list` |
 | Make a task, with the vault's next number, in the vault's tasks folder or a project's | `POST /__board/create` | · | `task_create` |
 | Change a task's state (one of seven), priority, due date, start date or who, or make a note a task and back | `POST /__board/task` | · | `task_set` |
+| Add a line to a task's log, the last section of its file; the app adds its own on a change of state, project or who | `POST /__board/task/log` | · | `task_log` |
 | Give a task the vault's next number (#31), never one given before, also after its task was trashed | `POST /__board/task/number` | · | ↳ `task_create` `task_set` [13] |
 
 ## Events
