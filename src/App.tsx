@@ -82,6 +82,7 @@ import {
 import { useTabKeys } from "@/ui/tabs/keys";
 import { flushTabs, noteFiles, reconcile, restoredTabs, saveTabs, tabFiles } from "@/ui/tabs/saved";
 import { Toast, ToastWords } from "@/ui/Toast";
+import { focusEvent, useReminderFocus, useReminders } from "@/ui/useReminders";
 import { readTrash } from "@/ui/trashApi";
 import {
   PAGE_KEYS,
@@ -159,7 +160,7 @@ import {
 } from "@/settings/prefs";
 import { MAX_DAYS, VIEWS, type CalView } from "@/calendar/model";
 import { useCalendarHidden, useWeekStart } from "@/calendar/usePrefs";
-import { dayOf, eventOf, nextHourEvent, type NoteEvent } from "@/note/event";
+import { dayOf, eventOf, momentOf, nextHourEvent, type NoteEvent } from "@/note/event";
 import { Dock } from "@/ui/Dock";
 import { PageFoot } from "@/ui/PageFoot";
 import { ZoomBar } from "@/ui/ZoomBar";
@@ -647,6 +648,19 @@ export function App() {
   );
   const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: "1" }), [visit]);
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
+  /* An event's reminder, while the app is open (#737): its notification opens the calendar on the
+     occurrence's day, and the event there takes the focus. */
+  const events = useRef(list.events);
+  events.current = list.events;
+  const openReminder = useCallback(
+    (name: string, start?: string) => {
+      const at = start ?? events.current[name]?.start;
+      focusEvent(name);
+      visit({ ...pageQuery("board", null), calendar: "1", ...(at ? { date: dayOf(momentOf(at)) } : {}) });
+    },
+    [visit],
+  );
+  useReminders(list, openReminder, snapshot);
   const openGraph = useCallback(() => visit({ ...pageQuery("board", null), graph: "1" }), [visit]);
   const openTrash = useCallback(() => visit({ ...pageQuery("board", null), trash: "1" }), [visit]);
   /* The Assistant page, on a chat; `1` is the newest one the vault has. */
@@ -1701,6 +1715,7 @@ function CalendarApp({
 
   const [weekStart] = useWeekStart();
   const [hidden, onHidden] = useCalendarHidden();
+  useReminderFocus();
 
   const onGo = useCallback(
     (next: { view?: CalView; day?: string | null; count?: number }) => {

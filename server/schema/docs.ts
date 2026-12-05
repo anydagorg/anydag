@@ -228,7 +228,7 @@ export const TaskLogBody = body(
 
 export const EventBody = body(
   "EventBody",
-  "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
+  "When a note that is an event starts and ends, where it is, and how long before it reminds. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
   {
     name: name("The note's name."),
     start: kept(z.string().nullable(), "A date (`YYYY-MM-DD`, all day) or a time."),
@@ -243,6 +243,10 @@ export const EventBody = body(
     ),
     until: kept(z.string().nullable(), "The last day a series can fall on (`YYYY-MM-DD`, included)."),
     skip: kept(z.array(z.string()).nullable(), "The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none."),
+    remind: kept(
+      z.string().nullable(),
+      "How long before its start the app reminds, while it is open: a number and `m`, `h` or `d` (`30m`, `1h`, `1d`). An all-day event's start is the start of its day.",
+    ),
     base: Base(),
   },
   ["name"],
@@ -830,7 +834,7 @@ export const DOC_ROUTES = [
     method: "post",
     path: "/__board/event",
     operationId: "event",
-    summary: "Set when an event starts and ends, and where it is",
+    summary: "Set when an event starts and ends, where it is, how it repeats, and its reminder",
     conflict: true,
     tag: TAG,
     body: { schema: EventBody },
@@ -841,7 +845,7 @@ export const DOC_ROUTES = [
       ),
     },
     refuses: {
-      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat.",
+      400: "A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat; a reminder with no start, or one that does not read.",
       404: "No such note.",
       409: "The note changed since `base`, or kept changing underneath the edit.",
     },

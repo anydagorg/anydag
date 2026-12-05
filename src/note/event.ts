@@ -39,6 +39,7 @@
 import { type FrontRead, readFront } from "./front";
 import { cleanTitle } from "./format";
 import { kindOfFront } from "./kind";
+import { remindOfFront } from "./remind";
 import { seriesOf, type Series } from "./repeat";
 import { scalarOf } from "./scalar";
 import { dueOf, withKeys } from "./task";
@@ -53,6 +54,8 @@ export interface NoteEvent extends Partial<Series> {
   start: string;
   end?: string;
   where?: string;
+  /** How long before its start it reminds, `30m` (`remind.ts`, #737). */
+  remind?: string;
 }
 
 /**
@@ -161,6 +164,7 @@ export function eventOfFront(front: FrontRead): NoteEvent | undefined {
     ...(end && isDay(end) === isDay(start) ? { end } : {}),
     ...(where ? { where } : {}),
     ...seriesOf(fields),
+    ...remindOfFront(data),
   };
 }
 
