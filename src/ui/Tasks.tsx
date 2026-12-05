@@ -1380,7 +1380,7 @@ function InboxView({ header, list, onOpen, locked = false, asking = false, onAsk
         answerState={answerState}
         settling={settling}
         setSettling={setSettling}
-        undo={undo}
+        undo={() => void undo()}
         notice={notice}
         setNotice={setNotice}
         onListKey={onListKey}
