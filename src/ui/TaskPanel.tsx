@@ -16,8 +16,8 @@ import { changedWords, dueDistance } from "./taskModel";
  * priority, project, the two dates, then what the listing knows (check items, when it changed),
  * then what links here — or, folded by the top bar's panel button or by a window too narrow for it,
  * **one line of pills above the text**, the New task dialog's. Both write through the note's own
- * save (`changeTask` in `NoteView`), except the project: choosing another moves the file into that
- * project's folder, which is all being in a project is.
+ * save (`changeTask` in `NoteView`), the project too: choosing one writes the task's `project:` line,
+ * and the file stays where it is (#719).
  */
 
 export interface TaskProps {
@@ -28,6 +28,8 @@ export interface TaskProps {
   projects: readonly ProjectChoice[];
   project: string | null;
   onProject(name: string | null): void;
+  /** What is wrong with the task's project line, in words: no project by that name, or a milestone it lacks. */
+  problem?: string;
   /** What the listing knows beside the frontmatter: check items, when the file changed. */
   facts?: TaskFacts;
   /** The note's id, for what links here. */
@@ -193,6 +195,11 @@ export function TaskPanel(props: TaskProps) {
             ),
             `Project: ${chosen ? chosen.title : "none"}`,
           )}
+          {props.problem ? (
+            <span className="dag-taskpanel__said" data-dag-taskbar-project-problem="" role="note">
+              {props.problem}
+            </span>
+          ) : null}
         </span>
         {task.who ? (
           <>
@@ -345,6 +352,11 @@ export function TaskPropsLine(props: TaskProps) {
         </>,
         `Project: ${chosen ? chosen.title : "none"}`,
       )}
+      {props.problem ? (
+        <span className="dag-taskpanel__said" data-dag-taskbar-project-problem="" role="note">
+          {props.problem}
+        </span>
+      ) : null}
       {task.start
         ? pill(
             "start",

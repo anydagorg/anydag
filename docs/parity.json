@@ -351,7 +351,7 @@
     {
       "id": "task.list",
       "area": "Tasks",
-      "what": "Every task, with its number, state, priority, due date, who, project, tags, parent, blocker and sub-task count; one number, project, state or tag",
+      "what": "Every task, with its number, state, priority, due date, who, project, milestone, tags, parent, blocker and sub-task count; one number, project, state or tag",
       "rest": ["GET /__board/list"],
       "cli": {"admin": false},
       "mcp": ["task_list"]
@@ -359,7 +359,7 @@
     {
       "id": "task.create",
       "area": "Tasks",
-      "what": "Make a task, with the vault's next number, in the vault's tasks folder or a project's",
+      "what": "Make a task, with the vault's next number, in the vault's tasks folder, in a project by its `project:` line",
       "rest": ["POST /__board/create"],
       "cli": {"admin": false},
       "mcp": ["task_create"]
@@ -367,7 +367,7 @@
     {
       "id": "task.set",
       "area": "Tasks",
-      "what": "Change a task's state (one of seven), priority, due date, start date or who, or make a note a task and back",
+      "what": "Change a task's state (one of seven), priority, due date, start date, who, project or milestone, or make a note a task and back",
       "rest": ["POST /__board/task"],
       "cli": {"admin": false},
       "mcp": ["task_set"]
@@ -439,26 +439,42 @@
     {
       "id": "project.list",
       "area": "Projects",
-      "what": "Every project, with its status, colour and task counts",
+      "what": "Every project — a note that says `kind: project` — with its state, target, milestones, progress off its tasks and what is wrong with it",
       "rest": ["GET /__board/list"],
       "cli": {"admin": false},
       "mcp": ["project_list"]
     },
     {
+      "id": "project.read",
+      "area": "Projects",
+      "what": "One project: its progress (a cancelled task not counted), every task whose `project:` line names it, and what is wrong with it in words",
+      "rest": ["GET /__board/project"],
+      "cli": {"admin": false},
+      "mcp": ["project_read"]
+    },
+    {
       "id": "project.create",
       "area": "Projects",
-      "what": "Make a folder a project",
-      "rest": ["GET /__board/list", "POST /__board/create"],
+      "what": "Make a project: a goal, a state, a target date and milestones, under a name no other project has",
+      "rest": ["POST /__board/project/create"],
       "cli": {"admin": false},
       "mcp": ["project_create"]
     },
     {
       "id": "project.set",
       "area": "Projects",
-      "what": "Change a project's status or colour, or make it a plain folder",
+      "what": "Change a project's state, target date or milestones, or make a note a project and back",
       "rest": ["POST /__board/project"],
       "cli": {"admin": false},
       "mcp": ["project_set"]
+    },
+    {
+      "id": "project.rename",
+      "area": "Projects",
+      "what": "Rename a project, and the `project:` line in each of its tasks, each under its own sha1; the ones that kept changing are answered",
+      "rest": ["POST /__board/project/rename"],
+      "cli": {"admin": false},
+      "mcp": ["project_rename"]
     },
     {
       "id": "tag.list",

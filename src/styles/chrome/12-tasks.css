@@ -215,59 +215,19 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-taskbar__untask:focus-visible { box-shadow: var(--focus-ring); }
 
 /*
- * Projects: a folder holding a note with a `project:`. The glyph wears
- * the project's hue through `hueVars()`, which binds `--dag-h` only when there is one — so an
- * unhued project falls back to the chrome's own colour rather than to a default hue. The bar is the
- * task bar's shape, and shares its classes for the parts that look the same.
+ * Projects: a note that says `kind: project`, and the notes whose `project:` names it (#719). A
+ * project has no colour (T7.2): its glyph is the chrome's slate. The bar is the task bar's shape, and
+ * shares its classes for the parts that look the same.
  *
  * Names claimed, grepped first: `dag-project*`, `dag-projectbar*`, `dag-sidebar__project`,
- * `dag-tasks__project`, `data-dag-project*`, `data-dag-projectbar*`, `data-dag-projectline`,
- * `data-dag-sidebar-project`, `data-dag-tasks-project`, and the query key `project`.
+ * `dag-tasks__project`, `dag-taskpanel__said`, `data-dag-project*`, `data-dag-projectbar*`,
+ * `data-dag-projectline`, `data-dag-taskbar-project-problem`, `data-dag-tasks-project`, and the query
+ * key `project`.
  */
 .dag-project-glyph,
-.dag-sidebar__project { flex: none; color: var(--dag-h, var(--dag-color-slate)); }
-.dag-sidebar__row[data-dag-sidebar-project="done"] .dag-sidebar__name { color: var(--dag-color-slate); }
-.dag-sidebar__row[data-dag-sidebar-project="done"] .dag-sidebar__project,
-.dag-sidebar__row[data-dag-sidebar-project="paused"] .dag-sidebar__project { opacity: 0.6; }
+.dag-sidebar__project { flex: none; color: var(--dag-color-slate); }
 
 .dag-projectbar__what { display: inline-flex; align-items: center; gap: 6px; color: var(--dag-color-ink); }
-.dag-projectbar__picker { position: relative; display: inline-flex; }
-.dag-projectbar__swatch {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  padding: 0 8px;
-  font: inherit;
-  font-size: var(--chrome-text-md);
-  color: var(--dag-color-ink);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-projectbar__swatch > svg { color: var(--dag-color-muted); }
-.dag-projectbar__swatch:hover:not(:disabled),
-.dag-projectbar__swatch[aria-expanded="true"] { background: var(--dag-color-paper100); }
-.dag-projectbar__swatch:focus-visible { box-shadow: var(--focus-ring); }
-.dag-projectbar__swatch:disabled { cursor: default; }
-.dag-projectbar__dot { width: 12px; height: 12px; border-radius: 50%; background: var(--dag-h); }
-.dag-projectbar__dot[data-none] { background: transparent; box-shadow: inset 0 0 0 1px var(--dag-color-outline); }
-/* The ten, floated under the swatch: a card the way every menu here is one. */
-.dag-projectbar__picker > .dag-projectbar__hues {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: var(--dag-ui-layer-popover);
-  padding: 8px 10px;
-  gap: 8px;
-  background: var(--dag-color-card);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-control);
-  box-shadow: var(--dag-ui-elevation-overlay);
-}
-.dag-projectbar__hues { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.dag-projectbar__clear { align-self: flex-start; }
 
 /*
  * The ten hues as swatches — `Palette` (`src/ui/Palette.tsx`), every colour choice in the chrome:
@@ -631,7 +591,8 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 }
 .dag-projectbar__counts { display: inline-flex; align-items: center; gap: 12px; color: var(--dag-color-slate); }
 .dag-projectbar__count { display: inline-flex; align-items: center; gap: 4px; }
-.dag-projectbar__why { color: var(--dag-color-slate); }
+/* What is wrong with a project, in words, under its tasks: in the value column, a line of its own (#719). */
+.dag-projectbar__problem { grid-column: -2 / -1; color: var(--dag-color-slate); }
 .dag-projectbar__tasks {
   padding: 4px 10px;
   font: inherit;
@@ -662,7 +623,7 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   white-space: nowrap;
   text-overflow: ellipsis;
   color: var(--dag-color-ink);
-  background: var(--dag-t, var(--dag-color-paper100));
+  background: var(--dag-color-paper100);
   border-radius: var(--dag-ui-radius-control);
 }
 .dag-project-chip > span { overflow: hidden; text-overflow: ellipsis; }
@@ -1103,6 +1064,8 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-taskpanel__distance[data-late] { color: var(--dag-color-dangerText); font-weight: var(--dag-ui-weight-strong); }
 .dag-taskpanel__rule { margin: 14px 0; border: 0; border-top: 1px solid var(--dag-color-outlineSoft); }
 .dag-taskpanel__pick > .dag-project-chip { flex: none; max-width: 150px; }
+/* A task's project line that names no project, or a milestone its project lacks, said in words (#719). */
+.dag-taskpanel__said { display: block; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 /* No rule under the last section when nothing links here. */
 .dag-taskpanel__rule:last-child { display: none; }
 .dag-taskpanel .dag-taskbar__clear { margin-left: 0; }

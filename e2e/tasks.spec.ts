@@ -424,14 +424,16 @@ test("a task's own page sets its state and its date through the note's save, giv
   expect(read("own")).toContain(log);
 });
 
-test("a task's page: its properties beside the text, what links here, a project that moves the file, the panel folded, and the steps through the list", async ({
+test("a task's page: its properties beside the text, what links here, its project line, the panel folded, and the steps through the list", async ({
   page,
-}) => {
+}, info) => {
   write("step-a", "Alpha step", ["kind: task", "state: todo", `due: ${day(1)}`]);
   const b = write("step-b", "Beta step", ["kind: task", "state: todo", `due: ${day(2)}`], "Why.\n\n- [x] one\n- [ ] two\n");
   fs.mkdirSync(path.join(dir, "proj"), { recursive: true });
   const project = `${folder}/proj/launch`;
-  fs.writeFileSync(path.join(dir, "proj", "launch.note.md"), '---\ntitle: "Launch"\nproject: active\nhue: moss\n---\n');
+  /* A project's name is the vault's to hold once (#719): this test's is its own. */
+  const called = `Launch ${info.testId}`;
+  fs.writeFileSync(path.join(dir, "proj", "launch.note.md"), `---\ntitle: "${called}"\nkind: project\nstate: active\n---\n`);
   const id = await idOf(page, b);
   write("linker", "Plans", [], `See [Beta](dag:${id}).\n`);
 
@@ -457,19 +459,17 @@ test("a task's page: its properties beside the text, what links here, a project 
   await expect(page.locator("[data-dag-taskstep-at]")).toHaveText("1 of 2");
   await expect(page).toHaveURL(/step-a/);
 
-  /* A project is a folder: choosing one moves the file into it, and the page follows. */
+  /* A project is a line (#719): choosing one writes `project:`, and the file stays where it is. */
   await page.locator("[data-dag-taskbar-project]").click();
   await page.locator(`[data-dag-task-menu-project="${project}"]`).click();
-  const moved = path.join(dir, "proj", "step-a.note.md");
-  await expect.poll(() => fs.existsSync(moved)).toBe(true);
-  expect(fs.existsSync(noteFile("step-a"))).toBe(false);
-  await expect(page).toHaveURL(/proj%2Fstep-a|proj\/step-a/);
+  await expect.poll(() => read("step-a")).toContain(`\nstate: todo\ndue: ${day(1)}\nproject: ${called}\n`);
+  expect(fs.existsSync(path.join(dir, "proj", "step-a.note.md"))).toBe(false);
+  await expect(page).toHaveURL(/step-a/);
   await expect(page.locator("[data-dag-taskbar-project]")).toHaveAttribute("data-dag-taskbar-project", project);
-  expect(fs.readFileSync(moved, "utf8")).toContain(`\nstate: todo\ndue: ${day(1)}\n`);
-  /* The move put the task in another project, and its log says so (#717). */
+  /* The line put the task in a project, and its log says so (#717). */
   await expect
-    .poll(() => fs.readFileSync(moved, "utf8"))
-    .toMatch(/\n## Log\n- \d{4}-\d{2}-\d{2} \d{2}:\d{2} {2}Moved to Launch\n$/);
+    .poll(() => read("step-a"))
+    .toMatch(new RegExp(`\\n## Log\\n- \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} {2}Moved to ${called}\\n$`));
 });
 
 test("a priority is set from the row's mark, from its menu's keys and from the task's page, and a plain note keeps it unread", async ({

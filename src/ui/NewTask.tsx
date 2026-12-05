@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type R
 
 import { createNote, type Made } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
-import { folderOf } from "@/note/project";
+import { withJoin } from "@/note/project";
 import { withTags } from "@/note/tags";
 import {
   PRIORITY_LABEL,
@@ -30,15 +30,16 @@ import { TasksMenu, under, type MenuRow } from "./TasksMenu";
  * project, due date — and both make one `POST /__board/create` with every line already in the
  * frontmatter, so a task is never written twice to be made.
  *
- * A project is where the file goes: choosing one makes the task in that project's folder, which is
- * all a project is (`docs/architecture/tasks-projects-calendar.md`, *Projects*).
+ * A project is a line, not a place: choosing one writes the task's `project:` line, and the file goes
+ * in the vault's tasks folder whatever the project (#719, `docs/architecture/tasks-projects-calendar.md`,
+ * *Projects*).
  */
 
 /** What a task being made says so far. `project` is the project's note, by name; `null` is none. */
 export interface NewTaskDraft {
   title: string;
   state: TaskState;
-  /** The folder it is made in when it is in no project: the vault's tasks folder (#716). */
+  /** The folder it is made in: the vault's tasks folder (#716), whatever its project. */
   folder?: string;
   priority: Priority | null;
   project: string | null;
@@ -57,30 +58,34 @@ export const blankDraft = (project: string | null = null, state: TaskState = "to
 
 /**
  * The text a new task's file starts as: its title, its lines, and the description under them. The
- * title is written as the frontmatter's, which is what the server names the file after.
+ * title is written as the frontmatter's, which is what the server names the file after. `called` is
+ * what its project is called — the name its `project:` line says (#719).
  */
-export function newTaskText(d: NewTaskDraft, description = ""): string {
+export function newTaskText(d: NewTaskDraft, description = "", called?: string): string {
   const body = description.trim() ? `${description.trim()}\n` : "";
-  const text = withTask(`---\ntitle: ${JSON.stringify(d.title.trim())}\n---\n${body}`, {
+  let text = withTask(`---\ntitle: ${JSON.stringify(d.title.trim())}\n---\n${body}`, {
     kind: "task",
     state: d.state,
     ...(d.priority ? { priority: d.priority } : {}),
     ...(d.due ? { due: d.due } : {}),
   });
+  if (d.project && called) text = withJoin(text, { project: called });
   return d.tags?.length ? withTags(text, { add: d.tags }) : text;
 }
 
 /**
- * Where a new task's file goes: named after its title, in its project's folder or else the vault's
- * tasks folder (`Tasks` unless Settings names another, #716). The server gives it its number.
+ * Where a new task's file goes: named after its title, in the vault's tasks folder (`Tasks` unless
+ * Settings names another, #716) — in a project or not, since a project is a line (#719). The server
+ * gives it its number.
  */
 export function newTaskName(d: NewTaskDraft): string {
   const stem = titleStem(d.title) || "untitled";
-  const folder = d.project ? folderOf(d.project) : (d.folder ?? TASKS_FOLDER_DEFAULT);
+  const folder = d.folder ?? TASKS_FOLDER_DEFAULT;
   return folder ? `${folder}/${stem}` : stem;
 }
 
-const makeTask = (d: NewTaskDraft, description = ""): Promise<Made> => createNote(newTaskName(d), newTaskText(d, description));
+const makeTask = (d: NewTaskDraft, projects: readonly ProjectChoice[], description = ""): Promise<Made> =>
+  createNote(newTaskName(d), newTaskText(d, description, projects.find((p) => p.name === d.project)?.title));
 
 type Field = "status" | "priority" | "project" | "due";
 
@@ -246,7 +251,7 @@ export function NewTaskRow({
     }
     setBusy(true);
     setProblem(null);
-    const made = await makeTask(draft);
+    const made = await makeTask(draft, projects);
     refocus.current = true;
     setBusy(false);
     if ("error" in made) return setProblem(made.error);
@@ -343,7 +348,7 @@ export function NewTaskDialog({
     if (!draft.title.trim() || busy) return;
     setBusy(true);
     setProblem(null);
-    const made = await makeTask(draft, description);
+    const made = await makeTask(draft, projects, description);
     setBusy(false);
     if ("error" in made) return setProblem(made.error);
     onMade(made.name, open);

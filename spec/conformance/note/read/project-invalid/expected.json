@@ -1,0 +1,17 @@
+{
+  "about": "A state that is none of the five reads as planned, a target that is no date is none, and milestones that are not a list are none.",
+  "bom": false,
+  "frontmatter": "kind: project\nstate: someday\ntarget: soon\nmilestones: Beta, 2026-10-01",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "project",
+  "task": null,
+  "project": {
+    "state": "planned"
+  },
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}
