@@ -189,7 +189,7 @@ export const PICTURE: Command[] = [
     flags: [
       { name: "item", type: "string", value: "<id>", help: "one item, at full size" },
       { name: "page", type: "string", value: "<page>", help: "which page of the board" },
-      { name: "theme", type: "string", value: "<theme>", help: "paper (default) · paper-dark · neutral" },
+      { name: "theme", type: "string", value: "<theme>", help: "paper (default) · paper-dark · neutral · neutral-dark" },
       { name: "scale", type: "string", value: "<n>", help: "device scale factor (default 2)" },
       { name: "out", short: "o", type: "string", value: "<file.png>", help: "where to write it (default ./<board>.png)" },
       { name: "tidy", type: "boolean", help: "tidy the board first — a write" },

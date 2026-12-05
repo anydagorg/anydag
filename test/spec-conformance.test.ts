@@ -30,7 +30,7 @@ import type { Attrs } from "../src/board/attrs";
 import { splitNote } from "../src/note/format";
 import { frontBlock, readFront } from "../src/note/front";
 import { isDisplay, remarkMath } from "../src/note/math";
-import { eventOf } from "../src/note/event";
+import { type EventChange, eventOf, withEvent } from "../src/note/event";
 import { projectOf } from "../src/note/project";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
@@ -220,6 +220,7 @@ function readNote(text: string): Obj {
 interface NoteEdit {
   frontmatter?: Record<string, string | null>;
   task?: TaskChange;
+  event?: EventChange;
   tags?: TagChange;
   title?: string;
   log?: { at: string; text: string };
@@ -229,6 +230,8 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.frontmatter) return withKeys(text, edit.frontmatter, Object.keys(edit.frontmatter));
   /* The task writer: the page's, the server's and every agent's, with making a task's Inbox (#716). */
   if (edit.task) return withTask(text, taskChangeFor(text, edit.task));
+  /* The event writer: the page's, the server's and every agent's, with making an event's kind (#735). */
+  if (edit.event) return withEvent(text, edit.event);
   if (edit.tags) return withTags(text, edit.tags);
   if (edit.title !== undefined) return withTitle(text, edit.title, "note");
   /* One line at the end of a task's log (#717): only a task keeps one, and an empty line is none. */

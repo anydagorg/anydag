@@ -5,13 +5,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   allDay,
   dayOf,
+  EVENT_LENGTH_MS,
   eventOf,
+  eventText,
   hasOffset,
   isDay,
   momentOf,
   offsetAt,
   timeOf,
   whenOf,
+  whereLink,
   withEvent,
   withZone,
   type EventChange,
@@ -27,7 +30,7 @@ import { indexTexts } from "@/refs/extract";
  * `src/note/event.ts`, held here to `test/fixtures/events.json`.
  */
 const FIXTURE = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "events.json"), "utf8")) as {
-  read: { why: string; text: string; event: { start: string; end?: string } | null }[];
+  read: { why: string; text: string; event: { start: string; end?: string; where?: string } | null }[];
   write: { why: string; text: string; set: EventChange; out: string }[];
   when: { why: string; raw: unknown; when: string | null }[];
 };
@@ -110,13 +113,69 @@ describe("the parts", () => {
   });
 });
 
+describe("a new event (#735)", () => {
+  it("is its title, kind: event, its times and its place, in that order", () => {
+    expect(
+      eventText(
+        { title: "Dentist", start: "2026-12-04T16:30+00:00", end: "2026-12-04T17:15+00:00", where: "12 Rue Tarik Ibn Ziad" },
+        "Bring the X-rays.\n",
+      ),
+    ).toBe(
+      "---\ntitle: Dentist\nkind: event\nstart: 2026-12-04T16:30+00:00\nend: 2026-12-04T17:15+00:00\nwhere: 12 Rue Tarik Ibn Ziad\n---\nBring the X-rays.\n",
+    );
+  });
+
+  it("with a time and no end lasts an hour, written in the zone it is given", () => {
+    const text = eventText({ title: "Call", start: "2026-03-29T01:30+00:00" }, "", "Europe/London");
+    /* An hour on is past London's clock change, so the end keeps the summer's offset. */
+    expect(eventOf(text)).toEqual({ start: "2026-03-29T01:30+00:00", end: "2026-03-29T03:30+01:00" });
+    const end = eventOf(text)!.end!;
+    expect(Date.parse(end) - Date.parse("2026-03-29T01:30+00:00")).toBe(EVENT_LENGTH_MS);
+    expect(EVENT_LENGTH_MS).toBe(3_600_000);
+  });
+
+  it("with no time is all day, and given no end", () => {
+    expect(eventText({ title: "Holiday", start: "2026-12-24" })).toBe(
+      "---\ntitle: Holiday\nkind: event\nstart: 2026-12-24\n---\n",
+    );
+  });
+
+  it("quotes a title or a place YAML would read as something else, and drops a blank place", () => {
+    expect(eventText({ title: "yes", start: "2026-12-24", where: "  " })).toBe(
+      '---\ntitle: "yes"\nkind: event\nstart: 2026-12-24\n---\n',
+    );
+    expect(eventText({ title: "Q: plan", start: "2026-12-24", where: "Room: 4" })).toBe(
+      '---\ntitle: "Q: plan"\nkind: event\nstart: 2026-12-24\nwhere: "Room: 4"\n---\n',
+    );
+  });
+});
+
+describe("a place", () => {
+  it("is a link only when it is one http or https URL", () => {
+    expect(whereLink("https://meet.example.com/abc")).toBe("https://meet.example.com/abc");
+    expect(whereLink("HTTP://example.com")).toBe("http://example.com/");
+    for (const not of [
+      "12 Rue Tarik Ibn Ziad",
+      "javascript:alert(1)",
+      "file:///etc/passwd",
+      "https://",
+      "see https://x.example",
+      "mailto:a@b.c",
+    ])
+      expect(whereLink(not)).toBeUndefined();
+  });
+});
+
 describe("the index", () => {
   it("says which notes are events, and never a board or a task", () => {
     const docs = indexTexts({
       "a.note.md": "---\ntitle: A\nstart: 2026-10-12\n---\n",
       "b.note.md": "---\ntitle: B\nkind: task\nstate: todo\nstart: 2026-10-12\n---\n",
       c: "---\ntitle: C\nstart: 2026-10-12\n---\n",
+      "d.note.md": "---\ntitle: D\nkind: event\nstart: 2026-12-02\nend: 2026-12-04\nwhere: Home\n---\n",
     });
+    /* Wednesday to Friday: one entry, not one a day. */
+    expect(docs["d.note.md"]!.event).toEqual({ start: "2026-12-02", end: "2026-12-04", where: "Home" });
     expect(docs["a.note.md"]!.event).toEqual({ start: "2026-10-12" });
     expect(docs["b.note.md"]!.event).toBeUndefined();
     expect(docs["b.note.md"]!.task).toEqual({ state: "todo", start: "2026-10-12" });

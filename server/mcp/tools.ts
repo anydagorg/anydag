@@ -34,7 +34,7 @@ import {
   whoOf,
   withTask,
 } from "../../src/note/task";
-import { withEvent } from "../../src/note/event";
+import { eventText } from "../../src/note/event";
 import { logText } from "../../src/note/log";
 import { FetchRefused, fetchFile, type Fetched } from "../fetch";
 import { endsBeforeItStarts, placed, withTitle } from "../frontmatter";
@@ -179,6 +179,17 @@ const inFolder = (folder: string | undefined, leaf: string) =>
   folder && folder.replace(/^\/+|\/+$/g, "") ? `${folder.replace(/^\/+|\/+$/g, "")}/${leaf}` : leaf;
 
 /** The first and last day an event touches, as written. */
+/** An event as `event_list` reports it: its times, whether it is all day, and where — `null` for none. */
+const eventFields = (event: { start: string; end?: string; where?: string }) => ({
+  start: event.start,
+  end: event.end ?? null,
+  all_day: isDay(event.start),
+  where: event.where ?? null,
+});
+
+/** An answer's first day: its `end` is `null` for none, which `eventDays` would read as an end. */
+const firstDay = (e: { start: string; end: string | null }): string => eventDays({ start: e.start, end: e.end ?? undefined })[0];
+
 function eventDays(event: { start: string; end?: string }): [string, string] {
   const first = event.start.slice(0, 10);
   const end = event.end;
@@ -672,7 +683,7 @@ const boardTools: Tool[] = [
 ];
 
 const noteTools = kindTools("note", {
-  list: "Every note in a vault, with its title and id, and every folder.\n\n`tasks` says which notes are tasks (a `status:` and maybe a `due:` and a `start:`), `projects` which are projects (a `project:` and maybe a `hue:`), `events` which are events (a `start:` and maybe an `end:`); `created` when each was made, in UTC.",
+  list: "Every note in a vault, with its title and id, and every folder.\n\n`tasks` says which notes are tasks (a `status:` and maybe a `due:` and a `start:`), `projects` which are projects (a `project:` and maybe a `hue:`), `events` which are events (`kind: event`, or a `start:` on a note that is no task, and maybe an `end:` and a `where:`); `created` when each was made, in UTC.",
   read: "One note's whole text — Markdown with optional frontmatter — and the `base` a write of it must carry. A reference to another document is `[Title](dag:<id>)`; an embed `![Title](dag:<id>)`. A plain `[[wikilink]]` is followed by name and never rewritten.",
   create:
     "Make a note. The name is settled by the server — numbered if taken. With a `title` the file is named after it, in the folder `name` gives (`work/` puts it in `work`); with neither text nor title it starts *Untitled*, as New note does. Plain Markdown: headings, lists, checklists, tables, quotes, code, images.",
@@ -1121,8 +1132,8 @@ const eventTools: Tool[] = [
   tool({
     name: "event_list",
     description: withNote(
-      "Every event — a note whose frontmatter has a `start:` and no `status:` — soonest first, with its title, `start`, `end`, whether it is `all_day`, and the project it is in.\n\n" +
-        "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its folder or its note, or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.",
+      "Every event — a note that says `kind: event`, or has a `start:` and is not a task — soonest first, with its title, `start`, `end`, whether it is `all_day`, `where` it is, and the project it is in. An event across days is one entry.\n\n" +
+        "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops — with none, it lasts an hour. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its folder or its note, or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.",
     ),
     write: false,
     input: {
@@ -1149,9 +1160,7 @@ const eventTools: Tool[] = [
         events.push({
           name,
           title: got.titles[name] ?? null,
-          start: event.start,
-          end: event.end ?? null,
-          all_day: isDay(event.start),
+          ...eventFields(event),
           project: home,
           tags: got.tags?.[name] ?? [],
           url: await kit.url(name, "note", v),
@@ -1159,7 +1168,7 @@ const eventTools: Tool[] = [
       }
       events.sort(
         (a, b) =>
-          eventDays(a as any)[0].localeCompare(eventDays(b as any)[0]) ||
+          firstDay(a).localeCompare(firstDay(b)) ||
           a.start.localeCompare(b.start) ||
           (a.title ?? a.name).localeCompare(b.title ?? b.name),
       );
@@ -1169,22 +1178,23 @@ const eventTools: Tool[] = [
   tool({
     name: "event_create",
     description: withNote(
-      "Make an event: a note titled `title` with a `start:` and, if given, an `end:`.\n\n" +
-        "All day is a date — `start: 2026-10-12`, `end: 2026-10-14` is three days. A time is `2026-10-03T09:00`, **read in the vault's time zone** (`whoami` says which) — so write the wall-clock time they asked for and no offset; one with an offset, `+02:00` or `Z`, is the moment it names. Its `end` is the moment it stops, and without one the calendar gives it an hour. Its file is named after the title, in `folder` if given — a project's folder puts it in that project. Its description is the note's body: write it with `note_write`.",
+      "Make an event: a note titled `title` that says `kind: event`, with a `start:`, an `end:` and, if given, `where:` it is.\n\n" +
+        "All day is a date — `start: 2026-10-12`, `end: 2026-10-14` is three days, one event across them. A time is `2026-10-03T09:00`, **read in the vault's time zone** (`whoami` says which) — so write the wall-clock time they asked for and no offset; one with an offset, `+02:00` or `Z`, is the moment it names. Its `end` is the moment it stops; a time with no `end` is given one an hour on, and a date with none is that one day. `where` is an address, kept as written, or a link (`https://…`), which the page opens. Its file is named after the title, in `folder` if given — a project's folder puts it in that project. Its description is the note's body: write it with `note_write`. The file is byte for byte what the page's New event writes for the same title, times and place.",
     ),
     write: true,
     input: {
       title: z.string(),
       start: z.string(),
       end: z.string().optional(),
+      where: z.string().optional(),
       folder: z.string().optional(),
       tags: tagsInput,
       vault,
     },
-    run: async ({ title, start, end, folder, tags, vault: v }, kit) => {
+    run: async ({ title, start, end, where, folder, tags, vault: v }, kit) => {
       kit.needWrite("make an event");
       const zone = await zoneOf(kit, v);
-      const change: Record<string, string> = {};
+      const change: { start: string; end?: string } = { start: "" };
       try {
         change.start = placed("start", start, zone);
         if (end !== undefined) change.end = placed("end", end, zone);
@@ -1194,30 +1204,34 @@ const eventTools: Tool[] = [
       if (change.end !== undefined && isDay(change.end) !== isDay(change.start)) {
         throw new ToolError("an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
       }
-      const text = withEvent(withTitle("", cleanTitle(title) ?? title, "note"), change);
-      if (endsBeforeItStarts(eventOf(text)!))
+      /* The page's writer (`eventText`), with the vault's zone for the hour an end-less time is given. */
+      const text = eventText({ title, start: change.start, end: change.end, where }, "", zone);
+      const event = eventOf(text)!;
+      if (endsBeforeItStarts(event))
         throw new ToolError(`\`${change.end}\` is before \`${change.start}\`: an event ends after it starts`);
       const name = inFolder(folder, titleStem(title) || "untitled");
       const got = await kit.api("POST", "/__board/create", { vault: v, body: { name, text, kind: "note" } });
       const tagged = await tagNew(kit, got.name, "note", tags, v);
-      return { name: got.name, id: got.id, event: change, tags: tagged, url: await kit.url(got.name, "note", v) };
+      return { name: got.name, id: got.id, event, tags: tagged, url: await kit.url(got.name, "note", v) };
     },
   }),
   tool({
     name: "event_set",
     description: withNote(
-      "Move an event, or make a plain note one by giving it a `start`.\n\n" +
-        '`start` and `end` are what `event_create` takes — a time with no offset is in the vault\'s time zone — and `end: "none"` takes the end off, and `start: "none"` makes it a plain note again, taking both lines out. Only those lines change. A task is refused: its dates are `task_set`\'s `start` and `due`.',
+      "Move an event, say where it is, or make a plain note one by giving it a `start`.\n\n" +
+        '`start`, `end` and `where` are what `event_create` takes — a time with no offset is in the vault\'s time zone — and `end: "none"` takes the end off, `where: "none"` the place, and `start: "none"` makes it a plain note again, taking out its times and its `kind: event` line (its place stays in the file, unread). A plain note given a `start` is written `kind: event` too. Only those lines change. A task is refused: its dates are `task_set`\'s `start` and `due`.',
     ),
     write: true,
-    input: { name: z.string(), start: z.string().optional(), end: z.string().optional(), vault },
-    run: ({ name, start, end, vault: v }, kit) => {
+    input: { name: z.string(), start: z.string().optional(), end: z.string().optional(), where: z.string().optional(), vault },
+    run: ({ name, start, end, where, vault: v }, kit) => {
       kit.needWrite("change an event");
       const body: Record<string, unknown> = { name };
       if (start === "none") Object.assign(body, { start: null, end: null });
       else if (start !== undefined) body.start = start;
       if (end !== undefined && start !== "none") body.end = end === "none" ? null : end;
-      if (Object.keys(body).length === 1) throw new ToolError("say what to change: a `start`, an `end`, or both");
+      if (where !== undefined) body.where = where === "none" ? null : where;
+      if (Object.keys(body).length === 1)
+        throw new ToolError("say what to change: a `start`, an `end`, `where`, or more than one");
       return kit.api("POST", "/__board/event", { vault: v, body });
     },
   }),

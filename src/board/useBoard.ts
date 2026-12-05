@@ -12,7 +12,7 @@ import { openDoc } from "./prefetch";
 import { FILE_LIST, readPref, writeLocal } from "../settings/prefs";
 import { rebaseOps } from "./rebase";
 import type { Board } from "./types";
-import type { EventChange, NoteEvent } from "../note/event";
+import { eventText, type EventChange, type NoteEvent } from "../note/event";
 import { UNTITLED } from "../note/format";
 import type { Project, ProjectChange } from "../note/project";
 import type { Task, TaskChange, TaskState } from "../note/task";
@@ -1001,13 +1001,13 @@ export const blankTaskText = (state: TaskState = "todo", title: string = UNTITLE
 
 /**
  * What an event made from the sidebar or the calendar starts as: a note titled as asked —
- * *Untitled* from the sidebar, which names it in its title field — with a `start:` and an `end:`, the
- * whole of what makes it an event. The times are written with their offset (`timeOf`); a date alone
+ * *Untitled* from the sidebar, which names it in its title field — that says `kind: event` and has a
+ * `start:` and an `end:` (#735). The times are written with their offset (`timeOf`); a date alone
  * is all day. `body` is the text under the frontmatter — the calendar's card puts a description
- * there.
+ * there. `eventText` writes it, the writer `event_create` uses too, so the two make the same bytes.
  */
-export const blankEventText = (start: string, end?: string, title: string = UNTITLED, body = ""): string =>
-  `---\ntitle: ${titleScalar(title)}\nstart: ${start}\n${end ? `end: ${end}\n` : ""}---\n${body}`;
+export const blankEventText = (start: string, end?: string, title: string = UNTITLED, body = "", where?: string): string =>
+  eventText({ title, start, end, where }, body);
 
 export const createBoard = async (name: string, text?: string): Promise<Made> =>
   made("create", { name, text: text ?? newBoardText(name) });
