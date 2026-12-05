@@ -65,10 +65,11 @@
   .dag-sidepanel[data-dag-arriving] { animation-name: dag-arrive-foot; }
 }
 
-/* The dock's tray rises from the dock, at the foot of the drawing. It has no opacity in its
-   entrance: `data-dag-library-aside` fades it out for a drag, and an animation that owned opacity
-   would put it back for the frame it runs. */
-.dag-library {
+/* The dock's tray rises from the dock, at the foot of the drawing, when a person opens it — not
+   when a remembered flag brings it back on a reload. It has no opacity in its entrance:
+   `data-dag-library-aside` fades it out for a drag, and an animation that owned opacity would put
+   it back for the frame it runs. */
+.dag-library[data-dag-arriving] {
   animation: dag-arrive-up var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
 

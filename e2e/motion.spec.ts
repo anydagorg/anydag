@@ -43,6 +43,7 @@ async function durations(page: Page) {
     const panel = make("div", "dag-sidepanel");
     panel.dataset.dagArriving = "";
     const tray = make("div", "dag-library");
+    tray.dataset.dagArriving = "";
     const menu = make("div", "");
     menu.setAttribute("role", "menu");
     const tip = make("span", "dag-tip__bubble");
