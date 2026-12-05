@@ -98,6 +98,7 @@ export function exportRows<V extends string>(
   return options.map((o, i) => ({
     key: `export-${o.value}`,
     label: o.label,
+    phrase: `Export ${o.label.charAt(0).toLowerCase()}${o.label.slice(1)}`,
     icon: o.icon,
     title: o.hint,
     narrow: true,

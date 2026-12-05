@@ -119,18 +119,18 @@ test("escape lets go of the filter first and the card second", async ({ page }) 
   await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
 });
 
-test("the chord opens it, and a click outside puts it away", async ({ page }) => {
+test("the chord opens find and run, and a click outside puts it away", async ({ page }) => {
   await open(page);
 
+  /* `space O` opens the field (#676), whose last row is this card. */
   await page.locator(".dag-viewport").click({ position: { x: 20, y: 20 } });
   await page.keyboard.press("Space");
   await page.keyboard.press("o");
-  await expect(page.locator("[data-dag-boards]")).toBeVisible();
+  await expect(page.locator("[data-dag-find]")).toBeVisible();
 
-  /* The scrim, not the card: a press inside stops there, which is what lets somebody drag a row
-     from one folder to another without the card closing under their hand. */
-  await page.locator("[data-dag-boards]").click({ position: { x: 8, y: 8 } });
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
+  /* The scrim, not the card: a press inside stops there. */
+  await page.locator("[data-dag-find]").click({ position: { x: 8, y: 8 } });
+  await expect(page.locator("[data-dag-find]")).toHaveCount(0);
 });
 
 test("with no board in the URL there is no board, and the card says what to do about it", async ({ page }) => {

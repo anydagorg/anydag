@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowRight, Link as LinkMark, Lock, Pencil, Tags } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { FileKind } from "@/board/useBoard";
 import { AssistantToggle } from "@/assistant/Toggle";
@@ -9,11 +9,13 @@ import { LOCK_KEYS, toggleLock, useLocked } from "@/settings/lock";
 import { useHistoryControls, historyChords } from "@/ui/history";
 
 import { copyText } from "./clipboard";
+import { useCommands, type RunCommand } from "./commands";
 import { IconButton } from "./controls";
 import { LockButton } from "./Lock";
 import { Lockup } from "./Logo";
 import { PageMore, type MoreItem } from "./PageMore";
 import { useSidebar } from "./Shell";
+import { useTabActive } from "./tabs/keep";
 import { ancestors, leaf } from "./tree";
 
 /* A file just made from the sidebar, whose title comes next — asked where it is drawn, here, once its
@@ -165,6 +167,8 @@ export function Toolbar({
       split: rows.length > 0,
     });
 
+  /* The rows are this page's commands too: find and run lists them while this page is in front. */
+  usePageCommands(rows, locked);
   return (
     /* `data-dag-toolbar-edge`: the bar is at the window's left edge, which is where the macOS desktop
        app's traffic lights are (`--window-inset` in `chrome.css`). */
@@ -289,6 +293,27 @@ export function Toolbar({
       </div>
     </header>
   );
+}
+
+/**
+ * A page's `⋯` rows, published as find and run's commands while the page is in front (#676): the same
+ * callbacks, under the words the row says out of its menu (`phrase`). A greyed row is listed refused,
+ * in words. A row that hangs a card from the `⋯` gets no anchor from the field, and places it itself.
+ */
+function usePageCommands(rows: MoreItem[], locked: boolean): void {
+  const live = useTabActive();
+  const list = useMemo<RunCommand[]>(
+    () =>
+      rows.map((r) => ({
+        id: r.key,
+        label: r.phrase ?? r.label,
+        icon: r.icon,
+        refused: r.disabled ? (locked ? "Read only" : "Not available here") : undefined,
+        run: () => r.onSelect(null),
+      })),
+    [rows, locked],
+  );
+  useCommands(list, 0, live);
 }
 
 /**

@@ -24,6 +24,11 @@ export interface MoreItem {
   disabled?: boolean;
   /** A rule above this row: the menu is grouped by what the rows do to the file. */
   split?: boolean;
+  /**
+   * What find and run calls this row, where the label leans on the menu it is in: Export's *Board as
+   * SVG* is *Export board as SVG* in a list of every command (#676). Absent is the label.
+   */
+  phrase?: string;
 }
 
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;

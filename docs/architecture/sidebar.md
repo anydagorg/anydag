@@ -8,8 +8,8 @@
 of the window: the lockup beside the toggle — which goes home, one press from any page back to the
 welcome card, as it does in the toolbar while the column is away — then **four kinds, in this
 order**. **Places** — Home, Tasks, Calendar, Quizzes, Graph — are named rows under their own label.
-**Files** are the favourites and the tree, under theirs. **Tools** are find and run (still the
-Search control until #676), New — one row whose menu makes every kind — and the Assistant, under
+**Files** are the favourites and the tree, under theirs. **Tools** are find and run (the
+*Search* row, which opens its field: *Find and run* in [`search.md`](search.md), #676), New — one row whose menu makes every kind — and the Assistant, under
 theirs. **Housekeeping** is at the foot: the vault switcher's menu, Trash, Sync, Send feedback and
 Settings. Each label is the `dag-voice-label` (#663), and the space above it divides one kind from
 the next: there is no rule between them (decision 5.2). A place can be put away from its own menu
@@ -375,9 +375,11 @@ dropdown could not:
   Enter in the search box opens the first match.
 
 **Since #674 it also names the places**, above the files: the same `PLACES` the sidebar draws,
-matched by the same words, with a *Places* label. That is how a place put away from the column is
-still opened from find and run — and the only part of #676's field that lands here: the field, the
-commands and the passages are that issue's.
+matched by the same words, with a *Places* label. **Since #676 it is the deep end of find and
+run**: the sidebar's *Search* row and `space O` open the field (`src/ui/FindRun.tsx`, *Find and
+run* in [`search.md`](search.md)), whose last row opens this card with what was typed in its box;
+the top bar's name and a file that could not be opened still open this card directly. Search as a
+page is #677.
 
 **The list used to own the file**, and the sidebar's rows do now. `+` made a board, and
 every row carried rename, move, duplicate and delete behind a hover — `/create` had existed since the import work with no way to reach it that
