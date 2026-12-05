@@ -351,7 +351,7 @@
     {
       "id": "task.list",
       "area": "Tasks",
-      "what": "Every task, with its status, priority, due date, project and tags; one project, status or tag",
+      "what": "Every task, with its number, state, priority, due date, who, project and tags; one number, project, state or tag",
       "rest": ["GET /__board/list"],
       "cli": {"admin": false},
       "mcp": ["task_list"]
@@ -359,7 +359,7 @@
     {
       "id": "task.create",
       "area": "Tasks",
-      "what": "Make a task",
+      "what": "Make a task, with the vault's next number, in the vault's tasks folder or a project's",
       "rest": ["POST /__board/create"],
       "cli": {"admin": false},
       "mcp": ["task_create"]
@@ -367,10 +367,18 @@
     {
       "id": "task.set",
       "area": "Tasks",
-      "what": "Change a task's status, priority, due date or start date, or make a note a task and back",
+      "what": "Change a task's state (one of seven), priority, due date, start date or who, or make a note a task and back",
       "rest": ["POST /__board/task"],
       "cli": {"admin": false},
       "mcp": ["task_set"]
+    },
+    {
+      "id": "task.number",
+      "area": "Tasks",
+      "what": "Give a task the vault's next number (#31), never one given before, also after its task was trashed",
+      "rest": ["POST /__board/task/number"],
+      "cli": {"admin": false},
+      "mcp": {"via": ["task_create", "task_set"], "why": "An agent never asks for a number on its own: making a task, or making a note one, is what mints it, in the same write."}
     },
     {
       "id": "event.list",

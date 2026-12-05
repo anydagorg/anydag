@@ -167,7 +167,7 @@ test("a page that is not kept mounted has its scroll back when its tab returns",
   for (let i = 0; i < 60; i++)
     fs.writeFileSync(
       file(`task-${String(i).padStart(2, "0")}.note.md`),
-      `---\nstatus: todo\n---\n# Task ${i} of the tab check\n`,
+      `---\nkind: task\nstate: todo\n---\n# Task ${i} of the tab check\n`,
     );
   await page.goto("/?tasks=1");
   await expect(page.locator(".dag-app--tasks")).toBeVisible({ timeout: 10_000 });

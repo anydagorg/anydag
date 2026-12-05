@@ -214,7 +214,7 @@ test("at 1440 × 900 the shell and the search are at least 24 × 24", async ({ p
 
 test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 24", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  fs.writeFileSync(path.join(dir, "task.note.md"), noteText("Touch task", ["status: todo", "due: 2035-07-12"]));
+  fs.writeFileSync(path.join(dir, "task.note.md"), noteText("Touch task", ["kind: task", "state: todo", "due: 2035-07-12"]));
   fs.writeFileSync(path.join(dir, "event.note.md"), noteText("Touch event", ["start: 2035-07-12", "end: 2035-07-13"]));
   fs.writeFileSync(
     path.join(dir, "timed.note.md"),

@@ -206,6 +206,32 @@ capitals. This is not fully true today. These headings still use `text-transform
 head, Settings' prompt section, the calendar's day names, and the Assistant's day, tool and change
 labels.
 
+## The sidebar's four kinds
+
+The sidebar (#674, decisions 2.0, 2.1 and 5.2) holds four kinds, in this order, and each is told by
+its form rather than by a rule between them:
+
+| Kind | What is in it | How it is drawn |
+|---|---|---|
+| Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in `dag-sidebar__places`, under the label voice; each opens in a tab |
+| Files | the tree | the label, then the favourites (which are files) and the tree |
+| Tools | find and run, New, the Assistant | a control in `dag-sidebar__acts`, never a row of places |
+| Housekeeping | the vault switcher's menu, Settings, Trash, Send feedback, sync | at the foot, set off by space |
+
+**The label and the space are the divider.** Each section opens with `dag-voice-label` — 11px,
+heavy, `slate`, sentence case — and the 12px above it is the whole of the separation; there is no
+border between sections and no rule under the tools. The label is heavy because it is not a row;
+inside a list, heavy still means current or needs you. **Housekeeping carries no visible label**:
+it is the foot, and its own words name what it holds.
+
+**A place can be put away from its own menu**, the `⋯` on its row (`data-dag-sidebar-place-more`,
+also `shift+F10` and a right-click), whose one entry is *Put away*. It is remembered as the
+preference `dag:sidebar-places` in `PREF_KEYS`, the person's and the same in every vault, as a comma
+list of what is away so a place added later is drawn by default. Settings → Appearance → *Places in
+the sidebar* draws one switch per place (`data-dag-setting-place`) and puts it back. **A place put
+away still opens from find and run**, and **opening a vault still writes no byte of it**: the
+preference is the browser's and the app's home's, never a file in the folder.
+
 ## Space, corners and elevation
 
 - **Space**: `ui.space.*` is 4, 8, 12, 16 and 24 px (`--dag-ui-space-1` to `--dag-ui-space-5`), on
@@ -326,10 +352,11 @@ item over its siblings, a grip over its column) stays local and literal.
 drag chip are on `popover`; every dialog, scrim and sheet on `modal`; the toast stack on `toast`; a
 tooltip and the sidebar's drag ghost on `tooltip`; the dock, zoom cluster and selection bar on
 `chrome`. `check-literals.mjs` counts `z-index` and `box-shadow` literals in `chrome.css` at zero.
-Three spots are written as an offset on purpose: the model picker's popover is portalled to
+Four spots are written as an offset on purpose: the model picker's popover is portalled to
 `<body>` from inside Settings, so it is `modal + 1`; the welcome and file-problem layers cover the
-dock and sit under the floating sidebar, so they are `chrome + 1`. A new overlay reads its layer
-and never types a number.
+dock and sit under the floating sidebar, so they are `chrome + 1`; the library's tray opens from
+the dock and from the welcome, so it is `chrome + 2`. A new overlay reads its layer and never types
+a number.
 
 ### Toast
 
@@ -371,6 +398,26 @@ first; a new popover does the same. Menus are
 `role="menu"` and their rows are moved by the arrow keys. A popover is a `card` surface with an
 `outline` border, `--dag-ui-radius-surface` corners and `--dag-ui-elevation-overlay`.
 
+### The dock's tray
+
+The component library (`src/edit/Library.tsx`, `.dag-library`) is a tray that rises from the
+board's dock (#673). It is not a side panel and not a popover:
+
+- **It floats over the canvas and takes no width from it.** A `card` surface with an `outline`
+  border, `--dag-ui-radius-surface` corners and `--dag-ui-elevation-overlay`, centred on the drawing,
+  never wider than the canvas, with a body that scrolls.
+- **It stands clear of the bars.** Its foot is measured from the higher of the dock and the zoom
+  cluster (`src/ui/bottomBars.ts`), so it covers neither.
+- **It closes when its job is done**: a component placed, Escape, its ×, the dock's button or
+  `space L`. A press on the board does not close it.
+- **It steps aside for a drag that leaves it** (`data-dag-library-aside`), so what lies under it
+  takes the drop.
+- **One Escape, one thing**: the dock's `⋯`, Settings or the shortcut sheet; then the words in the
+  search; then the tray; then what is selected on the board.
+- **Focus**: a tray a person asked for puts the caret in its search, except under a coarse pointer;
+  one remembered from the last visit, or shown by a save, takes nothing. Closing it gives the focus
+  back to what opened it, and a placement gives it to the board.
+
 ### Tooltip
 
 `Tooltip` in `src/ui/Tooltip.tsx` is drawn rather than native, because the native `title` does not
@@ -390,8 +437,8 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
 - **A field's border also turns `accent`** under the ring (`dag-select`, `dag-textfield`,
   `dag-button`), so the box and the ring say the same thing.
 - **A control added to the shell gets the ring without asking**: one `:where()` rule at no
-  specificity gives every button, link and field in the toolbar, sidebar, page bar, dock and zoom
-  bar the ring, so none arrives wearing the browser's own outline. `e2e/focus-ring.spec.ts` tabs
+  specificity gives every button, link and field in the toolbar, sidebar, page bar, dock, zoom bar
+  and the dock's tray the ring, so none arrives wearing the browser's own outline. `e2e/focus-ring.spec.ts` tabs
   through the shell and fails on a stop with no ring.
 - **Shell toggles do not take the focus on a press** (`onMouseDown` is `preventDefault`), so the
   board keeps its keys. This applies to the sidebar toggle, Unlock and the dock. Tab and Enter
@@ -429,6 +476,14 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
   promoted thing (`dag-icon--accent`), and `dangerText` in a danger control.
 - **An icon-only control is an `IconButton`**, so it has a name and a tooltip. A control that has to
   be understood at first sight gets words (a `Button` with an icon before them).
+- **A task's state is one mark of seven** (`TaskGlyph`, #716), the same everywhere a task is drawn —
+  a row, a card, an embed, the sidebar, the calendar, a menu: a dashed circle with a dot for Inbox, a
+  dashed one for Backlog, an empty one for Todo, a half-filled one for In progress, one with a dot
+  for In review, a ticked one for Done and a crossed one for Cancelled. The shape says the state and the
+  colour only sorts them: `slate` for the waiting three and Cancelled, `warningText` for the two
+  under way, `successText` for Done. Never a colour alone, and never a word in its place where a row
+  has room only for the mark: the state's name is its tooltip and its label. The mark is the task's
+  checkbox; a finished task's row is struck through.
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 
