@@ -361,21 +361,75 @@
 
 /* ---- the component library ---- */
 
+/*
+ * A tray that rises from the dock (decision 3.0, #673): over the canvas, centred on the drawing, and
+ * out of the flex tree, so opening it takes no width from the page. It stands clear of **both** bars
+ * at the foot — `--bars-top` is how far up the higher of the two reaches, which `useBottomBars`
+ * measures, since a narrow canvas lifts the zoom cluster above the dock (#395). A layer over the
+ * bars, the selection and the problems pill, and under every menu, so the dock's own `⋯` and a
+ * floating sidebar still open over it.
+ */
 .dag-library {
+  --tray-w: min(640px, calc(var(--canvas-w, 100%) - 24px));
+  position: absolute;
+  left: calc(var(--canvas-mid, 50%) - var(--tray-w) / 2);
+  bottom: calc(var(--bars-top, 50px) + 8px);
+  width: var(--tray-w);
+  height: min(400px, calc(100% - var(--bars-top, 50px) - 20px));
   display: flex;
   flex-direction: column;
-  flex: none;
-  width: 272px;
-  min-height: 0;
-  border-left: 1px solid var(--dag-color-outline);
-  background: var(--dag-color-paper);
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-surface);
+  box-shadow: var(--dag-ui-elevation-overlay);
+  overflow: hidden;
+  z-index: calc(var(--dag-ui-layer-chrome) + 2) /* over the bars, the selection bar and the problems pill */;
 }
+/* Out of the way of a drag that has left it: the canvas under it is a place to drop. Not `hidden`,
+   which would take the pressed button away under a finger. */
+.dag-library[data-dag-library-aside] { opacity: 0; pointer-events: none; }
+.dag-library__title {
+  flex: none;
+  margin: 0;
+  font-size: var(--chrome-text-md);
+  font-weight: var(--dag-ui-weight-strong);
+  color: var(--dag-color-ink);
+}
+.dag-library__head { padding: 8px 8px 8px 16px; }
+.dag-library__find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 320px;
+  min-width: 0;
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-control);
+  cursor: text;
+}
+.dag-library__find > svg { flex: none; }
+.dag-library__find:focus-within { border-color: var(--dag-color-accent); }
+.dag-library__find:has(:focus-visible) { box-shadow: var(--focus-ring); }
+/* The label is the field's box, so it carries the ring the input would. */
+.dag-library__find .dag-panel__input:focus-visible { box-shadow: none; }
 .dag-library__list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px;
 }
+/* A tray is wide and low, so its rows run in as many columns as it has room for; a heading, a shelf
+   and the shapes' grid take the whole width. */
+.dag-library__list .dag-panel__group {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  align-items: start;
+  column-gap: 8px;
+}
+.dag-library__list .dag-panel__group > :not(.dag-component__block) { grid-column: 1 / -1; }
+.dag-component__block { min-width: 0; }
 .dag-component {
   display: flex;
   align-items: center;
@@ -448,7 +502,7 @@
 
 /*
  * The Objects section: shelves of pictures rather than rows of words. A tile is the
- * picture over its name; four to a row in the panel's 272px. The picture draws in the ink — a
+ * picture over its name; as many to a row as the tray has room for. The picture draws in the ink — a
  * Lucide glyph and a mono emoji take `currentColor` — and colour art brings its own, the rule a
  * brand tile follows on a card.
  */
@@ -466,11 +520,11 @@
 .dag-shelf__count { font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-regular); color: var(--dag-color-slate); }
 .dag-shelf__grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
   gap: 2px;
 }
-/* A shape's name is one word that cannot break — Parallelogram — so its shelf is three wide. */
-.dag-shapes__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 6px; }
+/* A shape's name is one word that cannot break — Parallelogram — so its tiles are wider. */
+.dag-shapes__grid { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); margin-bottom: 6px; }
 .dag-shapes__grid .dag-object__name { font-size: var(--chrome-text-xs); white-space: normal; }
 .dag-object {
   display: flex;

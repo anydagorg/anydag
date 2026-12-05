@@ -16,7 +16,7 @@ const entries: Entry[] = [
 ];
 
 const kinds: Kinds = {
-  tasks: { errand: { status: "todo" } },
+  tasks: { errand: { state: "todo" } },
   projects: { client: { status: "active" } },
   events: { standup: { start: "2026-11-15" } },
 };
@@ -45,7 +45,7 @@ describe("shownKind", () => {
   });
 
   it("wears the mark the row wears: a project before a task, and a task before an event", () => {
-    const both = { ...kinds, tasks: { ...kinds.tasks, client: { status: "done" as const } } };
+    const both = { ...kinds, tasks: { ...kinds.tasks, client: { state: "done" as const } } };
     expect(shownKind({ kind: "note", name: "client" }, both)).toBe("project");
     const eventedTask = { ...kinds, events: { ...kinds.events, errand: { start: "2026-11-15" } } };
     expect(shownKind({ kind: "note", name: "errand" }, eventedTask)).toBe("task");

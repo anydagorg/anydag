@@ -7,6 +7,7 @@ import { bodyAs, err } from "../http";
 import { MkdirBody, MvdirBody, RmdirBody } from "../schema/folders";
 import { trashAnswer, trashDays } from "../trash";
 import { relinking } from "../relink";
+import { keepCounted } from "../tasknumber";
 import { NotFound, Refused } from "../vault";
 
 export function folderRoutes(app: Hono, s: Session): void {
@@ -24,7 +25,15 @@ export function folderRoutes(app: Hono, s: Session): void {
     const body = await bodyAs(c, RmdirBody);
     const stem = body.name;
     try {
-      // To the trash, as one entry; empty only unless `recursive: true`, the boolean.
+      // To the trash, as one entry; empty only unless `recursive: true`, the boolean. The tasks in it
+      // keep their numbers counted, so none is given again (#716).
+      if (body.recursive === true) {
+        const { tasks } = await s.vault.tree();
+        keepCounted(
+          s.vault,
+          Object.entries(tasks).flatMap(([name, t]) => (name.startsWith(`${stem}/`) && t.number ? [t.number] : [])),
+        );
+      }
       const entry = await s.vault.trashFolder(stem, body.recursive === true);
       return c.json({ folder: stem, ...entry.holds, trash: trashAnswer(entry, trashDays()) });
     } catch (e) {

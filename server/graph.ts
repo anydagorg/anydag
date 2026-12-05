@@ -17,7 +17,7 @@ import { GRAPH_WIRE_VERSION, type GraphField, type GraphValue, type GraphWire } 
 import { collation } from "../src/locale";
 import { type Project, projectFolders, projectFor } from "../src/note/project";
 import { defaultHue, tagKey } from "../src/note/tags";
-import { STATUS_LABEL, STATUSES, type TaskStatus } from "../src/note/task";
+import { STATE_LABEL, STATES, type TaskState } from "../src/note/task";
 import { folderOf, type Kind, leafOf } from "./names";
 import { paced } from "./pace";
 import type { Registry } from "./tags";
@@ -33,7 +33,7 @@ export interface GraphDoc {
 }
 
 /* What the index says of a note. A template's are `null` already (`indexAnswer`). */
-const taskOf = (d: GraphDoc) => d.task as { status: TaskStatus } | null | undefined;
+const taskOf = (d: GraphDoc) => d.task as { state: TaskState } | null | undefined;
 const projectOf = (d: GraphDoc) => d.project as Project | null | undefined;
 const tagsOf = (d: GraphDoc) => d.tags as string[] | null | undefined;
 
@@ -213,6 +213,8 @@ const projectField: FieldBuilder = {
 
 /* ------------------------------------------------------------------------------------------ status */
 
+/* A task's state, one of the seven (#716). The field keeps the key `status` a saved view names. */
+
 const statusField: FieldBuilder = {
   key: "status",
   label: "Status",
@@ -222,11 +224,11 @@ const statusField: FieldBuilder = {
     const per: (string | null)[] = [];
     const seen = new Set<string>();
     await paced(docs, (d) => {
-      const s = taskOf(d)?.status ?? null;
+      const s = taskOf(d)?.state ?? null;
       if (s) seen.add(s);
       per.push(s);
     });
-    return { values: STATUSES.filter((s) => seen.has(s)).map((s) => ({ key: s, label: STATUS_LABEL[s] })), per };
+    return { values: STATES.filter((s) => seen.has(s)).map((s) => ({ key: s, label: STATE_LABEL[s] })), per };
   },
 };
 

@@ -71,7 +71,7 @@ import { draggedFiles, fileUrl } from "@/files/upload";
 import { Said } from "@/files/Said";
 import { nextHourEvent, type EventChange, type NoteEvent } from "@/note/event";
 import { projectFolders, type Project, type ProjectChange } from "@/note/project";
-import type { Task, TaskChange } from "@/note/task";
+import { finished, type Task, type TaskChange } from "@/note/task";
 import { hueVars } from "@/render/hue";
 import { chordFor } from "@/edit/bindings";
 import { middle, type NewTab } from "./tabs/intent";
@@ -196,12 +196,23 @@ const FILTER_ICON = {
  * `group` comes from `shownKind`, which is the same rule the filter uses, so the row that hides a
  * file is always the row whose mark it wears.
  */
+/**
+ * What each task item in a row's menu writes. Not a task takes the kind line alone out (T3.4): the
+ * state and the rest stay in the file, unread, and Make it a task brings them back.
+ */
+const TASK_MENU: Readonly<Record<string, TaskChange>> = {
+  "make-task": { kind: "task" },
+  "mark-todo": { state: "todo" },
+  "mark-done": { state: "done" },
+  "unmake-task": { kind: null },
+};
+
 function FileIcon({ entry, group, task, project }: { entry: Entry; group: ShownKind; task?: Task; project?: Project }) {
   /* An attachment wears its type's — a PDF, a spreadsheet, a video. */
   if (entry.kind === "file") return <AttachmentIcon name={entry.name} {...SMALL} />;
   if (group === "project" && project)
     return <Briefcase {...SMALL} className="dag-sidebar__project" style={hueVars(project.hue)} aria-hidden="true" />;
-  if (group === "task" && task) return <TaskGlyph status={task.status} />;
+  if (group === "task" && task) return <TaskGlyph state={task.state} />;
   if (group === "event") return <CalendarClock {...SMALL} className="dag-sidebar__event" aria-hidden="true" />;
   const Icon = KIND_ICON[entry.kind];
   return <Icon {...SMALL} aria-hidden="true" />;
@@ -637,8 +648,8 @@ export function Sidebar({
      longer answer on its own: a folder whose every file is hidden is not an empty folder. */
   const vacant = useMemo(() => emptyFolders(all), [all]);
   const visible = useMemo(() => filterByKind(all, hiddenKinds, kinds, currentKey), [all, hiddenKinds, kinds, currentKey]);
-  /* How many listed tasks are not done — the count beside Tasks. */
-  const openTasks = useMemo(() => notes.filter((n) => tasks[n] && tasks[n]!.status !== "done").length, [notes, tasks]);
+  /* How many listed tasks are not finished — the count beside Tasks. */
+  const openTasks = useMemo(() => notes.filter((n) => tasks[n] && !finished(tasks[n]!.state)).length, [notes, tasks]);
   const lines = useMemo(() => rowsOf(visible, openFolders, 0, [], vacant), [visible, openFolders, vacant]);
   /* The rows' keys in the order they are drawn, and where each is: what the keyboard, a selection and
      the reveal ask of a row that may not be in the DOM, answered from the list and never from the page. */
@@ -1924,7 +1935,7 @@ export function Sidebar({
                   className={current ? "dag-sidebar__row dag-sidebar__row--on" : "dag-sidebar__row"}
                   data-dag-sidebar-file={where}
                   data-dag-kind={kind}
-                  data-dag-sidebar-task={kind === "note" ? tasks[where]?.status : undefined}
+                  data-dag-sidebar-task={kind === "note" ? tasks[where]?.state : undefined}
                   data-dag-sidebar-event={kind === "note" && events[where] ? events[where].start : undefined}
                   data-dag-sidebar-drop={parentOf(where)}
                   aria-current={current ? "page" : undefined}
@@ -2113,9 +2124,7 @@ export function Sidebar({
             else if (what === "new-event") reportMake(files.newFile("event", where));
             else if (what === "new-quiz") reportMake(files.newFile("quiz", where));
             else if (what === "new-table") reportMake(files.newFile("table", where));
-            else if (what === "make-task" || what === "mark-todo") files.task(where, { status: "todo" });
-            else if (what === "mark-done") files.task(where, { status: "done" });
-            else if (what === "unmake-task") files.task(where, { status: null, due: null, start: null, priority: null });
+            else if (what in TASK_MENU) files.task(where, TASK_MENU[what]!);
             else if (what === "make-event") files.event(where, nextHourEvent());
             else if (what === "unmake-event") files.event(where, { start: null, end: null });
             else if (what === "new-folder") reportMake(files.newFolder(where));
@@ -2817,8 +2826,8 @@ function RowMenu({
           {task === null && !event ? item("make-task", "Make it a task", <SquareCheckBig {...ICON} aria-hidden="true" />) : null}
           {task ? (
             <>
-              {task.status === "done"
-                ? item("mark-todo", "Mark as to do", <TaskGlyph status="todo" size={16} />)
+              {finished(task.state)
+                ? item("mark-todo", "Reopen", <TaskGlyph state="todo" size={16} />)
                 : item("mark-done", "Mark as done", <CircleCheck {...ICON} aria-hidden="true" />)}
               {item("unmake-task", "Not a task", <CircleSlash {...ICON} aria-hidden="true" />)}
             </>

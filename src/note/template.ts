@@ -5,7 +5,7 @@
  * **The new note is a plain note afterwards.** Nothing remembers which template it came from, the
  * variables are gone from its text, and the template is never applied to a note that exists — all
  * three are what a Templater-style scripting layer would need and this refuses. A template's
- * frontmatter is carried over as it is, so a `status:` makes a task and a `start:` an event, because
+ * frontmatter is carried over as it is, so a `kind: task` makes a task and a `start:` an event, because
  * those are notes with a line and nothing else.
  *
  * Four variables, and nothing else is read: `{{title}}`, `{{date}}` (`YYYY-MM-DD`), `{{time}}`

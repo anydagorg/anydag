@@ -27,13 +27,12 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { root } from "./lib/change.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const at = (...p) => path.join(root, ...p);
 
-/** Names `DESIGN.md` records as not existing, each an open decision for the owner. */
-const PROPOSED = new Set(["color.scrim", "--dag-color-scrim"]);
+/** Names `DESIGN.md` records as not existing, each an open decision for the owner. None is open. */
+const PROPOSED = new Set();
 
 const designPath = at("DESIGN.md");
 if (!fs.existsSync(designPath)) {

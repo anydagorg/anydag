@@ -14,7 +14,7 @@ const TREE: BoardTree = {
   folders: ["work", "empty"],
   notes: ["work/notes", "todo"],
   titles: { plan: "Plan", "work/notes": "Notes" },
-  tasks: { todo: { status: "todo" } },
+  tasks: { todo: { state: "todo" } },
   projects: {},
   events: {},
   tags: {},

@@ -28,7 +28,7 @@ import { Dialog } from "./Dialog";
 import { PLACES, type Place, type PlaceId } from "./places";
 import { useSidebar } from "./Shell";
 import { tagMatches } from "./tagFilter";
-import { hueOfTag, useTagList } from "./tags/tagStore";
+import { hueOfTag, type TagInfo, useTagList } from "./tags/tagStore";
 import { openTemplates } from "./templates";
 import { cardLines, flatten, keyOf, labelOf, leaf, parentOf, prune, tokens, tree, type CardLine, type Entry } from "./tree";
 import { middle } from "./tabs/intent";
@@ -53,8 +53,8 @@ interface Props {
   titles?: Readonly<Record<string, string>>;
   /** Each document's tags, by name — what a tag chip in the box narrows the list to (#327). */
   tags?: Readonly<Record<string, readonly string[]>>;
-  /** Which notes are tasks and which are events: what a row under a tag says it is. */
-  tasks?: Readonly<Record<string, unknown>>;
+  /** Which notes are tasks and which are events: what a row under a tag says it is, and the number `#31` opens. */
+  tasks?: Readonly<Record<string, { number?: number }>>;
   events?: Readonly<Record<string, unknown>>;
   board: string | null;
   /** The note that is open, if a note is what is open. */
@@ -113,16 +113,107 @@ const NO_TABLES: string[] = [];
 const NO_FILES: string[] = [];
 const NO_TITLES: Readonly<Record<string, string>> = {};
 const NO_TAGS: Readonly<Record<string, readonly string[]>> = {};
+const NO_TASKS: Readonly<Record<string, { number?: number }>> = {};
 
 /** The 2px a folder after another, or the first file after the folders, keeps above it (`CardLine`'s `gap`). */
 const GAP = 2;
 
-/** The rows the arrows walk outside the tree: the tags `#` offers, the matches in the text and a miss's offers. */
+/** The rows the arrows walk outside the tree: the task `#31` names, the places, the tags `#` offers, the matches in the text and a miss's offers. */
 const OUTSIDE =
-  "[data-dag-search-tag-option],[data-dag-search-place],[data-dag-hit],[data-dag-hits-new-board],[data-dag-hits-new-note]";
+  "[data-dag-search-task],[data-dag-search-place],[data-dag-search-tag-option],[data-dag-hit],[data-dag-hits-new-board],[data-dag-hits-new-note]";
+/** The rows above the tree: the task `#31` names, and the tags `#` offers. */
+const BEFORE = (el: Element): boolean => el.hasAttribute("data-dag-search-tag-option") || el.hasAttribute("data-dag-search-task");
 
 /** What is typed when a tag is being picked: `#` and the start of its name. */
 const TAG_TYPED = /^#([^\s#]*)$/;
+/**
+ * What is typed to open a task by its number (#716): `#31`. A tag needs a letter, so `#` and digits
+ * alone are never one, and the card offers the task in their place.
+ */
+const TASK_TYPED = /^#(\d{1,9})$/;
+
+/** What `#31` typed into the box names: the number, and the task carrying it — of two, the shortest name. */
+function typedTask(
+  query: string,
+  tasks: Readonly<Record<string, { number?: number }>>,
+): { number: number; name: string | null } | null {
+  const m = TASK_TYPED.exec(query.trim());
+  if (!m) return null;
+  const number = Number(m[1]);
+  let name: string | null = null;
+  /* Two tasks with one number: the shortest name, then the lesser, as a `#31` in a note resolves. */
+  for (const [n, t] of Object.entries(tasks))
+    if (t.number === number && (name === null || n.length < name.length || (n.length === name.length && n < name))) name = n;
+  return { number, name };
+}
+
+/** The card's one row for `#31`: the task carrying it, or a line saying no task does. */
+function NumberedTask({
+  number,
+  name,
+  titles,
+  onOpen,
+}: {
+  number: number;
+  name: string | null;
+  titles: Readonly<Record<string, string>>;
+  onOpen(name: string): void;
+}) {
+  return (
+    <section className="dag-hits" aria-label="Task" data-dag-search-numbered={number}>
+      <h2 className="dag-hits__head dag-voice-label">Task</h2>
+      {name ? (
+        <button type="button" className="dag-board" data-dag-search-task={name} title={name} onClick={() => onOpen(name)}>
+          <KindMark kind="note" className="dag-board__kind" />
+          {titles[name] ?? leaf(name)}
+          <span className="dag-board__what dag-voice-fact">{`#${number}`}</span>
+        </button>
+      ) : (
+        <p className="dag-panel__empty" data-dag-search-task-none="">
+          {`no task is #${number} in this vault`}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The tags `#` offers while one is being picked, or a line saying none matches. */
+function TagOptions({
+  offered,
+  reading,
+  typed,
+  onPick,
+}: {
+  offered: readonly TagInfo[];
+  /** The tag list is not in yet. */
+  reading: boolean;
+  typed: string;
+  onPick(name: string): void;
+}) {
+  return (
+    <section className="dag-hits" aria-label="Tags" data-dag-search-tags="">
+      <h2 className="dag-hits__head dag-voice-label">Tags</h2>
+      {offered.map((t) => (
+        <button
+          key={t.name}
+          type="button"
+          className="dag-board"
+          data-dag-search-tag-option={t.name}
+          onClick={() => onPick(t.name)}
+        >
+          <span className="dag-tag__dot dag-board__kind" style={hueVars(t.hue)} aria-hidden="true" />
+          {t.name}
+          <span className="dag-board__what dag-voice-fact">{t.count === 1 ? "1 document" : `${t.count} documents`}</span>
+        </button>
+      ))}
+      {offered.length === 0 ? (
+        <p className="dag-panel__empty" data-dag-search-tags-empty="">
+          {reading ? "reading the tags…" : `no tag matches “${typed}”`}
+        </p>
+      ) : null}
+    </section>
+  );
+}
 
 /** What each kind wears before its name, in a row and in a hit. A board wears none in a row, as it never has. */
 const KIND_ICON = { board: Workflow, note: FileText, quiz: GraduationCap, table: Table2, file: FileGlyph } satisfies Record<
@@ -176,7 +267,7 @@ export function BoardBrowser({
   folders,
   titles = NO_TITLES,
   tags = NO_TAGS,
-  tasks = NO_TAGS,
+  tasks = NO_TASKS,
   events = NO_TAGS,
   board,
   note = null,
@@ -202,6 +293,8 @@ export function BoardBrowser({
       .sort((a, b) => Number(!tagKey(a.name).startsWith(typed)) - Number(!tagKey(b.name).startsWith(typed)))
       .slice(0, 8);
   }, [pickingWhat, known, tag]);
+  /* `#31`: the task carrying that number, opened with Enter (#716). */
+  const numbered = useMemo(() => typedTask(query, tasks), [query, tasks]);
   const words = picking ? "" : query;
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -481,12 +574,13 @@ export function BoardBrowser({
   const step = useCallback(
     (from: EventTarget | null, dir: 1 | -1) => {
       const outside = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>(OUTSIDE) ?? []);
-      const before = outside.filter((el) => el.hasAttribute("data-dag-search-tag-option"));
+      const before = outside.filter(BEFORE);
       const places = outside.filter((el) => el.hasAttribute("data-dag-search-place"));
-      const after = outside.filter((el) => !before.includes(el) && !places.includes(el));
-      /* One path, in the order the eye meets them: the tags `#` offers, the places, the tree's
-         files, the matches in the text, and a miss's offers. Each step focuses its own kind of
-         thing — a button here, a virtual row through `focusLine` — so the walk is one list. */
+      const after = outside.filter((el) => !BEFORE(el) && !places.includes(el));
+      /* One path, in the order the eye meets them: the tags `#` offers and the task `#31` names, the
+         places, the tree's files, the matches in the text, and a miss's offers. Each step focuses its
+         own kind of thing — a button here, a virtual row through `focusLine` — so the walk is one
+         list. */
       const path = [
         ...before.map((el) => ({ el, focus: () => el.focus() })),
         ...places.map((el) => ({ el, focus: () => el.focus() })),
@@ -508,19 +602,6 @@ export function BoardBrowser({
     [stops, focusLine],
   );
 
-  /**
-   * What Enter opens. The first place the words name is a place, since a put-away one has no row
-   * and this is the way back to it; then the first file left standing, then the best match in the
-   * text, then the first row, and a miss makes a board named for the words.
-   */
-  const openFirst = useCallback(() => {
-    if (placeHits.length === 1) return openPlace(placeHits[0]!.id);
-    if (query.trim() && shown[0]) return open(shown[0]);
-    if (settled && hits[0]) return openHit(hits[0]);
-    if (shown[0]) return open(shown[0]);
-    if (miss) create("board");
-  }, [placeHits, openPlace, query, shown, open, settled, hits, openHit, miss, create]);
-
   const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -529,13 +610,26 @@ export function BoardBrowser({
       /* At the start of the box, the chip before it is the next thing to take back. */
       e.preventDefault();
       dropTag();
-    } else if (e.key === "Enter" && picking) {
-      e.preventDefault();
-      if (offered[0]) pickTag(offered[0].name);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      openFirst();
+      onEnter();
     }
+  };
+
+  /* Type enough to leave one board standing and press Enter — the search is the picker. With no
+     name left standing, the best match in the text is the first row, so it is what opens; with
+     nothing at all, the first of the two offers — New board — is what Enter makes. `#31` opens
+     task 31, a single place the words name opens that place, and while a tag is being picked Enter
+     picks the first one offered. */
+  const onEnter = () => {
+    if (numbered?.name) open({ kind: "note", name: numbered.name, title: titles[numbered.name] });
+    else if (picking) {
+      if (offered[0]) pickTag(offered[0].name);
+    } else if (placeHits.length === 1) openPlace(placeHits[0]!.id);
+    else if (query.trim() && shown[0]) open(shown[0]);
+    else if (settled && hits[0]) openHit(hits[0]);
+    else if (shown[0]) open(shown[0]);
+    else if (miss) create("board");
   };
 
   const onListKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -707,28 +801,10 @@ export function BoardBrowser({
       </div>
 
       <div className="dag-panel__list" ref={listRef} onKeyDown={onListKey} onScroll={syncView}>
-        {picking ? (
-          <section className="dag-hits" aria-label="Tags" data-dag-search-tags="">
-            <h2 className="dag-hits__head dag-voice-label">Tags</h2>
-            {offered.map((t) => (
-              <button
-                key={t.name}
-                type="button"
-                className="dag-board"
-                data-dag-search-tag-option={t.name}
-                onClick={() => pickTag(t.name)}
-              >
-                <span className="dag-tag__dot dag-board__kind" style={hueVars(t.hue)} aria-hidden="true" />
-                {t.name}
-                <span className="dag-board__what dag-voice-fact">{t.count === 1 ? "1 document" : `${t.count} documents`}</span>
-              </button>
-            ))}
-            {offered.length === 0 ? (
-              <p className="dag-panel__empty" data-dag-search-tags-empty="">
-                {known === null ? "reading the tags…" : `no tag matches “${query.slice(1)}”`}
-              </p>
-            ) : null}
-          </section>
+        {numbered ? (
+          <NumberedTask {...numbered} titles={titles} onOpen={(name) => open({ kind: "note", name, title: titles[name] })} />
+        ) : picking ? (
+          <TagOptions offered={offered} reading={known === null} typed={query.slice(1)} onPick={pickTag} />
         ) : null}
 
         <PlaceHits places={placeHits} onOpen={openPlace} />

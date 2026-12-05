@@ -1,7 +1,7 @@
 /**
  * A project: a folder holding a note whose frontmatter has a `project:`.
  *
- * The task decision one level up. A task is a note with a `status:`; a project is a note with a
+ * The task decision one level up. A task is a note that says `kind: task`; a project is a note with a
  * `project:`, and the folder it sits in is the project — so it has an id, a title, a description in
  * the block editor, references, backlinks, search and share because it is a note, and a folder
  * gains nothing it did not have. The value is the project's status; `hue:` beside it is its colour.
@@ -38,7 +38,7 @@ export interface ProjectChange {
 /**
  * A `project:` value, or `undefined` when it is not one of the three. Lenient in case and blanks
  * only — `project: yes` or `project: true` is somebody meaning something the three cannot hold,
- * and two parsers agreeing on a table of synonyms for ever is the cost `statusOf` refused too.
+ * and two parsers agreeing on a table of synonyms for ever is the cost `stateOf` refused too.
  */
 export function projectStatusOf(raw: unknown): ProjectStatus | undefined {
   if (typeof raw !== "string") return undefined;

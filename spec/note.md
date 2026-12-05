@@ -2,13 +2,16 @@
 
 A note is a Markdown file. It may start with a YAML frontmatter, and everything after that is the
 **body**: GitHub-flavoured Markdown (CommonMark plus GFM tables, task lists, strikethrough and
-autolinks), with `$…$` equations and `[[wikilinks]]`. A few frontmatter keys make a note a **task**, a
-**project** or an **event**. Every other key is the author's, and every writer keeps it.
+autolinks), with `$…$` equations, `[[wikilinks]]` and `#31` task numbers. A few frontmatter keys make
+a note a **task**, a **project** or an **event**. Every other key is the author's, and every writer
+keeps it.
 
 ```markdown
 ---
 title: Ship the sync server
-status: in-progress
+kind: task
+number: 31
+state: in-progress
 due: 2026-10-03
 priority: high
 tags: [sync, release]
@@ -60,23 +63,53 @@ none of them.
 |---|---|
 | `title` | the note's title, when it is a string that is not blank, trimmed. Otherwise there is none, and an app may show the file's name. |
 | `id` | the document id ([`vault.md`](vault.md), *Document ids*) |
-| `status` `due` `start` `priority` | a **task** (below) |
+| `kind` | what the note is: `task` (below); `event` and `project` are reserved |
+| `number` `state` `due` `start` `priority` `who` | a **task** (below), when `kind` is `task` |
 | `project` `hue` | a **project** (below) |
 | `start` `end` | an **event** (below), unless the note is a task |
 | `tags` | the **tags** (below) |
 
+A `status:` line is not one of them. It is the author's, like any key the table does not name.
+
+#### Kind
+
+`kind` says what a note is. Its value is read when it is a string: trimmed and lower-cased, it is one
+of `task`, `event` and `project`. Anything else, another word or a value that is not a string, is no
+kind, and the line is the author's. A reader reports the kind, or none.
+
+- `task` makes the note a task (below).
+- `event` and `project` are **reserved**. A reader reports them as the kind and reads nothing more
+  from them yet: an event is still a note with a `start:` moment and a project a note with a
+  `project:`, whatever their kind says. A writer must not give either word another meaning.
+
+Cases: `kind-reserved`, `kind-unknown`.
+
 #### Task
 
-A note is a task when `status` is a string that names a status. Before comparing, the value is
-trimmed, lower-cased, and each run of white space or `_` becomes one `-`, and `to-do` means `todo`:
+A note is a task when its `kind` is `task`, **and only then**. Its fields:
 
 | Field | Values | When missing or wrong |
 |---|---|---|
-| `status` | `todo` `in-progress` `done` | not a task |
+| `state` | `inbox` `backlog` `todo` `in-progress` `in-review` `done` `cancelled` | `inbox` |
+| `number` | a whole number from 1 to 2⁵³ − 1, or a string of one to fifteen digits with an optional leading `#` (`"31"`, `"#31"`), trimmed | absent |
 | `due`, `start` | a calendar date `YYYY-MM-DD` (year ≥ 1, a real day of the proleptic Gregorian calendar), trimmed | absent |
 | `priority` | `urgent` `high` `medium` `low` (trimmed, any case) | absent |
+| `who` | a string that is not blank, trimmed: the agent the task is handed to | absent (the person's own) |
 
-Cases: `task`, `task-invalid-values`, `not-a-task`.
+Before a state is compared, the value is trimmed, lower-cased, and each run of white space or `_`
+becomes one `-`. `to-do` means `todo` and `canceled` means `cancelled`. A state that is none of the
+seven reads as `inbox`, and its line is left as it is. `done` and `cancelled` are **finished**: an
+app never draws a finished task as overdue.
+
+A task's `number` is the vault's count for it, said and typed `#31`. The app gives it
+([`vault.md`](vault.md), *Task numbers*). A reader reports the number it finds and does not check
+that no other task has it. A task with no `number:` line has none until a writer gives it one.
+
+Before v0.2 (#716) a note was a task when it had a `status:` of `todo`, `in-progress` or `done`. Such
+a note is a plain note now, or an event when its `start:` is a moment. No reader or writer changes
+it on its own.
+
+Cases: `task`, `task-no-state`, `task-invalid-values`, `not-a-task`, `status-start-is-event`.
 
 #### Project
 
@@ -86,7 +119,8 @@ any case), or absent. A project's folder holds its tasks, which is the app's bus
 
 #### Event
 
-A note is an event when it is **not a task** and `start` is a *moment*. A moment is one of:
+A note is an event when it is **not a task** (its `kind` is not `task`) and `start` is a *moment*. A
+moment is one of:
 
 - a date, `YYYY-MM-DD`, as for a task: an all-day event;
 - a time, `YYYY-MM-DD` then `T`, `t` or a space, `HH:MM`, optional `:SS`, and an optional zone, which
@@ -96,7 +130,8 @@ A note is an event when it is **not a task** and `start` is a *moment*. A moment
 
 `end` is read the same way, and it is kept only when it is the same kind (date or time) as `start`. An
 end before the start is the app's to flag and does not change the reading. Cases: `event-all-day`,
-`event-timed`, `event-mismatched-end`, `task-wins-over-event`.
+`event-timed`, `event-mismatched-end`, `task-wins-over-event`, `status-start-is-event`,
+`kind-reserved`.
 
 #### Tags
 
@@ -123,8 +158,8 @@ The body is CommonMark with GFM. Two extensions are part of this format:
   `\$` is a dollar. `$$…$$` within a line is display maths. A `$$` line opens a display block that
   runs to the next `$$` line. `\$` outside maths is a literal dollar. Nothing in code is maths.
   Case: `math`.
-- **References**: `dag:` links and embeds and `[[wikilinks]]` ([`references.md`](references.md)).
-  Case: `references`.
+- **References**: `dag:` links and embeds, `[[wikilinks]]` and `#31` task numbers
+  ([`references.md`](references.md)). Case: `references`.
 
 ## Writing
 
@@ -154,6 +189,27 @@ An edit is `{"frontmatter": {key: value | null}}`, a string per key, applied in 
 - Every other line, comments included, is left as it was.
 
 Cases: `replace-keep-unknown`, `multi-line-key`, `remove-last-key`, `id`.
+
+### A task
+
+An edit is `{"task": {"kind"?, "number"?, "state"?, "priority"?, "due"?, "start"?, "who"?}}`. A field
+left out stays as it is, and `null` takes its line out. The lines are set by *Setting keys*, in the
+order `kind`, `number`, `state`, `priority`, `due`, `start`, `who`, with three rules of their own:
+
+- **Making a note a task** (`"kind": "task"`) writes `state: inbox` too, unless the edit names a
+  state or the note already has a `state:` line that names one of the seven. A task made a note and
+  then a task again keeps the state it had.
+- **Making a task a note** (`"kind": null`) takes the `kind:` line out and nothing else. Its other
+  task lines stay, unread, and are read again if the kind comes back.
+- A `number:` the note did not have goes **right after the `kind:` line's lines** when there is
+  one, and at the end of the block otherwise.
+
+`state`, `priority`, `due` and `start` are written bare. A `who` is written bare when every YAML
+(1.1 and 1.2) reads it back as the same string, and otherwise as a JSON string: `yes`, `123`, a
+name holding `: `. That is the tags writer's rule (below). A writer never writes `status:`.
+
+Cases: `task-make`, `task-unmake`, `task-remake`, `task-number`, `task-state`, `task-who`,
+`task-status-kept`.
 
 ### Tags
 

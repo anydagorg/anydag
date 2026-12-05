@@ -5,7 +5,17 @@ import { Switch, TextField } from "@/ui/controls";
 
 import { SETTLE } from "../feedback";
 import { refuseLocked, useLocked } from "../lock";
-import { ATTACHMENTS, TEMPLATES, UPDATE_LINKS, readFlag, readPref, resetPrefs, writeFlag, writePref } from "../prefs";
+import {
+  ATTACHMENTS,
+  TASKS_FOLDER,
+  TEMPLATES,
+  UPDATE_LINKS,
+  readFlag,
+  readPref,
+  resetPrefs,
+  writeFlag,
+  writePref,
+} from "../prefs";
 import { usePref } from "../usePref";
 import { resetSettingsWithUndo, writeSettings, type PasteSize } from "../store";
 import { useSettings } from "../useSettings";
@@ -31,6 +41,14 @@ const PLACEMENT: { value: PasteSize; label: string; hint: string }[] = [
  * **Unused images covers the open board only**, never the vault: the same refusal `/rmdir` makes by
  * not being recursive. A vault-wide button is one click that reaches into every board.
  */
+const OUTSIDE = "That has to be a folder inside the vault.";
+
+/** A folder typed into a setting, its slashes at the ends trimmed: `null` when it leaves the vault. */
+function folderIn(draft: string): string | null {
+  const v = draft.trim().replace(/^\/+|\/+$/g, "");
+  return v.split("/").some((part) => part === ".." || part === ".") || v.includes("\\") ? null : v;
+}
+
 export function FilesPane({ boardName }: { boardName: string | null }) {
   const s = useSettings();
 
@@ -40,12 +58,9 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
   const [links, setLinks] = useState(() => readFlag(UPDATE_LINKS, true));
 
   const commit = () => {
-    const v = draft.trim().replace(/^\/+|\/+$/g, "");
-    if (v.split("/").some((part) => part === ".." || part === ".") || v.includes("\\")) {
-      setProblem("That has to be a folder inside the vault.");
-      return;
-    }
-    setProblem(null);
+    const v = folderIn(draft);
+    setProblem(v === null ? OUTSIDE : null);
+    if (v === null) return;
     setDraft(v);
     if (v !== stored) writePref(ATTACHMENTS, v || null);
   };
@@ -89,7 +104,23 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
       </Group>
 
       <Group title="Templates">
-        <TemplatesFolder />
+        <FolderSetting
+          pref={TEMPLATES}
+          hook="templates"
+          label="Templates folder"
+          hint="Notes in this folder are offered by New note from template. Empty uses Templates, when the vault has one."
+          placeholder="Templates"
+        />
+      </Group>
+
+      <Group title="Tasks">
+        <FolderSetting
+          pref={TASKS_FOLDER}
+          hook="tasks-folder"
+          label="Tasks folder"
+          hint="New tasks are made here, unless they are made in a project. Empty uses Tasks, made by the first task."
+          placeholder="Tasks"
+        />
       </Group>
 
       <Group title="Links">
@@ -166,7 +197,7 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
         what="Files and images"
         onReset={() => {
           const undoPaste = resetSettingsWithUndo(["paste"]);
-          const undoPrefs = resetPrefs([ATTACHMENTS, TEMPLATES, UPDATE_LINKS]);
+          const undoPrefs = resetPrefs([ATTACHMENTS, TEMPLATES, TASKS_FOLDER, UPDATE_LINKS]);
           setDraft("");
           setLinks(true);
           setProblem(null);
@@ -183,43 +214,50 @@ export function FilesPane({ boardName }: { boardName: string | null }) {
 }
 
 /**
- * The folder note templates are kept in. Empty is the default, `Templates` — used when that folder
- * exists, and never made by the app: **opening a vault writes nothing**, and a setting that named a
- * folder would be no reason to start. A folder that is not there yet simply holds no templates.
+ * A folder the vault keeps one kind of thing in: its note templates (empty is `Templates`, used when
+ * that folder exists) or its new tasks (empty is `Tasks`, made by the first task, #716). Neither is
+ * made by the app on its own: **opening a vault writes nothing**, and a setting that named a folder
+ * would be no reason to start.
  *
  * Saved on Enter or when the field is left, as the attachments folder is, and Escape takes the
  * change back. The draft follows the stored value, so a reset and its Undo are drawn.
  */
-function TemplatesFolder() {
-  const stored = usePref(TEMPLATES) ?? "";
+function FolderSetting({
+  pref,
+  hook,
+  label,
+  hint,
+  placeholder,
+}: {
+  pref: typeof TEMPLATES | typeof TASKS_FOLDER;
+  /** What the suite finds the field by: `data-dag-setting-<hook>`. */
+  hook: string;
+  label: string;
+  hint: string;
+  placeholder: string;
+}) {
+  const stored = usePref(pref) ?? "";
   const [draft, setDraft] = useState(stored);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => setDraft(stored), [stored]);
 
   const commit = () => {
-    const v = draft.trim().replace(/^\/+|\/+$/g, "");
-    if (v.split("/").some((part) => part === ".." || part === ".") || v.includes("\\")) {
-      setProblem("That has to be a folder inside the vault.");
-      return;
-    }
-    setProblem(null);
+    const v = folderIn(draft);
+    setProblem(v === null ? OUTSIDE : null);
+    if (v === null) return;
     setDraft(v);
-    if (v !== stored) writePref(TEMPLATES, v || null);
+    if (v !== stored) writePref(pref, v || null);
   };
 
   return (
     <>
-      <Field
-        label="Templates folder"
-        hint="Notes in this folder are offered by New note from template. Empty uses Templates, when the vault has one."
-        save={TEMPLATES}
-      >
+      <Field label={label} hint={hint} save={pref}>
         <TextField
           wide
-          data-dag-setting-templates=""
+          {...{ [`data-dag-setting-${hook}`]: "" }}
           spellCheck={false}
           autoComplete="off"
-          placeholder="Templates"
+          placeholder={placeholder}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
@@ -238,7 +276,7 @@ function TemplatesFolder() {
         />
       </Field>
       {problem ? (
-        <p className="dag-settings__problem" role="alert" data-dag-setting-templates-problem="">
+        <p className="dag-settings__problem" role="alert" {...{ [`data-dag-setting-${hook}-problem`]: "" }}>
           {problem}
         </p>
       ) : null}
