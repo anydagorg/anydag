@@ -586,7 +586,7 @@ it, and anything else that floats over a page (the library, a card) is not docke
 
 - **Each tenant is opened by its button at the end of the window row**, which never moves. Pressing
   the open one's button closes the panel; pressing the other swaps the tenant. Any other way in — a
-  double-click on an item, `space A` — swaps the same way; the rule is one function,
+  double-click on an item, `space A`, `Ctrl/⌘+Shift+\` or `Ctrl/⌘+J` — swaps the same way; the rule is one function,
   `src/ui/sidePanelRule.ts`.
 - **One width for both, 360px** by default (`--sidepanel-w`, `src/ui/sidePanelWidth.ts`, 320 to
   720 and never more than half the window): switching tenants never moves the page, and at 1440px
@@ -599,8 +599,9 @@ it, and anything else that floats over a page (the library, a card) is not docke
   it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
   is the panel's *Open in Assistant*.
 - **Where it is drawn is *What gives way*'s** (below): docked beside the page, a drawer over it, or
-  under 720px a sheet over the whole window, closed from its own head. A drag of its edge stops where
-  the page keeps its floor beside the docked sidebar.
+  under 720px a sheet over the whole window, closed from its own head or by Escape. A drag of its edge
+  stops where the page keeps its floor beside the docked sidebar. **Docked, Escape never closes it**;
+  its button, `Ctrl/⌘+Shift+\` or `Ctrl/⌘+J` does (*The keys every page shares*).
 
 ## What gives way
 
@@ -841,7 +842,7 @@ Three surfaces predate the frame. The flashcards dialog has its own scrim, paint
 ### Find and run
 
 **One field finds and runs** (#676, decision 2.2): `FindRun` in `src/ui/FindRun.tsx`, a `Dialog`
-(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row and `space O` open.
+(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row, `Ctrl/⌘+K` and `space O` open.
 
 - **Three groups, in this order, each under a label in the label voice** (`dag-voice-label`): *Files
   and places*, *Commands*, *In the text*. A group with nothing in it is not drawn; a label is never a
@@ -906,7 +907,8 @@ board's dock (#673). It is not a side panel and not a popover:
 - **It steps aside for a drag that leaves it** (`data-dag-library-aside`), so what lies under it
   takes the drop.
 - **One Escape, one thing**: the dock's `⋯`, Settings or the shortcut sheet; then the words in the
-  search; then the tray; then what is selected on the board.
+  search; then the tray; then what is selected on the board — the window's one order
+  (*The keys every page shares*).
 - **Focus**: a tray a person asked for puts the caret in its search, except under a coarse pointer;
   one remembered from the last visit, or shown by a save, takes nothing. Closing it gives the focus
   back to what opened it, and a placement gives it to the board.
@@ -915,7 +917,8 @@ board's dock (#673). It is not a side panel and not a popover:
 
 `Tooltip` in `src/ui/Tooltip.tsx` is drawn rather than native, because the native `title` does not
 appear reliably in the desktop app on macOS. It shows after 400ms on hover or focus
-(`TOOLTIP_DELAY_MS`), hides on press, blur or Escape, and only one is shown at a time. It says the
+(`TOOLTIP_DELAY_MS`), hides on press, blur or Escape — any Escape, wherever the focus is, and that
+press does nothing else — and only one is shown at a time. It says the
 control's name, then the chord in parentheses. It is a `card` bubble with `ink` text, on
 `--dag-ui-layer-tooltip`: above a dialog, a sheet, a toast and the board.
 
@@ -940,6 +943,43 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
   a dialog closes; the caller does, where it matters.
 - A control blocked by the read-only lock keeps its press and the same ring, over its dimmed face
   (`data-dag-readonly-blocked`).
+
+## The keys every page shares
+
+**The board keeps its leader; the app's keys are chords** (#681, decisions 6.0, 6.2 and 6.3). `space`
+then a letter is the board's vocabulary for making and arranging, unchanged, and `space O` still
+opens find and run there. Everything that is the app's has a chord with a modifier, which works on
+every page and while the caret is in a note. **One table holds them**, `APP_CHORDS` in
+`src/ui/appKeys.ts`: the window's handler (`src/ui/useAppKeys.ts`) matches it, and every place that
+prints one reads it — the sidebar's field, find and run's commands, the tooltips and the shortcuts
+sheet. A chord is never typed into a label.
+
+| Chord | What it does |
+|---|---|
+| `Ctrl/⌘+K` | Find and run. **In a note with text selected it makes the selection a link**; with nothing selected it opens the field |
+| `Ctrl/⌘+Shift+\` | Shows or hides Details |
+| `Ctrl/⌘+J` | Shows or hides the Assistant |
+| `Ctrl/⌘+\` | The sidebar, as before |
+| `Ctrl/⌘+,` | Settings, as before; the tab keys stay as they are |
+| `F6`, `Shift+F6` | The next region of the window, and the one before |
+
+- **The page takes the chord from the browser** where it has the focus (`preventDefault`, in the
+  capture phase): `Ctrl+K` is Firefox's search bar, `Ctrl+J` Chrome's downloads, `F6` the address
+  bar. While a dialog is up the chords do nothing, and `F6` is the browser's again.
+- **`F6` walks the regions in reading order**: sidebar, window row, page header, page, side panel
+  (`REGIONS` in `src/ui/regions.ts`). It lands on the region's current thing — the open file's row,
+  the tab in front, the board, the note's text, the Assistant's field — or its first control, and
+  the focus ring shows where. A closed region is skipped; a sheet over the window is the only region
+  while it is up.
+- **Escape closes one thing at a time, innermost first** (`ESCAPE_ORDER` in `src/ui/escape.ts`): a
+  menu, popover or tooltip; find and run or a dialog; the dock's tray; the side panel when it is a
+  drawer; then what is selected. **A docked side panel is not closed by Escape.** A sheet over the
+  window closes from wherever the focus is; the drawer over the page's edge (*What gives way*) only
+  from inside it, since the page beside it is in view. Each thing still closes itself; a handler for a layer further out asks `escapeLayer` which layer the press is for,
+  and lets it go by unless the answer is its own.
+
+`npm run check:design` holds this table to `APP_CHORDS`, and the two orders here to `REGIONS` and
+`ESCAPE_ORDER`; `test/app-keys.test.ts` holds the orders themselves.
 
 ## Motion
 

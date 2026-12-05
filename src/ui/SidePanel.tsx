@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import { setDetailsHost } from "@/ui/details";
+import { escapeFor } from "@/ui/escape";
 import { startDrag } from "@/ui/pointerDrag";
 import { dragRoom, type PanelAt } from "@/ui/giveWay";
 import type { Tenant } from "@/ui/sidePanelRule";
@@ -92,7 +93,8 @@ export function SidePanel({
     };
     const key = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
-      if (!frame.current?.contains(document.activeElement)) return;
+      /* Only when the press is for the drawer: a menu or a dialog over it has it first (`ui/escape.ts`). */
+      if (!frame.current?.contains(document.activeElement) || !escapeFor(e, "drawer")) return;
       e.preventDefault();
       onClose();
       document

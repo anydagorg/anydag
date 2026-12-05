@@ -70,7 +70,7 @@ import type { EventChange, NoteEvent } from "@/note/event";
 import type { TurnKind } from "@/note/turn";
 import type { Project, ProjectChange } from "@/note/project";
 import { finished, type Task, type TaskChange } from "@/note/task";
-import { chordFor } from "@/edit/bindings";
+import { chordCaps } from "@/ui/appKeys";
 import { middle, type NewTab } from "./tabs/intent";
 import type { SettingsTab } from "@/settings/tabs";
 import { loadVaults } from "@/vault/api";
@@ -1414,7 +1414,8 @@ export function Sidebar({
     setAway(id, true);
   };
 
-  const searchChord = chordFor("boards");
+  /* Find and run's chord beside its name (#681, decision 6.2): the one that works on every page. */
+  const searchChord = chordCaps("find");
   const hiddenSaid = hiddenWords(hiddenKinds);
   const menuLine = mode?.kind === "menu" ? lines.find((r) => rowKey(r) === mode.key) : undefined;
 
@@ -2163,9 +2164,9 @@ export function Sidebar({
         <button type="button" className="dag-sidebar__act" data-dag-sidebar-search="" onClick={() => ask("search")}>
           <Search {...ICON} aria-hidden="true" />
           <span>Search</span>
-          {searchChord && !sheet ? (
+          {!sheet ? (
             <span className="dag-sidebar__keys" aria-hidden="true">
-              {searchChord.split(" ").map((k) => (
+              {searchChord.map((k) => (
                 <kbd key={k}>{k}</kbd>
               ))}
             </span>
