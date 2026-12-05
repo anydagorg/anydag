@@ -44,6 +44,8 @@ export interface NewTaskDraft {
   priority: Priority | null;
   project: string | null;
   due: string | null;
+  /** The week it is made into: a task made on *This week* lands in it (#726), unless its state is Inbox or Backlog. */
+  week?: string;
   /** The tags it is made with: the one the Tasks page is showing, so a task made there stays in view. */
   tags?: readonly string[];
 }
@@ -68,6 +70,7 @@ export function newTaskText(d: NewTaskDraft, description = "", called?: string):
     state: d.state,
     ...(d.priority ? { priority: d.priority } : {}),
     ...(d.due ? { due: d.due } : {}),
+    ...(d.week && d.state !== "inbox" && d.state !== "backlog" ? { week: d.week } : {}),
   });
   if (d.project && called) text = withJoin(text, { project: called });
   return d.tags?.length ? withTags(text, { add: d.tags }) : text;

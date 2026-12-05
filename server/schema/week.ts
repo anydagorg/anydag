@@ -6,16 +6,24 @@
 
 import { z } from "zod";
 
-import { dueOf } from "../../src/note/task";
+import { dueOf, STATES, stateOf, type TaskState } from "../../src/note/task";
 import { weekOf } from "../../src/note/week";
+import { err } from "../http";
 import { about, body, field, json, kept, named, param } from "./fields";
 import { either, str } from "./docs";
 import { route } from "./row";
 import { Task } from "./shapes";
 
+/** A state sent with a plan: one of the seven, never `null` — a line taken out is `/__board/task`'s. */
+function stateAsked(raw: unknown): TaskState {
+  const state = stateOf(raw);
+  if (!state) throw err(400, `\`${str(raw)}\` is not a state: ${STATES.join(", ")}`);
+  return state;
+}
+
 export const PlanBody = body(
   "PlanBody",
-  "A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day.",
+  "A task's week and its day. A field left out stays as it is; `null` takes its line out. At least one of `week` and `day` is sent. A day sets the week to the one that holds it; a week that does not hold the task's day takes the day off; no week, no day. `state`, sent with them, is written in the same write.",
   {
     name: kept(z.string(), "The task's note name."),
     week: field(
@@ -28,6 +36,12 @@ export const PlanBody = body(
       z.string().nullable(),
       "Its pick for a day, `YYYY-MM-DD`, or `null` to take the pick off. A task has a day, not an hour.",
       (raw) => either(raw, dueOf, `\`${str(raw)}\` is not a date: write it YYYY-MM-DD`),
+      "skip",
+    ),
+    state: field(
+      z.enum(STATES),
+      "Its state, written in the same write as the week and the day. A move into Backlog that takes the week off, and the way back that gives it one, is one line in the log: the change of state.",
+      stateAsked,
       "skip",
     ),
   },
@@ -54,14 +68,14 @@ export const WEEK_ROUTES = [
     operationId: "taskPlan",
     summary: "Set or clear a task's week and day",
     description:
-      "Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change; a file keeps its line ends and its byte-order mark.",
+      "Recomputed over the text that beat it on a conflict, as `/__board/task` is: two lines nobody else is likely to be writing. Only the `week:` and `day:` lines change, and `state:` when it is sent; a file keeps its line ends and its byte-order mark.",
     tag: TAG,
     body: { schema: PlanBody },
     answers: {
       200: json("The task as it is now.", z.object({ name: z.string(), task: Task })),
     },
     refuses: {
-      400: "A week or a date that does not read; neither sent; a day outside the week sent with it; or a note that is not a task.",
+      400: "A week, a date or a state that does not read; neither `week` nor `day` sent; a day outside the week sent with it; or a note that is not a task.",
       404: "No such note.",
       409: "The note kept changing underneath the edit.",
     },
@@ -72,7 +86,7 @@ export const WEEK_ROUTES = [
     operationId: "week",
     summary: "A week's tasks",
     description:
-      "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
+      "The tasks planned for a week, and — for this week — every task carried into it from a week that ended with it unfinished, or finished during this week, each with what its plan says today. Carried over is worked out from the `week:` line and today, in the vault's time zone; nothing is written.",
     tag: TAG,
     query: z.object({
       week: param("The week, `2026-W49`; left out, this week.", z.string().optional()),

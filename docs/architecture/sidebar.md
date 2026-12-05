@@ -644,7 +644,9 @@ Every kind of document has one — board, note, quiz, table, attachment — and 
 Calendar, the Graph, Quizzes, the Trash, the Assistant, Search (#677) and Home, which is what a new
 tab shows. Which page a tab is, its
 label and its mark are each a `switch` ending in `assertNever` (`kindOf`, `tabLabel`, `identity` in
-`model.ts`).
+`model.ts`). The Tasks module has two places, so two tabs: *This week* (`?tasks=week`), which the
+sidebar's Tasks row and find and run open (#726), and all of the tasks (`?tasks=1`); see *This week*
+in [`tasks-projects-calendar.md`](tasks-projects-calendar.md).
 
 **Not the page foot.** A board's pages are `PageFoot` along the bottom and own `dag-pagefoot*` and
 `data-dag-page*`. These are `dag-doctabs*`, `data-dag-doctab*` and `dag-docs` (the column the strip

@@ -136,7 +136,7 @@ a dialog closes on the key aimed at it, the board's chain lets go of the pick an
 went wrong was the things further out answering the same press. So **every handler for a layer
 further out than a menu asks `escapeLayer(e)`** which layer the press is for, and lets it go by unless
 it is its own: the board's chain (`escapeOver` in `useEditor`), the library's tray, the drawer
-(`useAppKeys`), the Tasks page's and the Graph page's selection. The answer is worked out once per
+(`useAppKeys`), the selection of Tasks and This week (`taskList.tsx`) and of the Graph page. The answer is worked out once per
 press, by `installEscape` — the window's first key listener, installed in `main.tsx` before the first
 render — from the document as the key found it, so a handler that closes something cannot change
 what the next handler is told. That listener also puts a tooltip away itself and stops the press:
@@ -150,7 +150,7 @@ Every Escape handler in `src/`, and where it sits in the order:
 | find and run or a dialog | `Dialog` (find and run, Settings, feedback, the logs question), with what their fields take first — `FindRun` empties its words, then shuts; `Settings` and its panes (`Ai`, `Files`, `Sync`, `Tags`); `FeedbackCard`; *What's sent* (`telemetry/Prompt`); `Export`; `RewriteDialog`; `GenerateCards`; `Shortcuts` (closed by the board's chain) |
 | the dock's tray | `Library` (its search empties first) and the board's chain (`onTrayEscape`) |
 | the side panel, as a drawer | `useAppKeys` (`closeDrawer`) |
-| what is selected | the board's chain in `useEditor` (the pick, the selection, a picked link, then the pen); `Tasks`; `GraphPage`; the sidebar's chosen rows; a table's active cell (`Grid`) |
+| what is selected | the board's chain in `useEditor` (the pick, the selection, a picked link, then the pen); Tasks and This week, through `useListKeys` and `usePageKeys` (`taskList.tsx`) — on This week the selection, then the Todo column it pulled out; `GraphPage`; the sidebar's chosen rows; a table's active cell (`Grid`) |
 | not in the order: a gesture or a field let go | a drag in flight (`useEditor`, `trayDrag`, `Calendar`); a rename or an edit in place (`Rename`, the page header's title in `Toolbar`, `NoteTitle`, `PlaceRow`, `PageFoot`, `EventBar`, `NewTask`, the Tasks filter's words, `SearchPage`'s field, `CardText`, `PromptItem`, `callout`, `math`, `RichField`, `FieldEditor`, the sidebar's rename); the logs question's toast, where Escape is *No* (`telemetry/Prompt`); the Inspector's source, which hands the focus back to the board and leaves the panel open (`editor.leave`) |
 
 **Before #681 the board's chain closed the editor panel** between the pick and the selection, and the

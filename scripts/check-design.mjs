@@ -282,6 +282,7 @@ for (const reader of COLUMN_READERS)
  */
 const HEADER_PAGES = [
   { page: "Tasks", file: "src/ui/Tasks.tsx", given: true, bar: "dag-tasks__bar" },
+  { page: "This week", file: "src/ui/ThisWeek.tsx", given: true, bar: null },
   { page: "the Calendar", file: "src/ui/Calendar.tsx", given: true, bar: "dag-calendar__bar" },
   { page: "the Graph", file: "src/ui/graph/GraphPage.tsx", given: true, bar: "dag-graph__hint" },
   { page: "Quizzes", file: "src/ui/quiz/Gallery.tsx", given: true, bar: "dag-quizzes__bar" },
@@ -490,6 +491,32 @@ const keyProblems = [];
   if (!/appChordOf/.test(read("src", "ui", "useAppKeys.ts"))) keyProblems.push("the window's handler does not match APP_CHORDS");
 }
 
+/* ---- This week: four bands, three answers, a count told by length (#726) ---- */
+
+/*
+ * DESIGN.md's *This week*: the bands come in one order under one name each, a carried row offers its
+ * three answers in one order, and the header's bar is a `progressbar` that says its value, so the
+ * count is never told by a hue. Read off the model and the page, which is where they are written.
+ */
+const WEEK_BANDS = ["Carried over", "Today", "Left this week", "Done this week"];
+const WEEK_ANSWERS = ["Keep", "Backlog", "Cancel"];
+const weekProblems = [];
+{
+  const read = (file) => (fs.existsSync(at(file)) ? fs.readFileSync(at(file), "utf8") : "");
+  const model = read("src/ui/weekModel.ts");
+  const page = read("src/ui/ThisWeek.tsx");
+  const keys = [...(/BANDS = \[([^\]]*)\]/.exec(model)?.[1] ?? "").matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
+  const bands = keys.map((k) => new RegExp(`\\b${k}: "([^"]+)"`).exec(model)?.[1]);
+  if (bands.join() !== WEEK_BANDS.join()) weekProblems.push(`the bands are ${bands.join(", ") || "not found"}`);
+  const answers = [...(/const ANSWERS[^=]*= \[([\s\S]*?)\n\];/.exec(page)?.[1] ?? "").matchAll(/label: "([^"]+)"/g)].map(
+    (m) => m[1],
+  );
+  if (answers.join() !== WEEK_ANSWERS.join())
+    weekProblems.push(`a carried row's answers are ${answers.join(", ") || "not found"}`);
+  if (!/role="progressbar"/.test(page) || !/aria-valuenow=/.test(page))
+    weekProblems.push("the header's bar is not a progressbar that says its value");
+}
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
@@ -517,6 +544,11 @@ if (rowProblems.length) {
   for (const p of rowProblems) console.error(`  ${p}`);
   console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*), and a");
   console.error("task's row keeps three fixed slots with only what needs the person heavy (*A task's row*).");
+  process.exit(1);
+}
+if (weekProblems.length) {
+  console.error(`This week is not drawn as DESIGN.md says (*This week*):\n`);
+  for (const p of weekProblems) console.error(`  ${p}`);
   process.exit(1);
 }
 if (columnProblems.length) {
@@ -579,5 +611,5 @@ if (calendarProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, and its Hours are fitted to the window and never scroll; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, and its Hours are fitted to the window and never scroll; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's`,
 );

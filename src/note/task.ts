@@ -19,7 +19,7 @@ import { collation } from "../locale";
 import { underMark } from "./bom";
 import { frontBlock, type FrontRead, readFront } from "./front";
 import { kindOfFront } from "./kind";
-import { logStart } from "./log";
+import { logOf, logStart } from "./log";
 import { relationsOf, type TaskRelations } from "./relations";
 import { scalarOf } from "./scalar";
 import { weekOf } from "./week";
@@ -84,16 +84,19 @@ export interface Task extends TaskFacts, TaskRelations {
 
 /**
  * What the listing knows of a task beside its frontmatter, **and never a line in the file** (#311):
- * how many check items its body ticks of how many it has, whether it has a body at all, and when
- * the file last changed. The first two are counted from the text by {@link taskFactsOf}; `changed`
- * is the file's own modified time, in ms, which only the server's stat knows. Each is absent when
- * there is nothing to say — no check items, no body, a task the page made a moment ago — so a quick
- * task is `{state, number}` and nothing more, and `withTask` never writes any of them.
+ * how many check items its body ticks of how many it has, whether it has a body at all, when
+ * the file last changed and, for a done task, the day it was finished (#726). `items` and `body` are
+ * counted from the text by {@link taskFactsOf} and the day is read off its log by {@link doneDayOf};
+ * `changed` is the file's own modified time, in ms, which only the server's stat knows. Each is
+ * absent when there is nothing to say — no check items, no body, a task the page made a moment ago —
+ * so a quick task is `{state, number}` and nothing more, and `withTask` never writes any of them.
  */
 export interface TaskFacts {
   items?: { done: number; total: number };
   body?: true;
   changed?: number;
+  /** The day a done task was finished, `YYYY-MM-DD`, off the state's lines in its log ({@link doneDayOf}). */
+  doneOn?: string;
 }
 
 /**
@@ -282,6 +285,27 @@ function taskFactsIn(text: string, m: RegExpExecArray | null): Pick<TaskFacts, "
   return { body: true, ...(total ? { items: { done, total } } : {}) };
 }
 
+/** A change of state as the app writes it in the log (`taskLogWords`): `Todo to Done`. */
+const STATE_LINE = new RegExp(`^(?:${Object.values(STATE_LABEL).join("|")}) to (${Object.values(STATE_LABEL).join("|")})$`);
+
+/**
+ * The day a done task was finished, as its log says it (#717, #726): the date of the last line that
+ * says a change of state, when that change is to Done. Nothing for a task whose log has no such line —
+ * one written done by hand, or in the editor with no line of the app's — because a day nobody
+ * recorded is not made up from the file's time. A log line is the vault's zone's wall clock.
+ */
+export function doneDayOf(text: string): string | undefined {
+  let to: string | undefined;
+  let at: string | undefined;
+  for (const entry of logOf(text) ?? []) {
+    const line = STATE_LINE.exec(entry.text);
+    if (!line) continue;
+    to = line[1];
+    at = entry.at;
+  }
+  return to === STATE_LABEL.done ? at?.slice(0, 10) : undefined;
+}
+
 /**
  * A task as the listing carries it: {@link taskOf} and {@link taskFactsOf} together, with the time
  * the file last changed when the caller knows it. `undefined` for a note that is not a task.
@@ -294,7 +318,13 @@ export function indexedTask(text: string, changed?: number | null): Task | undef
 export function indexedTaskOfFront(text: string, front: FrontRead, changed?: number | null): Task | undefined {
   const task = taskOfFront(front);
   if (!task) return undefined;
-  return { ...task, ...taskFactsIn(text, front.block), ...(changed ? { changed: Math.round(changed) } : {}) };
+  const doneOn = task.state === "done" ? doneDayOf(text) : undefined;
+  return {
+    ...task,
+    ...taskFactsIn(text, front.block),
+    ...(doneOn ? { doneOn } : {}),
+    ...(changed ? { changed: Math.round(changed) } : {}),
+  };
 }
 
 /**

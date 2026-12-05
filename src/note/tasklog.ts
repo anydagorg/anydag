@@ -34,6 +34,13 @@ function weekLogWords(before: string | undefined, after: string | undefined): st
 }
 
 /**
+ * A write that sends a task to Backlog out of its week, or brings it back into one (#726): one
+ * answer, and its Undo, so the change of state is its one line.
+ */
+const withBacklog = (before: Task, after: Task): boolean =>
+  before.state !== after.state && ((after.state === "backlog" && !after.week) || (before.state === "backlog" && !before.week));
+
+/**
  * The entries a change from `before` to `after` gives, in the order they are written: the state,
  * the week, then the owner. Nothing when either is no task, or when nothing the log follows changed.
  */
@@ -42,7 +49,7 @@ export function taskLogWords(before: Task | undefined, after: Task | undefined):
   const out: string[] = [];
   if (before.state !== after.state) out.push(`${STATE_LABEL[before.state]} to ${STATE_LABEL[after.state]}`);
   const week = weekLogWords(before.week, after.week);
-  if (week) out.push(week);
+  if (week && !withBacklog(before, after)) out.push(week);
   if (before.who !== after.who) out.push(after.who ? `Handed to ${after.who}` : `Back from ${before.who}`);
   return out;
 }
