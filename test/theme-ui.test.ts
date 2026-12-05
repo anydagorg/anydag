@@ -50,6 +50,7 @@ describe("theme.ui", () => {
     expect(props.get("--dag-ui-control-touch")).toBe("44px");
     expect(props.get("--dag-ui-row-list")).toBe("36px");
     expect(props.get("--dag-ui-row-sidebar")).toBe("30px");
+    expect(props.get("--dag-ui-row-bar")).toBe("40px");
     expect(props.get("--dag-ui-space-2")).toBe("8px");
     expect(props.get("--dag-ui-elevation-overlay")).toBe("0 4px 16px var(--dag-color-shadow)");
   });
@@ -62,10 +63,12 @@ describe("theme.ui", () => {
 
   it("has a list row of 36px and a sidebar and menu row of 30px, each a pointer's target (#663)", () => {
     for (const theme of THEMES) {
-      expect(theme.ui.row).toEqual({ list: 36, sidebar: 30 });
+      expect(theme.ui.row).toEqual({ list: 36, sidebar: 30, bar: 40 });
       /* Neither is under the default control: a row is something a pointer presses. */
       expect(theme.ui.row.sidebar).toBeGreaterThanOrEqual(theme.ui.control.md);
       expect(theme.ui.row.list).toBeGreaterThan(theme.ui.row.sidebar);
+      /* The two rows above every page hold a default control with room around it (#667). */
+      expect(theme.ui.row.bar).toBeGreaterThan(theme.ui.control.md);
     }
   });
 

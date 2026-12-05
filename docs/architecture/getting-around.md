@@ -85,7 +85,7 @@ names.
 | Alt+Left · Alt+Right | back · forward (Linux and Windows) |
 | ⌘[ · ⌘] | back · forward (macOS, where Option+Left belongs to the text) |
 | mouse button 3 · 4 | back · forward |
-| the two arrows at the left of the top bar | back · forward, disabled at either end |
+| the two arrows at the left of the window row | back · forward, disabled at either end |
 
 **The desktop app has no browser chrome, so it hears them itself** (`src/ui/history.ts`). Alt/⌘
 are taken in the capture phase and stopped, so a selected item on a board does not also nudge and a
@@ -116,6 +116,9 @@ walks across tabs in the order they were visited: popping to an entry brings its
 with that place, and an entry whose tab has since been closed goes to the tab in front. Back never
 makes a tab, and closing the tab in front replaces its entry rather than leaving one behind.
 
-Names claimed, grepped first: `dag-toolbar__history`, `data-dag-history-back` and
+The two arrows are the window's, so they are in the window row (`WindowRow`, #667), not in a page's
+header: one pair for the window, on every page.
+
+Names claimed, grepped first: `dag-windowrow__history`, `data-dag-history-back` and
 `data-dag-history-forward`; the diagram owns none of them. The state key is `dagHistory`, which is
 not a `data-dag-*` attribute and belongs to the page alone.

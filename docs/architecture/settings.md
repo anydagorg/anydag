@@ -332,7 +332,7 @@ missing or junk value reads as on.
   no page, and the layout closes up: the dock's prompt card button and *Describe a diagram* on an
   empty board; the library's *Generate* entry; the selection bar's sparkle and its model chip, and a
   rewrite in flight is cancelled and its dialog shut; the quiz editor's *Generate flashcards* and its
-  panel; the sidebar's Assistant row, the top bar's sparkle and the side panel, which is shut, not
+  panel; the sidebar's Assistant row, the window row's *Assistant* and the side panel, which is shut, not
   only hidden. `?chat=` with the Assistant off names no page, and home is drawn.
 - **The chords go with their feature.** `AI_COMMAND` in `src/edit/bindings.ts` names the commands
   that belong to one (`prompt`, `assistant`); `bindingFor` answers nothing for them while it is off,

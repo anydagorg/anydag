@@ -678,9 +678,11 @@ interface ThemeUi {
    * Row heights, px, at the Default text size (#663, decision 5.1): `list` is a line of a page's list
    * (a task, a result, a file on Home, a line in the Trash), `sidebar` a row of the sidebar and of a
    * menu, which are the same row. Both carry `text.md`. The chrome multiplies them by the person's
-   * Text size (`--chrome-row-*`); under 720px a row is `control.touch` instead.
+   * Text size (`--chrome-row-*`); under 720px a row is `control.touch` instead. `bar` is the window
+   * row's and the page header's height (#667, decisions 3.2 and 5.0): the two rows above every page.
+   * It is not scaled, because the macOS window's traffic lights are centred on it.
    */
-  row: { list: number; sidebar: number };
+  row: { list: number; sidebar: number; bar: number };
   /** The focus ring: its width and its gap from the control, px. */
   focus: { width: number; offset: number };
   /** Spacing steps, px, on `metric.grid`'s rhythm. */

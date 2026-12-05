@@ -19,7 +19,6 @@ import type { Spot } from "@/calendar/menu";
 import { FileIcon as AttachmentIcon } from "@/files/FileIcon";
 import { IconButton } from "@/ui/controls";
 import { startDrag } from "@/ui/pointerDrag";
-import { useSidebar } from "@/ui/Shell";
 import { TasksMenu } from "@/ui/TasksMenu";
 
 import { middle } from "./intent";
@@ -46,7 +45,7 @@ const KIND_ICON = {
   home: Home,
 } satisfies Record<Exclude<TabKind, "file">, LucideIcon>;
 
-function TabMark({ place }: { place: string }) {
+export function TabMark({ place }: { place: string }) {
   const kind = kindOf(place);
   if (kind === "file") return <AttachmentIcon name={fileOf(place)?.name ?? ""} {...SMALL} />;
   const Icon = KIND_ICON[kind];
@@ -70,31 +69,39 @@ interface Props {
 }
 
 /**
- * The document tabs, across the top of the page — the window's documents, as a browser's tabs are.
+ * The document tabs, in the window row — the window's documents, as a browser's tabs are.
  *
  * **Not the page tabs.** A board's pages are `PageBar` along the bottom, and they own `dag-tab*` and
  * `data-dag-page*`; these are `dag-doctabs*` and `data-dag-doctab*`, grepped first.
  *
- * **Drawn from two tabs.** One tab says nothing a sidebar row does not and would cost a row on every
- * page, which is the page strip's own reason for hiding with one page; a middle click, Ctrl/⌘ and a
- * click on what opens a file, or a row's *Open in a new tab*, makes the second.
+ * **Always drawn, from one tab** (#667, decision 3.2). The strip used to wait for a second tab, so
+ * the whole page moved down a row the moment one opened; it now lives in the window row, which is
+ * there on every page anyway, and nothing moves when a second tab opens. Under 720px the strip folds
+ * into the title of the tab in front and a count (`WindowRow`).
  */
 export function DocTabs({ tabs, active, titles, onSwitch, onClose, onCloseOthers, onReopen, onMove, onNew }: Props) {
-  const sidebar = useSidebar();
   const scroll = useRef<HTMLDivElement>(null);
   /* The tab whose menu is open, and where. */
   const [menu, setMenu] = useState<{ id: string; at: Spot; from: HTMLElement } | null>(null);
   /* Whether the press that is ending was a drag, so its click does not also switch (`PageBar`). */
   const dragged = useRef(false);
 
-  /* The tab in front stays in view: the strip scrolls rather than squeezing its tabs. */
+  /* The tab in front stays in view: the strip scrolls rather than squeezing its tabs — and it shares
+     the window row with the panel buttons now, so it narrows with the window, and keeps it in view
+     as it does. */
   useEffect(() => {
-    scroll.current
-      ?.querySelector<HTMLElement>(`[data-dag-doctab="${CSS.escape(active)}"]`)
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const strip = scroll.current;
+    if (!strip) return;
+    const show = () =>
+      strip
+        .querySelector<HTMLElement>(`[data-dag-doctab="${CSS.escape(active)}"]`)
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    show();
+    if (typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(show);
+    watch.observe(strip);
+    return () => watch.disconnect();
   }, [active, tabs.list.length]);
-
-  if (tabs.list.length < 2) return null;
 
   const focusTab = (id: string) => scroll.current?.querySelector<HTMLElement>(`[data-dag-doctab="${CSS.escape(id)}"]`)?.focus();
 
@@ -172,12 +179,9 @@ export function DocTabs({ tabs, active, titles, onSwitch, onClose, onCloseOthers
     });
   };
 
-  const away = sidebar ? !sidebar.docked : false;
+  const alone = tabs.list.length < 2;
   return (
-    <nav className="dag-doctabs" data-dag-doctabs="" data-dag-doctabs-edge={away ? "" : undefined} aria-label="Open documents">
-      {/* The sidebar's toggle is drawn over the window's top-left corner; while the column is away
-          the strip is that corner, and keeps the toggle's place as the toolbar does. */}
-      {away ? <span className="dag-sidebar-toggle-slot" aria-hidden="true" /> : null}
+    <div className="dag-doctabs" data-dag-doctabs="" data-dag-doctabs-alone={alone ? "" : undefined}>
       <div className="dag-doctabs__scroll" ref={scroll} role="tablist" aria-label="Open documents">
         {tabs.list.map((tab: Tab, at) => {
           const on = tab.id === active;
@@ -210,18 +214,20 @@ export function DocTabs({ tabs, active, titles, onSwitch, onClose, onCloseOthers
               </button>
               {/* The pointer's way to close. A tablist may hold only tabs, so it is out of the
                   accessibility tree and out of the Tab order: from the keyboard, Delete on the tab,
-                  Ctrl/⌘+W, or the tab's menu close it. */}
-              <button
-                type="button"
-                className="dag-doctabs__close"
-                data-dag-doctab-close={tab.id}
-                aria-hidden="true"
-                title={`Close ${label}`}
-                tabIndex={-1}
-                onClick={() => onClose(tab.id)}
-              >
-                <X size={12} strokeWidth={2} aria-hidden="true" />
-              </button>
+                  Ctrl/⌘+W, or the tab's menu close it. The last tab cannot be closed, so it has none. */}
+              {alone ? null : (
+                <button
+                  type="button"
+                  className="dag-doctabs__close"
+                  data-dag-doctab-close={tab.id}
+                  aria-hidden="true"
+                  title={`Close ${label}`}
+                  tabIndex={-1}
+                  onClick={() => onClose(tab.id)}
+                >
+                  <X size={12} strokeWidth={2} aria-hidden="true" />
+                </button>
+              )}
             </span>
           );
         })}
@@ -266,6 +272,6 @@ export function DocTabs({ tabs, active, titles, onSwitch, onClose, onCloseOthers
           ]}
         />
       ) : null}
-    </nav>
+    </div>
   );
 }

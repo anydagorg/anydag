@@ -96,8 +96,15 @@ test.afterEach(() => {
   folder = "";
 });
 
-/** The one logo on the page: the column's while it is docked, the toolbar's while it is away. */
-const logo = (page: Page) => page.locator("[data-dag-sidebar-home], [data-dag-toolbar-home]");
+/**
+ * The one logo on the page: the column's. The rows above the page carry none (#667), and the suite
+ * starts with the column away, so a check that presses it brings the column back first.
+ */
+const logo = (page: Page) => page.locator("[data-dag-sidebar-home]");
+async function dock(page: Page): Promise<void> {
+  if ((await logo(page).count()) === 0) await page.keyboard.press("Control+Backslash");
+  await expect(logo(page)).toBeVisible();
+}
 const welcome = (page: Page) => page.locator("[data-dag-welcome]");
 
 /** The page each address opens, and the element that says it has arrived. The addresses are
@@ -149,6 +156,7 @@ for (const { what, url, here } of PAGES) {
        arrived rather than off the string handed to `goto`, so this compares what the tab did. */
     const search = new URL(page.url()).search;
 
+    await dock(page);
     await logo(page).click();
     await expect(welcome(page)).toBeVisible();
     /* Home is an address that names no page — and still names this vault. */
@@ -172,6 +180,7 @@ test("pressing Enter on the logo goes home from a note", async ({ page }) => {
   await page.goto(`/?note=${note()}`);
   await expect(page.locator(".dag-note-view")).toBeVisible({ timeout: 10_000 });
 
+  await dock(page);
   await logo(page).focus();
   await expect(logo(page)).toBeFocused();
   await page.keyboard.press("Enter");
@@ -181,6 +190,7 @@ test("pressing Enter on the logo goes home from a note", async ({ page }) => {
 test("the logo says it can be clicked", async ({ page }) => {
   await page.goto("/?tasks=1");
   await expect(page.locator("[data-dag-tasks]")).toBeVisible({ timeout: 10_000 });
+  await dock(page);
 
   /* Named for what it does — and, since #203, holding the wordmark it shows, because a spoken
      name must contain the visible one (WCAG 2.5.3, label in name). */
@@ -210,7 +220,7 @@ test.describe("docked", () => {
   test("the column's own logo goes home from a board", async ({ page }) => {
     await page.goto(`/?board=${board()}`);
     await expect(page.locator('[data-dag-item="a"]')).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator(".dag-toolbar .dag-toolbar__logo")).toHaveCount(0);
+    await expect(page.locator(".dag-toolbar__logo")).toHaveCount(0);
 
     await page.locator("[data-dag-sidebar-home]").click();
     await expect(welcome(page)).toBeVisible();
@@ -227,6 +237,7 @@ test("opening three files and going home lists them newest first", async ({ page
   await page.goto(`/?quiz=${quiz()}`);
   await expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 10_000 });
 
+  await dock(page);
   await logo(page).click();
   await expect(welcome(page)).toBeVisible();
 
