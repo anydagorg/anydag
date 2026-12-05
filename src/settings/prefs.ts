@@ -171,6 +171,14 @@ export const TIME_ZONE_SEEN = "dag:time-zone-seen";
  */
 export const CALENDAR_VIEW = "dag:calendar-view";
 /**
+ * How a week and a day are drawn (#743, decision C3.2), each remembered on its own: `hours` once
+ * somebody chooses *Hours* in Display, absent for *List*. **This browser's, not in `PREF_KEYS`**, for
+ * {@link CALENDAR_VIEW}'s reason: which way somebody looks at their time is view state. Written with
+ * {@link writeLocal}.
+ */
+export const CALENDAR_WEEK_LAYOUT = "dag:calendar-week-layout";
+export const CALENDAR_DAY_LAYOUT = "dag:calendar-day-layout";
+/**
  * The other calendars the calendar is not showing (#741): a JSON list of their ids. **This
  * browser's, not in `PREF_KEYS`**: the calendars themselves are this computer's (#738), kept in the
  * app's home and never synced, so which of them are drawn cannot follow the person either. Written

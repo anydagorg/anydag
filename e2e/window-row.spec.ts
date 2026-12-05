@@ -156,9 +156,14 @@ test("Details opens the panel on the item selected, from the pointer and the key
   const details = row(page).locator("[data-dag-details-toggle]");
   const panel = page.locator(".dag-inspector");
 
-  /* Nothing selected: drawn, in its place, and refused. */
+  /* Nothing selected: drawn, in its place, and it opens on the board's own properties (#670). */
   await expect(details).toBeVisible();
-  await expect(details).toBeDisabled();
+  await expect(details).toBeEnabled();
+  await details.click();
+  await expect(page.locator('[data-dag-details="board"] [data-dag-details-section="file"]')).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await details.click();
+  await expect(page.locator("[data-dag-details]")).toHaveCount(0);
 
   await item(page, "a").click();
   await expect(details).toBeEnabled();

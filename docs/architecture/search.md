@@ -30,7 +30,7 @@ is a second copy that could drift:
 
 | Source | Rank | What it lists |
 |---|---|---|
-| The top bar (`Toolbar`) | 0 | the page's `⋯` rows: Export's (as *Export board as SVG*: `MoreItem.phrase`, since the menu's *Board as SVG* leans on its menu), Board settings, Add a page, Copy link, Rename, Tags…, Lock |
+| The top bar (`Toolbar`) | 0 | the page's `⋯` rows: Export's (as *Export board as SVG*: `MoreItem.phrase`, since the menu's *Board as SVG* leans on its menu), Layout (the board's Details, #670), Add a page, Copy link, Rename, Tags…, Lock |
 | The board page (`leaderCommands`) | 1 | the leader's chords, through `editor.run` — the editor's own switch, so a command does what its chord does — but not `space O` itself, nor `space A` and `space M`, which are the shell's |
 | The shell (`useShellCommands`, `src/ui/shellCommands.ts`) | 2 | New board, note, task, event, quiz and table in the open file's folder, New note from a template, the Assistant, the sidebar's toggle, Settings, Keyboard shortcuts, Trash, Send feedback, Lock or Unlock |
 

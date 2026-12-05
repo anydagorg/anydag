@@ -301,11 +301,12 @@ test("the arrow keys walk the tabs across every group, and the last tab is where
   await expect(selected).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "vault-files");
-  /* The vault's remaining tabs, then This board, then the foot: one walk in drawn order. */
+  /* The vault's remaining tabs, then the foot: one walk in drawn order. A board's layout is not a
+     tab (#670): it is a property of the board, in its Details. */
   await page.locator('[data-dag-settings-tab-button="agent-access"]').click();
   await page.keyboard.press("ArrowDown");
-  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "board-layout");
-  await expect(page.locator('[data-dag-settings-pane="board-layout"] [data-dag-board-flow-width]')).toBeVisible();
+  await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "privacy");
+  await expect(page.locator('[data-dag-settings-tab-button="board-layout"]')).toHaveCount(0);
   await page.keyboard.press("End");
   /* The reference pages are tabs too, walked after the last group. */
   await expect(selected).toHaveAttribute("data-dag-settings-tab-button", "about");
@@ -344,7 +345,6 @@ test("every tab says which scope it belongs to, under a heading that says what i
     ["export", "This vault"],
     ["sync", "This vault"],
     ["agent-access", "This vault"],
-    ["board-layout", "This board"],
     ["privacy", "This computer"],
     ["shortcuts", "You"],
     ["about", "This computer"],
@@ -360,10 +360,8 @@ test("every tab says which scope it belongs to, under a heading that says what i
   await expect(page.locator('[data-dag-settings-group="vault"] .dag-settings-modal__note')).toContainText(
     "Another vault has its own.",
   );
-  await expect(page.locator('[data-dag-settings-group="board"] .dag-settings-modal__heading')).toHaveText("This board");
-  await expect(page.locator('[data-dag-settings-group="board"] .dag-settings-modal__note')).toContainText(
-    "Saved in this board's file. Another board has its own.",
-  );
+  /* No group for one document's properties (#670, decision 2.3): a board's are in its Details. */
+  await expect(page.locator('[data-dag-settings-group="board"]')).toHaveCount(0);
 });
 
 test("a press outside it, the close button and ctrl+, close it, and Tab stays inside", async ({ page }) => {

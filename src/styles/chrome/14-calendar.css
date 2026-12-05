@@ -6,14 +6,17 @@
  * `--col`/`--of` for overlapping events down a column, `--lane` for one stacked in a row — and turned
  * into pixels here against `--hour`, so the page never measures a pixel it did not draw. Every colour
  * is the theme's: an event wears the accent's soft tint, a task the paper, a note nothing but its mark.
+ * The Hours layout (#743, `dag-cal-hrs*`) is the other hour grid: the hours the range needs, in
+ * percentages of what the window leaves, so it never scrolls.
  *
- * Names claimed, grepped first: `dag-calendar*`, `dag-cal-*`, `dag-calside*`, `dag-cal-jump*`,
+ * Names claimed, grepped first: `dag-calendar*`, `dag-cal-*` (the Hours layout's `dag-cal-hrs*` and
+ * `data-dag-cal-hrs*` among them), `dag-calside*`, `dag-cal-jump*`,
  * `dag-cal-going*`, `dag-app--calendar`, `dag-eventbar*`, `dag-eventline`, `dag-sidebar__event`,
  * `data-dag-calendar*`, `data-dag-cal-*`, `data-dag-eventbar*`,
  * `data-dag-eventline`, `data-dag-sidebar-calendar`, `data-dag-sidebar-new-event`,
  * `data-dag-sidebar-event`, `data-dag-note-make-event`, `dag-cal-menu*` and `data-dag-cal-menu*`, the
- * storage keys `dag:calendar-hide`, `dag:week-start`, `dag:calendar-view` and
- * `dag:calendar-outside-off`, and the query keys `calendar`, `view` and `date`.
+ * storage keys `dag:calendar-hide`, `dag:week-start`, `dag:calendar-view`, `dag:calendar-week-layout`,
+ * `dag:calendar-day-layout` and `dag:calendar-outside-off`, and the query keys `calendar`, `view` and `date`.
  */
 .dag-calendar {
   flex: 1;
@@ -139,6 +142,10 @@
 .dag-calside__row:focus-visible,
 .dag-calside__next:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-calside__none { margin: 0 6px 4px; }
+/* A day's side in Hours (#743): a task finished keeps its row and loses its weight, its state mark
+   saying so; the notes' count is a row that opens their list. */
+.dag-calside__task[data-done] { color: var(--dag-color-slate); }
+.dag-calside__notes[aria-expanded="true"] > svg { transform: rotate(90deg); }
 /* Next week sits at the foot, wherever the rows above end. */
 .dag-calside__next { flex-direction: column; align-items: stretch; gap: 2px; margin-top: auto; padding-top: 8px; padding-bottom: 8px; border-top: 1px solid var(--dag-color-outlineSoft); border-radius: 0; }
 .dag-calside__next .dag-calside__head { margin: 0; }
@@ -162,6 +169,7 @@
    project, the tag, and *Add a calendar*. */
 .dag-calendar__display { display: flex; flex-direction: column; gap: 2px; }
 .dag-calendar__layout { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--chrome-row-sidebar); margin: 0; padding: 0 10px; font-size: var(--chrome-text-sm); color: var(--dag-color-ink); }
+.dag-calendar__layout + .dag-calendar__layout { margin-top: 2px; }
 .dag-calendar__kind-fact { margin-left: auto; padding-left: 8px; font-weight: var(--dag-ui-weight-regular); }
 .dag-calendar__display .dag-calendar__add { margin-top: 4px; color: var(--dag-color-slate); }
 /* The label voice (`dag-voice-label`), at the top of its card, so with no space above it. */
@@ -484,6 +492,203 @@ html[data-dag-cal-pulling="y"] * { cursor: ns-resize !important; }
 }
 .dag-cal-now::before { content: ""; position: absolute; top: -3px; left: -4px; width: 8px; height: 8px; background: var(--dag-color-danger); border-radius: 50%; }
 
+/*
+ * Hours (#743; C3.2, C4.0, C4.2): a day's or a week's headings, a strip of its marks and picked
+ * tasks, then the hours the range needs, **fitted to the window — nothing here scrolls the hours**.
+ * The page places in percentages of the grid: `--top` and `--len` down a column, `--depth` how many
+ * times an event is set in over the ones it overlaps, `--col`/`--of` beside one that starts too close,
+ * and `--lines` how many lines of words are left uncovered. Told by shape and weight, never a hue
+ * (C6.0's colours are #748's): a mark is outlined, an event of the vault a grey block with an edge,
+ * one over quiet, one from another calendar dashed (the rule at the foot of this file).
+ */
+.dag-cal-hrs {
+  --gutter: 52px;
+  /* How far an event is set in, each time: less in a narrow column, so its name keeps most of it. */
+  --inset: min(22px, 16%);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--dag-color-outlineSoft);
+  border-radius: var(--dag-ui-radius-surface);
+  user-select: none;
+}
+.dag-cal-hrs__head,
+.dag-cal-hrs__strip,
+.dag-cal-hrs__body { display: grid; grid-template-columns: var(--gutter) repeat(var(--days), minmax(0, 1fr)); }
+.dag-cal-hrs__head { flex: none; border-bottom: 1px solid var(--dag-color-outlineSoft); }
+/* A heading is a button that opens its day; today's number is a filled disc in every range (C4.0). */
+.dag-cal-hrs__day {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 8px;
+  font: inherit;
+  font-size: var(--chrome-text-sm);
+  color: var(--dag-color-ink);
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--dag-color-outlineSoft);
+  cursor: pointer;
+}
+.dag-cal-hrs__day:hover { background: var(--dag-color-paper100); }
+.dag-cal-hrs__day:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-cal-hrs__n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  font-weight: var(--dag-ui-weight-strong);
+  border-radius: var(--dag-ui-radius-pill);
+}
+.dag-cal-hrs__day[data-past] { color: var(--dag-color-slate); }
+.dag-cal-hrs__day[data-past] .dag-cal-hrs__n { font-weight: var(--dag-ui-weight-regular); }
+.dag-cal-hrs__day[data-today] { font-weight: var(--dag-ui-weight-strong); }
+.dag-cal-hrs__day[data-today] .dag-cal-hrs__n { color: var(--dag-color-paper); background: var(--dag-color-ink); }
+
+/* The strip: each line a mark or a picked task, a mark over several days one bar across them. */
+.dag-cal-hrs__strip {
+  flex: none;
+  grid-template-rows: repeat(var(--lines), 24px);
+  row-gap: 2px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--dag-color-outline);
+}
+.dag-cal-hrs__corner { grid-row: 1 / -1; grid-column: 1; }
+.dag-cal-hrs__cell { grid-row: 1 / -1; margin: -3px 0; border-left: 1px solid var(--dag-color-outlineSoft); }
+.dag-cal-hrs__strip > .dag-calendar__item { margin: 0 3px; }
+.dag-cal-hrs__strip > .dag-cal-more { position: relative; z-index: 1; align-self: center; }
+/* A day's marks, side by side as they fit, under the page's own width. */
+.dag-cal-hrs__marks {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 30%;
+  overflow-y: auto;
+  padding: 4px 8px 4px calc(var(--gutter) + 3px);
+  border-bottom: 1px solid var(--dag-color-outline);
+}
+.dag-cal-hrs__marks > .dag-calendar__item { max-width: 100%; }
+/* In the strip a task keeps its state mark and no fill; a mark is outlined, and its kind is a word. */
+.dag-cal-hrs__strip > .dag-calendar__item,
+.dag-cal-hrs__marks > .dag-calendar__item { background: transparent; }
+.dag-cal-hrs__strip > .dag-calendar__item:hover,
+.dag-cal-hrs__marks > .dag-calendar__item:hover { background: var(--dag-color-paper100); }
+.dag-cal-hrs .dag-calendar__item[data-mark]:not([data-outside]) { border: 1px solid var(--dag-color-outline); }
+.dag-cal-hrs .dag-calendar__item[data-mark] > .dag-task-glyph,
+.dag-cal-hrs .dag-calendar__mark { display: none; }
+.dag-cal-hrs__word { flex: none; color: var(--dag-color-slate); }
+.dag-cal-hrs__word[data-overdue] { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+/* A finished task and an event that is over keep their place and lose their weight (T5.0, C4.1). */
+.dag-cal-hrs .dag-calendar__item[data-done],
+.dag-cal-hrs .dag-calendar__item[data-over] { color: var(--dag-color-slate); }
+.dag-cal-hrs .dag-calendar__item[data-done] .dag-calendar__name { text-decoration: none; }
+
+/* The hours: as tall as what the window leaves, each hour its share. */
+.dag-cal-hrs__body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.dag-cal-hrs__gutter { position: relative; }
+.dag-cal-hrs__hour {
+  position: absolute;
+  right: 6px;
+  top: calc(var(--top) * 1%);
+  transform: translateY(-50%);
+  font-size: var(--chrome-text-xs);
+  line-height: 14px;
+  color: var(--dag-color-slate);
+  font-variant-numeric: tabular-nums;
+}
+.dag-cal-hrs__hour[data-edge="first"] { transform: none; }
+.dag-cal-hrs__hour[data-edge="last"] { transform: translateY(-100%); }
+.dag-cal-hrs__column {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--dag-color-outlineSoft);
+  /* A line at the head of each hour. */
+  background-image: linear-gradient(to bottom, var(--dag-color-outlineSoft) 1px, transparent 1px);
+  background-size: 100% calc(100% / var(--hours));
+}
+.dag-cal-hrs__column > .dag-calendar__item {
+  position: absolute;
+  top: calc(var(--top) * 1%);
+  height: calc(var(--len) * 1%);
+  left: calc(var(--depth) * var(--inset) + var(--col) * (100% - var(--depth) * var(--inset)) / var(--of) + 2px);
+  width: calc((100% - var(--depth) * var(--inset)) / var(--of) - 4px);
+  /* A short event is a line tall, which the packing counts; the block is the event's length, so the
+     24px floor a control meets is not its (`e2e/touch-targets.spec.ts`). */
+  min-height: 0;
+  display: block;
+  /* Its width is the packing's, so its words can ask how wide it is (below). */
+  container-type: inline-size;
+  padding: 0 4px 0 6px;
+  line-height: 16px;
+  white-space: normal;
+  background: var(--dag-color-paper200);
+  border-left: 2px solid var(--dag-color-slate);
+  /* A hair of paper round each, so one drawn over another is told from it. */
+  outline: 1px solid var(--dag-color-paper);
+}
+.dag-cal-hrs__column > .dag-calendar__item[data-over]:not([data-outside]) {
+  background: var(--dag-color-paper100);
+  border: 1px solid var(--dag-color-outlineSoft);
+  border-left: 2px solid var(--dag-color-outline);
+}
+/* Its words run on as one text, over as many lines as nothing covers. */
+.dag-cal-hrs__words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines);
+  overflow: hidden;
+  overflow-wrap: break-word;
+}
+/* With one line, a word breaks where the line ends rather than leave for a line that is covered. */
+.dag-cal-hrs__column > .dag-calendar__item[data-one-line] .dag-cal-hrs__words { overflow-wrap: anywhere; }
+.dag-cal-hrs__column > .dag-calendar__item:hover { box-shadow: inset 0 0 0 1px var(--dag-color-slate); }
+/* The one with the keyboard comes to the front, its ring inside its edge. */
+.dag-cal-hrs__column > .dag-calendar__item:focus-visible { z-index: 3; box-shadow: var(--focus-ring-inset); }
+.dag-cal-hrs__column .dag-calendar__time { white-space: nowrap; }
+/* A block too narrow for its hour and its name on its one line — a week's column below about 1100px,
+   or a share of one — gives the line to the name, and one too narrow for the hour at all does so
+   whatever its height: where the block stands says when. The hour is still read to a screen reader,
+   and the tooltip says it. */
+@container (max-width: 76px) {
+  .dag-cal-hrs__column > .dag-calendar__item[data-one-line] .dag-calendar__time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container (max-width: 34px) {
+  .dag-cal-hrs__column .dag-calendar__time { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+.dag-cal-hrs__column .dag-calendar__repeat,
+.dag-cal-hrs__column .dag-calendar__kept { margin-left: 4px; vertical-align: -2px; }
+.dag-cal-hrs__column .dag-calendar__place { margin-left: 8px; }
+.dag-cal-hrs__column .dag-calendar__place::before { content: none; }
+/* The line of now, on today alone: ink, a dot at its head, told by weight. */
+.dag-cal-hrs__now {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--top) * 1%);
+  left: 0;
+  right: 0;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--dag-color-ink);
+  pointer-events: none;
+}
+.dag-cal-hrs__now::before { content: ""; position: absolute; top: -3px; left: -4px; width: 8px; height: 8px; background: var(--dag-color-ink); border-radius: 50%; }
+/* A week on a phone is one day in hours: the week's days stand above, to pick which. */
+.dag-cal-hrs__pick { flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-bottom: 1px solid var(--dag-color-outlineSoft); }
+.dag-cal-hrs__pick .dag-cal-hrs__day { flex-direction: column; justify-content: center; gap: 0; min-height: 52px; padding: 2px 0; border-left: none; font-size: var(--chrome-text-xs); }
+.dag-cal-hrs__pick .dag-cal-hrs__n { font-size: var(--chrome-text-md); }
+/* The day shown: a tint, a heavier word and a bar under it, so not a hue. */
+.dag-cal-hrs__pick .dag-cal-hrs__day[aria-pressed="true"] { font-weight: var(--dag-ui-weight-strong); background: var(--dag-color-paper100); box-shadow: inset 0 -2px 0 var(--dag-color-ink); }
+.dag-cal-hrs__pick .dag-cal-hrs__day[aria-pressed="true"]:focus-visible { box-shadow: var(--focus-ring-inset); }
+
 /* The card that sets up what was drawn: its title, when it is, and what it is about. */
 .dag-calendar__new {
   position: fixed;
@@ -538,6 +743,10 @@ html[data-dag-cal-pulling="y"] * { cursor: ns-resize !important; }
 
 @media (max-width: 719px) {
   .dag-calendar { padding: 12px; }
+  .dag-cal-hrs { --gutter: 44px; }
+  .dag-cal-hrs__marks > .dag-calendar__item,
+  .dag-calside--sheet .dag-calside__notes { min-height: 44px; }
+  .dag-calendar__display .dag-tasks__layout-choice { height: 44px; }
   /* On a phone the range is a menu (C4.0), on the views' line (#667) with Today and the plan's sheet. */
   .dag-calendar__phone-views { display: flex; align-items: center; gap: 4px; flex: 1; padding: 0 4px; }
   .dag-calendar__range { flex: none; min-height: 44px; }

@@ -25,6 +25,9 @@ import { filterTasks, openDisplay, openTaskFilter, shutTaskFilter } from "./head
  *   would draw an event that ends later than the file says. This check walks the month, where every
  *   all-day bar is at least 24px and a day's number is 24px, and the rows view, where a bar is 24px
  *   tall and drawn at least 24px wide.
+ * - **A timed block in Hours** (`.dag-cal-hrs__column > .dag-calendar__item`, #743) is drawn at the
+ *   event's duration too, on a grid fitted to the window; the strip, the headings and the rest of the
+ *   page are measured.
  * - **A tick in a read-only table cell** (`.dag-grid__check`) is paint, not a control: the cell is
  *   the target, and it is 34px high. In edit mode the press is a cell gesture too, so the span has
  *   no box of its own to grow.
@@ -35,8 +38,8 @@ import { filterTasks, openDisplay, openTaskFilter, shutTaskFilter } from "./head
 
 const INTERACTIVE = "button, a[href], [role=button], [role=treeitem], input, select, [tabindex]:not([tabindex='-1'])";
 
-/** The exceptions above, as selectors — empty, because the walks here do not enter them. */
-const EXCEPTIONS: string[] = [];
+/** The exceptions above, as selectors — only those a walk here enters. */
+const EXCEPTIONS: string[] = [".dag-cal-hrs__column > .dag-calendar__item"];
 
 interface Small {
   tag: string;
@@ -272,7 +275,11 @@ test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 
   /* The Display card holds a real `<select>`, which is a control too. */
   await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");
   await measure(page, "the calendar's Display card at 1440", [".dag-app--calendar"], 24);
+  /* The week in hours (#743): its headings, its strip and the side. */
+  await page.locator('[data-dag-calendar-layout="week"] [data-dag-calendar-layout-choice="hours"]').click();
   await page.keyboard.press("Escape");
+  await expect(page.locator(`[data-dag-cal-hrs-strip] [data-dag-cal-item="${stem}/event"]`)).toBeVisible();
+  await measure(page, "the calendar's week in hours at 1440", [".dag-app--calendar"], 24);
 
   await page.goto(`/?quiz=${encodeURIComponent(`${stem}/quiz`)}`);
   await expect(page.locator("[data-dag-quiz-question]")).toBeVisible({ timeout: 15_000 });
