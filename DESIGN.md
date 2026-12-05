@@ -866,6 +866,34 @@ outside it, as the page's padding, so the page's box is `content-box`. The read-
 `?snapshot=1`) is the same column: its title and its lines (`dag-note-title--read`,
 `dag-taskbar--read`) and the article under them. None of them sets a text width of its own.
 
+## Projects
+
+**Projects is a list of rows, and a project's page is its note with its tasks under the goal** (#728,
+decisions T4.0 and T5.3 of the design refresh).
+
+- **No project wears a colour** (T7.2). A project is told by its name; its state by a mark's shape and
+  a word (`ProjectStateMark`); how far along it is by words, *3 of 8 done*, beside a bar told by its
+  length (`dag-project-bar`, `slate` on paper). A target date or a milestone's date that has passed
+  says *Overdue* and is heavy.
+- **Projects** (`dag-projects`, `src/ui/Projects.tsx`) is the Tasks module's place under *Tasks* in
+  the sidebar (`data-dag-sidebar-projects`). Its rows are the list row: the state's mark, the name,
+  then the state, the target date and the progress, each at a width of its own so they start together.
+  Active first, then Planned, Paused, Done and Cancelled. Narrow, the state's word and the bar go,
+  and under 540px of page the date and the count take a second line. *New project* is the header's
+  action (`C`).
+- **A project's page is the reading column** (*A note's page*): the title, the property line with its
+  state, target date and progress, each opening its menu, and the goal, which is the note's own text
+  in the editor. Under it, and **no part of the file**, the tasks that name the project
+  (`dag-projectpage`, `src/ui/ProjectTasks.tsx`), each the task's row without the project slot: under
+  the milestones in the file's order, then *No milestone*. The editor takes its own height there, and
+  the page has the one scroll.
+- **A milestone's heading is its twisty**: its name, its date, and *1 of 3*; its `⋯` renames it, sets
+  its date or removes it. One whose every task is finished **folds and says how many it holds**
+  (*2 tasks*), unless Display's *Fold finished milestones* is off.
+- **A title typed under the rows lands in the project's Backlog.**
+- `npm run check:design` holds the colour: no rule for a part of a project reads a theme colour that
+  is not ink, slate, paper, card or an outline.
+
 ## Quizzes, a quiz and a practice run
 
 **Each is the page header over a list or a text in the reading column** (#680, decision 5.0): nothing
@@ -995,6 +1023,11 @@ The dock's `⋯` takes Escape in the capture phase and stops it, so the innermos
 first; a new popover does the same. Menus are
 `role="menu"` and their rows are moved by the arrow keys. A popover is a `card` surface with an
 `outline` border, `--dag-ui-radius-surface` corners and `--dag-ui-elevation-overlay`.
+
+**A menu a dialog opens stands on the dialog's layer** (a pill of *New task* or *New project*): it is
+portalled to `<body>` after the dialog, and `.dag-dialog ~ .dag-tasks-menu` puts it on
+`--dag-ui-layer-modal`. On the popover layer it is drawn under the card, where only the keyboard
+reaches it.
 
 ### The dock's tray
 

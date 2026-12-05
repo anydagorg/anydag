@@ -93,21 +93,24 @@ export function addressOf(place: string, address: URLSearchParams | string): URL
 
 /**
  * The places of the Tasks module an address names: `tasks=week` is **This week** (#726), where the
- * module opens, and `tasks=1` is All tasks, which a link to one project's or one tag's tasks lands
- * on. Anything else is no place of it. Each place is a page of its own, so each has its own tab
+ * module opens, `tasks=1` is All tasks, which a link to one project's or one tag's tasks lands
+ * on, and `tasks=projects` is **Projects** (#728). Anything else is no place of it. Each place is a page of its own, so each has its own tab
  * ({@link identity}).
  */
-export type TasksPlace = "week" | "all";
+export type TasksPlace = "week" | "all" | "projects";
 
 /** The value of `tasks=` that names each place. */
-export const TASKS_QUERY: Readonly<Record<TasksPlace, string>> = { week: "week", all: "1" };
+export const TASKS_QUERY: Readonly<Record<TasksPlace, string>> = { week: "week", all: "1", projects: "projects" };
 
 /** The place of the Tasks module `query` names, or `null` when it names none. */
 export function tasksPlaceOf(query: URLSearchParams | string): TasksPlace | null {
   const q = typeof query === "string" ? new URLSearchParams(query) : query;
   const asked = q.get("tasks");
-  return asked === TASKS_QUERY.week ? "week" : asked === TASKS_QUERY.all ? "all" : null;
+  return (Object.keys(TASKS_QUERY) as TasksPlace[]).find((place) => TASKS_QUERY[place] === asked) ?? null;
 }
+
+/** What each place of the module is called: its page's header and its tab. */
+export const TASKS_TITLE: Readonly<Record<TasksPlace, string>> = { week: "This week", all: "Tasks", projects: "Projects" };
 
 /** What a tab shows: a file of one of the five kinds, one of the listing pages, or Home. */
 export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "search" | "home";
@@ -143,7 +146,7 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
       return titles[name] ?? leaf(name);
     }
     case "tasks":
-      return tasksPlaceOf(place) === "week" ? "This week" : "Tasks";
+      return TASKS_TITLE[tasksPlaceOf(place) ?? "all"];
     case "calendar":
       return "Calendar";
     case "graph":
@@ -189,8 +192,10 @@ export function identity(place: string): string | null {
     case "table":
     case "file":
       return `${kind}:${new URLSearchParams(place).get(kind)}`;
-    case "tasks":
-      return tasksPlaceOf(place) === "week" ? "tasks:week" : kind;
+    case "tasks": {
+      const at = tasksPlaceOf(place);
+      return at === "all" ? kind : `${kind}:${at}`;
+    }
     case "calendar":
     case "graph":
     case "quizzes":

@@ -151,6 +151,26 @@ export interface PlaceFile {
 /** A row's identity — in the roving focus, in the one question asked at a time, and in a request to name it. */
 export const folderKey = (path: string): string => `folder:${path}`;
 const rowKey = (r: Row): string => (r.type === "folder" ? folderKey(r.path) : keyOf(r.entry));
+/**
+ * Projects, under Tasks in the Places list (#728, T4.0): the Tasks module's list of projects, a row
+ * of its own whose words start where a place's do. It is not one of the five places and has no menu
+ * of its own; #724 turns Tasks into a folder and moves it into that open row.
+ */
+function ProjectsRow({ current, onOpen }: { current: boolean; onOpen(): void }) {
+  return (
+    <button
+      type="button"
+      className="dag-sidebar__act dag-sidebar__act--sub"
+      data-dag-sidebar-projects=""
+      aria-current={current ? "page" : undefined}
+      title="Projects"
+      onClick={onOpen}
+    >
+      <span>Projects</span>
+    </button>
+  );
+}
+
 const whereOf = (r: Row): string => (r.type === "folder" ? r.path : r.entry.name);
 
 const EMPTY: string[] = [];
@@ -446,6 +466,8 @@ export function Sidebar({
   file = null,
   tasksOpen = false,
   onTasks,
+  projectsOpen = false,
+  onProjects,
   calendarOpen = false,
   onCalendar,
   graphOpen = false,
@@ -519,6 +541,9 @@ export function Sidebar({
   file?: string | null;
   /** Whether the Tasks page is what is open, which its entry marks as the current page. */
   tasksOpen?: boolean;
+  /** Whether Projects — the Tasks module's list of them (#728) — is what is open, and the way there. */
+  projectsOpen?: boolean;
+  onProjects?(): void;
   /** Open the Tasks page. Absent where there is none to open. */
   onTasks?(): void;
   /** Whether the Calendar page is what is open, and the way there. */
@@ -1387,6 +1412,7 @@ export function Sidebar({
     !table &&
     !file &&
     !tasksOpen &&
+    !projectsOpen &&
     !calendarOpen &&
     !graphOpen &&
     !quizzesOpen &&
@@ -1478,34 +1504,48 @@ export function Sidebar({
           </div>
           <div className="dag-sidebar__places" role="group" aria-labelledby="dag-sidebar-places">
             {places.map((p) => (
-              <PlaceRow
-                key={p.id}
-                place={p}
-                current={currentPlace[p.id]}
-                sheet={sheet}
-                aside={
-                  p.id === "tasks" && openTasks ? (
-                    <span className="dag-sidebar__badge" data-dag-sidebar-tasks-open={openTasks} aria-label={`${openTasks} open`}>
-                      {openTasks}
-                    </span>
-                  ) : p.id === "quizzes" && mistakes ? (
-                    <span
-                      className="dag-sidebar__badge"
-                      data-dag-sidebar-quizzes-open={mistakes}
-                      aria-label={`${mistakes} in Mistakes`}
-                    >
-                      {mistakes}
-                    </span>
-                  ) : null
-                }
-                onOpen={() => {
-                  placeOpen[p.id]?.();
-                  /* A peek or a sheet is a way in, not a place to stay: the page it opens gets the
-                     window. A docked column keeps its place. */
-                  if (sheet || place === "overlay") onDismiss();
-                }}
-                onAway={awayPlace}
-              />
+              <Fragment key={p.id}>
+                <PlaceRow
+                  place={p}
+                  current={currentPlace[p.id]}
+                  sheet={sheet}
+                  aside={
+                    p.id === "tasks" && openTasks ? (
+                      <span
+                        className="dag-sidebar__badge"
+                        data-dag-sidebar-tasks-open={openTasks}
+                        aria-label={`${openTasks} open`}
+                      >
+                        {openTasks}
+                      </span>
+                    ) : p.id === "quizzes" && mistakes ? (
+                      <span
+                        className="dag-sidebar__badge"
+                        data-dag-sidebar-quizzes-open={mistakes}
+                        aria-label={`${mistakes} in Mistakes`}
+                      >
+                        {mistakes}
+                      </span>
+                    ) : null
+                  }
+                  onOpen={() => {
+                    placeOpen[p.id]?.();
+                    /* A peek or a sheet is a way in, not a place to stay: the page it opens gets the
+                       window. A docked column keeps its place. */
+                    if (sheet || place === "overlay") onDismiss();
+                  }}
+                  onAway={awayPlace}
+                />
+                {p.id === "tasks" && onProjects ? (
+                  <ProjectsRow
+                    current={projectsOpen}
+                    onOpen={() => {
+                      onProjects();
+                      if (sheet || place === "overlay") onDismiss();
+                    }}
+                  />
+                ) : null}
+              </Fragment>
             ))}
           </div>
         </>

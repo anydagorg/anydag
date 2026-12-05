@@ -598,7 +598,8 @@ anywhere: a folder means nothing, and moving a file changes no project. The spec
 | Where | What it does with one |
 |---|---|
 | the sidebar | a project note wears a briefcase; a note's menu has *Turn into a project* (`kind: project`, and `state: active` when it has no state), a project's *Turn into a note*, *a task* or *an event* (*Turn into*) |
-| the project's own page | the property line under the title (#679): its state with its mark, pressed to a menu of the five (`data-dag-fileline-project-state`), its target date, pressed to the due date's menu (`data-dag-fileline-target`), how far along it is (*3 of 5 done*, `data-dag-fileline-progress`), pressed to open its tasks, then its tags. Its Details (#670) holds the rest as property lines (`ProjectDetails`): *State* (`data-dag-projectbar-state-pick`), *Target*, *Tasks* with how many are in each state, each problem in words (`data-dag-projectbar-problem`), *Open tasks* and *Open calendar*, then the file's *Tags* and *Backlinks* |
+| Projects (`?tasks=projects`) | every project as a list row — state mark, name, state, target date, progress in words and a bar (`data-dag-project-row`) — and *New project* (*Projects and a project's page*, below) |
+| the project's own page | the property line under the title (#679): its state with its mark, pressed to a menu of the five (`data-dag-fileline-project-state`), its target date, pressed to the due date's menu (`data-dag-fileline-target`), how far along it is (*3 of 5 done* and a bar, `data-dag-fileline-progress`), pressed to a menu — *Open in All tasks*, *Open calendar*, *Add a milestone…* — then its tags. Under the goal, its tasks (below). Its Details (#670) holds the rest as property lines (`ProjectDetails`): *State* (`data-dag-projectbar-state-pick`), *Target*, *Milestones* (`data-dag-projectbar-milestone`), *Tasks* with how many are in each state, each problem in words (`data-dag-projectbar-problem`), *Open tasks* and *Open calendar*, then the file's *Tags* and *Backlinks* |
 | a task's own page | the *Project* row writes its `project:` line; a line naming no project, or a milestone its project lacks, is said under it |
 | the Tasks page | the Filter button's *Project* — any number of projects, or none — and one project, or none alone, carried as `project=<id>` or `project=none`; a row names its project with a chip; a task typed in while filtered carries the project's line |
 | the Calendar | the Tasks page's project filter; an event made while it is on carries the line, beside the project's note |
@@ -647,6 +648,54 @@ What is load-bearing:
   which (#721): a project's page offers *Turn into a task*, and a task that grew made a project takes
   its sub-tasks as its tasks.
 
+### Projects and a project's page
+
+**Projects** (#728, decision T4.0) is the Tasks module's third place, `?tasks=projects`
+(`TasksPlace`, `src/ui/tabs/model.ts`), with a row under *Tasks* in the sidebar and a tab of its own.
+`src/ui/Projects.tsx` draws it from the listing alone: `listedProjects` (`src/ui/projectModel.ts`)
+orders them — Active, Planned, Paused, Done, Cancelled, then by target date and title — and counts
+each one's progress off `tasks` and `joins`. *New project* (`C`) is a dialog of a name, a state and a
+target date, made through `POST /__board/project/create`, so the file lands in the vault's tasks
+folder and its name is refused if another project has it; the page then opens it.
+
+**A project's page is its note's page** (T5.3), not a second page: the title, the property line and
+the goal are `NoteView`'s, and `NoteView`'s `below` draws `ProjectTasks` (`src/ui/ProjectTasks.tsx`)
+under the editor once the editor is up. What is load-bearing:
+
+- **The rows are not the file.** They are drawn from the tasks that name the project, so editing the
+  goal never touches them and no byte of them is in the note. A snapshot and `?view=1` draw none.
+- **The goal is the note's editor**, which takes its own height here rather than the window's
+  (`dag-note-view__page--project`); the page is the one scroller (`data-dag-tasks-scroller` on the
+  note's `main`), which the long-list drawing and J and K read.
+- **Rows are `TaskRow`** with no project slot, grouped by `milestoneGroups`: the project's milestones
+  in the file's order, then the tasks that name none of them (one naming a milestone the project
+  lacks is among them, and the project says so in words). Within a group the order is the list's:
+  what needs the person first. A milestone whose every task is finished is **folded**, and its
+  heading says how many it holds; Display's *Fold finished milestones* is `dag:project-fold`
+  (`"0"` is off), in `PREF_KEYS` in the person's half. A group opened or folded by hand stays so for
+  the visit. It folds by where a row is placed, so after the check's toast with *Undo* has gone.
+- **A task typed under the rows lands in the project's Backlog**: `state: backlog` and the project's
+  line, in the vault's tasks folder (`blankDraft(null, "backlog")`, `newTaskText`).
+- **Every change is a write that was there already.** State, target date and `milestones:` are lines
+  of the project's note, through the note's own save with its sha1 `base` (`NoteHandle.project`). A
+  task's milestone is `POST /__board/task {name, milestone}`, from the row's status menu. A milestone
+  renamed or removed rewrites the `milestone:` line of each of this project's tasks that named it, one
+  write each, with *Undo* for a removal; a refused one is said at the foot. There is no new route and
+  no new MCP tool: `project_set` and `task_set` already do all of it.
+- A hidden tab's page answers no key (`off` on `usePageKeys`).
+
+Out of this: a board of the project's tasks in its page (#732), a timeline, Overview and Tasks tabs,
+and the goal in Details.
+
+Names claimed, grepped first: `dag-projectpage*`, `dag-projects*`, `dag-project-bar`,
+`dag-projectbar__milestones`, `dag-milestone-dialog*`, `dag-note-view__page--project`,
+`dag-sidebar__act--sub`, `data-dag-projectpage*`, `data-dag-projects*`, `data-dag-project-row`,
+`data-dag-project-state`, `data-dag-project-target`, `data-dag-project-progress`,
+`data-dag-project-bar`, `data-dag-project-dialog*`, `data-dag-project-display`,
+`data-dag-project-fold`, `data-dag-milestone*`, `data-dag-sidebar-projects`,
+`data-dag-task-menu-milestone`, `data-dag-projectbar-progress-row`,
+`data-dag-projectbar-add-milestone`, the preference `dag:project-fold`, and `tasks=projects`.
+
 **Details holds a document's properties (#670).** A note's page draws its Details through
 `NoteDetails` in `NoteView.tsx`: the kind's section first — `TaskPanel`, `ProjectDetails` or
 `EventDetails` — then the file's, under its title: *Tags* and *Backlinks* (`BacklinksLine`). Each is
@@ -663,7 +712,7 @@ the kind's words — `TaskWords` (`TaskPanel.tsx`: the state mark and status, pr
 date), `ProjectWords` (`ProjectBar.tsx`: state, target date, progress) and `EventWords`
 (`EventBar.tsx`: when, where, how it repeats) — then the file's tags (`TagWords`,
 `src/ui/tags/TagWords.tsx`). Each word is a `<button>` that opens the menu Details opens for it
-(`useMenus` in `TaskPanel.tsx`, `stateRows` and `dueRows` for a project) or, for what is typed, a
+(`useMenus` in `TaskPanel.tsx`, `projectStateRows` and `dueRows` for a project) or, for what is typed, a
 `LineCard` holding Details' own controls (`WhenLines` and `WhereField` from `useEventControls`, the
 `TagEditor`). So the line is a second place to press, never a second writer: each change is one of
 the handlers above, which rewrites the frontmatter line of that property through its one-span writer
@@ -688,9 +737,8 @@ Names claimed, grepped first: `dag-project*`, `dag-projectbar*`, `dag-sidebar__p
 
 **Out, and why:** tagging as membership (a reference links and does not enrol, and a tag — *Tags*
 below — groups documents without making any of them a project's); a folder as membership (#719
-dropped it: a file's place is the person's); a project's colour (T7.2) and the Projects place and
-page (#728); any reading of the old line by the app (a person converts it, *Converting the old
-lines*). Projects are reached over MCP too:
+dropped it: a file's place is the person's); a project's colour (T7.2); any reading of the old line
+by the app (a person converts it, *Converting the old lines*). Projects are reached over MCP too:
 `project_list`, `project_read`, `project_create`, `project_set`, `project_rename`.
 
 ## Converting the old lines

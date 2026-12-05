@@ -300,6 +300,15 @@ function usePersisted<T>(value: T, write: (value: T) => void): void {
 const homeOf = (kind: string, folder: string | null | undefined, taskFolder: string): string | null | undefined =>
   kind === "task" && !folder ? taskFolder : folder;
 
+/** Which document or page is up, as the Assistant's panel keys a chat: the file, else the first page open, else Home. */
+function placeKey(
+  opened: Readonly<Record<(typeof FILE_KINDS)[number], string | null>>,
+  pages: readonly (readonly [string, boolean])[],
+): string {
+  const file = FILE_KINDS.find((kind) => opened[kind]);
+  return file ? `${file}:${opened[file]}` : (pages.find(([, open]) => open)?.[0] ?? "home");
+}
+
 /** `stem` in `folder`, or at the top for none. */
 const inFolder = (folder: string | null | undefined, stem: string): string => (folder ? `${folder}/${stem}` : stem);
 
@@ -329,6 +338,8 @@ export function Shell({
   file,
   tasksOpen,
   openTasks,
+  projectsOpen,
+  openProjects,
   calendarOpen,
   openCalendar,
   graphOpen,
@@ -385,6 +396,9 @@ export function Shell({
   /** Whether the Tasks page is open, and the way to it — a page, not a file, so not `open`. */
   tasksOpen: boolean;
   openTasks(): void;
+  /** Whether Projects, the Tasks module's list of projects (#728), is open, and the way to it. */
+  projectsOpen: boolean;
+  openProjects(): void;
   /** The same for the Calendar page. */
   calendarOpen: boolean;
   openCalendar(): void;
@@ -534,19 +548,14 @@ export function Shell({
      closing the panel and opening it again on the same page keeps the chat it had, and any other
      page — another file, a list, Home — starts a new one. The Assistant's own page is not a move:
      the panel is not drawn there, and going back to the file it was opened from should keep it. */
-  const place =
-    FILE_KINDS.map((kind) => (opened[kind] ? `${kind}:${opened[kind]}` : null)).find((key) => key !== null) ??
-    (tasksOpen
-      ? "tasks"
-      : calendarOpen
-        ? "calendar"
-        : graphOpen
-          ? "graph"
-          : quizzesOpen
-            ? "quizzes"
-            : trashOpen
-              ? "trash"
-              : "home");
+  const place = placeKey(opened, [
+    ["tasks", tasksOpen],
+    ["projects", projectsOpen],
+    ["calendar", calendarOpen],
+    ["graph", graphOpen],
+    ["quizzes", quizzesOpen],
+    ["trash", trashOpen],
+  ]);
   useEffect(() => {
     if (assistantOpen) return;
     setPanelDocument(place);
@@ -1178,6 +1187,11 @@ export function Shell({
               tasksOpen={tasksOpen}
               onTasks={() => {
                 openTasks();
+                dismiss();
+              }}
+              projectsOpen={projectsOpen}
+              onProjects={() => {
+                openProjects();
                 dismiss();
               }}
               calendarOpen={calendarOpen}

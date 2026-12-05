@@ -133,6 +133,27 @@ const FILES: Record<string, string> = {
   "Renew the domain.md": "---\nkind: task\nstate: todo\ndue: 2031-03-20\n---\n# Renew the domain\n",
 };
 
+const member = (state: string, milestone?: string, more = ""): string =>
+  `---\nkind: task\nstate: ${state}\nproject: Launch\n${milestone ? `milestone: ${milestone}\n` : ""}${more}---\n`;
+
+/**
+ * Projects and a project's page (#728) in a vault of its own: projects in each kind of state, and one
+ * with a milestone open, one late and one finished, which folds.
+ */
+const PROJECT_FILES: Record<string, string> = {
+  "Launch.md":
+    "---\nkind: project\nstate: active\ntarget: 2031-03-18\nmilestones:\n  - Beta closes, 2031-03-14\n  - Docs ready, 2031-03-03\n  - Interviews, 2031-02-20\n---\nOpen the beta to the waiting list and say so.\n",
+  "Website.md": "---\nkind: project\nstate: planned\n---\n",
+  "Office.md": "---\nkind: project\nstate: paused\ntarget: 2031-02-28\n---\n",
+  "Clean-up.md": "---\nkind: project\nstate: done\ntarget: 2030-08-30\n---\n",
+  "Fix the sign-up form.md": member("in-review", "Beta closes", "priority: high\n"),
+  "Write the invitation.md": member("in-progress", "Beta closes", "due: 2031-03-12\n"),
+  "Collect the waiting list.md": member("done", "Beta closes"),
+  "Write the quickstart.md": member("todo", "Docs ready", "due: 2031-03-02\n"),
+  "Interview customers.md": member("done", "Interviews"),
+  "Pick a date for the call.md": member("backlog"),
+};
+
 /**
  * *This week* (#726) in a vault of its own, so the other pictures keep theirs: a task in each of its
  * four bands on the pinned Tuesday, and one waiting in Todo.
@@ -381,6 +402,33 @@ const PAGES: PageSurface[] = [
       await expect(page.locator('[data-dag-week-todo] [data-dag-task-row="Renew the domain"]')).toBeVisible();
       /* The rows moved under the pointer as Todo opened: none of them is hovered in the picture. */
       await page.mouse.move(0, 0);
+      await blur(page);
+    },
+  },
+  {
+    name: "projects",
+    open: async (page, theme) => {
+      const vault = await makeVault(page.request, "Projects", PROJECT_FILES);
+      extra.push(vault);
+      await go(page, theme, "tasks=projects", { vault: vault.id });
+      await expect(page.locator('[data-dag-project-row="Launch"] [data-dag-project-progress]')).toHaveText("2 of 6 done", {
+        timeout: 15_000,
+      });
+      await openSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* A project's page: the reading column, its goal, and its tasks under their milestones. */
+    name: "project",
+    open: async (page, theme) => {
+      const vault = await makeVault(page.request, "Project", PROJECT_FILES);
+      extra.push(vault);
+      await go(page, theme, "note=Launch", { vault: vault.id });
+      await expect(page.locator('[data-dag-projectpage] [data-dag-task-row="Pick a date for the call"]')).toBeVisible({
+        timeout: 15_000,
+      });
+      await openSidebar(page);
       await blur(page);
     },
   },

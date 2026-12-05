@@ -103,6 +103,7 @@ import {
   tabById,
   kindOf,
   TASKS_QUERY,
+  TASKS_TITLE,
   tasksPlaceOf,
   type Tab,
   type Tabs,
@@ -133,6 +134,8 @@ import {
   Settings,
   TablePage,
   TasksView,
+  ProjectsView,
+  ProjectTasks,
   ThisWeekView,
   TrashView,
 } from "@/ui/chunks";
@@ -142,6 +145,10 @@ import type { ChromeAsk } from "@/ui/chrome";
 import type { PlaceFile } from "@/ui/Sidebar";
 import { NoteView, type NoteHandle } from "@/ui/NoteView";
 import type { ProjectMembers } from "@/ui/ProjectBar";
+import type { ProjectTasksHandle } from "@/ui/ProjectTasks";
+import { displayPart, newTaskAction } from "@/ui/taskHeader";
+import { under } from "@/ui/TasksMenu";
+import type { Spot } from "@/calendar/menu";
 import { nameWhenOpened } from "@/ui/NoteTitle";
 import type { TasksLayout } from "@/ui/Tasks";
 import { tabOf, type TaskTab } from "@/ui/taskModel";
@@ -179,7 +186,16 @@ import { Backlinks } from "@/refs/Backlinks";
 import { fileStem, saveFile } from "@/export/save";
 import { printAs } from "@/export/print";
 import { splitNote } from "@/note/format";
-import { memberOf, progressOf, projectNames, projectOf, projectProblems, type Joined, type Project } from "@/note/project";
+import {
+  memberOf,
+  progressOf,
+  projectNames,
+  projectOf,
+  projectProblems,
+  type Joined,
+  type Project,
+  type ProjectChange,
+} from "@/note/project";
 import { compareTasks, finished, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
 import { tasksByNumber } from "@/note/relations";
 import { tagsOf } from "@/note/tags";
@@ -657,6 +673,7 @@ export function App() {
   );
   /* The Tasks module opens on This week (#726, T4.0). */
   const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.week }), [visit]);
+  const openProjects = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.projects }), [visit]);
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
   /* An event's reminder, while the app is open (#737): its notification opens the calendar on the
      occurrence's day, and the event there takes the focus. */
@@ -873,8 +890,10 @@ export function App() {
         quiz={quiz}
         table={table}
         file={file}
-        tasksOpen={tasks}
+        tasksOpen={tasks && tasksPlaceOf(query) !== "projects"}
         openTasks={openTasks}
+        projectsOpen={tasksPlaceOf(query) === "projects"}
+        openProjects={openProjects}
         calendarOpen={calendar}
         openCalendar={openCalendar}
         graphOpen={graph}
@@ -1529,7 +1548,7 @@ function TasksApp({
   const locked = useLocked() && !snapshot;
   const [layout, setLayout] = useState<TasksLayout>(readLayout);
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, place === "week" ? "This week" : "Tasks", openBrowser);
+  const header = usePageHeader(snapshot, TASKS_TITLE[place], openBrowser);
 
   const chooseLayout = useCallback((next: TasksLayout) => {
     setLayout(next);
@@ -1557,7 +1576,9 @@ function TasksApp({
 
   return (
     <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
-      {place === "week" ? (
+      {place === "projects" ? (
+        <ProjectsView header={header} list={list} locked={locked} onOpen={openTask} />
+      ) : place === "week" ? (
         <ThisWeekView {...both} onOpen={openTask} />
       ) : (
         <TasksView
@@ -2549,6 +2570,27 @@ const TURN_HOOKS: Readonly<Record<string, string>> = {
   "project>note": "data-dag-projectbar-unproject",
 };
 /**
+ * What a project's page puts on its header (#728): *Display* and its menu, and whether its New task
+ * dialog is up. `null` on any other note. Another note, and both are shut.
+ */
+function useProjectPage(name: string, project: Project | undefined) {
+  const [menu, setMenu] = useState<{ at: Spot; opener: HTMLElement } | null>(null);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    setMenu(null);
+    setAsking(false);
+  }, [name]);
+  if (!project) return null;
+  return {
+    menu,
+    asking,
+    onAsk: setAsking,
+    closeMenu: () => setMenu(null),
+    display: displayPart(menu ? { of: "display" } : null, (el) => setMenu((had) => (had ? null : { at: under(el), opener: el }))),
+  };
+}
+
+/**
  * The note page: the toolbar, the note, and the board list.
  *
  * `space O` opens the list here too — while the caret is not in the text, where a space is a space.
@@ -2656,6 +2698,7 @@ function NoteApp({
    * with it in words. The listing is one round trip behind the page, so a note made a project a moment
    * ago may not be in `projects` yet; it is counted as itself until it is.
    */
+  const projectTasks = useRef<ProjectTasksHandle | null>(null);
   const members = useMemo<ProjectMembers | undefined>(() => {
     if (!project) return undefined;
     const projects = list.projects[name] ? list.projects : { ...list.projects, [name]: project };
@@ -2677,6 +2720,8 @@ function NoteApp({
       problems: projectProblems(name, names, projects, list.titles, joins),
       onTasks: id ? () => goSet({ ...pageQuery("board", null), tasks: "1", project: id }) : undefined,
       onCalendar: id ? () => goSet({ ...pageQuery("board", null), calendar: "1", project: id }) : undefined,
+      onMilestone: (milestone) => projectTasks.current?.editMilestone(milestone),
+      onRemoveMilestone: (milestone) => projectTasks.current?.removeMilestone(milestone),
     };
   }, [project, name, list.projects, list.titles, list.tasks, list.joins, list.ids, goSet]);
   const sidebar = useSidebar();
@@ -2716,6 +2761,7 @@ function NoteApp({
    * this page; hand the page back to whoever asked, for `dag:export` below.
    */
   const noteHandle = useRef<NoteHandle | null>(null);
+  const writeProject = useCallback((change: ProjectChange) => noteHandle.current?.project(change), []);
   const [printing, setPrinting] = useState<{
     title?: string;
     task?: Task;
@@ -2809,6 +2855,9 @@ function NoteApp({
   );
 
   const locked = useLocked() && !snapshot;
+  /* A project's page (#728) makes tasks and has a Display, both from the header; its rows are
+     `ProjectTasks`, under the note's text. */
+  const projectPage = useProjectPage(name, project && !problem ? project : undefined);
   /* A row that changes the file is greyed while locked, rather than gone: the menu still
      says what unlocking gives back. */
   const writes = (row: MoreItem): MoreItem => (locked ? { ...row, disabled: true } : row);
@@ -2821,6 +2870,8 @@ function NoteApp({
           title={problem ? undefined : title}
           kind={problem ? undefined : "note"}
           onBoards={openBrowser}
+          display={projectPage?.display}
+          action={projectPage ? newTaskAction(locked, projectPage.onAsk) : undefined}
           more={
             /* Once the index has it, which is when it is known to exist. A plain note becomes a task
                or an event here — the `⋯`, where two labelled buttons would take the room the
@@ -2883,6 +2934,22 @@ function NoteApp({
         onProject={setProjectState}
         onEvent={setEventState}
         members={members}
+        below={(held) => (
+          <ProjectTasks
+            name={name}
+            project={held}
+            list={list}
+            locked={locked}
+            asking={projectPage?.asking ?? false}
+            onAsk={(asking) => projectPage?.onAsk(asking)}
+            onOpen={(task) => open("note", task)}
+            onWrite={writeProject}
+            problems={members?.problems ?? []}
+            handle={projectTasks}
+            display={projectPage?.menu ?? null}
+            onDisplayClose={() => projectPage?.closeMenu()}
+          />
+        )}
         onRenamed={renamed}
         panel={assistantHolds ? "folded" : panel}
         onPanelRoom={setPanelRoom}

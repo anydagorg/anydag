@@ -163,8 +163,9 @@ test("Open tasks shows the tasks that name the project, wherever they are, and o
 
   await page.goto(`/?note=${project}`);
   await ready(page);
-  /* How far along it is, on its property line, opens them. */
+  /* How far along it is, on its property line, leads to them. */
   await lineWord(page, "progress").click();
+  await page.locator('[data-dag-projectbar-menu="progress"] [data-dag-projectbar-progress-row="tasks"]').click();
   await expect(page).toHaveURL(new RegExp(`tasks=1&project=${id}`));
   await expect(page.locator(`[data-dag-task-row="${inside}"]`)).toBeVisible();
   await expect(page.locator(`[data-dag-task-row="${far}"]`)).toBeVisible();
@@ -225,4 +226,216 @@ test("a project's card on a board says so, and its read-only page draws its stat
   await expect(page.locator('[data-dag-projectline="paused"]')).toContainText("Target 2026-12-01");
   await expect(page.locator("[data-dag-projectbar-state]")).toHaveCount(0);
   await expect(page.locator("[data-dag-fileline]")).toHaveCount(0);
+});
+
+/* ---- Projects, and a project's page (#728) -------------------------------- */
+
+const rows = (page: Page) => page.locator("[data-dag-projectpage]");
+const taskRow = (page: Page, name: string) => rows(page).locator(`[data-dag-task-row="${name}"]`);
+const group = (page: Page, milestone: string) => rows(page).locator(`[data-dag-milestone="${milestone}"]`);
+
+/** A task of this test's project, in this test's folder. */
+const member = (leaf: string, title: string, state: string, milestone?: string): string =>
+  write(leaf, title, ["kind: task", `state: ${state}`, `project: ${called}`, ...(milestone ? [`milestone: ${milestone}`] : [])]);
+
+async function openProject(page: Page, name: string) {
+  await page.goto(`/?note=${name}`);
+  await ready(page);
+  await expect(rows(page)).toBeVisible();
+}
+
+test("Projects lists each project with its state, target and progress, from the sidebar's row, and opens it", async ({
+  page,
+}) => {
+  const project = write("launch", called, ["kind: project", "state: active", "target: 2099-01-02"]);
+  member("one", "Collect the list", "done");
+  member("two", "Write the invitation", "todo");
+  await page.goto("/");
+  await expect(page.locator("[data-dag-welcome]")).toBeVisible();
+  await openSidebar(page);
+  const place = page.locator("[data-dag-sidebar-projects]");
+  await place.click();
+  await expect(page).toHaveURL(/tasks=projects/);
+  await expect(place).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('[data-dag-sidebar-place="tasks"]')).not.toHaveAttribute("aria-current", "page");
+
+  const row = page.locator(`[data-dag-project-row="${project}"]`);
+  await expect(row).toContainText("Active");
+  await expect(row.locator("[data-dag-project-target]")).toHaveAttribute("data-dag-project-target", "2099-01-02");
+  await expect(row.locator("[data-dag-project-progress]")).toHaveText("1 of 2 done");
+  await expect(row.locator("[data-dag-project-bar]")).toHaveAttribute("data-dag-project-bar", "1/2");
+
+  /* The keyboard walks to it and opens it. */
+  await row.locator("button").focus();
+  await page.keyboard.press("Enter");
+  await expect(rows(page)).toHaveAttribute("data-dag-projectpage", project);
+});
+
+test("New project makes a project's note with the state and target asked, and opens its page", async ({ page }, info) => {
+  const title = `New ${info.testId}`;
+  const at = path.join(BOARDS, "Tasks", `${title}.md`);
+  made.push(at);
+  await page.goto("/?tasks=projects");
+  await expect(page.locator("[data-dag-projects]")).toBeVisible();
+  await expect(page.locator("[data-dag-projects-new]")).toBeVisible();
+  await page.keyboard.press("c");
+  const dialog = page.locator("[data-dag-project-dialog]");
+  await dialog.locator("[data-dag-project-dialog-title]").fill(title);
+  await dialog.locator("[data-dag-project-dialog-state]").click();
+  await page.locator('[data-dag-project-dialog-menu="state"] [data-dag-projectbar-state="active"]').click();
+  /* A menu the dialog opens is over it, where the pointer reaches it. */
+  await dialog.locator("[data-dag-project-dialog-target]").click();
+  await page.locator('[data-dag-project-dialog-menu="target"] [data-dag-task-menu-due="week"]').click();
+  await expect(dialog.locator("[data-dag-project-dialog-target]")).toHaveAttribute(
+    "data-dag-project-dialog-target",
+    /^\d{4}-\d{2}-\d{2}$/,
+  );
+  const target = await dialog.locator("[data-dag-project-dialog-target]").getAttribute("data-dag-project-dialog-target");
+  await dialog.locator("[data-dag-project-dialog-create]").click();
+  await expect(rows(page)).toHaveAttribute("data-dag-projectpage", `Tasks/${title}`);
+  const text = fs.readFileSync(at, "utf8");
+  expect(text).toContain(`\nkind: project\nstate: active\ntarget: ${target}\n`);
+  expect(text).not.toContain("colour");
+  expect(text).not.toContain("hue:");
+  await expect(rows(page).locator("[data-dag-projectpage-empty]")).toBeVisible();
+});
+
+test("a project's goal is edited where it is read, and the rows under it are no part of the file", async ({ page }, info) => {
+  const project = write("launch", called, ["kind: project", "state: active"], "Open the beta.\n");
+  member("one", "Collect the waiting list", "todo");
+  await openProject(page, project);
+  await expect(taskRow(page, `${folder}/one`)).toBeVisible();
+
+  const editor = page.locator(".dag-note-view__editor");
+  await editor.getByText("Open the beta.").click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Then say so.");
+  await expect.poll(() => read("launch")).toContain("Open the beta. Then say so.");
+  expect(read("launch")).not.toContain("Collect the waiting list");
+
+  /* A title typed under the rows lands in the project's Backlog, with its line (T4.0). */
+  const title = `Book ${info.testId}`;
+  const at = path.join(BOARDS, "Tasks", `${title}.md`);
+  made.push(at);
+  const box = rows(page).locator('[data-dag-task-add="backlog"]');
+  await box.fill(title);
+  await box.press("Enter");
+  await expect
+    .poll(() => (fs.existsSync(at) ? fs.readFileSync(at, "utf8") : ""))
+    .toMatch(
+      new RegExp(`^---\\nkind: task\\nnumber: \\d+\\nstate: backlog\\nproject: ${called}\\n(id: [0-9a-z]{10}\\n)?---\\n$`),
+    );
+  await expect(taskRow(page, `Tasks/${title}`)).toBeVisible();
+  await expect(lineWord(page, "progress")).toHaveAttribute("data-dag-fileline-progress", "0/2");
+  expect(read("launch")).not.toContain(title);
+});
+
+test("a task finished on the page moves the progress without a reload, and its milestone folds and says what it holds", async ({
+  page,
+}) => {
+  const project = write("launch", called, ["kind: project", "state: active", "milestones:", "  - Beta, 2099-01-05"]);
+  member("done", "Collect the list", "done", "Beta");
+  const last = member("last", "Fix the form", "todo", "Beta");
+  const loose = member("loose", "Pick a date", "backlog");
+  await openProject(page, project);
+  const beta = group(page, "Beta");
+  await expect(beta.locator("[data-dag-milestone-holds]")).toHaveText("1 of 2");
+  await expect(group(page, "").locator(`[data-dag-task-row="${loose}"]`)).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+
+  await taskRow(page, last).locator("[data-dag-task-status]").click();
+  await expect.poll(() => read("last")).toContain("\nstate: done\n");
+  await expect(lineWord(page, "progress")).toHaveText("2 of 3 done");
+  /* It folds once the toast that can undo the check has gone. */
+  await expect(beta).toHaveAttribute("data-dag-milestone-folded", "", { timeout: 20_000 });
+  await expect(beta.locator("[data-dag-milestone-holds]")).toHaveText("2 tasks");
+  await expect(taskRow(page, last)).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
+
+  /* The heading opens it by the keyboard, and Display stops it folding by itself. */
+  const twisty = beta.locator("[data-dag-milestone-twisty]");
+  await twisty.focus();
+  await page.keyboard.press("Enter");
+  await expect(taskRow(page, last)).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(taskRow(page, last)).toHaveCount(0);
+  await page.locator("[data-dag-tasks-display-button]").click();
+  const fold = page.locator("[data-dag-project-display] [data-dag-project-fold]");
+  await fold.click();
+  await expect(taskRow(page, last)).toBeVisible();
+  await fold.click();
+  await expect(taskRow(page, last)).toHaveCount(0);
+});
+
+test("the state, the target date and the milestones changed from the page are lines of the project's file", async ({ page }) => {
+  const project = write("launch", called, ["kind: project", "state: planned"]);
+  const task = member("copy", "Write the copy", "todo");
+  await openProject(page, project);
+
+  await lineWord(page, "project-state").click();
+  await page.locator('[data-dag-projectbar-menu="state"] [data-dag-projectbar-state="active"]').click();
+  await expect.poll(() => read("launch")).toContain("\nstate: active\n");
+  await lineWord(page, "target").click();
+  await page.locator('[data-dag-projectbar-menu="target"] [data-dag-task-menu-due="tomorrow"]').click();
+  await expect.poll(() => read("launch")).toMatch(/\ntarget: \d{4}-\d{2}-\d{2}\n/);
+
+  /* A milestone made from the foot of the rows, by the keyboard alone. */
+  await rows(page).locator("[data-dag-milestone-add]").focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.locator("[data-dag-milestone-dialog]");
+  await expect(dialog.locator("[data-dag-milestone-name]")).toBeFocused();
+  await page.keyboard.type("Beta");
+  await dialog.locator("[data-dag-milestone-day]").fill("2099-01-05");
+  await dialog.locator("[data-dag-milestone-save]").click();
+  await expect.poll(() => read("launch")).toContain("\nmilestones:\n  - Beta, 2099-01-05\n");
+
+  /* The task is put under it from its own menu, with S. */
+  await taskRow(page, task).locator(".dag-tasks__title").focus();
+  await page.keyboard.press("s");
+  await page.locator('[data-dag-task-menu-milestone="Beta"]').click();
+  await expect.poll(() => read("copy")).toContain("\nmilestone: Beta\n");
+  await expect(group(page, "Beta").locator(`[data-dag-task-row="${task}"]`)).toBeVisible();
+
+  /* Renamed from its heading's ⋯: the project's line, and the line of each task that named it. */
+  await group(page, "Beta").locator("[data-dag-milestone-more]").click();
+  await page.locator('[data-dag-milestone-menu] [data-dag-milestone-row="edit"]').click();
+  await dialog.locator("[data-dag-milestone-name]").fill("Open beta");
+  await dialog.locator("[data-dag-milestone-save]").click();
+  await expect.poll(() => read("launch")).toContain("\n  - Open beta, 2099-01-05\n");
+  await expect.poll(() => read("copy")).toContain("\nmilestone: Open beta\n");
+
+  /* Removed, the task is in no milestone; Undo puts both back. */
+  await group(page, "Open beta").locator("[data-dag-milestone-more]").click();
+  await page.locator('[data-dag-milestone-menu] [data-dag-milestone-row="remove"]').click();
+  await expect.poll(() => read("launch")).not.toContain("milestones:");
+  await expect.poll(() => read("copy")).not.toContain("milestone:");
+  await page.locator("[data-dag-tasks-notice-undo]").click();
+  await expect.poll(() => read("launch")).toContain("\n  - Open beta, 2099-01-05\n");
+  await expect.poll(() => read("copy")).toContain("\nmilestone: Open beta\n");
+});
+
+test("forty tasks are one page with one scroll, and the page fits a phone", async ({ page }) => {
+  const project = write("launch", called, ["kind: project", "state: active", "target: 2099-01-02"]);
+  const names = Array.from({ length: 40 }, (_, i) => member(`t${String(i).padStart(2, "0")}`, `Chore ${i}`, "todo"));
+  await openProject(page, project);
+  await expect(rows(page).locator("[data-dag-task-row]")).toHaveCount(names.length);
+  /* The one scroller is the note's page: nothing among the rows scrolls on its own. */
+  const nested = await rows(page).evaluate(
+    (el) => [el, ...el.querySelectorAll("*")].filter((n) => /(auto|scroll)/.test(getComputedStyle(n).overflowY)).length,
+  );
+  expect(nested).toBe(0);
+  const last = rows(page).locator('[data-dag-task-add="backlog"]');
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+
+  /* J walks the rows from the page, and N goes to the New task row. */
+  await page.keyboard.press("n");
+  await expect(last).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(taskRow(page, names[0]!)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.goto("/?tasks=projects");
+  await expect(page.locator(`[data-dag-project-row="${project}"] [data-dag-project-progress]`)).toHaveText("0 of 40 done");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

@@ -247,6 +247,7 @@ export function NoteView({
   onProject,
   onEvent,
   members,
+  below,
   onRenamed,
   onProblem,
   onSearch,
@@ -283,6 +284,11 @@ export function NoteView({
   onEvent?(event: NoteEvent | undefined): void;
   /** What the project holds, when the note is one — read off the listing by the page around it. */
   members?: ProjectMembers;
+  /**
+   * What a project's page draws under its text (#728): its tasks, which are no part of the file.
+   * Given the project as this page holds it, so a line written here shows at once.
+   */
+  below?(project: Project): ReactNode;
   /** Why the note has no text, so the page's toolbar can stop naming a file that is not open. */
   onProblem?(problem: LoadProblem | null): void;
   /** The ways forward the missing-note card offers. */
@@ -1034,9 +1040,18 @@ export function NoteView({
   const tagEditor: ReactNode =
     locked && !tags.length ? null : <TagEditor tags={tags} editable={tagsEditable} variant="row" onChange={changeTags} />;
   const ableToWrite = !locked && ready && status.kind !== "conflict";
+  /* A project's tasks, under its goal. With the editor and not before it, so they never move under
+     the pointer when it comes up. */
+  const rows = project && below && ready ? below(project) : null;
 
   return (
-    <main ref={view} className="dag-note-view" data-dag-note-view={name} data-dag-ready={settled ? "" : undefined}>
+    <main
+      ref={view}
+      className="dag-note-view"
+      data-dag-note-view={name}
+      data-dag-ready={settled ? "" : undefined}
+      data-dag-tasks-scroller={project && below ? "" : undefined}
+    >
       {/* The note's states that last, in the app's one toast stack (#208): each stays for as long
           as it is true, and the conflict until it is answered. */}
       {status.kind === "deleted" ? (
@@ -1100,7 +1115,7 @@ export function NoteView({
           </>
         ) : null
       ) : opened ? (
-        <div className="dag-note-view__page dag-note-view__page--write">
+        <div className={`dag-note-view__page dag-note-view__page--write${rows ? " dag-note-view__page--project" : ""}`}>
           {task ? (
             <span className="dag-note-view__mark">
               <StatusButton
@@ -1173,6 +1188,7 @@ export function NoteView({
               />
             ) : null}
           </div>
+          {rows}
         </div>
       ) : null}
       {/* The note's Details (#670): drawn in the side panel, the window's one column at the right,
