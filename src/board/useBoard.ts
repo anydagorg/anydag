@@ -13,6 +13,7 @@ import { FILE_LIST, readPref, writeLocal } from "../settings/prefs";
 import { rebaseOps } from "./rebase";
 import type { Board } from "./types";
 import { eventText, type EventChange, type NoteEvent } from "../note/event";
+import type { SeriesChange } from "../note/repeat";
 import { UNTITLED } from "../note/format";
 import type { Project, ProjectChange } from "../note/project";
 import type { Task, TaskChange, TaskState } from "../note/task";
@@ -617,7 +618,13 @@ const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
   a?.items?.done === b?.items?.done &&
   a?.items?.total === b?.items?.total &&
   Math.abs((a?.changed ?? 0) - (b?.changed ?? 0)) < 60_000;
-const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean => a?.start === b?.start && a?.end === b?.end;
+const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean =>
+  a?.start === b?.start &&
+  a?.end === b?.end &&
+  a?.where === b?.where &&
+  a?.repeat === b?.repeat &&
+  a?.until === b?.until &&
+  (a?.skip ?? []).join() === (b?.skip ?? []).join();
 const sameTags = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
   (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((t, i) => t === b?.[i]);
 const sameProject = (a: Project | undefined, b: Project | undefined): boolean => a?.status === b?.status && a?.hue === b?.hue;
@@ -1100,6 +1107,13 @@ export const setTask = async (name: string, change: TaskChange): Promise<Task | 
 };
 
 /**
+ * Add one line at the end of a task's log, through `POST /__board/task/log` (#717): the server stamps
+ * it in the vault's time zone and appends it, re-reading on a conflict, so nothing else in the file
+ * changes. Resolves to whether it landed.
+ */
+export const logTask = async (name: string, text: string): Promise<boolean> => (await boardCall("task/log", { name, text })).ok;
+
+/**
  * The vault's next task number, for a page that makes a task in the text it holds (the task's own
  * page): the server counts it, so it is never one another writer has. `undefined` when refused.
  */
@@ -1110,12 +1124,29 @@ export const mintTaskNumber = async (): Promise<number | undefined> => {
 
 /**
  * Move an event, make a note one, or make it a plain note again: the `start:` and `end:`
- * lines and nothing else, through `POST /__board/event` — `setTask`'s shape. Resolves to the event the
- * note is now, `null` for a plain note, or `undefined` when the write was refused.
+ * lines — and a series' `repeat:`, `until:` and `skip:` (#736) — and nothing else, through
+ * `POST /__board/event` — `setTask`'s shape. Resolves to the event the note is now, `null` for a
+ * plain note, or `undefined` when the write was refused.
  */
-export const setEvent = async (name: string, change: EventChange): Promise<NoteEvent | null | undefined> => {
+export const setEvent = async (name: string, change: EventChange & SeriesChange): Promise<NoteEvent | null | undefined> => {
   const done = await boardCall<{ event?: NoteEvent | null }>("event", { name, ...change });
   return done.ok ? (done.data.event ?? null) : undefined;
+};
+
+/**
+ * One occurrence of a series moved or changed alone — the answer *this one* (#736): the occurrence
+ * on `date` becomes a file of its own at `change`'s times, and the series skips the date, through
+ * `POST /__board/event/occurrence`. Resolves to the new file's name, or the sentence saying why
+ * nothing was written.
+ */
+export const setOccurrence = async (
+  name: string,
+  date: string,
+  change: { start: string; end: string | null },
+): Promise<{ copy: string } | { error: string }> => {
+  const done = await boardCall<{ copy?: string }>("event/occurrence", { name, date, ...change });
+  if (!done.ok) return { error: done.error };
+  return { copy: done.data.copy ?? "" };
 };
 
 /**

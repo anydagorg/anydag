@@ -136,8 +136,8 @@ const EVENTS = new Set([
   /* The vault's tag list changed: the change feed's event, and this tab's own after it creates,
      recolours or deletes a tag — `onTags`, `onTrash`'s shape. */
   "dag:tags",
-  /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the toast
-     that says so, and how to get back. */
+  /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the page
+     state that says so, and how to get back. */
   "dag:server-lost",
   /* The other calendars changed in Settings — one added, read again or removed — so a calendar
      that is open asks for their events again (#738). The addresses are the server's, never here. */

@@ -91,7 +91,8 @@ test("a search that matches nothing says so", async ({ page }) => {
 
   await page.fill(".dag-panel__input", "zzz-no-such-board");
   await expect(page.locator(".dag-board")).toHaveCount(0);
-  await expect(page.locator(".dag-panel__empty")).toBeVisible();
+  await expect(page.locator("[data-dag-hits-empty]")).toBeVisible();
+  await expect(page.locator("[data-dag-hits-empty]")).toContainText("Nothing matches");
 });
 
 test("arrow down walks into the list from the search box", async ({ page }) => {

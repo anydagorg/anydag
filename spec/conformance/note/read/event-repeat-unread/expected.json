@@ -1,0 +1,17 @@
+{
+  "about": "`until:` and `skip:` belong to a series: on an event with no `repeat:` they are the author's lines, unread.",
+  "bom": false,
+  "frontmatter": "title: Once\nkind: event\nstart: 2026-12-04\nuntil: 2027-03-26\nskip: [2026-12-25]",
+  "body": "",
+  "title": "Once",
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-04"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

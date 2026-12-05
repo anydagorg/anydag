@@ -16,6 +16,7 @@ import { TableError, addTab, moveTab, removeTab, setTab, stampTable } from "@/ta
 import { ExportButton, TABLE_EXPORTS, exportRows } from "@/ui/Export";
 import { FileProblem } from "@/ui/FileProblem";
 import { PageBar } from "@/ui/PageBar";
+import { PageLoading, StateForm } from "@/ui/StateForm";
 import { refuseLocked, useLocked } from "@/settings/lock";
 import { Toolbar } from "@/ui/Toolbar";
 import { useDocFile } from "@/ui/docFile";
@@ -373,7 +374,8 @@ export function TablePage({
   const shown = current ? viewRows(current).length : 0;
 
   let body: ReactNode;
-  if (file.state.status === "loading") body = <div className="dag-tablepage dag-tablepage--loading" />;
+  if (file.state.status === "loading")
+    body = <PageLoading label={`Reading “${name}”…`} className="dag-tablepage dag-tablepage--loading" />;
   else if (loadProblem)
     body = (
       <FileProblem
@@ -388,14 +390,13 @@ export function TablePage({
     );
   else if (!current)
     body = (
-      <div className="dag-tablepage__none">
-        <p className="dag-grid__empty">This table has no tabs yet.</p>
-        {locked ? null : (
-          <button type="button" className="dag-grid__add" data-dag-tablepage-add-tab="" onClick={tabEdit.add}>
-            <Plus {...ICON} aria-hidden="true" /> Add a tab
-          </button>
-        )}
-      </div>
+      <StateForm
+        title="This table has no tabs yet"
+        sentence="A tab is one sheet of rows, with its own columns and views."
+        actions={locked ? [] : [{ label: "Add a tab", onClick: tabEdit.add, data: { "data-dag-tablepage-add-tab": "" } }]}
+        data={{ "data-dag-tablepage-none": "" }}
+        className="dag-tablepage__none"
+      />
     );
   else
     body = (

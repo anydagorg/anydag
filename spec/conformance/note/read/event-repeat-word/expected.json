@@ -1,0 +1,17 @@
+{
+  "about": "A `repeat:` that is none of the words — `every other Friday` — is no series: the event happens once, and the line is the author's.",
+  "bom": false,
+  "frontmatter": "title: Review\nkind: event\nstart: 2026-12-04\nrepeat: every other Friday",
+  "body": "",
+  "title": "Review",
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-12-04"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

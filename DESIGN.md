@@ -268,6 +268,39 @@ preference is the browser's and the app's home's, never a file in the folder.
   a menu, popover or toast, and `--dag-ui-elevation-modal` for a dialog. All three are drawn in
   `color.shadow`, so a dark theme gets depth instead of a halo.
 
+## A list row
+
+**One row draws every list of a page's things** (#664, decisions 4.0 and 5.0 of the design refresh):
+`ListRow` in `src/ui/ListRow.tsx`, drawn by `dag-listrow` in `src/styles/chrome/04-file-lists.css`.
+A task (`dag-tasks__row`) and a line in the Trash (`dag-trash__row`) are one today; a file on Home
+and a search result move onto it in their own issues. It has four slots, left to right: a **mark**
+(`dag-listrow__mark`: a status, a kind), the **name** (`dag-listrow__name`, which grows and
+ellipsises), quiet **facts** (`dag-listrow__facts`, the fact voice), and at the **end** a date or a
+state (`dag-listrow__end`). A list's own stylesheet lays its slots out (its padding, its columns) and
+draws none of the states.
+
+**A state is never told by hue alone.** Each has its own means, so two can show at once, and every
+one can be told from every other with the colour taken out (`filter: grayscale(1)` on the page). The
+hue a state had before stays on top (the accent's tint on a selected row, the danger text on an
+overdue date); none of them depends on it.
+
+| State | How it is set | Its means |
+|---|---|---|
+| Under the pointer | `:hover` | The lightest fill, `paper100` |
+| Current | `current`, which is `data-current` and `aria-current` | A darker fill, `paper200`, and the heavy weight |
+| Selected, as one of several | `selected` (`data-selected`) | A fill, a 1px outline inside the row, and a tick (`data-dag-listrow-tick`) in the row's gutter |
+| Focus | the row's main control, `dag-listrow__main`, has `:focus-visible` | The one ring (`--focus-ring-inset`), on the row, inside it; the row's other controls keep their own |
+| Needs you | `needs` (`data-needs`) | The name heavy, and **said in words** at the end: *Overdue, Tue 1 Dec* (`DueLabel` with `said`) |
+| Done | `done` (`data-done`) | The mark filled and the name quiet (`slate`). **No line through it** |
+| Refused | `refused="…"` (`data-refused`) | The mark, name and facts at half strength, and the reason in words (`data-dag-listrow-refused`, *Read only*) at full strength |
+
+- **Heavy in a row means current or needs you**, as *Type* says. Done and refused are quiet, never
+  heavy.
+- **A list whose rows can be selected leaves a gutter at the start** for the tick, 20px.
+- `npm run check:design` holds two parts of this: every state is drawn in `src/styles/chrome/` by a
+  rule that sets more than a `color`, and no rule for a list row (`dag-listrow`, `dag-tasks__row`,
+  `dag-trash__row`) sets a `line-through`. A list row's height is the row size (*Space*).
+
 ## Controls
 
 All of these are in `src/ui/controls.tsx`. They are the browser's own elements underneath (a
@@ -338,6 +371,24 @@ These keep a plain `<button>`, and the code says why at each one:
 
 The buttons inside the diagram belong to the diagram. Local families such as `dag-prompt__btn` and
 `dag-run__button` fold into `Button` one screen at a time.
+
+## States
+
+**One form says every state** (#665, decisions 5.0 and 5.4): a heading that says the state, one
+sentence, and at most two actions, at the top of the page's reading column where its content would
+begin. No picture and no centred card. It is `StateForm` in `src/ui/StateForm.tsx`: `dag-state`,
+`dag-state__title` (the `dag-voice-title` voice), `dag-state__sentence` (body text in `slate`) and
+`dag-state__acts` (the chrome's `Button`s, the first filled). A failed file is a page that keeps its
+tab; a lost server takes the page; a list with nothing in it says so where its rows would begin. A
+state's own `h1` is the page's one title; a state inside a page that already has one is an `h2`.
+
+**Loading is quiet, then a line.** The page's frame draws at once and its body stays blank for
+`LOADING_BEAT_MS` (400 ms, beside `TOOLTIP_DELAY_MS` in `src/ui/tooltipPlace.ts`), then one quiet
+line says what is being read (`LoadingLine` in a page, `PageLoading` for the whole body, class
+`dag-state__loading`). On a fast disk nothing draws at all. There is no spinner in the middle of a
+page and no skeleton row. Work with a length shows a count and a bar (`Progress`, `dag-progress`,
+`dag-progress__bar`, `dag-progress__fill`); a working control says what it is doing in its own words
+and holds its width. `prefers-reduced-motion` stops anything that moves, as it does everywhere.
 
 ## Overlays and layers
 

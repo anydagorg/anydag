@@ -216,6 +216,26 @@ describe("documents", () => {
     expect(rows.map((r: any) => r.number).sort()).toEqual([1, 2]);
   });
 
+  it("task_log adds the agent's line as the file's last, exactly as a person's would be (#717)", async () => {
+    const c = await connect();
+    const t = (await call(c, "task_create", { title: "Interview", state: "todo" })).data;
+    const read = async () => (await call(c, "note_read", { name: t.name })).data.text as string;
+    await call(c, "task_set", { name: t.name, state: "in-progress" });
+    const before = await read();
+    const got = (await call(c, "task_log", { name: t.name, text: "Two calls done.\nBoth stopped at the CSV step." })).data;
+    expect(got.entry.text).toBe("Two calls done. Both stopped at the CSV step.");
+    const after = await read();
+    expect(after.startsWith(before)).toBe(true);
+    expect(after.slice(before.length)).toBe(`- ${got.entry.at}  Two calls done. Both stopped at the CSV step.\n`);
+    expect(after).toMatch(/\n## Log\n- \d{4}-\d{2}-\d{2} \d{2}:\d{2} {2}Todo to In progress\n- /);
+    expect((await call(c, "task_log", { name: t.name, text: " \n " })).error).toBeDefined();
+    const note = (await call(c, "note_create", { title: "Plain" })).data;
+    expect((await call(c, "task_log", { name: note.name, text: "x" })).error).toMatch(/not a task/);
+    /* Read only, it refuses as every writing tool does. */
+    const ro = await connect(true);
+    expect((await call(ro, "task_log", { name: t.name, text: "x" })).error).toBeDefined();
+  });
+
   it("task_create and task_set take a priority, task_list says it, and none takes the line out", async () => {
     const c = await connect();
     const t = (await call(c, "task_create", { title: "Fix the leak", priority: "urgent" })).data;
