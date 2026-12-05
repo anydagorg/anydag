@@ -2,9 +2,6 @@ import {
   AlertCircle,
   ArrowUpRight,
   CalendarClock,
-  Check,
-  ChevronLeft,
-  ChevronRight,
   Copy,
   ExternalLink,
   FileText,
@@ -30,22 +27,17 @@ import {
   type DragEvent as ReactDragEvent,
   type ReactNode,
   type RefObject,
-  useSyncExternalStore,
 } from "react";
 
 import { blankEventText, createNote, setEvent, setOccurrence, setTask, type BoardTree } from "@/board/useBoard";
 import {
   CAL_KINDS,
-  CAL_LABEL,
   DAY_MINUTES,
-  MAX_DAYS,
-  VIEWS,
-  addMonths,
+  addDays,
   blocks,
   calendarDate,
   clock,
   clockOf,
-  dayWords,
   daysBetween,
   daysFrom,
   fieldsOf,
@@ -53,22 +45,20 @@ import {
   minutesAt,
   momentAt,
   momentWords,
-  monthDays,
   placeEvent,
   rangeOf,
+  rangeWords,
   asAllDay,
   asTimed,
   placeTask,
   shiftEvent,
   shiftTask,
   snapMinute,
-  startOfMonth,
   taskEdge,
   withEdge,
   withAllDay,
   withEnd,
   withStart,
-  step,
   repeatWords,
   whenWords,
   type Bar,
@@ -78,34 +68,44 @@ import {
   type OutsideItem,
 } from "@/calendar/model";
 import { itemsOfDays } from "@/calendar/bridge";
-import { calendarDays } from "@/calendar/range";
+import { calendarDays, calendarRange } from "@/calendar/range";
 import { PROBLEM_WORDS, addCalendar, type OutsideCalendar } from "@/calendar/outside";
 import { useOutside } from "@/calendar/useOutside";
 import { menuKey, menuWithin } from "@/calendar/menu";
-import { useZone } from "@/calendar/usePrefs";
+import { useOutsideOff, useZone } from "@/calendar/usePrefs";
 import { dayOf, momentOf, timeOf, type NoteEvent } from "@/note/event";
 import { seriesMoved } from "@/note/series";
 import { currentZone, wallOf, zoneName } from "@/note/zone";
-import { folderOf, memberOf, withJoin, type Project } from "@/note/project";
+import { folderOf, memberOf, withJoin } from "@/note/project";
 import { finished, titleStem, type Task, type TaskChange } from "@/note/task";
 import { LOCK_HINT, refuseLocked, setLocked } from "@/settings/lock";
 import { withVault } from "@/vault/current";
 
 import { startDrag } from "./pointerDrag";
 import { TaskGlyph } from "./TaskGlyph";
-import { Button, IconButton, Switch } from "./controls";
+import { Button, Switch } from "./controls";
+import {
+  CalendarDisplay,
+  PlanSheet,
+  PlanSide,
+  RangePlace,
+  RangeSwitch,
+  TodayButton,
+  WeekGoing,
+  heldBack,
+  usePhone,
+} from "./CalendarFrame";
 import { DisplayPopover } from "./HeaderPopover";
 import type { PageHeader } from "./Toolbar";
-import { NO_PROJECT, type ProjectFilter } from "./projectFilter";
+import type { ProjectFilter } from "./projectFilter";
 import { tagMatches, type TagFilter } from "./tagFilter";
-import { TagSelect } from "./tags/TagFilter";
 import { useProjects } from "./taskMenus";
 import { middle, type NewTab } from "./tabs/intent";
 import { Toast } from "./Toast";
 
 /**
- * The Calendar page: tasks, events and notes on one timeline, as a
- * month, a week (down its columns, or as rows with the hours across), or a run of days — `?calendar=1`.
+ * The Calendar page: tasks, events and notes on one timeline, as a day, a week or a month —
+ * `?calendar=1`.
  *
  * Nothing here is a copy of anything. The items are `/__board/list`'s `tasks`, `events` and
  * `created`, kept current by the change feed, placed by `src/calendar/model.ts` in the viewer's zone;
@@ -123,9 +123,8 @@ import { Toast } from "./Toast";
  * click that opens it. A note does not move — its day is the store's, the day it was made, and no
  * line of its file says it. Escape during the drag puts it back; a finger scrolls, as it always did.
  *
- * **A week or a run of days keeps a small month beside it** (`MiniMonth`): the month the view is on,
- * today marked and the view's days tinted, a click that takes the view to a day, and arrows that move
- * the small month alone.
+ * **The frame is `CalendarFrame.tsx`'s** (#741): the range in the header with its arrows and Today,
+ * how the week is going, Day, Week and Month, Display, and the plan's side beside a day or a week.
  */
 
 /** How many lanes of bars a month's week shows before the rest are a count. */
@@ -140,23 +139,10 @@ const SHORT_BLOCK = 45;
 /** Where the hour grid opens, scrolled to: a working morning rather than midnight. */
 const FIRST_HOUR = 7.5;
 
-/** What each view is called in the switch. `Rows` is the week turned: a day to a row, its hours across. */
-const VIEW_LABEL: Readonly<Record<CalView, string>> = { month: "Month", week: "Week", rows: "Rows", days: "Days" };
-
 /* Days are calendar squares (`calendarDate`), read in UTC whatever zone the page shows times in. */
 const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" });
-const MONTH = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
 const SHORT = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
-const SHORT_YEAR = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const DAY_TITLE = new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-
-/** What a view is called at the top of the page: `October 2026`, or `Sep 28 – Oct 4, 2026`. */
-function titleOf(view: CalView, day: string, first: string, last: string): string {
-  if (view === "month") return MONTH.format(calendarDate(startOfMonth(day)));
-  if (first === last) return SHORT_YEAR.format(calendarDate(first));
-  const sameYear = first.slice(0, 4) === last.slice(0, 4);
-  return `${(sameYear ? SHORT : SHORT_YEAR).format(calendarDate(first))} – ${SHORT_YEAR.format(calendarDate(last))}`;
-}
 
 /** Where a click on an item goes: its note, in this tab's workspace, as a link a modifier can open in a tab. */
 const hrefOf = (name: string) => withVault(`?note=${encodeURIComponent(name)}`);
@@ -343,7 +329,6 @@ export function CalendarView({
   list,
   view,
   day,
-  count,
   weekStart,
   hidden,
   onHidden,
@@ -355,16 +340,15 @@ export function CalendarView({
   onOpen,
   onDuplicate,
   onTrash,
+  onTasks,
   locked = false,
 }: {
   /** The page header, which this page hands its views, its range, Today, Display and New event (#668). */
   header: PageHeader;
   list: BoardTree;
   view: CalView;
-  /** The day the view is around — the address's `date`, today when it has none. */
+  /** The day the range is around — the address's `date`, today when it has none. */
   day: string;
-  /** How many days a run of days is. */
-  count: number;
   /** The day a week starts on, `0` for Sunday — the account's (`WEEK_START`). */
   weekStart: number;
   /** The kinds switched off — the account's (`CALENDAR_HIDE`). */
@@ -376,14 +360,16 @@ export function CalendarView({
   /** Which tag's things to show — the address's `tag=`, over tasks, events and notes alike. */
   tagFilter?: TagFilter;
   onTagFilter?(next: TagFilter): void;
-  /** Go somewhere else: another view, another day, another count. `day: null` is today. */
-  onGo(next: { view?: CalView; day?: string | null; count?: number }): void;
+  /** Go somewhere else: another range, another day. `day: null` is today. */
+  onGo(next: { view?: CalView; day?: string | null }): void;
   /** Open a note — here, or in a new document tab (`tab`). */
   onOpen(name: string, tab?: NewTab): void;
   /** A copy of the item's file, beside it, opening nothing — `Shell`'s duplicate. */
   onDuplicate(name: string): void;
   /** Into the trash, with the notice whose Undo puts it back — `Shell`'s Delete. */
   onTrash(name: string): void;
+  /** *Pull from Todo*, on the plan's side: the Tasks page. */
+  onTasks(): void;
   /** Read only: nothing is made by a drag or a click on empty time, and nothing is moved. */
   locked?: boolean;
 }) {
@@ -391,7 +377,7 @@ export function CalendarView({
   const phone = usePhone();
   /* Every moment is placed in the account's zone, so a change of zone places them again. */
   const [zone] = useZone();
-  const { first, last } = rangeOf(view, day, weekStart, count);
+  const { first, last } = rangeOf(view, day, weekStart);
   const [making, setMaking] = useState<Making | null>(null);
 
   /* The project filter is the Tasks page's: everything, one project, or no project — what a note's
@@ -432,22 +418,26 @@ export function CalendarView({
 
   /* The other calendars' events over these days (#738): read when the calendar opens, drawn among
      the vault's, and never a file. */
-  const outside = useOutside(first, last);
+  const { last: weekLast } = rangeOf("week", day, weekStart);
+  const outside = useOutside(first, view === "month" ? last : addDays(weekLast, 7));
+  const [outsideOff, onOutside] = useOutsideOff();
   const dropped = useCalendarDrop();
   const outsideItems = useMemo(() => {
     const byId = new Map(outside.calendars.map((c) => [c.id, c]));
-    return outside.events.map(
-      (e): OutsideItem => ({
-        id: e.calendar,
-        uid: e.uid,
-        title: e.title,
-        calendar: byId.get(e.calendar)?.name ?? "Another calendar",
-        read: byId.get(e.calendar)?.read ?? null,
-        ...(e.where ? { where: e.where } : {}),
-        event: { start: e.start, ...(e.end ? { end: e.end } : {}) },
-      }),
-    );
-  }, [outside]);
+    return outside.events
+      .filter((e) => !outsideOff.has(e.calendar))
+      .map(
+        (e): OutsideItem => ({
+          id: e.calendar,
+          uid: e.uid,
+          title: e.title,
+          calendar: byId.get(e.calendar)?.name ?? "Another calendar",
+          read: byId.get(e.calendar)?.read ?? null,
+          ...(e.where ? { where: e.where } : {}),
+          event: { start: e.start, ...(e.end ? { end: e.end } : {}) },
+        }),
+      );
+  }, [outside, outsideOff]);
   const withOutside = useMemo(() => ({ ...listing, outside: outsideItems }), [listing, outsideItems]);
 
   const shown = useMemo(() => new Set(CAL_KINDS.filter((k) => !hidden.has(k))), [hidden]);
@@ -460,6 +450,15 @@ export function CalendarView({
     [withOutside, first, last, today, weekStart, zone],
   );
   const items = useMemo(() => itemsOfDays(answer, shown, first, last, inScope), [answer, shown, first, last, inScope]);
+  /* The plan beside a day or a week (#741): its week's side and what next week holds — the range
+     answer's, from the same listing, so the header's count is `weekPlan`'s, as *This week* in Tasks is. */
+  const plan = useMemo(
+    () =>
+      view === "month"
+        ? null
+        : calendarRange(withOutside, { range: "week", date: day }, { today, weekStart, zone: currentZone() }),
+    [view, withOutside, day, today, weekStart, zone],
+  );
 
   /* What this page has moved, until the list says so too — or, `null`, what the list says. */
   const settle = useCallback(
@@ -555,9 +554,10 @@ export function CalendarView({
     [menu, closeMenu, onOpen, onDuplicate, onTrash],
   );
 
-  const scopeValue = scope.kind === "project" ? scope.name : scope.kind === "none" ? NO_PROJECT : "";
-
-  const held = heldBack(hidden, scope, tagFilter);
+  const held = heldBack(hidden, outside.calendars.filter((c) => outsideOff.has(c.id)).length, scope, tagFilter);
+  const now = { today, weekStart };
+  const planProps =
+    plan?.week && plan.next ? { side: plan.week, next: plan.next, now, inScope, onOpen: open, onGo, onTasks } : null;
   /* *New event*: the card a click on an empty day opens, for today when it is in view, else the day the view is on. */
   const newEvent = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -567,76 +567,51 @@ export function CalendarView({
   return (
     <>
       {header({
-        views: (
-          <div className="dag-calendar__views" role="radiogroup" aria-label="View">
-            {VIEWS.map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={view === v}
-                className="dag-tasks__layout-choice"
-                data-dag-calendar-view={v}
-                onClick={() => onGo({ view: v })}
-              >
-                {VIEW_LABEL[v]}
-              </button>
-            ))}
-          </div>
-        ),
-        others: daysCount(view, count, onGo),
-        children: (
-          /* The range and its two steps, then Today: moving a week and reading which week it is are
-             one place. */
-          <span className="dag-calendar__move">
-            <h1 className="dag-calendar__title" data-dag-calendar-title="">
-              {titleOf(view, day, first, last)}
-            </h1>
-            <span className="dag-calendar__step">
-              <IconButton
-                size="sm"
-                aria-label="Earlier"
-                data-dag-calendar-prev=""
-                onClick={() => onGo({ day: stepTo(view, day, -1, count) })}
-              >
-                <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                size="sm"
-                aria-label="Later"
-                data-dag-calendar-next=""
-                onClick={() => onGo({ day: stepTo(view, day, 1, count) })}
-              >
-                <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
-              </IconButton>
-            </span>
-            <Button
-              variant="quiet"
-              size="sm"
-              className="dag-calendar__today"
-              data-dag-calendar-today=""
-              onClick={() => onGo({ day: null })}
-            >
-              Today
-            </Button>
+        where: {
+          label: rangeWords(view, day, first, last, today.slice(0, 4)),
+          node: (
+            <RangePlace
+              view={view}
+              day={day}
+              first={first}
+              last={last}
+              today={today}
+              weekStart={weekStart}
+              phone={phone}
+              onGo={onGo}
+            />
+          ),
+        },
+        views: phone ? (
+          <span className="dag-calendar__phone-views">
+            <RangeSwitch view={view} phone onGo={onGo} />
+            <TodayButton onGo={onGo} />
+            {planProps ? <PlanSheet {...planProps} /> : null}
           </span>
+        ) : (
+          <RangeSwitch view={view} phone={false} onGo={onGo} />
         ),
+        /* How the week is going gives way first: into Display, the header's second step. */
+        others: planProps && !phone ? <WeekGoing side={planProps.side} now={now} /> : undefined,
         display: (folded) => (
           <DisplayPopover
             folded={folded}
             held={held}
             hook={{ button: "data-dag-calendar-show", card: "data-dag-calendar-show-menu" }}
           >
-            <DisplayOptions
+            <CalendarDisplay
               hidden={hidden}
               onHidden={onHidden}
+              calendars={outside.calendars}
+              outsideOff={outsideOff}
+              onOutside={onOutside}
               projects={projects}
               scope={scope}
-              scopeValue={scopeValue}
               onScope={onScope}
               list={list}
               tagFilter={tagFilter}
               onTagFilter={(next) => onTagFilter?.(next)}
+              kindMark={(k) => <KindMark kind={k} />}
             />
           </DisplayPopover>
         ),
@@ -689,35 +664,21 @@ export function CalendarView({
             onMenu={openMenu}
             onAsk={ask}
             onWrite={locked ? undefined : onWrite}
-            onDay={(d) => onGo({ view: "days", day: d, count: 1 })}
+            onDay={(d) => onGo({ view: "day", day: d })}
           />
         ) : (
-          /* The week — down its columns, or across the rows view — or the run of days, with a small
-           month beside it: the whole month is what a week does not say, and it stays while the grid
-           scrolls. */
+          /* A week or a day, with the plan at its side; on a phone the side is a sheet from the header. */
           <div className="dag-calendar__body">
-            {view === "rows" ? (
-              <Rows
-                days={daysFrom(first, last)}
-                today={today}
-                items={items}
-                onOpen={open}
-                onMenu={openMenu}
-                onAsk={ask}
-                onWrite={locked ? undefined : onWrite}
-              />
-            ) : (
-              <Columns
-                days={daysFrom(first, last)}
-                today={today}
-                items={items}
-                onOpen={open}
-                onMenu={openMenu}
-                onAsk={ask}
-                onWrite={locked ? undefined : onWrite}
-              />
-            )}
-            <MiniMonth day={day} first={first} last={last} today={today} weekStart={weekStart} onGo={(d) => onGo({ day: d })} />
+            {planProps && !phone ? <PlanSide {...planProps} /> : null}
+            <Columns
+              days={daysFrom(first, last)}
+              today={today}
+              items={items}
+              onOpen={open}
+              onMenu={openMenu}
+              onAsk={ask}
+              onWrite={locked ? undefined : onWrite}
+            />
           </div>
         )}
         {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
@@ -728,36 +689,7 @@ export function CalendarView({
   );
 }
 
-/** Held back from the calendar, said on Display: the kinds switched off, a project, a tag. */
-const heldBack = (hidden: ReadonlySet<CalKind>, scope: ProjectFilter, tag: TagFilter): number =>
-  hidden.size + (scope.kind === "all" ? 0 : 1) + (tag.kind === "all" ? 0 : 1);
-
 const inRange = (day: string, first: string, last: string): boolean => day >= first && day <= last;
-
-/**
- * How many days a run of days is, beside the views while the run is shown: the header's other view
- * control, which moves into Display when the header is short of room (#668). Nothing on another view.
- */
-function daysCount(view: CalView, count: number, onGo: (next: { count: number }) => void): ReactNode | undefined {
-  if (view !== "days") return undefined;
-  return (
-    <label className="dag-calendar__count">
-      <input
-        type="number"
-        min={1}
-        max={MAX_DAYS}
-        value={count}
-        aria-label="How many days"
-        data-dag-calendar-count=""
-        onChange={(e) => {
-          const n = Math.round(Number(e.target.value));
-          if (Number.isFinite(n) && n >= 1) onGo({ count: Math.min(MAX_DAYS, n) });
-        }}
-      />
-      <span>days</span>
-    </label>
-  );
-}
 
 /** Whether a dropped file is a calendar file, by its type or its name. */
 const isCalendarFile = (f: File): boolean => f.type === "text/calendar" || /\.ics$/i.test(f.name);
@@ -819,112 +751,6 @@ function Stale({ calendars }: { calendars: readonly OutsideCalendar[] }) {
   );
 }
 
-/** Whether the window is a phone's — under 720px, where the chrome folds. */
-function usePhone(): boolean {
-  return useSyncExternalStore(
-    (cb) => {
-      const mq = matchMedia("(max-width: 719px)");
-      mq.addEventListener("change", cb);
-      return () => mq.removeEventListener("change", cb);
-    },
-    () => matchMedia("(max-width: 719px)").matches,
-  );
-}
-
-/**
- * What the calendar shows, inside the header's Display (#668): the three kinds, the project and the
- * tag. They were five controls across the bar, switched rarely and read never; Display says when
- * anything is held back, so a calendar with notes switched off does not pass for an empty one. The
- * button was called *Show*; every page's view options are *Display* now.
- */
-function DisplayOptions({
-  hidden,
-  onHidden,
-  projects,
-  scope,
-  scopeValue,
-  onScope,
-  list,
-  tagFilter,
-  onTagFilter,
-}: {
-  hidden: ReadonlySet<CalKind>;
-  onHidden(kind: CalKind, hide: boolean): void;
-  projects: { name: string; project: Project; title: string }[];
-  scope: ProjectFilter;
-  scopeValue: string;
-  onScope(next: ProjectFilter): void;
-  list: BoardTree;
-  tagFilter: TagFilter;
-  onTagFilter(next: TagFilter): void;
-}) {
-  /* The tags of what the calendar can draw: tasks, events and notes, whichever are on. */
-  const tagged = useMemo(() => list.notes.filter((n) => list.tags[n]?.length), [list.notes, list.tags]);
-  return (
-    <div className="dag-calendar__display">
-      <p className="dag-calendar__show-head dag-voice-label">Kinds</p>
-      {CAL_KINDS.map((k) => (
-        <button
-          key={k}
-          type="button"
-          role="checkbox"
-          aria-checked={!hidden.has(k)}
-          aria-pressed={!hidden.has(k)}
-          className="dag-calendar__kind"
-          data-dag-calendar-kind={k}
-          onClick={() => onHidden(k, !hidden.has(k))}
-        >
-          <span className="dag-calendar__tick" aria-hidden="true">
-            {hidden.has(k) ? null : <Check size={12} strokeWidth={2.5} />}
-          </span>
-          <KindMark kind={k} />
-          <span>{CAL_LABEL[k]}</span>
-        </button>
-      ))}
-      {projects.length || scope.kind !== "all" ? (
-        <>
-          <p className="dag-calendar__show-head dag-voice-label">Project</p>
-          <select
-            className="dag-select dag-tasks__project"
-            aria-label="Show the calendar of"
-            value={scopeValue}
-            data-dag-calendar-project=""
-            onChange={(e) => {
-              const v = e.target.value;
-              onScope(v === "" ? { kind: "all" } : v === NO_PROJECT ? { kind: "none" } : { kind: "project", name: v });
-            }}
-          >
-            <option value="">All projects</option>
-            {projects.map((p) => (
-              <option key={p.name} value={p.name}>
-                {p.project.state === "active" ? p.title : `${p.title} (${p.project.state})`}
-              </option>
-            ))}
-            <option value={NO_PROJECT}>No project</option>
-          </select>
-        </>
-      ) : null}
-      {tagged.length || tagFilter.kind !== "all" ? (
-        <>
-          <p className="dag-calendar__show-head dag-voice-label">Tag</p>
-          <TagSelect
-            list={list}
-            names={tagged}
-            filter={tagFilter}
-            onFilter={onTagFilter}
-            label="Show the calendar tagged"
-            hook={{ "data-dag-calendar-tag": "" }}
-          />
-        </>
-      ) : null}
-    </div>
-  );
-}
-
-/** Where the arrows go — the model's `step`, with a month landing on its first rather than on a 31st that is not there. */
-const stepTo = (view: CalView, day: string, by: number, count: number): string =>
-  step(view, view === "month" ? startOfMonth(day) : day, by, count);
-
 /** Today here, which moves at midnight while the page is open — and the minute, for the line that marks now. */
 function useToday(): string {
   const [now, setNow] = useState(() => new Date());
@@ -933,92 +759,6 @@ function useToday(): string {
     return () => clearInterval(t);
   }, []);
   return dayOf(now);
-}
-
-/**
- * A small month beside a week or a run of days: the month the view is on, today marked, the days the
- * view shows tinted, and a click on a day that takes the view to it. **Its arrows move the month on
- * its own** — the view and the address stay where they are until a day is picked, so looking three
- * weeks ahead costs the week being read nothing.
- *
- * It opens on the view's month and follows it when the view moves to another; a month its arrows
- * chose is kept while the view stays on the day it was asked from. It draws no events — out of the
- * issue's scope — and does no date arithmetic of its own: the weeks are `monthDays`, the month view's
- * own range, so *Weeks start on* reaches this grid as it reaches the one above, and today is the
- * page's `useToday`, which reads the viewer's zone. Under 720px it is not drawn: a week's seven
- * columns already have the phone's whole width.
- */
-function MiniMonth({
-  day,
-  first,
-  last,
-  today,
-  weekStart,
-  onGo,
-}: {
-  /** The day the view is around: the month shown is its own, until the arrows say otherwise. */
-  day: string;
-  /** The days the view shows, which are tinted. */
-  first: string;
-  last: string;
-  today: string;
-  /** The day a week starts on, `0` for Sunday — the account's (`WEEK_START`). */
-  weekStart: number;
-  onGo(day: string): void;
-}) {
-  const here = startOfMonth(day);
-  /* The month the arrows chose, and the day the view was on when they did: a view that moves to
-     another day follows itself again. */
-  const [moved, setMoved] = useState<{ month: string; from: string } | null>(null);
-  const month = moved?.from === day ? moved.month : here;
-  const days = monthDays(month, weekStart);
-  const move = (by: number) => setMoved({ month: addMonths(month, by), from: day });
-  return (
-    <aside className="dag-cal-mini" data-dag-cal-mini={month.slice(0, 7)} aria-label="Month overview">
-      <div className="dag-cal-mini__head">
-        <h2 className="dag-cal-mini__title" data-dag-cal-mini-title="">
-          {MONTH.format(calendarDate(month))}
-        </h2>
-        <span className="dag-cal-mini__step">
-          <IconButton
-            size="sm"
-            aria-label="Previous month"
-            title="Previous month"
-            data-dag-cal-mini-prev=""
-            onClick={() => move(-1)}
-          >
-            <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
-          </IconButton>
-          <IconButton size="sm" aria-label="Next month" title="Next month" data-dag-cal-mini-next="" onClick={() => move(1)}>
-            <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
-          </IconButton>
-        </span>
-      </div>
-      <div className="dag-cal-mini__grid">
-        {days.slice(0, 7).map((d) => (
-          <span key={`name-${d}`} className="dag-cal-mini__name" aria-hidden="true">
-            {WEEKDAY.format(calendarDate(d)).slice(0, 2)}
-          </span>
-        ))}
-        {days.map((d) => (
-          <button
-            key={d}
-            type="button"
-            className="dag-cal-mini__day"
-            data-dag-cal-mini-day={d}
-            data-out={d.slice(0, 7) === month.slice(0, 7) ? undefined : ""}
-            data-today={d === today ? "" : undefined}
-            data-in-view={d >= first && d <= last ? "" : undefined}
-            aria-current={d === today ? "date" : undefined}
-            aria-label={d === today ? `${dayWords(d)}, today` : dayWords(d)}
-            onClick={() => onGo(d)}
-          >
-            {Number(d.slice(8, 10))}
-          </button>
-        ))}
-      </div>
-    </aside>
-  );
 }
 
 /** Each kind's mark: a clock for an event, a page for a note, and a task's own status. */
@@ -1637,18 +1377,18 @@ function useDayRange(host: RefObject<HTMLElement | null>, ask: (from: string, to
   );
 }
 
-/** Where the pointer is on a calendar: a day's cell — a month's, or a row's all-day start — or a minute of a day in an hour track. */
+/** Where the pointer is on a calendar: a day's cell — a month's, or the all-day row's — or a minute of a day in the hour grid. */
 interface Spot {
   day: string;
   minute?: number;
-  /** Which way the hour track the minute was read from runs; absent on a day cell, whose ends run across. */
-  axis?: "x" | "y";
+  /** Which way the hour track the minute was read from runs (down); absent on a day cell, whose ends run across. */
+  axis?: "y";
 }
 
 /**
  * The spot under a point on the page, in `host` — read through whatever is drawn on top, a bar or a
- * block included, because the cells and the tracks are under them. A day's column in the week runs
- * its hours down, and a row's track runs them across; `minutesAt` is the one reading of either.
+ * block included, because the cells and the columns are under them. A day's column runs its hours
+ * down; `minutesAt` reads them.
  */
 function spotAt(host: HTMLElement | null, x: number, y: number): Spot | undefined {
   for (const el of document.elementsFromPoint(x, y)) {
@@ -1656,8 +1396,6 @@ function spotAt(host: HTMLElement | null, x: number, y: number): Spot | undefine
     if (el.dataset.dagCalDay) return { day: el.dataset.dagCalDay };
     const column = el.dataset.dagCalColumn;
     if (column) return { day: column, minute: minutesAt(el.getBoundingClientRect(), { x, y }, "y"), axis: "y" };
-    const row = el.dataset.dagCalRow;
-    if (row) return { day: row, minute: minutesAt(el.getBoundingClientRect(), { x, y }, "x"), axis: "x" };
   }
   return undefined;
 }
@@ -1965,18 +1703,17 @@ function MovingGhost({ moving }: { moving: Ghost | null }) {
 }
 
 /**
- * The press that draws a new event on one day's hour track — down its column in the week, across
- * its row in the rows view. **The arithmetic is the model's** (`minutesAt`, `snapMinute`,
- * `clockOf`), so a drag lands on the same quarter hour whichever way the hours run, and a click
- * makes the same hour on the half hour in both.
+ * The press that draws a new event down one day's hour column. **The arithmetic is the model's**
+ * (`minutesAt`, `snapMinute`, `clockOf`): a drag lands on a quarter hour, and a click makes an hour on
+ * the half hour.
  */
-function useTimeDraw(day: string, axis: "x" | "y", onAsk?: (start: string, end: string | null, x: number, y: number) => void) {
+function useTimeDraw(day: string, onAsk?: (start: string, end: string | null, x: number, y: number) => void) {
   const [range, setRange] = useState<Range | null>(null);
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0 || !onAsk) return;
       const box = e.currentTarget.getBoundingClientRect();
-      const minute = (x: number, y: number) => minutesAt(box, { x, y }, axis);
+      const minute = (x: number, y: number) => minutesAt(box, { x, y }, "y");
       const from = snapMinute(minute(e.clientX, e.clientY), SNAP);
       let span: Range = { from, to: from + SNAP };
       let x = e.clientX;
@@ -2007,7 +1744,7 @@ function useTimeDraw(day: string, axis: "x" | "y", onAsk?: (start: string, end: 
         },
       });
     },
-    [day, axis, onAsk],
+    [day, onAsk],
   );
   return { range, onPointerDown: onAsk ? onPointerDown : undefined };
 }
@@ -2038,7 +1775,7 @@ function DayColumn({
   onAsk?(start: string, end: string | null, x: number, y: number): void;
 }) {
   const placed = useMemo(() => blocks(items, day), [items, day]);
-  const { range, onPointerDown } = useTimeDraw(day, "y", onAsk);
+  const { range, onPointerDown } = useTimeDraw(day, onAsk);
   const now = today
     ? (() => {
         const at = wallOf(Date.now());
@@ -2063,136 +1800,6 @@ function DayColumn({
       ))}
       <MovingGhost moving={moving} />
       {now !== null ? <div className="dag-cal-now" style={{ "--at": now } as CSSProperties} aria-hidden="true" /> : null}
-    </div>
-  );
-}
-
-/* -- a week as rows --------------------------------------------------------------------------- */
-
-/**
- * The week turned on its side: **one row to a day**, the day and its all-day things at the start of
- * the row, and the hours of the day across it. It is the same seven days and the same items as
- * `Columns`; only the drawing turns. A timed event is `blocks`' `top` and `length` — minutes into the
- * day — read as a left edge and a width, and *side by side where they overlap* becomes lanes down the
- * row, so an event is never shorter than the 24px floor.
- *
- * The gestures are the page's, not this file's second copy: `useTimeDraw` draws a new event, `useGrab`
- * moves one and pulls its ends (the same `spotAt`, the same `minutesAt`), and `useDayRange` makes an
- * all-day event across the days at the start of the rows.
- */
-function Rows({ days, today, items, onOpen, onMenu, onAsk, onWrite }: Grid & { days: string[] }) {
-  const cols = useRef<HTMLDivElement>(null);
-  const [moving, setMoving] = useState<Ghost | null>(null);
-  const grab = useGrab(cols, (item, next, at) => onWrite?.(item, next, at), setMoving);
-  return (
-    <div className="dag-cal-rows" ref={cols} data-dag-cal-rows="">
-      <div className="dag-cal-rows__head">
-        <span className="dag-cal-rows__corner" aria-hidden="true" />
-        <span className="dag-cal-rows__allday" aria-hidden="true">
-          All day
-        </span>
-        <div className="dag-cal-rows__hours" aria-hidden="true">
-          {Array.from({ length: 24 }, (_, h) => (
-            <span key={h} className="dag-cal-rows__hour" style={{ "--at": h * 60 } as CSSProperties}>
-              {h % 2 === 0 && h > 0 ? `${String(h).padStart(2, "0")}:00` : ""}
-            </span>
-          ))}
-        </div>
-      </div>
-      {days.map((d) => (
-        <DayRow
-          key={d}
-          day={d}
-          today={d === today}
-          items={items}
-          host={cols}
-          moving={moving?.day === d ? moving : null}
-          grab={onWrite ? grab : undefined}
-          onOpen={onOpen}
-          onMenu={onMenu}
-          onAsk={onAsk}
-        />
-      ))}
-    </div>
-  );
-}
-
-/**
- * One day of the rows: its date and every all-day thing it holds at the start, then the day's track
- * with the hours across. Overlapping timed events take a lane each, 26px apart, so each one is 24px
- * tall; the row grows to hold them — and any all-day things — and the track fills it.
- */
-function DayRow({
-  day,
-  today,
-  items,
-  host,
-  moving,
-  grab,
-  onOpen,
-  onMenu,
-  onAsk,
-}: {
-  day: string;
-  today: boolean;
-  items: CalItem[];
-  /** The rows view, which holds every day's start cell: a drag across days paints them all. */
-  host: RefObject<HTMLElement | null>;
-  moving: Ghost | null;
-  grab?: Grab;
-  onOpen(name: string): void;
-  onMenu: AskMenu;
-  onAsk?(start: string, end: string | null, x: number, y: number): void;
-}) {
-  const placed = useMemo(() => blocks(items, day), [items, day]);
-  /* Everything all day on this day — a trip shows on each day of it, as a day reads it. */
-  const allDay = useMemo(() => items.filter((i) => i.allDay && i.first <= day && day <= i.last), [items, day]);
-  const lanes = Math.max(1, ...placed.map((b) => b.col + 1));
-  const drawDays = useDayRange(host, (from, to, x, y) => onAsk?.(from, to === from ? null : to, x, y));
-  const { range, onPointerDown } = useTimeDraw(day, "x", onAsk);
-  const now = today
-    ? (() => {
-        const at = wallOf(Date.now());
-        return at.hour * 60 + at.minute;
-      })()
-    : null;
-  return (
-    <div className="dag-cal-row" data-today={today ? "" : undefined}>
-      <div className="dag-cal-row__day">
-        <span className="dag-cal-row__weekday">{WEEKDAY.format(calendarDate(day))}</span>
-        <span className="dag-cal-row__n">{Number(day.slice(8, 10))}</span>
-      </div>
-      <div
-        className="dag-cal-row__start"
-        data-dag-cal-day={day}
-        data-dag-cal-start={day}
-        onPointerDown={onAsk ? drawDays : undefined}
-      >
-        {allDay.map((item) => (
-          <ItemLink key={itemKey(item)} item={item} grab={grab} axis="y" onOpen={onOpen} onMenu={onMenu} />
-        ))}
-      </div>
-      <div
-        className="dag-cal-row__track"
-        data-dag-cal-row={day}
-        style={{ "--lanes": lanes } as CSSProperties}
-        onPointerDown={onPointerDown}
-      >
-        <RangeGhost range={range} />
-        {placed.map((b) => (
-          <ItemLink
-            key={itemKey(b.item)}
-            {...cutOf(b)}
-            style={{ "--at": b.top, "--len": b.length, "--lane": b.col } as CSSProperties}
-            grab={grab}
-            axis="x"
-            onOpen={onOpen}
-            onMenu={onMenu}
-          />
-        ))}
-        <MovingGhost moving={moving} />
-        {now !== null ? <div className="dag-cal-now" style={{ "--at": now } as CSSProperties} aria-hidden="true" /> : null}
-      </div>
     </div>
   );
 }

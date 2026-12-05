@@ -244,25 +244,27 @@ test("a note reads at the step, its text and its title", async ({ page }) => {
   expect(await sizeOf(page, ".dag-note-title")).toBeCloseTo(26 * 1.35, 0);
 });
 
-test("the calendar's small month follows the step, and stays inside its card", async ({ page }, info) => {
+test("the month a date is jumped to from follows the step, and stays inside its card", async ({ page }, info) => {
   await openBoard(page);
   await choose(page, "large");
 
   await page.goto("/?calendar=week&date=2035-07-15");
-  const mini = page.locator("[data-dag-cal-mini]");
-  await expect(mini).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-calendar-title]")).toBeVisible({ timeout: 15_000 });
+  await page.locator("[data-dag-calendar-title]").click();
+  const card = page.locator("[data-dag-cal-jump]");
+  await expect(card).toBeVisible();
 
   /* Every size on it is the chrome's step: a day number `sm`, the month `md`, a weekday `xs`. */
-  expect(await sizeOf(page, "[data-dag-cal-mini-day]")).toBeGreaterThan(12);
-  expect(await sizeOf(page, "[data-dag-cal-mini-title]")).toBeGreaterThan(13);
-  expect(await sizeOf(page, ".dag-cal-mini__name")).toBeGreaterThan(11);
+  expect(await sizeOf(page, "[data-dag-cal-jump-day]")).toBeGreaterThan(12);
+  expect(await sizeOf(page, "[data-dag-cal-jump-title]")).toBeGreaterThan(13);
+  expect(await sizeOf(page, ".dag-cal-jump__name")).toBeGreaterThan(11);
 
-  /* The card is a fixed 240px column of seven days: at Large the grid still fits it, every day keeps
-     its 24px target, and no number is wider than the button that holds it. */
-  expect(await fits(mini), "the small month overflows its card at Large").toBe(true);
-  for (const day of await mini.locator("[data-dag-cal-mini-day]").all()) {
+  /* The card is a fixed width of seven days: at Large the grid still fits it, every day keeps its
+     24px target, and no number is wider than the button that holds it. */
+  expect(await fits(card), "the month overflows its card at Large").toBe(true);
+  for (const day of await card.locator("[data-dag-cal-jump-day]").all()) {
     const box = (await day.boundingBox())!;
-    expect(box.width, "a day of the small month is under 24px at Large").toBeGreaterThanOrEqual(24);
+    expect(box.width, "a day of the month is under 24px at Large").toBeGreaterThanOrEqual(24);
     expect(await fits(day), "a day number leaves its button at Large").toBe(true);
   }
   await page.screenshot({ path: info.outputPath("calendar-large.png") });

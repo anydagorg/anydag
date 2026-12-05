@@ -300,6 +300,38 @@ for (const { page, file, bar } of HEADER_PAGES) {
   }
 })(at("src"));
 
+/* ---- The Calendar's frame (#741) ---- */
+
+/*
+ * DESIGN.md's *The Calendar's frame*: three ranges and nothing else, the range in the header's title
+ * place, the plan's side and its sheet, and no small month. Read off the sources that write them.
+ */
+const calendarProblems = [];
+{
+  const model = fs.readFileSync(at("src", "calendar", "model.ts"), "utf8");
+  const views = /export const VIEWS = \[([^\]]*)\] as const/.exec(model);
+  const ranges = views
+    ? views[1]
+        .split(",")
+        .map((v) => v.trim().replace(/"/g, ""))
+        .filter(Boolean)
+    : [];
+  if (ranges.join(",") !== "day,week,month")
+    calendarProblems.push(`the calendar's ranges are ${ranges.join(", ") || "not found"}; they are day, week and month`);
+  const page = fs.readFileSync(at("src", "ui", "Calendar.tsx"), "utf8");
+  if (!/\bwhere: \{/.test(page)) calendarProblems.push("the Calendar does not hand the header its range as `where`");
+  for (const part of ["<PlanSide", "<PlanSheet", "<RangeSwitch", "<WeekGoing"])
+    if (!page.includes(part)) calendarProblems.push(`the Calendar does not draw ${part.slice(1)}`);
+  (function walk(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(tsx?|css)$/.test(e.name) && /dag-cal-mini|MiniMonth/.test(fs.readFileSync(p, "utf8")))
+        calendarProblems.push(`${path.relative(root, p)} still draws the small month; the range's words open the month`);
+    }
+  })(at("src"));
+}
+
 /* ---- Find and run is one field, in three groups (#676) ---- */
 
 /*
@@ -364,6 +396,14 @@ if (headerProblems.length) {
   );
   process.exit(1);
 }
+if (calendarProblems.length) {
+  console.error(`${calendarProblems.length} calendar frame problem(s):\n`);
+  for (const p of calendarProblems) console.error(`  ${p}`);
+  console.error(
+    "\nThe Calendar is Day, Week and Month, its range in the header, and the plan at the side (DESIGN.md, *The Calendar's frame*).",
+  );
+  process.exit(1);
+}
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side`,
 );

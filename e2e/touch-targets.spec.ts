@@ -238,16 +238,16 @@ test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 
   await expect(page.locator(`[data-dag-cal-item="${stem}/event"]`)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator("[data-dag-cal-day-open]").first()).toBeVisible();
   await measure(page, "the calendar at 1440", [".dag-app--calendar"], 24);
-  /* The small month beside a week is a grid of day buttons: each one is a target too. */
-  await page.goto("/?calendar=week&date=2035-07-15");
-  await expect(page.locator("[data-dag-cal-mini]")).toBeVisible({ timeout: 15_000 });
-  await measure(page, "the calendar's small month at 1440", [".dag-cal-mini"], 24);
-  /* The week as rows: the day, its all-day things and its hour track are one region. An all-day chip
-     is 24px tall, a timed bar's height is its lane and its width the time it lasts — as a column
-     block's height is — and every control in the view behind them is measured with them. */
-  await page.goto("/?calendar=rows&date=2035-07-12");
+  /* A week: the plan's side beside it, and the month its range opens to jump to a date — a grid of
+     day buttons, each a target too (#741). */
+  await page.goto("/?calendar=week&date=2035-07-12");
   await expect(page.locator(`[data-dag-cal-item="${stem}/event"]`).first()).toBeVisible({ timeout: 15_000 });
-  await measure(page, "the calendar's rows at 1440", [".dag-app--calendar"], 24);
+  await expect(page.locator("[data-dag-cal-side]")).toBeVisible();
+  await measure(page, "the calendar's week and its side at 1440", [".dag-app--calendar"], 24);
+  await page.locator("[data-dag-calendar-title]").click();
+  await expect(page.locator("[data-dag-cal-jump]")).toBeVisible();
+  await measure(page, "the month a date is jumped to from at 1440", ["[data-dag-cal-jump]"], 24);
+  await page.keyboard.press("Escape");
   /* The Display card holds a real `<select>`, which is a control too. */
   await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");
   await measure(page, "the calendar's Display card at 1440", [".dag-app--calendar"], 24);

@@ -159,7 +159,7 @@ import {
   writeFlag,
   writeLocal,
 } from "@/settings/prefs";
-import { MAX_DAYS, VIEWS, type CalView } from "@/calendar/model";
+import { type CalView, viewOf } from "@/calendar/model";
 import { useCalendarHidden, useWeekStart } from "@/calendar/usePrefs";
 import { dayOf, eventOf, momentOf, nextHourEvent, type NoteEvent } from "@/note/event";
 import { Dock } from "@/ui/Dock";
@@ -508,7 +508,7 @@ function pagesOf(query: URLSearchParams, assistantOn: boolean) {
   /* `?tasks=1` is the third page, and `?quizzes=1` and `?quiz=` the fourth and fifth: each
      exclusive with the others, as the first two are with each other. */
   const tasks = query.get("tasks") === "1";
-  /* `?calendar=` is the Calendar page — `month`, `week`, `days`, or `1` for the view this
+  /* `?calendar=` is the Calendar page — `day`, `week`, `month`, or `1` for the range this
      browser used last — exclusive with the rest as they are with each other. */
   const calendar = !tasks && !!query.get("calendar");
   /* `?graph=1` is the Graph page: the vault drawn as dots and lines (#459), exclusive with the rest. */
@@ -808,7 +808,7 @@ export function App() {
   /* While a reference is being resolved the page draws nothing — but the sidebar stays, where the
      whole window used to go blank for the round trip. Keyed by its tab, so a tab brought to the
      front draws its own page rather than taking over the last tab's. */
-  const common = { goSet, list, open, openQuizzes, openTrash, goHome };
+  const common = { goSet, list, open, openQuizzes, openTasks, openTrash, goHome };
   const page = ref ? null : <TabPage shown={shown} query={query} setQuery={setQuery} {...common} />;
   /* The notes kept mounted behind it (`ui/tabs/keep.ts`): the most recently in front, up to
      `LIVE_NOTES`. Each is drawn from its own place, and what it sets goes to its tab, not the address. */
@@ -1119,6 +1119,7 @@ function TabPage({
   list,
   open,
   openQuizzes,
+  openTasks,
   openTrash,
   goHome,
 }: {
@@ -1129,6 +1130,7 @@ function TabPage({
   list: BoardTree;
   open: OpenFile;
   openQuizzes(run?: QuizzesRun): void;
+  openTasks(): void;
   openTrash(): void;
   goHome(): void;
 }) {
@@ -1138,7 +1140,7 @@ function TabPage({
       {tasks ? (
         <TasksApp query={query} setQuery={setQuery} list={list} open={open} />
       ) : calendar ? (
-        <CalendarApp query={query} setQuery={setQuery} list={list} open={open} />
+        <CalendarApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />
       ) : graph ? (
         <GraphApp query={query} setQuery={setQuery} list={list} open={open} />
       ) : quizzes ? (
@@ -1477,23 +1479,7 @@ function TasksApp({
     [layout, chooseLayout],
   );
 
-  /* `project=` is the id of the project's note, so a link to a project's tasks survives
-     the project being renamed or moved; the page turns it into the name it is listed under now. */
-  const wanted = query.get("project");
-  const scope = useMemo<ProjectFilter>(() => {
-    if (!wanted) return { kind: "all" };
-    if (wanted === NO_PROJECT) return { kind: "none" };
-    const name = Object.keys(list.ids).find((n) => list.ids[n] === wanted);
-    return name ? { kind: "project", name } : { kind: "all" };
-  }, [wanted, list.ids]);
-  const chooseScope = useCallback(
-    (next: ProjectFilter) =>
-      setQuery("project", next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null)),
-    [setQuery, list.ids],
-  );
-  /* `tag=` is the tag's name: a tag has no id, and a rename rewrites every document anyway. */
-  const tagFilter = useMemo(() => tagFilterOf(query.get("tag")), [query]);
-  const chooseTag = useCallback((next: TagFilter) => setQuery("tag", tagParam(next)), [setQuery]);
+  const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list);
 
   return (
     <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
@@ -1667,72 +1653,13 @@ function AssistantApp({
   );
 }
 
-/** Which view a bare `?calendar=1` opens, and how many days a run is — this browser's last (`CALENDAR_VIEW`). */
-function readCalendarView(): { view: CalView; days: number } {
-  try {
-    const raw = JSON.parse(readPref(CALENDAR_VIEW) ?? "{}") as { view?: unknown; days?: unknown };
-    const view = (VIEWS as readonly unknown[]).includes(raw.view) ? (raw.view as CalView) : "month";
-    const days = typeof raw.days === "number" && raw.days >= 1 && raw.days <= MAX_DAYS ? Math.round(raw.days) : 3;
-    return { view, days };
-  } catch {
-    return { view: "month", days: 3 };
-  }
-}
-
 /**
- * The Calendar page: tasks, events and notes on one timeline — `?calendar=`, whose value is
- * the view (`month`, `week`, `rows`, `days`; `1` is this browser's last), with the day and the count
- * beside it (`date=`, `days=`) so a reload and a link land where they were, and `project=` the Tasks
- * page's filter, by the project note's id. **Not `view=`**, which is the read-only page's key: one
- * name meaning two things is the hazard `docs/architecture/things-that-will-bite.md` records.
- *
- * A page without a canvas, for the Tasks page's reason. **What it shows and where a week starts are
- * the account's** (`CALENDAR_HIDE`, `WEEK_START`), read through `usePref` so the
- * Settings card moving one redraws the page under it.
+ * The project and the tag a page is narrowed to, from its address — the Tasks page's and the
+ * Calendar's. `project=` is the id of the project's note, so a link to a project's tasks survives the
+ * project being renamed or moved; the page turns it into the name it is listed under now. `tag=` is
+ * the tag's name: a tag has no id, and a rename rewrites every document anyway.
  */
-function CalendarApp({
-  query,
-  setQuery,
-  list,
-  open,
-}: {
-  query: URLSearchParams;
-  setQuery: SetQuery;
-  list: BoardTree;
-  open: OpenFile;
-}) {
-  const snapshot = query.get("snapshot") === "1";
-  const locked = useLocked() && !snapshot;
-  const sidebar = useSidebar();
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, "Calendar", openBrowser);
-  const [last] = useState(readCalendarView);
-  const rawView = query.get("calendar");
-  const view: CalView = (VIEWS as readonly string[]).includes(rawView ?? "") ? (rawView as CalView) : last.view;
-  const rawDays = Number(query.get("days"));
-  const count = Number.isFinite(rawDays) && rawDays >= 1 ? Math.min(MAX_DAYS, Math.round(rawDays)) : last.days;
-  const rawDate = query.get("date");
-  const day = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : dayOf(new Date());
-
-  const [weekStart] = useWeekStart();
-  const [hidden, onHidden] = useCalendarHidden();
-  useReminderFocus();
-
-  const onGo = useCallback(
-    (next: { view?: CalView; day?: string | null; count?: number }) => {
-      const v = next.view ?? view;
-      const n = next.count ?? count;
-      writeLocal(CALENDAR_VIEW, JSON.stringify({ view: v, days: n }));
-      setQuery({
-        calendar: v,
-        days: v === "days" ? String(n) : null,
-        ...(next.day !== undefined ? { date: next.day } : {}),
-      });
-    },
-    [view, count, setQuery],
-  );
-
-  /* `project=` is the project note's id, as on the Tasks page. */
+function useScopeAndTag(query: URLSearchParams, setQuery: SetQuery, list: BoardTree) {
   const wanted = query.get("project");
   const scope = useMemo<ProjectFilter>(() => {
     if (!wanted) return { kind: "all" };
@@ -1745,9 +1672,74 @@ function CalendarApp({
       setQuery("project", next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null)),
     [setQuery, list.ids],
   );
-  /* `tag=` is the tag's name: a tag has no id, and a rename rewrites every document anyway. */
   const tagFilter = useMemo(() => tagFilterOf(query.get("tag")), [query]);
   const chooseTag = useCallback((next: TagFilter) => setQuery("tag", tagParam(next)), [setQuery]);
+  return { scope, chooseScope, tagFilter, chooseTag };
+}
+
+/**
+ * Which range a bare `?calendar=1` opens — this browser's last (`CALENDAR_VIEW`), the week when it
+ * has none. What an older app wrote, `{view, days}` with *Rows* or a run of days, opens the week.
+ */
+function readCalendarView(): CalView {
+  try {
+    return viewOf((JSON.parse(readPref(CALENDAR_VIEW) ?? "{}") as { view?: unknown }).view);
+  } catch {
+    return "week";
+  }
+}
+
+/**
+ * The Calendar page: tasks, events and notes on one timeline — `?calendar=`, whose value is
+ * the range (`day`, `week`, `month`; `1` is this browser's last, and an old `rows` or `days` the
+ * week), with the day beside it (`date=`) so a reload and a link land where they were, and `project=`
+ * the Tasks page's filter, by the project note's id. **Not `view=`**, which is the read-only page's
+ * key: one name meaning two things is the hazard `docs/architecture/things-that-will-bite.md` records.
+ *
+ * A page without a canvas, for the Tasks page's reason. **What it shows and where a week starts are
+ * the account's** (`CALENDAR_HIDE`, `WEEK_START`), read through `usePref` so the
+ * Settings card moving one redraws the page under it.
+ */
+function CalendarApp({
+  query,
+  setQuery,
+  list,
+  open,
+  openTasks,
+}: {
+  query: URLSearchParams;
+  setQuery: SetQuery;
+  list: BoardTree;
+  open: OpenFile;
+  /** *Pull from Todo*, on the plan's side: the Tasks page, where Todo is. */
+  openTasks(): void;
+}) {
+  const snapshot = query.get("snapshot") === "1";
+  const locked = useLocked() && !snapshot;
+  const sidebar = useSidebar();
+  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const header = usePageHeader(snapshot, "Calendar", openBrowser);
+  const [last] = useState(readCalendarView);
+  const rawView = query.get("calendar");
+  const view: CalView = rawView === "1" || !rawView ? last : viewOf(rawView);
+  const rawDate = query.get("date");
+  const day = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : dayOf(new Date());
+
+  const [weekStart] = useWeekStart();
+  const [hidden, onHidden] = useCalendarHidden();
+  useReminderFocus();
+
+  const onGo = useCallback(
+    (next: { view?: CalView; day?: string | null }) => {
+      const v = next.view ?? view;
+      writeLocal(CALENDAR_VIEW, JSON.stringify({ view: v }));
+      /* `days=` was a run of days' count: an address that still carries one loses it here. */
+      setQuery({ calendar: v, days: null, ...(next.day !== undefined ? { date: next.day } : {}) });
+    },
+    [view, setQuery],
+  );
+
+  const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list);
 
   return (
     <div className="dag-app dag-app--calendar" data-snapshot={snapshot ? "1" : undefined}>
@@ -1756,7 +1748,6 @@ function CalendarApp({
         list={list}
         view={view}
         day={day}
-        count={count}
         weekStart={weekStart}
         hidden={hidden}
         onHidden={onHidden}
@@ -1768,6 +1759,7 @@ function CalendarApp({
         onOpen={(name, tab) => open("note", name, { tab })}
         onDuplicate={(name) => sidebar?.duplicate("note", name)}
         onTrash={(name) => sidebar?.trash("note", name)}
+        onTasks={openTasks}
         locked={locked}
       />
       {cards}

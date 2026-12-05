@@ -1,20 +1,19 @@
 /*
- * The Calendar: tasks, events and notes on one timeline. A month is a
- * grid of weeks whose rows are lanes of bars; a week or a run of days is an all-day row over an hour
- * grid; the rows view is the week turned, one day to a row with its hours across. Every length an
+ * The Calendar: tasks, events and notes on one timeline, as a day, a week or a month (#741). A month
+ * is a grid of weeks whose rows are lanes of bars; a week or a day is an all-day row over an hour
+ * grid, with the plan's side before it. Every length an
  * item's place depends on is a custom property the page paints — `--at` and `--len` in minutes,
  * `--col`/`--of` for overlapping events down a column, `--lane` for one stacked in a row — and turned
  * into pixels here against `--hour`, so the page never measures a pixel it did not draw. Every colour
  * is the theme's: an event wears the accent's soft tint, a task the paper, a note nothing but its mark.
  *
- * Names claimed, grepped first: `dag-calendar*`, `dag-cal-*`, `dag-cal-mini*`, `dag-cal-rows*`,
- * `dag-cal-row*`, `dag-app--calendar`, `dag-eventbar*`, `dag-eventline`, `dag-sidebar__event`,
- * `data-dag-calendar*`, `data-dag-cal-*`, `data-dag-cal-mini*`, `data-dag-cal-rows`,
- * `data-dag-cal-row`, `data-dag-cal-start`, `data-dag-eventbar*`,
+ * Names claimed, grepped first: `dag-calendar*`, `dag-cal-*`, `dag-calside*`, `dag-cal-jump*`,
+ * `dag-cal-going*`, `dag-app--calendar`, `dag-eventbar*`, `dag-eventline`, `dag-sidebar__event`,
+ * `data-dag-calendar*`, `data-dag-cal-*`, `data-dag-eventbar*`,
  * `data-dag-eventline`, `data-dag-sidebar-calendar`, `data-dag-sidebar-new-event`,
  * `data-dag-sidebar-event`, `data-dag-note-make-event`, `dag-cal-menu*` and `data-dag-cal-menu*`, the
- * storage keys `dag:calendar-hide`, `dag:week-start` and `dag:calendar-view`, and the query keys
- * `calendar`, `view`, `date` and `days`.
+ * storage keys `dag:calendar-hide`, `dag:week-start`, `dag:calendar-view` and
+ * `dag:calendar-outside-off`, and the query keys `calendar`, `view` and `date`.
  */
 .dag-calendar {
   flex: 1;
@@ -26,17 +25,145 @@
   background: var(--dag-color-paper);
   color: var(--dag-color-ink);
 }
-/* The view and, beside it, the small month a week or a run of days keeps — one row filling what the
-   bar leaves. */
+/* A week or a day, with the plan's side before it — one row filling what the header leaves. */
 .dag-calendar__body { flex: 1; min-height: 0; display: flex; gap: 16px; }
 /*
- * In the page header (#668): the range, its two steps and Today, after the views. The range is the
- * page's heading, in the header's size; it was a title over a second row of controls.
+ * The header's place (#741): the range where the page's name would be, a press that opens a month to
+ * jump to a date, then its two steps and Today. The words are the header's title, and give up the
+ * rest of the line last, in an ellipsis.
  */
-.dag-calendar__move { display: inline-flex; align-items: center; gap: 6px; }
-.dag-toolbar .dag-calendar__title { flex: none; min-width: 0; font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); letter-spacing: -0.006em; }
-/* Display's card: the kinds, the project, the tag. */
+.dag-calendar__move { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.dag-calendar__today { flex: none; }
+.dag-cal-jump { position: relative; display: inline-flex; min-width: 0; }
+.dag-cal-jump .dag-toolbar__board { max-width: 100%; }
+/* The month a date is jumped to from: a card under the words, the header's popover's. Its own arrows
+   move it alone; today keeps a ring and the range's days a tint, which is paint, so a number still
+   reads on it (`ink` on `accentSoft`). Not a hue alone: today is also heavy and the ring is a shape. */
+.dag-cal-jump__card {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: var(--dag-ui-layer-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 264px;
+  padding: 12px;
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-surface);
+  box-shadow: var(--dag-ui-elevation-overlay);
+  user-select: none;
+}
+.dag-cal-jump__head { display: flex; align-items: center; gap: 2px; }
+.dag-cal-jump__title { flex: 1; min-width: 0; margin: 0; font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+.dag-cal-jump__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.dag-cal-jump__name { padding: 2px 0; text-align: center; font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
+.dag-cal-jump__day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* The 24px floor every control meets (#209). */
+  min-width: 24px;
+  height: 28px;
+  padding: 0;
+  font: inherit;
+  font-size: var(--chrome-text-sm);
+  color: var(--dag-color-ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--dag-ui-radius-control);
+  cursor: pointer;
+}
+.dag-cal-jump__day[data-out] { color: var(--dag-color-slate); }
+.dag-cal-jump__day[data-in-view] { background: var(--dag-color-accentSoft); }
+.dag-cal-jump__day:hover { background: var(--dag-color-paper200); }
+.dag-cal-jump__day[data-today] { font-weight: var(--dag-ui-weight-strong); box-shadow: inset 0 0 0 1.5px var(--dag-color-accent); }
+.dag-cal-jump__day:focus-visible { box-shadow: var(--focus-ring-inset); }
+
+/* How the week is going (T5.4): a short bar and *5 of 9 done*. The bar is `ink` on `paper200`, the
+   progress bar's (`dag-progress`), so it reads in grey; the words carry it for a screen reader. */
+.dag-cal-going { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.dag-cal-going__bar { width: 56px; height: 4px; overflow: hidden; background: var(--dag-color-paper200); border-radius: var(--dag-ui-radius-pill); }
+.dag-cal-going__fill { display: block; height: 4px; background: var(--dag-color-ink); border-radius: inherit; }
+.dag-headerpop__folded .dag-cal-going { padding: 4px 6px 8px; }
+
+/*
+ * The plan's side (C3.0, C4.3): before a day or a week, the week's tasks with no day yet, *Pull from
+ * Todo*, and at its foot what next week already holds. A column of rows on the paper, divided by its
+ * labels and space rather than a box (*The label and the space are the divider*).
+ */
+.dag-calside {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 240px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.dag-calside__part { display: flex; flex-direction: column; gap: 2px; }
+.dag-calside__head { display: flex; align-items: baseline; gap: 6px; margin: 4px 6px; }
+.dag-calside__count { font-weight: var(--dag-ui-weight-regular); }
+.dag-calside__list { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.dag-calside__task,
+.dag-calside__row,
+.dag-calside__next {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: var(--chrome-row-sidebar);
+  padding: 4px 6px;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: var(--chrome-text-md);
+  text-align: left;
+  color: var(--dag-color-ink);
+  text-decoration: none;
+  background: transparent;
+  border: none;
+  border-radius: var(--dag-ui-radius-control);
+  cursor: pointer;
+}
+.dag-calside__task { align-items: flex-start; }
+.dag-calside__task > .dag-task-glyph { flex: none; margin-top: 3px; color: var(--dag-color-slate); }
+.dag-calside__task .dag-task-plan { flex: none; margin-left: auto; }
+.dag-calside__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dag-calside__row > svg { flex: none; color: var(--dag-color-slate); }
+.dag-calside__task:hover,
+.dag-calside__row:hover,
+.dag-calside__next:hover { background: var(--dag-color-paper100); }
+.dag-calside__task:focus-visible,
+.dag-calside__row:focus-visible,
+.dag-calside__next:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-calside__none { margin: 0 6px 4px; }
+/* Next week sits at the foot, wherever the rows above end. */
+.dag-calside__next { flex-direction: column; align-items: stretch; gap: 2px; margin-top: auto; padding-top: 8px; padding-bottom: 8px; border-top: 1px solid var(--dag-color-outlineSoft); border-radius: 0; }
+.dag-calside__next .dag-calside__head { margin: 0; }
+.dag-calside__mark { display: flex; gap: 8px; font-size: var(--chrome-text-md); }
+.dag-calside__when { flex: none; min-width: 48px; }
+.dag-calside__mark b { font-weight: var(--dag-ui-weight-strong); }
+/* On a phone, the sheet the header's *Plan* opens: the dialog frame, held at the foot of the window. */
+.dag-dialog[data-dag-cal-sheet] { align-items: flex-end; }
+.dag-calside--sheet {
+  width: 100%;
+  max-height: 80vh;
+  padding: 8px 16px 16px;
+  background: var(--dag-color-paper);
+  border-top-left-radius: var(--dag-ui-radius-surface);
+  border-top-right-radius: var(--dag-ui-radius-surface);
+}
+.dag-calside__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dag-calside__title { margin: 0; font-size: var(--chrome-text-xl); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+.dag-calside--sheet .dag-calside__next { margin-top: 8px; }
+/* Display's card: each range's layout, what is shown — the kinds and the other calendars — the
+   project, the tag, and *Add a calendar*. */
 .dag-calendar__display { display: flex; flex-direction: column; gap: 2px; }
+.dag-calendar__layout { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--chrome-row-sidebar); margin: 0; padding: 0 10px; font-size: var(--chrome-text-sm); color: var(--dag-color-ink); }
+.dag-calendar__kind-fact { margin-left: auto; padding-left: 8px; font-weight: var(--dag-ui-weight-regular); }
+.dag-calendar__display .dag-calendar__add { margin-top: 4px; color: var(--dag-color-slate); }
 /* The label voice (`dag-voice-label`), at the top of its card, so with no space above it. */
 .dag-calendar__show-head { margin: 4px 6px 2px; }
 .dag-calendar__display .dag-calendar__kind,
@@ -88,21 +215,9 @@
 .dag-cal-dots__list h2 { margin: 0 0 6px; font-size: var(--chrome-text-xl); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
 .dag-cal-dots__list .dag-calendar__item { min-height: 44px; padding: 0 10px; font-size: var(--chrome-text-lg); line-height: var(--dag-ui-leading-lg); border-radius: var(--dag-ui-radius-control); }
 .dag-cal-dots__none { margin: 0; font-size: var(--chrome-text-lg); color: var(--dag-color-slate); }
-.dag-calendar__step { display: inline-flex; gap: 2px; }
+.dag-calendar__step { flex: none; display: inline-flex; gap: 2px; }
 .dag-calendar__title { margin: 0; }
 .dag-calendar__views { display: inline-flex; padding: 2px; border: 1px solid var(--dag-color-outline); border-radius: var(--dag-ui-radius-control); }
-.dag-calendar__count { display: inline-flex; align-items: center; gap: 6px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
-.dag-calendar__count input {
-  width: 52px;
-  min-height: 24px;
-  padding: 3px 6px;
-  font: inherit;
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-ink);
-  background: var(--dag-color-paper);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-control);
-}
 .dag-calendar__kinds { display: inline-flex; gap: 4px; }
 .dag-calendar__kind {
   display: inline-flex;
@@ -184,51 +299,6 @@
 .dag-cal-menu .dag-more__item:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-cal-menu__danger:hover { color: var(--dag-color-dangerText); }
 .dag-cal-menu__locked { margin: 4px 8px 2px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
-
-/* A small month beside a week or a run of days, as most calendar apps keep: its own arrows move it
-   and nothing else, a day takes the view there, today keeps the accent ring, and the days the view
-   shows wear its tint. `data-in-view` is paint, so a day's number still reads on it (`ink` on
-   `accentSoft`); under 720px it is not drawn, because a week's seven columns already have the
-   phone's whole width. */
-.dag-cal-mini {
-  flex: none;
-  align-self: flex-start;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 240px;
-  padding: 12px;
-  background: var(--dag-color-card);
-  border: 1px solid var(--dag-color-outlineSoft);
-  border-radius: var(--dag-ui-radius-surface);
-  user-select: none;
-}
-.dag-cal-mini__head { display: flex; align-items: center; gap: 4px; }
-.dag-cal-mini__title { flex: 1; min-width: 0; margin: 0; font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
-.dag-cal-mini__step { display: inline-flex; gap: 2px; }
-.dag-cal-mini__grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
-.dag-cal-mini__name { padding: 2px 0; text-align: center; font-size: var(--chrome-text-xs); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
-.dag-cal-mini__day {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  /* The 24px floor every control meets (#209). */
-  min-width: 24px;
-  height: 24px;
-  padding: 0;
-  font: inherit;
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-ink);
-  background: transparent;
-  border: none;
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-cal-mini__day[data-out] { color: var(--dag-color-slate); }
-.dag-cal-mini__day[data-in-view] { background: var(--dag-color-accentSoft); }
-.dag-cal-mini__day:hover { background: var(--dag-color-paper200); }
-.dag-cal-mini__day[data-today] { font-weight: var(--dag-ui-weight-strong); box-shadow: inset 0 0 0 1.5px var(--dag-color-accent); }
-.dag-cal-mini__day:focus-visible { box-shadow: var(--focus-ring-inset); }
 
 /* The month. */
 .dag-cal-month {
@@ -411,123 +481,6 @@ html[data-dag-cal-pulling="y"] * { cursor: ns-resize !important; }
 }
 .dag-cal-now::before { content: ""; position: absolute; top: -3px; left: -4px; width: 8px; height: 8px; background: var(--dag-color-danger); border-radius: 50%; }
 
-/* A week as rows: one day to a row, the day and its all-day things at the start of it, and the
-   hours of the day across the track. It reads the same `--at`/`--len` minutes as a day's column —
-   a left edge and a width here instead of a top and a height — and `--lane` is the stack row an
-   overlapping event takes, so a bar is 24px tall, the floor every control meets (#209). The row
-   grows for any all-day things at its start, and the whole grid scrolls when the week is taller
-   than the page. Names grepped first: `dag-cal-rows*`, `dag-cal-row*`, `data-dag-cal-rows`,
-   `data-dag-cal-row` and `data-dag-cal-start` were nobody's. */
-.dag-cal-rows {
-  --day: 96px;
-  --start: 168px;
-  --lane-h: 26px;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
-  border: 1px solid var(--dag-color-outlineSoft);
-  border-radius: var(--dag-ui-radius-surface);
-  user-select: none;
-}
-.dag-cal-rows__head,
-.dag-cal-row { display: grid; grid-template-columns: var(--day) var(--start) minmax(0, 1fr); }
-.dag-cal-rows__head { position: sticky; top: 0; z-index: 1; background: var(--dag-color-paper); border-bottom: 1px solid var(--dag-color-outlineSoft); }
-.dag-cal-rows__corner { position: sticky; left: 0; z-index: 1; background: var(--dag-color-paper); border-right: 1px solid var(--dag-color-outlineSoft); }
-.dag-cal-rows__allday { display: flex; align-items: center; justify-content: flex-end; padding: 0 8px; font-size: var(--chrome-text-xs); color: var(--dag-color-slate); border-right: 1px solid var(--dag-color-outlineSoft); }
-.dag-cal-rows__hours { position: relative; height: 28px; }
-.dag-cal-rows__hour {
-  position: absolute;
-  top: 7px;
-  left: calc(var(--at) * 100% / 1440 + 4px);
-  font-size: var(--chrome-text-xs);
-  color: var(--dag-color-slate);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.dag-cal-row { border-bottom: 1px solid var(--dag-color-outlineSoft); }
-.dag-cal-row:last-child { border-bottom: none; }
-.dag-cal-row__day {
-  position: sticky;
-  left: 0;
-  z-index: 1;
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  padding: 8px;
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-slate);
-  background: var(--dag-color-paper);
-  border-right: 1px solid var(--dag-color-outlineSoft);
-}
-.dag-cal-row__n { font-size: var(--chrome-text-xl); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
-.dag-cal-row[data-today] .dag-cal-row__weekday,
-.dag-cal-row[data-today] .dag-cal-row__n { color: var(--dag-color-accent); }
-/* Where a row starts: its all-day things, one under another, and a day a drag across them can make
-   all day — the same `data-dag-cal-day` the week's all-day row and a month's cells wear. */
-.dag-cal-row__start {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  padding: 4px;
-  border-right: 1px solid var(--dag-color-outlineSoft);
-  cursor: cell;
-}
-.dag-cal-row__start[data-dag-cal-picked] { background: var(--dag-color-accentSoft); }
-.dag-cal-row__start > .dag-calendar__item { margin: 0; }
-/* The hours across the row: a line an hour, then the day's timed events on the clock. A bar's width
-   is the time it lasts; an end shorter than a press is drawn at the 24px floor so it can still be
-   taken hold of. Overlaps stack in `--lane`, which is what `blocks`' `col` says. */
-.dag-cal-row__track {
-  position: relative;
-  min-width: 0;
-  /* As tall as the stack of timed events in it, and never shorter than one 24px bar and its air. */
-  min-height: calc(var(--lanes, 1) * var(--lane-h) + 8px);
-  background-image: linear-gradient(to right, var(--dag-color-outlineSoft) 1px, transparent 1px);
-  background-size: calc(100% / 24) 100%;
-  cursor: cell;
-}
-.dag-cal-row__track > .dag-calendar__item {
-  position: absolute;
-  top: calc(4px + var(--lane) * var(--lane-h));
-  left: calc(var(--at) * 100% / 1440 + 1px);
-  width: calc(var(--len) * 100% / 1440 - 2px);
-  min-width: 24px;
-  height: 24px;
-  padding: 0 6px;
-  line-height: 22px;
-  border-left: 3px solid var(--dag-color-accent);
-}
-.dag-cal-row__track > .dag-calendar__item[data-kind="note"] { border-left-color: transparent; }
-.dag-cal-row__track > .dag-cal-ghost {
-  top: 4px;
-  left: calc(var(--at) * 100% / 1440);
-  right: auto;
-  width: calc(var(--len) * 100% / 1440);
-  min-width: 24px;
-  height: 24px;
-}
-.dag-cal-row__track > .dag-cal-ghost--move { z-index: 3; display: flex; align-items: center; gap: 4px; padding: 0 6px; line-height: 22px; overflow: hidden; white-space: nowrap; }
-.dag-cal-row__track > .dag-cal-now { top: 0; bottom: 0; right: auto; left: calc(var(--at) * 100% / 1440); width: 2px; height: auto; }
-.dag-cal-row__track > .dag-cal-now::before { top: -4px; left: -3px; }
-
-/* Narrower windows give the hours more room, then thin the scale to every fourth hour. Under 720px
-   the grid keeps a width a finger can read and scrolls sideways; the day stays at the start. */
-@media (max-width: 1100px) {
-  .dag-cal-rows { --day: 78px; --start: 132px; }
-  .dag-cal-rows__hour:nth-child(4n + 3) { display: none; }
-}
-@media (max-width: 719px) {
-  .dag-cal-rows { --day: 64px; --start: 112px; }
-  .dag-cal-rows__head,
-  .dag-cal-row { min-width: 720px; }
-  .dag-cal-rows__hour:not(:nth-child(4n + 1)) { display: none; }
-}
-
 /* The card that sets up what was drawn: its title, when it is, and what it is about. */
 .dag-calendar__new {
   position: fixed;
@@ -582,20 +535,21 @@ html[data-dag-cal-pulling="y"] * { cursor: ns-resize !important; }
 
 @media (max-width: 719px) {
   .dag-calendar { padding: 12px; }
-  /* The views take the header's second line (#667), whole. */
-  .dag-calendar__views { flex: 1; }
-  .dag-calendar__views > * { flex: 1; justify-content: center; }
-  /* The range, its steps and Today do not fit a phone's line beside Display, New and More: they take
-     a line of their own under the views, right over the month they name (#668). */
-  .dag-app--calendar .dag-toolbar__end { display: contents; }
-  .dag-app--calendar .dag-toolbar__display { margin-left: auto; }
-  .dag-app--calendar .dag-toolbar__own { order: 2; flex: 1 0 100%; }
-  .dag-app--calendar .dag-calendar__move { flex: 1; }
-  .dag-app--calendar .dag-calendar__today { margin-left: auto; }
-  .dag-calendar__step .dag-icon { width: 44px; height: 44px; }
-  .dag-calendar__today { height: 44px; }
-  /* A week's seven columns already have the phone's whole width; there is none for a month beside them. */
-  .dag-cal-mini { display: none; }
+  /* On a phone the range is a menu (C4.0), on the views' line (#667) with Today and the plan's sheet. */
+  .dag-calendar__phone-views { display: flex; align-items: center; gap: 4px; flex: 1; padding: 0 4px; }
+  .dag-calendar__range { flex: none; min-height: 44px; }
+  .dag-calendar__phone-views .dag-calendar__today { margin-left: auto; }
+  .dag-calendar__step .dag-icon,
+  .dag-cal-jump__head .dag-icon { width: 44px; height: 44px; }
+  .dag-calendar__today,
+  .dag-calendar__plan { height: 44px; }
+  .dag-calendar__title { font-size: var(--chrome-text-lg); }
+  /* The month hangs from the whole header inside the 16px gutters, as a header popover's card does. */
+  .dag-cal-jump { position: static; }
+  .dag-cal-jump__card { left: 16px; right: 16px; width: auto; }
+  .dag-cal-jump__day { height: 44px; }
+  .dag-calside--sheet .dag-calside__task,
+  .dag-calside--sheet .dag-calside__row { min-height: 44px; font-size: var(--chrome-text-lg); }
 }
 
 /* An event's own page: its bar under the title, and its line where nothing may change it. */
