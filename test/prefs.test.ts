@@ -139,6 +139,9 @@ const EVENTS = new Set([
   /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the page
      state that says so, and how to get back. */
   "dag:server-lost",
+  /* The other calendars changed in Settings — one added, read again or removed — so a calendar
+     that is open asks for their events again (#738). The addresses are the server's, never here. */
+  "dag:calendars",
 ]);
 
 describe("the preference list", () => {

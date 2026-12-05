@@ -165,12 +165,13 @@
   and `h` only before there is one. The earlier rule — skip the measurement when `h` is set —
   meant an item with `h=` never reported a size, and `data-dag-ready` waited for it forever. A
   *node* carries the same attribute with the same meaning, in `size.ts` and for every kind.
-- **`pointer-events: none` belongs on what the drag *moves*, not on what was pressed.** A tab
-  being dragged is translated by its `.dag-tab-wrap`, and the rule was written against the
-  `.dag-tab` inside it — so the button stopped answering `elementFromPoint` and the span around it
-  went on answering for every pixel of it. The drop target was therefore always the thing in your
-  hand: the indicator never painted, the drop was refused as a non-move, and nothing anywhere said
-  why. The `pointerup` target is what named it — the wrap, not the tab under the pointer.
+- **`pointer-events: none` belongs on what the drag *moves*, not on what was pressed.** The page
+  strip's tabs were translated by a wrapper span, and the rule was written against the tab inside
+  it — so the button stopped answering `elementFromPoint` and the span around it went on answering
+  for every pixel of it. The drop target was therefore always the thing in your hand: the
+  indicator never painted, the drop was refused as a non-move, and nothing anywhere said why. The
+  `pointerup` target is what named it — the wrapper, not the tab under the pointer. The page foot
+  has no wrapper, so the word the drag moves is the one that takes the rule.
 - **A drag ends on a different element, so the `click` it would suppress never arrives.** Both new
   gestures set a flag on the drop and read it in `onClick`, and clearing it *there* leaks: a
   reorder or a drop into another folder dispatches no `click` at all — a `click` needs the press
@@ -237,8 +238,8 @@
   before it was the inline input's box, and **`data-dag-group` is on `.dag-item`** — the board-level
   group — as well as on a boundary inside a diagram, so a `closest("[data-dag-group]")` that escapes
   its diagram reports the item as something to drop a card into. Check `src/styles/` *and* `grep`
-  the attribute before adding either. The page strip and the folders added `dag-pagebar`,
-  `dag-folder-row`, `dag-folder__act`, `dag-board__move` and `data-dag-pagebar`, `data-dag-tab-drop`,
+  the attribute before adding either. The page foot and the folders added `dag-pagefoot`,
+  `dag-folder-row`, `dag-folder__act`, `dag-board__move` and `data-dag-pagefoot`, `data-dag-page-drop`,
   `data-dag-folder`, `data-dag-folder-drop`, `data-dag-folder-over`, `data-dag-new-folder`,
   `data-dag-folder-name`, `data-dag-folder-delete`, `data-dag-move`, `data-dag-move-to` — every one
   grepped first, and `dag-strip` rejected again on the way past, `nodes.css` already owning it.

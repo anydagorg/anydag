@@ -164,7 +164,7 @@ import { MAX_DAYS, VIEWS, type CalView } from "@/calendar/model";
 import { useCalendarHidden, useWeekStart } from "@/calendar/usePrefs";
 import { dayOf, eventOf, nextHourEvent, type NoteEvent } from "@/note/event";
 import { Dock } from "@/ui/Dock";
-import { PageBar } from "@/ui/PageBar";
+import { PageFoot } from "@/ui/PageFoot";
 import { ZoomBar } from "@/ui/ZoomBar";
 import { useBottomBars } from "@/ui/bottomBars";
 import { planRepair } from "@/edit/repair";
@@ -3743,7 +3743,7 @@ function BoardApp({
         {/* The chrome that used to be the toolbar. Siblings of the viewport rather than anything
             wrapping it, which is what keeps `.dag-viewport`'s `flex: 1; min-width: 0` contract —
             and what `SelectionBar` above does too. Both are inside `.dag-body`, so the
-            page tabs underneath it are cleared without either of them knowing PageBar exists. */}
+            foot underneath it is cleared without either of them knowing PageFoot exists. */}
         {!snapshot && (
           <Dock
             locked={locked}
@@ -3882,11 +3882,11 @@ function BoardApp({
         ) : null}
       </div>
 
-      {/* Under the whole body — the board list and the inspector included — the way a spreadsheet
-          puts its sheet tabs. Only once there are two: a strip holding one tab says nothing, and a
-          one-page board makes its second page from the top bar's `⋯`. */}
+      {/* Under the whole body — beside the side panel (#669), not under it — the way a spreadsheet
+          puts its sheets. Only once there are two: a foot of one word says nothing, and a one-page
+          board makes its second page from the page header's `⋯`. */}
       {!snapshot && board && board.pages.length > 1 ? (
-        <PageBar
+        <PageFoot
           pages={board.pages}
           page={page}
           onPage={(p) => setQuery("page", p)}

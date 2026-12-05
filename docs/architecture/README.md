@@ -37,7 +37,7 @@ its conformance suite. A change here that makes a file read or write differently
 | [`getting-around.md`](getting-around.md) | Pan, zoom and the pan modifier. |
 | [`settings.md`](settings.md) | Preferences, the Settings modal, and why a snapshot reads none of them. |
 | [`prompt-cards.md`](prompt-cards.md) | A model writes the DSL: the card, the providers (Claude Code, OpenCode, Codex, HTTP), the fix loop, rewriting an existing diagram, and flashcards for a quiz. |
-| [`sidebar.md`](sidebar.md) | The shell, the file tree and its operations, selection, the search dialog, folders, the page tabs and the document tabs. |
+| [`sidebar.md`](sidebar.md) | The shell, the file tree and its operations, selection, the search dialog, folders, the page foot and the document tabs. |
 | [`icons.md`](icons.md) | Four vocabularies behind one `icon=` attribute, and where the art lives. |
 | [`editing.md`](editing.md) | Every gesture is a write to the board file: the table of gestures, the leader key, picking inside a diagram, the controls and text emphasis. |
 | [`editing-drag.md`](editing-drag.md) | What a drop means in each dialect, the controls the file needed, and converting a Mermaid paste. |
@@ -153,7 +153,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The local server | [`server.md`](server.md) |
 | The lock | [`lock.md`](lock.md) |
 | The log | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
-| The page tabs | [`sidebar.md`](sidebar.md) |
+| The page foot | [`sidebar.md`](sidebar.md) |
 | The pen's stroke | [`free-canvas.md`](free-canvas.md) |
 | The sidebar | [`sidebar.md`](sidebar.md) |
 | The time zone | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
