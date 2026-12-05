@@ -233,10 +233,10 @@ describe("the preference list", () => {
     ]);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:theme");
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:ai");
-    /* The Assistant's panel width is how this person reads beside a page, like the inspector's:
+    /* The side panel's width (Details or the Assistant) is how this person reads beside a page:
        it travels with them, and another vault does not have its own. */
-    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:assistant-w");
-    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:assistant-w");
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:side-panel-w");
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:side-panel-w");
     /* How big this person reads their notes and the app is theirs too, in every vault (#325). */
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:text-size");
     expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:text-size");

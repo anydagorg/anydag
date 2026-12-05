@@ -6,7 +6,7 @@
  *
  * Docked it is a flex child of `.dag-shell` and takes `--sidebar-w`, which the grip paints for the
  * length of a drag and React settles after — named with no `--dag-` prefix for the reason
- * `--inspector-w` has none: `check-theme.mjs` reads that prefix as a theme token. Over the page it is
+ * `--sidepanel-w` has none: `check-theme.mjs` reads that prefix as a theme token. Over the page it is
  * the same column, positioned, which is what makes a peek cost the canvas nothing.
  *
  * `paper100` is DESIGN.md's surface-container, "a recessed strip", and the rows sit on it the way

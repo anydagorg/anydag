@@ -46,6 +46,7 @@ import { registerPendingWrites } from "./pendingWrites";
 import { ProjectBar, ProjectLine, type ProjectMembers } from "./ProjectBar";
 import { StatusButton, TaskLine } from "./TaskGlyph";
 import type { ProjectChoice } from "./taskMenus";
+import { DetailsSlot } from "./details";
 import { TaskPanel, TaskPropsLine, type ParentLine, type TaskProps } from "./TaskPanel";
 import { Toast } from "./Toast";
 import { TagLine } from "./tags/TagChip";
@@ -181,7 +182,12 @@ async function putNote(name: string, text: string, base: string, leaving = false
 }
 
 /** What the page around a note may ask of it — the Export menu, which saves the note. */
-/** How wide the page must be for a task's properties to sit beside its text rather than above it. */
+/**
+ * How wide the page and the side panel together must be for a task's properties to sit beside its
+ * text, in the side panel, rather than above it. Measured on the row the two share, never on the page
+ * alone: the page narrows when the panel opens, and a page that measured itself would fold the panel
+ * it had just made room for.
+ */
 const PANEL_ROOM = 900;
 
 export interface NoteHandle {
@@ -673,7 +679,7 @@ export function NoteView({
   const onRoomRef = useRef(onPanelRoom);
   onRoomRef.current = onPanelRoom;
   useEffect(() => {
-    const el = view.current;
+    const el = view.current?.closest<HTMLElement>(".dag-docs__under") ?? view.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const watch = new ResizeObserver(([entry]) => {
       const next = (entry?.contentRect.width ?? 0) >= PANEL_ROOM;
@@ -1040,13 +1046,7 @@ export function NoteView({
   const taskTags = task && !event ? tagEditor : null;
 
   return (
-    <main
-      ref={view}
-      className="dag-note-view"
-      data-dag-note-view={name}
-      data-dag-ready={settled ? "" : undefined}
-      data-task-panel={sidePanel ? "" : undefined}
-    >
+    <main ref={view} className="dag-note-view" data-dag-note-view={name} data-dag-ready={settled ? "" : undefined}>
       {/* The note's states that last, in the app's one toast stack (#208): each stays for as long
           as it is true, and the conflict until it is answered. */}
       {status.kind === "deleted" ? (
@@ -1200,7 +1200,13 @@ export function NoteView({
           </div>
         </div>
       ) : null}
-      {sidePanel && taskProps ? <TaskPanel {...taskProps} tags={taskTags} /> : null}
+      {/* The properties are the task's Details: drawn in the side panel, the window's one column at
+          the right, which they share with the Assistant (#669). */}
+      {sidePanel && taskProps ? (
+        <DetailsSlot>
+          <TaskPanel {...taskProps} tags={taskTags} />
+        </DetailsSlot>
+      ) : null}
     </main>
   );
 }

@@ -1016,23 +1016,16 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
   color: var(--dag-color-dangerText);
 }
 
-/* A task's own page (#311): the text in its column, the properties in a panel at the right edge,
-   sticky while the text scrolls. A narrow window, or the top bar's panel button, folds the panel
-   into one line of pills under the title (`TaskPropsLine`) — `NoteView` draws one or the other. */
-.dag-note-view[data-task-panel] { display: grid; grid-template-columns: minmax(0, 1fr) 272px; align-items: start; }
-.dag-note-view[data-task-panel] > .dag-note-view__page { grid-column: 1; grid-row: 1; width: 100%; }
+/* A task's own page (#311): the text in its column, the properties as the page's Details, in the
+   side panel beside it (#669), which owns the width and the border. A narrow window, or the window
+   row's Details, folds them into one line of pills under the title (`TaskPropsLine`) — `NoteView`
+   draws one or the other. */
 .dag-taskpanel {
-  position: sticky;
-  top: 0;
-  grid-column: 2;
-  grid-row: 1;
-  box-sizing: border-box;
-  min-height: 100%;
-  max-height: 100vh;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
   padding: 18px 16px 24px;
   font-size: var(--chrome-text-md);
-  border-left: 1px solid var(--dag-color-outlineSoft);
 }
 .dag-taskpanel__head { margin: 0 0 10px; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
 .dag-taskpanel__grid { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 2px 8px; }

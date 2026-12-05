@@ -197,17 +197,15 @@ export const TASKS_FOLDER = "dag:tasks-folder";
  */
 export const UPDATE_LINKS = "dag:update-links";
 /**
- * How wide somebody dragged the editor panel. It had a sibling, `dag:inspector-mode` — which half,
- * Properties or Source, was showing — retired with the Source tab (#145); a value left behind in a
- * browser or a home is read by nothing.
+ * How wide somebody dragged the side panel, Details or the Assistant (#669): one width for both
+ * tenants, so switching between them never moves the page. The person's, in every vault: it says
+ * how this person reads beside a page, not what the vault holds. `src/ui/sidePanelWidth.ts` owns the
+ * bounds and the accessor. It replaced two keys, `dag:inspector-w` (the board's editor panel) and
+ * `dag:assistant-w` (the Assistant's), when the two became one panel; a value left behind in a
+ * browser or a home is read by nothing. The editor panel had a sibling before that,
+ * `dag:inspector-mode`, retired with the Source tab (#145).
  */
-export const INSPECTOR_WIDTH = "dag:inspector-w";
-/**
- * How wide somebody dragged the Assistant's panel. The person's, in every vault, for
- * {@link INSPECTOR_WIDTH}'s reason: it says how this person reads beside a page, not what the vault
- * holds. `src/assistant/width.ts` owns the bounds and the accessor.
- */
-export const ASSISTANT_WIDTH = "dag:assistant-w";
+export const SIDE_PANEL_WIDTH = "dag:side-panel-w";
 
 /**
  * Every preference that is not the settings object.
@@ -221,8 +219,7 @@ export const PREF_KEYS = [
   TEXT_SIZE,
   AI,
   LIBRARY,
-  INSPECTOR_WIDTH,
-  ASSISTANT_WIDTH,
+  SIDE_PANEL_WIDTH,
   SIDEBAR,
   SIDEBAR_WIDTH,
   PLACES_AWAY,

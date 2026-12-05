@@ -378,7 +378,7 @@ window's traffic lights are centred on it.
 - **The window row** (`dag-windowrow`, `src/ui/tabs/WindowRow.tsx`) holds only the window's things,
   in this order: Back and Forward, the tabs (`dag-doctabs`, drawn from one tab), then at its end the
   two side-panel buttons, *Details* (`data-dag-details-toggle`) and *Assistant*
-  (`data-dag-assistant-toggle`), which never move. Each is a quiet `sm` `Button` with its words;
+  (`data-dag-assistant-toggle`), which never move and open the side panel (below). Each is a quiet `sm` `Button` with its words;
   pressed is a fill and `ink` (`aria-pressed`), never a hue. On macOS it is the title bar: the window
   drags by it and every control in it is cut out of the drag region.
 - **The page header** (`dag-toolbar`, `data-dag-pageheader`, `src/ui/Toolbar.tsx`) holds only the
@@ -394,6 +394,31 @@ window's traffic lights are centred on it.
   tab in front and a count (`data-dag-doctabs-fold`, a menu of the tabs), the panel buttons keep
   their marks and drop their words, the page's views take a row of their own, and the rest of the
   header folds into More.
+
+## The side panel
+
+**One side panel, one tenant at a time** (#669, decisions 3.1 and 2.4): `dag-sidepanel`
+(`data-dag-sidepanel`, `src/ui/SidePanel.tsx`) is the window's one column at the right, under the
+window row and beside the page, holding **Details or the Assistant**, never both. **Never more than
+one panel is docked on the right**: a new right-hand column is a tenant of this one, not a sibling of
+it, and anything else that floats over a page (the library, a card) is not docked.
+
+- **Each tenant is opened by its button at the end of the window row**, which never moves. Pressing
+  the open one's button closes the panel; pressing the other swaps the tenant. Any other way in — a
+  double-click on an item, `space A` — swaps the same way; the rule is one function,
+  `src/ui/sidePanelRule.ts`.
+- **One width for both, 360px** by default (`--sidepanel-w`, `src/ui/sidePanelWidth.ts`, 320 to
+  720 and never more than half the window): switching tenants never moves the page, and at 1440px
+  with the sidebar at 272 the page keeps 808. The frame owns the width, the left edge that drags it
+  (`data-dag-sidepanel-grip`, a focusable separator) and the `outline` border; a tenant only fills
+  it, on `paper`.
+- **Details is the page's, drawn by the window**: a page draws its Details into the panel through
+  `DetailsSlot` (`src/ui/details.ts`), a portal, and says whether it is open with `useDetailsPanel`.
+- **The Assistant's conversation lives above the panel** (`src/assistant/panelState.ts`), so closing
+  it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
+  is the panel's *Open in Assistant*.
+- **Under 720px** the panel is a sheet over the whole window, closed from its own head, until the
+  narrow window's own issue says how it gives way.
 
 ## States
 

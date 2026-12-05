@@ -597,7 +597,7 @@
    text on the board lights up under the pointer's path. A grip's own drag is the exception: it says
    `ew-resize`, and it sets the second attribute for exactly as long as it runs. */
 html[data-dag-dragging], html[data-dag-dragging] * { cursor: grabbing !important; user-select: none; }
-html[data-dag-dragging][data-dag-assistant-sizing], html[data-dag-dragging][data-dag-assistant-sizing] * { cursor: ew-resize !important; }
+html[data-dag-dragging][data-dag-sidepanel-sizing], html[data-dag-dragging][data-dag-sidepanel-sizing] * { cursor: ew-resize !important; }
 .dag-item[data-dag-drop] { outline: 2px dashed var(--dag-color-accent); outline-offset: 6px; content-visibility: visible; }
 
 /*

@@ -35,7 +35,7 @@ export function hueVars(hue: Hue | undefined): CSSProperties {
  * inheritance, with the theme's default hue behind them. Binding them on the frame would recolour
  * every card in it that has no hue of its own, which is the opposite of what a person who tints a
  * diagram's frame meant. These two names are read by the frame's border and its title band and by
- * nothing else; they carry no `--dag-` prefix for the reason `--inspector-w` does not — a theme has
+ * nothing else; they carry no `--dag-` prefix for the reason `--sidepanel-w` does not — a theme has
  * no opinion about them, it only has the hues they point at.
  */
 export function frameHueVars(hue: Hue | undefined): CSSProperties {

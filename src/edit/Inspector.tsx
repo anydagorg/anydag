@@ -1,18 +1,8 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { BookOpen, Wand2, X } from "lucide-react";
 import ReactMarkdown, { type Components } from "react-markdown";
 
 import { CodePre } from "@/render/CodeBlock";
-import { INSPECTOR_WIDTH, readPref, writePref } from "@/settings/prefs";
 import type { BoardLink } from "@/board/types";
 import { isDiagramType, isLinkType, itemName, type BoardItem, type BoardPage, type ItemType } from "@/board/types";
 import { declaredAt, declaredOn } from "@/dsl/declared";
@@ -38,16 +28,6 @@ const DEBOUNCE = 250;
 /* The cheat sheet's examples are what people copy from. One object for the module's life:
    to React a component in it is a type, and a new one every render would remount every block. */
 const SHEET: Components = { pre: CodePre };
-
-/** The range a drag may put the panel's width in; where it is kept is `settings/prefs.ts`. */
-const MIN_W = 280;
-const MAX_W = 900;
-const DEFAULT_W = 400;
-
-function storedWidth(): number {
-  const n = Number(readPref(INSPECTOR_WIDTH));
-  return Number.isFinite(n) && n >= MIN_W && n <= MAX_W ? n : DEFAULT_W;
-}
 
 /**
  * The panel for one item: its problems, its controls, and the few things its fence line says about it.
@@ -94,7 +74,6 @@ export function Inspector({
   onRepair?(fix: Fix): Promise<string | null>;
 }) {
   const [draft, setDraft] = useState(item.body);
-  const [width, setWidth] = useState(storedWidth);
   const [sheet, setSheet] = useState<string | null>(null);
   const [showSheet, setShowSheet] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -258,47 +237,8 @@ export function Inspector({
   const prose = item.type === "md";
   const showSource = !links && !prose && !diagram;
 
-  /* Pulling the panel wider. Painted straight onto the element for the duration — this is the
-     `Viewport` split again — and only the settled value reaches React and `localStorage`. */
-  const onGrip = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    const panel = e.currentTarget.parentElement;
-    if (!panel) return;
-    const startX = e.clientX;
-    const startW = panel.getBoundingClientRect().width;
-    let w = startW;
-    const onMove = (ev: PointerEvent) => {
-      w = Math.min(MAX_W, Math.max(MIN_W, startW - (ev.clientX - startX)));
-      panel.style.setProperty("--inspector-w", `${Math.round(w)}px`);
-    };
-    const onUp = () => {
-      removeEventListener("pointermove", onMove);
-      removeEventListener("pointerup", onUp);
-      removeEventListener("pointercancel", onUp);
-      setWidth(Math.round(w));
-      writePref(INSPECTOR_WIDTH, String(Math.round(w)));
-    };
-    addEventListener("pointermove", onMove);
-    addEventListener("pointerup", onUp);
-    addEventListener("pointercancel", onUp);
-  };
-
   return (
-    <aside
-      className="dag-inspector"
-      data-dag-inspector=""
-      aria-label={`Edit ${item.id}`}
-      style={{ "--inspector-w": `${width}px` } as CSSProperties}
-    >
-      <div
-        className="dag-inspector__grip"
-        data-dag-grip=""
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Drag to widen the editor"
-        onPointerDown={onGrip}
-      />
+    <aside className="dag-inspector" data-dag-inspector="" aria-label={`Edit ${item.id}`}>
       <header className="dag-inspector__head">
         <span className="dag-inspector__type" data-dag-inspector-type={item.type}>
           {itemName(item.type)}

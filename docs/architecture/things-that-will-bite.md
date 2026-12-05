@@ -277,9 +277,9 @@
   handle its own Escape — stopping it, so the chain's order is still one order. The shortcut sheet
   has the same shape and has always been closed by its scrim or its button.
 - **A `--dag-*` custom property is a *theme token*, and `check-theme.mjs` reads the prefix
-  literally.** The panel's remembered width is `--inspector-w` for exactly that reason: no theme has
-  an opinion about how wide somebody dragged their editor, and naming it `--dag-inspector-w` demanded
-  a key in all three themes. Same argument as `chrome.css` itself. `--canvas-x` and `--canvas-w`
+  literally.** The side panel's remembered width is `--sidepanel-w` for exactly that reason: no theme has
+  an opinion about how wide somebody dragged it, and naming the editor panel's `--dag-inspector-w`
+  (as it was before #669 made one panel of it) demanded a key in all three themes. Same argument as `chrome.css` itself. `--canvas-x` and `--canvas-w`
   are the second pair to be named this way, for the same reason; `--text-scale`,
   `--chrome-text-*` and `--chrome-note-*` (#325) are the third, because how big a person reads is
   no theme's decision.
