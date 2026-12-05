@@ -8,25 +8,33 @@ A chat about the vault, run on the person's **own** Claude Code,
 OpenCode or Codex — their subscription, signed in on this machine — that answers with `dag:` citations and
 makes and reorganises documents. There is no Ask/Edit switch: the chat's own vault is always read and
 change, every change can be undone, and the scope menu grants another vault Read or Read and change
-(#75). A panel down the right of any page (`space A`, the top
-bar's sparkle) and a full page at `?chat=<id>|new|1` with every chat down the side and the
-chat's change blocks in a Changes column.
+(#75). A panel down the right of any page (`space A`, the window
+row's *Assistant*) and a full page at `?chat=<id>|new|1` with every chat down the side and the
+chat's change blocks in a Changes column. **The panel is a tenant of the side panel** (#669,
+decision 2.4; *The side panel* in [`sidebar.md`](sidebar.md)): it shares the window's one right-hand
+column with Details, one at a time, so opening it shuts Details and Details opening shuts it. It has
+no row in the sidebar; its full page is the panel's *Open in Assistant* (`data-dag-assistant-panel-page`)
+or find and run. **Its conversation lives above the panel**: the chat it shows is `panelState`'s, so
+closing it — or Details taking the column — and opening it again on the same document shows the same
+chat, which is read back from the server with any turn still running.
 
-**It can be turned off** from Settings → AI (#296), alone or with every AI feature: the sidebar
-row, the sparkle, `space A` and the panel go, and `?chat=` opens home. See *Turning AI off* in
+**It can be turned off** from Settings → AI (#296), alone or with every AI feature: the window
+row's *Assistant*, `space A` and the panel go, and `?chat=` opens home. See *Turning AI off* in
 [`settings.md`](settings.md).
 
-**The panel's width is pulled at its left edge and remembered.** A 24px grip on the edge — the
-sidebar's shape, a hairline drawn on the border it moves — follows the pointer while it is held and
-settles into `dag:assistant-w` when it is let go; a double-click puts it back to the default 380px.
-`src/assistant/width.ts` owns the range (320–720px, and never more than half the window). For the
-length of the gesture the width is painted as `--assistant-w` on the panel rather than set in React
-state, so the page beside it reflows through the shell's flex row without re-rendering the chat, and
-`App`'s ResizeObserver on `.dag-viewport` moves the canvas's published box with it. The grip is a
-focusable `separator`: Left widens and Right narrows (Shift takes a longer step), and `useEditor`'s
-capture handler leaves its arrows alone (`[data-dag-assistant-grip]`) so a board's selection is not
-nudged instead. The width is the person's, in `PREF_KEYS` beside the inspector's, so a reload reads
-it back; under 720px the panel is the window and the grip is not drawn.
+**The panel's width is the side panel's** (`src/ui/SidePanel.tsx`, `src/ui/sidePanelWidth.ts`): one
+width for both tenants, 360px by default, pulled at the frame's left edge — a 24px grip, the
+sidebar's shape, a hairline drawn on the border it moves — and settled into `dag:side-panel-w` when
+it is let go; a double-click puts it back to the default. The range is 320–720px, and never more than
+half the window. For the length of the gesture the width is painted as `--sidepanel-w` on the frame
+rather than set in React state, so the page beside it reflows through the flex row without
+re-rendering the chat, and `App`'s ResizeObserver on `.dag-viewport` moves the canvas's published box
+with it. The grip is a focusable `separator`: Left widens and Right narrows (Shift takes a longer
+step), and `useEditor`'s capture handler leaves its arrows alone (`[data-dag-sidepanel-grip]`) so a
+board's selection is not nudged instead. Under 720px the panel is the window and the grip is not
+drawn. At 360px the composer's foot is a few pixels short, so in the panel its three choices — the
+vault, the model, the effort — each cut their words with an ellipsis down to a floor that keeps their
+marks whole.
 
 **The page with no chat is a welcome, not an empty thread.** `?chat=new`, or `?chat=1` in a vault
 with none, draws a short greeting with the composer centred under it, focused, and no title:

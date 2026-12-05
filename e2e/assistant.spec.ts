@@ -93,10 +93,15 @@ async function chatId(page: Page): Promise<string> {
   return id;
 }
 
-test("the sidebar's Assistant row opens the page, and a first message makes the chat", async ({ page }) => {
+test("the window row's Assistant opens the panel, whose page button opens the page, and a first message makes the chat", async ({
+  page,
+}) => {
   await page.goto("/?tasks=1");
+  /* The Assistant is a tool beside the page (#669): no row in the sidebar, a button in the window row. */
   await openSidebar(page);
-  await page.locator("[data-dag-sidebar-assistant]").click();
+  await expect(page.locator(".dag-sidebar").getByRole("button", { name: "Assistant", exact: true })).toHaveCount(0);
+  await page.locator("[data-dag-assistant-toggle]").click();
+  await page.locator("[data-dag-assistant-panel] [data-dag-assistant-panel-page]").click();
   await expect(page.locator("[data-dag-assistant-page]")).toBeVisible();
   await expect(page).toHaveURL(/chat=/);
 
@@ -424,6 +429,34 @@ test("the panel opens on a new chat, keeps it on the same note, and leaves it be
   await expect(panel.locator("[data-dag-chat-welcome]")).toBeVisible();
   await expect(panel.locator("[data-dag-chat-input]")).toBeFocused();
   expect((await rows()).some((row) => row.id === id)).toBe(true);
+});
+
+test("the conversation is kept when Details takes the side panel and gives it back", async ({ page }) => {
+  const b = stem("swap");
+  fs.writeFileSync(path.join(BOARDS, `${b}.board.md`), "---\ntitle: Swap\n---\n\n```md {#card x=0 y=0 w=320}\nCard\n```\n");
+  await page.goto(`/?board=${b}`);
+  const card = page.locator('[data-dag-item="card"]');
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await card.click();
+
+  await page.locator("[data-dag-assistant-toggle]").click();
+  const panel = page.locator("[data-dag-assistant-panel]");
+  await say(page, "about this board");
+  await expect(panel.locator("[data-dag-chat-turn]")).toHaveAttribute("data-dag-chat-status", "done");
+  const id = (await panel.locator("[data-dag-chat]").getAttribute("data-dag-chat"))!;
+  expect(id).toMatch(/^c[0-9a-z]+$/);
+  chats.push(id);
+
+  /* One tenant at a time (#669): Details takes the column, and the chat is not drawn beside it. */
+  await page.locator("[data-dag-details-toggle]").click();
+  await expect(page.locator(".dag-inspector")).toBeVisible();
+  await expect(panel).toHaveCount(0);
+
+  /* Given back, the Assistant shows the same conversation: it is kept above the panel, not in it. */
+  await page.locator("[data-dag-assistant-toggle]").click();
+  await expect(page.locator(".dag-inspector")).toHaveCount(0);
+  await expect(panel.locator("[data-dag-chat]")).toHaveAttribute("data-dag-chat", id);
+  await expect(panel.locator("[data-dag-chat-asked]")).toHaveText("about this board");
 });
 
 test("the panel keeps the chat it opens onto the page", async ({ page }) => {
