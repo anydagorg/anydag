@@ -125,7 +125,13 @@ test("from a note, Ctrl+K, the title and Ctrl+Enter make a task in Inbox, and th
   await expect.poll(() => fs.readFileSync(path.join(root, "Field notes.md"), "utf8")).toContain("Ask about the printer today");
   await expect(badge(page)).toHaveAttribute("data-dag-sidebar-inbox-open", "1");
 
-  await toast.locator("[data-dag-caught-open]").click();
+  /* *Open* by the keyboard, with a ring that shows; the focus on it holds the toast. */
+  const open = toast.locator("[data-dag-caught-open]");
+  const ring = () => open.evaluate((el) => `${getComputedStyle(el).outline} ${getComputedStyle(el).boxShadow}`);
+  const resting = await ring();
+  await open.focus();
+  await expect.poll(ring).not.toBe(resting);
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/note=Tasks(%2F|\/)Call/);
   await expect(page.locator("[data-dag-caught]")).toHaveCount(0);
 });
