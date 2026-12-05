@@ -1,0 +1,6 @@
+{
+  "about": "A sub-task's `parent:` is the other task's number, written bare at the end of the block; every other line stays (#718).",
+  "relations": {
+    "parent": 31
+  }
+}

@@ -428,14 +428,16 @@ test("a task's own page sets its state and its date through the note's save, giv
   expect(read("own")).toContain(log);
 });
 
-test("a task's page: its properties beside the text, what links here, a project that moves the file, the panel folded, and the steps through the list", async ({
+test("a task's page: its properties beside the text, what links here, its project line, the panel folded, and the steps through the list", async ({
   page,
-}) => {
+}, info) => {
   write("step-a", "Alpha step", ["kind: task", "state: todo", `due: ${day(1)}`]);
   const b = write("step-b", "Beta step", ["kind: task", "state: todo", `due: ${day(2)}`], "Why.\n\n- [x] one\n- [ ] two\n");
   fs.mkdirSync(path.join(dir, "proj"), { recursive: true });
   const project = `${folder}/proj/launch`;
-  fs.writeFileSync(path.join(dir, "proj", "launch.note.md"), '---\ntitle: "Launch"\nproject: active\nhue: moss\n---\n');
+  /* A project's name is the vault's to hold once (#719): this test's is its own. */
+  const called = `Launch ${info.testId}`;
+  fs.writeFileSync(path.join(dir, "proj", "launch.note.md"), `---\ntitle: "${called}"\nkind: project\nstate: active\n---\n`);
   const id = await idOf(page, b);
   write("linker", "Plans", [], `See [Beta](dag:${id}).\n`);
 
@@ -461,19 +463,17 @@ test("a task's page: its properties beside the text, what links here, a project 
   await expect(page.locator("[data-dag-taskstep-at]")).toHaveText("1 of 2");
   await expect(page).toHaveURL(/step-a/);
 
-  /* A project is a folder: choosing one moves the file into it, and the page follows. */
+  /* A project is a line (#719): choosing one writes `project:`, and the file stays where it is. */
   await page.locator("[data-dag-taskbar-project]").click();
   await page.locator(`[data-dag-task-menu-project="${project}"]`).click();
-  const moved = path.join(dir, "proj", "step-a.note.md");
-  await expect.poll(() => fs.existsSync(moved)).toBe(true);
-  expect(fs.existsSync(noteFile("step-a"))).toBe(false);
-  await expect(page).toHaveURL(/proj%2Fstep-a|proj\/step-a/);
+  await expect.poll(() => read("step-a")).toContain(`\nstate: todo\ndue: ${day(1)}\nproject: ${called}\n`);
+  expect(fs.existsSync(path.join(dir, "proj", "step-a.note.md"))).toBe(false);
+  await expect(page).toHaveURL(/step-a/);
   await expect(page.locator("[data-dag-taskbar-project]")).toHaveAttribute("data-dag-taskbar-project", project);
-  expect(fs.readFileSync(moved, "utf8")).toContain(`\nstate: todo\ndue: ${day(1)}\n`);
-  /* The move put the task in another project, and its log says so (#717). */
+  /* The line put the task in a project, and its log says so (#717). */
   await expect
-    .poll(() => fs.readFileSync(moved, "utf8"))
-    .toMatch(/\n## Log\n- \d{4}-\d{2}-\d{2} \d{2}:\d{2} {2}Moved to Launch\n$/);
+    .poll(() => read("step-a"))
+    .toMatch(new RegExp(`\\n## Log\\n- \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} {2}Moved to ${called}\\n$`));
 });
 
 test("a priority is set from the row's mark, from its menu's keys and from the task's page, and a plain note keeps it unread", async ({
@@ -792,6 +792,83 @@ test("#31 typed into find-and-run is the task carrying it, and Enter opens it", 
   await openBoards(page);
   await box.fill("#999999999");
   await expect(page.locator("[data-dag-search-task-none]")).toContainText("No task is #999999999");
+});
+
+test("a sub-task and a blocker are picked from a row's menu, the parent counts and the row says Blocked by, and a loop is refused in words", async ({
+  page,
+}) => {
+  /* The server says no to the loop below, and Chromium prints the 400 it answered. */
+  expected = [/status of 400/];
+  /* Its title is this test's own: the picker finds by title across the whole vault. */
+  const title = `Interview customers ${folder}`;
+  const parent = write("parent", title);
+  const first = write("first", "Book the calls");
+  const second = write("second", "Draft the questions");
+  const waiter = write("waiter", "Write up what was heard");
+  const blocker = write("blocker", "Hold the interviews");
+  const [p, a] = [await numbered(page, parent), await numbered(page, first)];
+  await numbered(page, second);
+  await numbered(page, waiter);
+  const x = await numbered(page, blocker);
+  const parentText = read("parent");
+  await tasksPage(page, parent);
+
+  const relate = async (name: string, relation: "parent" | "blocked-by", typed: string) => {
+    await page.locator(`[data-dag-task-row="${name}"]`).click({ button: "right", position: { x: 200, y: 10 } });
+    await page.locator(`[data-dag-task-menu-relation="${relation}"]`).click();
+    const field = page.locator("[data-dag-taskpick-field]");
+    await expect(field).toBeFocused();
+    await field.fill(typed);
+  };
+  const count = page.locator(`[data-dag-task-row="${parent}"] [data-dag-task-subtasks]`);
+
+  /* By number: the row the number finds, clicked. */
+  await relate(first, "parent", `#${p}`);
+  await page.locator(`[data-dag-taskpick="${p}"]`).click();
+  await expect(page.locator("[data-dag-taskpick-dialog]")).toHaveCount(0);
+  await expect.poll(() => read("first")).toContain(`\nparent: ${p}\n`);
+  await expect(count).toHaveText("0 of 1");
+  /* By title: Enter takes the first task found. */
+  await relate(second, "parent", title);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => read("second")).toContain(`\nparent: ${p}\n`);
+  await expect(count).toHaveText("0 of 2");
+
+  /* The count follows the sub-tasks' states — a cancelled one counts in neither — and never writes the parent. */
+  await page.locator(`[data-dag-task-row="${first}"] [data-dag-task-status]`).click();
+  await expect(count).toHaveText("1 of 2");
+  await page.locator(`[data-dag-task-row="${second}"]`).click({ button: "right", position: { x: 200, y: 10 } });
+  await page.locator('[data-dag-task-menu-status="cancelled"]').click();
+  await expect(count).toHaveText("1 of 1");
+  expect(read("parent")).toBe(parentText);
+
+  /* Blocked by, in words, until the blocker is finished — with no write to the blocked file. */
+  await relate(waiter, "blocked-by", `${x}`);
+  await page.locator(`[data-dag-taskpick="${x}"]`).click();
+  const blocked = page.locator(`[data-dag-task-row="${waiter}"] [data-dag-task-blocked]`);
+  await expect(blocked).toHaveText(`Blocked by #${x}`);
+  const waiting = read("waiter");
+  expect(waiting).toContain(`\nblocked-by: ${x}\n`);
+  await page.locator(`[data-dag-task-row="${blocker}"] [data-dag-task-status]`).click();
+  await expect(blocked).toHaveCount(0);
+  expect(read("waiter")).toBe(waiting);
+
+  /* A task cannot be its own parent through a chain: the picker says why, and stays up. */
+  await relate(parent, "parent", `#${a}`);
+  await page.locator(`[data-dag-taskpick="${a}"]`).click();
+  await expect(page.locator("[data-dag-taskpick-problem]")).toHaveText(
+    `#${p} cannot be a sub-task of #${a}: #${a} is a sub-task of #${p}.`,
+  );
+  expect(read("parent")).toBe(parentText);
+  await page.keyboard.press("Escape");
+
+  /* The parent trashed, the sub-task is still a task, and its page says the parent is gone. */
+  expect((await page.request.post("/__board/delete", { data: { name: parent, kind: "note" } })).ok()).toBe(true);
+  await page.goto(`/?note=${second}`);
+  await ready(page);
+  await expect(page.locator('[data-dag-taskbar-parent="gone"]').first()).toHaveText(
+    `Its parent, #${p}, is gone: it was moved to the trash or is not in this vault.`,
+  );
 });
 
 test("the seven states: each one is in the menu with its key, is written to the file, and reads back", async ({ page }) => {

@@ -42,26 +42,28 @@ A paragraph about ${word}, long enough to be read.
 - second item
 `;
 
-const PROJECT = `---
-title: Contrast project
-project: active
+/* A project's name is the vault's to hold once, and the suite runs eight wide: each check's is its word. */
+const PROJECT = (word: string) => `---
+title: Contrast project ${word}
+kind: project
+state: active
 ---
 `;
 
-const TASK = `---
+const TASK = (word: string) => `---
 title: Contrast task
 kind: task
 state: todo
-project: active
+project: Contrast project ${word}
 ---
 What it is about.
 `;
 
-const EVENT = `---
+const EVENT = (word: string) => `---
 title: Contrast event
 start: 2031-03-12
 end: 2031-03-13
-project: active
+project: Contrast project ${word}
 ---
 What it is about.
 `;
@@ -81,9 +83,9 @@ test.beforeEach(({}, info) => {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "plan.board.md"), BOARD(word));
   fs.writeFileSync(path.join(dir, "journal.note.md"), NOTE(word));
-  fs.writeFileSync(path.join(dir, "project.note.md"), PROJECT);
-  fs.writeFileSync(path.join(dir, "task.note.md"), TASK);
-  fs.writeFileSync(path.join(dir, "event.note.md"), EVENT);
+  fs.writeFileSync(path.join(dir, "project.note.md"), PROJECT(word));
+  fs.writeFileSync(path.join(dir, "task.note.md"), TASK(word));
+  fs.writeFileSync(path.join(dir, "event.note.md"), EVENT(word));
 });
 
 test.afterEach(() => {

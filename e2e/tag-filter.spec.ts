@@ -179,10 +179,18 @@ test("under 720px +n is a 44px target, and a tap opens the tags it hides", async
 
 test("the Calendar's Display has the same Tag select, over tasks, events and notes", async ({ page }) => {
   const meeting = tag("meeting");
-  const project = write("project", "Calendar tags", ["project: active"]);
-  const review = write("review", "Design review", ["start: 2031-03-12", `tags: [${meeting}]`]);
-  const lunch = write("lunch", "Lunch", ["start: 2031-03-13"]);
-  const task = write("task", "Send the agenda", ["kind: task", "state: todo", "due: 2031-03-14", `tags: [${meeting}]`]);
+  /* A project is a note that says so, and each of the others names it in a line (#719). */
+  const called = `Calendar tags ${meeting}`;
+  const project = write("project", called, ["kind: project", "state: active"]);
+  const review = write("review", "Design review", ["start: 2031-03-12", `tags: [${meeting}]`, `project: ${called}`]);
+  const lunch = write("lunch", "Lunch", ["start: 2031-03-13", `project: ${called}`]);
+  const task = write("task", "Send the agenda", [
+    "kind: task",
+    "state: todo",
+    "due: 2031-03-14",
+    `tags: [${meeting}]`,
+    `project: ${called}`,
+  ]);
   let id: string | undefined;
   await expect
     .poll(async () => {

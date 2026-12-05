@@ -1,0 +1,15 @@
+{
+  "about": "On a note that is not a task, `parent:` and `blocked-by:` are the author's lines and read as nothing (#718).",
+  "bom": false,
+  "frontmatter": "title: Just a note\nparent: 31\nblocked-by: 29",
+  "body": "Not a task, so neither line is read.\n",
+  "title": "Just a note",
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

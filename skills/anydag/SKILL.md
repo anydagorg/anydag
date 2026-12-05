@@ -56,8 +56,9 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `table_list` · `table_read` · `table_create` · `table_write` · `table_rename` · `table_duplicate` · `table_delete` · `table_title` · `table_check` | tables, the same way, and `table_check` for the `ET_`/`WT_` codes (with `text`, a draft's) |
 | `table_get` · `table_edit` | a table as data — every tab, column and row with its id, and each cell as written and as read — and edits to its cells, rows, columns and tabs by those ids, which never lose a person's edit to another row |
 | `task_list` · `task_create` · `task_set` · `task_log` | tasks — notes with `kind: task`, a `number` (`#31`), a `state` (one of seven) and maybe a `priority:`, a `due:`, a `start:` and a `who:`; the list narrows to a `number`, a `project`, a `state` or a `tag`; `task_log` adds a line to the task's log |
+| `task_parent` · `task_blocked_by` | a sub-task's `parent:` and the task a task waits on (`blocked-by:`), each the other task's number or `"none"`; a loop through any chain is refused in words, and `task_list` says each task's `subtasks` count and whether it is `blocked` |
 | `event_list` · `event_create` · `event_set` | events — notes that say `kind: event`, with a `start:`, maybe an `end:` and a `where:` (an address, or a link); an event across days is one event; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag`. An event that repeats is one file (`repeat`, `until`); **`event_set` on one needs `scope`**: `"this"` with the occurrence's `date` changes that day alone, `"all"` the series |
-| `project_list` · `project_create` · `project_set` | projects — a folder whose note has a `project:` |
+| `project_list` · `project_read` · `project_create` · `project_set` · `project_rename` | projects — notes with `kind: project`, a `state:`, a `target:` and `milestones:`; a task joins one by a `project:` line, and the read says its progress and its tasks |
 | `tag_list` · `tag_apply` · `tag_rename` · `tag_delete` · `tag_color` | tags — a frontmatter `tags:` on any document — with each one's colour and how many documents carry it (with `tag`, which ones); adding and taking them off one document (a tag the vault has never seen is created); renaming or merging one everywhere (**ask first before a merge**); deleting one everywhere, **only when asked**, with `confirm`; and a tag's colour, one of the ten hues. `note_create`, `task_create` and `event_create` take `tags` too |
 | `search` · `refs` · `resolve` | the page's search over every board, note, quiz and table — with a `tag`, only what carries it; references and backlinks; what a `dag:<id>` names |
 | `image_add` · `image_get` · `image_unused` · `image_sweep` | a picture beside a board (placed) or a note (kept) — **by `url` when it is on the web**, which the server fetches, rather than its bytes through the conversation; looking at one; the ones nothing names any more |
@@ -480,7 +481,9 @@ not now), `todo` (next), `in-progress`, `in-review` (the work is back and waits 
 from one to the other. To change one without touching the text, `POST /__board/task {name, kind?,
 state?, priority?, due?, start?, who?}` (`null` takes a line out; `kind: null` makes it a plain note
 again and leaves every other line in the file, so `kind: "task"` brings it back as it was) or the
-`task_set` tool. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
+`task_set` tool. **A sub-task is a task with `parent: 31`**, and `blocked-by: 29` says a task waits on
+task 29 — both by number, set with `task_parent` and `task_blocked_by`; a parent's count and
+whether a task is blocked are worked out, never written. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
 unless you name a folder. **A task keeps a log**, the last section of its file: `## Log`, then one
 line for each entry, `- 2026-12-02 10:05  Todo to In progress` (a date and time in the vault's time
 zone, two spaces, the words). The app writes the lines for a change of state, project or `who`; to say
@@ -536,18 +539,23 @@ series skips the date; `scope: "all"` changes the series.
 The Calendar page (`?calendar=1`) draws tasks, events and notes together — a note on the day it was
 made, which is the store's record (`created` in `/__board/list`), never a line in the file.
 
-**A project is a folder holding a note with a `project:`** — `active`, `paused` or `done` — and an
-optional `hue:`, one of the ten hues. The note is the project's description; everything under its
-folder, subfolders included, is in the project, and the Tasks page filters by it. Nothing else joins
-one: a reference to a project's note links to it and does not enrol anything.
+**A project is a note that says `kind: project`**: a `state:` (`planned`, `active`, `paused`, `done`
+or `cancelled`), a `target:` date and `milestones:`, each `Name, YYYY-MM-DD`. The body is its goal in
+words. Its name is its title, and no two projects share one. **A task joins it by a line,
+`project: Launch`**, and names one of its milestones by `milestone:` — the task's file can be
+anywhere, and a folder means nothing. How far along it is comes from its tasks' states, a cancelled
+one not counted (`project_read`).
 
-    work/pricing/pricing.note.md
     ---
-    title: Pricing relaunch
-    project: active
-    hue: coral
+    title: Launch
+    kind: project
+    state: active
+    target: 2026-12-18
+    milestones:
+      - Beta closes, 2026-12-09
+      - Launch review, 2026-12-17
     ---
-    Why we are doing this, and where things are.
+    The spring release: the export fixed, the copy written, five customers heard.
 
 **Any document can carry tags** — a note, a task, an event, a board, a quiz or a table — as a
 frontmatter `tags:` list, beside projects and independent of them:
@@ -564,10 +572,11 @@ the singular `tag:` is not read. Each tag has one of the ten hues, kept with the
 and a rename or a delete rewrites every document) rather than by editing that file. The Tasks
 page, the calendar and search each filter by one tag.
 
-One project note per folder; with two, the first by name is the folder's. A project note at the top
-level makes nothing a project. Nested projects are allowed, and a document's project is the
-innermost. `project_create` writes the note; `POST /__board/project {name, status?,
-hue?}` or `project_set` changes the two lines without touching the text.
+`project_create` writes the note; `project_set` (`POST /__board/project {name, kind?, state?, target?,
+milestones?}`) changes those lines without touching the text; `task_set`'s `project` and `milestone`
+write a task's two lines. **Rename a project with `project_rename`** (the app's title field does the
+same): it rewrites the `project:` line in every one of its tasks too, and says which kept changing. A
+title changed by editing the file leaves its tasks naming the old name.
 
 **A note and a board reference each other by id.** Every board and note has a permanent id — `id:`
 in its frontmatter, written when the app makes the file or the first time something links to it,
