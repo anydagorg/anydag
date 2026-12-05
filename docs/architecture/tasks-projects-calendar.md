@@ -1019,7 +1019,7 @@ Nine things are load-bearing:
   Removing a calendar removes its copy. A calendar from a file has no address and is read once.
 - **An outside event is not a file.** It is a `CalItem` of kind `event` with `outside` set, keyed by
   its calendar, its `UID` and its start, so no file's name can be it. It is not a link, is never picked
-  up or pulled (`movable`), has no menu (*Keep in the vault* is #739), and is in no project and carries
+  up or pulled (`movable`), its menu has one row, *Keep in the vault* (*A kept outside event*, #739), and is in no project and carries
   no tag, so either filter leaves it out. **It is told apart by its shape, not a hue**: `paper`, a
   dashed `outline`, `slate` words (C6.0, C6.1, `DESIGN.md`).
 - **What a calendar file says is untrusted.** `ics.ts` keeps only the id, the title, the place, the
@@ -1047,13 +1047,70 @@ Nine things are load-bearing:
 **Out, and why:** an agent adding, reading again or removing a calendar (page-only in
 `docs/parity.json`: the address is the person's to type, and each read is a request to another host);
 writing to another calendar, and signing in to Google or Microsoft (rejected at C1.2); reading on a
-timer; a colour per calendar (C6.1); and *Keep in the vault* (#739). **A calendar file dropped on the
+timer; and a colour per calendar (C6.1). **A calendar file dropped on the
 calendar page** is added as one read from a file (`useCalendarDrop`), named what it calls itself or
 after the file; any other drop there is left alone.
 
 Names claimed, grepped first: `data-dag-cal-stale`, `data-dag-cal-stale-calendar`, `data-dag-cal-dropped`, `data-outside` on a
 calendar item, `dag-calendar__stale`, `data-dag-setting-calendars`, `data-dag-calendars-*`, the
 Settings tab id `calendars`, the event `dag:calendars`, and the routes under `/api/calendars`.
+
+### A kept outside event
+
+*Keep in the vault* makes an outside event a file of its own, tied to the event it came from, so the
+notes on a meeting have somewhere to be (#739, decision C2.4). The file is a `kind: event` note at the
+outside event's time and place, with two more lines:
+
+    from: Work
+    uid: 7f3a9c@calendar.example.com
+
+| Where | What it does |
+|---|---|
+| `src/note/kept.ts` | the two lines, read (`keptOfFront`, spread by `eventOfFront`) and written (`withKept`, after the event's last line) |
+| `src/calendar/kept.ts` | `matchKept`, the one pure function that says which kept file stands for which outside occurrence and how each stands; `sameTime`; `movedTo`; `keptText`, a new kept file's bytes |
+| `src/calendar/range.ts` | `putEvents` applies `matchKept` when the index carries `ties`: the outside occurrences a file stands for are left out, a moved one is placed at its time now (`movedTo`), and each kept file's `RangeEvent` says `kept` — so the page, `GET /__board/calendar` and `calendar_range` draw one row |
+| `server/calendars.ts` | `tie(name, uid)`, how the event stands in the calendar's last copy, and `occurrence(id, uid, start?)`, the one to keep |
+| `server/routes/kept.ts` | `POST /api/calendars/kept` (the ties, about no vault, reading only), `POST /__board/event/keep`, `POST /__board/event/kept` (the offer taken) |
+| `src/calendar/useKept.ts` | the page's half: `useTies`, asked when the kept files change and when the calendars were read again, and handed to `calendarDays` as the index's `ties`; `keepOutside`, `followOutside` |
+| `server/routes/calendar.ts` | `tiesOf`: the range route's `ties`, read off the same copies |
+| `src/ui/Calendar.tsx` | an outside event's menu, *Keep in the vault*; a kept row's mark (*Moved*, *Gone from Work*) and its menu's *Move to its new time* |
+| MCP | `event_keep`, `event_follow`; `event_list` says each event's `kept` and leaves out the `outside` entry a kept file stands for; `calendar_range` says `kept` on each event, from the route |
+
+Load-bearing:
+
+- **`from:` is the calendar's name, never its address.** The address is the person's secret and stays
+  in the app's home (*Other calendars*); a vault is synced and shared, so it holds the name Settings
+  shows. Two calendars may share a name: the first that has the event answers.
+- **Both lines or neither.** One alone, a blank one or a value that is not a string ties the event to
+  nothing, and it is a plain event — `spec/note.md`, *Kept from another calendar*.
+- **How the outside event stands is read over the whole calendar, not the days in view**
+  (`/api/calendars/kept`, `Calendars.tie`): an event moved to next month is *moved*, never *gone*.
+  `absent` — no calendar of that name on this machine, or none read yet — leaves the file a plain event
+  at the time it holds, with nothing said: another machine reads the same vault.
+- **One row is drawn, not two.** When the event is there, `matchKept` leaves its outside occurrences
+  out and the file's row stands for both. Moved, the row is drawn where the outside event is now, says
+  *Moved*, and its menu offers *Move to its new time*. A kept row whose event is there is not dragged
+  (`movable`): its time is that calendar's. Gone, the file stays where it is and its row says *Gone
+  from Work*; it can be moved like any event.
+- **The file's bytes change only when the person says yes.** Opening the calendar, reading the
+  calendars again and asking the ties write nothing to the vault. `/__board/event/kept` takes a `base`
+  — the page reads the note and checks it still holds the time the row was drawn from — and a stale
+  one is a 409. It writes `start:` and `end:` only, in the vault's zone, through `withEvent`.
+- **A series is matched occurrence by occurrence.** Its occurrences share its id, so a file kept from
+  one stands for the occurrence starting when it starts, and only that one is left out; a series has
+  no single time to have moved from, so there is no offer, and `/__board/event/kept` refuses one
+  (`repeats`). Keeping the same occurrence twice, or a single event twice, answers the file that keeps
+  it and writes nothing.
+- **A new kept file's times are the outside event's**, written in the vault's zone with its offset; an
+  event with no end is given none, so the two are the same time (`keptText`).
+
+**Out, and why:** a copy that goes its own way (rejected at C2.4: when the meeting moves, nothing says
+the copy is wrong); writing anything back to the outside calendar; and the card that holds *Keep in
+the vault* (#745) — until it lands the action is the outside event's right-click menu.
+
+Names claimed, grepped first: `data-dag-cal-kept`, `data-dag-cal-kept-said`, `dag-calendar__kept`,
+`data-dag-calendar-kept-refused`, the routes `/api/calendars/kept`, `/__board/event/keep` and
+`/__board/event/kept`.
 
 ### A reminder
 

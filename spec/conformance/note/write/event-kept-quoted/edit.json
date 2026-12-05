@@ -1,0 +1,4 @@
+{
+  "about": "A value YAML would not read back as the same string is written as a JSON string: a calendar called `2026`, an id holding `: ` (#739).",
+  "kept": {"from": "2026", "uid": "a: b"}
+}
