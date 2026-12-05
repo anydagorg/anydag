@@ -33,7 +33,7 @@ import { useLocked } from "@/settings/lock";
 import { whenWords } from "@/calendar/model";
 import type { NoteEvent } from "@/note/event";
 import { splitNote } from "@/note/format";
-import { PROJECT_LABEL, type Project } from "@/note/project";
+import { PROJECT_STATE_LABEL, type Project } from "@/note/project";
 import { PRIORITY_LABEL, STATE_LABEL, type Task, type TaskState } from "@/note/task";
 import { CalloutAside } from "@/render/Callout";
 import { CodePre, MathCode } from "@/render/CodeBlock";
@@ -292,7 +292,7 @@ function PlacedCard({
         </span>
         <span className="dag-embed__what">
           {project ? (
-            `Project · ${PROJECT_LABEL[project.status]}`
+            `Project · ${PROJECT_STATE_LABEL[project.state]}`
           ) : shown ? (
             <>
               {STATE_LABEL[shown.state]}

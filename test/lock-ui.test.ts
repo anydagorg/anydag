@@ -27,6 +27,7 @@ const LIST: BoardTree = {
   titles: {},
   tasks: {},
   projects: {},
+  joins: {},
   events: {},
   tags: {},
   created: {},

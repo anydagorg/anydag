@@ -32,7 +32,7 @@ import {
   moveFolder,
   retitleFile,
   setEvent,
-  setProject,
+  projectCall,
   setTask,
   type FileKind,
   type TextKind,
@@ -42,8 +42,8 @@ import {
 import { filedIn, guess } from "@/board/guess";
 import { uploadFiles } from "@/files/upload";
 import { nextHourEvent, type NoteEvent } from "@/note/event";
-import { folderTitle, projectText, type Project } from "@/note/project";
-import { TASKS_FOLDER_DEFAULT, titleStem, type Task } from "@/note/task";
+import type { Project } from "@/note/project";
+import { TASKS_FOLDER_DEFAULT, type Task } from "@/note/task";
 import {
   FAVOURITES,
   SIDEBAR,
@@ -693,20 +693,9 @@ export function Shell({
       event(name, change) {
         void setEvent(name, change);
       },
-      makeProject(folder) {
-        /* The folder's project note, named after the folder and titled after it in words, then
-           opened with its title ready to type — a new note's way. `/create` numbers a
-           name that is taken, so a folder already holding a note of that name is no obstacle. */
-        const title = folderTitle(folder);
-        return createNote(`${folder}/${titleStem(title) || "project"}`, projectText(title)).then((made) => {
-          if ("error" in made) return made.error;
-          nameWhenOpened(made.name);
-          onOpen("note", made.name);
-          return null;
-        });
-      },
       project(name, change) {
-        void setProject(name, change);
+        /* A refusal is said under the tree: a note made a project whose name another project has (#719). */
+        return projectCall(name, change);
       },
       newFolder(parent) {
         /* `/mkdir` is idempotent — `Untitled` asked for twice is one folder — so the number is found
@@ -910,8 +899,7 @@ export function Shell({
       upload: held(raw.upload, () => Promise.resolve([])),
       task: held(raw.task, () => undefined),
       event: held(raw.event, () => undefined),
-      makeProject: held(raw.makeProject, refusedCreate),
-      project: held(raw.project, () => undefined),
+      project: held(raw.project, refusedCreate),
       newFolder: held(raw.newFolder, refusedCreate),
       retitle: held(raw.retitle, () => undefined),
       duplicate: held(raw.duplicate, () => undefined),

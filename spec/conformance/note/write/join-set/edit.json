@@ -1,0 +1,4 @@
+{
+  "about": "A task put in a project at a milestone: `milestone:` goes right after `project:`, each name written as a tag is.",
+  "join": { "project": "Q3: pricing", "milestone": "Beta" }
+}

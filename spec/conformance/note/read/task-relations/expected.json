@@ -1,0 +1,20 @@
+{
+  "about": "A sub-task names its parent by number with `parent:`, and the task it waits on with `blocked-by:`, each read as `number:` is (#718).",
+  "bom": false,
+  "frontmatter": "title: Write up what was heard\nkind: task\nnumber: 38\nstate: todo\nparent: 31\nblocked-by: \"#37\"",
+  "body": "",
+  "title": "Write up what was heard",
+  "id": null,
+  "kind": "task",
+  "task": {
+    "state": "todo",
+    "number": 38,
+    "parent": 31,
+    "blockedBy": 37
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

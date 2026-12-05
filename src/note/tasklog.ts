@@ -11,6 +11,7 @@
  *
  * No browser, no React, no `@/` aliases: the server and the CLI bundle this.
  */
+import { type Joined, memberOf, nameKey } from "./project";
 import { STATE_LABEL, type Task } from "./task";
 
 /**
@@ -34,6 +35,23 @@ export function taskLogWords(before: Task | undefined, after: Task | undefined):
 export interface Named {
   name: string;
   title: string;
+}
+
+/**
+ * Where a `project:` line puts a task (#719), for {@link projectLogWords}: the project note it
+ * resolves to among `names` (`projectNames`), said by that note's title. A project is its note, so
+ * moving the task's file is no move, and a project renamed, its tasks' lines rewritten with it, is
+ * still the one project. A line naming no project is that name.
+ */
+export function placeOf(
+  join: Joined | undefined,
+  names: ReadonlyMap<string, readonly string[]>,
+  titles: Readonly<Record<string, string>>,
+): Named | undefined {
+  if (!join) return undefined;
+  const note = memberOf(join, names);
+  if (!note) return { name: nameKey(join.project), title: join.project };
+  return { name: note, title: titles[note] ?? note.slice(note.lastIndexOf("/") + 1) };
 }
 
 export function projectLogWords(before: Named | undefined, after: Named | undefined): string | undefined {

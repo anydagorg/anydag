@@ -146,6 +146,7 @@ export function loadFronts(home: string, root: string): Map<string, Front> {
         title: o.title,
         task: o.task,
         project: o.project,
+        joins: o.joins,
         event: o.event,
         tags: o.tags,
         asks: o.asks,

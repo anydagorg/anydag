@@ -1,5 +1,5 @@
 import { collation } from "@/locale";
-import { finished, today, type Task, type TaskState } from "@/note/task";
+import { compareTasks, finished, numberOf, numberText, today, type Task, type TaskState } from "@/note/task";
 
 /**
  * The Tasks page's rules with no drawing in them (#311): which tab a task is on, how its date and
@@ -104,4 +104,35 @@ export function rememberOrder(names: readonly string[]): void {
 /** The order to step through: the Tasks page's last one when it holds `name`, else `fallback`. */
 export function stepOrder(name: string, fallback: () => readonly string[]): readonly string[] {
   return lastOrder?.includes(name) ? lastOrder : fallback();
+}
+
+/** A task the sub-task and blocker picker can offer (#718): its note's name, the task, and what it is called. */
+export interface TaskChoice {
+  name: string;
+  task: Task;
+  title: string;
+}
+
+/**
+ * Which tasks `typed` finds: by number when it is one (`31`, `#31` — every number that starts with
+ * those digits, the exact one first), and otherwise every task whose title holds each word. In the
+ * Tasks page's order, so what is being worked on comes first.
+ */
+export function pickable(choices: readonly TaskChoice[], typed: string): TaskChoice[] {
+  const q = typed.trim();
+  const digits = /^#?\d+$/.test(q) ? String(numberOf(q) ?? q.replace(/^#/, "")) : null;
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = choices.filter(
+    (c) =>
+      c.task.number !== undefined &&
+      (digits !== null
+        ? String(c.task.number).startsWith(digits)
+        : words.every((w) => `${c.title} ${numberText(c.task.number!)}`.toLowerCase().includes(w))),
+  );
+  return found.sort(
+    (a, b) =>
+      (digits !== null ? Number(String(b.task.number) === digits) - Number(String(a.task.number) === digits) : 0) ||
+      compareTasks(a, b) ||
+      collation({ numeric: true }).compare(a.name, b.name),
+  );
 }
