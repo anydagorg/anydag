@@ -44,7 +44,6 @@ import { Rename } from "@/edit/Rename";
 import { RewriteDialog } from "@/edit/RewriteDialog";
 import { proposedItem } from "@/edit/rewrite";
 import { SelectionBar, type RewriteRun } from "@/edit/SelectionBar";
-import { Shortcuts } from "@/edit/Shortcuts";
 import { WhichKey } from "@/edit/WhichKey";
 import { useSettingsOpen } from "@/settings/open";
 import type { LlmReason } from "@/settings/llmReason";
@@ -3044,16 +3043,18 @@ function BoardApp({
     },
     [showLibrary],
   );
-  const closeLibrary = useCallback(() => showLibrary(false), [showLibrary]);
+  const closeLibrary = useCallback(() => {
+    libraryAsked.current = false;
+    showLibrary(false);
+  }, [showLibrary]);
   const toggleLibrary = useCallback(() => setLibrary((v) => ((libraryAsked.current = !v), writeFlag(LIBRARY, !v), !v)), []);
-
-  const [help, setHelp] = useState(false);
-  const toggleHelp = useCallback(() => setHelp((v) => !v), []);
-  const closeHelp = useCallback(() => setHelp(false), []);
 
   /* What the app does, as opposed to what a board says. Not in the query string: a preference is
      not part of what a shared `?board=…` link means, which is the same argument the theme makes. */
   const settings = useSettingsOpen();
+  /* The keys have one home (#678): `space ?` and the dock's *Shortcuts* are a way to it. */
+  const showSettings = settings.show;
+  const showShortcuts = useCallback(() => showSettings("shortcuts"), [showSettings]);
 
   /* Sending feedback. Plain state beside Settings, for the same reason. The draft is not a
      preference and not part of a board: the card holds it in memory, past a close or a failed send. */
@@ -3104,7 +3105,7 @@ function BoardApp({
     onLibrary: toggleLibrary,
     onLibraryOpen: () => showLibrary(true),
     onTrayEscape: () => trayEscape.current?.() ?? false,
-    onHelp: toggleHelp,
+    onHelp: showShortcuts,
     onBoards: toggleField,
     onSettings: settings.toggle,
     onOpenBoard: openImported,
@@ -3977,7 +3978,7 @@ function BoardApp({
                     },
                     onTidy,
                     onKeep,
-                    onHelp: toggleHelp,
+                    onHelp: showShortcuts,
                     onImport: (files) => {
                       focusBoard();
                       void editor.importFiles(files);
@@ -4009,7 +4010,6 @@ function BoardApp({
             onRepair={locked || !editor.enabled ? undefined : editor.repair}
           />
         ) : null}
-        {help && !snapshot ? <Shortcuts onClose={closeHelp} /> : null}
         {editor.chord && !snapshot ? <WhichKey /> : null}
         {field && !snapshot ? (
           <FindRun

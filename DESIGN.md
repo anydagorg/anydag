@@ -753,6 +753,33 @@ the bars or the line of pills it had; a word has a fill under the pointer and th
 border, and the strong weight only where it needs the person; the dot is the style's; and under
 720px a word is 44px.
 
+## Settings
+
+**Settings is one door** (#678, decisions 2.3, 4.3 and 5.0): one dialog, `Settings` in
+`src/settings/Settings.tsx`, in the `Dialog` frame (*Dialog* below). The sidebar's row, `ctrl+,`,
+find and run, the vault's menu and a board's `space ?` all open it. It is 900×680, the window less
+24px a side where that is narrower, and the whole window under 720px, where the list of tabs and one
+tab take turns.
+
+- **Three groups, by where a setting is kept**, and nothing outside them: *You* — Appearance, AI,
+  Calendar, Quizzes, Keyboard shortcuts; *This computer* — Providers, Other calendars, Privacy,
+  About; *This vault* — General, Files, Tags, Export, Sync, Agent access. The order is `GROUPS` in
+  `src/settings/tabs.ts`, and each pane's badge says its group.
+- **The vault's menu opens it at *This vault*** (*Vault settings…*, on General).
+- **The keyboard shortcuts exist once.** `ShortcutList` in `src/edit/Shortcuts.tsx` is drawn by the
+  *Keyboard shortcuts* tab and nowhere else; whatever else offers them opens that tab. There is no
+  sheet of them over a board.
+- **No document's properties** (*Details* above).
+- **A moment of work holds the dialog.** Saving a key, pairing a device, *Sync now*, revoking one:
+  the pane that asked stays, and its button says what it is doing.
+- **Long work lets go of it.** Linking a vault — upload, download, merge — belongs to
+  `src/sync/work.ts`, not to the Sync pane, so closing Settings does not stop it. While the pane is
+  open it shows the steps in words with a count and a bar (`data-dag-sync-working`), and says that
+  Settings can be closed; the sidebar's sync row says the same count (`data-dag-sync-row`); and when
+  it ends or fails with no pane watching, a toast says so (`data-dag-sync-ended`), a failure in the
+  danger tone, with a way back to the pane. Work that may outlast a person's patience is built this
+  way: its state outside the dialog, a place that shows it, a notice at its end.
+
 ## A document's pages, at the foot
 
 A document's own pages — a board's pages, a table's tabs — are a **32px foot** at the bottom of the
@@ -935,9 +962,9 @@ toast stack. A dialog's corner is `--dag-ui-radius-dialog` and its shadow
 `Button`s with at most one `primary`. Feedback and the logs question are built this way. Settings
 still draws its own head buttons with a bare `dag-icon` (#186).
 
-Three surfaces predate the frame. The flashcards dialog has its own scrim, painted in
-`color.scrim`. The shortcuts sheet (`dag-shortcuts__scrim`) and the rewrite dialog
-(`data-dag-rewrite-dialog`) each lay a sheet that takes the press outside and dims nothing.
+Two surfaces predate the frame. The flashcards dialog has its own scrim, painted in
+`color.scrim`. The rewrite dialog (`data-dag-rewrite-dialog`) lays a sheet that takes the press
+outside and dims nothing.
 
 ### Find and run
 
@@ -1006,9 +1033,8 @@ board's dock (#673). It is not a side panel and not a popover:
   `space L`. A press on the board does not close it.
 - **It steps aside for a drag that leaves it** (`data-dag-library-aside`), so what lies under it
   takes the drop.
-- **One Escape, one thing**: the dock's `⋯`, Settings or the shortcut sheet; then the words in the
-  search; then the tray; then what is selected on the board — the window's one order
-  (*The keys every page shares*).
+- **One Escape, one thing**: the dock's `⋯` or Settings; then the words in the search; then the
+  tray; then what is selected on the board — the window's one order (*The keys every page shares*).
 - **Focus**: a tray a person asked for puts the caret in its search, except under a coarse pointer;
   one remembered from the last visit, or shown by a save, takes nothing. Closing it gives the focus
   back to what opened it, and a placement gives it to the board.
@@ -1083,19 +1109,36 @@ sheet. A chord is never typed into a label.
 
 ## Motion
 
-- **Durations**: `--dag-ui-motion-fast` (120ms) for a hover, a fade or a small move;
-  `--dag-ui-motion-base` (160ms) for something arriving, such as a toast rising or a panel opening.
-  There is one easing, `--dag-ui-motion-ease` (`cubic-bezier(0.2, 0, 0, 1)`).
-- Motion says that something **arrived or answered**: a toast rises, the sidebar slides in, the
-  *Read only* pill shakes once when a write is refused. Nothing loops except a spinner while work is
-  in flight.
+- **Two durations and one easing.** `--dag-ui-motion-fast` (120ms) is a fill under the pointer, a
+  fade, a menu or a tooltip appearing. `--dag-ui-motion-base` (160ms) is something arriving from
+  outside the page: the side panel (`dag-sidepanel`), a drawer, a sheet, the dock's tray
+  (`dag-library`) and a toast (`dag-toast`). `--dag-ui-motion-ease` (`cubic-bezier(0.2, 0, 0, 1)`)
+  is the one easing. **An arrival leaves at once**: the frame hides and the tray and toast unmount
+  with their state in the same frame, so this refresh has no exit motion; animated exits are a
+  follow-up, not a third duration.
+- **What the person did to their own content is instant.** Changing tab, page or view, selecting,
+  typing, and a list after a sort have no transition. The motion says something arrived; nothing
+  stands between a press and its result. A fill under the pointer fades at the fast duration, but
+  the transition belongs to the hover state and never to the element, so becoming the front tab,
+  the current page or a selected row is instant both ways.
+- **The page under a panel is redrawn once at its new width, never animated.** The panel takes its
+  width in the layout at once and only its `transform` and opacity move, so a board is laid out once
+  when the side panel opens and not on every frame (`e2e/side-panel.spec.ts` counts the canvas's
+  published width). **A page arriving is not a press**: a tab brought forward with its Details open
+  un-hides the panel without the entrance, which is only for the tenant being opened on the page
+  already in front.
+- **A loading line waits one beat.** `LOADING_BEAT_MS` (400ms, `src/ui/tooltipPlace.ts`) is the only
+  delay: the frame draws at once, and only a wait that outlasts the beat says a line. It is the
+  tooltip's delay too, so a fast local read shows nothing at all.
+- **Nothing loops except work in flight.** The three spinners and the *Saved* tick's fade have a
+  period rather than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a
+  new task row's highlight (`dag-tasks__row`) are one answer each. Those five values are the
+  chrome-local `--motion-*` names in `23-motion.css`, so **every transition and animation reads a
+  name and no rule types a time**; `check:literals` fails a sixth.
 - **Reduced motion turns movement off.** One `prefers-reduced-motion` block, the last rule in
   `chrome.css`, zeroes both duration tokens and stops the three spinners (#206), so everything that
-  reads the tokens stops with it; the toast's rise, the shake and the saved tick keep their own rule.
-  `e2e/motion.spec.ts` reads the computed durations both ways.
-- **What ships.** Every `transition` reads the tokens since #206's motion step. Five rules still
-  type a time, each a period rather than a duration: the three spinners (0.9 to 1.2s), the saved
-  tick's fade (1.5s) and the *Read only* pill's shake (0.32s).
+  reads them is still. `e2e/motion.spec.ts` reads the computed durations of the new arrivals both
+  ways.
 
 ## Icons
 
