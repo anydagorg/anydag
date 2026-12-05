@@ -736,12 +736,16 @@ test("an event's place is a field under its where: a link opens, an address is s
   await field.press("Enter");
   await expect.poll(() => read("call")).toContain("where: 12 Rue Tarik Ibn Ziad\n");
   await expect(open).toHaveCount(0);
-  /* Escape puts back what was there, and writes nothing. */
+  /* Escape puts back what was there, writes nothing, and shuts the card on the word it came from. */
   await field.fill("Somewhere else");
   await field.press("Escape");
-  await expect(field).toHaveValue("12 Rue Tarik Ibn Ziad");
+  await expect(card).toHaveCount(0);
+  await expect(lineWord(page, "where")).toBeFocused();
+  await expect(lineWord(page, "where")).toHaveText("12 Rue Tarik Ibn Ziad");
   await page.waitForTimeout(300);
   expect(read("call")).toContain("where: 12 Rue Tarik Ibn Ziad\n");
+  await lineCard(page, "where");
+  await expect(field).toHaveValue("12 Rue Tarik Ibn Ziad");
   /* Emptied, the line goes. */
   await field.fill("");
   await field.press("Enter");
