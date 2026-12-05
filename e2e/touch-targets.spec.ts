@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS, openBoards } from "./boards";
+import { BOARDS, findIn } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { filterTasks, openDisplay, openTaskFilter, shutTaskFilter } from "./header";
 
@@ -14,8 +14,9 @@ import { filterTasks, openDisplay, openTaskFilter, shutTaskFilter } from "./head
  *
  * **The regions are named, not guessed.** At 390 the sidebar sheet and the top bar are the shell —
  * the page behind the sheet is covered and not what the audit was about. At 1440 the shell, the
- * search card, the Tasks page, the calendar, a quiz's form and a table's page are each measured
- * whole. The page foot is the shell's too, and the phone rule makes each word and *Add page* 44px.
+ * find and run, the Search page, the Tasks page, the calendar, a quiz's form and a table's page are
+ * each measured whole. The page foot is the shell's too, and the phone rule makes each word and
+ * *Add page* 44px.
  *
  * Deliberate exceptions, and the reason for each:
  *
@@ -158,15 +159,32 @@ test("at 390 × 844 the sidebar sheet and the top bar are 44 × 44", async ({ pa
   fs.writeFileSync(path.join(dir, "table.table.md"), TABLE);
   await page.goto(`/?board=${top}`);
 
-  /* The search is a card over the shell, and its field and rows are finger-sized too. */
-  await openBoards(page);
-  await expect(page.locator("[data-dag-boards]")).toBeVisible();
-  await expect(page.locator("[data-dag-board]").first()).toBeVisible({ timeout: 15_000 });
-  await measure(page, "the search at 390", ["[data-dag-boards]"], 44);
+  /* Find and run is a field over the shell, and its field and rows are finger-sized too; the Search
+     page it opens is drawn at the same floor. The chord opens the field without reaching for the
+     window row, which at 390 is a toggle's width. */
+  await page.locator(".dag-viewport").click({ position: { x: 200, y: 200 } });
+  await page.keyboard.press("Space");
+  await page.keyboard.press("o");
+  await expect(page.locator("[data-dag-find]")).toBeVisible();
+  await expect(page.locator("[data-dag-find-row]").first()).toBeVisible({ timeout: 15_000 });
+  await measure(page, "find and run at 390", ["[data-dag-find]"], 44);
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-dag-boards]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-find]")).toHaveCount(0);
 
-  /* The column is a sheet at this width, and the suite starts with it put away. */
+  await page.goto("/?search=");
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+  await measure(page, "Search at 390", ["[data-dag-search-page]"], 44);
+
+  /* The window's own Back, not the covered arrow: back to the board the row belongs to. */
+  await page.goBack();
+  await expect(page.locator(".dag-viewport")).toBeVisible();
+
+  /* The column is a sheet at this width, and the suite starts with it put away. A previous step at
+     390 may have left it up; shut it before asking the toggle for it. */
+  if (await page.locator("[data-dag-sidebar][data-sheet]").isVisible()) {
+    await page.locator("[data-dag-sidebar-close]").click();
+    await expect(page.locator("[data-dag-sidebar][data-sheet]")).toHaveCount(0);
+  }
   await page.locator("[data-dag-sidebar-toggle]").click();
   await expect(page.locator("[data-dag-sidebar][data-sheet]")).toBeVisible();
   await expect(page.locator(`[data-dag-sidebar-file="${top}"]`)).toBeVisible({ timeout: 15_000 });
@@ -207,10 +225,13 @@ test("at 1440 × 900 the shell and the search are at least 24 × 24", async ({ p
   await expect(page.locator(`[data-dag-sidebar-file="${top}"]`)).toBeVisible({ timeout: 15_000 });
   await measure(page, "the shell at 1440", ["[data-dag-toolbar]", "[data-dag-sidebar]", "[data-dag-sidebar-toggle]"], 24);
 
-  await openBoards(page);
-  await page.locator("[data-dag-boards] input").fill(stem);
-  await expect(page.locator(`[data-dag-board="${top}"]`)).toBeVisible();
-  await measure(page, "the search at 1440", ["[data-dag-boards]"], 24);
+  await findIn(page, stem);
+  await expect(page.locator(`[data-dag-find-file="${top}"]`)).toBeVisible();
+  await measure(page, "find and run at 1440", ["[data-dag-find]"], 24);
+
+  await page.locator("[data-dag-find-search]").click();
+  await expect(page.locator("[data-dag-search-page]")).toBeVisible();
+  await measure(page, "Search at 1440", ["[data-dag-search-page]"], 24);
 });
 
 test("at 1440 × 900 Tasks, the calendar, a quiz and a table are at least 24 × 24", async ({ page }) => {

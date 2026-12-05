@@ -83,7 +83,7 @@ ended answers a warm `/index` in 0.16–0.33 s, parsing nothing whose stamp or s
 1.3 s at 1k, 4 s at 10k, 20 s at 50k (`vault.*.search.after-idle`); since, it is a lookup in the file,
 19 ms at 1k and 0.5 s at 50k. It is not a leak — 30 more rounds of list, index and search
 on 10k files hold it flat, and 100 change feeds opened and dropped add 4 MB. The page's own heap is
-13 MB on a note and 22–100 MB on a board; the search card's index is the page's biggest cost (#282).
+13 MB on a note and 22–100 MB on a board; the search card's index was the page's biggest cost (#282); the page holds none of it now (#677).
 
 ### CPU
 
@@ -117,7 +117,7 @@ are read, parsed and their links resolved again (`search.md`, `server.md`).
 | … cold since #657, before → after (another machine, below) | too small to farm | 16.5 s → 6.5 s | 97.4 s → 29.2 s |
 | `/__board/search` cold · warm | 2.3 s · 53 ms | 22.6 s · 513 ms | 113 s · 2.8 s |
 | a note opened in the page, to `data-dag-ready` | 0.7 s | 1.1 s | 3.4 s |
-| the search card's first match · next query | 0.8 s · 18 ms | 4.2 s · 111 ms | 20.0 s · 221 ms |
+| the search card's first match · next query (before #677) | 0.8 s · 18 ms | 4.2 s · 111 ms | 20.0 s · 221 ms |
 
 ### A cold read over several processes (#657)
 
@@ -218,7 +218,7 @@ because the bench asks `/index` and the search right after the burst. The backgr
 for `/index` to go quiet, so the search reads the 200 texts itself; `.quiet` is the same burst
 with the background read let finish.
 
-**Two lists that drew every row** (#267), measured with `node scripts/bench.mjs --only vault,page`,
+**Two lists that drew every row** (#267; the search card's virtual list was the first, and it went with the dialog in #677), measured with `node scripts/bench.mjs --only vault,page`,
 develop (`301f71b`) and the change on the same machine, one after the other:
 
 | `page.*` | 1k | 10k | 50k |
@@ -229,8 +229,8 @@ develop (`301f71b`) and the change on the same machine, one after the other:
 | `tasks.dom`: elements in the page | 2,285 → 2,285 | 15,511 → 2,119 | 72,615 → 2,127 |
 | `rss.renderer.search` | 235 → 217 MB | 486 → 244 MB | 306 → 267 MB |
 
-With nothing typed the search card lists every name in the vault, and the Tasks page every open
-task; both draw the rows in view and a margin now (`sidebar.md`, `tasks-projects-calendar.md`). The
+With nothing typed the search card listed every name in the vault, and the Tasks page every open
+task; both drew the rows in view and a margin now (`sidebar.md`, `tasks-projects-calendar.md`). The
 Tasks page draws every row of a list of up to 100, so at 1k it is unchanged.
 
 ### Find and run (#676)

@@ -10,7 +10,7 @@ import { FieldClose, useFieldList } from "./fieldList";
 import { TaskGlyph } from "./TaskGlyph";
 import { pickable, type TaskChoice } from "./taskModel";
 
-/** Lucide at one size and weight, stated once — the board browser's. */
+/** Lucide at one size and weight, stated once — the picker panel's. */
 const ICON = { size: 14, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 /** How many rows the list draws: the field narrows the rest. */
@@ -23,7 +23,7 @@ const WORDS: Record<Relation, { label: string; none: string; placeholder: string
 
 /**
  * **Make a sub-task of…** and **Blocked by…** (#718): the other task, picked by its number or its
- * title. The dialog is the board browser's shape, as `TemplatePicker`'s is — the field, then the
+ * title. The dialog is the picker panel's shape, as `TemplatePicker`'s is — the field, then the
  * list, the arrow keys moving between them, Enter in the field taking the first row. A task with
  * no number cannot be named by a line, so only numbered tasks are offered, and never the task
  * itself. A relation already set offers its *No parent* / *Not blocked* row first.

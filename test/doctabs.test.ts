@@ -76,8 +76,11 @@ describe("a place", () => {
     expect(kindOf("quizzes=1&run=mistakes")).toBe("quizzes");
     expect(kindOf("trash=1")).toBe("trash");
     expect(kindOf("chat=new")).toBe("assistant");
+    expect(kindOf("search=export")).toBe("search");
+    expect(kindOf("search=")).toBe("search");
     /* A listing page wins over a file, as `App` reads it. */
     expect(kindOf("tasks=1&note=x")).toBe("tasks");
+    expect(kindOf("search=x&note=y")).toBe("search");
   });
 
   it("names its file", () => {
@@ -91,6 +94,8 @@ describe("a place", () => {
     expect(identity("calendar=week&date=2026-01-01")).toBe(identity("calendar=1"));
     expect(identity("graph=1")).not.toBeNull();
     expect(identity("graph=1")).not.toBe(identity("calendar=1"));
+    expect(identity("search=export")).toBe("search");
+    expect(identity("search=other")).toBe(identity("search=export"));
     expect(identity("")).toBeNull();
     expect(identity("note=plan")).not.toBe(identity("board=plan"));
   });
@@ -100,6 +105,8 @@ describe("a place", () => {
     expect(tabLabel("note=work%2Fideas", { "work/ideas": "Ideas for Q3" })).toBe("Ideas for Q3");
     expect(tabLabel("calendar=1", {})).toBe("Calendar");
     expect(tabLabel("graph=1", {})).toBe("Graph");
+    expect(tabLabel("search=export", {})).toBe("Search: export");
+    expect(tabLabel("search=", {})).toBe("Search");
     expect(tabLabel("", {})).toBe("Home");
   });
 });

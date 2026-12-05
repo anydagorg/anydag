@@ -28,8 +28,10 @@ function part<M, P extends object>(of: Chunk<M>, pick: (m: M) => ComponentType<P
 
 const settings = chunk(() => import("@/settings/Settings"));
 const feedback = chunk(() => import("@/feedback/FeedbackCard"));
-/* Find and run, and the Search card its last row opens (#676): one chunk, as they are one door. */
-const search = chunk(() => import("./FindRun"));
+/* Find and run is the one field the sidebar's *Search* opens (#676); Search is the page its last
+   row opens (#677): two chunks, two surfaces. */
+const find = chunk(() => import("./FindRun"));
+const search = chunk(() => import("./SearchPage"));
 const calendar = chunk(() => import("./Calendar"));
 const tasks = chunk(() => import("./Tasks"));
 const thisWeek = chunk(() => import("./ThisWeek"));
@@ -43,7 +45,8 @@ const quizzes = chunk(() => import("./quiz/Gallery"));
 
 export const Settings = part(settings, (m) => m.Settings, "Settings");
 export const FeedbackCard = part(feedback, (m) => m.FeedbackCard, "FeedbackCard");
-export const Finder = part(search, (m) => m.Finder, "Finder");
+export const FindRun = part(find, (m) => m.FindRun, "FindRun");
+export const SearchPage = part(search, (m) => m.SearchPage, "SearchPage");
 export const CalendarView = part(calendar, (m) => m.CalendarView, "CalendarView");
 export const TasksView = part(tasks, (m) => m.TasksView, "TasksView");
 export const ThisWeekView = part(thisWeek, (m) => m.ThisWeekView, "ThisWeekView");

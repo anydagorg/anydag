@@ -227,6 +227,12 @@
 .dag-select:focus-visible { outline: none; border-color: var(--dag-color-accent); box-shadow: var(--focus-ring); }
 .dag-select:disabled { opacity: 0.55; cursor: default; }
 
+/*
+ * Off is an outline and on is a fill (#666, decision 5.0): the track's shape says which, before a
+ * theme gives either a hue. The knob carries the second half — a quiet dot on the left when off, a
+ * filled disc at the right when on — so the state survives greyscale, colour blindness and a
+ * printer. The input's own box stays 32×18; the border is inside it.
+ */
 .dag-switch {
   appearance: none;
   position: relative;
@@ -234,7 +240,8 @@
   width: 32px;
   height: 18px;
   margin: 0;
-  background: var(--dag-color-outline);
+  background: transparent;
+  border: 1.5px solid var(--dag-color-mutedBorder);
   border-radius: var(--dag-ui-radius-pill);
   cursor: pointer;
   transition: background-color var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
@@ -242,20 +249,24 @@
 .dag-switch::before {
   content: "";
   position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 14px;
-  height: 14px;
-  background: var(--dag-color-card);
+  top: 1px;
+  left: 1px;
+  width: 13px;
+  height: 13px;
+  background: var(--dag-color-slate);
   border-radius: 50%;
-  box-shadow: var(--dag-ui-elevation-raised);
   transition: transform var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
-.dag-switch:checked { background: var(--dag-color-accent); }
-.dag-switch:checked::before { transform: translateX(14px); }
+.dag-switch:checked { background: var(--dag-color-accent); border-color: var(--dag-color-accent); }
+.dag-switch:checked::before {
+  background: var(--dag-color-card);
+  box-shadow: var(--dag-ui-elevation-raised);
+  transform: translateX(14px);
+}
 .dag-switch:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dag-switch:disabled { opacity: 0.55; cursor: default; }
 
+/* Off is an outline box, on is a filled one with a tick: two means, so no hue is load-bearing. */
 .dag-check {
   appearance: none;
   flex: none;
@@ -264,7 +275,7 @@
   width: 16px;
   height: 16px;
   margin: 0;
-  background: var(--dag-color-card);
+  background: transparent;
   border: 1.5px solid var(--dag-color-mutedBorder);
   border-radius: 4px; /* a 16px box: the control corner would make it a circle */
   cursor: pointer;
@@ -299,9 +310,17 @@
   border: 1px solid var(--dag-color-outline);
   border-radius: var(--dag-ui-radius-control);
 }
+/*
+ * A field says focus with **a heavier border**, not the ring (#666, decision 5.0), because the field
+ * is the thing typed in and the ring's 2px gap would move the control's own edge. It is ink, a
+ * weight rather than a hue, and the padding gives back the pixel the border takes so the 30px box
+ * and its words do not move. A refused value wears the same heavy border: the sentence under it
+ * says what is wrong, and the border says *look here* without a colour.
+ */
+.dag-textfield:focus-within,
+.dag-textfield--refused { border-width: 2px; border-color: var(--dag-color-ink); padding: 0 9px; box-shadow: none; }
 .dag-textfield--wide { width: 240px; }
-.dag-textfield:hover { border-color: var(--dag-color-mutedBorder); }
-.dag-textfield:focus-within { border-color: var(--dag-color-accent); box-shadow: var(--focus-ring); }
+.dag-textfield:hover:not(:focus-within):not(.dag-textfield--refused) { border-color: var(--dag-color-mutedBorder); }
 .dag-textfield > input {
   flex: 1;
   min-width: 0;
@@ -319,6 +338,19 @@
 .dag-textfield > input[type="number"] { -moz-appearance: textfield; }
 .dag-textfield > input::-webkit-inner-spin-button, .dag-textfield > input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .dag-textfield__suffix { flex: none; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
+/*
+ * The reason a value was refused, under the field it belongs to (#666). It is heavy ink and a
+ * sentence, never a red edge: the same words a hint would use, in the place the eye already is.
+ */
+.dag-textfield-wrap { display: inline-flex; flex-direction: column; align-items: stretch; gap: 5px; max-width: 100%; min-width: 0; }
+.dag-textfield__problem {
+  max-width: 68ch;
+  font-size: var(--chrome-text-sm);
+  line-height: 1.45;
+  font-weight: var(--dag-ui-weight-strong);
+  color: var(--dag-color-ink);
+  text-wrap: pretty;
+}
 
 /*
  * The model picker (`src/ui/ModelPicker.tsx`): one control for the three places a model was chosen.
@@ -519,6 +551,16 @@
 .dag-button:hover:not(:disabled) { background: var(--dag-color-paper100); border-color: var(--dag-color-mutedBorder); }
 .dag-button:focus-visible { outline: none; border-color: var(--dag-color-accent); box-shadow: var(--focus-ring); }
 .dag-button:disabled { opacity: 0.5; cursor: default; }
+/*
+ * A busy button holds its width and says what it is doing (#666, decision 5.0). Both the label and
+ * the words it says while busy sit in one grid cell; the one that is not showing is `hidden` to the
+ * eye but still laid out, so the box is as wide as its longest label from the first frame and does
+ * not jump when the work starts or ends. `busyLabel=` is what makes the reservation.
+ */
+.dag-button--holds { display: inline-grid; align-items: center; justify-items: center; }
+.dag-button--holds > .dag-button__label { grid-area: 1 / 1; }
+.dag-button--busy > .dag-button__label--idle,
+.dag-button__label--hidden { visibility: hidden; }
 .dag-button--sm { gap: 4px; height: var(--dag-ui-control-sm); padding: 0 8px; font-size: var(--chrome-text-sm); }
 .dag-button--touch { gap: 8px; height: var(--dag-ui-control-touch); padding: 0 16px; }
 /* No box: words that act, where a row of bordered buttons would be louder than what they act on. */

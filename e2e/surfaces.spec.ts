@@ -271,6 +271,17 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* Search is a page in a tab (#677), not a dialog: the query in its header, every passage
+       grouped by file. */
+    name: "search",
+    open: async (page, theme) => {
+      await go(page, theme, "search=export");
+      await expect(page.locator('[data-dag-hit="Field notes"]').first()).toBeVisible({ timeout: 15_000 });
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
     /* One form for a failed file (#665): the state at the top of the reading column, in the page,
        keeping its tab. A new surface so the form is in the visual review from the day it lands. */
     name: "file-problem",
@@ -432,18 +443,6 @@ const feedback = JSON.parse(fs.readFileSync(path.join(ROOT, "test", "fixtures", 
 };
 
 const DIALOGS: DialogSurface[] = [
-  {
-    name: "search",
-    open: async (page, theme) => {
-      await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
-      await boardReady(page);
-      await page.locator("[data-dag-open-boards]").click();
-      const card = page.locator("[data-dag-boards]");
-      await card.locator("input").fill("launch");
-      await expect(card.locator('[data-dag-hit="Field notes"]').first()).toBeVisible({ timeout: 15_000 });
-      return card;
-    },
-  },
   {
     /* Find and run (#676): its three groups and its last row, the field typed into. */
     name: "find-and-run",

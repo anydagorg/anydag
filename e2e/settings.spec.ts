@@ -598,6 +598,8 @@ test("its elevation is a soft shadow on paper and a dark one on paper-dark", asy
 });
 
 test("the AI tab wears the prompt card's look in every theme", async ({ page }) => {
+  /* Four themes now, each a page load and a panel: the default 30 s is a coin toss here. */
+  test.setTimeout(60_000);
   /* Both lists are fixed so the picture is the tab's look and not this machine's sign-ins: Claude
      Code ready for the diagrams, and the Assistant on the same. */
   const llm = providerList();
@@ -727,10 +729,17 @@ test("in the app, a key is saved in its own row and tested with one short call",
   /* OpenAI-compatible is the one keyed row left: it takes a key, an address and a model, and
      refuses an address that is not http(s). */
   const custom = page.locator('[data-dag-provider="custom"]');
+  const address = custom.locator("input[data-dag-provider-base-url]");
   await custom.locator('[data-dag-setting-key="ANYDAG_LLM_API_KEY"] input').fill("sk-test");
-  await custom.locator("input[data-dag-provider-base-url]").fill("ftp://nope");
+  await address.fill("ftp://nope");
+  /* Refused under the field, and the field says why to a screen reader. */
+  await expect(address).toHaveAttribute("aria-invalid", "true");
+  const ids = (await address.getAttribute("aria-describedby"))?.split(/\s+/) ?? [];
+  const why = ids.at(-1);
+  if (!why) throw new Error("the refused field is not described by its reason");
+  await expect(page.locator(`[id="${why}"]`)).toHaveText("The address starts with http:// or https://.");
   await expect(custom.locator("[data-dag-provider-save]")).toBeDisabled();
-  await custom.locator("input[data-dag-provider-base-url]").fill("http://localhost:11434/v1");
+  await address.fill("http://localhost:11434/v1");
   await custom.locator("input[data-dag-provider-model]").fill("qwen3:32b");
   saved = true;
   await custom.locator("[data-dag-provider-save]").click();
