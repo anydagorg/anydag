@@ -3037,7 +3037,10 @@ function BoardApp({
     },
     [showLibrary],
   );
-  const closeLibrary = useCallback(() => showLibrary(false), [showLibrary]);
+  const closeLibrary = useCallback(() => {
+    libraryAsked.current = false;
+    showLibrary(false);
+  }, [showLibrary]);
   const toggleLibrary = useCallback(() => setLibrary((v) => ((libraryAsked.current = !v), writeFlag(LIBRARY, !v), !v)), []);
 
   /* What the app does, as opposed to what a board says. Not in the query string: a preference is

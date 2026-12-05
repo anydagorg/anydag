@@ -522,6 +522,7 @@ export function Library({
         ref={tray}
         className="dag-library"
         data-dag-library=""
+        data-dag-arriving={asked ? "" : undefined}
         role="dialog"
         aria-label="Component library"
         onKeyDown={(e) => {
