@@ -6,7 +6,9 @@
 import type { ReactNode } from "react";
 
 import { hrefFor, titleOf, useIndex, useSeek } from "./useIndex";
-import { resolveWiki } from "./wikilinks";
+import { numberText } from "@/note/task";
+
+import { resolveTask, resolveWiki } from "./wikilinks";
 
 /** A link to a note or a board, wearing the target's title as it is now. */
 export function RefLink({ id, part, fallback }: { id: string; part?: string; fallback: ReactNode }) {
@@ -50,6 +52,29 @@ export function WikiLink({ target, part, children }: { target: string; part?: st
       title={missing ? `Nothing in this vault is called ${target}` : doc?.name}
     >
       {children}
+    </a>
+  );
+}
+
+/**
+ * A `#31` (#716): the task carrying that number, followed by id like any reference, and drawn with
+ * the words it was written with — the task's title is its tooltip. A number no task carries is plain
+ * text, not a missing link: `#1` in a sentence is as likely to be a ranking as a task.
+ */
+export function TaskNumberLink({ number, children }: { number: number; children?: ReactNode }) {
+  const index = useIndex();
+  const doc = resolveTask(number, index.docs);
+  if (!doc) return <span data-dag-task-ref={number}>{children ?? numberText(number)}</span>;
+  return (
+    <a
+      className="dag-ref dag-ref--task"
+      href={hrefFor(doc.id)}
+      data-dag-ref={doc.id}
+      data-dag-task-ref={number}
+      data-dag-ref-kind={doc.kind}
+      title={`${numberText(number)} ${titleOf(doc)}`}
+    >
+      {children ?? numberText(number)}
     </a>
   );
 }

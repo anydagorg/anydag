@@ -18,8 +18,10 @@
     { "why": "a time for the end of an all-day event is no end", "text": "---\nstart: 2026-10-12\nend: 2026-10-12T17:00+02:00\n---\n", "event": { "start": "2026-10-12" } },
     { "why": "a date for the end of a timed event is no end", "text": "---\nstart: 2026-10-12T09:00+02:00\nend: 2026-10-13\n---\n", "event": { "start": "2026-10-12T09:00+02:00" } },
     { "why": "an end that is not a date or a time is no end", "text": "---\nstart: 2026-10-12\nend: tomorrow\n---\n", "event": { "start": "2026-10-12" } },
-    { "why": "a status makes it a task, and never also an event", "text": "---\nstatus: todo\nstart: 2026-10-12\n---\n", "event": null },
-    { "why": "a status that is not one is no task, so the start makes an event", "text": "---\nstatus: blocked\nstart: 2026-10-12\n---\n", "event": { "start": "2026-10-12" } },
+    { "why": "the task kind makes it a task, and never also an event", "text": "---\nkind: task\nstate: todo\nstart: 2026-10-12\n---\n", "event": null },
+    { "why": "a task with no state is still a task, and no event", "text": "---\nkind: task\nstart: 2026-10-12\n---\n", "event": null },
+    { "why": "a status alone makes no task since #716, so the start makes an event", "text": "---\nstatus: todo\nstart: 2026-10-12\n---\n", "event": { "start": "2026-10-12" } },
+    { "why": "a reserved kind is not a task, so the start makes an event", "text": "---\nkind: event\nstart: 2026-10-12\n---\n", "event": { "start": "2026-10-12" } },
     { "why": "a project with a start is an event too", "text": "---\nproject: active\nstart: 2026-10-12\n---\n", "event": { "start": "2026-10-12" } },
     { "why": "an end alone is not an event", "text": "---\nend: 2026-10-12\n---\n", "event": null },
     { "why": "a due date is not an event's end", "text": "---\nstart: 2026-10-12\ndue: 2026-10-14\n---\n", "event": { "start": "2026-10-12" } },
@@ -43,7 +45,7 @@
     { "why": "no longer an event, and the title stays", "text": "---\ntitle: T\nstart: 2026-10-12\nend: 2026-10-14\n---\nbody", "set": { "start": null, "end": null }, "out": "---\ntitle: T\n---\nbody" },
     { "why": "a block left empty goes altogether", "text": "---\nstart: 2026-10-12\n---\nbody", "set": { "start": null }, "out": "body" },
     { "why": "a note with no frontmatter grows one, with nothing after it", "text": "body\n", "set": { "start": "2026-10-12" }, "out": "---\nstart: 2026-10-12\n---\nbody\n" },
-    { "why": "the task's keys are left alone", "text": "---\nstatus: todo\ndue: 2026-10-14\n---\n", "set": { "end": null }, "out": "---\nstatus: todo\ndue: 2026-10-14\n---\n" }
+    { "why": "the task's keys are left alone", "text": "---\nkind: task\nstate: todo\ndue: 2026-10-14\n---\n", "set": { "end": null }, "out": "---\nkind: task\nstate: todo\ndue: 2026-10-14\n---\n" }
   ],
   "when": [
     { "why": "a date", "raw": "2026-10-12", "when": "2026-10-12" },

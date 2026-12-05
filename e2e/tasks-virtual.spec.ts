@@ -33,7 +33,10 @@ test.beforeAll(({}, info) => {
   dir = path.join(BOARDS, parent);
   fs.mkdirSync(dir, { recursive: true });
   for (let i = 0; i < COUNT; i++)
-    fs.writeFileSync(path.join(dir, `t${pad(i)}.md`), `---\ntitle: ${word} ${pad(i)}\nstatus: todo\ndue: ${day(i)}\n---\n`);
+    fs.writeFileSync(
+      path.join(dir, `t${pad(i)}.md`),
+      `---\ntitle: ${word} ${pad(i)}\nkind: task\nstate: todo\ndue: ${day(i)}\n---\n`,
+    );
 });
 
 test.afterAll(() => {

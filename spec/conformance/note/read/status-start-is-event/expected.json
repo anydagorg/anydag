@@ -1,0 +1,17 @@
+{
+  "about": "A note written as a task before #716, with a `status:` and a `start:`, is no task: its `start:` makes it an event.",
+  "bom": false,
+  "frontmatter": "status: todo\nstart: 2026-10-12",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": null,
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-10-12"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

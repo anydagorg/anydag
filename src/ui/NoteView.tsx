@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject, type R
 import { useBlockEditor, type NoteEditor } from "@/blocks";
 import { concerns, onNote } from "@/board/events";
 import { openDoc } from "@/board/prefetch";
-import { moveBoard, retitleFile, type LoadProblem } from "@/board/useBoard";
+import { mintTaskNumber, moveBoard, retitleFile, type LoadProblem } from "@/board/useBoard";
 import { joinNote, pageTitle, splitNote } from "@/note/format";
 import { blockAt, load, plan, saved, settle, type Loaded, type NoteBlock } from "@/note/markdown";
 import { anchorsOf } from "@/note/anchors";
@@ -13,7 +13,7 @@ import { clearTarget, useTarget } from "@/refs/target";
 import { useTabActive } from "@/ui/tabs/keep";
 import { merge3 } from "@/note/merge";
 import { folderOf, projectFolders, projectFor, projectOf, withProject, type Project, type ProjectChange } from "@/note/project";
-import { taskOf, withTask, type Task, type TaskChange, type TaskFacts } from "@/note/task";
+import { taskChangeFor, taskOf, withTask, type Task, type TaskChange, type TaskFacts } from "@/note/task";
 import { tagsOf, withTags, type TagChange } from "@/note/tags";
 import type { Hue } from "@/dsl/ir";
 import { NoteMarkdown, resolverFor } from "@/view/NoteRead";
@@ -180,9 +180,9 @@ export interface NoteHandle {
    */
   text(): Promise<string | null>;
   /**
-   * Make this note a task, change its status or due date, or make it a note again — the
-   * frontmatter's two lines, written through the note's own save rather than the route, so the page
-   * is never an outside writer to itself.
+   * Make this note a task, change its state, priority or dates, or make it a note again — the
+   * frontmatter's task lines, written through the note's own save rather than the route, so the page
+   * is never an outside writer to itself. A task with no number is given one first.
    */
   task(change: TaskChange): void;
   /** The same for a project's two lines, `project:` and `hue:`. */
@@ -668,15 +668,27 @@ export function NoteView({
   const changeTask = useCallback(
     (change: TaskChange) => {
       if (lockedRef.current) return void refuseLocked();
+      const apply = (asked: TaskChange) => {
+        const h = held.current;
+        if (!h) return;
+        const front = withTask(h.front, taskChangeFor(h.front, asked));
+        if (front === h.front) return;
+        held.current = { ...h, front };
+        tell(taskOf(front));
+        /* A note made a task is no event, so an event's bar gives way to the task's. */
+        tellEvent(eventOf(front));
+        void flush(false);
+      };
       const h = held.current;
       if (!h) return;
-      const front = withTask(h.front, change);
-      if (front === h.front) return;
-      held.current = { ...h, front };
-      tell(taskOf(front));
-      /* A status on an event makes it a task, so an event's bar gives way to the task's. */
-      tellEvent(eventOf(front));
-      void flush(false);
+      /* A task with no number is given the vault's next one in the same save (#716): the server counts
+         it, so it is never one another writer has. Refused, the change still lands, unnumbered. */
+      const after = taskOf(withTask(h.front, taskChangeFor(h.front, change)));
+      if (after && after.number === undefined) {
+        void mintTaskNumber().then((number) => apply(number ? { ...change, number } : change));
+        return;
+      }
+      apply(change);
     },
     [flush, tell, tellEvent],
   );
@@ -1064,10 +1076,10 @@ export function NoteView({
           {task ? (
             <span className="dag-note-view__mark">
               <StatusButton
-                status={task.status}
+                state={task.state}
                 size={18}
                 label={title || "This task"}
-                onStatus={!locked && ready && status.kind !== "conflict" ? (next) => changeTask({ status: next }) : undefined}
+                onState={!locked && ready && status.kind !== "conflict" ? (next) => changeTask({ state: next }) : undefined}
               />
             </span>
           ) : null}

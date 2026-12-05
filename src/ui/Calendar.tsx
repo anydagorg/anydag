@@ -77,7 +77,7 @@ import { useZone } from "@/calendar/usePrefs";
 import { dayOf, momentOf, timeOf, type NoteEvent } from "@/note/event";
 import { currentZone, wallOf, zoneName } from "@/note/zone";
 import { folderOf, projectFolders, projectFor, within, type Project } from "@/note/project";
-import { titleStem, type Task, type TaskChange } from "@/note/task";
+import { finished, titleStem, type Task, type TaskChange } from "@/note/task";
 import { LOCK_HINT, refuseLocked, setLocked } from "@/settings/lock";
 import { withVault } from "@/vault/current";
 
@@ -153,8 +153,9 @@ interface Moved {
   task?: Task;
   event?: NoteEvent;
 }
-const sameTask = (a: Task | undefined, b: Task): boolean =>
-  !!a && a.status === b.status && a.due === b.due && a.start === b.start;
+const sameTask = (a: Task | undefined, b: Task): boolean => !!a && a.state === b.state && a.due === b.due && a.start === b.start;
+/** A task that is done or cancelled: drawn struck through. */
+const isFinished = (task: Task | undefined): boolean => task !== undefined && finished(task.state);
 const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean =>
   !!a && !!b && a.start === b.start && a.end === b.end;
 
@@ -801,7 +802,7 @@ function MiniMonth({
 
 /** Each kind's mark: a clock for an event, a page for a note, and a task's own status. */
 function KindMark({ kind, item }: { kind: CalKind; item?: CalItem }) {
-  if (kind === "task") return <TaskGlyph status={item?.task?.status ?? "todo"} size={12} />;
+  if (kind === "task") return <TaskGlyph state={item?.task?.state ?? "todo"} size={12} />;
   const Icon = kind === "event" ? CalendarClock : FileText;
   return <Icon size={12} strokeWidth={2} aria-hidden="true" className="dag-calendar__mark" />;
 }
@@ -852,7 +853,7 @@ function ItemLink({
       className="dag-calendar__item"
       data-dag-cal-item={item.name}
       data-kind={item.kind}
-      data-done={item.task?.status === "done" ? "" : undefined}
+      data-done={isFinished(item.task) ? "" : undefined}
       data-before={before ? "" : undefined}
       data-after={after ? "" : undefined}
       data-short={short ? "" : undefined}

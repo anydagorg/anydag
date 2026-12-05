@@ -21,6 +21,7 @@ same commit.
 | [#643](https://github.com/mouhcineToumi/anydag/issues/643) | board, quiz, table | Every kind finds its frontmatter by the note's rule: a `---` pair that holds a mapping, nothing, or broken YAML opening with a `key:` line, closed by a `---` that ends its line. Boards, quizzes and tables took any leading pair. | `board/read/frontmatter-not-mapping`, `board/read/frontmatter-trailing-text`, `quiz/read/frontmatter-not-mapping` |
 | [#460](https://github.com/mouhcineToumi/anydag/issues/460) | quiz, table | A quiz's and a table's frontmatter is found behind a byte-order mark. The mark hid it, and the block was read as description. | `quiz/read/bom`, `table/read/bom` |
 | [#649](https://github.com/mouhcineToumi/anydag/issues/649) | all | Every writer leaves the whole file LF with no byte-order mark. Each kind chose a new line's ending its own way, kept a CRLF file CRLF and a mark at offset 0, and a quiz mixed the two. | every `crlf*`, `mixed-eol*` and `bom*` write case |
+| [#716](https://github.com/mouhcineToumi/anydag/issues/716) | note, vault, references | A note is a task when its frontmatter says `kind: task`, and only then. Its `state:` is one of seven (`inbox` `backlog` `todo` `in-progress` `in-review` `done` `cancelled`; missing or unknown is `inbox`), and it may carry a `number:`, given from the vault's count in `.anydag/tasks.json`, and a `who:`. `kind:` is a key of its own: `event` and `project` are reserved. `#31` in text is a reference to task 31. A note was a task when its `status:` was `todo`, `in-progress` or `done`. Such a note is a plain note now, or an event when it has a `start:`, and nothing rewrites it. The note model gains `kind`, and the note edits gain `{"task": …}`. | `note/read/task`, `not-a-task`, `task-invalid-values`, `task-wins-over-event` (changed), `bom`, `broken-frontmatter` (inputs changed), `task-no-state`, `status-start-is-event`, `kind-reserved`, `kind-unknown`, every `note/write/task-*`, `references/read/task-numbers` |
 
 ## Oddities
 
@@ -70,3 +71,10 @@ implementation would have to copy them by accident.
 12. **Where the grammars' own contract lives.** *Settled in v0.2:* the grammars stay written in
     [`docs/dsl/`](../docs/dsl/common.md), and [`grammars.md`](grammars.md) defines the model a reader
     of them must produce, checked by `conformance/grammar/` (#685).
+13. **Two devices, one task number.** A task number is unique within one copy of a vault, but two
+    devices that each make a task while apart can both give `#32`, and sync keeps both tasks (#716).
+    Should the format give each device a range, renumber the later task on merge (which breaks a
+    `#32` somebody already typed), or let a number name more than one task, as it does now?
+14. **What a kind is for.** `kind:` is a key of its own (#716), and only `task` reads as anything.
+    `event` and `project` are reserved for the issues that move those kinds onto it. Until they do,
+    a `kind: event` note with no `start:` is no event, and a `start:` makes any note but a task one.

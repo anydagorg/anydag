@@ -49,7 +49,8 @@ project: active
 
 const TASK = `---
 title: Contrast task
-status: todo
+kind: task
+state: todo
 project: active
 ---
 What it is about.

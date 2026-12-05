@@ -1,0 +1,17 @@
+{
+  "about": "`event` and `project` are reserved kinds: reported, and nothing more yet. This note is an event by its `start:`, as any note is.",
+  "bom": false,
+  "frontmatter": "kind: event\nstate: todo\nstart: 2026-10-12",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "event",
+  "task": null,
+  "project": null,
+  "event": {
+    "start": "2026-10-12"
+  },
+  "tags": [],
+  "refs": [],
+  "math": []
+}

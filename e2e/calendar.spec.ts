@@ -88,8 +88,8 @@ async function calendar(page: Page, query: string, expectItem?: string) {
 test("a month draws each thing on its days, and a click opens it", { tag: "@smoke" }, async ({ page }) => {
   const trip = write("trip", "Conference", ["start: 2031-03-12", "end: 2031-03-14"]);
   const talk = write("talk", "Keynote", ["start: 2031-03-13T09:00Z", "end: 2031-03-13T10:00Z"]);
-  const ship = write("ship", "Ship it", ["status: in-progress", "start: 2031-03-10", "due: 2031-03-11"]);
-  const done = write("done", "Old thing", ["status: done", "due: 2031-03-17"]);
+  const ship = write("ship", "Ship it", ["kind: task", "state: in-progress", "start: 2031-03-10", "due: 2031-03-11"]);
+  const done = write("done", "Old thing", ["kind: task", "state: done", "due: 2031-03-17"]);
   await calendar(page, "calendar=month&date=2031-03-15", trip);
 
   await expect(page.locator("[data-dag-calendar-title]")).toHaveText("March 2031");
@@ -539,7 +539,7 @@ test("a plain note is made an event from its row, and the row says so", async ({
   await page.locator('[data-dag-sidebar-menu-item="make-event"]').click();
   await expect.poll(() => read("plain")).toMatch(/start: \d{4}-\d{2}-\d{2}T\d{2}:00[+-]\d{2}:\d{2}\nend: /);
   await expect(row).toHaveAttribute("data-dag-sidebar-event", /T\d{2}:00/);
-  /* An event is not offered as a task: a status would make its start a task's. */
+  /* An event is not offered as a task: a task's kind would make its start a task's. */
   await row.click({ button: "right" });
   await expect(page.locator('[data-dag-sidebar-menu-item="make-task"]')).toHaveCount(0);
   await page.locator('[data-dag-sidebar-menu-item="unmake-event"]').click();
@@ -585,7 +585,7 @@ async function drag(page: Page, from: { x: number; y: number }, dx: number, dy: 
 
 test("a drag moves an event along the days, and a task with both its dates", async ({ page }) => {
   const trip = write("trip", "Conference", ["start: 2031-03-12", "end: 2031-03-14"]);
-  const ship = write("ship", "Ship it", ["status: todo", "start: 2031-03-10", "due: 2031-03-11"]);
+  const ship = write("ship", "Ship it", ["kind: task", "state: todo", "start: 2031-03-10", "due: 2031-03-11"]);
   await calendar(page, "calendar=month&date=2031-03-15", trip);
   const cell = async (d: string) => (await page.locator(`.dag-cal-month [data-dag-cal-day="${d}"]`).boundingBox())!;
   const step = (await cell("2031-03-13")).x - (await cell("2031-03-12")).x;
@@ -607,7 +607,7 @@ test("a drag moves an event along the days, and a task with both its dates", asy
   const mon = await cell("2031-03-10");
   const sun = await cell("2031-03-09");
   await drag(page, { x: t.x + 12, y: t.y + t.height / 2 }, sun.x - mon.x, sun.y - mon.y);
-  await expect.poll(() => read("ship")).toContain("status: todo\nstart: 2031-03-09\ndue: 2031-03-10\n");
+  await expect.poll(() => read("ship")).toContain("state: todo\nstart: 2031-03-09\ndue: 2031-03-10\n");
 });
 
 test("a drag in the hour grid moves an event by quarter hours and days, keeping its length; Escape puts it back", async ({
@@ -656,7 +656,7 @@ test("a drag in the hour grid moves an event by quarter hours and days, keeping 
 
 test("an end is pulled: a bar's by days, a task's due date, a block's by quarter hours", async ({ page }) => {
   const trip = write("trip", "Conference", ["start: 2031-03-12", "end: 2031-03-14"]);
-  const ship = write("ship", "Ship it", ["status: todo", "start: 2031-03-10", "due: 2031-03-11"]);
+  const ship = write("ship", "Ship it", ["kind: task", "state: todo", "start: 2031-03-10", "due: 2031-03-11"]);
   const talk = write("talk", "Keynote", ["start: 2031-03-12T09:00Z", "end: 2031-03-12T10:30Z"]);
   await calendar(page, "calendar=month&date=2031-03-15", trip);
   const cell = async (d: string) => (await page.locator(`.dag-cal-month [data-dag-cal-day="${d}"]`).boundingBox())!;
