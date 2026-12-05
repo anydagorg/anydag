@@ -144,7 +144,8 @@ type State = SyncStatus["state"];
  */
 export type First = "upload" | "resync" | "merge";
 
-/** How often, at most, a first run's count is said on the feed. Its last step is always said. */
+/** How often, at most, a first run's count is said on the feed. Its first and last steps are always said,
+    and a step held back is said when its turn comes, so a run that stalls shows where. */
 const COUNT_MS = 200;
 
 const REASONS = {
@@ -179,6 +180,7 @@ export class SyncLoop {
   private first: First | null = null;
   private progress: { done: number; total: number } | null = null;
   private countedAt = 0;
+  private late: unknown = null;
 
   private quiet: unknown = null;
   private most: unknown = null;
@@ -217,9 +219,15 @@ export class SyncLoop {
   private counted(done: number, total: number): void {
     if (this.first === null) return;
     this.progress = total > 0 ? { done, total } : null;
-    const now = Date.now();
-    if (done < total && done > 0 && now - this.countedAt < COUNT_MS) return;
-    this.countedAt = now;
+    const wait = this.countedAt + COUNT_MS - Date.now();
+    if (done > 0 && done < total && wait > 0) this.late ??= this.tune.setTimeout(() => this.sayCount(), wait);
+    else this.sayCount();
+  }
+
+  private sayCount(): void {
+    if (this.late !== null) this.tune.clearTimeout(this.late);
+    this.late = null;
+    this.countedAt = Date.now();
     this.say();
   }
 
@@ -264,8 +272,8 @@ export class SyncLoop {
   async stop(): Promise<void> {
     if (this.stopped) return;
     this.stopped = true;
-    for (const t of [this.quiet, this.most, this.poll, this.retry]) if (t !== null) this.tune.clearTimeout(t);
-    this.quiet = this.most = this.poll = this.retry = null;
+    for (const t of [this.quiet, this.most, this.poll, this.retry, this.late]) if (t !== null) this.tune.clearTimeout(t);
+    this.quiet = this.most = this.poll = this.retry = this.late = null;
     for (const s of [...this.sleeps]) {
       this.tune.clearTimeout(s.t);
       s.done();
