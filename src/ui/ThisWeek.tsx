@@ -32,6 +32,7 @@ import {
   type TaskWrites,
 } from "./taskList";
 import { rememberOrder, type TaskTab } from "./taskModel";
+import { NO_SPLIT, TaskSplit, type Split } from "./TaskBeside";
 import { usePlanNow, weekSpan } from "./TaskPlan";
 import { displayPart, newTaskAction, TaskRow, TasksEmpty, TaskTabs, useTaskLists } from "./Tasks";
 import { columnRows, orderRow, orderRows } from "./TasksBar";
@@ -326,9 +327,12 @@ export function ThisWeekView({
   locked = false,
   asking = false,
   onAsk,
+  split = NO_SPLIT,
 }: {
   /** The page header, which this page hands the module's views, its count, its Display and New task. */
   header: PageHeader;
+  /** The task open beside the list (#727), and what the split does with the list's keys. */
+  split?: Split;
   list: BoardTree;
   onOpen(name: string): void;
   /** To the whole list, on that tab. */
@@ -437,6 +441,7 @@ export function ThisWeekView({
       onMenu={openMenu}
       onPick={locked ? undefined : selection.pick}
       selected={selection.selected.has(r.name)}
+      current={split.beside === r.name}
       fresh={fresh === r.name}
       planMark={band === "carried"}
       moreTip="More"
@@ -474,54 +479,56 @@ export function ThisWeekView({
         display: displayPart(menu, (el) => setMenu({ of: "display", at: under(el), from: el })),
         action: newTaskAction(locked, onAsk),
       })}
-      <main className="dag-week" data-dag-tasks="week" data-dag-week-pulling={pull.open ? "" : undefined}>
-        <div className="dag-week__columns" onKeyDown={onListKey} {...focus.within}>
-          <div ref={page} className="dag-tasks dag-week__main" data-dag-tasks-scroller="" {...view.hidden}>
-            <NewTaskRow draft={making} onDraft={setDraft} projects={projects} locked={locked} field={field} onMade={onMade} />
-            <TasksEmpty loaded={list.loaded} total={total} />
-            {nothing ? (
-              <StateForm
-                heading="h2"
-                title="Nothing planned this week"
-                sentence="Pull a task from Todo, or type one above: it lands in Todo and in this week."
-                actions={[{ label: "Pull from Todo", onClick: pull.toggle, data: { "data-dag-week-pull": "" } }]}
-                data={{ "data-dag-week-empty": "" }}
-                className="dag-tasks__none"
-              />
-            ) : list.loaded && total > 0 ? (
-              <div className="dag-tasks__groups">
-                {BANDS.filter((b) => b !== "carried" || bands.carried.length).map((b) => (
-                  <BandSection key={b} band={b} count={bands[b].length}>
-                    {bandRows(b)}
-                    {b === "left" ? <PullRow waiting={waiting.length} open={pull.open} onPull={pull.toggle} /> : null}
-                  </BandSection>
-                ))}
-              </div>
+      <TaskSplit {...split}>
+        <main className="dag-week" data-dag-tasks="week" data-dag-week-pulling={pull.open ? "" : undefined}>
+          <div className="dag-week__columns" onKeyDown={onListKey} {...focus.within}>
+            <div ref={page} className="dag-tasks dag-week__main" data-dag-tasks-scroller="" {...view.hidden}>
+              <NewTaskRow draft={making} onDraft={setDraft} projects={projects} locked={locked} field={field} onMade={onMade} />
+              <TasksEmpty loaded={list.loaded} total={total} />
+              {nothing ? (
+                <StateForm
+                  heading="h2"
+                  title="Nothing planned this week"
+                  sentence="Pull a task from Todo, or type one above: it lands in Todo and in this week."
+                  actions={[{ label: "Pull from Todo", onClick: pull.toggle, data: { "data-dag-week-pull": "" } }]}
+                  data={{ "data-dag-week-empty": "" }}
+                  className="dag-tasks__none"
+                />
+              ) : list.loaded && total > 0 ? (
+                <div className="dag-tasks__groups">
+                  {BANDS.filter((b) => b !== "carried" || bands.carried.length).map((b) => (
+                    <BandSection key={b} band={b} count={bands[b].length}>
+                      {bandRows(b)}
+                      {b === "left" ? <PullRow waiting={waiting.length} open={pull.open} onPull={pull.toggle} /> : null}
+                    </BandSection>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            {pull.open ? (
+              <TodoColumn box={pull.box} count={waiting.length} onClose={pull.close} hidden={view.hidden}>
+                {rowsOf(TODO_KEY, "todo", waiting, pull.box)}
+              </TodoColumn>
             ) : null}
           </div>
-          {pull.open ? (
-            <TodoColumn box={pull.box} count={waiting.length} onClose={pull.close} hidden={view.hidden}>
-              {rowsOf(TODO_KEY, "todo", waiting, pull.box)}
-            </TodoColumn>
-          ) : null}
-        </div>
-        <TaskLayers
-          list={list}
-          writes={writes}
-          byName={byName}
-          projects={projects}
-          selection={selection}
-          bulk={!locked}
-          menu={menu}
-          menuRows={menuRows}
-          menuLabel={menuLabel}
-          onMenuClose={() => setMenu(null)}
-          pickers={pickers}
-          menuFor={menuFor}
-          dialog={asking ? { draft: making, onClose: () => onAsk(false) } : null}
-          onMade={onMade}
-        />
-      </main>
+          <TaskLayers
+            list={list}
+            writes={writes}
+            byName={byName}
+            projects={projects}
+            selection={selection}
+            bulk={!locked}
+            menu={menu}
+            menuRows={menuRows}
+            menuLabel={menuLabel}
+            onMenuClose={() => setMenu(null)}
+            pickers={pickers}
+            menuFor={menuFor}
+            dialog={asking ? { draft: making, onClose: () => onAsk(false) } : null}
+            onMade={onMade}
+          />
+        </main>
+      </TaskSplit>
     </>
   );
 }

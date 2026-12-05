@@ -85,3 +85,25 @@ export function projectLogWords(before: Named | undefined, after: Named | undefi
   if (before?.name === after?.name) return undefined;
   return after ? `Moved to ${after.title}` : `Moved out of ${before!.title}`;
 }
+
+const STATE_WORDS = Object.values(STATE_LABEL).join("|");
+/** Every line {@link taskLogWords} and {@link projectLogWords} write, and nothing a person is likely to. */
+const APP_LINE = new RegExp(
+  [
+    `(?:${STATE_WORDS}) to (?:${STATE_WORDS})`,
+    `(?:Planned for|Moved to|Taken out of) the week of \\d{1,2} (?:${MONTHS.join("|")}) \\d{4}`,
+    "Moved (?:to|out of) .+",
+    "Handed to \\S+",
+    "Back from \\S+",
+  ]
+    .map((p) => `^(?:${p})$`)
+    .join("|"),
+);
+
+/**
+ * Whether a log entry's words are one the app writes on a change (#727): the page draws those quiet
+ * and the lines a person or an agent wrote in ink (`05-screens`, T5.0), so what somebody said stands
+ * out from what the app noted. Read off the words alone — the file says no more — so a person who
+ * types *Todo to Done* is drawn as the app; nothing else depends on it.
+ */
+export const byApp = (text: string): boolean => APP_LINE.test(text.trim());

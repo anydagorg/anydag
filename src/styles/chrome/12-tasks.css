@@ -1228,3 +1228,158 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
   .dag-toolbar .dag-week__bar,
   .dag-toolbar .dag-week__done-word { display: none; }
 }
+
+/*
+ * ---- A task beside the list (#727, decisions T4.2 and T5.2) ----------------------------------------
+ * The page splits: the list narrows to its marks, numbers and titles, and the task takes the rest at
+ * the reading column — its own page's column, `NoteView`'s. The split is always drawn round the list,
+ * open or not, so opening it never remounts the row that has the focus. Under `TASK_BESIDE_MIN` of
+ * page (`src/ui/TaskBeside.tsx`) a task opens as its page instead and the split is never open. Names
+ * grepped first: `dag-tasks-split*`, `data-dag-tasks-split`, `data-dag-taskbeside*` were unclaimed.
+ */
+.dag-tasks-split { display: flex; flex: 1; min-width: 0; min-height: 0; }
+.dag-tasks-split > .dag-tasks,
+.dag-tasks-split > .dag-week { flex: 1; min-width: 0; }
+.dag-tasks-split[data-dag-tasks-split] > .dag-tasks,
+.dag-tasks-split[data-dag-tasks-split] > .dag-week {
+  flex: 0 0 clamp(260px, 30%, 360px);
+  border-right: 1px solid var(--dag-color-outlineSoft);
+}
+/* The list beside a task: the mark, the number, the title. Its facts, its slots and its `⋯` are the
+   task's to say now (T4.2's accepted cost), and the New task row keeps its field without its pills. */
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks__row .dag-listrow__facts,
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks__row .dag-listrow__end,
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks__row .dag-tasks__subtasks,
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks__row .dag-tasks__blocked,
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks__row .dag-tasks__sub,
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks__row .dag-tasks__page,
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks__row .dag-tags,
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks__row .dag-task-plan,
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks-new .dag-tasks-pills,
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks-new__hint,
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks-new__key { display: none; }
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks__row { padding-right: 12px; }
+.dag-tasks-split[data-dag-tasks-split] .dag-tasks__title { flex: 1 1 auto; }
+/* The task: its page, which scrolls on its own, and two buttons at its corner — what Enter and Escape
+   do from the list. */
+.dag-tasks-split__task {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--dag-color-paper);
+}
+.dag-tasks-split__acts {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+}
+
+/* A task's title with its number after it, mono and quiet (T5.0): one heading, drawn once. */
+.dag-note-view__titled { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; margin: 0 0 20px; }
+.dag-note-view__titled > .dag-note-title { flex: 0 1 auto; width: auto; max-width: 100%; min-width: 0; margin: 0; }
+/* As a title alone is (`22-details.css`): the line sits close under it. */
+.dag-note-view__titled:has(+ .dag-fileline) { margin-bottom: var(--dag-ui-space-2); }
+.dag-note-view__number {
+  flex: none;
+  font-family: var(--dag-font-mono);
+  font-size: var(--chrome-text-lg);
+  color: var(--dag-color-slate);
+  font-variant-numeric: tabular-nums;
+}
+/* Under a task's description the page's strip is short and the text does not stretch: the sub-tasks
+   and the log come next, and they take what is left of the window. */
+.dag-note-view__page--write > .dag-note-view__editor[data-task]:not([hidden]) { flex: 0 0 auto; }
+.dag-note-view__tail[data-task] { flex: 0 0 32px; }
+.dag-note-view__page--write > .dag-note-view__sections { flex: 1 0 auto; }
+
+/*
+ * The sub-tasks and the log, under the description in the file's order (T5.2): each a heading — its
+ * name in ink, what it holds quiet after it — then its rows, then a field that adds one on Enter.
+ * Names grepped first: `dag-tasksec*`, `dag-tasklog*`, `data-dag-subtask*`, `data-dag-tasklog*`,
+ * `data-dag-task-sections` were unclaimed.
+ */
+.dag-note-view__sections { display: flex; flex-direction: column; gap: 28px; padding: 0 0 96px; }
+.dag-note-view__more { padding-top: 0; }
+.dag-tasksec__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--dag-color-outlineSoft);
+  font-size: var(--chrome-text-md);
+  font-weight: var(--dag-ui-weight-strong);
+  color: var(--dag-color-ink);
+}
+.dag-tasksec__count { font-weight: var(--dag-ui-weight-regular); font-variant-numeric: tabular-nums; }
+.dag-tasksec__rows { margin: 0; padding: 0; list-style: none; }
+/* A sub-task is the one list row, on the column's edges: no gutter of its own. */
+.dag-tasksec__row { min-height: var(--chrome-row-list); padding: 0 4px 0 0; border-bottom: 1px solid var(--dag-color-outlineSoft); }
+.dag-tasksec__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 0;
+  overflow: hidden;
+  font: inherit;
+  font-size: var(--chrome-text-md);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.dag-tasksec__title:hover { text-decoration: underline; text-decoration-color: var(--dag-color-outline); }
+.dag-tasksec__blocked { font-size: var(--chrome-text-sm); color: var(--dag-color-ink); white-space: nowrap; }
+.dag-tasksec__add { margin-top: 8px; }
+.dag-tasksec__field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--dag-ui-control-md);
+  padding: 0 10px;
+  color: var(--dag-color-slate);
+  background: var(--dag-color-paper);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-control);
+}
+.dag-tasksec__field:focus-within { box-shadow: var(--focus-ring); border-color: var(--dag-color-ink); }
+.dag-tasksec__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  font-size: var(--chrome-text-md);
+  color: var(--dag-color-ink);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.dag-tasksec__input::placeholder { color: var(--dag-color-slate); }
+.dag-tasksec__refused { margin: 6px 0 0; font-size: var(--chrome-text-sm); color: var(--dag-color-dangerText); }
+/* The log: the day, then the words — a line the app wrote quiet, one a person or an agent wrote in ink. */
+.dag-tasklog__lines { margin: 0; padding: 0; list-style: none; }
+.dag-tasklog__line {
+  display: grid;
+  grid-template-columns: 7ch minmax(0, 1fr);
+  gap: 12px;
+  padding: 3px 0;
+  font-size: var(--chrome-text-md);
+  color: var(--dag-color-ink);
+}
+.dag-tasklog__line[data-by="app"] .dag-tasklog__text { color: var(--dag-color-slate); }
+.dag-tasklog__at { font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dag-tasklog__text { overflow-wrap: anywhere; }
+@media (max-width: 719px) {
+  .dag-tasksec__row { min-height: var(--dag-ui-control-touch); }
+  .dag-tasksec__title { font-size: var(--chrome-text-lg); }
+  .dag-tasksec__field { min-height: var(--dag-ui-control-touch); }
+  .dag-tasksec__input { font-size: var(--chrome-text-lg); }
+}

@@ -324,8 +324,9 @@ export function NewTaskRow({
 
 /**
  * The New task dialog: a title, a description, the four pills, and *Keep this open for the next
- * one*. Enter in the title makes it (ctrl+Enter anywhere), *Create and open* opens its page. The
- * description is the note's body, written as it is typed — Markdown, the note's own.
+ * one*. Enter in the title makes it (ctrl+Enter anywhere), *Create and open* opens it as a press on
+ * its row does — beside the list where there is room (#727). The description is the note's body,
+ * written as it is typed — Markdown, the note's own.
  */
 export function NewTaskDialog({
   initial,
