@@ -48,6 +48,47 @@
 }
 
 /*
+ * ---- A row is a size (#663, decision 5.1) -------------------------------------------
+ *
+ * Two rows carry most of the app. A **list row**, `ui.row.list` (36px): a line of a page's list — a
+ * task, a result, a file on Home, a line in the Trash. A **sidebar row**, `ui.row.sidebar` (30px): a
+ * row of the sidebar, and a menu's row, which is the same row on a raised card. Both carry the row
+ * voice below (13px). They scale with the person's Text size exactly as the words in them do, so a
+ * Large row is as roomy around its words as a Default one. There is no density setting: with three
+ * text sizes it would be nine combinations to keep right.
+ *
+ * **A row's height in `chrome/` reads one of these**, never a number: `check-literals.mjs` holds
+ * the rows it lists to it. Under 720px a row is `--dag-ui-control-touch` (44px) instead, unscaled,
+ * as a finger is the same size whatever the words are.
+ */
+:root {
+  --chrome-row-list: calc(var(--dag-ui-row-list) * var(--text-scale));
+  --chrome-row-sidebar: calc(var(--dag-ui-row-sidebar) * var(--text-scale));
+}
+
+/*
+ * ---- Type has four voices (#663, decision 5.2) -----------------------------------------
+ *
+ * Each with one job, told apart by weight and tone rather than by size, and all from the steps the
+ * scale already has. **Heavy weight inside a list means one thing**: the current row, or something
+ * that needs the person. Nothing else in a list is heavy, and nothing is set in capitals.
+ *
+ * - `dag-voice-title`: once per page, 20px; `dag-voice-title--file` is a file's own title, 26px.
+ * - `dag-voice-label`: a section's label, 11px, heavy and quiet, with 12px of space above it. It
+ *   divides a list without a rule.
+ * - `dag-voice-row`: a row, 13px, regular. A row's own rule may say the same (`.dag-sidebar__row`).
+ * - `dag-voice-fact`: a fact beside a row (a date, a count, a kind), 12px, quiet.
+ *
+ * Quiet is `slate`, never `muted`, which is not a text colour (`check-literals.mjs`). A part's own
+ * rule may lay a voice out (an ellipsis, a margin) but does not set its size, weight or tone.
+ */
+.dag-voice-title { margin: 0; font-size: var(--chrome-text-title); line-height: var(--dag-ui-leading-title); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+.dag-voice-title--file { font-size: var(--chrome-text-display); line-height: var(--dag-ui-leading-display); }
+.dag-voice-label { margin: var(--dag-ui-space-3) 0 0; font-size: var(--chrome-text-xs); line-height: var(--dag-ui-leading-xs); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
+.dag-voice-row { font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-regular); }
+.dag-voice-fact { font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-regular); color: var(--dag-color-slate); }
+
+/*
  * Elevation is three tokens (`ui.elevation.raised`, `overlay`, `modal`), each drawn in the theme's
  * `color.shadow` and the same geometry on every theme: a small lift, a menu or floating panel, a
  * dialog. A layer is one of five (`ui.layer`: chrome 10, popover 20, modal 30, toast 40, tooltip 50);
@@ -72,7 +113,7 @@
  * arrive wearing the browser's own black one. `:where()` keeps this at no specificity: every rule
  * below still wins, and a row that needs the inset ring says so itself.
  */
-:where(.dag-toolbar, .dag-sidebar, .dag-pagebar, .dag-doctabs, .dag-dock, .dag-zoombar)
+:where(.dag-toolbar, .dag-sidebar, .dag-pagebar, .dag-doctabs, .dag-dock, .dag-zoombar, .dag-library)
   :where(button, a[href], input, select, textarea, summary):focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
@@ -370,7 +411,7 @@
 /* The picker is opened from Settings, so at phone width its list is a finger's too. */
 @media (max-width: 719px) {
   .dag-modelpicker__searchInput { height: 44px; }
-  .dag-modelpicker__option { min-height: 44px; }
+  .dag-modelpicker__option { min-height: var(--dag-ui-control-touch); }
   .dag-modelpicker__back { min-height: 44px; }
   .dag-modelpicker__customInput { height: 44px; }
   .dag-modelpicker__popover .dag-button { height: 44px; }

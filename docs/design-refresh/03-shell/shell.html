@@ -1,0 +1,397 @@
+<title>AnyDag Shell Skeleton</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; every window is drawn to scale in width, at 0.72 of its pixels; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); }
+::selection { background: var(--fill-3); color: var(--fg); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 21px/1.3 var(--sans); margin: 64px 0 6px; text-wrap: balance; }
+h3 { font: 600 16px/1.4 var(--sans); margin: 32px 0 4px; }
+h4 { font: 600 13px/1.4 var(--sans); margin: 0 0 6px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.meta { color: var(--soft); font-size: 13px; }
+.soft { color: var(--soft); }
+code { font-family: var(--mono); font-size: 0.9em; }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.note { font-size: 14px; min-width: 0; }
+.note p { margin-bottom: 6px; max-width: none; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+th:first-child, td:first-child { white-space: nowrap; font-weight: 600; }
+td.num, th.num { font-variant-numeric: tabular-nums; }
+.scroll { overflow-x: auto; }
+.cap { font-size: 13px; color: var(--soft); margin: 6px 0 14px; }
+.rec { display: inline-block; font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px; }
+.ask { border: 1.5px solid var(--strong); border-radius: 10px; padding: 18px; background: var(--surface); }
+.ask ol { margin: 0; padding-left: 20px; } .ask li { margin-bottom: 6px; }
+
+/* A window, to scale in width */
+.win { box-sizing: border-box; display: grid; border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden; background: var(--surface); font-size: 11.5px; line-height: 1.35; }
+.w1440 { grid-template-columns: 196px minmax(0, 1fr); width: 1037px; height: 590px; }
+.w1024 { grid-template-columns: minmax(0, 1fr); width: 737px; height: 504px; }
+.w390 { grid-template-columns: minmax(0, 1fr); width: 281px; height: 520px; }
+.sb { background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 7px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.row { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 5px; white-space: nowrap; min-width: 0; }
+.row .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.row.cur { background: var(--fill-2); font-weight: 600; }
+.row.q, .row .n { color: var(--soft); }
+.ic { flex: none; width: 10px; height: 10px; border: 1.5px solid var(--soft); border-radius: 3px; box-sizing: border-box; }
+.sec { display: flex; justify-content: space-between; font-weight: 600; font-size: 10.5px; color: var(--soft); padding: 10px 6px 2px; }
+.field { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--fill-3); background: var(--surface); border-radius: 5px; padding: 4px 7px; color: var(--soft); margin: 5px 0 6px; white-space: nowrap; }
+.push { flex: 1; }
+.rt { display: grid; grid-template-rows: 29px minmax(0, 1fr); min-width: 0; }
+.wrow { display: flex; align-items: flex-end; gap: 2px; padding: 0 8px; background: var(--fill-1); border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; }
+.wrow .nav { align-self: center; display: flex; gap: 5px; margin-right: 6px; }
+.tab { padding: 4px 10px 5px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; color: var(--soft); overflow: hidden; text-overflow: ellipsis; }
+.tab.cur { background: var(--surface); border-color: var(--line); color: var(--fg); font-weight: 600; margin-bottom: -1px; }
+.wrow .end { margin-left: auto; align-self: center; display: flex; gap: 4px; }
+.tg { border: 1px solid var(--fill-3); border-radius: 5px; padding: 1px 7px; background: var(--surface); }
+.tg.on { background: var(--strong); color: var(--on-strong); border-color: var(--strong); font-weight: 600; }
+.under { display: grid; grid-template-columns: minmax(0, 1fr) 259px; min-width: 0; min-height: 0; }
+.under.solo { grid-template-columns: minmax(0, 1fr); }
+.pf { display: grid; grid-template-rows: 29px minmax(0, 1fr) 24px; min-width: 0; min-height: 0; }
+.pf.nofoot { grid-template-rows: 29px minmax(0, 1fr); }
+.hd { display: flex; align-items: center; gap: 7px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; min-width: 0; }
+.hd .g { flex: 1; }
+.btn { border: 1px solid var(--fill-3); border-radius: 5px; padding: 1px 8px; background: var(--surface); white-space: nowrap; }
+.btn.p { background: var(--strong); color: var(--on-strong); border-color: var(--strong); font-weight: 600; }
+.seg { display: inline-flex; border: 1px solid var(--fill-3); border-radius: 5px; overflow: hidden; }
+.seg span { padding: 1px 8px; color: var(--soft); }
+.seg span.on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+.cv { position: relative; background: repeating-linear-gradient(135deg, transparent 0 7px, var(--fill-1) 7px 8px); min-height: 0; overflow: hidden; }
+.nd { position: absolute; border: 1.5px solid var(--soft); background: var(--surface); border-radius: 6px; padding: 5px 9px; white-space: nowrap; }
+.nd.sel { border-color: var(--strong); border-width: 2px; font-weight: 600; }
+.fl { position: absolute; display: flex; gap: 5px; align-items: center; padding: 5px 8px; background: var(--surface); border: 1px solid var(--fill-3); border-radius: 8px; white-space: nowrap; }
+.fl .ic { width: 12px; height: 12px; }
+.ft { display: flex; align-items: center; gap: 14px; padding: 0 12px; border-top: 1px solid var(--line); color: var(--soft); white-space: nowrap; }
+.ft b { color: var(--fg); font-weight: 600; box-shadow: 0 2px 0 var(--strong); }
+.sp { border-left: 1px solid var(--line); background: var(--surface); padding: 10px 12px; min-width: 0; overflow: hidden; }
+.sp .t { font-weight: 600; font-size: 12.5px; }
+.sp .f { border: 1px solid var(--fill-3); border-radius: 5px; padding: 4px 7px; margin-top: 6px; color: var(--soft); display: flex; justify-content: space-between; }
+.sp .h { font-weight: 600; font-size: 10.5px; color: var(--soft); margin-top: 14px; }
+.sp.drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 259px; border-left: 1.5px solid var(--strong); box-shadow: -8px 0 18px rgb(0 0 0 / 0.14); }
+.pair { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: flex-start; margin-top: 18px; }
+.pair > div { min-width: 0; }
+.pair .cap { max-width: 737px; }
+.pair > div:last-child { width: 281px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; color: var(--soft); margin: 8px 0 0; }
+.legend b { color: var(--fg); font-weight: 600; }
+.prose { padding: 18px 22px; max-width: 420px; }
+.prose p { margin: 0 0 7px; max-width: none; }
+.prose .t { font: 600 16px/1.3 var(--sans); }
+
+/* Bars drawn to scale */
+.bar { display: flex; height: 34px; border: 1.5px solid var(--strong); border-radius: 6px; overflow: hidden; font-size: 11.5px; margin: 5px 0 3px; }
+.bar > div { display: flex; align-items: center; justify-content: center; min-width: 0; border-right: 1px solid var(--surface); overflow: hidden; white-space: nowrap; background: var(--fill-2); }
+.bar > div:last-child { border-right: 0; }
+.bar .c { background: var(--strong); color: var(--on-strong); font-weight: 600; }
+.bar .p { background: var(--fill-3); }
+.bar .o { background: var(--surface); border: 1.5px dashed var(--soft); margin: 2px; border-radius: 4px; }
+.barcap { font-size: 12px; color: var(--soft); margin-bottom: 8px; }
+
+/* The two rows, page by page */
+.strip { border: 1.5px solid var(--strong); border-radius: 8px; overflow: hidden; background: var(--surface); font-size: 11.5px; line-height: 1.35; min-width: 720px; }
+.strip .wrow, .strip .hd { height: 29px; }
+.strip .body { padding: 5px 12px; color: var(--soft); border-top: 0; background: repeating-linear-gradient(135deg, transparent 0 7px, var(--fill-1) 7px 8px); }
+.strip + .strip { margin-top: 10px; }
+.mini { border: 1.5px solid var(--strong); border-radius: 8px; overflow: hidden; background: var(--surface); font-size: 11.5px; line-height: 1.35; display: grid; grid-template-rows: 29px 78px auto; }
+.mini .cv { min-height: 78px; }
+.mini .ft { height: 24px; }
+.mini.nofoot { grid-template-rows: 29px 102px; }
+</style>
+
+<div class="wrap">
+  <p class="meta">AnyDag design refresh · issue #652 · depth 3 of 7 · 3 December 2026</p>
+  <h1>The shell skeleton</h1>
+  <p class="lede">Which regions the window has, what each one holds, and what gives way as the window narrows. Greyscale, drawn to scale in width at 1440, 1024 and 390 px. What goes inside each page is depth 4.</p>
+  <p>This depth answers F1 (the right edge has five tenants and no landlord), F2 (every page builds its own header), F4 (two tab strips look alike) and F7 (one breakpoint). It builds on depth 2: places and files are two lists, find and run is one field, the Assistant is a tool beside the page, and a file's properties live with the file.</p>
+
+  <h2>The recommended skeleton, whole</h2>
+  <p>Four decisions follow. This is what the recommended option of each adds up to, with the board <b>Launch plan</b> open and its flowchart selected.</p>
+  <div class="scroll">
+    <div class="win w1440" role="img" aria-label="The proposed shell at 1440 pixels: sidebar on the left; a window row with back, forward, tabs and two panel buttons; under it the page with its header, canvas and foot pages; and one side panel on the right showing Details.">
+      <div class="sb">
+        <div class="row" style="font-weight:600"><i class="ic"></i><span class="g">Studio</span></div>
+        <div class="field"><span>Find or run</span><span>Ctrl K</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Home</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Tasks</span><span class="n">4</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Calendar</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Quizzes</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Graph</span></div>
+        <div class="sec"><span>Files</span><span>filter · new</span></div>
+        <div class="row"><span class="g">launch</span><span class="n">6</span></div>
+        <div class="row"><span class="g">reference</span><span class="n">15</span></div>
+        <div class="row"><span class="g">Templates</span><span class="n">1</span></div>
+        <div class="row"><i class="ic"></i><span class="g">AnyDag — first light</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Field notes</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Fix the export</span></div>
+        <div class="row cur"><i class="ic"></i><span class="g">Launch plan</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Pipeline</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Postgres basics</span></div>
+        <div class="row"><i class="ic"></i><span class="g">Renew the domain</span></div>
+        <div class="push"></div>
+        <div class="row q"><i class="ic"></i><span class="g">Trash</span></div>
+      </div>
+      <div class="rt">
+        <div class="wrow"><span class="nav"><i class="ic"></i><i class="ic"></i></span><div class="tab">Field notes</div><div class="tab cur">Launch plan</div><div class="tab">Tasks</div><div class="tab">+</div><span class="end"><span class="tg on">Details</span><span class="tg">Assistant</span></span></div>
+        <div class="under">
+          <div class="pf">
+            <div class="hd"><span class="soft">Studio /</span><b>Launch plan</b><span class="g"></span><span class="btn">Export</span><span class="btn">More</span></div>
+            <div class="cv">
+              <span class="nd" style="left:60px;top:70px">Draft the copy</span>
+              <span class="nd sel" style="left:210px;top:70px">Approved?</span>
+              <span class="nd" style="left:340px;top:70px">Ship it</span>
+              <span class="nd" style="left:60px;top:170px;white-space:normal;width:230px"><b>Why now.</b> The beta closes on the 14th, and the copy is the last thing open.</span>
+              <span class="fl" style="left:50%;transform:translateX(-50%);bottom:52px">Library tray, when open: Box · Circle · Diamond · Cylinder · Sticky</span>
+              <span class="fl" style="left:50%;transform:translateX(-50%);bottom:12px"><i class="ic"></i><i class="ic"></i><i class="ic"></i><i class="ic"></i><i class="ic"></i><i class="ic"></i><span class="soft">dock</span></span>
+              <span class="fl" style="right:10px;bottom:12px">46%</span>
+            </div>
+            <div class="ft"><b>Plan</b><span>Risks</span><span>Add page</span></div>
+          </div>
+          <div class="sp">
+            <div class="t">Flowchart</div>
+            <div class="soft">steps · in Launch plan</div>
+            <div class="f"><span>Edge 01 to 02</span><span>label</span></div>
+            <div class="f"><span>From</span><span>01 Draft the copy</span></div>
+            <div class="f"><span>To</span><span>02 Approved?</span></div>
+            <div class="h">Launch plan</div>
+            <div class="row q" style="padding-left:0"><span class="g">Layout</span><span>the board's own</span></div>
+            <div class="row q" style="padding-left:0"><span class="g">Tags</span><span>none</span></div>
+            <div class="row q" style="padding-left:0"><span class="g">Backlinks</span><span>1</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="legend"><span><b>Sidebar</b> 272, as now</span><span><b>Window row</b> 40: back, forward, tabs, the two panel buttons</span><span><b>Page header</b> 40: where, the page's views, its actions</span><span><b>Side panel</b> 360: Details or the Assistant</span><span><b>Foot</b> 32: the document's own pages</span><span><b>Canvas</b> 808 wide here</span></div>
+  <p class="cap">1440 px. The dock, the zoom cluster and the selection bar keep floating over the canvas, as now. Numbers are working sizes; depth 5 fixes them.</p>
+
+  <div class="pair">
+    <div class="scroll" style="max-width:100%;width:737px">
+      <div class="win w1024" role="img" aria-label="The same shell at 1024 pixels with Details open: the sidebar has stepped aside, and the page keeps 664 pixels.">
+        <div class="rt">
+          <div class="wrow"><span class="nav"><i class="ic"></i><i class="ic"></i><i class="ic"></i></span><div class="tab">Field notes</div><div class="tab cur">Launch plan</div><div class="tab">Tasks</div><div class="tab">+</div><span class="end"><span class="tg on">Details</span><span class="tg">Assistant</span></span></div>
+          <div class="under">
+            <div class="pf">
+              <div class="hd"><span class="soft">Studio /</span><b>Launch plan</b><span class="g"></span><span class="btn">Export</span><span class="btn">More</span></div>
+              <div class="cv">
+                <span class="nd" style="left:40px;top:60px">Draft the copy</span>
+                <span class="nd sel" style="left:190px;top:60px">Approved?</span>
+                <span class="nd" style="left:320px;top:60px">Ship it</span>
+                <span class="fl" style="left:50%;transform:translateX(-50%);bottom:12px"><i class="ic"></i><i class="ic"></i><i class="ic"></i><i class="ic"></i><i class="ic"></i><i class="ic"></i><span class="soft">dock</span></span>
+              </div>
+              <div class="ft"><b>Plan</b><span>Risks</span><span>Add page</span></div>
+            </div>
+            <div class="sp">
+              <div class="t">Flowchart</div>
+              <div class="soft">steps · in Launch plan</div>
+              <div class="f"><span>Edge 01 to 02</span><span>label</span></div>
+              <div class="f"><span>From</span><span>01 Draft the copy</span></div>
+              <div class="f"><span>To</span><span>02 Approved?</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="cap">1024 px, Details open. The sidebar has stepped aside (its toggle is the first mark in the window row) and comes back when the panel closes. The canvas keeps 664 px; today it gets 96.</p>
+    </div>
+    <div>
+      <div class="win w390" role="img" aria-label="The shell at 390 pixels: a window row with a menu button, the title and a panel button; the page header; the canvas; the foot pages.">
+        <div class="rt">
+          <div class="wrow" style="align-items:center"><span class="tg">Menu</span><b style="margin-left:6px">Launch plan</b><span class="soft" style="margin-left:5px">3 open</span><span class="end"><span class="tg">Panel</span></span></div>
+          <div class="under solo">
+            <div class="pf">
+              <div class="hd"><span class="soft">Studio /</span><b>Launch plan</b><span class="g"></span><span class="btn">More</span></div>
+              <div class="cv">
+                <span class="nd" style="left:14px;top:50px">Draft the copy</span>
+                <span class="nd" style="left:140px;top:50px">Approved?</span>
+                <span class="fl" style="left:50%;transform:translateX(-50%);bottom:12px"><i class="ic"></i><i class="ic"></i><i class="ic"></i><span class="soft">dock</span></span>
+              </div>
+              <div class="ft"><b>Plan</b><span>Risks</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="cap">390 px, as a check. The same rows survive: the tabs fold into the title and a count, the sidebar and the panel open as sheets.</p>
+    </div>
+  </div>
+
+  <h3>What holds in every option</h3>
+  <div class="scroll"><table>
+    <tr><th>Region</th><th>Holds</th><th>Belongs to</th></tr>
+    <tr><td>Sidebar</td><td>the vault's menu, find and run, the places, the files, Trash. Its toggle stays top left and never moves.</td><td>the window</td></tr>
+    <tr><td>Page</td><td>the file or the place, and everything that is its own</td><td>the file</td></tr>
+    <tr><td>Dock and tray</td><td>the board's tools float over the canvas, as now. <b>The library becomes a tray that rises from the dock</b>: it is something to take from, not something to read, so it stops being a tenant of the right edge.</td><td>the board</td></tr>
+    <tr><td>Details</td><td>the properties of what is in front: the selected item's, else the file's (tags, backlinks, a board's layout, a task's fields), in one home instead of four</td><td>the file, shown by the window</td></tr>
+    <tr><td>Display</td><td>one name for view options on every page, in place of Display, Show, Colour and filter, and a glyph</td><td>the page</td></tr>
+    <tr><td>Split, later</td><td>two pages side by side under one window row, each with its own header and foot; Details follows the page in focus. Not built now; nothing below blocks it.</td><td>the window</td></tr>
+  </table></div>
+
+  <h2>Decision 1: the right side</h2>
+  <p>Today the inspector, the library, the Assistant, a task's properties and the Graph's panel each claim the right edge and are added side by side (F1). With the library moved to the dock and view options moved to the header, two tenants are left: <b>Details</b> and the <b>Assistant</b>. The question is how they share.</p>
+
+  <div class="grid three">
+    <div>
+      <h4>A. One side panel <span class="rec">Recommended</span></h4>
+      <div class="bar" role="img" aria-label="1440 wide: sidebar 272, page 808, panel 360."><div style="flex:272">272</div><div class="c" style="flex:808">page 808</div><div class="p" style="flex:360">360</div></div>
+      <p class="barcap">1440, panel open</p>
+      <div class="bar" style="width:71.1%" role="img" aria-label="1024 wide: page 664, panel 360, sidebar stepped aside."><div class="c" style="flex:664">page 664</div><div class="p" style="flex:360">360</div></div>
+      <p class="barcap">1024, panel open, sidebar aside</p>
+      <div class="note"><p>One region, one width, one tenant at a time: Details or the Assistant, switched from two buttons that never move.</p><p><b>Optimises for</b> the page: it always knows how much it has. One rule to learn.</p><p><b>Costs</b> Details and the Assistant are never side by side. Asking the Assistant about a selection means its properties are a press away, not in view.</p><p><b>Like</b> Notion's and Linear's right sidebar, Figma's panel, Obsidian's right column.</p></div>
+    </div>
+    <div>
+      <h4>B. Two columns</h4>
+      <div class="bar" role="img" aria-label="1440 wide: sidebar 272, page 468, Details 320, Assistant 380."><div style="flex:272">272</div><div class="c" style="flex:468">page 468</div><div class="p" style="flex:320">320</div><div class="p" style="flex:380">380</div></div>
+      <p class="barcap">1440, both open</p>
+      <div class="bar" style="width:71.1%" role="img" aria-label="1024 wide: sidebar 256, page 448, Details 320, with the Assistant floating over."><div style="flex:256">256</div><div class="c" style="flex:448">page 448</div><div class="p" style="flex:320">320</div></div>
+      <p class="barcap">1024: the Assistant must float over</p>
+      <div class="note"><p>Details inside the page's frame, because it is the file's. The Assistant outside it, because it is the window's. Both can be open.</p><p><b>Optimises for</b> seeing a selection's properties while talking about it. The drawing matches the ownership rule exactly.</p><p><b>Costs</b> two widths, two closes, and a rule for the day they do not both fit, which at 1024 is every day. A split screen would need a Details column per page.</p><p><b>Like</b> VS Code with both side bars open.</p></div>
+    </div>
+    <div>
+      <h4>C. Nothing docks</h4>
+      <div class="bar" role="img" aria-label="1440 wide: sidebar 272, page 1168, with a floating card over part of it."><div style="flex:272">272</div><div class="c" style="flex:808">page 1168</div><div class="o" style="flex:360">card</div></div>
+      <p class="barcap">1440: the card covers part of the page</p>
+      <div class="bar" style="width:71.1%" role="img" aria-label="1024 wide: sidebar 256, page 768, with a floating card over part of it."><div style="flex:256">256</div><div class="c" style="flex:408">page 768</div><div class="o" style="flex:360">card</div></div>
+      <p class="barcap">1024: the same</p>
+      <div class="note"><p>Details is a card that floats by the selection; the Assistant is a card that floats at the corner. The page never changes width.</p><p><b>Optimises for</b> a whole canvas and no reflow, in the spirit of the dock.</p><p><b>Costs</b> the cards cover what they describe. A note's text sits under the Assistant. A board item with twelve fields does not fit a card.</p><p><b>Like</b> Miro's and Whimsical's context bars, Notion AI's corner window.</p></div>
+    </div>
+  </div>
+
+  <h2>Decision 2: the rows above the page</h2>
+  <p>Before the first row of content there is one row on a board, two on the Calendar and three on Tasks, and one more on each once a second tab opens (F2). The global Assistant button sits among the file's own actions.</p>
+  <div class="scroll"><table>
+    <tr><th>Rows before content</th><th class="num">Board</th><th class="num">Note</th><th class="num">Calendar</th><th class="num">Tasks</th><th>What moves when a second tab opens</th></tr>
+    <tr><td>Today</td><td class="num">1 or 2</td><td class="num">1 or 2</td><td class="num">2 or 3</td><td class="num">3 or 4</td><td>the whole page, down a row</td></tr>
+    <tr><td>A. Window row and page header</td><td class="num">2</td><td class="num">2</td><td class="num">2</td><td class="num">2</td><td>nothing</td></tr>
+    <tr><td>B. One row</td><td class="num">1</td><td class="num">1</td><td class="num">1 or 2</td><td class="num">2</td><td>nothing, but controls wrap when tabs crowd them</td></tr>
+    <tr><td>C. As now, tidied</td><td class="num">1 or 2</td><td class="num">1 or 2</td><td class="num">2 or 3</td><td class="num">2 or 3</td><td>the whole page, down a row</td></tr>
+  </table></div>
+
+  <h3>A. Window row and page header <span class="rec">Recommended</span></h3>
+  <p>Two rows, on every page, at any number of tabs. The <b>window row</b> holds only the window's things. The <b>page header</b> holds only the page's, always in the same order: where you are, the page's views, then Display, the main action and More. Here it is on four pages.</p>
+  <div class="scroll">
+    <div class="strip" role="img" aria-label="The two rows on a board: window row, then Studio, Launch plan, Export, More.">
+      <div class="wrow"><span class="nav"><i class="ic"></i><i class="ic"></i></span><div class="tab">Field notes</div><div class="tab cur">Launch plan</div><div class="tab">Tasks</div><div class="tab">Calendar</div><div class="tab">+</div><span class="end"><span class="tg">Details</span><span class="tg">Assistant</span></span></div>
+      <div class="hd"><span class="soft">Studio /</span><b>Launch plan</b><span class="g"></span><span class="btn">Export</span><span class="btn">More</span></div>
+      <div class="body">A board: the canvas starts here</div>
+    </div>
+    <div class="strip" role="img" aria-label="The two rows on a note: window row, then launch, Write the copy, More.">
+      <div class="wrow"><span class="nav"><i class="ic"></i><i class="ic"></i></span><div class="tab cur">Write the copy</div><div class="tab">Launch plan</div><div class="tab">Tasks</div><div class="tab">Calendar</div><div class="tab">+</div><span class="end"><span class="tg on">Details</span><span class="tg">Assistant</span></span></div>
+      <div class="hd"><span class="soft">Studio / launch /</span><b>Write the copy</b><span class="g"></span><span class="btn">More</span></div>
+      <div class="body">A task: the note starts here. Its status, due date and priority are in Details.</div>
+    </div>
+    <div class="strip" role="img" aria-label="The two rows on Tasks: window row, then Tasks, a switch of Open, Done and All, Filter, Display, New task.">
+      <div class="wrow"><span class="nav"><i class="ic"></i><i class="ic"></i></span><div class="tab">Field notes</div><div class="tab">Launch plan</div><div class="tab cur">Tasks</div><div class="tab">Calendar</div><div class="tab">+</div><span class="end"><span class="tg">Details</span><span class="tg">Assistant</span></span></div>
+      <div class="hd"><b>Tasks</b><span class="seg"><span class="on">Open 4</span><span>Done 1</span><span>All</span></span><span class="g"></span><span class="btn">Filter</span><span class="btn">Display</span><span class="btn p">New task</span></div>
+      <div class="body">Tasks: In progress 1 starts here. List or Board, the order and the tags are in Display and Filter.</div>
+    </div>
+    <div class="strip" role="img" aria-label="The two rows on the Calendar: window row, then Calendar, December 2026, a switch of Month, Week, Rows and Days, Today, Display, New event.">
+      <div class="wrow"><span class="nav"><i class="ic"></i><i class="ic"></i></span><div class="tab">Field notes</div><div class="tab">Launch plan</div><div class="tab">Tasks</div><div class="tab cur">Calendar</div><div class="tab">+</div><span class="end"><span class="tg">Details</span><span class="tg">Assistant</span></span></div>
+      <div class="hd"><b>Calendar</b><span class="soft">December 2026</span><span class="seg"><span class="on">Month</span><span>Week</span><span>Rows</span><span>Days</span></span><span class="g"></span><span class="btn">Today</span><span class="btn">Display</span><span class="btn p">New event</span></div>
+      <div class="body">The Calendar: Mon 30 starts here</div>
+    </div>
+  </div>
+  <div class="grid two" style="margin-top:14px">
+    <div class="note"><p><b>Optimises for</b> the same job in the same place on every page, and a page that never jumps. The window row is also the desktop app's title bar, so on a board with one tab it costs one row more than today and nothing more than today with two.</p></div>
+    <div class="note"><p><b>Costs</b> 40 px of a board's canvas when only one tab is open. Tasks loses its permanent filter field and tag picker to a Filter button. <b>Like</b> Linear and Notion (a tab or title row, then a header with Filter and Display).</p></div>
+  </div>
+  <div class="grid two" style="margin-top:20px">
+    <div class="note"><h4>B. One row</h4><p>The tabs are the titles, and the page's controls sit at the right of the same row. <b>Optimises for</b> height: 40 px back on every page. <b>Costs</b> no room for where a file lives; at 1024 px with four tabs Tasks' controls do not fit and wrap, so the row count is not fixed after all. <b>Like</b> Arc and Things.</p></div>
+    <div class="note"><h4>C. As now, tidied</h4><p>A top bar, a tab row from the second tab, and a page's own row where it needs one, with the names and order made the same. <b>Optimises for</b> the least change. <b>Costs</b> the page still jumps at the second tab, and the row count still varies by page, which is the finding.</p></div>
+  </div>
+
+  <h2>Decision 3: where a document's own pages go</h2>
+  <p>A board's pages and a table's tabs run along the foot and look like the window's tabs, with the same shape, close button and plus (F4). The recommended header already takes the <i>ways of looking</i> at a page (Open, Done, All; Month, Week). This is about the <i>parts of a document</i>, which are written in its file.</p>
+  <div class="grid three">
+    <div>
+      <h4>A. At the foot, redrawn <span class="rec">Recommended</span></h4>
+      <div class="mini" role="img" aria-label="A board with its pages Plan and Risks as plain words along the foot.">
+        <div class="hd"><span class="soft">Studio /</span><b>Launch plan</b><span class="g"></span><span class="btn">More</span></div>
+        <div class="cv"></div>
+        <div class="ft"><b>Plan</b><span>Risks</span><span>Add page</span></div>
+      </div>
+      <div class="note" style="margin-top:8px"><p>They stay where sheets are in a spreadsheet, and stop looking like tabs: plain words, the current one marked by weight and a rule, no close button (a page is removed from its menu), and "Add page" in words.</p><p><b>Costs</b> a row at the foot of a board with pages, as now. <b>Like</b> Excel and Google Sheets.</p></div>
+    </div>
+    <div>
+      <h4>B. In the header</h4>
+      <div class="mini nofoot" role="img" aria-label="A board with its pages Plan and Risks as a switch in the header.">
+        <div class="hd"><span class="soft">Studio /</span><b>Launch plan</b><span class="seg"><span class="on">Plan</span><span>Risks</span><span>+</span></span><span class="g"></span><span class="btn">More</span></div>
+        <div class="cv"></div>
+      </div>
+      <div class="note" style="margin-top:8px"><p>Parts and views share the header's one switch, so there is a single place to look on every page.</p><p><b>Costs</b> a board with eight pages crowds its header at 1024 px, and two tab-like rows sit one above the other, which is F4 again, closer together. <b>Like</b> Notion's database views.</p></div>
+    </div>
+    <div>
+      <h4>C. In the path</h4>
+      <div class="mini nofoot" role="img" aria-label="A board with its current page, Plan, as the last step of the path in the header, opening a menu.">
+        <div class="hd"><span class="soft">Studio / Launch plan /</span><b>Plan</b><span class="btn">2 pages</span><span class="g"></span><span class="btn">More</span></div>
+        <div class="cv"></div>
+      </div>
+      <div class="note" style="margin-top:8px"><p>The page is the last step of the path, and a menu lists the others. No row at all.</p><p><b>Costs</b> the other pages are out of sight, and moving between two of them is two presses each time. A table's tabs, which people flick between, suffer most. <b>Like</b> Figma's page menu.</p></div>
+    </div>
+  </div>
+
+  <h2>Decision 4: what gives way when the window narrows</h2>
+  <p>The shell has one breakpoint, at 720 px. Between there and about 1200 px, where a laptop and a half-screen window live, nothing changes and the page takes what is left (F7). Each option below is measured by the same figure: how many pixels of the page are left in view with the side panel open.</p>
+  <div class="scroll"><table>
+    <tr><th>Window</th><th class="num">A. The page is protected</th><th class="num">B. The panel overlays</th><th class="num">C. A rail</th></tr>
+    <tr><td>1440</td><td class="num">808</td><td class="num">808</td><td class="num">808</td></tr>
+    <tr><td>1200</td><td class="num">568</td><td class="num">568 of 928, under a drawer</td><td class="num">792</td></tr>
+    <tr><td>1024</td><td class="num">664, sidebar aside</td><td class="num">408 of 768, under a drawer</td><td class="num">616</td></tr>
+    <tr><td>800</td><td class="num">440 of 800, under a drawer</td><td class="num">208 of 568, under a drawer</td><td class="num">392</td></tr>
+  </table></div>
+
+  <h3>A. The page is protected <span class="rec">Recommended</span></h3>
+  <p>The page has a floor of 560 px. When the window cannot give it that, regions give way in a fixed order, and come back in the reverse order when there is room.</p>
+  <div class="bar" role="img" aria-label="At 1440: sidebar 272, page 808, panel 360."><div style="flex:272">sidebar 272</div><div class="c" style="flex:808">page 808</div><div class="p" style="flex:360">panel 360</div></div>
+  <p class="barcap">1440 and down to 1192: everything docks.</p>
+  <div class="bar" style="width:71.1%" role="img" aria-label="At 1024: the sidebar steps aside; page 664, panel 360."><div class="c" style="flex:664">page 664</div><div class="p" style="flex:360">panel 360</div></div>
+  <p class="barcap">Under 1192, here 1024: <b>first the sidebar steps aside</b> while the panel is open. Its toggle and a hover still show it, over the page.</p>
+  <div class="bar" style="width:55.6%" role="img" aria-label="At 800: the page is 800 wide and the panel is a drawer over 360 of it."><div class="c" style="flex:440">page 800</div><div class="o" style="flex:360">drawer 360</div></div>
+  <p class="barcap">Under 920, here 800: <b>then the panel becomes a drawer</b> over the page, closed by Escape or a press outside it.</p>
+  <div class="bar" style="width:27.1%" role="img" aria-label="At 390: the page fills the window."><div class="c" style="flex:1">page 390</div></div>
+  <p class="barcap">Under 720, here 390: <b>last, both are sheets</b>, the tabs fold into the title, and controls grow to 44 px, as now.</p>
+  <div class="grid two">
+    <div class="note"><p><b>Optimises for</b> the thing being worked on. The widths that trigger each step come from the floor and the regions' own widths, so a sidebar somebody dragged wider is honoured. <b>Costs</b> the sidebar moves without being asked, once, when a panel opens on a laptop. <b>Like</b> VS Code and Linear, which fold the navigation first.</p></div>
+    <div class="note"><p><b>B. The panel overlays</b> under 1280 px and nothing reflows. Simple, but the drawer covers the canvas being edited: 408 px in view at 1024. <b>C. A rail</b> shrinks the sidebar to a 48 px strip of place marks under 1280 px. The page does well, but it adds a third sidebar state and brings back the unlabelled marks depth 2 turned down.</p></div>
+  </div>
+
+  <h2>What this answers, and what it leaves</h2>
+  <div class="scroll"><table>
+    <tr><th>Finding</th><th>With the recommended options</th></tr>
+    <tr><td>F1</td><td>One side panel with two tenants and one rule. The library is a tray of the dock, view options are Display, and properties have one home. At 1440 px the canvas keeps 808 px, not 116.</td></tr>
+    <tr><td>F2</td><td>Two rows on every page, the window's and the page's, in one order. View options have one name. The Assistant leaves the file's actions.</td></tr>
+    <tr><td>F4</td><td>The window's tabs are tabs; a document's pages are plain words at the foot; ways of looking are a switch in the header.</td></tr>
+    <tr><td>F7</td><td>A floor for the page and a fixed order of giving way, in place of one breakpoint.</td></tr>
+  </table></div>
+  <p class="cap">Left for depth 4: each screen drawn inside this skeleton at 1440 and 1024 px, including what Details shows for a task (whether it opens by itself), Home's composition, Settings, the empty vault and the first run.</p>
+
+  <div class="ask">
+    <h3 style="margin-top:0">What needs deciding</h3>
+    <ol>
+      <li><b>The right side.</b> One side panel (recommended), two columns, or nothing docks.</li>
+      <li><b>The rows above the page.</b> Window row and page header (recommended), one row, or as now, tidied.</li>
+      <li><b>A document's pages.</b> At the foot, redrawn (recommended), in the header, or in the path.</li>
+      <li><b>Giving way.</b> The page is protected (recommended), the panel overlays, or a rail.</li>
+    </ol>
+    <p style="margin:10px 0 0">The library as a tray of the dock, Details as the one home for properties, and Display as the one name for view options hold in every option. Say so if any of them is wrong.</p>
+  </div>
+</div>

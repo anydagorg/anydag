@@ -1,0 +1,227 @@
+<title>AnyDag Tasks Model</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap">
+<style>
+/* Layout: one reading column, 1080 wide; each frame is a viewport scaled to its column; no hue anywhere. */
+:root {
+  --bg: #f7f7f7; --surface: #ffffff; --fg: #161616; --soft: #585858; --line: #d4d4d4;
+  --fill-1: #ececec; --fill-2: #d9d9d9; --fill-3: #b9b9b9; --strong: #2a2a2a; --on-strong: #ffffff;
+  --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141414; --surface: #1d1d1d; --fg: #ededed; --soft: #a8a8a8; --line: #3a3a3a;
+  --fill-1: #262626; --fill-2: #353535; --fill-3: #555555; --strong: #e6e6e6; --on-strong: #141414; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 400 15px/1.55 var(--sans); margin: 0; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 40px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 30px/1.2 var(--sans); margin: 0 0 8px; text-wrap: balance; }
+h2 { font: 600 20px/1.3 var(--sans); margin: 56px 0 10px; text-wrap: balance; }
+h3 { font: 600 15px/1.4 var(--sans); margin: 0 0 4px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+.lede { font-size: 17px; color: var(--soft); max-width: 62ch; }
+.soft { color: var(--soft); }
+.grid { display: grid; gap: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 16px; }
+.three { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.box p:last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; min-width: 680px; }
+th, td { text-align: left; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 600; }
+.scroll { overflow-x: auto; margin: 20px 0 16px; }
+.cap { font-size: 13px; color: var(--soft); margin: 10px 0 0; }
+.tag { font: 600 11px var(--sans); border: 1px solid var(--strong); border-radius: 999px; padding: 1px 8px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+.dir { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; align-items: start; }
+.dir .box.rec { border: 1.5px solid var(--strong); }
+.hl { font: 700 24px/1.15 var(--sans); letter-spacing: -0.02em; margin: 8px 0 10px; text-wrap: balance; }
+
+
+/* The task module, depth T1: the findings and the window sketch the directions are drawn in. No hue anywhere. */
+:root { --mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace; }
+h3 .tag { vertical-align: 2px; }
+.note { font-size: 14px; min-width: 0; margin-top: 8px; }
+.note p { margin-bottom: 6px; max-width: 76ch; }
+.scroll { margin: 10px 0 8px; }
+.findings { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+.finding { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+.finding h3 { display: flex; gap: 8px; align-items: baseline; }
+.finding p { font-size: 14px; margin-bottom: 0; }
+.finding img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 6px; margin-top: 12px; }
+.num { flex: none; font: 600 12px var(--sans); color: var(--soft); border: 1px solid var(--fill-3); border-radius: 999px; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+
+.tk { display: grid; grid-template-columns: 172px minmax(0, 1fr); height: 344px; min-width: 760px; border: 1px solid var(--fill-3); border-radius: 10px; overflow: hidden; background: var(--surface); color: var(--fg); font: 400 11.5px/1.4 var(--sans); }
+.tk .sb { background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 6px; display: grid; align-content: start; gap: 1px; min-width: 0; }
+.tk .r { display: flex; align-items: center; gap: 6px; height: 22px; padding: 0 6px; border-radius: 6px; white-space: nowrap; min-width: 0; }
+.tk .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tk .n { color: var(--soft); font-size: 10.5px; font-weight: 400; }
+.tk .sb .cur { background: var(--surface); font-weight: 600; }
+.tk .lab { font: 600 9.5px/1.4 var(--sans); color: var(--soft); padding: 9px 6px 2px; }
+.tk .fld { display: flex; justify-content: space-between; align-items: center; height: 22px; padding: 0 6px; margin: 4px 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--soft); }
+.tk .kb { font: 600 9px var(--mono); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+.tk .rt { display: grid; grid-template-rows: 34px minmax(0, 1fr); min-width: 0; }
+.tk .hd { display: flex; align-items: center; gap: 10px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tk .hd b { font-size: 12.5px; }
+.tk .q { color: var(--soft); }
+.tk .pb { background: var(--strong); color: var(--on-strong); font-weight: 600; border-radius: 6px; padding: 2px 9px; }
+.tk .pg { width: 110px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.tk .pg i { display: block; width: 55.5%; height: 100%; background: var(--strong); }
+.tk .ls { overflow: hidden; }
+.tk .bd { display: flex; gap: 6px; align-items: center; height: 24px; padding: 0 12px; font-weight: 600; background: var(--fill-1); border-bottom: 1px solid var(--line); }
+.tk .bd .f { margin-left: auto; font-weight: 400; color: var(--soft); font-size: 10.5px; }
+.tk .tr { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tk .tr .f { color: var(--soft); font-size: 10.5px; }
+.tk .tr .w { font-weight: 600; font-size: 10.5px; }
+.tk .tr.done .g { color: var(--soft); }
+.tk .tr.pull { color: var(--soft); border-bottom: 0; }
+.tk .id { flex: none; width: 24px; font: 400 10.5px var(--mono); color: var(--soft); }
+.tk .s { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.tk .s.bk { border-style: dashed; }
+.tk .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.tk .s.dn { background: var(--soft); }
+.tk .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+
+/* The task module, depth T2: the file, the anatomy card and the seven state marks. No hue anywhere. */
+.src { margin: 0 0 10px; padding: 12px 14px; background: var(--fill-1); border: 1px solid var(--line); border-radius: 8px; font: 400 12px/1.6 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.box .src { font-size: 11.5px; padding: 8px 10px; }
+.box > .m { margin: 8px 0 10px; }
+ol { padding-left: 20px; max-width: 68ch; }
+ol li { margin-bottom: 6px; }
+
+.m { font: 400 12px/1.4 var(--sans); color: var(--fg); }
+.m .s, .m.line .s { flex: none; display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .s.in { border-style: dotted; }
+.m .s.bk { border-style: dashed; }
+.m .s.ip { background: linear-gradient(90deg, var(--soft) 50%, transparent 50%); }
+.m .s.rv { background: conic-gradient(var(--soft) 0 75%, transparent 0); }
+.m .s.dn { background: var(--soft); }
+.m .s.cx { background: linear-gradient(45deg, transparent 43%, var(--soft) 43% 57%, transparent 57%); }
+.m .st { display: grid; grid-template-columns: 12px 96px minmax(0, 1fr); gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.m .st:last-child { border-bottom: 0; }
+.m .st span:last-child { color: var(--soft); }
+.m.line { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); white-space: nowrap; }
+.m .g { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.m .id { flex: none; font: 400 11px var(--mono); color: var(--soft); }
+.m .f { color: var(--soft); font-size: 11px; }
+.m .w { font-weight: 600; font-size: 11px; }
+.m.card { background: var(--surface); border: 1px solid var(--fill-3); border-radius: 10px; padding: 14px 16px; margin-bottom: 10px; }
+.m.card .top { display: flex; align-items: center; gap: 8px; }
+.m.card .ttl { font-size: 15px; }
+.m.card .props { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0 10px; }
+.m.card .props span { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--soft); font-size: 11px; }
+.m.card p { margin: 0 0 6px; max-width: none; }
+.m.card .chk { display: flex; align-items: center; gap: 7px; padding: 1px 0; }
+.m .c { flex: none; width: 11px; height: 11px; border-radius: 3px; border: 1.5px solid var(--soft); box-sizing: border-box; }
+.m .c.on { background: var(--soft); }
+.m.card .sec { font-weight: 600; margin: 12px 0 5px; padding-top: 9px; border-top: 1px solid var(--line); }
+.m.card .sec .n { font-weight: 400; color: var(--soft); margin-left: 4px; }
+.m.card .m.line { margin-bottom: 4px; height: 26px; }
+.m.card .log { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 8px; padding: 2px 0; color: var(--soft); }
+.m.card .log.say { color: var(--fg); }
+.m.card .log span { color: var(--soft); }
+</style>
+
+<div class="wrap">
+  <p class="soft" style="font-size:13px">AnyDag design refresh, issue 652 · the task module, depth T2 · 4 December 2026</p>
+  <h1>What a task is</h1>
+  <p class="lede">The thing itself, before any screen: what it is called, the states it moves through, what it remembers and how tasks know each other. Time, projects and converting are the next depth.</p>
+
+  <h2>A task, in the folder and in the app</h2>
+  <div class="grid two">
+    <div><h3>The file</h3><pre class="src">---
+title: Interview customers
+kind: task
+number: 31
+state: in-progress
+priority: high
+project: Launch
+tags: [research]
+---
+Five calls about the export, to hear where people get stuck.
+
+- [x] Pick five customers
+- [ ] Write the questions
+
+## Log
+- 2026-11-30 09:12  Made, in Inbox
+- 2026-11-30 09:40  Inbox to Todo
+- 2026-12-02 10:05  Todo to In progress
+- 2026-12-03 16:30  Two calls done. Both stopped at the CSV step.</pre><p class="cap">A Markdown file like any note. The lines at the top say what it is; the log at the foot is plain text another editor can read.</p></div>
+    <div><h3>The same task, as the app understands it</h3><div class="m card">
+  <div class="top"><span class="s ip"></span><span class="id">#31</span><b class="ttl">Interview customers</b></div>
+  <div class="props"><span>In progress</span><span>High</span><span>Launch</span><span>research</span><span>Mine</span></div>
+  <p>Five calls about the export, to hear where people get stuck.</p>
+  <div class="chk"><span class="c on"></span>Pick five customers</div>
+  <div class="chk"><span class="c"></span>Write the questions</div>
+  <div class="sec">Sub-tasks <span class="n">1 of 2</span></div>
+  <div class="m line"><span class="s dn"></span><span class="id">#37</span><span class="g">Book the calls</span></div>
+  <div class="m line"><span class="s td"></span><span class="id">#38</span><span class="g">Write up what was heard</span><span class=w>Blocked by #37</span></div>
+  <div class="sec">Log</div>
+  <div class="log"><span>30 Nov</span>Made, in Inbox</div>
+  <div class="log"><span>30 Nov</span>Inbox to Todo</div>
+  <div class="log"><span>2 Dec</span>Todo to In progress</div>
+  <div class="log say"><span>3 Dec</span>Two calls done. Both stopped at the CSV step.</div>
+</div><p class="cap">Not a screen. The parts a screen will have to place: the number and state, the properties, the description, the sub-tasks and the log.</p></div>
+  </div>
+  <p class="cap">Drawn with every recommendation below. The week a task is planned for, its dates and its project are depth T3.</p>
+
+  <h2>Settled with no fork</h2>
+  <div class="grid three">
+    <div class="box"><h3>A line says the kind</h3><p><code>kind: task</code>. Today a task is any note with a <code>status:</code>, so a note cannot keep its state when it stops being a task. With a line of its own the kind can change and everything else stays.</p></div>
+    <div class="box"><h3>Priority stays four words</h3><p>Urgent, high, medium, low, or none. It was decided in #311 and nothing in the audit argues with it.</p></div>
+    <div class="box"><h3>Labels are tags</h3><p>A task carries the vault's tags like any document. There is no second vocabulary.</p></div>
+    <div class="box"><h3>Who is me, unless it says so</h3><p>No line means mine. <code>who:</code> names an agent, and <i>In review</i> is where its work comes back (T1.2).</p></div>
+    <div class="box"><h3>One click still finishes</h3><p>The mark is the checkbox, with the Undo where the click was. Cancelling is in the menu. A finished task reopened goes to Todo.</p></div>
+    <div class="box"><h3>The description is a note</h3><p>The whole editor: headings, equations, pictures, links to anything in the vault. Check items stay for the small steps.</p></div>
+  </div>
+
+  <h2>Decision 1: what a task is called</h2>
+  <div class="dir">
+    <div class="box rec"><h3>A. A number in the vault <span class="tag">Recommended</span></h3><div class="m line"><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>Launch · High</span></div><p><code>#31</code>, counted once for the whole vault and never reused. Typed in a note it links; typed in find and run it opens. It is minted when something first becomes a task and stays through every conversion.</p><p class="soft">GitHub's. Short, and it does not change when a task moves project. It says nothing about which project a task is in.</p></div>
+    <div class="box"><h3>B. A key for each project</h3><div class="m line"><span class="s ip"></span><span class="id wide">LAU-31</span><span class="g">Interview customers</span><span class=f>High</span></div><p><code>LAU-31</code>: the project's letters and its own count.</p><p class="soft">Linear's. The name says where the task belongs. Every project needs letters, a task with no project needs some too, and moving a task between projects renames it.</p></div>
+    <div class="box"><h3>C. No number</h3><div class="m line"><span class="s ip"></span><span class="g">Interview customers</span><span class=f>Launch · High</span></div><p>The title is the name, as today, and a link is a link to the file.</p><p class="soft">Things, Notion and Obsidian. Nothing to mint or keep. A task cannot be said, typed or found by anything shorter than its title.</p></div>
+  </div>
+
+  <h2>Decision 2: the states</h2>
+  <div class="dir">
+    <div class="box rec"><h3>A. Seven, fixed <span class="tag">Recommended</span></h3><div class="m"><div class="st"><span class="s in"></span><b>Inbox</b><span>captured, not yet decided</span></div><div class="st"><span class="s bk"></span><b>Backlog</b><span>worth doing, not now</span></div><div class="st"><span class="s td"></span><b>Todo</b><span>next</span></div><div class="st"><span class="s ip"></span><b>In progress</b><span>being worked on</span></div><div class="st"><span class="s rv"></span><b>In review</b><span>the work is back and waits for me</span></div><div class="st"><span class="s dn"></span><b>Done</b><span>finished</span></div><div class="st"><span class="s cx"></span><b>Cancelled</b><span>decided not to</span></div></div><p>Three that wait, two under way, two finished. Inbox is where a captured thought lands; In review is where an agent's work, or anything waiting on my look, sits.</p><p class="soft">Linear's defaults, named once for everyone. The file, the app and an agent all know the same seven words. They cannot be renamed or added to.</p></div>
+    <div class="box"><h3>B. Yours, in three groups</h3><div class="m"><div class="st"><span class="s in"></span><b>Inbox</b><span>captured, not yet decided</span></div><div class="st"><span class="s bk"></span><b>Later</b><span>worth doing, not now</span></div><div class="st"><span class="s td"></span><b>Todo</b><span>next</span></div><div class="st"><span class="s ip"></span><b>In progress</b><span>being worked on</span></div><div class="st"><span class="s rv"></span><b>Waiting on someone</b><span>the work is back and waits for me</span></div><div class="st"><span class="s dn"></span><b>Done</b><span>finished</span></div><div class="st"><span class="s cx"></span><b>Cancelled</b><span>decided not to</span></div></div><p>The same seven to start with. In Settings a state can be renamed, added or removed, inside waiting, under way and finished.</p><p class="soft">Linear's workflow settings. It fits any way of working. It costs a settings page, a list in the vault every reader must look up, and columns that differ from vault to vault.</p></div>
+    <div class="box"><h3>C. Five, fixed</h3><div class="m"><div class="st"><span class="s bk"></span><b>Backlog</b><span>worth doing, not now</span></div><div class="st"><span class="s td"></span><b>Todo</b><span>next</span></div><div class="st"><span class="s ip"></span><b>In progress</b><span>being worked on</span></div><div class="st"><span class="s dn"></span><b>Done</b><span>finished</span></div><div class="st"><span class="s cx"></span><b>Cancelled</b><span>decided not to</span></div></div><p>Backlog, Todo, In progress, Done, Cancelled. A captured thought is a Backlog task with a mark, and returned work is In progress.</p><p class="soft">The fewest words. Inbox and review become marks beside the state, two more things to learn instead of two more states.</p></div>
+  </div>
+  <p class="cap">GitHub has open and closed, with <i>not planned</i>; its Projects add a status of your own. Things has open, completed and cancelled, with Someday as a place.</p>
+
+  <h2>Decision 3: what a task remembers</h2>
+  <div class="dir">
+    <div class="box rec"><h3>A. A log, kept in the file <span class="tag">Recommended</span></h3><pre class="src">## Log
+- 2026-12-02 10:05  Todo to In progress
+- 2026-12-03 16:30  Two calls done.</pre><p>The app adds a line when the state, the week, the project or the owner changes, and you add lines of your own: what was tried, why it slipped. It is the last section of the file.</p><p class="soft">GitHub's timeline and Linear's activity, for one person. A task explains itself months later. Every change of state is a line written to the file, which shows in git and in sync.</p></div>
+    <div class="box"><h3>B. Dates only</h3><pre class="src">made: 2026-11-30
+started: 2026-12-02
+finished:</pre><p>Three lines the app keeps: when it was made, started and finished. Anything else is whatever you type in the description.</p><p class="soft">Enough to see how long things take, and almost nothing is written. Why a task slipped, or what an agent did, has nowhere to go.</p></div>
+    <div class="box"><h3>C. Nothing</h3><pre class="src">(no lines)</pre><p>As today: the file's own modified time.</p><p class="soft">Nothing to keep. Finding 4 stands.</p></div>
+  </div>
+
+  <h2>Decision 4: how tasks know each other</h2>
+  <div class="dir">
+    <div class="box rec"><h3>A. Sub-tasks, and blocked by <span class="tag">Recommended</span></h3><div class="m line"><span class="s td"></span><span class="id">#38</span><span class="g">Write up what was heard</span><span class=w>Blocked by #37</span></div><p>A sub-task is a task with a <code>parent:</code>, so it has a number, a state and a week of its own, and its parent shows <i>1 of 2</i>. <code>blocked-by:</code> names a task that must finish first, and the list says so. Check items stay for steps too small to track.</p><p class="soft">GitHub's sub-issues and Linear's relations, without <i>related</i> and <i>duplicate</i>: a link in the text already says related. Two more lines to keep true.</p></div>
+    <div class="box"><h3>B. Sub-tasks only</h3><div class="m line"><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>1 of 2</span></div><p><code>parent:</code> and nothing else.</p><p class="soft">Breaking work down is the common need. Waiting on another task is said in words, in the description.</p></div>
+    <div class="box"><h3>C. Check items only</h3><div class="m line"><span class="s ip"></span><span class="id">#31</span><span class="g">Interview customers</span><span class=f>1 of 2 items</span></div><p>As today: a step is a line in the description.</p><p class="soft">Nothing to add. A step cannot have its own state, date or week, and finding 8 stands.</p></div>
+  </div>
+
+  <h2>Left out, and why</h2>
+  <div class="scroll"><table>
+    <tr><th>Not in the model</th><th>Why</th></tr>
+    <tr><td>Estimates and points</td><td>One person's week is measured by how many tasks it holds. They can be added without changing anything here.</td></tr><tr><td>Recurring tasks</td><td>A rule that makes tasks is its own design, and events do not recur yet either.</td></tr><tr><td>Reminders and notifications</td><td>Out of tasks and of the calendar today; a decision for the whole app.</td></tr><tr><td>Other people</td><td>The vault has one user. <i>Who</i> is me or an agent.</td></tr><tr><td>Fields of your own</td><td>Tags already say what a task is about. A custom field is a settings surface and a line no other reader understands.</td></tr><tr><td>Time tracking</td><td>The log says when a task started and finished, which is enough to see how long things take.</td></tr>
+  </table></div>
+
+  <h2>What is asked</h2>
+  <ol>
+    <li><b>What a task is called.</b> A number in the vault; a key for each project; or no number. Recommended: <b>a number in the vault</b>.</li>
+    <li><b>The states.</b> Seven, fixed; yours, in three groups; or five, fixed. Recommended: <b>seven, fixed</b>.</li>
+    <li><b>What a task remembers.</b> A log kept in the file; dates only; or nothing. Recommended: <b>a log</b>.</li>
+    <li><b>How tasks know each other.</b> Sub-tasks and blocked by; sub-tasks only; or check items only. Recommended: <b>sub-tasks and blocked by</b>.</li>
+  </ol>
+</div>

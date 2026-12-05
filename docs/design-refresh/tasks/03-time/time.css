@@ -1,0 +1,19 @@
+
+/* The task module, depth T3: a list small enough to sit in an option, the project card and the map of kinds. No hue. */
+.tk.mini { display: block; height: auto; min-width: 0; margin: 8px 0 10px; }
+.tk.mini .hd { height: 30px; }
+.tk.mini .ls .tr:last-child { border-bottom: 0; }
+.tk.mini .tr .g { overflow: hidden; text-overflow: ellipsis; }
+.m.card .prog { display: flex; align-items: center; gap: 8px; color: var(--soft); margin: 0 0 10px; }
+.m.card .pg { width: 120px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.m.card .pg i { display: block; height: 100%; background: var(--strong); }
+.m.card .ms { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; margin: 8px 0 5px; }
+.m.card .ms span { color: var(--soft); font-size: 11px; }
+.map { display: block; width: 100%; max-width: 720px; height: auto; margin: 12px 0 4px; }
+.map .nd rect { fill: var(--surface); stroke: var(--fill-3); stroke-width: 1.2; }
+.map text { font-family: var(--sans); text-anchor: middle; fill: var(--fg); }
+.map .nm { font-size: 15px; font-weight: 600; }
+.map .sb { font-size: 11.5px; fill: var(--soft); font-family: var(--mono); }
+.map .lb { font-size: 11.5px; fill: var(--soft); }
+.map .ar { fill: none; stroke: var(--soft); stroke-width: 1.3; }
+.map .ah { fill: var(--soft); }

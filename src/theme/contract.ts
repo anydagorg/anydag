@@ -53,6 +53,14 @@ interface ThemeColor {
    * instead of the pale halo a light `outlineSoft` made.
    */
   shadow: string;
+  /**
+   * What a dialog dims the page behind it with.
+   *
+   * A role of its own so a theme can tune its shadows without moving its scrim; the two started as
+   * the same value in every theme. Translucent and darker than the paper, for the shadow's reasons:
+   * a mix of `ink` would lighten the page in a dark theme.
+   */
+  scrim: string;
   /** Dashed border of a node we do not own. */
   externalBorder: string;
 
@@ -674,6 +682,13 @@ interface ThemeUi {
   motion: { fast: number; base: number; ease: string };
   /** Control heights, px: small, default, and a finger's (under 720px). */
   control: { sm: number; md: number; touch: number };
+  /**
+   * Row heights, px, at the Default text size (#663, decision 5.1): `list` is a line of a page's list
+   * (a task, a result, a file on Home, a line in the Trash), `sidebar` a row of the sidebar and of a
+   * menu, which are the same row. Both carry `text.md`. The chrome multiplies them by the person's
+   * Text size (`--chrome-row-*`); under 720px a row is `control.touch` instead.
+   */
+  row: { list: number; sidebar: number };
   /** The focus ring: its width and its gap from the control, px. */
   focus: { width: number; offset: number };
   /** Spacing steps, px, on `metric.grid`'s rhythm. */

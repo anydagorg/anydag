@@ -1,0 +1,22 @@
+
+/* The calendar, depth C6: what the calendar's own shapes read from a theme's roles, inside depth T7's .th. */
+.th .win.w1440 { height: 440px; }
+.th .win.w1440.tall { height: 620px; }
+.th .dh.now b, .th .md.now i { background: var(--ink); color: var(--paper); }
+.th .eb { outline-color: var(--paper); }
+.th .eb.out, .th .cr.typing { background: var(--paper); }
+.th .cr .w, .th .br .f.w { color: var(--dangerText); }
+.th .cr.hov { background: var(--paper100); }
+.th .cr.foc { box-shadow: inset 0 0 0 2px var(--accent); }
+.th .cr.typing { border-color: var(--accent); background: var(--card); }
+.th .cr.sel { background: var(--paper200); }
+.th .dh.drop { background: var(--accentSoft); box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink); margin-bottom: 3px; }
+.th .mini .hrs { min-height: 0; }
+
+/* Decision 1's two other answers, with Paper's own values. */
+.hueB .dh.now b { background: var(--accent); color: var(--card); }
+.hueB .nowl, .hueB .nowl::before { background: var(--accent); }
+.hueC { --indigo: #3B5BC0; --ochre: #8F6716; --coral: #BC4A22; }
+.hueC .eb { border-left: 3px solid var(--indigo); background: color-mix(in srgb, var(--indigo) 12%, var(--paper)); }
+.hueC .eb.out { border: 0; border-left: 3px solid var(--ochre); background: color-mix(in srgb, var(--ochre) 12%, var(--paper)); color: var(--ink); }
+.hueC .eb.out.fam { border-left-color: var(--coral); background: color-mix(in srgb, var(--coral) 12%, var(--paper)); }

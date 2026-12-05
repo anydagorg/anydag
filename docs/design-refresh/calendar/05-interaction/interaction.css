@@ -1,0 +1,17 @@
+
+/* The calendar, depth C5: a card where a thing was pressed, a row being typed, and a split. No hue. */
+.wkl.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 236px; }
+.wkl.n1 { grid-template-columns: minmax(0, 1fr); }
+.wkl.rel { position: relative; }
+.cr.sel { background: var(--fill-2); font-weight: 600; }
+.cr.typing { margin: 2px 4px; padding: 2px 4px; border: 1.5px solid var(--strong); border-radius: 4px; background: var(--surface); }
+.cr.typing i { display: inline-block; width: 1px; height: 11px; margin-left: 1px; vertical-align: -1px; background: var(--fg); }
+.pc { position: absolute; left: 35%; top: 118px; width: 62%; box-sizing: border-box; background: var(--surface); border: 1.5px solid var(--strong); border-radius: 8px; padding: 10px 12px;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--fg) 14%, transparent); }
+.pc p { margin: 0; max-width: none; font-size: 11.5px; }
+.pc .pl { margin: 4px 0 8px; }
+.pc.flat { position: static; width: auto; box-shadow: none; }
+.spl { display: grid; grid-template-columns: 34% minmax(0, 1fr); min-height: 236px; }
+.spl.pan { grid-template-columns: minmax(0, 1fr) 58%; }
+.spl > .wkl { border-right: 1px solid var(--line); }
+.spl .mb p { margin: 0; }

@@ -89,9 +89,13 @@ Fifteen things are load-bearing:
   - **Every line is `position: absolute` at its offset** inside a `role="tree"` as tall as the whole list,
     so a row's place never depends on the rows before it being drawn, which is what lets a pinned row stay
     put while the rows around it come and go. A row's height is the stylesheet's — `--sidebar-row` on
-    `.dag-sidebar` (30px, the sheet's 44px), so the tree and the favourites above it draw the same row, and
+    `.dag-sidebar` (the sidebar row, `--chrome-row-sidebar`: 30px at the Default text size, the sheet's
+    `--dag-ui-control-touch` 44px), so the tree and the favourites above it draw the same row, and
     `--sidebar-empty` on `.dag-sidebar__tree` — **read from the computed style, not repeated
-    in the component**, so the phone's rows are CSS's to say. A line with its box open is nominally a row's
+    in the component**, so the phone's rows are CSS's to say. The row scales with the person's Text
+    size (#663), so it is a `calc()`, which an unregistered custom property hands to `getComputedStyle`
+    as its text and `parseFloat` reads as nothing: `--sidebar-row` is registered with `@property` as a
+    `<length>` for that, and the component reads it again when the step changes (`useTextSize`). A line with its box open is nominally a row's
     height (`.dag-sidebar__line--ask` has no vertical padding on the sheet, for that); a mistake of a few
     pixels moves where the *next* window starts, never what is drawn.
   - **Nothing asks the page for a row.** The arrows, Home, End, shift-and-arrow, a shift-click's range,
@@ -390,7 +394,7 @@ switch. That trade is what ended the column. Six things are load-bearing:
   key removed from that array simply stops being saved with the preferences; nothing has to migrate.
 - **`dag-panel__*` is not `dag-browser__*`.** The search row, the scrolling list, the group
   heading, the empty line and the footer count are shared with the component library, which is a
-  column down the *right*. They were `dag-sidebar__*` while the board list was the sidebar; one of
+  tray over the dock. They were `dag-sidebar__*` while the board list was the sidebar; one of
   the two surfaces is now a modal and the other never was a sidebar, so the name says what they
   are — the parts of a filterable list panel. `dag-browser` is the dialog alone.
 

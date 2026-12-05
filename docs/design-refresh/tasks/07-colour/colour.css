@@ -1,0 +1,30 @@
+
+/* The task module, depth T7: the grey tokens read a theme's roles inside .th. The values are in the classes build.py writes. */
+.th { --bg: var(--paper); --surface: var(--paper); --fg: var(--ink); --soft: var(--slate); --line: var(--outlineSoft);
+  --fill-1: var(--paper100); --fill-2: var(--paper200); --fill-3: var(--outline); --strong: var(--accent); --on-strong: var(--card); color: var(--ink); }
+.th .win, .th .mini { border: 1px solid var(--outline); background: var(--paper); color: var(--ink); }
+.th .win.w1440 { height: 412px; }
+.th .field, .th .btn, .th .tg { background: var(--card); }
+.th .btn.p { background: var(--accent); color: var(--card); border-color: var(--accent); }
+.th .row.cur { background: var(--card); }
+.th .bar i { background: var(--slate); }
+.th .over { color: var(--dangerText); }
+.th .tr.hov { background: var(--paper100); }
+.th .tr.foc { box-shadow: inset 0 0 0 2px var(--accent); }
+.th .tr.pick, .th .gh.drop { background: var(--accentSoft); box-shadow: inset 0 0 0 1px var(--accent); }
+.th .tr.pick .st { border-radius: 3px; background: var(--accent); border-color: var(--accent); }
+.th .mini.flat .hd { height: 29px; }
+.th .mini { border-radius: 8px; }
+h4 + .th { margin-bottom: 4px; }
+
+/* Decision 1's two other answers, with Paper's own values. */
+.hueB .st.dn, .hueC .st.dn { background: var(--success); border-color: var(--success); }
+.hueB .bar i, .hueC .bar i { background: var(--success); }
+.hueC { --ochre: #8F6716; --violet: #6E56D6; }
+.hueC .st.ip { border-color: var(--ochre); background: linear-gradient(90deg, var(--ochre) 50%, transparent 50%); }
+.hueC .st.rv { border-color: var(--violet); background: conic-gradient(var(--violet) 0 75%, transparent 0); }
+.hueC .urg { color: var(--dangerText); font-weight: 600; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+.dot.indigo { background: #3B5BC0; }
+.dot.coral { background: #BC4A22; }
+.grid.half { grid-template-columns: repeat(auto-fit, minmax(min(460px, 100%), 1fr)); }

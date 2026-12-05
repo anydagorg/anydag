@@ -1,0 +1,42 @@
+/* Depth 6: the stages that move. Durations are DESIGN.md's two tokens (120 and 160 ms) and its one easing. */
+.stage { display: flex; height: 190px; border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden; background: var(--surface); font: 400 11.5px/1.4 var(--sans); --d: 0ms; --dp: 0ms; --ease: cubic-bezier(0.2, 0, 0, 1); }
+.stage[data-dir="a"] { --d: 160ms; --dp: 0ms; }
+.stage[data-dir="b"] { --d: 0ms; --dp: 0ms; }
+.stage[data-dir="c"] { --d: 320ms; --dp: 260ms; }
+.st-side { flex: none; width: 84px; background: var(--fill-1); border-right: 1px solid var(--line); padding: 8px 6px; display: grid; align-content: start; gap: 2px; white-space: nowrap; overflow: hidden; }
+.st-side span { padding: 1px 5px; border-radius: 5px; }
+.st-side .on { background: var(--fill-2); font-weight: 600; }
+.st-main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.st-tabs { display: flex; align-items: flex-end; gap: 2px; height: 26px; padding: 0 6px; background: var(--fill-1); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.st-tabs .t { padding: 3px 8px; color: var(--soft); border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; }
+.st-tabs .t.on { background: var(--surface); border-color: var(--line); color: var(--fg); font-weight: 600; margin-bottom: -1px; }
+.st-tabs .pb { margin-left: auto; align-self: center; padding: 0 6px; border-radius: 5px; color: var(--soft); }
+.st-tabs .pb.on { background: var(--fill-2); color: var(--fg); font-weight: 600; }
+.st-body { flex: 1; position: relative; overflow: hidden; }
+.st-pg { position: absolute; inset: 0; padding: 12px; opacity: 0; transform: translateY(var(--shift, 0)); transition: opacity var(--dp) var(--ease), transform var(--dp) var(--ease); }
+.stage[data-dir="c"] .st-pg { --shift: 6px; }
+.st-pg.on { opacity: 1; transform: none; }
+.st-pg .nd { display: inline-block; border: 1.5px solid var(--soft); border-radius: 6px; padding: 3px 8px; margin: 14px 6px 0 0; white-space: nowrap; }
+.st-pg .ln { height: 7px; border-radius: 4px; background: var(--fill-2); margin-top: 8px; }
+.st-panel { flex: none; width: 0; overflow: hidden; border-left: 0 solid var(--line); background: var(--surface); transition: width var(--d) var(--ease); white-space: nowrap; }
+.st-panel.on { width: 118px; border-left-width: 1px; }
+.st-panel > div { width: 102px; padding: 8px; }
+.st-panel .kvl { display: flex; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 3px 0; }
+.st-panel .kvl span:first-child { color: var(--soft); }
+.st-toast { position: absolute; left: 50%; bottom: 8px; transform: translate(-50%, 14px); opacity: 0; background: var(--surface); border: 1px solid var(--fill-3); border-radius: 8px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.16); padding: 4px 10px; white-space: nowrap; transition: transform var(--d) var(--ease), opacity var(--d) var(--ease); }
+.st-toast.on { transform: translate(-50%, 0); opacity: 1; }
+.playrow { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; flex-wrap: wrap; }
+button.c-btn { font: inherit; font-size: 13px; color: inherit; cursor: pointer; }
+button.c-btn:focus-visible { outline: 2px solid var(--strong); outline-offset: 2px; }
+.keys { display: inline-flex; gap: 3px; align-items: center; }
+.keys .kbd { font-size: 12px; padding: 1px 6px; color: var(--fg); background: var(--surface); }
+.ladder { display: grid; gap: 0; counter-reset: l; margin: 10px 0; max-width: 520px; }
+.ladder div { counter-increment: l; display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.ladder div::before { content: counter(l); font: 600 12px var(--sans); color: var(--soft); width: 14px; }
+.regions { display: grid; grid-template-columns: 84px 1fr 96px; grid-template-rows: 28px 28px 80px; gap: 0; border: 1.5px solid var(--strong); border-radius: 10px; overflow: hidden; max-width: 520px; font: 600 12px var(--sans); margin: 10px 0; }
+.regions > div { display: flex; align-items: center; justify-content: center; border: 0 solid var(--line); background: var(--surface); }
+.regions .r1 { grid-row: 1 / 4; background: var(--fill-1); border-right-width: 1px; }
+.regions .r2 { grid-column: 2 / 4; background: var(--fill-1); border-bottom-width: 1px; }
+.regions .r3 { border-bottom-width: 1px; }
+.regions .r5 { grid-row: 2 / 4; grid-column: 3; border-left-width: 1px; }
+@media (prefers-reduced-motion: reduce) { .stage { --d: 0ms !important; --dp: 0ms !important; } }
