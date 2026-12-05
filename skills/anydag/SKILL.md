@@ -494,7 +494,8 @@ whether a task is blocked are worked out, never written. **To change what a note
 task, an event or a project — use `turn_into {name, to}`** rather than editing the `kind:` line: it
 fills in what the new kind needs (a number, a state, a start) and turns a task's sub-tasks into a
 project's tasks when a task becomes a project. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
-unless you name a folder. **Plan with a week and a day, not a date**: `week: 2026-W49` is the week a
+unless you name a folder, and `task_create` with no `state` gives it Inbox — or the project's `backlog`
+when it names a `project`. **Plan with a week and a day, not a date**: `week: 2026-W49` is the week a
 task is planned for (an ISO week label; in a vault whose weeks start on Sunday or Saturday, the week
 that holds that ISO week's Monday) and `day: 2026-12-04` a pick for today inside it — `task_plan`
 writes both, keeping the day inside the week, and takes a `state` with them. `due:` is a deadline,
@@ -623,7 +624,7 @@ what links to it. A vault's own `[[wikilinks]]` work too, as in Obsidian — `[[
 `[[Projects/Plan#Budget]]`, `[[Plan|the plan]]`, `![[diagram.png]]` — followed by name, counted as
 backlinks, and kept naming their document when it is retitled, renamed or moved — or its folder
 moved — through the app, the CLI or MCP, which rewrite them as Obsidian does (on unless the vault
-turned it off in Settings → This vault → Files and images; the route's answer says `relinked`). A file moved on disk outside
+turned it off in Settings → This vault → Files; the route's answer says `relinked`). A file moved on disk outside
 the app takes its links nowhere. Write one when the folder is somebody's Obsidian vault, and a
 `dag:<id>` link when the target may be moved outside the app. A ` ```note ` fence on a board is something else — the tinted text card — and has
 nothing to do with this. A board and a note cannot share a name in one folder; the

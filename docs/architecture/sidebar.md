@@ -35,12 +35,13 @@ preference is the browser's and the app's home's, never a file in the folder.
 (`data-dag-sidebar-tasks-twisty`) folds the places under it: Inbox, This week, All tasks and
 Projects, then the projects the person pinned — and, when #731 lands, kept views. The order and what
 each is called are `src/ui/taskPlaces.ts`'s; **the list is typed, so a place that has no page yet is
-not drawn** (#725 and #728 each set its `page`), and the row of the place that is open is the
+not drawn** (Inbox, This week and All tasks have theirs; #728 sets Projects'), and the row of the
+place that is open is the
 current one (`data-dag-sidebar-task-place`), while the Tasks row is current only once its places are
 folded. Whether they are folded is `dag:tasks-open` in `PREF_KEYS`, the person's and open when
 absent; the write is `writePref` so a snapshot writes none of it. The counts beside Inbox and This
-week (`data-dag-sidebar-task-count`) are read off the listing the column already holds — the tasks
-state and the week's open work (`taskPlaceCount`) — so a task caught or made updates them without a
+week (`data-dag-sidebar-task-count`) are read off the listing the column already holds — the Inbox
+state's tasks and the week's open work (`taskPlaceCount`) — so a task caught or made updates them without a
 reload. **A project is pinned from its own row's menu** (*Pin under Tasks*,
 `data-dag-sidebar-menu-item="pin-tasks"`) and stored by the project note's id in `dag:tasks-pins`
 (`PREF_KEYS`, the person's), so a rename or a move keeps the row; the pinned row
@@ -643,6 +644,13 @@ each a column of their own, added side by side: with all of them open a 1440px w
 - **One width** (`dag:side-panel-w`, `src/ui/sidePanelWidth.ts`): 360px by default, dragged at the
   frame's left edge or moved by the arrow keys on it, for both tenants. It replaced the inspector's
   and the Assistant's own widths (`dag:inspector-w`, `dag:assistant-w`, read by nothing now).
+- **It arrives at the base duration and takes its width at once** (#682): the panel enters from the
+  window's right edge (from the foot when it is the phone's sheet) on `--dag-ui-motion-base`, and
+  only its `transform` and opacity move. The page under it is redrawn once at its new width, never
+  frame by frame; `e2e/side-panel.spec.ts` counts the canvas's published width. Switching tenants
+  moves nothing: the frame stays where it is. **A page arriving is not a press**: a tab brought
+  forward with its Details open un-hides the frame without the entrance; `Shell` sets
+  `data-dag-arriving` only when the tenant is opened on the page already in front.
 - **A task's room** for its properties beside the text is measured on `.dag-docs__under` (the page and
   the panel together), never on the page alone, which narrows when the panel opens and would fold the
   panel it had just made room for.
@@ -779,7 +787,7 @@ nothing to close, and the chord does nothing there; the window closes from its t
 app menu. The letter is read off the key a person typed, as a browser reads it — Ctrl+Y on a Dvorak
 board is redo, though its key is where T is on QWERTY — and off the key's place only when it typed no
 Latin letter. Nothing else in the app binds these: the editors' chords with a digit carry Alt or
-Shift. The shortcut sheet lists them under *Document tabs*.
+Shift. The list of keyboard shortcuts has them under *Document tabs*.
 
 **Reordering** is the page strip's: a drag along the strip (`startDrag`, the tab under the pointer,
 a bar where it would land, no click after the drop) or Shift and an arrow on the focused tab, which

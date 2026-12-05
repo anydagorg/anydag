@@ -1,5 +1,5 @@
 import { assertNever, FILE_KINDS, type FileKind } from "@/board/useBoard";
-import { tasksPlaceOf } from "@/ui/taskPlaces";
+import { taskPlaceLabel, tasksPlaceOf } from "@/ui/taskPlaces";
 import { leaf } from "@/ui/tree";
 
 /**
@@ -126,7 +126,7 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
       return titles[name] ?? leaf(name);
     }
     case "tasks":
-      return tasksPlaceOf(place) === "week" ? "This week" : "All tasks";
+      return taskPlaceLabel(tasksPlaceOf(place));
     case "calendar":
       return "Calendar";
     case "graph":
@@ -173,7 +173,7 @@ export function identity(place: string): string | null {
     case "file":
       return `${kind}:${new URLSearchParams(place).get(kind)}`;
     case "tasks":
-      return tasksPlaceOf(place) === "week" ? "tasks:week" : "tasks:all";
+      return `tasks:${tasksPlaceOf(place)}`;
     case "calendar":
     case "graph":
     case "quizzes":

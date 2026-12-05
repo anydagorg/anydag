@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { indexedTask, taskFactsOf } from "@/note/task";
 import { blankDraft, newTaskName, newTaskText } from "@/ui/NewTask";
 import { dueText } from "@/ui/TaskGlyph";
-import { changedWords, countLine, dueDistance, rememberOrder, stepOrder } from "@/ui/taskModel";
+import { changedWords, compareRecent, countLine, dueDistance, rememberOrder, stepOrder } from "@/ui/taskModel";
 
 /**
  * The Tasks page's rules with no drawing in them (#311): what the listing counts off a task's body,
@@ -48,6 +48,18 @@ describe("what the listing counts off a task's text", () => {
   });
 });
 
+describe("Inbox's order", () => {
+  it("is what changed last first, then by title", () => {
+    const rows = [
+      { title: "B", task: { state: "inbox" as const, changed: 10 } },
+      { title: "A", task: { state: "inbox" as const, changed: 30 } },
+      { title: "C", task: { state: "inbox" as const, changed: 10 } },
+      { title: "D", task: { state: "inbox" as const } },
+    ];
+    expect(rows.sort(compareRecent).map((r) => r.title)).toEqual(["A", "B", "C", "D"]);
+  });
+});
+
 describe("the count line", () => {
   it("says how many tasks there are, and how many are late", () => {
     expect(countLine({ all: 16, shown: 16, late: 2 }, false)).toBe("16 tasks, 2 overdue");
@@ -82,14 +94,18 @@ describe("a task being made", () => {
   it("is one text with every line it was given, and the description under them", () => {
     const d = { ...blankDraft(), title: "  Ship it  ", priority: "high" as const, due: "2026-11-20" };
     expect(newTaskText(d, "Why.\n\n- [ ] a\n\n")).toBe(
-      '---\ntitle: "Ship it"\nkind: task\nstate: todo\npriority: high\ndue: 2026-11-20\n---\nWhy.\n\n- [ ] a\n',
+      '---\ntitle: "Ship it"\nkind: task\nstate: inbox\npriority: high\ndue: 2026-11-20\n---\nWhy.\n\n- [ ] a\n',
     );
     expect(newTaskText({ ...blankDraft(null, "in-progress"), title: "Quick" })).toBe(
       '---\ntitle: "Quick"\nkind: task\nstate: in-progress\n---\n',
     );
-    /* Its project is the line that names it. */
+    /* Made in This week: Todo, and the week it is planned for. */
+    expect(newTaskText({ ...blankDraft(null, undefined, "2026-W49"), title: "Quick" })).toBe(
+      '---\ntitle: "Quick"\nkind: task\nstate: todo\nweek: 2026-W49\n---\n',
+    );
+    /* Its project is the line that names it, and made there it is in its Backlog (T4.0). */
     expect(newTaskText({ ...blankDraft("launch/launch"), title: "Quick" }, "", "Launch: Q3")).toBe(
-      '---\ntitle: "Quick"\nkind: task\nstate: todo\nproject: "Launch: Q3"\n---\n',
+      '---\ntitle: "Quick"\nkind: task\nstate: backlog\nproject: "Launch: Q3"\n---\n',
     );
   });
 

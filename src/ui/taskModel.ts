@@ -33,6 +33,11 @@ export const waitingOn = (task: Task, now: string = today()): boolean => task.st
 /** What makes a task need the person (#723): a date that has passed, or work that came back. */
 export const needsYou = (task: Task, now: string = today()): boolean => overdue(task, now) || waitingOn(task, now);
 
+/** Inbox's order (#725): what changed most recently first, then by title. */
+export function compareRecent(a: { task: Task; title: string }, b: { task: Task; title: string }): number {
+  return (b.task.changed ?? 0) - (a.task.changed ?? 0) || collation({ numeric: true }).compare(a.title, b.title);
+}
+
 /**
  * How far a due date is, in words, for a task's page: *Due today*, *1 day left*, *7 days left*,
  * *2 days late*. Nothing for a done task — its date says when and nothing more, as on the row.

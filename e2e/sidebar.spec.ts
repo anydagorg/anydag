@@ -595,8 +595,8 @@ test("the Tasks row opens its places, and the row of the place that is open is c
   const all = page.locator('[data-dag-sidebar-task-place="all"]');
   const tasks = page.locator('[data-dag-sidebar-place="tasks"]');
 
-  /* The places are unfolded for a person who has not said otherwise: This week and All tasks, and
-     nothing that has no page yet. */
+  /* The places are unfolded for a person who has not said otherwise: Inbox, This week and All tasks,
+     and nothing that has no page yet. */
   await expect(week).toBeVisible();
   await expect(week).toContainText("This week");
   await expect(all).toBeVisible();
@@ -605,7 +605,7 @@ test("the Tasks row opens its places, and the row of the place that is open is c
     await page
       .locator("[data-dag-sidebar-task-place]")
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-dag-sidebar-task-place"))),
-  ).toEqual(["week", "all"]);
+  ).toEqual(["inbox", "week", "all"]);
 
   /* The twisty is absolutely placed inside the row: it must not add a line under it, so the Tasks
      line is exactly the Calendar line's height, unfolded and folded. */
@@ -684,6 +684,32 @@ test("a project is pinned under Tasks from its menu, and unpinned from the row i
   await page.locator(`[data-dag-sidebar-task-unpin="${project}"]`).click();
   await expect(page.locator(`[data-dag-sidebar-task-pin="${project}"]`)).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("dag:tasks-pins"))).toBeNull();
+});
+
+test("Inbox is a row inside the Tasks folder, with how many wait there, and opens its place", async ({ page }) => {
+  fs.writeFileSync(
+    path.join(BOARDS, `${folder}/ask.note.md`),
+    '---\ntitle: "Ask Sara about the venue"\nkind: task\nstate: inbox\n---\n',
+  );
+  await fresh(page);
+  const inbox = page.locator('#dag-sidebar-task-places [data-dag-sidebar-task-place="inbox"]');
+  await expect(inbox).toBeVisible();
+  await expect(inbox).toContainText("Inbox");
+  const count = page.locator('[data-dag-sidebar-task-count="inbox"]');
+  await expect(count).toBeVisible();
+  const n = Number(await count.textContent());
+  expect(n).toBeGreaterThan(0);
+  await inbox.click();
+  await expect(page).toHaveURL(/tasks=inbox/);
+  await expect(page.locator('[data-dag-tasks="inbox"]')).toBeVisible();
+  await expect(inbox).toHaveAttribute("aria-current", "page");
+  await expect(page.locator('[data-dag-sidebar-place="tasks"]')).not.toHaveAttribute("aria-current", /.+/);
+  await expect(count).toHaveAttribute("aria-label", /^\d+ to decide$/);
+
+  /* It folds away with the folder, and the Tasks row says where the person is. */
+  await page.locator("[data-dag-sidebar-tasks-twisty]").click();
+  await expect(inbox).toHaveCount(0);
+  await expect(page.locator('[data-dag-sidebar-place="tasks"]')).toHaveAttribute("aria-current", "page");
 });
 
 test("a place is put away from its menu, still opens from find and run, and Settings brings it back", async ({ page }) => {

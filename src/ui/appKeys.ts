@@ -8,8 +8,8 @@ import { desktop } from "@/vault/desktop";
  * chord is not a character: it works while the caret is in a note, where `space` types a space, and
  * on a row or a button, where `space` presses it. This table is what the window's handler
  * (`ui/useAppKeys.ts`) matches, and what every place that prints one of these chords reads — the
- * sidebar's field, find and run's commands, the tooltips and the shortcuts sheet — so a chord moved
- * here moves everywhere, and none is typed twice.
+ * sidebar's field, find and run's commands, the tooltips and Settings' Keyboard shortcuts — so a
+ * chord moved here moves everywhere, and none is typed twice.
  *
  * Pure: a key is matched from its fields, so the table is tested without a window
  * (`test/app-keys.test.ts`).
@@ -26,7 +26,7 @@ interface Chord {
   code: string;
   /** How the key itself is written on a keycap: `K`, `\`, `F6`. */
   cap: string;
-  /** What it does, in the shortcuts sheet's words. */
+  /** What it does, in the shortcut list's words. */
   label: string;
 }
 
@@ -96,7 +96,7 @@ export function chordName(name: AppChord, mac = onMac()): string {
   return [c.mod ? "Ctrl" : null, c.shift ? "Shift" : null, c.cap].filter(Boolean).join("+");
 }
 
-/** The chord as the shortcuts sheet writes every key: `⌃K`, `⌃⇧\`, `⇧F6`. */
+/** The chord as the shortcut list writes every key: `⌃K`, `⌃⇧\`, `⇧F6`. */
 export function sheetKey(name: AppChord): string {
   const c = APP_CHORDS[name];
   return `${c.mod ? "⌃" : ""}${c.shift ? "⇧" : ""}${c.cap}`;

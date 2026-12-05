@@ -59,7 +59,7 @@
   border-left: none;
   border-radius: 0 var(--dag-ui-radius-surface) var(--dag-ui-radius-surface) 0;
   box-shadow: var(--dag-ui-elevation-overlay);
-  animation: dag-sidebar-in var(--dag-ui-motion-fast) var(--dag-ui-motion-ease);
+  animation: dag-sidebar-in var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
 @keyframes dag-sidebar-in { from { transform: translateX(-12px); opacity: 0; } to { transform: none; opacity: 1; } }
 
@@ -150,6 +150,8 @@
   cursor: pointer;
 }
 .dag-sidebar__act > svg { flex: none; }
+/* A badge keeps its width: the row's label takes the room, not the count. */
+.dag-sidebar__act > .dag-sidebar__badge { flex: none; }
 .dag-sidebar__act span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The search chord as two keycaps, Space then O: one string in 10px mono read as "space 0". */
 .dag-sidebar__act .dag-sidebar__keys { flex: none; display: inline-flex; gap: 3px; }
@@ -247,10 +249,10 @@
 .dag-sidebar__twisty:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-sidebar__twisty svg { transition: transform var(--dag-ui-motion-fast) var(--dag-ui-motion-ease); }
 .dag-sidebar__twisty[aria-expanded="true"] svg { transform: rotate(90deg); }
-/* The places inside a place (#724): a row with no mark, its name indented under Tasks', as the
-   drawing sets it. The count is the badge the Tasks row already uses. */
+/* The places inside a place (#724, #725): a row with no mark, its name starting where Tasks' label
+   does, past the icon. The count is the badge the Tasks row already uses. */
 .dag-sidebar__taskplaces { display: flex; flex-direction: column; gap: 1px; }
-.dag-sidebar__act--sub { padding-left: 28px; }
+.dag-sidebar__act--sub { padding-left: 32px; }
 /* Its one menu, hung under the row: Put away (decision 2.1). A card, the arrow keys' own, and
    Escape puts the focus back on the ⋯. */
 .dag-sidebar__menu--place {
@@ -888,7 +890,8 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
   --sidebar-row: var(--dag-ui-control-touch);
   animation: dag-sheet-in var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
-@keyframes dag-sheet-in { from { transform: translateX(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* A sheet comes from the foot, not from the column's edge: it is the window, and it rises into it. */
+@keyframes dag-sheet-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 .dag-sidebar[data-sheet] .dag-vault__button { height: 44px; }
 .dag-sidebar[data-sheet] .dag-vault__name { font-size: var(--chrome-text-xl); }
 .dag-sidebar[data-sheet] .dag-sidebar__act,
@@ -905,7 +908,6 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-sidebar[data-sheet] .dag-sidebar__line--twisty > .dag-tip { right: 52px; }
 .dag-sidebar[data-sheet] .dag-sidebar__twisty { width: 44px; height: 44px; }
 .dag-sidebar[data-sheet] .dag-sidebar__line--twisty > .dag-sidebar__act { padding-right: 100px; }
-.dag-sidebar[data-sheet] .dag-sidebar__act--sub { padding-left: 32px; }
 .dag-sidebar[data-sheet] .dag-sidebar__filter-row,
 .dag-sidebar[data-sheet] .dag-sidebar__filter-all { min-height: var(--dag-ui-control-touch); font-size: var(--chrome-text-lg); }
 .dag-sidebar[data-sheet] .dag-sidebar__row:has(+ .dag-sidebar__tools) { padding-right: 52px; }

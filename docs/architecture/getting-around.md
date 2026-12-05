@@ -89,8 +89,8 @@ presses it.
 **One table, `APP_CHORDS` in `src/ui/appKeys.ts`.** `useAppKeys` (`src/ui/useAppKeys.ts`, called by
 `Shell`, so on every page but a snapshot) matches it, and every place that prints a chord reads it:
 the sidebar's *Search* row, find and run's shell commands (`shellCommands.ts`), the window row's
-tooltips, the sidebar toggle's title and the shortcuts sheet's *Anywhere*. `chordName` writes `Ctrl+K`,
-or `⌘K` on macOS; the sheet writes every key with `⌃`, as it always has. `check:design` holds
+tooltips, the sidebar toggle's title and the shortcut list's *Anywhere*. `chordName` writes `Ctrl+K`,
+or `⌘K` on macOS; the list writes every key with `⌃`, as it always has. `check:design` holds
 `DESIGN.md`'s table to it.
 
 - **The handler is on the window, in the capture phase**, so it hears a chord before a note's
@@ -147,7 +147,7 @@ Every Escape handler in `src/`, and where it sits in the order:
 | Layer | Handlers |
 |---|---|
 | a menu, popover or tooltip | `Tooltip` (through `installEscape`); `menuCard.ts` (the page header's `⋯` in `PageMore`, the quiz form's menus in `quiz/Menu.tsx`); the dock's `⋯` and the selection bar's menus; `TasksMenu`; `HeaderPopover`; `TagPopover`, `TagChip`, `TagFilter`, `TagEditor`; `Palette`; `ModelPicker`; the Assistant's scope and mentions (`Composer`); `IconPicker`; the sidebar's New, filter and row menus; `Vaults`; `CalendarFrame`'s jump; `Backlinks`; the table's option lists (`Grid`); the graph's matches (`graph/Find.tsx`) |
-| find and run or a dialog | `Dialog` (find and run, Settings, feedback, the logs question), with what their fields take first — `FindRun` empties its words, then shuts; `Settings` and its panes (`Ai`, `Files`, `Sync`, `Tags`); `FeedbackCard`; *What's sent* (`telemetry/Prompt`); `Export`; `RewriteDialog`; `GenerateCards`; `Shortcuts` (closed by the board's chain) |
+| find and run or a dialog | `Dialog` (find and run, Settings, feedback, the logs question), with what their fields take first — `FindRun` empties its words, then shuts; `Settings` and its panes (`Ai`, `Files`, `Sync`, `Tags`); `FeedbackCard`; *What's sent* (`telemetry/Prompt`); `Export`; `RewriteDialog`; `GenerateCards` |
 | the dock's tray | `Library` (its search empties first) and the board's chain (`onTrayEscape`) |
 | the side panel, as a drawer | under 720px a sheet over the window, from wherever the focus is: `useAppKeys` (`closeDrawer`); the drawer over the page's edge (#671, *What gives way* in `sidebar.md`), from inside it only, after its own controls: `SidePanel` |
 | what is selected | the board's chain in `useEditor` (the pick, the selection, a picked link, then the pen); Tasks and This week, through `useListKeys` and `usePageKeys` (`taskList.tsx`) — on This week the selection, then the Todo column it pulled out; `GraphPage`; the sidebar's chosen rows; a table's active cell (`Grid`) |

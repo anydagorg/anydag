@@ -203,7 +203,7 @@ export function TaskPlaceRow({
       >
         <span>{place.label}</span>
         {count ? (
-          <span className="dag-sidebar__badge" data-dag-sidebar-task-count={place.id} aria-label={`${count} in ${place.label}`}>
+          <span className="dag-sidebar__badge" data-dag-sidebar-task-count={place.id} aria-label={`${count} ${place.count}`}>
             {count}
           </span>
         ) : null}
