@@ -13,6 +13,8 @@
   color: var(--dag-color-ink);
 }
 .dag-trash > * { max-width: 880px; margin-inline: auto; }
+/* A state is the 650 px reading column, not the page's 880 (#665). */
+.dag-trash .dag-state { max-width: 650px; }
 .dag-trash__bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .dag-trash__filter {
   flex: 0 1 280px;
@@ -28,7 +30,6 @@
 }
 .dag-trash__filter:focus-visible { box-shadow: var(--focus-ring); }
 .dag-trash__intro { margin: 0 auto 16px; font-size: var(--chrome-text-md); line-height: 1.5; color: var(--dag-color-slate); }
-.dag-trash__none { margin: 24px auto; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
 
 /* The buttons: a quiet one that restores, the danger one that cannot be undone. */
 .dag-trash__plain,

@@ -5521,7 +5521,7 @@
             }
           },
           "400": {
-            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start.",
+            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5561,11 +5561,134 @@
             }
           },
           "409": {
-            "description": "The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "description": "The note changed since `base`, or kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/event/occurrence": {
+      "post": {
+        "operationId": "eventOccurrence",
+        "summary": "Move or change one occurrence of an event that repeats",
+        "description": "The answer *this one*: a new note for that day, and the day added to the series' `skip`. *All* is `/__board/event` on the series' note.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OccurrenceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The series as it is now, and the note the occurrence became.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "$ref": "#/components/schemas/Event"
+                    },
+                    "copy": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "occurrence": {
+                      "$ref": "#/components/schemas/Event"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "event",
+                    "copy",
+                    "id",
+                    "occurrence"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A date or a time that does not read; a note that is no event or does not repeat; no occurrence on that date; an end in the other form, or before the start.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The series changed since `base`, or while the occurrence was being made; nothing was written. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
                 }
               }
             }
@@ -12777,12 +12900,24 @@
           },
           "where": {
             "type": "string"
+          },
+          "repeat": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "skip": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "start"
         ],
-        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event."
+        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`."
       },
       "TextKind": {
         "type": "string",
@@ -14057,12 +14192,91 @@
               "null"
             ],
             "description": "Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none."
+          },
+          "repeat": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How it repeats: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`. `null` makes it one event again, its `until` and `skip` going too."
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last day a series can fall on (`YYYY-MM-DD`, included)."
+          },
+          "skip": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none."
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `\"\"` included — is a 409 with the text that won."
           }
         },
         "additionalProperties": {},
         "description": "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
         "required": [
           "name"
+        ]
+      },
+      "OccurrenceBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The series' note's name."
+          },
+          "date": {
+            "type": "string",
+            "description": "Which occurrence: the day the series puts it on (`YYYY-MM-DD`)."
+          },
+          "start": {
+            "type": "string",
+            "description": "Its new start: a date (`YYYY-MM-DD`, all day) or a time."
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its new end, in `start`'s form; `null` for none."
+          },
+          "where": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its own place; `null` or blank for none."
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `\"\"` included — is a 409 with the text that won."
+          }
+        },
+        "additionalProperties": {},
+        "description": "One occurrence of an event that repeats, moved or changed alone — the answer *this one*. The occurrence on `date` becomes a file of its own, the series' file without its `repeat`, `until` and `skip`, at the times and place given (a field left out is the occurrence's own; an `end` left out keeps its length), and the series is given `date` in its `skip`. Two writes; when the second is refused the first is taken back, and nothing is left written. A time with no offset is read in the vault's time zone.",
+        "required": [
+          "name",
+          "date"
         ]
       },
       "Table": {

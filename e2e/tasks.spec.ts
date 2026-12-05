@@ -783,7 +783,7 @@ test("#31 typed into find-and-run is the task carrying it, and Enter opens it", 
   /* A number no task carries says so, and opens nothing. */
   await openBoards(page);
   await box.fill("#999999999");
-  await expect(page.locator("[data-dag-search-task-none]")).toHaveText("no task is #999999999 in this vault");
+  await expect(page.locator("[data-dag-search-task-none]")).toContainText("No task is #999999999");
 });
 
 test("a sub-task and a blocker are picked from a row's menu, the parent counts and the row says Blocked by, and a loop is refused in words", async ({

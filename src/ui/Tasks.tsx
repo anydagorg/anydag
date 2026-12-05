@@ -61,6 +61,7 @@ import { usePref } from "@/settings/usePref";
 import { Button, IconButton } from "./controls";
 import { ListRow } from "./ListRow";
 import { startDrag } from "./pointerDrag";
+import { PageLoading, StateForm } from "./StateForm";
 import type { ProjectFilter } from "./projectFilter";
 import { ProjectChip } from "./ProjectBar";
 import { tagMatches, type TagFilter } from "./tagFilter";
@@ -77,7 +78,7 @@ import {
   filterValue,
 } from "./TasksBar";
 import { DueLabel, PriorityMark, StatusButton, TaskGlyph } from "./TaskGlyph";
-import { countLine, onTab, rememberOrder, sinceText, TAB_LABEL, TABS, type TaskTab } from "./taskModel";
+import { countLine, onTab, rememberOrder, sinceText, TAB_LABEL, TABS, type Counted, type TaskTab } from "./taskModel";
 import { TaskPicker } from "./TaskPicker";
 import { restoreFromTrash } from "./trashApi";
 import {
@@ -1003,7 +1004,7 @@ export function TasksView({
         />
         <span className="dag-tasks__spacer" />
         <span className="dag-tasks__count" data-dag-tasks-count="" aria-live="polite">
-          {total === 0 ? "No tasks yet" : countLine(layout === "board" ? "all" : tab, counted, filtered)}
+          {tasksCount(list.loaded, total, layout, tab, counted, filtered)}
         </span>
         <LineButton kind="order" label="Order" onOpen={(el) => setMenu({ of: "order", at: at(el) })} />
         {layout === "list" ? (
@@ -1013,12 +1014,7 @@ export function TasksView({
       {newRow ? (
         <NewTaskRow draft={draft} onDraft={setDraft} projects={projects} locked={locked} field={field} onMade={onMade} />
       ) : null}
-      {total === 0 ? (
-        <p className="dag-tasks__intro" data-dag-tasks-empty="">
-          No tasks yet. Type a title above and press Enter, or press <kbd className="dag-tasks-kbd">C</kbd> for one with a
-          description. Any note becomes a task with Make it a task on its own page.
-        </p>
-      ) : null}
+      <TasksEmpty loaded={list.loaded} total={total} />
       {layout === "board" ? (
         <Columns
           by={by}
@@ -1178,27 +1174,53 @@ export function TasksView({
 }
 
 /** A filter that matches nothing: what it searched, and the two ways out. */
+/** The bar's count: nothing while the list is read, then the line the tabs and filters make. */
+function tasksCount(
+  loaded: boolean,
+  total: number,
+  layout: TasksLayout,
+  tab: TaskTab,
+  counted: Counted,
+  filtered: boolean,
+): string | null {
+  if (!loaded) return null;
+  if (total === 0) return "0 tasks";
+  return countLine(layout === "board" ? "all" : tab, counted, filtered);
+}
+
+/** A vault with no task yet, or a list still being read (#665). */
+function TasksEmpty({ loaded, total }: { loaded: boolean; total: number }) {
+  if (!loaded) return <PageLoading label="Reading the tasks…" className="dag-tasks__loading" />;
+  if (total !== 0) return null;
+  return (
+    <StateForm
+      title="No tasks yet"
+      sentence={
+        <>
+          A task is a note with a status: type a title above and press Enter, or press <kbd className="dag-tasks-kbd">C</kbd> for
+          one with a description; any note becomes one with Make it a task on its own page.
+        </>
+      }
+      data={{ "data-dag-tasks-empty": "" }}
+    />
+  );
+}
+
 function NoMatch({ words, tab, onClear, onAll }: { words: string; tab: TaskTab; onClear(): void; onAll?(): void }) {
   const what = tab === "open" ? "open task" : tab === "done" ? "done task" : "task";
+  const actions = [
+    { label: "Clear the filter", onClick: onClear, data: { "data-dag-tasks-clear-filter": "" } },
+    ...(onAll ? [{ label: "Look in Done too", onClick: onAll, data: { "data-dag-tasks-look-done": "" } }] : []),
+  ];
   return (
-    <div className="dag-tasks__none" data-dag-tasks-none="">
-      <h2 className="dag-tasks__none-title">
-        {words.trim() ? `No ${what} matches “${words.trim()}”` : `No ${what} matches the filter`}
-      </h2>
-      <p className="dag-tasks__none-text">
-        The filter reads titles, folders and projects.{tab === "open" ? " Done tasks are on their own tab." : ""}
-      </p>
-      <div className="dag-tasks__none-acts">
-        <Button data-dag-tasks-clear-filter="" onClick={onClear}>
-          Clear the filter
-        </Button>
-        {onAll ? (
-          <Button data-dag-tasks-look-done="" onClick={onAll}>
-            Look in Done too
-          </Button>
-        ) : null}
-      </div>
-    </div>
+    <StateForm
+      heading="h2"
+      title={words.trim() ? `No ${what} matches “${words.trim()}”` : `No ${what} matches the filter`}
+      sentence={<>The filter reads titles, folders and projects.{tab === "open" ? " Done tasks are on their own tab." : ""}</>}
+      actions={actions}
+      data={{ "data-dag-tasks-none": "" }}
+      className="dag-tasks__none"
+    />
   );
 }
 

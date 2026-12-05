@@ -96,6 +96,15 @@
 /* An empty folder says so, and the line is also what a board can be dropped onto: a heading alone
    is four pixels of target. */
 .dag-panel__empty--folder { padding: 4px 8px 6px; font-style: italic; }
+/* A list's empty state and its loading line are the app's one form (#665), inside the panel's own
+   width. The heading is smaller here than on a page because a panel is not a page. */
+.dag-panel__state {
+  max-width: none;
+  gap: var(--dag-ui-space-1);
+  padding: var(--dag-ui-space-3) var(--dag-ui-space-2);
+}
+.dag-panel__state .dag-state__sentence { max-width: none; }
+.dag-panel__loading { padding: var(--dag-ui-space-3) var(--dag-ui-space-2); }
 
 /*
  * What a miss offers: the words somebody typed, as a board or a note.

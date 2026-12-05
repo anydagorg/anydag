@@ -37,6 +37,8 @@ import {
 } from "../../src/note/task";
 import { eventText } from "../../src/note/event";
 import { logText } from "../../src/note/log";
+import { repeatOf, untilOf, withSeries } from "../../src/note/repeat";
+import { occurrences } from "../../src/note/series";
 import { FetchRefused, fetchFile, type Fetched } from "../fetch";
 import { endsBeforeItStarts, placed, withTitle } from "../frontmatter";
 import { grammar } from "../grammar";
@@ -180,13 +182,63 @@ const inFolder = (folder: string | undefined, leaf: string) =>
   folder && folder.replace(/^\/+|\/+$/g, "") ? `${folder.replace(/^\/+|\/+$/g, "")}/${leaf}` : leaf;
 
 /** The first and last day an event touches, as written. */
-/** An event as `event_list` reports it: its times, whether it is all day, and where — `null` for none. */
-const eventFields = (event: { start: string; end?: string; where?: string }) => ({
+/**
+ * An event as `event_list` reports it: its times, whether it is all day, where — `null` for none — and
+ * how it repeats: `null`, or its rule, the last day it can fall on and the days it skips.
+ */
+const eventFields = (event: {
+  start: string;
+  end?: string;
+  where?: string;
+  repeat?: string;
+  until?: string;
+  skip?: string[];
+}) => ({
   start: event.start,
   end: event.end ?? null,
   all_day: isDay(event.start),
   where: event.where ?? null,
+  repeat: event.repeat ? { rule: event.repeat, until: event.until ?? null, skip: event.skip ?? [] } : null,
 });
+
+/** An occurrence as `event_list` reports it: `null` for no end. */
+type Occurrence = { date: string; start: string; end: string | null };
+
+/**
+ * Whether an event touches `since`–`until`: by its own days, or — a series — by one of its occurrences,
+ * found by a jump, never by walking from its start. For a series with both days given, its occurrences
+ * there; `true` for any other event that is in; `false` for one that is not.
+ */
+function inRange(
+  event: { start: string; end?: string; repeat?: string; until?: string; skip?: string[] },
+  since: string | undefined,
+  until: string | undefined,
+  zone: string,
+): Occurrence[] | boolean {
+  if (!event.repeat) {
+    const [first, last] = eventDays(event);
+    return !((since && last < since) || (until && first > until));
+  }
+  if (!occurrences(event, since ?? "0001-01-01", until ?? "9999-12-31", zone, 1).length) return false;
+  if (!since || !until) return true;
+  return occurrences(event, since, until, zone).map((o) => ({ date: o.date, start: o.start, end: o.end ?? null }));
+}
+
+/** The body `event_set` sends: each field it was given, `"none"` as `null`, and a plain note made again with no times. */
+function eventBody(name: string, given: Record<string, unknown>): Record<string, unknown> {
+  const { start, end, where, repeat, until, skip } = given;
+  const body: Record<string, unknown> = { name };
+  if (start === "none") Object.assign(body, { start: null, end: null });
+  else if (start !== undefined) body.start = start;
+  if (end !== undefined && start !== "none") body.end = end === "none" ? null : end;
+  for (const [key, value] of Object.entries({ where, repeat, until }))
+    if (value !== undefined) body[key] = value === "none" ? null : value;
+  if (skip !== undefined) body.skip = skip;
+  return body;
+}
+
+/** The words a `repeat` may be, for a refusal to say. */
+const REPEAT_WORDS = "`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`";
 
 /** An answer's first day: its `end` is `null` for none, which `eventDays` would read as an end. */
 const firstDay = (e: { start: string; end: string | null }): string => eventDays({ start: e.start, end: e.end ?? undefined })[0];
@@ -1188,8 +1240,9 @@ const eventTools: Tool[] = [
   tool({
     name: "event_list",
     description: withNote(
-      "Every event — a note that says `kind: event`, or has a `start:` and is not a task — soonest first, with its title, `start`, `end`, whether it is `all_day`, `where` it is, and the project it is in. An event across days is one entry.\n\n" +
-        "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops — with none, it lasts an hour. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its folder or its note, or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.",
+      "Every event — a note that says `kind: event`, or has a `start:` and is not a task — soonest first, with its title, `start`, `end`, whether it is `all_day`, `where` it is, how it `repeat`s, and the project it is in. An event across days is one entry, and so is an event that repeats: one file is the series.\n\n" +
+        "A date is all day, and an all-day `end` is the last day, inclusive; a time carries its offset, and a timed `end` is the moment it stops — with none, it lasts an hour. `time_zone` is the one a time with no offset is written in. `since` and `until` (`YYYY-MM-DD`, both inclusive) keep the events that touch those days, reading a time's day as it is written. `project` narrows to one project, by its folder or its note, or `none` for no project. `tag` narrows to the events carrying one tag, ignoring case, or `none` for those carrying none. The description is the note's body: read it with `note_read`.\n\n" +
+        "`repeat` is `null`, or the series: its `rule` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included, `null` for never), and the days it `skip`s. Its first occurrence is `start`, and every occurrence keeps that wall-clock time in the vault's time zone; `monthly` on a day a month lacks falls on the month's last day, and `yearly` on 29 February on 28 February. A series is listed when one of its occurrences touches `since`–`until`, and with both given its `occurrences` there are listed too (at most 1,100), each with its `date` — the day to name in `event_set`'s `date`.",
     ),
     write: false,
     input: {
@@ -1203,39 +1256,50 @@ const eventTools: Tool[] = [
       for (const day of [since, until])
         if (day !== undefined && dueOf(day) === undefined) throw new ToolError(`\`${day}\` is not a date: write it YYYY-MM-DD`);
       const got = await kit.api("GET", "/__board/list", { vault: v });
+      const zone = await zoneOf(kit, v);
       const folders = projectFolders(got.projects);
       const want = project ? projectArg(project, got) : null;
-      const events = [];
+      const events: (ReturnType<typeof eventFields> & {
+        name: string;
+        title: string | null;
+        occurrences?: Occurrence[];
+        project: string | null;
+        tags: string[];
+        url: string;
+      })[] = [];
       for (const [name, event] of Object.entries<any>(got.events)) {
         const home = projectFor(name, folders) ?? null;
         if (want?.only && !name.startsWith(`${want.only}/`)) continue;
         if (want?.none && home !== null) continue;
         if (!tagged(tag, got.tags?.[name])) continue;
-        const [first, last] = eventDays(event);
-        if ((since && last < since) || (until && first > until)) continue;
+        const range = inRange(event, since, until, zone);
+        if (!range) continue;
+        const within = range === true ? undefined : range;
         events.push({
           name,
           title: got.titles[name] ?? null,
           ...eventFields(event),
+          ...(within ? { occurrences: within } : {}),
           project: home,
           tags: got.tags?.[name] ?? [],
           url: await kit.url(name, "note", v),
         });
       }
+      const soonest = (e: (typeof events)[number]) => e.occurrences?.[0] ?? e;
       events.sort(
         (a, b) =>
-          firstDay(a).localeCompare(firstDay(b)) ||
-          a.start.localeCompare(b.start) ||
+          firstDay(soonest(a)).localeCompare(firstDay(soonest(b))) ||
+          soonest(a).start.localeCompare(soonest(b).start) ||
           (a.title ?? a.name).localeCompare(b.title ?? b.name),
       );
-      return { events, time_zone: await zoneOf(kit, v) };
+      return { events, time_zone: zone };
     },
   }),
   tool({
     name: "event_create",
     description: withNote(
       "Make an event: a note titled `title` that says `kind: event`, with a `start:`, an `end:` and, if given, `where:` it is.\n\n" +
-        "All day is a date — `start: 2026-10-12`, `end: 2026-10-14` is three days, one event across them. A time is `2026-10-03T09:00`, **read in the vault's time zone** (`whoami` says which) — so write the wall-clock time they asked for and no offset; one with an offset, `+02:00` or `Z`, is the moment it names. Its `end` is the moment it stops; a time with no `end` is given one an hour on, and a date with none is that one day. `where` is an address, kept as written, or a link (`https://…`), which the page opens. Its file is named after the title, in `folder` if given — a project's folder puts it in that project. Its description is the note's body: write it with `note_write`. The file is byte for byte what the page's New event writes for the same title, times and place.",
+        "All day is a date — `start: 2026-10-12`, `end: 2026-10-14` is three days, one event across them. A time is `2026-10-03T09:00`, **read in the vault's time zone** (`whoami` says which) — so write the wall-clock time they asked for and no offset; one with an offset, `+02:00` or `Z`, is the moment it names. Its `end` is the moment it stops; a time with no `end` is given one an hour on, and a date with none is that one day. `where` is an address, kept as written, or a link (`https://…`), which the page opens. `repeat` makes it a series, one file: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`, its first occurrence `start`; `until` (`YYYY-MM-DD`, included) is the last day it can fall on. Its file is named after the title, in `folder` if given — a project's folder puts it in that project. Its description is the note's body: write it with `note_write`. The file is byte for byte what the page's New event writes for the same title, times and place.",
     ),
     write: true,
     input: {
@@ -1244,10 +1308,13 @@ const eventTools: Tool[] = [
       end: z.string().optional(),
       where: z.string().optional(),
       folder: z.string().optional(),
+      /* A series (#736): its rule and the last day it can fall on. */
+      repeat: z.string().optional(),
+      until: z.string().optional(),
       tags: tagsInput,
       vault,
     },
-    run: async ({ title, start, end, where, folder, tags, vault: v }, kit) => {
+    run: async ({ title, start, end, where, repeat, until, folder, tags, vault: v }, kit) => {
       kit.needWrite("make an event");
       const zone = await zoneOf(kit, v);
       const change: { start: string; end?: string } = { start: "" };
@@ -1260,8 +1327,17 @@ const eventTools: Tool[] = [
       if (change.end !== undefined && isDay(change.end) !== isDay(change.start)) {
         throw new ToolError("an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
       }
-      /* The page's writer (`eventText`), with the vault's zone for the hour an end-less time is given. */
-      const text = eventText({ title, start: change.start, end: change.end, where }, "", zone);
+      const rule = repeat === undefined ? undefined : repeatOf(repeat);
+      if (repeat !== undefined && !rule) throw new ToolError(`\`${repeat}\` is not a repeat: write ${REPEAT_WORDS}`);
+      const last = until === undefined ? undefined : untilOf(until);
+      if (until !== undefined && !last) throw new ToolError(`\`${until}\` is not a date: write \`until\` YYYY-MM-DD`);
+      if (last && !rule) throw new ToolError("`until` is when a series stops: give it a `repeat` as well");
+      /* The page's writer (`eventText`), with the vault's zone for the hour an end-less time is given;
+         a series' lines after it (#736). */
+      const text = withSeries(eventText({ title, start: change.start, end: change.end, where }, "", zone), {
+        ...(rule ? { repeat: rule } : {}),
+        ...(last ? { until: last } : {}),
+      });
       const event = eventOf(text)!;
       if (endsBeforeItStarts(event))
         throw new ToolError(`\`${change.end}\` is before \`${change.start}\`: an event ends after it starts`);
@@ -1275,20 +1351,48 @@ const eventTools: Tool[] = [
     name: "event_set",
     description: withNote(
       "Move an event, say where it is, or make a plain note one by giving it a `start`.\n\n" +
-        '`start`, `end` and `where` are what `event_create` takes — a time with no offset is in the vault\'s time zone — and `end: "none"` takes the end off, `where: "none"` the place, and `start: "none"` makes it a plain note again, taking out its times and its `kind: event` line (its place stays in the file, unread). A plain note given a `start` is written `kind: event` too. Only those lines change. A task is refused: its dates are `task_set`\'s `start` and `due`.',
+        '`start`, `end` and `where` are what `event_create` takes — a time with no offset is in the vault\'s time zone — and `end: "none"` takes the end off, `where: "none"` the place, and `start: "none"` makes it a plain note again, taking out its times and its `kind: event` line (its place stays in the file, unread). A plain note given a `start` is written `kind: event` too. Only those lines change. A task is refused: its dates are `task_set`\'s `start` and `due`.\n\n' +
+        '**An event that repeats needs `scope`.** `scope: "all"` changes the series\' one file, and every occurrence follows. `scope: "this"` with `date` (`YYYY-MM-DD`, the occurrence\'s, as `event_list` names it) changes that occurrence alone: it becomes a note of its own — the series\' fields without `repeat`, `until` and `skip`, at the `start`, `end` and `where` sent (any left out are the occurrence\'s own) — and the series skips that date. `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`, or `"none"` to make it one event again), `until` (`YYYY-MM-DD`, included, or `"none"`) and `skip` (the dates it does not happen; `[]` for none) are the series\' own lines.',
     ),
     write: true,
-    input: { name: z.string(), start: z.string().optional(), end: z.string().optional(), where: z.string().optional(), vault },
-    run: ({ name, start, end, where, vault: v }, kit) => {
+    input: {
+      name: z.string(),
+      start: z.string().optional(),
+      end: z.string().optional(),
+      where: z.string().optional(),
+      /* Asked of a series (#736): which occurrences a change is to. */
+      scope: z.enum(["this", "all"]).optional(),
+      date: z.string().optional(),
+      repeat: z.string().optional(),
+      until: z.string().optional(),
+      skip: z.array(z.string()).optional(),
+      vault,
+    },
+    run: async ({ name, start, end, where, repeat, until, skip, scope, date, vault: v }, kit) => {
       kit.needWrite("change an event");
-      const body: Record<string, unknown> = { name };
-      if (start === "none") Object.assign(body, { start: null, end: null });
-      else if (start !== undefined) body.start = start;
-      if (end !== undefined && start !== "none") body.end = end === "none" ? null : end;
-      if (where !== undefined) body.where = where === "none" ? null : where;
+      const body = eventBody(name, { start, end, where, repeat, until, skip });
       if (Object.keys(body).length === 1)
-        throw new ToolError("say what to change: a `start`, an `end`, `where`, or more than one");
-      return kit.api("POST", "/__board/event", { vault: v, body });
+        throw new ToolError("say what to change: a `start`, an `end`, `where`, `repeat`, `until`, `skip`, or more than one");
+      /* A series asks which: the one occurrence on `date`, or the series' file (#736). */
+      const read = await kit.api("GET", "/__board/get", { vault: v, query: { name, kind: "note" } });
+      const series = typeof read?.text === "string" ? eventOf(read.text)?.repeat : undefined;
+      if (!series) {
+        if (scope === "this") throw new ToolError(`\`${name}\` does not repeat: leave \`scope\` out`);
+        return kit.api("POST", "/__board/event", { vault: v, body });
+      }
+      if (!scope)
+        throw new ToolError(
+          `\`${name}\` repeats (${series}): say \`scope: "this"\` with the occurrence's \`date\` to change that one alone, or \`scope: "all"\` to change the series`,
+        );
+      if (scope === "all") return kit.api("POST", "/__board/event", { vault: v, body: { ...body, base: read.base } });
+      if (!date)
+        throw new ToolError('`scope: "this"` changes one occurrence: say which, as its `date` (`YYYY-MM-DD`, from `event_list`)');
+      if (start === "none" || repeat !== undefined || until !== undefined || skip !== undefined)
+        throw new ToolError(
+          '`repeat`, `until` and `skip` are the series\', and `start: "none"` would end it: send them with `scope: "all"`',
+        );
+      const { name: _, ...change } = body;
+      return kit.api("POST", "/__board/event/occurrence", { vault: v, body: { name, date, ...change, base: read.base } });
     },
   }),
 ];

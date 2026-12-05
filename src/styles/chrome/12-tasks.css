@@ -856,8 +856,6 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__bulk .dag-button { flex: none; }
 body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 
-.dag-tasks__intro { margin: 16px 24px; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
-
 .dag-tasks__groups { display: flex; flex-direction: column; }
 .dag-tasks__head {
   display: flex;
@@ -992,11 +990,8 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
   .dag-tasks__title { font-size: var(--chrome-text-lg); }
 }
 
-/* A filter that matches nothing: what it searched, and the two ways out. */
-.dag-tasks__none { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 56px 24px 0; text-align: center; }
-.dag-tasks__none-title { margin: 0; font-size: var(--chrome-text-xl); font-weight: var(--dag-ui-weight-strong); }
-.dag-tasks__none-text { margin: 0; max-width: 420px; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
-.dag-tasks__none-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+/* A filter that matches nothing is the one state form (#665). */
+.dag-tasks__none { margin-inline: auto; }
 
 /* The Tasks page's menus: a status, and later a priority, a project, the order. The calendar's item
    menu, written once for the page. Names grepped first: `dag-tasks-menu*` and `data-dag-task-menu*`

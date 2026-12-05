@@ -19,7 +19,7 @@ conformance/
   <kind>/write/<case>/edit.json        an edit
   <kind>/write/<case>/output.<ext>     the bytes the writer leaves, exactly
   <kind>/write/<case>/expected.json    instead of output: {"refused": true}, nothing written
-  vault/paths.json  vault/names.json  vault/ids.json  references/resolve.json
+  vault/paths.json  vault/names.json  vault/ids.json  references/resolve.json  note/occurrences.json
   grammar/<type>/<case>/input.dsl      a fence's body
   grammar/<type>/<case>/fence.json     optional: the fence's dir, aspect, layout
   grammar/<type>/<case>/expected.json  the model a reader of that grammar reports
@@ -97,7 +97,7 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
   "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?, "parent"?, "blockedBy"?} | null,
   "log"?: [{"at"?, "text"}],                // a task's log, when it has the section
   "project": {"status", "hue"?} | null,
-  "event": {"start", "end"?, "where"?} | null,
+  "event": {"start", "end"?, "where"?, "repeat"?, "until"?, "skip"?} | null,
   "tags": ["…"],
   "refs": [reference],
   "math": [{"tex", "display": bool, "block": bool}]
@@ -106,8 +106,9 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
 
 Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "state"?, "priority"?,
 "due"?, "start"?, "who"?}}`, `{"relations": {"parent"?, "blockedBy"?}}`, `{"event": {"kind"?, "start"?,
-"end"?, "where"?}}` (each a value or `null`), `{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title": "…"}`
-or `{"log": {"at", "text"}}` (one entry added to a task's log).
+"end"?, "where"?}}` (each a value or `null`), `{"series": {"repeat"?, "until"?, "skip"?}}` (`skip` a list
+of dates, or `null`), `{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title": "…"}` or `{"log": {"at",
+"text"}}` (one entry added to a task's log).
 
 ### Quiz ([`quiz.md`](../quiz.md))
 
@@ -159,6 +160,7 @@ already, so no case relies on a random id.
 | `vault/ids.json`, `front` | `text`, a whole document | its id, `null` for none, `false` for a foreign one |
 | `vault/ids.json`, `valid` | `value`, any JSON | whether it has the id shape |
 | `references/resolve.json` | `target` of a wikilink, against `docs` | the `name` of the document it resolves to, or `null` |
+| `note/occurrences.json` | `event`, a series as a reader reports it, the days `first` to `last` and the vault's `zone` (an IANA name) | the occurrences that touch those days, earliest first: `[{"date", "start", "end"?}]` |
 
 ## Changing the suite
 
