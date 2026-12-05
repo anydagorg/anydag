@@ -55,8 +55,9 @@
   border-radius: var(--dag-ui-radius-control);
   box-shadow: var(--dag-ui-elevation-overlay);
 }
-.dag-calendar__show-head { margin: 4px 6px 2px; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
-.dag-calendar__show-menu .dag-calendar__kind { justify-content: flex-start; height: 30px; border: none; color: var(--dag-color-ink); background: transparent; }
+/* The label voice (`dag-voice-label`), at the top of its card, so with no space above it. */
+.dag-calendar__show-head { margin: 4px 6px 2px; }
+.dag-calendar__show-menu .dag-calendar__kind { justify-content: flex-start; height: var(--chrome-row-sidebar); border: none; color: var(--dag-color-ink); background: transparent; }
 .dag-calendar__show-menu .dag-calendar__kind:hover { background: var(--dag-color-paper100); }
 .dag-calendar__show-menu .dag-calendar__kind[aria-pressed="false"] { color: var(--dag-color-slate); }
 /* A column: the bar's `flex-basis` would be its height here. */

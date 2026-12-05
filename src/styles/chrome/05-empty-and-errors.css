@@ -100,22 +100,19 @@
 .dag-welcome--vault-empty .dag-welcome__acts--home { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dag-welcome__acts--home .dag-welcome__act--tile { width: auto; min-height: 66px; padding: 10px 8px; }
 .dag-welcome__section { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; }
+/* The label voice (`dag-voice-label`, #663): no capitals, and the section's own margin is the space above. */
 .dag-welcome__sectiontitle {
   margin: 0 0 2px;
   padding: 0 8px;
-  font-size: var(--chrome-text-xs);
-  font-weight: var(--dag-ui-weight-strong);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--dag-color-slate);
 }
-.dag-welcome__rows { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
+/* Five rows and half of a sixth, so a longer list shows that it scrolls; counted in rows, so at every Text size. */
+.dag-welcome__rows { display: flex; flex-direction: column; gap: 2px; max-height: calc(var(--chrome-row-list) * 5.5); overflow: auto; }
 .dag-welcome__row {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 30px;
+  min-height: var(--chrome-row-list);
   padding: 5px 8px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -130,7 +127,7 @@
 .dag-welcome__row:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-welcome__row > svg { flex: none; color: var(--dag-color-slate); }
 .dag-welcome__rowtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dag-welcome__rowmeta { flex: none; margin-left: auto; padding-left: 8px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
+.dag-welcome__rowmeta { flex: none; margin-left: auto; padding-left: 8px; }
 @media (max-width: 719px) {
   .dag-welcome--home,
   .dag-welcome--vault-empty { width: 100%; max-width: calc(100% - 32px); padding: 18px; }
@@ -139,6 +136,7 @@
 @media (max-width: 719px) {
   .dag-welcome__act--tile { width: 100%; min-height: 52px; flex-direction: row; gap: 10px; justify-content: flex-start; }
   .dag-welcome__act--tile kbd { display: none; }
+  .dag-welcome__row { min-height: var(--dag-ui-control-touch); }
   .dag-welcome__acts { flex-direction: column; align-self: stretch; }
 }
 
