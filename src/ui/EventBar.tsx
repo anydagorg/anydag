@@ -1,10 +1,10 @@
-import { useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-import { CalendarClock, Clock, Sun } from "lucide-react";
+import { CalendarClock, Clock, ExternalLink, MapPin, Sun } from "lucide-react";
 
 import { fieldsOf, whenWords, withAllDay, withEnd, withStart } from "@/calendar/model";
 import { useZone } from "@/calendar/usePrefs";
-import { isDay, momentOf, type EventChange, type NoteEvent } from "@/note/event";
+import { isDay, momentOf, whereLink, type EventChange, type NoteEvent } from "@/note/event";
 import { currentZone, zoneName } from "@/note/zone";
 
 import { Switch } from "./controls";
@@ -29,7 +29,7 @@ const zoneAt = (at: Date): string => zoneName(at);
 
 /**
  * The bar at the top of an event's own page: all day or not, when it starts, when it ends, the zone
- * those are in, and the way back to being a plain note. Moving the start keeps how long it is.
+ * those are in, and where it is. Moving the start keeps how long it is.
  */
 export function EventBar({
   event,
@@ -56,6 +56,7 @@ export function EventBar({
   const endId = `${id}end`;
   const endDayId = `${id}end-day`;
   const endTimeId = `${id}end-time`;
+  const whereId = `${id}where`;
   const labelClass = editable ? "dag-facts__label dag-eventbar__label" : "dag-facts__label";
   return (
     <div className="dag-taskbar dag-eventbar dag-facts" data-dag-eventbar={f.allDay ? "all-day" : "timed"}>
@@ -134,8 +135,110 @@ export function EventBar({
           </span>
         ) : null}
       </span>
+      <label className={labelClass} htmlFor={whereId} data-dag-eventbar-label="where">
+        <MapPin size={14} strokeWidth={2} aria-hidden="true" />
+        Where
+      </label>
+      <span className="dag-facts__value dag-eventbar__where">
+        <WhereField id={whereId} where={event.where} editable={editable} onChange={(where) => onChange({ where })} />
+      </span>
       {children}
     </div>
+  );
+}
+
+/**
+ * The place, as a field that reads as text until it is pressed — the property list's way — and is
+ * written when it is left or Enter is pressed, never a keystroke at a time; Escape puts it back. A
+ * link has a button beside it that opens it, in a tab of its own (the desktop's browser in the app).
+ */
+function WhereField({
+  id,
+  where,
+  editable,
+  onChange,
+}: {
+  id: string;
+  where: string | undefined;
+  editable: boolean;
+  onChange(where: string | null): void;
+}) {
+  const [draft, setDraft] = useState(where ?? "");
+  const [editing, setEditing] = useState(false);
+  /* Escape leaves by blurring, and the blur must not then write what Escape took back. */
+  const cancelled = useRef(false);
+  /* The file moved under it — another tab, an agent — while it was not being typed in. */
+  useEffect(() => {
+    if (!editing) setDraft(where ?? "");
+  }, [where, editing]);
+  const commit = () => {
+    setEditing(false);
+    const next = cancelled.current ? (where ?? "") : draft.trim();
+    cancelled.current = false;
+    if (next === (where ?? "")) return setDraft(next);
+    onChange(next ? next : null);
+  };
+  /* Enter keeps what was typed and Escape puts it back; either way the field is left. */
+  const leave = (e: KeyboardEvent<HTMLInputElement>, keep: boolean) => {
+    e.preventDefault();
+    cancelled.current = !keep;
+    e.currentTarget.blur();
+  };
+  const link = where ? whereLink(where) : undefined;
+  return (
+    <>
+      <input
+        id={id}
+        type="text"
+        className="dag-eventbar__where-input"
+        value={draft}
+        placeholder="Empty"
+        disabled={!editable}
+        autoComplete="off"
+        spellCheck={false}
+        data-dag-eventbar-where=""
+        onFocus={() => setEditing(true)}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === "Escape" ? leave(e, e.key === "Enter") : undefined)}
+      />
+      {link ? <WhereOpen link={link} /> : null}
+    </>
+  );
+}
+
+/** The button that opens a place that is a link: a real link, so a modifier and the desktop's own rule apply. */
+function WhereOpen({ link }: { link: string }) {
+  return (
+    <a
+      className="dag-eventbar__open"
+      href={link}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Open ${link}`}
+      aria-label="Open the place's link"
+      data-dag-eventbar-open=""
+    >
+      <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
+    </a>
+  );
+}
+
+/**
+ * Where an event is, read-only: a link that opens, or an address shown as written. The read-only line,
+ * and a calendar's item where there is room.
+ */
+function WhereText({ where, hook }: { where: string; hook: string }) {
+  const link = whereLink(where);
+  const props = { [hook]: where };
+  return link ? (
+    <a className="dag-eventbar__place" href={link} target="_blank" rel="noopener noreferrer" title={`Open ${link}`} {...props}>
+      {where}
+    </a>
+  ) : (
+    <span className="dag-eventbar__place" {...props}>
+      {where}
+    </span>
   );
 }
 
@@ -152,6 +255,12 @@ export function EventLine({ event }: { event: NoteEvent }) {
       <CalendarClock size={14} strokeWidth={2} aria-hidden="true" />
       <span>{whenWords(event)}</span>
       {zone ? <span className="dag-eventbar__zone">{zone}</span> : null}
+      {event.where ? (
+        <>
+          <MapPin size={14} strokeWidth={2} aria-hidden="true" />
+          <WhereText where={event.where} hook="data-dag-eventbar-place" />
+        </>
+      ) : null}
     </p>
   );
 }

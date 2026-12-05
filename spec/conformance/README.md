@@ -96,7 +96,7 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
   "kind": "task" | "event" | "project" | null,
   "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?} | null,
   "project": {"status", "hue"?} | null,
-  "event": {"start", "end"?} | null,
+  "event": {"start", "end"?, "where"?} | null,
   "tags": ["…"],
   "refs": [reference],
   "math": [{"tex", "display": bool, "block": bool}]
@@ -104,8 +104,8 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
 ```
 
 Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "state"?, "priority"?,
-"due"?, "start"?, "who"?}}` (each a value or `null`), `{"tags": {"add"?, "remove"?, "rename"?}}` or
-`{"title": "…"}`.
+"due"?, "start"?, "who"?}}`, `{"event": {"kind"?, "start"?, "end"?, "where"?}}` (each a value or
+`null`), `{"tags": {"add"?, "remove"?, "rename"?}}` or `{"title": "…"}`.
 
 ### Quiz ([`quiz.md`](../quiz.md))
 

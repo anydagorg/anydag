@@ -82,7 +82,7 @@ missed until you get them right.
   <img src="docs/assets/screenshots/calendar-light.png" alt="The week view of the calendar, with lectures, a study group and tasks that are due">
 </picture>
 
-**Light or dark.** Three themes: paper, paper-dark and neutral.
+**Light or dark.** Four themes: paper, paper-dark, neutral and neutral-dark.
 
 <table>
   <tr>

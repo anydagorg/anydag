@@ -170,7 +170,8 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-facts__label > svg { flex: none; color: var(--dag-color-muted); }
 .dag-facts__value { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 32px; min-width: 0; color: var(--dag-color-ink); }
 .dag-facts__value input[type="date"],
-.dag-facts__value input[type="time"] {
+.dag-facts__value input[type="time"],
+.dag-facts__value input[type="text"] {
   font: inherit;
   font-size: var(--chrome-text-md);
   color: var(--dag-color-ink);

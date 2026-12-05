@@ -19,9 +19,10 @@ and repository path named here in backticks has to exist, or the check fails.
   each leaf onto `<html>` as `--dag-<path>`: `color.ink` becomes `--dag-color-ink`, and `ui.text.md`
   becomes `--dag-ui-text-md`. The contract, with a comment on every key, is
   `src/theme/contract.ts`.
-- **There are three themes**: Paper (`paper`, labelled *Light* in Settings), Paper Dark
-  (`paper-dark`, *Dark*) and Neutral (`neutral`). They differ in `color` and `fonts`. The `ui` block
-  is identical in all three.
+- **There are four themes**: Paper (`paper`, labelled *Light* in Settings), Paper Dark
+  (`paper-dark`, *Dark*), Neutral (`neutral`) and Neutral Dark (`neutral-dark`). They differ in
+  `color` and `fonts`; the two Neutrals are monochrome and keep the system's typeface. The `ui` block
+  is identical in all four.
 - **The chrome's CSS is `src/styles/chrome.css`**, the one stylesheet exempt from the no-literal
   rule. It is an index: one file per area of the app under `src/styles/chrome/` (`03-sidebar.css`,
   `11-notes.css`, …), imported in the order that is the cascade (#492). A rule goes in its area's
@@ -61,7 +62,7 @@ text sits somewhere new.
 | Danger: a destructive action, a failure | `--dag-color-dangerText` (words), `--dag-color-danger` (fill), `--dag-color-dangerSoft` (ground), `--dag-color-dangerBorder` | `dag-button--danger`, a toast with `tone="danger"`. |
 | Warning | `--dag-color-warningText`, `--dag-color-warning`, `--dag-color-warningSoft` | |
 | Success | `--dag-color-successText`, `--dag-color-success`, `--dag-color-successSoft`, `--dag-color-successBorder` | |
-| Elevation | `--dag-color-shadow` | Translucent: 18% in Paper and Neutral, 50% black in Paper Dark. |
+| Elevation | `--dag-color-shadow` | Translucent: 18% in Paper and Neutral, 50% black in Paper Dark and 65% in Neutral Dark. |
 | The scrim a dialog dims the page with | `--dag-color-scrim` | A role of its own (#684), so a theme can tune its shadows without moving its scrim. Translucent, and today the same value as `shadow` in every theme. |
 
 Rules that follow from these roles:
@@ -69,15 +70,21 @@ Rules that follow from these roles:
 - **Words in a role colour use its `…Text` token**, not the bare one: `dangerText`, not `danger`.
   The bare token is for fills, borders and glyphs.
 - **`accent` on `accentSoft` is forbidden.** It measured 4.0:1 in Paper before #204. It clears the
-  floor since #684 (4.83 in Paper, 5.27 in Paper Dark, 4.53 in Neutral, where it is the accent pair
-  closest to the floor), and the rule stands: the current sidebar row is `ink` on `accentSoft`
-  (`.dag-sidebar__row--on`).
+  floor since #684 (4.83 in Paper, 5.27 in Paper Dark, 14.50 in Neutral and 12.04 in Neutral Dark),
+  and the rule stands: the current sidebar row is `ink` on `accentSoft` (`.dag-sidebar__row--on`).
+  In the two Neutrals the accent is ink, so the pair is ink on a grey and passes; the rule is kept
+  rather than relied on.
 - **`muted` is never used for text in the chrome** (#202). Counts, timestamps, hints and
   placeholders are `slate`; Settings paints its placeholders and units in `slate` too (`[data-dag-settings] .dag-textfield`), and
   `e2e/settings-contrast.spec.ts` measures every text node in every Settings tab in every theme
   against 4.5:1.
 - **A fill in the accent or danger colour carries `card` text.** `dag-button--primary` moved from
   `paper` to `card` with #204, like `dag-purge__go` and the other filled controls.
+- **In the two Neutrals the accent is ink, the ten hues are greys, and status is the only hue**
+  (#708, decisions 8.0 to 8.2). The primary action is the darkest shape in light and the lightest in
+  dark, with `card` text; the focus ring, a selected row's outline and tick, and a link's underline
+  are ink. Danger, warning and success keep their colours and are the only hues in the window, and a
+  diagram's kind is told by shade, size and label rather than by colour.
 
 ### Contrast, measured
 
@@ -86,55 +93,57 @@ over the background first. 4.5:1 is the floor for text under 18.66px bold or 24p
 for large text and for the parts of a control that identify it. **Bold** marks a pair under 4.5:1.
 The `accent` pairs are given to two decimals, since several sit close to the floor.
 
-| Text on background | Paper | Paper Dark | Neutral |
-|---|---|---|---|
-| `ink` on `paper` | 14.7 | 12.9 | 18.6 |
-| `ink` on `card` | 15.6 | 11.2 | 18.6 |
-| `ink` on `paper100` | 13.7 | 13.8 | 17.0 |
-| `ink` on `paper200` | 12.5 | 14.5 | 15.6 |
-| `ink` on `accentSoft` | 13.4 | 11.5 | 15.6 |
-| `slate` on `paper` | 5.6 | 7.1 | 6.3 |
-| `slate` on `card` | 6.0 | 6.1 | 6.3 |
-| `slate` on `paper100` | 5.3 | 7.6 | 5.8 |
-| `slate` on `paper200` | 4.8 | 8.0 | 5.3 |
-| `slate` on `accentSoft` | 5.1 | 6.3 | 5.3 |
-| `muted` on `paper` | **2.5** | **3.5** | **2.6** |
-| `muted` on `card` | **2.6** | **3.0** | **2.6** |
-| `muted` on `paper100` | **2.3** | **3.7** | **2.4** |
-| `muted` on `paper200` | **2.1** | **3.9** | **2.2** |
-| `accent` on `card` | 5.62 | 5.10 | 5.41 |
-| `accent` on `paper` | 5.30 | 5.89 | 5.41 |
-| `accent` on `paper100` | 4.95 | 6.30 | 4.96 |
-| `accent` on `paper200` | 4.52 | 6.63 | 4.53 |
-| `accent` on `accentSoft` (forbidden) | 4.83 | 5.27 | 4.53 |
-| `card` on `accent` (primary button) | 5.62 | 5.10 | 5.41 |
-| `card` on `danger` | 4.6 | 5.0 | 5.1 |
-| `dangerText` on `card` | 6.1 | 7.3 | 7.8 |
-| `dangerText` on `paper` | 5.7 | 8.4 | 7.8 |
-| `dangerText` on `dangerSoft` | 5.1 | 7.9 | 6.7 |
-| `warningText` on `card` | 5.1 | 9.6 | 6.2 |
-| `warningText` on `warningSoft` | 4.5 | 9.6 | 5.5 |
-| `successText` on `card` | 6.5 | 9.1 | 6.9 |
-| `successText` on `successSoft` | 5.7 | 9.1 | 6.1 |
+| Text on background | Paper | Paper Dark | Neutral | Neutral Dark |
+|---|---|---|---|---|
+| `ink` on `paper` | 14.7 | 12.9 | 18.1 | 15.7 |
+| `ink` on `card` | 15.6 | 11.2 | 18.1 | 14.4 |
+| `ink` on `paper100` | 13.7 | 13.8 | 16.4 | 16.5 |
+| `ink` on `paper200` | 12.5 | 14.5 | 15.0 | 17.1 |
+| `ink` on `accentSoft` | 13.4 | 11.5 | 14.5 | 12.0 |
+| `slate` on `paper` | 5.6 | 7.1 | 6.6 | 7.7 |
+| `slate` on `card` | 6.0 | 6.1 | 6.6 | 7.0 |
+| `slate` on `paper100` | 5.3 | 7.6 | 6.0 | 8.0 |
+| `slate` on `paper200` | 4.8 | 8.0 | 5.5 | 8.3 |
+| `slate` on `accentSoft` | 5.1 | 6.3 | 5.3 | 5.9 |
+| `muted` on `paper` | **2.5** | **3.5** | **2.8** | **3.6** |
+| `muted` on `card` | **2.6** | **3.0** | **2.8** | **3.3** |
+| `muted` on `paper100` | **2.3** | **3.7** | **2.5** | **3.7** |
+| `muted` on `paper200` | **2.1** | **3.9** | **2.3** | **3.9** |
+| `accent` on `card` | 5.62 | 5.10 | 18.07 | 14.37 |
+| `accent` on `paper` | 5.30 | 5.89 | 18.07 | 15.73 |
+| `accent` on `paper100` | 4.95 | 6.30 | 16.44 | 16.48 |
+| `accent` on `paper200` | 4.52 | 6.63 | 15.03 | 17.10 |
+| `accent` on `accentSoft` (forbidden) | 4.83 | 5.27 | 14.50 | 12.04 |
+| `card` on `accent` (primary button) | 5.62 | 5.10 | 18.07 | 14.37 |
+| `card` on `danger` | 4.6 | 5.0 | 5.1 | 6.1 |
+| `dangerText` on `card` | 6.1 | 7.3 | 7.8 | 8.9 |
+| `dangerText` on `paper` | 5.7 | 8.4 | 7.8 | 9.7 |
+| `dangerText` on `dangerSoft` | 5.1 | 7.9 | 6.7 | 7.9 |
+| `warningText` on `card` | 5.1 | 9.6 | 6.2 | 11.7 |
+| `warningText` on `warningSoft` | 4.5 | 9.6 | 5.5 | 9.6 |
+| `successText` on `card` | 6.5 | 9.1 | 6.9 | 11.0 |
+| `successText` on `successSoft` | 5.7 | 9.1 | 6.1 | 9.1 |
 
-| Non-text on `card` | Paper | Paper Dark | Neutral |
-|---|---|---|---|
-| `accent` (focus ring, selected border) | 5.62 | 5.10 | 5.41 |
-| `danger` (a destructive glyph) | 4.6 | 5.0 | 5.1 |
-| `dangerBorder` | 1.8 | 1.8 | 1.8 |
-| `outline` (a control's border) | 1.4 | 1.4 | 1.4 |
-| `mutedBorder` | 1.4 | 1.3 | 1.3 |
-| `accentSoft` (the current row's tint) | 1.2 | 1.0 | 1.2 |
-| `paper100` (a recessed strip) | 1.1 | 1.2 | 1.1 |
+| Non-text on `card` | Paper | Paper Dark | Neutral | Neutral Dark |
+|---|---|---|---|---|
+| `accent` (focus ring, selected border) | 5.62 | 5.10 | 18.07 | 14.37 |
+| `danger` (a destructive glyph) | 4.6 | 5.0 | 5.1 | 6.1 |
+| `dangerBorder` | 1.8 | 1.8 | 1.8 | 2.2 |
+| `outline` (a control's border) | 1.4 | 1.4 | 1.4 | 1.4 |
+| `mutedBorder` | 1.4 | 1.3 | 1.4 | 1.6 |
+| `accentSoft` (the current row's tint) | 1.2 | 1.0 | 1.3 | 1.2 |
+| `paper100` (a recessed strip) | 1.1 | 1.2 | 1.1 | 1.2 |
 
 What the numbers say:
 
-- `ink` and `slate` pass everywhere. `slate` is the lowest colour to use for text a person must read.
-- `muted` fails everywhere, which is why the chrome never uses it for text.
+- `ink` and `slate` pass everywhere, in all four themes. `slate` is the lowest colour to use for
+  text a person must read.
+- `muted` fails the 4.5 floor everywhere, which is why the chrome never uses it for text.
 - **`accent` passes as text on every ground it is drawn on, in every theme** (#684): `card`, `paper`,
-  `paper100`, `paper200` and `accentSoft`. The lowest are Paper's on `paper200` (4.52) and Neutral's
-  on `accentSoft` and `paper200` (4.53). `test/accent-contrast.test.ts` holds all of them, so a new
-  accent or a deeper ground that drops a pair under 4.5 fails.
+  `paper100`, `paper200` and `accentSoft`. The lowest are Paper's on `paper200` (4.52) and Paper
+  Dark's on `accentSoft` (5.27); the two Neutrals are ink, so theirs are 12:1 or more.
+  `test/accent-contrast.test.ts` holds all of them, so a new accent or a deeper ground that drops a
+  pair under 4.5 fails.
 - The `outline` border of a field or a secondary button is 1.4:1. That is acceptable only because
   the label and the fill identify the control. A control whose only edge is its border would need
   something more.
@@ -143,11 +152,11 @@ What the numbers say:
 
 ## Type
 
-**Fonts.** `--dag-font-sans` is Inter in Paper and Paper Dark, and the system UI face in Neutral.
-`--dag-font-mono` is Fira Code in Paper and Paper Dark, and the system monospace in Neutral.
-`main.tsx` loads every face by name before the first layout. **Mono is for a string a person would
-type**: an id, a path, a key, a chord in `kbd`, a code. **Sans is for words someone wrote**: a file's
-title is sans even though it is also a file name.
+**Fonts.** `--dag-font-sans` is Inter in Paper and Paper Dark, and the system UI face in Neutral and
+Neutral Dark. `--dag-font-mono` is Fira Code in Paper and Paper Dark, and the system monospace in
+Neutral and Neutral Dark. `main.tsx` loads every face by name before the first layout. **Mono is for a
+string a person would type**: an id, a path, a key, a chord in `kbd`, a code. **Sans is for words
+someone wrote**: a file's title is sans even though it is also a file name.
 
 **The scale.** These are `ui.text.*` with their `ui.leading.*`, in px. The px are the *Default*
 step: **Text size** (#325) multiplies every step on `<html>` — Small 0.9, Default 1, Large 1.15 —
@@ -533,8 +542,8 @@ There is no `VOICE.md` or `PRODUCT.md`. These rules are what the shipped copy do
 
 ## Open decisions for the owner
 
-None is open. The last three were closed with #684, which builds decisions of the design refresh
-(#652), recorded in `docs/design-refresh/DECISIONS.md`:
+None is open. The last four were closed with #684 and #708, which build decisions of the design
+refresh (#652), recorded in `docs/design-refresh/DECISIONS.md`:
 
 - **Paper's `accent` is `#235EDF`** (decision 7.2). It moved one step from `#2A63E0`, which measured
   4.27 on `paper200`, so that the accent passes on every ground (*Contrast, measured*). Rejected:
@@ -545,3 +554,6 @@ None is open. The last three were closed with #684, which builds decisions of th
 - **The tooltip is on its own token, `ui.layer.tooltip`** (decision 7.4 filed it with #684). The
   bubble once sat at 60, above a token of 50; since #206 it reads the token, which is the highest
   layer, and `e2e/layers.spec.ts` holds both.
+- **Neutral is monochrome and gained a dark twin** (#708, decisions 8.0 to 8.2): its accent is ink,
+  its ten hues are greys, and danger, warning and success are the only hues in the window. Rejected:
+  a new `mono` pair beside the themes, and an indigo accent.

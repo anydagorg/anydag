@@ -30,6 +30,17 @@ CLI's exports open `?snapshot=1`, which reads no preference, so they use the app
 unless the URL names one. This is the same refusal as the accent one layer out: a document may not
 decide how its reader sees it, and one vault must look the same board to board.
 
+**Four themes ship, and the two Neutrals are monochrome** (#708, decisions 8.0 to 8.2 of the design
+refresh). Paper (`paper`, *Light*) and Paper Dark (`paper-dark`, *Dark*) keep their warm greys and
+Inter; Neutral (`neutral`) and Neutral Dark (`neutral-dark`) keep the system's typeface and are black,
+white and the greys between. In the Neutrals the accent is ink: the primary action is the darkest
+shape in light and the lightest in dark, with `card` text, and the focus ring, a selected row's
+outline and tick and a link's underline are ink. Danger, warning and success keep their colours and
+are the only hues in the window; the ten diagram hues are greys, so a kind is told by shade, size and
+label. `check-theme` holds every theme to the same roles, and a PDF printed from either dark theme
+opens in the light default, since a dark theme's ink would print as pale text on white
+(`paperTheme()` in `src/theme/useTheme.ts`).
+
 **The chrome has its own scale, apart from the diagram's** (#205). `theme.ui` holds the app's font
 sizes and line heights, two weights, corners, three elevations, five layers, two durations and an
 easing, control heights, the focus ring and spacing; `applyTheme()` writes them as
