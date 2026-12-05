@@ -7,6 +7,7 @@ import { DOCS } from "./docs";
 import { FILES } from "./files";
 import { PICTURE } from "./picture";
 import { SYNC } from "./sync";
+import { TASKS } from "./tasks";
 import { TRASH } from "./trash";
 import { VAULT } from "./vault";
 
@@ -14,11 +15,11 @@ import { VAULT } from "./vault";
  * Every command, and the headings `anydag help` lists them under.
  *
  * The admin CLI: the vault first, because nothing else works before one is open, then the files as
- * whole documents, the trash, sync, the pictures and exports only a browser can make, and the
+ * whole documents, the trash, the conversion of old task files, sync, the pictures and exports only a browser can make, and the
  * preferences. Everything finer than a whole file — an item, a card, a question, a cell — is the page's
  * and the MCP server's (`docs/parity.json`).
  */
-export const COMMANDS: Command[] = [...VAULT, ...DOCS, ...FILES, ...TRASH, ...SYNC, ...PICTURE, ...APP];
+export const COMMANDS: Command[] = [...VAULT, ...DOCS, ...FILES, ...TRASH, ...TASKS, ...SYNC, ...PICTURE, ...APP];
 
 /**
  * The routes no command reaches, in two sets read out of `docs/parity.json`: `REFUSED`, each with
@@ -46,6 +47,7 @@ export const GROUPS: Group[] = [
   { name: "file", title: "file", blurb: "attachments: any file, kept beside the boards and notes and referred to by id" },
   { name: "folder", title: "folder", blurb: "folders of boards, notes, tables and files" },
   { name: "trash", title: "trash", blurb: "what was deleted, kept for thirty days — restored, or deleted for good" },
+  { name: "tasks", title: "tasks", blurb: "bring a vault's old task, project and event files up to date" },
   {
     name: "sync",
     title: "sync",

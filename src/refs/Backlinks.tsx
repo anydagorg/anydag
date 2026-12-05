@@ -2,6 +2,7 @@ import { File as FileGlyph, FileText, GraduationCap, LayoutDashboard, Link2, Tab
 import { useEffect, useRef, useState } from "react";
 
 import type { FileKind } from "@/board/useBoard";
+import { PropLine, PropNone } from "@/ui/PropLine";
 
 import { backlinksOf, hrefFor, titleOf, useIndex } from "./useIndex";
 
@@ -85,26 +86,32 @@ export function Backlinks({ id }: { id: string | null | undefined }) {
 }
 
 /**
- * What links here as a list rather than a count: the *Linked from* section of a task's properties
- * (#311), the same backlinks the bar's count opens. Nothing while nothing links here.
+ * What links here as a property line in Details (#670): *Backlinks*, then each file that links here,
+ * one under the other, each a link — the same backlinks the bar's count opens. *None* while nothing
+ * does, so the line is in the same place on every file; nothing at all before the file has an id or
+ * the index has answered.
  */
-export function LinkedFrom({ id }: { id: string | null | undefined }) {
+export function BacklinksLine({ id }: { id: string | null | undefined }) {
   const index = useIndex();
   if (!id || !index.loaded) return null;
   const from = backlinksOf(index, id);
-  if (from.length === 0) return null;
   return (
-    <section className="dag-linked-from" data-dag-linked-from={from.length}>
-      <h3 className="dag-linked-from__head">Linked from</h3>
-      {from.map((d) => {
-        const Icon = KIND_ICON[d.kind];
-        return (
-          <a key={d.id} className="dag-linked-from__row" href={hrefFor(d.id)} title={d.name} data-dag-linked-from-row={d.id}>
-            <Icon size={14} strokeWidth={2} aria-hidden="true" />
-            <span>{titleOf(d)}</span>
-          </a>
-        );
-      })}
-    </section>
+    <PropLine name="Backlinks" hook="backlinks">
+      {from.length === 0 ? (
+        <PropNone />
+      ) : (
+        <span className="dag-propline__links" data-dag-linked-from={from.length}>
+          {from.map((d) => {
+            const Icon = KIND_ICON[d.kind];
+            return (
+              <a key={d.id} className="dag-propline__link" href={hrefFor(d.id)} title={d.name} data-dag-linked-from-row={d.id}>
+                <Icon size={14} strokeWidth={2} aria-hidden="true" />
+                <span>{titleOf(d)}</span>
+              </a>
+            );
+          })}
+        </span>
+      )}
+    </PropLine>
   );
 }

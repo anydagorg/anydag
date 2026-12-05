@@ -246,8 +246,10 @@ preference is the browser's and the app's home's, never a file in the folder.
     Home, a line in the Trash. Its rule, where it has one, is inside its height.
   - **The sidebar row**, `ui.row.sidebar`, 30px: a row of the sidebar, and a menu's row, which is
     the same row on a raised card (`dag-more__item`, the tag picker's, the calendar's *Display*).
+  - **The property line**, `ui.row.prop`, 32px: one property in Details (below), its name and its
+    value on one line.
 
-  The chrome reads them as `--chrome-row-list` and `--chrome-row-sidebar`, the tokens multiplied by
+  The chrome reads them as `--chrome-row-list`, `--chrome-row-sidebar` and `--chrome-row-prop`, the tokens multiplied by
   the person's **Text size** exactly as `--chrome-text-*` are, so a row at *Large* is as roomy
   around its words as one at *Default*. The sidebar's own `--sidebar-row` is the second, registered
   as a length so `Sidebar.tsx` reads it in px to place the rows it has not drawn. **Under 720px** a
@@ -500,15 +502,51 @@ month draws inside it is each range's own.
   week's tasks with a week and no day yet, then *Pull from Todo* with how many wait, then **next week**
   at its foot, with its count of tasks and what is fixed in it, which opens next week. Its rows are
   `paper` and take the focus ring inside their edge.
-- **Display holds the range's layout and what is shown**: the kinds, then **each other calendar by
-  name with when it was last read**, the project and the tag, and *Add a calendar…*. Turning an other
-  calendar off hides its events and nothing else, and is this browser's choice.
+- **Display holds each range's layout and what is shown**: for a week and for a day a switch, *List*
+  or *Hours* (`data-dag-calendar-layout-choice`, the segmented control the range switch is), each range
+  remembering its own in this browser; then the kinds, **each other calendar by name with when it was
+  last read**, the project and the tag, and *Add a calendar…*. Turning an other calendar off hides its
+  events and nothing else, and is this browser's choice. A month has one layout.
 - **Under 720px the range is a menu** (`dag-calendar__range`, a `select`) and **the side is a sheet**
   opened from the header's *Plan* button (`dag-calside--sheet`); every control there is 44px.
 
 `npm run check:design` holds the closed parts: the ranges are exactly Day, Week and Month, the
 Calendar hands the header `where` and draws the side and its sheet, and no small month is left in
 `src/`.
+
+### Hours
+
+The second layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2), drawn by
+`CalendarHours` (`dag-cal-hrs`) and placed by `src/calendar/hours.ts`.
+
+- **The hours drawn are the hours the range needs**: from its first event to its last, in whole hours
+  and **never less than 09:00 to 18:00** (`HOURS_AT_LEAST`), **fitted to the window. The grid does
+  not scroll and has no setting**: an hour is as tall as its share of what the window leaves.
+- **A strip above** holds each day's marks and picked tasks, in lines, a mark over several days one
+  bar across them; past `STRIP_LINES` lines a day says how many more it holds, which opens it. In a
+  day the strip is the marks alone, and none is no strip.
+- **Two events that overlap are drawn one over the other, the later one set in**
+  (`--depth`, `--inset`), so both names stay readable. Where two start closer than one line of a name,
+  they stand side by side instead. A block's words run over as many lines as nothing covers. A block
+  too narrow for its hour and its name on one line gives the line to the name — where it stands says
+  when — and the hour is still read to a screen reader and said in the tooltip.
+- **The line of now is on today only** (`dag-cal-hrs__now`), in `ink`, and only while the clock is
+  inside the hours drawn.
+- **Told by shape and weight, never a hue** (C6.0's colours are the calendar's colour issue): a mark
+  is outlined and says its kind in a word, *Overdue* the one heavy word; a task keeps its state mark;
+  an event of the vault is a grey block with a `slate` edge, **one that is over is quiet** (a lighter
+  block, an outline edge, `slate` words), and **one from another calendar is dashed and quiet**.
+- **Today is a filled disc** on its number, a past day's heading is quiet, and **a heading opens its
+  day**.
+- **In a day, the side adds what was picked for it** above the week's: the tasks, a finished one
+  keeping its row and losing its weight, and how many notes were made, a press that lists them. So the
+  page is only time, and **an event shows its place** after its name when it has the room.
+- **Under 720px a week in hours is one day in hours**: the week's seven days stand above, 52px tall,
+  the shown one tinted with a bar under it, and a press shows another.
+
+`npm run check:design` holds it: a week and a day offer *List* and *Hours*, the hours are never less
+than 09:00 to 18:00, the Calendar draws `CalendarHours`, and no rule of `dag-cal-hrs`'s grid
+scrolls.
 
 ### The month
 
@@ -556,13 +594,48 @@ it, and anything else that floats over a page (the library, a card) is not docke
   with the sidebar at 272 the page keeps 808. The frame owns the width, the left edge that drags it
   (`data-dag-sidepanel-grip`, a focusable separator) and the `outline` border; a tenant only fills
   it, on `paper`.
-- **Details is the page's, drawn by the window**: a page draws its Details into the panel through
+- **Details is the page's, drawn by the window** (what it holds is *Details*, below): a page draws its Details into the panel through
   `DetailsSlot` (`src/ui/details.ts`), a portal, and says whether it is open with `useDetailsPanel`.
 - **The Assistant's conversation lives above the panel** (`src/assistant/panelState.ts`), so closing
   it, or Details taking the column, never loses the chat. It has no row in the sidebar; its full page
   is the panel's *Open in Assistant*.
 - **Under 720px** the panel is a sheet over the whole window, closed from its own head, until the
   narrow window's own issue says how it gives way.
+
+## Details
+
+**Details is the one home for properties** (#670, decisions 3.0, 2.3 and 5.0). Whatever a thing
+says about itself that a person can change — a task's status, a project's state, an event's times,
+a note's tags, a board's layout, a selected item's label — is changed in Details, and only there or
+on the thing itself. **Settings holds no document's properties**: it says how the app behaves, and
+has no tab for one file (the board's *Layout* left it for here).
+
+- **The selected thing first, then the file.** On a board, the item picked is on top (the item's
+  panel, `dag-inspector`), and the board's own properties under it, under the board's title. On a
+  note, its kind's section — *Task*, *Project* or *Event* — is on top, and the file's (tags, what
+  links here) under it. Details follows the selection while it is open; with nothing selected it
+  shows the file alone.
+- **A property is one line**, `PropLine` (`src/ui/PropLine.tsx`, `dag-propline`), **32px**
+  (`--chrome-row-prop`), its words' height beyond that: the name quiet on the left
+  (`dag-propline__name`, in `dag-voice-fact`), the value on the right (`dag-propline__value`). A
+  value is changed where it is: a menu's value is pressed (`PropPress`, `dag-propline__press`, with
+  its chevron), a typed one is a field that is quiet until hovered or focused
+  (`dag-propline__field`), and a value that is not set says so (`dag-propline__none`). Why a value
+  was refused, or what it needs, is said under the line (`dag-propline__said`), pointed at by the
+  field's `aria-describedby`.
+- **The same parts everywhere**: the column is `DetailsColumn` (`dag-details`), each part a
+  `PropSection` (`dag-details__section`) under its label (`dag-details__label`, in
+  `dag-voice-label`). A part of Details does not draw a grid of labels of its own.
+- **No new way to write.** Every value writes through the writer it had before: a board through
+  `Editor.setMeta` and the panel's ops (`/__board/patch`), a note through its one save
+  (`/__board/put`). Each write carries the file's sha1 `base`, and a 409 is answered as that writer
+  answers it — the board's ops are put on the new text, a note's change is merged with `merge3` —
+  so another writer's change is kept.
+- **A note's Details takes over the bars under its title** while it is open: each control is on the
+  page once. Shut, or where the window has no room for the panel, the bars come back.
+
+`scripts/check-design.mjs` holds it: every part of Details is drawn as `PropLine`s, the line reads
+`--chrome-row-prop`, and Settings has no tab for one document's properties.
 
 ## A document's pages, at the foot
 

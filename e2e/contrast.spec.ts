@@ -159,6 +159,13 @@ test("chrome text meets contrast on the six pages in Paper and Paper dark", asyn
     await page.evaluate(() => document.fonts.ready);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await check(page, ".dag-shell", `${theme} / calendar`);
+
+    /* The week in hours (#743): the headings, the strip, the hour labels and the blocks, over or not. */
+    await page.locator('[data-dag-calendar-layout="week"] [data-dag-calendar-layout-choice="hours"]').click();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(`[data-dag-cal-hrs] [data-dag-cal-item="${event()}"]`).first()).toBeVisible();
+    await check(page, ".dag-shell", `${theme} / calendar in hours`);
+    await page.evaluate(() => localStorage.removeItem("dag:calendar-week-layout"));
   }
   expect(failures, "every page").toEqual([]);
 });

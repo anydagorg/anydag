@@ -3,7 +3,6 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
-import { pageMore } from "./more";
 import { openSettings, settingsTab, type SettingsTab } from "./sidebar";
 
 /**
@@ -60,7 +59,6 @@ const TABS: SettingsTab[] = [
   "export",
   "sync",
   "agent-access",
-  "board-layout",
   "privacy",
   "shortcuts",
   "about",
@@ -118,9 +116,4 @@ test("Settings holds no second banner, and the MCP command wraps in the box", as
 
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
-
-  /* The board's ⋯ opens the same modal on This board → Layout. */
-  await pageMore(page, "data-dag-board-settings-open");
-  await expect(page.locator('[data-dag-settings-pane="board-layout"]')).toBeVisible();
-  await expect(page.locator("[data-dag-settings] header")).toHaveCount(0);
 });

@@ -64,17 +64,20 @@ import {
   whenWords,
   type CalItem,
   type CalKind,
+  type CalLayout,
   type CalView,
+  type LayoutRange,
   type OutsideItem,
 } from "@/calendar/model";
 import { itemsOfDays } from "@/calendar/bridge";
 import { monthThings } from "@/calendar/month";
+import { type Kept, type Picked, pickedOn } from "@/calendar/hours";
 import { calendarDays, calendarRange, type DaysAnswer } from "@/calendar/range";
 import { PROBLEM_WORDS, addCalendar, type OutsideCalendar } from "@/calendar/outside";
 import { followOutside, keepOutside, useTies } from "@/calendar/useKept";
 import { useOutside } from "@/calendar/useOutside";
 import { menuKey, menuWithin } from "@/calendar/menu";
-import { useOutsideOff, useZone } from "@/calendar/usePrefs";
+import { useLayouts, useOutsideOff, useZone } from "@/calendar/usePrefs";
 import { dayOf, momentOf, timeOf, type NoteEvent } from "@/note/event";
 import type { PlanNow } from "@/note/plan";
 import { seriesMoved } from "@/note/series";
@@ -99,6 +102,7 @@ import {
   usePhone,
 } from "./CalendarFrame";
 import { DotMonth, MonthGrid, type MonthItem } from "./CalendarMonth";
+import { CalendarHours, type HoursItem } from "./CalendarHours";
 import { DisplayPopover } from "./HeaderPopover";
 import type { PageHeader } from "./Toolbar";
 import type { ProjectFilter } from "./projectFilter";
@@ -129,6 +133,10 @@ import { Toast } from "./Toast";
  *
  * **The frame is `CalendarFrame.tsx`'s** (#741): the range in the header with its arrows and Today,
  * how the week is going, Day, Week and Month, Display, and the plan's side beside a day or a week.
+ *
+ * **A week and a day are drawn in the layout Display says** (#743): *Hours* is `CalendarHours.tsx`'s,
+ * the hours the range needs fitted to the window; *List* is, until #742 draws it, the all-day row over
+ * an hour grid of the whole day below, with its drags.
  *
  * **The month is `CalendarMonth.tsx`'s** (#744): days hold what is fixed and each week begins with what
  * it holds; this file hands it its links, menu and drags (`Month`).
@@ -384,6 +392,7 @@ export function CalendarView({
 }) {
   const today = useToday();
   const phone = usePhone();
+  const [layouts, onLayout] = useLayouts();
   /* Every moment is placed in the account's zone, so a change of zone places them again. */
   const [zone] = useZone();
   const { first, last } = rangeOf(view, day, weekStart);
@@ -594,8 +603,12 @@ export function CalendarView({
 
   const held = heldBack(hidden, outside.calendars.filter((c) => outsideOff.has(c.id)).length, scope, tagFilter);
   const now = { today, weekStart };
+  const layout = layoutDrawn(view, layouts);
+  const hours = hoursOf(layout, { view, phone, day, first, last }, answer, keptOf(shown, inScope, scoped, tagFilter, list));
   const planProps =
-    plan?.week && plan.next ? { side: plan.week, next: plan.next, now, inScope, onOpen: open, onGo, onTasks } : null;
+    plan?.week && plan.next
+      ? { side: plan.week, next: plan.next, now, inScope, onOpen: open, onGo, onTasks, picked: hours?.picked }
+      : null;
   /* *New event*: the card a click on an empty day opens, for today when it is in view, else the day the view is on. */
   const newEvent = (el: HTMLElement) => {
     const r = el.getBoundingClientRect();
@@ -638,6 +651,8 @@ export function CalendarView({
             hook={{ button: "data-dag-calendar-show", card: "data-dag-calendar-show-menu" }}
           >
             <CalendarDisplay
+              layouts={layouts}
+              onLayout={onLayout}
               hidden={hidden}
               onHidden={onHidden}
               calendars={outside.calendars}
@@ -675,6 +690,7 @@ export function CalendarView({
         data-dag-calendar={view}
         data-dag-calendar-first={first}
         data-dag-calendar-last={last}
+        data-dag-calendar-drawn={layout}
         onDragOver={dropped.onDragOver}
         onDrop={dropped.onDrop}
       >
@@ -698,19 +714,18 @@ export function CalendarView({
             onGo={onGo}
           />
         ) : (
-          /* A week or a day, with the plan at its side; on a phone the side is a sheet from the header. */
-          <div className="dag-calendar__body">
-            {planProps && !phone ? <PlanSide {...planProps} /> : null}
-            <Columns
-              days={daysFrom(first, last)}
-              today={today}
-              items={items}
-              onOpen={open}
-              onMenu={openMenu}
-              onAsk={ask}
-              onWrite={locked ? undefined : onWrite}
-            />
-          </div>
+          <WeekOrDay
+            side={phone ? null : planProps}
+            hours={hours}
+            days={daysFrom(first, last)}
+            today={today}
+            items={items}
+            onOpen={open}
+            onMenu={openMenu}
+            onAsk={ask}
+            onWrite={locked ? undefined : onWrite}
+            onGo={onGo}
+          />
         )}
         {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
         {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
@@ -735,6 +750,96 @@ export function CalendarView({
 }
 
 const inRange = (day: string, first: string, last: string): boolean => day >= first && day <= last;
+
+/** What Hours' strip and a day's side keep of the answer: what Display shows, and its project and tag. */
+function keptOf(
+  shown: ReadonlySet<CalKind>,
+  inScope: (name: string) => boolean,
+  scoped: string | null | undefined,
+  tagFilter: TagFilter,
+  list: BoardTree,
+): Kept {
+  return {
+    shown,
+    inScope,
+    /* A project's own marks are its note's: kept while the page shows that project, or every one. */
+    project: (name) => (scoped === undefined || scoped === name) && tagMatches(tagFilter, list.tags[name]),
+  };
+}
+
+/** What a range in Hours draws (#743). */
+interface HoursRange {
+  /** The days drawn: the range's — or, a week on a phone, the one being looked at, since seven columns of hours do not fit. */
+  days: string[];
+  /** A week on a phone: all its days, to pick which is drawn. */
+  pick?: string[];
+  holds: DaysAnswer["days"];
+  kept: Kept;
+  /** One day drawn: what its side adds, so the page is only time (C4.0). */
+  picked?: Picked;
+}
+
+/** The layout a range is drawn in (#743): a month has the one, and none to say. */
+const layoutDrawn = (view: CalView, layouts: Readonly<Record<LayoutRange, CalLayout>>): CalLayout | undefined =>
+  view === "month" ? undefined : layouts[view];
+
+/** What a range drawn in Hours draws; null for one drawn any other way. */
+function hoursOf(
+  layout: CalLayout | undefined,
+  at: { view: CalView; phone: boolean; day: string; first: string; last: string },
+  answer: DaysAnswer,
+  kept: Kept,
+): HoursRange | null {
+  if (layout !== "hours") return null;
+  const week = at.view === "week";
+  const days = !week || at.phone ? [at.day] : daysFrom(at.first, at.last);
+  const one = days.length === 1 ? answer.days.find((d) => d.day === days[0]) : undefined;
+  return {
+    days,
+    ...(week && at.phone ? { pick: daysFrom(at.first, at.last) } : {}),
+    holds: answer.days,
+    kept,
+    ...(one ? { picked: pickedOn(one, kept) } : {}),
+  };
+}
+
+/**
+ * A week or a day, with the plan at its side — on a phone the side is a sheet from the header: in
+ * Hours when its layout says so (#743), and else as `Columns` draws it.
+ */
+function WeekOrDay({
+  side,
+  hours,
+  days,
+  onGo,
+  ...grid
+}: Grid & {
+  side: Parameters<typeof PlanSide>[0] | null;
+  hours: HoursRange | null;
+  days: string[];
+  onGo(next: { view?: CalView; day: string }): void;
+}) {
+  return (
+    <div className="dag-calendar__body">
+      {side ? <PlanSide {...side} /> : null}
+      {hours ? (
+        <CalendarHours
+          days={hours.days}
+          pick={hours.pick ? { days: hours.pick, onShow: (d) => onGo({ day: d }) } : undefined}
+          today={grid.today}
+          holds={hours.holds}
+          items={grid.items}
+          kept={hours.kept}
+          draw={(p: HoursItem) => <ItemLink {...p} onOpen={grid.onOpen} onMenu={grid.onMenu} />}
+          onOpen={grid.onOpen}
+          onDay={(d) => onGo({ view: "day", day: d })}
+        />
+      ) : (
+        <Columns days={days} {...grid} />
+      )}
+    </div>
+  );
+}
 
 /** Whether a dropped file is a calendar file, by its type or its name. */
 const isCalendarFile = (f: File): boolean => f.type === "text/calendar" || /\.ics$/i.test(f.name);
@@ -875,13 +980,16 @@ interface ItemProps {
   style?: CSSProperties;
   before?: boolean;
   after?: boolean;
-  /** A block in the hour grid too short for its title under its time: both go on one line. */
+  /** A block in the hour grid too short for its title under its time: both go on one line, and its place is left out. */
   short?: boolean;
-  /** In a month (#744): an event that is over, drawn quiet; a task's date, drawn outlined. */
+  /** An event that is over, drawn quiet: in Hours (#743) and in a month (#744). */
   over?: boolean;
+  /** A mark, drawn outlined: in Hours' strip, and a task's date in a month. */
   mark?: boolean;
-  /** The word before its title: what kind of mark it is. */
+  /** The word before its title, for a mark: what kind of mark it is. */
   lead?: ReactNode;
+  /** A block in Hours: the lines nothing covers (`--lines`), over which its words run on as one text. */
+  lines?: number;
   /** Without its kind's mark: a month tells a thing by its shape, its time and its word. */
   bare?: boolean;
   /** Where it can be moved from: absent on a phone's list, and for a note. */
@@ -894,13 +1002,14 @@ interface ItemProps {
 }
 
 /** How an item is drawn, said on it for the stylesheet: a file's and another calendar's alike. */
-const drawnAs = ({ item, before, after, short, over, mark }: ItemProps) => ({
+const drawnAs = ({ item, before, after, short, over, mark, lines }: ItemProps) => ({
   "data-before": before ? "" : undefined,
   "data-after": after ? "" : undefined,
   "data-short": short ? "" : undefined,
   "data-over": over ? "" : undefined,
   "data-mark": mark ? "" : undefined,
   "data-all-day": item.kind === "event" && item.allDay ? "" : undefined,
+  "data-one-line": lines === 1 ? "" : undefined,
 });
 
 /** One thing on the calendar: a file's, as a link to it, or another calendar's, which is no file. */
@@ -916,7 +1025,7 @@ function ItemLink(props: ItemProps) {
  * right-click, and `shift+F10` or the context-menu key on its focus, ask the page for its menu.
  */
 function FileLink(props: ItemProps) {
-  const { item, style, before, after, short, lead, bare, grab, axis, onOpen, onMenu } = props;
+  const { item, style, before, after, short, lead, lines, bare, grab, axis, onOpen, onMenu } = props;
   /* Set when the press became a drag, and cleared when the next press starts — never in `onClick`,
      which a drop that ends somewhere else never sends (the sidebar's lesson). */
   const moved = useRef(false);
@@ -964,13 +1073,15 @@ function FileLink(props: ItemProps) {
       onAuxClick={middle(() => onOpen(item.name))}
       {...menuAsked(item, onMenu)}
     >
-      {bare ? null : <KindMark kind={item.kind} item={item} />}
-      {lead}
-      {time ? <span className="dag-calendar__time">{time}</span> : null}
-      <span className="dag-calendar__name">{item.title}</span>
-      {item.occurrence ? <Repeat className="dag-calendar__repeat" size={12} strokeWidth={2} aria-hidden="true" /> : null}
-      <KeptMark item={item} />
-      {short ? null : <ItemPlace item={item} />}
+      <Words lines={lines}>
+        {bare ? null : <KindMark kind={item.kind} item={item} />}
+        {lead}
+        <ItemTime time={time} lines={lines} />
+        <span className="dag-calendar__name">{item.title}</span>
+        {item.occurrence ? <Repeat className="dag-calendar__repeat" size={12} strokeWidth={2} aria-hidden="true" /> : null}
+        <KeptMark item={item} />
+        {short ? null : <ItemPlace item={item} />}
+      </Words>
       {/* Its ends, to pull — not an end that is off the page or cut at midnight, which is
           not where it ends. */}
       {canMove && axis && !before ? (
@@ -1016,7 +1127,7 @@ function menuAsked(item: CalItem, onMenu: AskMenu | undefined) {
  * React draws them as text, nothing more.
  */
 function OutsideLink(props: ItemProps & { from: NonNullable<CalItem["outside"]> }) {
-  const { item, from, style, short, lead, bare, onMenu } = props;
+  const { item, from, style, short, lead, lines, bare, onMenu } = props;
   const time = item.at && !item.allDay ? clock(item.at.start) : null;
   const words = `${item.title} — ${itemWords(item)}. From ${from.calendar}${from.read ? `, read ${momentWords(from.read)}` : ""}`;
   return (
@@ -1036,13 +1147,34 @@ function OutsideLink(props: ItemProps & { from: NonNullable<CalItem["outside"]> 
       onPointerDown={(e) => e.stopPropagation()}
       {...menuAsked(item, onMenu)}
     >
-      {bare ? null : <KindMark kind="event" item={item} />}
-      {lead}
-      {time ? <span className="dag-calendar__time">{time}</span> : null}
-      <span className="dag-calendar__name">{item.title}</span>
-      {short ? null : <ItemPlace item={item} />}
+      <Words lines={lines}>
+        {bare ? null : <KindMark kind="event" item={item} />}
+        {lead}
+        <ItemTime time={time} lines={lines} />
+        <span className="dag-calendar__name">{item.title}</span>
+        {short ? null : <ItemPlace item={item} />}
+      </Words>
     </span>
   );
+}
+
+/**
+ * A timed item's hour. In a block of Hours a space follows it, so a name that does not fit beside it
+ * goes to the next line whole.
+ */
+function ItemTime({ time, lines }: { time: string | null; lines?: number }) {
+  if (!time) return null;
+  return (
+    <>
+      <span className="dag-calendar__time">{time}</span>
+      {lines ? " " : null}
+    </>
+  );
+}
+
+/** An item's words: as they are, or — in a block of Hours — as one text clamped to its lines. */
+function Words({ lines, children }: { lines?: number; children: ReactNode }) {
+  return lines ? <span className="dag-cal-hrs__words">{children}</span> : children;
 }
 
 /** What right-clicking a calendar item offers: open it here or in a tab, copy it, or trash it. */

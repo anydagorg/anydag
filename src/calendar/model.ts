@@ -183,11 +183,22 @@ export function viewOf(raw: unknown): CalView {
 }
 
 /**
- * How a week and a day can be drawn (C3.2): each will have *List* beside *Hours*, remembered on its
- * own; a month has one layout and is not listed. Display says each range's layout — as a fact while
- * there is one, and as a choice once the second is drawn (#742, #743).
+ * How a week and a day can be drawn (C3.2): *List* or *Hours*, each range remembering its own; a month
+ * has one layout and is not listed. Display offers the two, and `hours.ts` is Hours' arithmetic
+ * (#743). *List* is the layout a range opens in until somebody chooses (C1.1: a day is a list).
  */
-export const LAYOUTS: Readonly<Record<"week" | "day", readonly string[]>> = { week: ["Hours"], day: ["Hours"] };
+const CAL_LAYOUTS = ["list", "hours"] as const;
+export type CalLayout = (typeof CAL_LAYOUTS)[number];
+export const LAYOUT_LABEL: Readonly<Record<CalLayout, string>> = { list: "List", hours: "Hours" };
+
+/** A range that has a layout to choose. */
+export type LayoutRange = Exclude<CalView, "month">;
+
+/** What each range offers, in the order Display names them. */
+export const LAYOUTS: Readonly<Record<LayoutRange, readonly CalLayout[]>> = { week: CAL_LAYOUTS, day: CAL_LAYOUTS };
+
+/** The layout this browser's memory names: *Hours* when it says so, and *List* for anything else. */
+export const layoutOf = (raw: unknown): CalLayout => (raw === "hours" ? "hours" : "list");
 
 /* A range's words are built from parts, day before month: *Fri 4 Dec*, *30 Nov to 6 Dec*. */
 const RANGE_WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" });
@@ -451,22 +462,27 @@ export interface Block {
   after: boolean;
 }
 
+/** One timed item cut to a day: its moments there, and where they are on that day's clock. */
+export interface DayCut {
+  item: CalItem;
+  /** The cut moments, in milliseconds. */
+  start: number;
+  end: number;
+  /** Minutes from the day's midnight, by the clock, to where it starts here, and how many it lasts here. */
+  top: number;
+  length: number;
+  /** Whether it started before this day, or goes on after it. */
+  before: boolean;
+  after: boolean;
+}
+
 /**
- * The timed items in one day's hour grid, each cut to the day, and side by side where they overlap:
- * a group of events that overlap one another, directly or through a third, shares the day's width,
- * each in the leftmost column free when it starts.
+ * The timed items of one day, each cut to it, in the order they start, the longer first. Both hour
+ * grids place from this: {@link blocks} side by side, and the Hours layout stacked (`hours.ts`).
  */
-export function blocks(items: readonly CalItem[], day: string): Block[] {
+export function cutDay(items: readonly CalItem[], day: string): DayCut[] {
   const open = momentOf(day).getTime();
   const close = momentOf(addDays(day, 1)).getTime();
-  const cut = items
-    .filter((i) => !i.allDay && i.at && i.at.end > open && i.at.start < close)
-    .map((item) => {
-      const start = Math.max(item.at!.start, open);
-      const end = Math.min(item.at!.end, close);
-      return { item, start, end, before: item.at!.start < open, after: item.at!.end > close };
-    })
-    .sort((a, b) => a.start - b.start || b.end - a.end);
   /* Where a moment is on the day's grid, in wall-clock minutes: the grid is labelled by the clock, and
      a day with a clock change in it is 23 or 25 hours, so minutes since midnight would put every
      block after the change an hour off its label. A cut edge is the grid's own edge. */
@@ -476,6 +492,31 @@ export function blocks(items: readonly CalItem[], day: string): Block[] {
     const at = wallOf(t);
     return at.hour * 60 + at.minute + at.second / 60;
   };
+  return items
+    .filter((i) => !i.allDay && i.at && i.at.end > open && i.at.start < close)
+    .map((item) => {
+      const start = Math.max(item.at!.start, open);
+      const end = Math.min(item.at!.end, close);
+      const top = wall(start);
+      return {
+        item,
+        start,
+        end,
+        top,
+        length: Math.max(1, wall(end) - top),
+        before: item.at!.start < open,
+        after: item.at!.end > close,
+      };
+    })
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+}
+
+/**
+ * The timed items in one day's hour grid, each cut to the day, and side by side where they overlap:
+ * a group of events that overlap one another, directly or through a third, shares the day's width,
+ * each in the leftmost column free when it starts.
+ */
+export function blocks(items: readonly CalItem[], day: string): Block[] {
   const out: Block[] = [];
   let group: (Block & { end: number })[] = [];
   let reach = -Infinity;
@@ -485,7 +526,7 @@ export function blocks(items: readonly CalItem[], day: string): Block[] {
       out.push({ item: b.item, top: b.top, length: b.length, col: b.col, of, before: b.before, after: b.after });
     group = [];
   };
-  for (const c of cut) {
+  for (const c of cutDay(items, day)) {
     if (c.start >= reach && group.length) flush();
     const ends: number[] = [];
     for (const b of group) ends[b.col] = Math.max(ends[b.col] ?? -Infinity, b.end);
@@ -493,8 +534,8 @@ export function blocks(items: readonly CalItem[], day: string): Block[] {
     while (ends[col] !== undefined && ends[col]! > c.start) col++;
     group.push({
       item: c.item,
-      top: wall(c.start),
-      length: Math.max(1, wall(c.end) - wall(c.start)),
+      top: c.top,
+      length: c.length,
       col,
       of: 1,
       before: c.before,

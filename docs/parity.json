@@ -389,6 +389,14 @@
       "mcp": {"via": ["task_create", "task_set"], "why": "An agent never asks for a number on its own: making a task, or making a note one, is what mints it, in the same write."}
     },
     {
+      "id": "task.convert",
+      "area": "Tasks",
+      "what": "Convert the task, project and event files written before `kind:` lines, with a dry run that prints every line and writes nothing; only when a person runs it",
+      "rest": ["GET /__board/list", "GET /__board/get", "GET /__board/task/number", "POST /__board/task/number", "POST /__board/put"],
+      "cli": ["tasks convert"],
+      "mcp": {"refused": "A one-off upgrade of a vault that a person runs from a terminal after reading its dry run, with no undo; an agent changes one file with turn_into, task_set or note_write."}
+    },
+    {
       "id": "task.plan",
       "area": "Tasks",
       "what": "Plan a task: set or clear the week it is planned for (2026-W49) and its pick for a day inside that week",

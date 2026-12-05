@@ -110,7 +110,7 @@ describe("the leader chords of an AI feature", () => {
 });
 
 describe("the Settings tabs with AI off", () => {
-  const tabs = (ai: boolean) => drawnSections(SECTIONS, { cloud: true, board: false, ai }).flatMap((g) => g.tabs);
+  const tabs = (ai: boolean) => drawnSections(SECTIONS, { cloud: true, ai }).flatMap((g) => g.tabs);
 
   it("drop AI providers and keep the AI tab, where the switches are", () => {
     expect(tabs(true)).toContain("providers");
