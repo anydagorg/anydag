@@ -47,16 +47,20 @@ async function fill(): Promise<void> {
   await env.vault.create(
     "Launch/Launch",
     "note",
-    "---\ntitle: Launch\nproject: active\nhue: coral\ntags: [Release]\n---\n# Launch\n\n[[Ship]]\n",
+    "---\ntitle: Launch\nkind: project\nstate: active\ntags: [Release]\n---\n# Launch\n\n[[Ship]]\n",
   );
-  await env.vault.create("Launch/Ship", "note", "---\nstatus: in-progress\ntags: [release, idea]\n---\n# Ship\n\n[[Launch]]\n");
+  await env.vault.create(
+    "Launch/Ship",
+    "note",
+    "---\nkind: task\nstate: in-progress\nproject: Launch\ntags: [release, idea]\n---\n# Ship\n\n[[Launch]]\n",
+  );
   const ship = await env.vault.peekId("Launch/Ship", "note");
   await env.vault.create(
     "Inbox",
     "note",
     `---\ntitle: Inbox of things\n---\nSee [[Ship]], [the ship](dag:${ship}), ![[Ship]], [[Inbox]] and [[Nowhere]].\n`,
   );
-  await env.vault.create("Kickoff", "note", "---\nstart: 2026-10-12\n---\n# Kickoff\n");
+  await env.vault.create("Kickoff", "note", "---\nstart: 2026-10-12\nproject: launch\n---\n# Kickoff\n");
   await env.vault.create("Lonely", "note", "# Lonely\n");
   write(env.root, "Launch/assets/spec.pdf", PDF);
   write(env.root, ".anydag/tags.json", JSON.stringify({ RELEASE: { hue: "teal" } }));
@@ -138,17 +142,18 @@ describe("GET /__board/graph", () => {
       { key: "idea", label: "idea", hue: defaultHue("idea") },
       { key: "release", label: "RELEASE", hue: "teal" },
     ]);
-    // Membership of a project is a path: its note, the task beside it and the attachment under it.
+    // Membership of a project is a line (#719): its note, and each note whose `project:` names it,
+    // wherever it is; a file beside it is in nothing.
     const launch = g.ids[g.names.indexOf("Launch/Launch")]!;
     expect(valuesBy(g, "project")).toEqual({
       Inbox: null,
-      Kickoff: null,
+      Kickoff: launch,
       "Launch/Launch": launch,
       "Launch/Ship": launch,
-      "Launch/assets/spec.pdf": launch,
+      "Launch/assets/spec.pdf": null,
       Lonely: null,
     });
-    expect(g.fields.find((f) => f.key === "project")!.values).toEqual([{ key: launch, label: "Launch", hue: "coral" }]);
+    expect(g.fields.find((f) => f.key === "project")!.values).toEqual([{ key: launch, label: "Launch", hue: null }]);
     expect(valuesBy(g, "status")).toMatchObject({ "Launch/Ship": "in-progress", Inbox: null });
     expect(g.fields.find((f) => f.key === "status")!.values).toEqual([{ key: "in-progress", label: "In progress" }]);
   });

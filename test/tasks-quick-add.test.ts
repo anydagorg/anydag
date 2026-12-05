@@ -20,6 +20,7 @@ const EMPTY: BoardTree = {
   titles: {},
   tasks: {},
   projects: {},
+  joins: {},
   events: {},
   tags: {},
   created: {},
@@ -55,7 +56,7 @@ describe("the New task box", () => {
   it("is one labelled row, and its placeholder says what Enter does", () => {
     const html = renderToStaticMarkup(createElement(QuickAdd, { status: "todo", into: { folder: "" }, locked: false }));
     expect(html).toContain('placeholder="New task — type a title and press Enter"');
-    expect(html).toContain('aria-label="New task in To do — type a title and press Enter"');
+    expect(html).toContain('aria-label="New task in Todo — type a title and press Enter"');
     expect(html).toMatch(/<label[^>]*class="dag-tasks__add-row"/);
     expect(html).toContain('data-dag-task-add-row="todo"');
     expect(html).toContain('data-dag-task-add="todo"');
@@ -65,8 +66,8 @@ describe("the New task box", () => {
     const html = renderToStaticMarkup(createElement(TasksView, { list: EMPTY, layout: "list", onOpen: () => {} }));
     /* The row comes first, so what the sentence points up at is there. */
     expect(html.indexOf("data-dag-task-new")).toBeGreaterThan(-1);
-    expect(html.indexOf("data-dag-task-new")).toBeLessThan(html.indexOf("data-dag-tasks-empty"));
-    const empty = /<p[^>]*data-dag-tasks-empty[^>]*>([\s\S]*?)<\/p>/.exec(html)?.[1] ?? "";
-    expect(empty).toContain("Type a title above and press Enter");
+    const empty = html.indexOf("data-dag-tasks-empty");
+    expect(html.indexOf("data-dag-task-new")).toBeLessThan(empty);
+    expect(html.slice(empty, empty + 900)).toContain("type a title above and press Enter");
   });
 });

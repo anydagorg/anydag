@@ -19,9 +19,10 @@ and repository path named here in backticks has to exist, or the check fails.
   each leaf onto `<html>` as `--dag-<path>`: `color.ink` becomes `--dag-color-ink`, and `ui.text.md`
   becomes `--dag-ui-text-md`. The contract, with a comment on every key, is
   `src/theme/contract.ts`.
-- **There are three themes**: Paper (`paper`, labelled *Light* in Settings), Paper Dark
-  (`paper-dark`, *Dark*) and Neutral (`neutral`). They differ in `color` and `fonts`. The `ui` block
-  is identical in all three.
+- **There are four themes**: Paper (`paper`, labelled *Light* in Settings), Paper Dark
+  (`paper-dark`, *Dark*), Neutral (`neutral`) and Neutral Dark (`neutral-dark`). They differ in
+  `color` and `fonts`; the two Neutrals are monochrome and keep the system's typeface. The `ui` block
+  is identical in all four.
 - **The chrome's CSS is `src/styles/chrome.css`**, the one stylesheet exempt from the no-literal
   rule. It is an index: one file per area of the app under `src/styles/chrome/` (`03-sidebar.css`,
   `11-notes.css`, …), imported in the order that is the cascade (#492). A rule goes in its area's
@@ -61,75 +62,88 @@ text sits somewhere new.
 | Danger: a destructive action, a failure | `--dag-color-dangerText` (words), `--dag-color-danger` (fill), `--dag-color-dangerSoft` (ground), `--dag-color-dangerBorder` | `dag-button--danger`, a toast with `tone="danger"`. |
 | Warning | `--dag-color-warningText`, `--dag-color-warning`, `--dag-color-warningSoft` | |
 | Success | `--dag-color-successText`, `--dag-color-success`, `--dag-color-successSoft`, `--dag-color-successBorder` | |
-| Elevation, and the dialog scrim | `--dag-color-shadow` | Translucent: 18% in Paper and Neutral, 50% black in Paper Dark. |
+| Elevation | `--dag-color-shadow` | Translucent: 18% in Paper and Neutral, 50% black in Paper Dark and 65% in Neutral Dark. |
+| The scrim a dialog dims the page with | `--dag-color-scrim` | A role of its own (#684), so a theme can tune its shadows without moving its scrim. Translucent, and today the same value as `shadow` in every theme. |
 
 Rules that follow from these roles:
 
 - **Words in a role colour use its `…Text` token**, not the bare one: `dangerText`, not `danger`.
   The bare token is for fills, borders and glyphs.
-- **`accent` on `accentSoft` is forbidden.** It measured 4.0:1 in Paper before #204, and is still the
-  weakest accent pair (4.6:1). The current sidebar row is
-  `ink` on `accentSoft` for this reason (`.dag-sidebar__row--on`).
+- **`accent` on `accentSoft` is forbidden.** It measured 4.0:1 in Paper before #204. It clears the
+  floor since #684 (4.83 in Paper, 5.27 in Paper Dark, 14.50 in Neutral and 12.04 in Neutral Dark),
+  and the rule stands: the current sidebar row is `ink` on `accentSoft` (`.dag-sidebar__row--on`).
+  In the two Neutrals the accent is ink, so the pair is ink on a grey and passes; the rule is kept
+  rather than relied on.
 - **`muted` is never used for text in the chrome** (#202). Counts, timestamps, hints and
   placeholders are `slate`; Settings paints its placeholders and units in `slate` too (`[data-dag-settings] .dag-textfield`), and
   `e2e/settings-contrast.spec.ts` measures every text node in every Settings tab in every theme
   against 4.5:1.
 - **A fill in the accent or danger colour carries `card` text.** `dag-button--primary` moved from
   `paper` to `card` with #204, like `dag-purge__go` and the other filled controls.
+- **In the two Neutrals the accent is ink, the ten hues are greys, and status is the only hue**
+  (#708, decisions 8.0 to 8.2). The primary action is the darkest shape in light and the lightest in
+  dark, with `card` text; the focus ring, a selected row's outline and tick, and a link's underline
+  are ink. Danger, warning and success keep their colours and are the only hues in the window, and a
+  diagram's kind is told by shade, size and label rather than by colour.
 
 ### Contrast, measured
 
 WCAG 2 contrast ratios, computed from the `theme.json` values. A translucent colour is composited
 over the background first. 4.5:1 is the floor for text under 18.66px bold or 24px; 3:1 is the floor
 for large text and for the parts of a control that identify it. **Bold** marks a pair under 4.5:1.
+The `accent` pairs are given to two decimals, since several sit close to the floor.
 
-| Text on background | Paper | Paper Dark | Neutral |
-|---|---|---|---|
-| `ink` on `paper` | 14.7 | 12.9 | 18.6 |
-| `ink` on `card` | 15.6 | 11.2 | 18.6 |
-| `ink` on `paper100` | 13.7 | 13.8 | 17.0 |
-| `ink` on `paper200` | 12.5 | 14.5 | 15.6 |
-| `ink` on `accentSoft` | 13.4 | 11.5 | 15.6 |
-| `slate` on `paper` | 5.6 | 7.1 | 6.3 |
-| `slate` on `card` | 6.0 | 6.1 | 6.3 |
-| `slate` on `paper100` | 5.3 | 7.6 | 5.8 |
-| `slate` on `paper200` | 4.8 | 8.0 | 5.3 |
-| `slate` on `accentSoft` | 5.1 | 6.3 | 5.3 |
-| `muted` on `paper` | **2.5** | **3.5** | **2.6** |
-| `muted` on `card` | **2.6** | **3.0** | **2.6** |
-| `muted` on `paper100` | **2.3** | **3.7** | **2.4** |
-| `muted` on `paper200` | **2.1** | **3.9** | **2.2** |
-| `accent` on `card` | 5.3 | 5.1 | 5.4 |
-| `accent` on `paper` | 5.0 | 5.9 | 5.4 |
-| `accent` on `paper100` | 4.7 | 6.3 | 5.0 |
-| `accent` on `paper200` | **4.3** | 6.6 | 4.5 |
-| `accent` on `accentSoft` (forbidden) | 4.6 | 5.3 | 4.5 |
-| `card` on `accent` (primary button) | 5.3 | 5.1 | 5.4 |
-| `card` on `danger` | 4.6 | 5.0 | 5.1 |
-| `dangerText` on `card` | 6.1 | 7.3 | 7.8 |
-| `dangerText` on `paper` | 5.7 | 8.4 | 7.8 |
-| `dangerText` on `dangerSoft` | 5.1 | 7.9 | 6.7 |
-| `warningText` on `card` | 5.1 | 9.6 | 6.2 |
-| `warningText` on `warningSoft` | 4.5 | 9.6 | 5.5 |
-| `successText` on `card` | 6.5 | 9.1 | 6.9 |
-| `successText` on `successSoft` | 5.7 | 9.1 | 6.1 |
+| Text on background | Paper | Paper Dark | Neutral | Neutral Dark |
+|---|---|---|---|---|
+| `ink` on `paper` | 14.7 | 12.9 | 18.1 | 15.7 |
+| `ink` on `card` | 15.6 | 11.2 | 18.1 | 14.4 |
+| `ink` on `paper100` | 13.7 | 13.8 | 16.4 | 16.5 |
+| `ink` on `paper200` | 12.5 | 14.5 | 15.0 | 17.1 |
+| `ink` on `accentSoft` | 13.4 | 11.5 | 14.5 | 12.0 |
+| `slate` on `paper` | 5.6 | 7.1 | 6.6 | 7.7 |
+| `slate` on `card` | 6.0 | 6.1 | 6.6 | 7.0 |
+| `slate` on `paper100` | 5.3 | 7.6 | 6.0 | 8.0 |
+| `slate` on `paper200` | 4.8 | 8.0 | 5.5 | 8.3 |
+| `slate` on `accentSoft` | 5.1 | 6.3 | 5.3 | 5.9 |
+| `muted` on `paper` | **2.5** | **3.5** | **2.8** | **3.6** |
+| `muted` on `card` | **2.6** | **3.0** | **2.8** | **3.3** |
+| `muted` on `paper100` | **2.3** | **3.7** | **2.5** | **3.7** |
+| `muted` on `paper200` | **2.1** | **3.9** | **2.3** | **3.9** |
+| `accent` on `card` | 5.62 | 5.10 | 18.07 | 14.37 |
+| `accent` on `paper` | 5.30 | 5.89 | 18.07 | 15.73 |
+| `accent` on `paper100` | 4.95 | 6.30 | 16.44 | 16.48 |
+| `accent` on `paper200` | 4.52 | 6.63 | 15.03 | 17.10 |
+| `accent` on `accentSoft` (forbidden) | 4.83 | 5.27 | 14.50 | 12.04 |
+| `card` on `accent` (primary button) | 5.62 | 5.10 | 18.07 | 14.37 |
+| `card` on `danger` | 4.6 | 5.0 | 5.1 | 6.1 |
+| `dangerText` on `card` | 6.1 | 7.3 | 7.8 | 8.9 |
+| `dangerText` on `paper` | 5.7 | 8.4 | 7.8 | 9.7 |
+| `dangerText` on `dangerSoft` | 5.1 | 7.9 | 6.7 | 7.9 |
+| `warningText` on `card` | 5.1 | 9.6 | 6.2 | 11.7 |
+| `warningText` on `warningSoft` | 4.5 | 9.6 | 5.5 | 9.6 |
+| `successText` on `card` | 6.5 | 9.1 | 6.9 | 11.0 |
+| `successText` on `successSoft` | 5.7 | 9.1 | 6.1 | 9.1 |
 
-| Non-text on `card` | Paper | Paper Dark | Neutral |
-|---|---|---|---|
-| `accent` (focus ring, selected border) | 5.3 | 5.1 | 5.4 |
-| `danger` (a destructive glyph) | 4.6 | 5.0 | 5.1 |
-| `dangerBorder` | 1.8 | 1.8 | 1.8 |
-| `outline` (a control's border) | 1.4 | 1.4 | 1.4 |
-| `mutedBorder` | 1.4 | 1.3 | 1.3 |
-| `accentSoft` (the current row's tint) | 1.2 | 1.0 | 1.2 |
-| `paper100` (a recessed strip) | 1.1 | 1.2 | 1.1 |
+| Non-text on `card` | Paper | Paper Dark | Neutral | Neutral Dark |
+|---|---|---|---|---|
+| `accent` (focus ring, selected border) | 5.62 | 5.10 | 18.07 | 14.37 |
+| `danger` (a destructive glyph) | 4.6 | 5.0 | 5.1 | 6.1 |
+| `dangerBorder` | 1.8 | 1.8 | 1.8 | 2.2 |
+| `outline` (a control's border) | 1.4 | 1.4 | 1.4 | 1.4 |
+| `mutedBorder` | 1.4 | 1.3 | 1.4 | 1.6 |
+| `accentSoft` (the current row's tint) | 1.2 | 1.0 | 1.3 | 1.2 |
+| `paper100` (a recessed strip) | 1.1 | 1.2 | 1.1 | 1.2 |
 
 What the numbers say:
 
-- `ink` and `slate` pass everywhere. `slate` is the lowest colour to use for text a person must read.
-- `muted` fails everywhere, which is why the chrome never uses it for text.
-- In Paper, `accent` text passes on `card`, `paper` and `paper100` since #204. On `paper200` it is
-  just under the floor (4.3).
+- `ink` and `slate` pass everywhere, in all four themes. `slate` is the lowest colour to use for
+  text a person must read.
+- `muted` fails the 4.5 floor everywhere, which is why the chrome never uses it for text.
+- **`accent` passes as text on every ground it is drawn on, in every theme** (#684): `card`, `paper`,
+  `paper100`, `paper200` and `accentSoft`. The lowest are Paper's on `paper200` (4.52) and Paper
+  Dark's on `accentSoft` (5.27); the two Neutrals are ink, so theirs are 12:1 or more.
+  `test/accent-contrast.test.ts` holds all of them, so a new accent or a deeper ground that drops a
+  pair under 4.5 fails.
 - The `outline` border of a field or a secondary button is 1.4:1. That is acceptable only because
   the label and the fill identify the control. A control whose only edge is its border would need
   something more.
@@ -138,11 +152,11 @@ What the numbers say:
 
 ## Type
 
-**Fonts.** `--dag-font-sans` is Inter in Paper and Paper Dark, and the system UI face in Neutral.
-`--dag-font-mono` is Fira Code in Paper and Paper Dark, and the system monospace in Neutral.
-`main.tsx` loads every face by name before the first layout. **Mono is for a string a person would
-type**: an id, a path, a key, a chord in `kbd`, a code. **Sans is for words someone wrote**: a file's
-title is sans even though it is also a file name.
+**Fonts.** `--dag-font-sans` is Inter in Paper and Paper Dark, and the system UI face in Neutral and
+Neutral Dark. `--dag-font-mono` is Fira Code in Paper and Paper Dark, and the system monospace in
+Neutral and Neutral Dark. `main.tsx` loads every face by name before the first layout. **Mono is for a
+string a person would type**: an id, a path, a key, a chord in `kbd`, a code. **Sans is for words
+someone wrote**: a file's title is sans even though it is also a file name.
 
 **The scale.** These are `ui.text.*` with their `ui.leading.*`, in px. The px are the *Default*
 step: **Text size** (#325) multiplies every step on `<html>` — Small 0.9, Default 1, Large 1.15 —
@@ -159,6 +173,25 @@ words. A note's Markdown ramp is the same choice through `--chrome-note-*`.
 | `title` | 20 | 28 | A dialog's title |
 | `display` | 26 | 32 | A note's title |
 
+**Four voices** (#663, decision 5.2 of the design refresh). Type is told apart by weight and tone,
+not by more sizes: each voice has one job, from the steps above, and is a class in
+`src/styles/chrome/01-base.css`. A part's own rule may lay a voice out (a margin, an ellipsis) but
+does not restate its size, weight or tone.
+
+| Voice | Class | Size | Weight and tone | For |
+|---|---|---|---|---|
+| Title | `dag-voice-title` | `title` (20) | heavy, `ink` | Once per page: the place's name |
+| A file's title | `dag-voice-title--file` | `display` (26) | heavy, `ink` | A file's own title, over its text |
+| Label | `dag-voice-label` | `xs` (11) | heavy, `slate` | A section's label, with 12px (`--dag-ui-space-3`) above it: it divides a list with space, not a rule |
+| Row | `dag-voice-row` | `md` (13) | regular | A row of any list or menu |
+| Fact | `dag-voice-fact` | `sm` (12) | regular, `slate` | A fact beside a row: a date, a count, a kind |
+
+**Heavy weight inside a list means one thing**: the current row (`dag-sidebar__row--on`,
+`dag-board--on`, the checked vault), or something that needs the person. Nothing else in a list is
+heavy: not a count, not a match, not a name in the sidebar's foot. A section's label is heavy
+because it is not a row. That is the discipline the voices cost: a new heavy thing in a list is a
+second meaning for the one signal.
+
 **Two weights**: `ui.weight.regular` (400) and `ui.weight.strong` (600). At #218 the chrome also
 typed 500 in 33 rules (the button's label among them) and 700 in 7. Those are existing values to
 move onto the two tokens, not further steps to copy.
@@ -168,15 +201,60 @@ move onto the two tokens, not further steps to copy.
 are legacy. A new rule reads `--chrome-text-*`. **Under 720px** rows, menu items and filter fields
 go up to 15px, read at arm's length on a phone.
 
-**No capitals**: nothing is set in all-caps except a badge. This is not fully true today. These
-headings still use `text-transform: uppercase`: the model picker's group heads, the prompt card's
+**No capitals**: nothing is set in all-caps except a badge, and a label is the label voice, not
+capitals. This is not fully true today. These headings still use `text-transform: uppercase`: the model picker's group heads, the prompt card's
 head, Settings' prompt section, the calendar's day names, and the Assistant's day, tool and change
 labels.
+
+## The sidebar's four kinds
+
+The sidebar (#674, decisions 2.0, 2.1 and 5.2) holds four kinds, in this order, and each is told by
+its form rather than by a rule between them:
+
+| Kind | What is in it | How it is drawn |
+|---|---|---|
+| Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in `dag-sidebar__places`, under the label voice; each opens in a tab |
+| Files | the tree | the label, then the favourites (which are files) and the tree |
+| Tools | find and run, New, the Assistant | a control in `dag-sidebar__acts`, never a row of places |
+| Housekeeping | the vault switcher's menu, Settings, Trash, Send feedback, sync | at the foot, set off by space |
+
+**The label and the space are the divider.** Each section opens with `dag-voice-label` — 11px,
+heavy, `slate`, sentence case — and the 12px above it is the whole of the separation; there is no
+border between sections and no rule under the tools. The label is heavy because it is not a row;
+inside a list, heavy still means current or needs you. **Housekeeping carries no visible label**:
+it is the foot, and its own words name what it holds.
+
+**A place can be put away from its own menu**, the `⋯` on its row (`data-dag-sidebar-place-more`,
+also `shift+F10` and a right-click), whose one entry is *Put away*. It is remembered as the
+preference `dag:sidebar-places` in `PREF_KEYS`, the person's and the same in every vault, as a comma
+list of what is away so a place added later is drawn by default. Settings → Appearance → *Places in
+the sidebar* draws one switch per place (`data-dag-setting-place`) and puts it back. **A place put
+away still opens from find and run**, and **opening a vault still writes no byte of it**: the
+preference is the browser's and the app's home's, never a file in the folder.
 
 ## Space, corners and elevation
 
 - **Space**: `ui.space.*` is 4, 8, 12, 16 and 24 px (`--dag-ui-space-1` to `--dag-ui-space-5`), on
   the grid the diagram snaps to (`metric.grid`).
+- **A row is a size** (#663, decision 5.1). Two rows carry most of the app, both at the row voice's
+  13px:
+  - **The list row**, `ui.row.list`, 36px: a line of a page's list — a task, a result, a file on
+    Home, a line in the Trash. Its rule, where it has one, is inside its height.
+  - **The sidebar row**, `ui.row.sidebar`, 30px: a row of the sidebar, and a menu's row, which is
+    the same row on a raised card (`dag-more__item`, the tag picker's, the calendar's *Show*).
+
+  The chrome reads them as `--chrome-row-list` and `--chrome-row-sidebar`, the tokens multiplied by
+  the person's **Text size** exactly as `--chrome-text-*` are, so a row at *Large* is as roomy
+  around its words as one at *Default*. The sidebar's own `--sidebar-row` is the second, registered
+  as a length so `Sidebar.tsx` reads it in px to place the rows it has not drawn. **Under 720px** a
+  row is `--dag-ui-control-touch` (44px), not scaled, as a finger is the same size whatever the
+  words are. There is no density setting: with three text sizes it would be nine combinations. A
+  row whose words take two lines (a search result, a line in the Trash) is the list row's height
+  at least, and its words' beyond that.
+
+  **A row's height reads one of these, never a number.** `scripts/check-literals.mjs` lists every
+  list the chrome draws today and fails when a rule for one of their rows types a `height` or
+  `min-height`. A new list adds its row to that list.
 - **Corners**: `--dag-ui-radius-control` (9) for a button or field, `--dag-ui-radius-surface` (12)
   for a card, a menu or a toast, `--dag-ui-radius-dialog` (16) for a dialog, and
   `--dag-ui-radius-pill` (999) for a pill. The chrome no longer reads the diagram's
@@ -185,6 +263,39 @@ labels.
 - **Elevation**: `--dag-ui-elevation-raised` for a bar on the page, `--dag-ui-elevation-overlay` for
   a menu, popover or toast, and `--dag-ui-elevation-modal` for a dialog. All three are drawn in
   `color.shadow`, so a dark theme gets depth instead of a halo.
+
+## A list row
+
+**One row draws every list of a page's things** (#664, decisions 4.0 and 5.0 of the design refresh):
+`ListRow` in `src/ui/ListRow.tsx`, drawn by `dag-listrow` in `src/styles/chrome/04-file-lists.css`.
+A task (`dag-tasks__row`) and a line in the Trash (`dag-trash__row`) are one today; a file on Home
+and a search result move onto it in their own issues. It has four slots, left to right: a **mark**
+(`dag-listrow__mark`: a status, a kind), the **name** (`dag-listrow__name`, which grows and
+ellipsises), quiet **facts** (`dag-listrow__facts`, the fact voice), and at the **end** a date or a
+state (`dag-listrow__end`). A list's own stylesheet lays its slots out (its padding, its columns) and
+draws none of the states.
+
+**A state is never told by hue alone.** Each has its own means, so two can show at once, and every
+one can be told from every other with the colour taken out (`filter: grayscale(1)` on the page). The
+hue a state had before stays on top (the accent's tint on a selected row, the danger text on an
+overdue date); none of them depends on it.
+
+| State | How it is set | Its means |
+|---|---|---|
+| Under the pointer | `:hover` | The lightest fill, `paper100` |
+| Current | `current`, which is `data-current` and `aria-current` | A darker fill, `paper200`, and the heavy weight |
+| Selected, as one of several | `selected` (`data-selected`) | A fill, a 1px outline inside the row, and a tick (`data-dag-listrow-tick`) in the row's gutter |
+| Focus | the row's main control, `dag-listrow__main`, has `:focus-visible` | The one ring (`--focus-ring-inset`), on the row, inside it; the row's other controls keep their own |
+| Needs you | `needs` (`data-needs`) | The name heavy, and **said in words** at the end: *Overdue, Tue 1 Dec* (`DueLabel` with `said`) |
+| Done | `done` (`data-done`) | The mark filled and the name quiet (`slate`). **No line through it** |
+| Refused | `refused="…"` (`data-refused`) | The mark, name and facts at half strength, and the reason in words (`data-dag-listrow-refused`, *Read only*) at full strength |
+
+- **Heavy in a row means current or needs you**, as *Type* says. Done and refused are quiet, never
+  heavy.
+- **A list whose rows can be selected leaves a gutter at the start** for the tick, 20px.
+- `npm run check:design` holds two parts of this: every state is drawn in `src/styles/chrome/` by a
+  rule that sets more than a `color`, and no rule for a list row (`dag-listrow`, `dag-tasks__row`,
+  `dag-trash__row`) sets a `line-through`. A list row's height is the row size (*Space*).
 
 ## Controls
 
@@ -249,13 +360,58 @@ These keep a plain `<button>`, and the code says why at each one:
 - a row of a list or the sidebar (full width, an ellipsis, the column's hover);
 - a menu item (`dag-more__item`, moved by the arrow keys, with its chord at the end);
 - the vault switcher (a picker's trigger);
-- the wordmark, and the folders and title in the top bar (words that go somewhere);
+- the wordmark, and the folders and title in the page header (words that go somewhere), and the
+  window row's folded tabs on a phone (a picker's trigger);
 - the empty board's and the Home card's tiles, which have a key or a kind under each name;
 - the selection bar's *Move*, *To vault* and *Trash*, which carry their word (#215);
 - the dock's *Locked* chip.
 
 The buttons inside the diagram belong to the diagram. Local families such as `dag-prompt__btn` and
 `dag-run__button` fold into `Button` one screen at a time.
+
+## The two rows above every page
+
+Every page has exactly two rows above it, **40px each** (`ui.row.bar`, `--dag-ui-row-bar`), at any
+number of tabs (#667, decisions 3.2 and 5.0). The height is not scaled with the Text size: the macOS
+window's traffic lights are centred on it.
+
+- **The window row** (`dag-windowrow`, `src/ui/tabs/WindowRow.tsx`) holds only the window's things,
+  in this order: Back and Forward, the tabs (`dag-doctabs`, drawn from one tab), then at its end the
+  two side-panel buttons, *Details* (`data-dag-details-toggle`) and *Assistant*
+  (`data-dag-assistant-toggle`), which never move. Each is a quiet `sm` `Button` with its words;
+  pressed is a fill and `ink` (`aria-pressed`), never a hue. On macOS it is the title bar: the window
+  drags by it and every control in it is cut out of the drag region.
+- **The page header** (`dag-toolbar`, `data-dag-pageheader`, `src/ui/Toolbar.tsx`) holds only the
+  page's things, always in one order: where you are (the folders and the title), the page's views,
+  then the page's own controls, Display, the main action (the one filled button) and More.
+- **A header never wraps.** It gives things up in a fixed order: the main action shortens to its
+  verb, the page's other view controls move into Display, a file's folders drop from its path, and
+  only then does the title run out in an ellipsis. The order is `foldHeader` in
+  `src/ui/headerFold.ts`, pure arithmetic tested on its own; the header measures each part once and
+  says how far it folded as `data-dag-fold` (0 to 3). **A new header part says which step gives it
+  up**, or it is one of the controls that never fold above 720px.
+- **Under 720px** both rows are 52px and their controls 44px. The tabs fold into the title of the
+  tab in front and a count (`data-dag-doctabs-fold`, a menu of the tabs), the panel buttons keep
+  their marks and drop their words, the page's views take a row of their own, and the rest of the
+  header folds into More.
+
+## States
+
+**One form says every state** (#665, decisions 5.0 and 5.4): a heading that says the state, one
+sentence, and at most two actions, at the top of the page's reading column where its content would
+begin. No picture and no centred card. It is `StateForm` in `src/ui/StateForm.tsx`: `dag-state`,
+`dag-state__title` (the `dag-voice-title` voice), `dag-state__sentence` (body text in `slate`) and
+`dag-state__acts` (the chrome's `Button`s, the first filled). A failed file is a page that keeps its
+tab; a lost server takes the page; a list with nothing in it says so where its rows would begin. A
+state's own `h1` is the page's one title; a state inside a page that already has one is an `h2`.
+
+**Loading is quiet, then a line.** The page's frame draws at once and its body stays blank for
+`LOADING_BEAT_MS` (400 ms, beside `TOOLTIP_DELAY_MS` in `src/ui/tooltipPlace.ts`), then one quiet
+line says what is being read (`LoadingLine` in a page, `PageLoading` for the whole body, class
+`dag-state__loading`). On a fast disk nothing draws at all. There is no spinner in the middle of a
+page and no skeleton row. Work with a length shows a count and a bar (`Progress`, `dag-progress`,
+`dag-progress__bar`, `dag-progress__fill`); a working control says what it is doing in its own words
+and holds its width. `prefers-reduced-motion` stops anything that moves, as it does everywhere.
 
 ## Overlays and layers
 
@@ -266,7 +422,7 @@ item over its siblings, a grip over its column) stays local and literal.
 |---|---|---|---|
 | Chrome | `--dag-ui-layer-chrome` | 10 | Bars and docks over the canvas |
 | Popover | `--dag-ui-layer-popover` | 20 | Menus and popovers |
-| Modal | `--dag-ui-layer-modal` | 30 | Every `Dialog` and its scrim; the sidebar sheet; the flashcards scrim |
+| Modal | `--dag-ui-layer-modal` | 30 | Every `Dialog` and its scrim (`color.scrim`); the sidebar sheet; the flashcards scrim |
 | Toast | `--dag-ui-layer-toast` | 40 | The toast stack, **above a dialog** |
 | Tooltip | `--dag-ui-layer-tooltip` | 50 | Tooltips, above everything |
 
@@ -274,10 +430,11 @@ item over its siblings, a grip over its column) stays local and literal.
 drag chip are on `popover`; every dialog, scrim and sheet on `modal`; the toast stack on `toast`; a
 tooltip and the sidebar's drag ghost on `tooltip`; the dock, zoom cluster and selection bar on
 `chrome`. `check-literals.mjs` counts `z-index` and `box-shadow` literals in `chrome.css` at zero.
-Three spots are written as an offset on purpose: the model picker's popover is portalled to
+Four spots are written as an offset on purpose: the model picker's popover is portalled to
 `<body>` from inside Settings, so it is `modal + 1`; the welcome and file-problem layers cover the
-dock and sit under the floating sidebar, so they are `chrome + 1`. A new overlay reads its layer
-and never types a number.
+dock and sit under the floating sidebar, so they are `chrome + 1`; the library's tray opens from
+the dock and from the welcome, so it is `chrome + 2`. A new overlay reads its layer and never types
+a number.
 
 ### Toast
 
@@ -299,15 +456,17 @@ board's dock. It draws at most three toasts; a fourth waits under them.
 
 `Dialog` in `src/ui/Dialog.tsx` is the one modal frame. Settings, Feedback, Search and the logs
 question's *What's sent* use it. It is a portal on `<body>` on `--dag-ui-layer-modal` with one
-scrim. Tab and Shift+Tab stay inside it. Escape and a press on the scrim close it, unless the caller
-is busy. Every key aimed at it stops at its edge. **Everything behind it is `inert`**, except the
+scrim, painted in `--dag-color-scrim`. **A surface that dims the page reads that role**, never
+`color.shadow` or a mix of `ink`. Tab and Shift+Tab stay inside it. Escape and a press on the scrim
+close it, unless the caller is busy. Every key aimed at it stops at its edge. **Everything behind it is `inert`**, except the
 toast stack. A dialog's corner is `--dag-ui-radius-dialog` and its shadow
 `--dag-ui-elevation-modal`. Its head has an `IconButton` to close or go back, and its foot has
 `Button`s with at most one `primary`. Feedback and the logs question are built this way. Settings
 still draws its own head buttons with a bare `dag-icon` (#186).
 
-The shortcuts sheet, the rewrite dialog and the purge confirmation predate the frame and still
-have their own scrims.
+Three surfaces predate the frame. The flashcards dialog has its own scrim, painted in
+`color.scrim`. The shortcuts sheet (`dag-shortcuts__scrim`) and the rewrite dialog
+(`data-dag-rewrite-dialog`) each lay a sheet that takes the press outside and dims nothing.
 
 ### Popover and menu
 
@@ -317,12 +476,33 @@ first; a new popover does the same. Menus are
 `role="menu"` and their rows are moved by the arrow keys. A popover is a `card` surface with an
 `outline` border, `--dag-ui-radius-surface` corners and `--dag-ui-elevation-overlay`.
 
+### The dock's tray
+
+The component library (`src/edit/Library.tsx`, `.dag-library`) is a tray that rises from the
+board's dock (#673). It is not a side panel and not a popover:
+
+- **It floats over the canvas and takes no width from it.** A `card` surface with an `outline`
+  border, `--dag-ui-radius-surface` corners and `--dag-ui-elevation-overlay`, centred on the drawing,
+  never wider than the canvas, with a body that scrolls.
+- **It stands clear of the bars.** Its foot is measured from the higher of the dock and the zoom
+  cluster (`src/ui/bottomBars.ts`), so it covers neither.
+- **It closes when its job is done**: a component placed, Escape, its ×, the dock's button or
+  `space L`. A press on the board does not close it.
+- **It steps aside for a drag that leaves it** (`data-dag-library-aside`), so what lies under it
+  takes the drop.
+- **One Escape, one thing**: the dock's `⋯`, Settings or the shortcut sheet; then the words in the
+  search; then the tray; then what is selected on the board.
+- **Focus**: a tray a person asked for puts the caret in its search, except under a coarse pointer;
+  one remembered from the last visit, or shown by a save, takes nothing. Closing it gives the focus
+  back to what opened it, and a placement gives it to the board.
+
 ### Tooltip
 
 `Tooltip` in `src/ui/Tooltip.tsx` is drawn rather than native, because the native `title` does not
 appear reliably in the desktop app on macOS. It shows after 400ms on hover or focus
 (`TOOLTIP_DELAY_MS`), hides on press, blur or Escape, and only one is shown at a time. It says the
-control's name, then the chord in parentheses. It is a `card` bubble with `ink` text.
+control's name, then the chord in parentheses. It is a `card` bubble with `ink` text, on
+`--dag-ui-layer-tooltip`: above a dialog, a sheet, a toast and the board.
 
 ## Focus
 
@@ -335,8 +515,8 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
 - **A field's border also turns `accent`** under the ring (`dag-select`, `dag-textfield`,
   `dag-button`), so the box and the ring say the same thing.
 - **A control added to the shell gets the ring without asking**: one `:where()` rule at no
-  specificity gives every button, link and field in the toolbar, sidebar, page bar, dock and zoom
-  bar the ring, so none arrives wearing the browser's own outline. `e2e/focus-ring.spec.ts` tabs
+  specificity gives every button, link and field in the toolbar, sidebar, page bar, dock, zoom bar
+  and the dock's tray the ring, so none arrives wearing the browser's own outline. `e2e/focus-ring.spec.ts` tabs
   through the shell and fails on a stop with no ring.
 - **Shell toggles do not take the focus on a press** (`onMouseDown` is `preventDefault`), so the
   board keeps its keys. This applies to the sidebar toggle, Unlock and the dock. Tab and Enter
@@ -374,6 +554,14 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
   promoted thing (`dag-icon--accent`), and `dangerText` in a danger control.
 - **An icon-only control is an `IconButton`**, so it has a name and a tooltip. A control that has to
   be understood at first sight gets words (a `Button` with an icon before them).
+- **A task's state is one mark of seven** (`TaskGlyph`, #716), the same everywhere a task is drawn —
+  a row, a card, an embed, the sidebar, the calendar, a menu: a dashed circle with a dot for Inbox, a
+  dashed one for Backlog, an empty one for Todo, a half-filled one for In progress, one with a dot
+  for In review, a ticked one for Done and a crossed one for Cancelled. The shape says the state and the
+  colour only sorts them: `slate` for the waiting three and Cancelled, `warningText` for the two
+  under way, `successText` for Done. Never a colour alone, and never a word in its place where a row
+  has room only for the mark: the state's name is its tooltip and its label. The mark is the task's
+  checkbox; a finished task's row is struck through.
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 
@@ -405,13 +593,18 @@ There is no `VOICE.md` or `PRODUCT.md`. These rules are what the shipped copy do
 
 ## Open decisions for the owner
 
-- **The scrim is `color.shadow`**, because no theme has a `color.scrim`. It is the translucent
-  elevation colour (18% ink-brown in Paper, 50% black in Paper Dark, 18% ink in Neutral), dark in
-  every theme. The `ink` mixes it replaced lightened the page in Paper Dark. It is one rule
-  (`.dag-dialog`), so a scrim token would be a one-line change. Whether a theme should have its own
-  scrim colour is a theme decision, and this file does not make it. (`check:design` fails if
-  `color.scrim` appears in a theme without this paragraph being updated.)
-- **`accent` text on `paper200` is under 4.5:1 in Paper** (4.3), after #204 lifted it on `card`,
-  `paper` and `paper100`. An active word drawn on the deepest strip is the case left.
-- **The layers in use disagree with the layer tokens** (see *Overlays and layers*). The tooltip
-  bubble at 60 is above `--dag-ui-layer-tooltip`, which is 50.
+None is open. The last four were closed with #684 and #708, which build decisions of the design
+refresh (#652), recorded in `docs/design-refresh/DECISIONS.md`:
+
+- **Paper's `accent` is `#235EDF`** (decision 7.2). It moved one step from `#2A63E0`, which measured
+  4.27 on `paper200`, so that the accent passes on every ground (*Contrast, measured*). Rejected:
+  forbidding the pair, which would have made a link under the pointer change colour.
+- **The scrim is its own role, `color.scrim`** (decision 7.3), in every theme at the value its
+  `color.shadow` had, so nothing changed on screen. Rejected: a deeper scrim, and borrowing the
+  shadow still.
+- **The tooltip is on its own token, `ui.layer.tooltip`** (decision 7.4 filed it with #684). The
+  bubble once sat at 60, above a token of 50; since #206 it reads the token, which is the highest
+  layer, and `e2e/layers.spec.ts` holds both.
+- **Neutral is monochrome and gained a dark twin** (#708, decisions 8.0 to 8.2): its accent is ink,
+  its ten hues are greys, and danger, warning and success are the only hues in the window. Rejected:
+  a new `mono` pair beside the themes, and an indigo accent.

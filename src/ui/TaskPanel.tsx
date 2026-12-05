@@ -2,11 +2,11 @@ import { Calendar, CalendarDays, ChevronDown, Folder, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import type { Spot } from "@/calendar/menu";
-import { PRIORITY_LABEL, STATUS_LABEL, overdue, type Task, type TaskChange, type TaskFacts } from "@/note/task";
+import { numberText, PRIORITY_LABEL, STATE_LABEL, overdue, type Task, type TaskChange, type TaskFacts } from "@/note/task";
 import { LinkedFrom } from "@/refs/Backlinks";
 
 import { ProjectChip, ProjectGlyph } from "./ProjectBar";
-import { dueText, PriorityMark, TaskGlyph } from "./TaskGlyph";
+import { dueText, PriorityMark, TaskGlyph, WhoMark } from "./TaskGlyph";
 import { dueRows, priorityRows, projectRows, showDatePicker, statusRows, type ProjectChoice } from "./taskMenus";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
 import { changedWords, dueDistance } from "./taskModel";
@@ -16,8 +16,8 @@ import { changedWords, dueDistance } from "./taskModel";
  * priority, project, the two dates, then what the listing knows (check items, when it changed),
  * then what links here — or, folded by the top bar's panel button or by a window too narrow for it,
  * **one line of pills above the text**, the New task dialog's. Both write through the note's own
- * save (`changeTask` in `NoteView`), except the project: choosing another moves the file into that
- * project's folder, which is all being in a project is.
+ * save (`changeTask` in `NoteView`), the project too: choosing one writes the task's `project:` line,
+ * and the file stays where it is (#719).
  */
 
 export interface TaskProps {
@@ -28,12 +28,41 @@ export interface TaskProps {
   projects: readonly ProjectChoice[];
   project: string | null;
   onProject(name: string | null): void;
+  /** What is wrong with the task's project line, in words: no project by that name, or a milestone it lacks. */
+  problem?: string;
   /** What the listing knows beside the frontmatter: check items, when the file changed. */
   facts?: TaskFacts;
   /** The note's id, for what links here. */
   id?: string | null;
   /** The Tags row's editor (#327), the last of the panel's properties; absent, no row. */
   tags?: ReactNode;
+  /** The task it is a sub-task of (#718), from the listing: its title, or `null` when it is gone. */
+  parent?: ParentLine;
+}
+
+/** A sub-task's parent as its page names it: the number its `parent:` line says, and that task's title — `null` once it is gone. */
+export interface ParentLine {
+  number: number;
+  title: string | null;
+}
+
+/**
+ * A sub-task's parent, in words (#718): *#31 Ship the pricing page*, or — when no task in the vault
+ * carries that number any more, trashed or never there — a sentence saying so. Not an error: the
+ * sub-task is a task of its own, and the line stays in its file until someone changes it.
+ */
+function ParentWords({ parent }: { parent: ParentLine }) {
+  if (parent.title === null)
+    return (
+      <span className="dag-taskpanel__muted" data-dag-taskbar-parent="gone">
+        Its parent, {numberText(parent.number)}, is gone: it was moved to the trash or is not in this vault.
+      </span>
+    );
+  return (
+    <span data-dag-taskbar-parent={parent.number}>
+      Sub-task of {numberText(parent.number)} {parent.title}
+    </span>
+  );
 }
 
 type Field = "status" | "priority" | "project" | "due" | "start";
@@ -45,7 +74,7 @@ function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
   const rows = (field: Field): MenuRow[] => {
     switch (field) {
       case "status":
-        return statusRows(task.status, (status) => status !== task.status && onChange({ status }));
+        return statusRows(task.state, (state) => state !== task.state && onChange({ state }));
       case "priority":
         return priorityRows(task.priority ?? null, (priority) => priority !== (task.priority ?? null) && onChange({ priority }));
       case "project":
@@ -92,7 +121,7 @@ function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
 
 /** The panel beside a task's text. */
 export function TaskPanel(props: TaskProps) {
-  const { task, editable, onChange, projects, project, facts, id, tags } = props;
+  const { task, editable, onChange, projects, project, facts, id, tags, parent } = props;
   const { open, element } = useMenus(props);
   const chosen = project ? projects.find((p) => p.name === project) : undefined;
   const late = overdue(task);
@@ -111,19 +140,35 @@ export function TaskPanel(props: TaskProps) {
     </button>
   );
   return (
-    <aside className="dag-taskpanel" data-dag-taskbar={task.status} aria-label="Properties">
+    <aside className="dag-taskpanel" data-dag-taskbar={task.state} aria-label="Properties">
       <h2 className="dag-taskpanel__head">Properties</h2>
       <div className="dag-taskpanel__grid">
+        {task.number ? (
+          <>
+            <span className="dag-taskpanel__label">Number</span>
+            <span className="dag-taskpanel__value" data-dag-taskbar-number={task.number}>
+              {numberText(task.number)}
+            </span>
+          </>
+        ) : null}
+        {parent ? (
+          <>
+            <span className="dag-taskpanel__label">Parent</span>
+            <span className="dag-taskpanel__value">
+              <ParentWords parent={parent} />
+            </span>
+          </>
+        ) : null}
         <span className="dag-taskpanel__label">Status</span>
         <span className="dag-taskpanel__value">
           {pick(
             "status",
-            task.status,
+            task.state,
             <>
-              <TaskGlyph status={task.status} />
-              {STATUS_LABEL[task.status]}
+              <TaskGlyph state={task.state} />
+              {STATE_LABEL[task.state]}
             </>,
-            `Status: ${STATUS_LABEL[task.status]}`,
+            `Status: ${STATE_LABEL[task.state]}`,
           )}
         </span>
         <span className="dag-taskpanel__label">Priority</span>
@@ -150,7 +195,20 @@ export function TaskPanel(props: TaskProps) {
             ),
             `Project: ${chosen ? chosen.title : "none"}`,
           )}
+          {props.problem ? (
+            <span className="dag-taskpanel__said" data-dag-taskbar-project-problem="" role="note">
+              {props.problem}
+            </span>
+          ) : null}
         </span>
+        {task.who ? (
+          <>
+            <span className="dag-taskpanel__label">Who</span>
+            <span className="dag-taskpanel__value" data-dag-taskbar-who={task.who}>
+              {task.who}
+            </span>
+          </>
+        ) : null}
         <span className="dag-taskpanel__label">Starts</span>
         <span className="dag-taskpanel__value dag-facts__value">
           <DateField
@@ -176,7 +234,7 @@ export function TaskPanel(props: TaskProps) {
           {task.due ? (
             <>
               <span className="dag-taskpanel__distance" data-late={late ? "" : undefined} data-dag-taskbar-distance="">
-                {dueDistance(task.due, task.status)}
+                {dueDistance(task.due, task.state)}
               </span>
               <button
                 type="button"
@@ -260,17 +318,19 @@ export function TaskPropsLine(props: TaskProps) {
     </button>
   );
   return (
-    <div className="dag-taskline-pills dag-tasks-pills" data-dag-taskbar={task.status}>
+    <div className="dag-taskline-pills dag-tasks-pills" data-dag-taskbar={task.state}>
+      {task.number ? <span data-dag-taskbar-number={task.number}>{numberText(task.number)}</span> : null}
+      {props.parent ? <ParentWords parent={props.parent} /> : null}
       {pill(
         "status",
-        task.status,
+        task.state,
         true,
         <>
-          <TaskGlyph status={task.status} />
-          <span>{STATUS_LABEL[task.status]}</span>
+          <TaskGlyph state={task.state} />
+          <span>{STATE_LABEL[task.state]}</span>
           <ChevronDown size={12} strokeWidth={2} aria-hidden="true" />
         </>,
-        `Status: ${STATUS_LABEL[task.status]}`,
+        `Status: ${STATE_LABEL[task.state]}`,
       )}
       {pill(
         "priority",
@@ -292,6 +352,11 @@ export function TaskPropsLine(props: TaskProps) {
         </>,
         `Project: ${chosen ? chosen.title : "none"}`,
       )}
+      {props.problem ? (
+        <span className="dag-taskpanel__said" data-dag-taskbar-project-problem="" role="note">
+          {props.problem}
+        </span>
+      ) : null}
       {task.start
         ? pill(
             "start",
@@ -311,13 +376,14 @@ export function TaskPropsLine(props: TaskProps) {
         <>
           <Calendar size={14} strokeWidth={2} aria-hidden="true" />
           <span>{task.due ? dueText(task.due) : "Due date"}</span>
-          {task.due && dueDistance(task.due, task.status) ? (
-            <span className="dag-taskpanel__distance">{dueDistance(task.due, task.status)}</span>
+          {task.due && dueDistance(task.due, task.state) ? (
+            <span className="dag-taskpanel__distance">{dueDistance(task.due, task.state)}</span>
           ) : null}
         </>,
         `Due date: ${task.due ?? "none"}`,
         { "data-late": late ? "" : undefined },
       )}
+      <WhoMark who={task.who} hook="data-dag-taskbar-who" />
       {pickers}
       {element}
     </div>

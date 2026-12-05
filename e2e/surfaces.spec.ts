@@ -115,19 +115,22 @@ A short drill.
 - [ ] \`ctid\`
 `;
 
-/** The vault's files, by path inside it. A project is a folder holding its note and its tasks. */
+/** The vault's files, by path inside it. A project is a note that says so, and its tasks name it (#719). */
 const FILES: Record<string, string> = {
   "Launch plan.board.md": BOARD,
   "Field notes.md": NOTE,
   "Pipeline.table.md": TABLE,
   "Postgres basics.quiz.md": QUIZ,
-  "launch/Launch.md": "---\nproject: active\nhue: teal\n---\n# Launch\n\nThe spring release.\n",
-  "launch/Write the copy.md": "---\nstatus: todo\ndue: 2031-03-12\npriority: high\n---\n# Write the copy\n",
-  "launch/Interview customers.md": "---\nstatus: in-progress\ndue: 2031-03-11\n---\n# Interview customers\n",
-  "launch/Book the room.md": "---\nstatus: done\n---\n# Book the room\n",
-  "launch/Launch review.md": "---\nstart: 2031-03-13T14:00+00:00\nend: 2031-03-13T15:00+00:00\n---\n# Launch review\n",
-  "launch/Beta closes.md": "---\nstart: 2031-03-14\n---\n# Beta closes\n",
-  "Renew the domain.md": "---\nstatus: todo\ndue: 2031-03-20\n---\n# Renew the domain\n",
+  "launch/Launch.md": "---\nkind: project\nstate: active\n---\n# Launch\n\nThe spring release.\n",
+  "launch/Write the copy.md":
+    "---\nkind: task\nstate: todo\ndue: 2031-03-12\npriority: high\nproject: Launch\n---\n# Write the copy\n",
+  "launch/Interview customers.md":
+    "---\nkind: task\nstate: in-progress\ndue: 2031-03-11\nproject: Launch\n---\n# Interview customers\n",
+  "launch/Book the room.md": "---\nkind: task\nstate: done\nproject: Launch\n---\n# Book the room\n",
+  "launch/Launch review.md":
+    "---\nstart: 2031-03-13T14:00+00:00\nend: 2031-03-13T15:00+00:00\nproject: Launch\n---\n# Launch review\n",
+  "launch/Beta closes.md": "---\nstart: 2031-03-14\nproject: Launch\n---\n# Beta closes\n",
+  "Renew the domain.md": "---\nkind: task\nstate: todo\ndue: 2031-03-20\n---\n# Renew the domain\n",
 };
 
 /* ── The vault ──────────────────────────────────────────────────────────────────────────────── */
@@ -248,10 +251,32 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* The library's tray, risen from the dock over the board (#673), with the caret in its search. */
+    name: "library-tray",
+    open: async (page, theme) => {
+      await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
+      await boardReady(page);
+      await withSidebar(page);
+      await page.locator("[data-dag-library-toggle]").click();
+      await expect(page.locator("[data-dag-library-search]")).toBeFocused();
+    },
+  },
+  {
     name: "home",
     open: async (page, theme) => {
       await go(page, theme, "");
       await expect(page.locator("[data-dag-welcome]")).toBeVisible();
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* One form for a failed file (#665): the state at the top of the reading column, in the page,
+       keeping its tab. A new surface so the form is in the visual review from the day it lands. */
+    name: "file-problem",
+    open: async (page, theme) => {
+      await go(page, theme, "board=does-not-exist");
+      await expect(page.locator('[data-dag-file-problem="missing"]')).toBeVisible({ timeout: 20_000 });
       await withSidebar(page);
       await blur(page);
     },

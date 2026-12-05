@@ -1,10 +1,10 @@
 import { AlertCircle, GitMerge, Tag, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 
 import { useBlockEditor, type NoteEditor } from "@/blocks";
 import { concerns, onNote } from "@/board/events";
 import { openDoc } from "@/board/prefetch";
-import { moveBoard, retitleFile, type LoadProblem } from "@/board/useBoard";
+import { logTask, mintTaskNumber, retitleFile, type LoadProblem } from "@/board/useBoard";
 import { joinNote, pageTitle, splitNote } from "@/note/format";
 import { blockAt, load, plan, saved, settle, type Loaded, type NoteBlock } from "@/note/markdown";
 import { anchorsOf } from "@/note/anchors";
@@ -12,8 +12,20 @@ import { eventOf, withEvent, type EventChange, type NoteEvent } from "@/note/eve
 import { clearTarget, useTarget } from "@/refs/target";
 import { useTabActive } from "@/ui/tabs/keep";
 import { merge3 } from "@/note/merge";
-import { folderOf, projectFolders, projectFor, projectOf, withProject, type Project, type ProjectChange } from "@/note/project";
-import { taskOf, withTask, type Task, type TaskChange, type TaskFacts } from "@/note/task";
+import {
+  joinOf,
+  joinProblem,
+  memberOf,
+  projectNames,
+  projectOf,
+  withJoin,
+  withProject,
+  type Joined,
+  type Project,
+  type ProjectChange,
+} from "@/note/project";
+import { taskChangeFor, taskOf, withTask, type Task, type TaskChange, type TaskFacts } from "@/note/task";
+import { placeOf, projectLogWords, taskLogWords } from "@/note/tasklog";
 import { tagsOf, withTags, type TagChange } from "@/note/tags";
 import type { Hue } from "@/dsl/ir";
 import { NoteMarkdown, resolverFor } from "@/view/NoteRead";
@@ -27,13 +39,14 @@ import { typing } from "@/edit/useEditor";
 import { Button } from "@/ui/controls";
 
 import { EventBar, EventLine } from "./EventBar";
+import { PageLoading } from "./StateForm";
 import { FileProblem } from "./FileProblem";
 import { NoteTitle, NoteTitleRead, takeNaming } from "./NoteTitle";
 import { registerPendingWrites } from "./pendingWrites";
 import { ProjectBar, ProjectLine, type ProjectMembers } from "./ProjectBar";
 import { StatusButton, TaskLine } from "./TaskGlyph";
 import type { ProjectChoice } from "./taskMenus";
-import { TaskPanel, TaskPropsLine, type TaskProps } from "./TaskPanel";
+import { TaskPanel, TaskPropsLine, type ParentLine, type TaskProps } from "./TaskPanel";
 import { Toast } from "./Toast";
 import { TagLine } from "./tags/TagChip";
 import { TagEditor } from "./tags/TagEditor";
@@ -180,9 +193,9 @@ export interface NoteHandle {
    */
   text(): Promise<string | null>;
   /**
-   * Make this note a task, change its status or due date, or make it a note again — the
-   * frontmatter's two lines, written through the note's own save rather than the route, so the page
-   * is never an outside writer to itself.
+   * Make this note a task, change its state, priority or dates, or make it a note again — the
+   * frontmatter's task lines, written through the note's own save rather than the route, so the page
+   * is never an outside writer to itself. A task with no number is given one first.
    */
   task(change: TaskChange): void;
   /** The same for a project's two lines, `project:` and `hue:`. */
@@ -234,6 +247,7 @@ export function NoteView({
   onPanelRoom,
   projects = [],
   facts,
+  parent,
   noteId,
 }: {
   name: string;
@@ -274,6 +288,8 @@ export function NoteView({
   projects?: readonly ProjectChoice[];
   /** What the listing knows of this task beside its frontmatter. */
   facts?: TaskFacts;
+  /** The task this one is a sub-task of, as the listing resolves its `parent:` (#718). */
+  parent?: ParentLine;
   noteId?: string | null;
 }) {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
@@ -319,9 +335,13 @@ export function NoteView({
   /* And its tags, off the same frontmatter for the same reason — the same list kept while they do not
      change, so the row is not drawn again for every keystroke's save. */
   const [tags, setTags] = useState<string[]>(NO_TAGS);
+  /* And the project it says it is in (#719), read with the tags off every frontmatter the page holds. */
+  const [join, setJoin] = useState<Joined | undefined>(undefined);
   const tellTags = useCallback((front: string) => {
     const next = tagsOf(front);
     setTags((was) => (was.length === next.length && was.every((t, i) => t === next[i]) ? was : next));
+    const joined = joinOf(front);
+    setJoin((was) => (was?.project === joined?.project && was?.milestone === joined?.milestone ? was : joined));
   }, []);
   /* The title the file has, for the field at the top of the page and for the toolbar. */
   const [title, setTitleState] = useState<string | undefined>(undefined);
@@ -354,6 +374,9 @@ export function NoteView({
   const writing = useRef<Promise<void> | null>(null);
   /** The wait before the next retry of a failed save; back to the first on any save that lands. */
   const backoff = useRef(RETRY_FIRST_MS);
+  /* Whether the last save that had something to write landed: a task's log line follows only a
+     change the file took (#717). */
+  const saveLanded = useRef(true);
   /** `flush` as of the last render, for the retry timer — a callback cannot name itself. */
   const again = useRef<(leaving?: boolean) => Promise<void>>(async () => {});
   const applying = useRef(false);
@@ -511,6 +534,7 @@ export function NoteView({
           timer.current = setTimeout(() => void again.current(false), wait);
         };
         const put = await putNote(name, text, h.base, leaving);
+        saveLanded.current = put.ok;
         if (put.ok) {
           backoff.current = RETRY_FIRST_MS;
           /* The frontmatter the page holds *now*, not the one this save started from: a bar pressed
@@ -538,6 +562,7 @@ export function NoteView({
           return;
         }
         const second = await putNote(name, merged, theirs.base);
+        saveLanded.current = second.ok;
         /* Retried from the top: `held` still names the base before theirs, so the next attempt meets
          the same 409 and merges again, against whatever the file holds by then. */
         if (!second.ok) return failed(second);
@@ -606,41 +631,41 @@ export function NoteView({
     [flush, serial, adopt, named, tell, tellProject, tellEvent, tellTags],
   );
 
-  /**
-   * Put the task in another project (#311): a project is the folder its note is in, so this is a
-   * move of the file — into that project's folder, or out to the top level for none. `retitle`'s
-   * path: what is waiting to be saved goes first, the move waits its turn, and the page follows the
-   * file to its new name without remounting the editor, since not a byte of the text changed.
+  /*
+   * The task's project (#719): the project its `project:` line names, among those the listing has, and
+   * what is wrong with that line, in words. Choosing another writes the line, through the note's own
+   * save as every other property does — the file stays where it is.
    */
-  const [moveFailed, setMoveFailed] = useState<string | null>(null);
-  const moveTo = useCallback(
-    async (folder: string) => {
+  const projectIndex = useMemo(() => {
+    const kinds = Object.fromEntries(projects.map((p) => [p.name, p.project]));
+    const titles = Object.fromEntries(projects.map((p) => [p.name, p.title]));
+    return { kinds, titles, names: projectNames(kinds, titles) };
+  }, [projects]);
+  const current = task ? memberOf(join, projectIndex.names) : undefined;
+  const projectProblem = task ? joinProblem(join, projectIndex.names, projectIndex.kinds) : undefined;
+  const changeJoin = useCallback(
+    (to: string | null) => {
       if (lockedRef.current) return void refuseLocked();
-      await flush(false);
-      await serial(async () => {
-        const from = nameRef.current;
-        if (!held.current) return;
-        movingFrom.current = from;
-        try {
-          const to = await moveBoard(from, folder, "note");
-          if (!to) {
-            setMoveFailed("The task could not be moved into that project. A file there may have its name.");
-            return;
-          }
-          setMoveFailed(null);
-          nameRef.current = to;
-          if (to !== from) onRenamedRef.current?.(from, to);
-        } finally {
-          movingFrom.current = null;
-        }
+      const h = held.current;
+      if (!h) return;
+      const title = to ? projects.find((p) => p.name === to)?.title : undefined;
+      if (to && !title) return;
+      /* Another project's milestones are not this one's: a milestone goes with the project it was of. */
+      const front = withJoin(h.front, title ? { project: title, milestone: null } : { project: null });
+      if (front === h.front) return;
+      /* The log's line for the move (#717), as `changeTask` adds its own once the change is in the file. */
+      const { names, titles } = projectIndex;
+      const words = taskOf(front)
+        ? projectLogWords(placeOf(joinOf(h.front), names, titles), placeOf(joinOf(front), names, titles))
+        : undefined;
+      held.current = { ...h, front };
+      tellTags(front);
+      void flush(false).then(async () => {
+        if (words && saveLanded.current) await logTask(nameRef.current, words);
       });
     },
-    [flush, serial],
+    [flush, projects, projectIndex, tellTags],
   );
-  const current = task
-    ? projectFor(name, projectFolders(Object.fromEntries(projects.map((p) => [p.name, p.project]))))
-    : undefined;
-  const onProjectPick = useCallback((to: string | null) => void moveTo(to ? folderOf(to) : ""), [moveTo]);
 
   /* Whether there is room for the panel beside the text: a narrow window folds it by itself. */
   const view = useRef<HTMLElement>(null);
@@ -668,20 +693,39 @@ export function NoteView({
   const changeTask = useCallback(
     (change: TaskChange) => {
       if (lockedRef.current) return void refuseLocked();
+      const apply = (asked: TaskChange) => {
+        const h = held.current;
+        if (!h) return;
+        const front = withTask(h.front, taskChangeFor(h.front, asked));
+        if (front === h.front) return;
+        const words = taskLogWords(taskOf(h.front), taskOf(front));
+        held.current = { ...h, front };
+        tell(taskOf(front));
+        /* A note made a task is no event, so an event's bar gives way to the task's. */
+        tellEvent(eventOf(front));
+        /* The log's line for a change of state or owner (#717) once the change is in the file: the
+           server appends it, an outside write this page adopts like any other, and the line is never
+           in the editor's way — the frontmatter this page writes is not where it goes. */
+        void flush(false).then(async () => {
+          if (!saveLanded.current) return;
+          for (const w of words) await logTask(nameRef.current, w);
+        });
+      };
       const h = held.current;
       if (!h) return;
-      const front = withTask(h.front, change);
-      if (front === h.front) return;
-      held.current = { ...h, front };
-      tell(taskOf(front));
-      /* A status on an event makes it a task, so an event's bar gives way to the task's. */
-      tellEvent(eventOf(front));
-      void flush(false);
+      /* A task with no number is given the vault's next one in the same save (#716): the server counts
+         it, so it is never one another writer has. Refused, the change still lands, unnumbered. */
+      const after = taskOf(withTask(h.front, taskChangeFor(h.front, change)));
+      if (after && after.number === undefined) {
+        void mintTaskNumber().then((number) => apply(number ? { ...change, number } : change));
+        return;
+      }
+      apply(change);
     },
     [flush, tell, tellEvent],
   );
 
-  /** A project's lines changed from this page: `changeTask`'s path, for `project:` and `hue:`. */
+  /** A project's lines changed from this page: `changeTask`'s path, for `kind:`, `state:`, `target:` and `milestones:`. */
   const changeProject = useCallback(
     (change: ProjectChange) => {
       if (lockedRef.current) return void refuseLocked();
@@ -900,9 +944,11 @@ export function NoteView({
         onChange: changeTask,
         projects,
         project: current ?? null,
-        onProject: onProjectPick,
+        onProject: changeJoin,
+        problem: projectProblem,
         facts,
         id: noteId,
+        parent,
       }
     : null;
 
@@ -1048,6 +1094,10 @@ export function NoteView({
         </Toast>
       ) : null}
 
+      {/* The page is the note's frame; its body is blank for the beat, then one quiet line says
+          what is being read (#665, decision 5.4). */}
+      <NoteLoading status={status} opened={opened} name={name} />
+
       {snapshot ? (
         body !== null ? (
           <>
@@ -1064,10 +1114,10 @@ export function NoteView({
           {task ? (
             <span className="dag-note-view__mark">
               <StatusButton
-                status={task.status}
+                state={task.state}
                 size={18}
                 label={title || "This task"}
-                onStatus={!locked && ready && status.kind !== "conflict" ? (next) => changeTask({ status: next }) : undefined}
+                onState={!locked && ready && status.kind !== "conflict" ? (next) => changeTask({ state: next }) : undefined}
               />
             </span>
           ) : null}
@@ -1094,11 +1144,6 @@ export function NoteView({
             <div className="dag-taskbar dag-facts dag-tagbar" data-dag-tagbar="">
               {tagRow}
             </div>
-          ) : null}
-          {moveFailed ? (
-            <p className="dag-taskpanel__problem" role="alert" data-dag-taskbar-move-problem="">
-              {moveFailed}
-            </p>
           ) : null}
           {event ? (
             <EventBar event={event} onChange={changeEvent} editable={!locked && ready && status.kind !== "conflict"}>
@@ -1158,6 +1203,11 @@ export function NoteView({
       {sidePanel && taskProps ? <TaskPanel {...taskProps} tags={taskTags} /> : null}
     </main>
   );
+}
+
+/** The note's page while it is read: blank for the beat, then one quiet line (#665). */
+function NoteLoading({ status, opened, name }: { status: Status; opened: Opened | null; name: string }) {
+  return status.kind === "loading" && !opened ? <PageLoading label={`Reading “${name}”…`} /> : null;
 }
 
 const NO_TAGS: string[] = [];

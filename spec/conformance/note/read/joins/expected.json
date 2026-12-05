@@ -1,0 +1,21 @@
+{
+  "about": "A task in a project, at one of its milestones: the names trimmed, their case kept. Where the file is says nothing.",
+  "bom": false,
+  "frontmatter": "title: Book the room\nkind: task\nstate: todo\nproject: \"  Pricing relaunch \"\nmilestone: Beta",
+  "body": "",
+  "title": "Book the room",
+  "id": null,
+  "kind": "task",
+  "task": {
+    "state": "todo"
+  },
+  "project": null,
+  "joins": {
+    "project": "Pricing relaunch",
+    "milestone": "Beta"
+  },
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

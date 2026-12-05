@@ -179,7 +179,7 @@ test("text in Settings meets contrast in every theme", async ({ page }) => {
   /* Warm and dark as well as the default, because the token is the same and the surfaces are not:
      `slate` is 6.3:1 on Neutral's white and 5.8:1 on its panel, but it is the pair of values in a
      theme that decides, so each folder is measured in its own right. */
-  for (const theme of ["neutral", "paper", "paper-dark"]) {
+  for (const theme of ["neutral", "neutral-dark", "paper", "paper-dark"]) {
     let placeholders = 0;
     await open(page, theme);
     await openSettings(page);

@@ -30,6 +30,17 @@ CLI's exports open `?snapshot=1`, which reads no preference, so they use the app
 unless the URL names one. This is the same refusal as the accent one layer out: a document may not
 decide how its reader sees it, and one vault must look the same board to board.
 
+**Four themes ship, and the two Neutrals are monochrome** (#708, decisions 8.0 to 8.2 of the design
+refresh). Paper (`paper`, *Light*) and Paper Dark (`paper-dark`, *Dark*) keep their warm greys and
+Inter; Neutral (`neutral`) and Neutral Dark (`neutral-dark`) keep the system's typeface and are black,
+white and the greys between. In the Neutrals the accent is ink: the primary action is the darkest
+shape in light and the lightest in dark, with `card` text, and the focus ring, a selected row's
+outline and tick and a link's underline are ink. Danger, warning and success keep their colours and
+are the only hues in the window; the ten diagram hues are greys, so a kind is told by shade, size and
+label. `check-theme` holds every theme to the same roles, and a PDF printed from either dark theme
+opens in the light default, since a dark theme's ink would print as pale text on white
+(`paperTheme()` in `src/theme/useTheme.ts`).
+
 **The chrome has its own scale, apart from the diagram's** (#205). `theme.ui` holds the app's font
 sizes and line heights, two weights, corners, three elevations, five layers, two durations and an
 easing, control heights, the focus ring and spacing; `applyTheme()` writes them as
@@ -64,6 +75,15 @@ reads `-leading-*`, and a weight is `regular` or `strong` (500 and 700 became 60
 `button { font: inherit }` is in `base.css` once. What stays typed is not chrome type: the diagram's
 `--dag-type-*` on the pending, error and broken cards and a card's markdown, the lockup's `calc`,
 an `em`. `e2e/type.spec.ts` reads one size for `.dag-more__item` in three menus.
+**A row became a size, and type four voices** (#663, decisions 5.1 and 5.2 of the design refresh,
+#652). `ui.row.list` (36) is a line of a page's list and `ui.row.sidebar` (30) a row of the sidebar
+or a menu; the chrome reads them as `--chrome-row-*`, at the person's Text size like the words, and
+under 720px a row is `--dag-ui-control-touch`. `check-literals.mjs` lists every list the chrome draws
+and fails on a row height typed as a number — a task had been 39px and a Home file 30, with nothing
+saying either. The voices are four classes in `chrome/01-base.css` (`dag-voice-title`, `-label`,
+`-row`, `-fact`), told apart by weight and tone; heavy weight inside a list is the current row or
+what needs the person, and nothing else. `e2e/text-size.spec.ts` measures the rows at all three
+steps, and that the sidebar's virtual tree places its rows at the scaled height.
 Which of these a screen should use for what — colour roles with their measured contrast, the type
 scale, the controls, the layers, focus, motion, icons and the voice — is [`DESIGN.md`](../../DESIGN.md)
 at the root, held to the code by `check:design`.
@@ -84,11 +104,28 @@ stopped at its edge, and **the rest of the document `inert`** while it is up —
 and the toast stack, which sits above it. Settings, Feedback, Search and the logs question's *What's
 sent* use it. The read-only lock has no notice to move: #231 made it one pill in the top bar.
 
-**The scrim is `color.shadow`**, because no theme has a colour for one. It is the translucent
-elevation colour every card's shadow is drawn in, dark in every theme; the mixes of `ink` it
+**Empty, failed and loading are one form** (#665, decisions 5.0 and 5.4 of the design refresh). A
+state is a heading that says it, one sentence and at most two actions, at the top of the page's
+reading column where its content would begin — `StateForm` in `src/ui/StateForm.tsx`, with the
+title voice, `slate` body text and the chrome's buttons. No picture, no centred card and no spinner.
+A file that could not be read is a page that keeps its tab; the lost server takes the page; a list
+with nothing in it says so where its rows would begin. **Loading waits for a beat**: the page's
+frame draws at once, its body stays blank for `LOADING_BEAT_MS` (400 ms, beside the tooltip's delay
+in `src/ui/tooltipPlace.ts`) and then one quiet line says what is being read (`LoadingLine`, or
+`PageLoading` for the body). A fast local read shows nothing at all. Work with a length shows a
+count and a bar (`Progress`); a working control says what it is doing in its own words and holds
+its width. The state's column is the 650 px one decision 4.0 agreed; the beat is depth 6's one
+number when #682 settles every duration.
+
+**The scrim is `color.scrim`** (#684), a role of its own in every theme, translucent and dark: a
+theme can tune its shadows (`color.shadow`) without moving what its dialogs dim the page with. The
+two began as one value, so the split changed nothing on screen. The mixes of `ink` the frame
 replaced (10% for Settings, 14% for Feedback, none for Search) *lightened* the page in Paper Dark,
-whose ink is near white. It is one rule (`.dag-dialog`), so a `color.scrim` is one line if a theme
-ever wants its own.
+whose ink is near white. The frame (`.dag-dialog`) and the flashcards dialog paint it;
+`check-theme.mjs` refuses an opaque one, and `e2e/layers.spec.ts` holds that both read the role and
+not the shadow. **Paper's accent is #235EDF** for the same issue: `accent` is text, and it reads at
+4.5:1 on every ground in every theme (`test/accent-contrast.test.ts`; the ratios are in
+`DESIGN.md`).
 
 **The chrome's buttons are two components** (#207), `Button` and `IconButton` in
 `src/ui/controls.tsx`, beside `Switch`, `Check` and `TextField`. The shell had 42 mixes of height,

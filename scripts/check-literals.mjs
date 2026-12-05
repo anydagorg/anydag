@@ -274,5 +274,108 @@ if (mutedFindings.length) {
   process.exit(1);
 }
 
+/* 6. A row is a size (#663). The lists below are every list the chrome draws today, and a row's
+      height in any of them reads `--chrome-row-list` or `--chrome-row-sidebar` (the theme's
+      `ui.row.*` at the person's Text size), the sidebar's `--sidebar-row`, which is the second, or
+      `--dag-ui-control-touch` under 720px: never a number, which is how a task came to be 39px and
+      the sidebar 30 with nothing saying either. A row is named by its class, or by its class in a
+      context when the class alone is also something else (the calendar's kind is a chip on the
+      page and a row in its menu). A new list adds its row here. */
+const CHROME_ROWS = [
+  /* Sidebar rows, and a menu's, which are the same row on a raised card. */
+  ".dag-sidebar__row",
+  ".dag-sidebar__act",
+  ".dag-sidebar__line--ask",
+  ".dag-sidebar__filter-row",
+  ".dag-sidebar__filter-all",
+  ".dag-sidebar__account",
+  ".dag-vault__item",
+  ".dag-more__item",
+  ".dag-tagedit__opt",
+  ".dag-calendar__show-menu .dag-calendar__kind",
+  ".dag-modelpicker__option",
+  ".dag-board",
+  /* List rows: a task, a result, a file on Home, a line in the Trash, and the one they are (#664). */
+  ".dag-listrow",
+  ".dag-tasks__row",
+  ".dag-tasks-new__row",
+  ".dag-welcome__row",
+  ".dag-trash__row",
+  ".dag-hit",
+];
+/** A selector with its attribute and pseudo-class parts taken off, which do not change which box it is. */
+const bare = (selector) =>
+  selector
+    .replace(/\[[^\]]*\]/g, "")
+    .replace(/::?[a-z-]+(?:\((?:[^()]|\([^()]*\))*\))?/g, "")
+    .replace(/\s*([>+~])\s*/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+/** True when one selector of a list draws one of the rows: its last compound carries the row's class. */
+const drawsRow = (selector, row) => {
+  /* A pseudo-element is a box of its own (a rule drawn above a row), not the row. */
+  if (/::|:(?:before|after)\b/.test(selector)) return false;
+  const words = bare(selector).split(" ");
+  const subject = words.at(-1)?.match(/\.[\w-]+/g) ?? [];
+  const need = row.split(" ");
+  if (!subject.includes(need.at(-1))) return false;
+  /* A row named in a context: each word before it is somewhere before the subject, in order. */
+  let at = 0;
+  for (const word of need.slice(0, -1)) {
+    const found = words.slice(at, -1).findIndex((w) => (w.match(/\.[\w-]+/g) ?? []).includes(word));
+    if (found === -1) return false;
+    at += found + 1;
+  }
+  return true;
+};
+/** A length typed into a value, once every `var(…)` in it (nested or not) is taken out. */
+const typesLength = (value) => {
+  let v = value;
+  for (let last = ""; last !== v; ) {
+    last = v;
+    v = v.replace(/var\([^()]*\)/g, "");
+  }
+  return /(?<![\w-])\d*\.?\d+(?:px|r?em|vh|%)/.test(v);
+};
+const rowFindings = [];
+const rowSeen = new Set();
+for (const part of CHROME_PARTS) {
+  for (const rule of cssRules(fs.readFileSync(path.join(root, part), "utf8"))) {
+    if (rule.selector.startsWith("@")) continue;
+    const rows = CHROME_ROWS.filter((row) => rule.selector.split(",").some((s) => drawsRow(s, row)));
+    if (!rows.length) continue;
+    for (const row of rows) rowSeen.add(row);
+    for (const m of rule.decls.matchAll(/(?<![\w-])((?:min-)?height)\s*:\s*([^;]+)/g)) {
+      if (typesLength(m[2]))
+        rowFindings.push({
+          file: part,
+          line: rule.line,
+          what: `a row's ${m[1]}`,
+          text: `${rule.selector} { ${m[1]}: ${m[2].trim()} }`,
+        });
+    }
+  }
+}
+for (const row of CHROME_ROWS.filter((r) => !rowSeen.has(r)))
+  rowFindings.push({
+    file: "scripts/check-literals.mjs",
+    line: 0,
+    what: "stale row",
+    text: `${row} is drawn by no rule in chrome/`,
+  });
+if (rowFindings.length) {
+  console.error(`${rowFindings.length} row height(s) typed in the chrome:\n`);
+  let last = "";
+  for (const f of rowFindings.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line)) {
+    if (f.file !== last) console.error(`  ${f.file}`), (last = f.file);
+    console.error(`    ${String(f.line).padStart(4)}  ${f.what.padEnd(18)} ${f.text}`);
+  }
+  console.error(
+    "\nA row is var(--chrome-row-list) or var(--chrome-row-sidebar), and var(--dag-ui-control-touch) under 720px (DESIGN.md, *Space*).",
+  );
+  process.exit(1);
+}
+
 console.log("ok: no hardcoded colours, lengths or svg style values on the diagram surface");
 console.log("ok: no muted text in the chrome outside the allowlist");
+console.log(`ok: the ${CHROME_ROWS.length} rows of the chrome's lists read a row size`);

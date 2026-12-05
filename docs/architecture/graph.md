@@ -75,8 +75,8 @@ The fields today:
 | `kind` | one | `note` `task` `project` `event` `board` `quiz` `table` `attachment`, a note's as the sidebar marks it (`shownKind`: project, then task, then event) | *Notes*, *Tasks*, … | one per kind, set in the builder; a note is `plain` (slate), the ground the rest stand on |
 | `folder` | one, tree | the parent folder's path; none at the top | the path | none |
 | `tag` | many | `tagKey` | the tag list's spelling, else the one most documents use | the tag list's hue, else `defaultHue` |
-| `project` | one | the project note's id; membership is a path (`projectFor`) | its title | its `hue:` |
-| `status` | one | a task's status | *To do*, *In progress*, *Done* | none |
+| `project` | one | the project note's id: a project's note is in its own, any other note in the one its `project:` line names, wherever its file is (`memberOf`, #719) | its title | none: a project has no colour (T7.2), so the legend gives it one by its place |
+| `status` | one | a task's state (the field keeps its key; #716 renamed the line) | *Inbox*, *Backlog*, *Todo*, *In progress*, *In review*, *Done*, *Cancelled* | none |
 
 A template has no task, project, event or tags here, as everywhere (`indexAnswer`). Values are only
 those some document has; a rule naming one that is gone passes over it.

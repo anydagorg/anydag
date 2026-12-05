@@ -29,7 +29,7 @@ function fill(root: string, elsewhere: string): void {
   write(root, "work/Onboarding.md", NOTE);
   write(root, "work/twice.md", "---\ntitle: The md one\n---\n");
   write(root, "work/twice.note.md", "---\ntitle: The note.md one\n---\n");
-  write(root, "work/deep/task.md", "---\ntitle: Ship\nstatus: todo\ndue: 2026-01-02\n---\n# Ship\n");
+  write(root, "work/deep/task.md", "---\ntitle: Ship\nkind: task\nstate: todo\ndue: 2026-01-02\n---\n# Ship\n");
   write(root, "work/deep/project.md", "---\nproject: active\nhue: coral\n---\n# P\n");
   write(root, "work/deep/event.md", "---\nstart: 2026-10-12\nend: 2026-10-14\n---\n# E\n");
   write(root, "drill.quiz.md", QUIZ);
@@ -94,7 +94,7 @@ describe("the listing's worker", () => {
     ]);
     expect(inline.titles["work/twice"]).toBe("The md one");
     expect(inline.tasks["work/deep/task"]).toEqual({
-      status: "todo",
+      state: "todo",
       due: "2026-01-02",
       body: true,
       changed: expect.any(Number),

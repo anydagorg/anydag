@@ -23,11 +23,13 @@ import { byDocument } from "@/search/results";
 import { useSearch } from "@/search/useSearch";
 import type { Found } from "@/search/wire";
 
+import { LoadingLine, StateForm } from "./StateForm";
 import { IconButton } from "./controls";
 import { Dialog } from "./Dialog";
+import { PLACES, type Place, type PlaceId } from "./places";
 import { useSidebar } from "./Shell";
 import { tagMatches } from "./tagFilter";
-import { hueOfTag, useTagList } from "./tags/tagStore";
+import { hueOfTag, type TagInfo, useTagList } from "./tags/tagStore";
 import { openTemplates } from "./templates";
 import { cardLines, flatten, keyOf, labelOf, leaf, parentOf, prune, tokens, tree, type CardLine, type Entry } from "./tree";
 import { middle } from "./tabs/intent";
@@ -48,12 +50,14 @@ interface Props {
   files?: string[];
   /** Every folder on disk, the empty ones included — which is why it is not derived from `boards`. */
   folders: string[];
+  /** Whether the listing has answered: an empty list is a fact only once it has. */
+  loaded?: boolean;
   /** What each file is called, by name: a row says this, and the search looks in it too. */
   titles?: Readonly<Record<string, string>>;
   /** Each document's tags, by name — what a tag chip in the box narrows the list to (#327). */
   tags?: Readonly<Record<string, readonly string[]>>;
-  /** Which notes are tasks and which are events: what a row under a tag says it is. */
-  tasks?: Readonly<Record<string, unknown>>;
+  /** Which notes are tasks and which are events: what a row under a tag says it is, and the number `#31` opens. */
+  tasks?: Readonly<Record<string, { number?: number }>>;
   events?: Readonly<Record<string, unknown>>;
   board: string | null;
   /** The note that is open, if a note is what is open. */
@@ -112,15 +116,107 @@ const NO_TABLES: string[] = [];
 const NO_FILES: string[] = [];
 const NO_TITLES: Readonly<Record<string, string>> = {};
 const NO_TAGS: Readonly<Record<string, readonly string[]>> = {};
+const NO_TASKS: Readonly<Record<string, { number?: number }>> = {};
 
 /** The 2px a folder after another, or the first file after the folders, keeps above it (`CardLine`'s `gap`). */
 const GAP = 2;
 
-/** The rows the arrows walk outside the tree: the tags `#` offers, the matches in the text and a miss's offers. */
-const OUTSIDE = "[data-dag-search-tag-option],[data-dag-hit],[data-dag-hits-new-board],[data-dag-hits-new-note]";
+/** The rows the arrows walk outside the tree: the task `#31` names, the places, the tags `#` offers, the matches in the text and a miss's offers. */
+const OUTSIDE =
+  "[data-dag-search-task],[data-dag-search-place],[data-dag-search-tag-option],[data-dag-hit],[data-dag-hits-new-board],[data-dag-hits-new-note]";
+/** The rows above the tree: the task `#31` names, and the tags `#` offers. */
+const BEFORE = (el: Element): boolean => el.hasAttribute("data-dag-search-tag-option") || el.hasAttribute("data-dag-search-task");
 
 /** What is typed when a tag is being picked: `#` and the start of its name. */
 const TAG_TYPED = /^#([^\s#]*)$/;
+/**
+ * What is typed to open a task by its number (#716): `#31`. A tag needs a letter, so `#` and digits
+ * alone are never one, and the card offers the task in their place.
+ */
+const TASK_TYPED = /^#(\d{1,9})$/;
+
+/** What `#31` typed into the box names: the number, and the task carrying it — of two, the shortest name. */
+function typedTask(
+  query: string,
+  tasks: Readonly<Record<string, { number?: number }>>,
+): { number: number; name: string | null } | null {
+  const m = TASK_TYPED.exec(query.trim());
+  if (!m) return null;
+  const number = Number(m[1]);
+  let name: string | null = null;
+  /* Two tasks with one number: the shortest name, then the lesser, as a `#31` in a note resolves. */
+  for (const [n, t] of Object.entries(tasks))
+    if (t.number === number && (name === null || n.length < name.length || (n.length === name.length && n < name))) name = n;
+  return { number, name };
+}
+
+/** The card's one row for `#31`: the task carrying it, or a line saying no task does. */
+function NumberedTask({
+  number,
+  name,
+  titles,
+  onOpen,
+}: {
+  number: number;
+  name: string | null;
+  titles: Readonly<Record<string, string>>;
+  onOpen(name: string): void;
+}) {
+  return (
+    <section className="dag-hits" aria-label="Task" data-dag-search-numbered={number}>
+      <h2 className="dag-hits__head dag-voice-label">Task</h2>
+      {name ? (
+        <button type="button" className="dag-board" data-dag-search-task={name} title={name} onClick={() => onOpen(name)}>
+          <KindMark kind="note" className="dag-board__kind" />
+          {titles[name] ?? leaf(name)}
+          <span className="dag-board__what dag-voice-fact">{`#${number}`}</span>
+        </button>
+      ) : (
+        <StateForm
+          heading="h2"
+          title={`No task is #${number}`}
+          sentence="Task numbers are set on a task's own page."
+          data={{ "data-dag-search-task-none": "" }}
+          className="dag-panel__state"
+        />
+      )}
+    </section>
+  );
+}
+
+/** The tags `#` offers while one is being picked, or a line saying none matches. */
+function TagOptions({
+  offered,
+  reading,
+  typed,
+  onPick,
+}: {
+  offered: readonly TagInfo[];
+  /** The tag list is not in yet. */
+  reading: boolean;
+  typed: string;
+  onPick(name: string): void;
+}) {
+  return (
+    <section className="dag-hits" aria-label="Tags" data-dag-search-tags="">
+      <h2 className="dag-hits__head dag-voice-label">Tags</h2>
+      {offered.map((t) => (
+        <button
+          key={t.name}
+          type="button"
+          className="dag-board"
+          data-dag-search-tag-option={t.name}
+          onClick={() => onPick(t.name)}
+        >
+          <span className="dag-tag__dot dag-board__kind" style={hueVars(t.hue)} aria-hidden="true" />
+          {t.name}
+          <span className="dag-board__what dag-voice-fact">{t.count === 1 ? "1 document" : `${t.count} documents`}</span>
+        </button>
+      ))}
+      <BrowserTagsState offered={offered.length} reading={reading} typed={typed} />
+    </section>
+  );
+}
 
 /** What each kind wears before its name, in a row and in a hit. A board wears none in a row, as it never has. */
 const KIND_ICON = { board: Workflow, note: FileText, quiz: GraduationCap, table: Table2, file: FileGlyph } satisfies Record<
@@ -135,6 +231,36 @@ function KindMark({ kind, name, className }: { kind: FileKind; name?: string; cl
   return <Mark {...ICON} className={className} aria-hidden="true" />;
 }
 
+/**
+ * The places the words name, above the files: find and run reaches a place that has been put away
+ * (#674), which is the whole point of its being a preference rather than a deletion. Drawn only
+ * once something is typed, so the empty field stays the file list it has always been — the full
+ * field, with places beside commands and passages, is #676's.
+ */
+function PlaceHits({ places, onOpen }: { places: readonly Place[]; onOpen(id: PlaceId): void }) {
+  if (places.length === 0) return null;
+  return (
+    <section className="dag-hits" aria-label="Places" data-dag-search-places="">
+      <h2 className="dag-hits__head dag-voice-label">Places</h2>
+      {places.map(({ id, label, icon: Mark }) => (
+        <div key={id} className="dag-board-row">
+          <button
+            type="button"
+            className="dag-board"
+            data-dag-search-place={id}
+            title={`${label} (place)`}
+            onClick={() => onOpen(id)}
+          >
+            <Mark {...ICON} className="dag-board__kind" aria-hidden="true" />
+            {label}
+            <span className="dag-board__what dag-voice-fact">place</span>
+          </button>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function BoardBrowser({
   boards,
   notes = NO_NOTES,
@@ -142,9 +268,10 @@ export function BoardBrowser({
   tables = NO_TABLES,
   files = NO_FILES,
   folders,
+  loaded = true,
   titles = NO_TITLES,
   tags = NO_TAGS,
-  tasks = NO_TAGS,
+  tasks = NO_TASKS,
   events = NO_TAGS,
   board,
   note = null,
@@ -170,6 +297,8 @@ export function BoardBrowser({
       .sort((a, b) => Number(!tagKey(a.name).startsWith(typed)) - Number(!tagKey(b.name).startsWith(typed)))
       .slice(0, 8);
   }, [pickingWhat, known, tag]);
+  /* `#31`: the task carrying that number, opened with Enter (#716). */
+  const numbered = useMemo(() => typedTask(query, tasks), [query, tasks]);
   const words = picking ? "" : query;
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -212,6 +341,19 @@ export function BoardBrowser({
   /* In the order the rows are drawn, so the count is what is on screen and Enter opens the row a
      reader would call the first one — which stopped being `boards[0]` when folders went first. */
   const shown = useMemo(() => flatten(root), [root]);
+
+  /*
+   * The places, by the same words: find and run reaches one that has been put away, which is the
+   * whole point of its being a preference rather than a deletion (#674). Only once something is
+   * typed, so an empty field stays the files it has always been; the full field is #676's.
+   */
+  const placeHits = useMemo(
+    () =>
+      tag || picking || terms.length === 0
+        ? []
+        : PLACES.filter((p) => terms.every((word) => p.label.toLowerCase().includes(word))),
+    [tag, picking, terms],
+  );
 
   /*
    * And what the words are *in*. The names above answer "which file is called that"; this
@@ -395,6 +537,15 @@ export function BoardBrowser({
     [onOpen, onClose],
   );
 
+  /** A place picked from the Places list: its page, then the card goes. */
+  const openPlace = useCallback(
+    (id: PlaceId) => {
+      sidebar?.openPlace(id);
+      onClose();
+    },
+    [sidebar, onClose],
+  );
+
   /** A match opens its document where the words are: the item, the block — or the top, for a title. */
   const openHit = useCallback(
     (h: Found) => {
@@ -427,21 +578,30 @@ export function BoardBrowser({
   const step = useCallback(
     (from: EventTarget | null, dir: 1 | -1) => {
       const outside = Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>(OUTSIDE) ?? []);
-      const before = outside.filter((el) => el.hasAttribute("data-dag-search-tag-option"));
-      const after = outside.filter((el) => !el.hasAttribute("data-dag-search-tag-option"));
-      const total = before.length + stops.length + after.length;
-      if (total === 0) return;
+      const before = outside.filter(BEFORE);
+      const places = outside.filter((el) => el.hasAttribute("data-dag-search-place"));
+      const after = outside.filter((el) => !BEFORE(el) && !places.includes(el));
+      /* One path, in the order the eye meets them: the tags `#` offers and the task `#31` names, the
+         places, the tree's files, the matches in the text, and a miss's offers. Each step focuses its
+         own kind of thing — a button here, a virtual row through `focusLine` — so the walk is one
+         list. */
+      const path = [
+        ...before.map((el) => ({ el, focus: () => el.focus() })),
+        ...places.map((el) => ({ el, focus: () => el.focus() })),
+        ...stops.map((i) => ({ el: null, focus: () => focusLine(i) })),
+        ...after.map((el) => ({ el, focus: () => el.focus() })),
+      ];
+      if (path.length === 0) return;
       const el = from instanceof HTMLElement ? from : null;
       const line = el?.closest("[data-dag-browser-line]");
-      let at = -1;
-      if (line) at = before.length + stops.indexOf(Number(line.getAttribute("data-dag-browser-line")));
-      else if (el && before.includes(el as HTMLButtonElement)) at = before.indexOf(el as HTMLButtonElement);
-      else if (el && after.includes(el as HTMLButtonElement))
-        at = before.length + stops.length + after.indexOf(el as HTMLButtonElement);
-      const next = at < 0 ? (dir === 1 ? 0 : total - 1) : Math.min(Math.max(at + dir, 0), total - 1);
-      if (next < before.length) before[next]?.focus();
-      else if (next < before.length + stops.length) focusLine(stops[next - before.length]!);
-      else after[next - before.length - stops.length]?.focus();
+      /* A virtual row is not the element in hand: its index in `stops` is where the walk is. */
+      const at = line
+        ? before.length + places.length + stops.indexOf(Number(line.getAttribute("data-dag-browser-line")))
+        : el
+          ? path.findIndex((target) => target.el === el)
+          : -1;
+      const next = at < 0 ? (dir === 1 ? 0 : path.length - 1) : Math.min(Math.max(at + dir, 0), path.length - 1);
+      path[next]?.focus();
     },
     [stops, focusLine],
   );
@@ -454,19 +614,26 @@ export function BoardBrowser({
       /* At the start of the box, the chip before it is the next thing to take back. */
       e.preventDefault();
       dropTag();
-    } else if (e.key === "Enter" && picking) {
-      e.preventDefault();
-      if (offered[0]) pickTag(offered[0].name);
     } else if (e.key === "Enter") {
-      /* Type enough to leave one board standing and press Enter — the search is the picker. With
-         no name left standing, the best match in the text is the first row, so it is what opens;
-         with nothing at all, the first of the two offers — New board — is what Enter makes. */
       e.preventDefault();
-      if (query.trim() && shown[0]) open(shown[0]);
-      else if (settled && hits[0]) openHit(hits[0]);
-      else if (shown[0]) open(shown[0]);
-      else if (miss) create("board");
+      onEnter();
     }
+  };
+
+  /* Type enough to leave one board standing and press Enter — the search is the picker. With no
+     name left standing, the best match in the text is the first row, so it is what opens; with
+     nothing at all, the first of the two offers — New board — is what Enter makes. `#31` opens
+     task 31, a single place the words name opens that place, and while a tag is being picked Enter
+     picks the first one offered. */
+  const onEnter = () => {
+    if (numbered?.name) open({ kind: "note", name: numbered.name, title: titles[numbered.name] });
+    else if (picking) {
+      if (offered[0]) pickTag(offered[0].name);
+    } else if (placeHits.length === 1) openPlace(placeHits[0]!.id);
+    else if (query.trim() && shown[0]) open(shown[0]);
+    else if (settled && hits[0]) openHit(hits[0]);
+    else if (shown[0]) open(shown[0]);
+    else if (miss) create("board");
   };
 
   const onListKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -518,7 +685,7 @@ export function BoardBrowser({
           >
             <KindMark kind={kind} name={name} className="dag-board__kind" />
             {labelOf(entry)}
-            <span className="dag-board__what">{tasks[name] ? "task" : events[name] ? "event" : kind}</span>
+            <span className="dag-board__what dag-voice-fact">{tasks[name] ? "task" : events[name] ? "event" : kind}</span>
           </button>
         </div>
       );
@@ -638,35 +805,22 @@ export function BoardBrowser({
       </div>
 
       <div className="dag-panel__list" ref={listRef} onKeyDown={onListKey} onScroll={syncView}>
-        {picking ? (
-          <section className="dag-hits" aria-label="Tags" data-dag-search-tags="">
-            <h2 className="dag-hits__head">Tags</h2>
-            {offered.map((t) => (
-              <button
-                key={t.name}
-                type="button"
-                className="dag-board"
-                data-dag-search-tag-option={t.name}
-                onClick={() => pickTag(t.name)}
-              >
-                <span className="dag-tag__dot dag-board__kind" style={hueVars(t.hue)} aria-hidden="true" />
-                {t.name}
-                <span className="dag-board__what">{t.count === 1 ? "1 document" : `${t.count} documents`}</span>
-              </button>
-            ))}
-            {offered.length === 0 ? (
-              <p className="dag-panel__empty" data-dag-search-tags-empty="">
-                {known === null ? "reading the tags…" : `no tag matches “${query.slice(1)}”`}
-              </p>
-            ) : null}
-          </section>
+        {numbered ? (
+          <NumberedTask {...numbered} titles={titles} onOpen={(name) => open({ kind: "note", name, title: titles[name] })} />
+        ) : picking ? (
+          <TagOptions offered={offered} reading={known === null} typed={query.slice(1)} onPick={pickTag} />
         ) : null}
 
-        {!picking && entries.length === 0 && terms.length === 0 ? (
-          <p className="dag-panel__empty">
-            {tag ? `nothing is tagged ${tag}` : "nothing here yet: the sidebar makes a board or a note"}
-          </p>
-        ) : null}
+        <PlaceHits places={placeHits} onOpen={openPlace} />
+
+        <BrowserListState
+          picking={picking !== null}
+          entries={entries.length}
+          terms={terms.length}
+          loaded={loaded}
+          tag={tag}
+          onClearTag={() => setTag(null)}
+        />
 
         {lines && lines.length > 0 ? (
           <div
@@ -685,7 +839,7 @@ export function BoardBrowser({
 
         {terms.length > 0 && (split.hits.length > 0 || hits.length === 0) ? (
           <section className="dag-hits" aria-label={split.hits.length > 0 ? "In the text" : undefined} data-dag-hits="">
-            {split.hits.length > 0 ? <h2 className="dag-hits__head">In the text</h2> : null}
+            {split.hits.length > 0 ? <h2 className="dag-hits__head dag-voice-label">In the text</h2> : null}
             {split.hits.map((h, i) => (
               <button
                 /* With its place: two units of one document can share a part — two blocks with no
@@ -711,15 +865,17 @@ export function BoardBrowser({
                 </span>
               </button>
             ))}
-            {hits.length === 0 ? (
-              <p className="dag-panel__empty" data-dag-hits-empty="">
-                {!settled
-                  ? "searching the text of every board and note…"
-                  : shown.length === 0 && root.folders.length === 0
-                    ? `nothing matches “${query}”`
-                    : `no text matches “${query}”`}
-              </p>
-            ) : null}
+            <BrowserHitsState
+              hits={hits.length}
+              settled={settled}
+              query={query}
+              shown={shown.length}
+              folders={root.folders.length}
+              onClear={() => {
+                setQuery("");
+                searchRef.current?.focus();
+              }}
+            />
             {miss && sidebar ? (
               <div className="dag-hits__make">
                 {/* The board first: it is what Enter on a miss makes. */}
@@ -779,6 +935,86 @@ const WHAT: Record<string, string> = {
   table: "table",
   equation: "equation",
 };
+
+/** A tag search with no match: the list's state form, or the one quiet line while tags are read. */
+function BrowserTagsState({ offered, reading, typed }: { offered: number; reading: boolean; typed: string }) {
+  if (offered > 0) return null;
+  if (reading) return <LoadingLine label="Reading the tags…" className="dag-panel__loading" />;
+  return (
+    <StateForm
+      heading="h2"
+      title={`No tag matches “${typed}”`}
+      sentence="Tags come from a document's frontmatter."
+      data={{ "data-dag-search-tags-empty": "" }}
+      className="dag-panel__state"
+    />
+  );
+}
+
+/** The file list's own state: read, nothing there, or the line while the vault is listed. */
+function BrowserListState({
+  picking,
+  entries,
+  terms,
+  loaded,
+  tag,
+  onClearTag,
+}: {
+  picking: boolean;
+  entries: number;
+  terms: number;
+  loaded: boolean;
+  tag: string | null;
+  onClearTag(): void;
+}) {
+  if (picking || entries > 0 || terms > 0) return null;
+  if (!loaded) return <LoadingLine label="Reading the vault…" className="dag-panel__loading" />;
+  return (
+    <StateForm
+      heading="h2"
+      title="Nothing here yet"
+      sentence={tag ? `Nothing is tagged ${tag}.` : "The sidebar makes a board or a note."}
+      actions={tag ? [{ label: "Clear the tag", onClick: onClearTag }] : []}
+      data={{ "data-dag-browser-empty": "" }}
+      className="dag-panel__state"
+    />
+  );
+}
+
+/** A text search with no hit: the state form, or the line while the vault's text is searched. */
+function BrowserHitsState({
+  hits,
+  settled,
+  query,
+  shown,
+  folders,
+  onClear,
+}: {
+  hits: number;
+  settled: boolean;
+  query: string;
+  shown: number;
+  folders: number;
+  onClear(): void;
+}) {
+  if (hits > 0) return null;
+  if (!settled) return <LoadingLine label="Searching the text…" className="dag-panel__loading" />;
+  const nothing = shown === 0 && folders === 0;
+  return (
+    <StateForm
+      heading="h2"
+      title={nothing ? `Nothing matches “${query}”` : `No text matches “${query}”`}
+      sentence={
+        nothing
+          ? "No file in this vault has that in its name or text."
+          : "The files above match by name; none has that in its text."
+      }
+      actions={[{ label: "Clear", onClick: onClear }]}
+      data={{ "data-dag-hits-empty": "" }}
+      className="dag-panel__state"
+    />
+  );
+}
 
 /** A diagram's kind as a word in the result line, lower case like the rest of it — "git graph", "C4". */
 function kindWord(what: string): string {

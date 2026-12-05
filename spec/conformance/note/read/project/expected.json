@@ -1,14 +1,25 @@
 {
-  "about": "A project, with a hue from the ten.",
+  "about": "A project: `kind: project`, its state, its target date and its milestones; its goal is the body.",
   "bom": false,
-  "frontmatter": "project: Active\nhue: TEAL",
-  "body": "",
-  "title": null,
+  "frontmatter": "title: Pricing relaunch\nkind: Project\nstate: Active\ntarget: 2026-12-01\nmilestones:\n  - Beta, 2026-10-01\n  - Launch, 2026-11-15",
+  "body": "Ship the new prices before the year ends.\n",
+  "title": "Pricing relaunch",
   "id": null,
+  "kind": "project",
   "task": null,
   "project": {
-    "status": "active",
-    "hue": "teal"
+    "state": "active",
+    "target": "2026-12-01",
+    "milestones": [
+      {
+        "name": "Beta",
+        "date": "2026-10-01"
+      },
+      {
+        "name": "Launch",
+        "date": "2026-11-15"
+      }
+    ]
   },
   "event": null,
   "tags": [],

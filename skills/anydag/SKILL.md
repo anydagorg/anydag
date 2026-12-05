@@ -49,15 +49,16 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `board_title` · `board_rename` · `board_duplicate` · `board_delete` | a board's title (with `follow`, its name follows) and the file operations |
 | `board_mkdir` · `board_rmdir` · `board_mvdir` | folders; `board_mvdir` moves one whole and refuses a destination that exists; `board_rmdir` moves one to the trash, and one with anything in it only with `recursive` |
 | `note_list` · `note_read` · `note_create` · `note_write` · `note_rename` · `note_duplicate` · `note_delete` · `note_title` | notes, the same way — Markdown, under the same `base` rule |
-| `template_list` · `note_from_template` · `template_starters` | note templates — the notes in the vault's templates folder (`Templates` when it exists); `note_from_template` makes a note from one with `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` filled in once, and a template with a `status:` or a `start:` makes a task or an event; `template_starters` writes a Meeting, a Daily and an ADR template **only when the person asked** |
+| `template_list` · `note_from_template` · `template_starters` | note templates — the notes in the vault's templates folder (`Templates` when it exists); `note_from_template` makes a note from one with `{{title}}`, `{{date}}`, `{{time}}` and `{{date:FORMAT}}` filled in once, and a template with `kind: task` or a `start:` makes a task (with a number of its own) or an event; `template_starters` writes a Meeting, a Daily and an ADR template **only when the person asked** |
 | `quiz_list` · `quiz_read` · `quiz_create` · `quiz_write` · `quiz_rename` · `quiz_duplicate` · `quiz_delete` · `quiz_title` · `quiz_check` | quizzes, the same way, and `quiz_check` for the `EQ_`/`WQ_` codes (with `text`, a draft's) |
 | `quiz_question_set` · `quiz_question_remove` · `quiz_question_move` | **one question at a time** by its `{#id}`, every other byte of the quiz left alone: add or replace one (its Markdown from the `##`, written as given), remove one, reorder — use these rather than `quiz_write` for anything but a new quiz |
 | `quiz_questions` · `quiz_answer` · `quiz_mistakes` · `quiz_threshold` | running one in the conversation: the questions as data, then **only the answers the person gave**; what is still in Mistakes; how many right in a row take one out |
 | `table_list` · `table_read` · `table_create` · `table_write` · `table_rename` · `table_duplicate` · `table_delete` · `table_title` · `table_check` | tables, the same way, and `table_check` for the `ET_`/`WT_` codes (with `text`, a draft's) |
 | `table_get` · `table_edit` | a table as data — every tab, column and row with its id, and each cell as written and as read — and edits to its cells, rows, columns and tabs by those ids, which never lose a person's edit to another row |
-| `task_list` · `task_create` · `task_set` | tasks — notes with a `status:` and maybe a `priority:`, a `due:` and a `start:`; the list narrows to a `project`, a `status` or a `tag` |
-| `event_list` · `event_create` · `event_set` | events — notes with a `start:` and maybe an `end:`; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag` |
-| `project_list` · `project_create` · `project_set` | projects — a folder whose note has a `project:` |
+| `task_list` · `task_create` · `task_set` · `task_log` | tasks — notes with `kind: task`, a `number` (`#31`), a `state` (one of seven) and maybe a `priority:`, a `due:`, a `start:` and a `who:`; the list narrows to a `number`, a `project`, a `state` or a `tag`; `task_log` adds a line to the task's log |
+| `task_parent` · `task_blocked_by` | a sub-task's `parent:` and the task a task waits on (`blocked-by:`), each the other task's number or `"none"`; a loop through any chain is refused in words, and `task_list` says each task's `subtasks` count and whether it is `blocked` |
+| `event_list` · `event_create` · `event_set` | events — notes that say `kind: event`, with a `start:`, maybe an `end:` and a `where:` (an address, or a link); an event across days is one event; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag`. An event that repeats is one file (`repeat`, `until`); **`event_set` on one needs `scope`**: `"this"` with the occurrence's `date` changes that day alone, `"all"` the series |
+| `project_list` · `project_read` · `project_create` · `project_set` · `project_rename` | projects — notes with `kind: project`, a `state:`, a `target:` and `milestones:`; a task joins one by a `project:` line, and the read says its progress and its tasks |
 | `tag_list` · `tag_apply` · `tag_rename` · `tag_delete` · `tag_color` | tags — a frontmatter `tags:` on any document — with each one's colour and how many documents carry it (with `tag`, which ones); adding and taking them off one document (a tag the vault has never seen is created); renaming or merging one everywhere (**ask first before a merge**); deleting one everywhere, **only when asked**, with `confirm`; and a tag's colour, one of the ten hues. `note_create`, `task_create` and `event_create` take `tags` too |
 | `search` · `refs` · `resolve` | the page's search over every board, note, quiz and table — with a `tag`, only what carries it; references and backlinks; what a `dag:<id>` names |
 | `image_add` · `image_get` · `image_unused` · `image_sweep` | a picture beside a board (placed) or a note (kept) — **by `url` when it is on the web**, which the server fetches, rather than its bytes through the conversation; looking at one; the ones nothing names any more |
@@ -191,10 +192,11 @@ both and tell the person rather than deleting either.
    anydag board export <name> --item <id> -o out.svg     # one diagram as a standalone SVG
    ```
 
-   Three themes: `paper` is the default, `paper-dark` is the dark one, and `neutral` is
-   cool greys and system fonts. `--theme <name>` renders in another. A theme is the reader's
-   setting, never part of a board: a `theme:` in frontmatter is ignored, so do not write one.
-   They share every metric, so switching costs no re-layout.
+   Four themes: `paper` is the default, `paper-dark` is the dark one, `neutral` is the monochrome
+   light one and `neutral-dark` its dark twin; both Neutrals use system fonts. `--theme <name>`
+   renders in another. A theme is the reader's setting, never part of a board: a `theme:` in
+   frontmatter is ignored, so do not write one. They share every metric, so switching costs no
+   re-layout.
 4. **Read what it printed.** `anydag snapshot` exits `4` when the board has errors and prints one line per
    diagnostic: a stable code, the line in *your* board file, and a message.
 
@@ -452,41 +454,68 @@ unwrapped lines), so their edit to one paragraph never shows up in a diff of ano
 a paragraph of yours they edited comes back unwrapped. That is by design. A write of yours while a
 note is open lands in the editor as it stands, and one that crosses theirs is merged line by line.
 
-**A task is a note with a `status:`** — `todo`, `in-progress` or `done` — and an optional `due:`
-date, and nothing else marks one. It is listed with the notes, drawn with its status in the sidebar,
-and gathered on the Tasks page (a list, and a board of three columns); its body is its description,
-written exactly as any note's.
+**A task is a note whose frontmatter says `kind: task`**, and nothing else marks one — **a
+`status:` line means nothing**. It has a `number:`, the vault's count for it (said and typed `#31`),
+a `state:`, and may have a `priority:`, a `due:` and a `start:` date, and a `who:`, the agent it is
+handed to. It is listed with the notes, drawn with its state in the sidebar, and gathered on the
+Tasks page (a list, and a board of seven columns); its body is its description, written exactly as
+any note's.
 
     ---
     title: Ship the pricing page
-    status: in-progress
+    kind: task
+    number: 31
+    state: in-progress
     due: 2026-10-03
+    who: claude-code
     ---
     The copy is in [Pricing draft](dag:7q2m9xk4tb).
 
-Write the three words as they are: `doing`, `blocked` or `closed` is not a status, and a note saying
-one is not a task. A `priority:` is `urgent`, `high`, `medium` or `low`, and no line is none; any
-other word is read as none. A `due:` is `YYYY-MM-DD`; a due date without a status is ignored. A `start:`, also
-`YYYY-MM-DD`, is the day it begins, and the calendar spans the task from one to the other. To change
-one without touching the text, `POST /__board/task {name, status?, priority?, due?, start?}` (`null` takes a line
-out, and `status: null` with the others `null` makes it a plain note again) or the `task_set` tool. On a board, a task's embed
-card draws its status as a button that changes the file.
+The seven states, written as they are: `inbox` (captured, not yet decided), `backlog` (worth doing,
+not now), `todo` (next), `in-progress`, `in-review` (the work is back and waits for the person),
+`done`, `cancelled`. `doing` or `blocked` is none of them, and a task saying one is read as `inbox`.
+**Never write a `number:` yourself**: the server gives one, never given twice, when the task is made
+(`task_create`, or `POST /__board/create` with a task's text) or first changed. A `priority:` is
+`urgent`, `high`, `medium` or `low`, and no line is none; any other word is read as none. A `due:` is
+`YYYY-MM-DD`. A `start:`, also `YYYY-MM-DD`, is the day it begins, and the calendar spans the task
+from one to the other. To change one without touching the text, `POST /__board/task {name, kind?,
+state?, priority?, due?, start?, who?}` (`null` takes a line out; `kind: null` makes it a plain note
+again and leaves every other line in the file, so `kind: "task"` brings it back as it was) or the
+`task_set` tool. **A sub-task is a task with `parent: 31`**, and `blocked-by: 29` says a task waits on
+task 29 — both by number, set with `task_parent` and `task_blocked_by`; a parent's count and
+whether a task is blocked are worked out, never written. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
+unless you name a folder. **A task keeps a log**, the last section of its file: `## Log`, then one
+line for each entry, `- 2026-12-02 10:05  Todo to In progress` (a date and time in the vault's time
+zone, two spaces, the words). The app writes the lines for a change of state, project or `who`; to say
+what you did, `task_log {name, text}` (or `POST /__board/task/log`) adds yours as the file's last line,
+and nothing else changes. Never rewrite the section to add one. **`#31` in any note's text links to task 31**: write it bare, as typed, and
+it is a backlink on the task. On a board, a task's embed card draws its state as a button that
+changes the file.
 
-**An event is a note with a `start:` and no `status:`**, and an optional `end:`. A date is all day and
-a time is a time — there is no `all-day:` key — and an all-day `end:` is the last day, inclusive:
+**An event is a note that says `kind: event`**, with a `start:`, an optional `end:` and an optional
+`where:`. A date is all day and a time is a time — there is no `all-day:` key — and an all-day `end:`
+is the last day, inclusive. An event across days is **one** file, drawn on each day:
 
     ---
     title: Team offsite
+    kind: event
     start: 2026-10-03T09:00+02:00
     end: 2026-10-03T17:00+02:00
+    where: 12 Rue Tarik Ibn Ziad
     ---
-    Agenda, the address, who is bringing what.
+    Agenda, who is bringing what.
 
     ---
     title: Conference
+    kind: event
     start: 2026-10-12
     end: 2026-10-14
+    where: https://conf.example.com/live
     ---
+
+`where:` is an address, shown as written, or an `http`/`https` link, which the page opens. A note
+with a `start:` and no `kind:` (written before `kind: event`) is still an event; write the kind on a
+new one, which `event_create` does.
 
 **Through the route, a tool or the CLI, write the time the person asked for and no offset** —
 `2026-10-03T09:00` — and it is written with the offset of **their** time zone on that date: the one
@@ -496,23 +525,37 @@ for `+00:00` on 2026-09-20 — and a wrong guess draws the event an hour off. An
 kept as the moment it names; a time without one is given the zone this machine is in. **In a file
 written by hand, write the offset** (`+02:00`, or `Z`): one without is read as that wall-clock time
 wherever it is viewed. The calendar shows every time in the viewer's zone. An `end:` in the other form from its `start:` is no end; without one, a timed event
-is an hour. A `status:` makes the note a task instead, whose `start:` is its start date.
-`POST /__board/event {name, start?, end?}` or the `event_set` tool changes it without touching the text.
+is an hour, and `event_create` writes that hour as its `end:`. `kind: task` makes the note a task
+instead, whose `start:` is its start date. `POST /__board/event {name, start?, end?, where?}` or the
+`event_set` tool changes it without touching the text; a `start` given to a plain note writes
+`kind: event` too, and `start: null` (`"none"` to the tool) takes it out with the times.
+**An event that repeats is one file, the series**: `repeat:` is `daily`, `weekdays`, `weekly`,
+`every 2 weeks` (any number of weeks), `monthly` or `yearly`; `until:` is the last day it can fall on,
+included; `skip: [2026-12-25]` the days it does not happen. Its first occurrence is its `start:`,
+each keeps that wall-clock time in their zone, `monthly` on the 31st falls on a shorter month's last
+day, and `yearly` on 29 February on 28 February. Never write a file per occurrence. To move one
+day alone, `event_set` with `scope: "this"` and that `date`: it becomes a file of its own and the
+series skips the date; `scope: "all"` changes the series.
 The Calendar page (`?calendar=1`) draws tasks, events and notes together — a note on the day it was
 made, which is the store's record (`created` in `/__board/list`), never a line in the file.
 
-**A project is a folder holding a note with a `project:`** — `active`, `paused` or `done` — and an
-optional `hue:`, one of the ten hues. The note is the project's description; everything under its
-folder, subfolders included, is in the project, and the Tasks page filters by it. Nothing else joins
-one: a reference to a project's note links to it and does not enrol anything.
+**A project is a note that says `kind: project`**: a `state:` (`planned`, `active`, `paused`, `done`
+or `cancelled`), a `target:` date and `milestones:`, each `Name, YYYY-MM-DD`. The body is its goal in
+words. Its name is its title, and no two projects share one. **A task joins it by a line,
+`project: Launch`**, and names one of its milestones by `milestone:` — the task's file can be
+anywhere, and a folder means nothing. How far along it is comes from its tasks' states, a cancelled
+one not counted (`project_read`).
 
-    work/pricing/pricing.note.md
     ---
-    title: Pricing relaunch
-    project: active
-    hue: coral
+    title: Launch
+    kind: project
+    state: active
+    target: 2026-12-18
+    milestones:
+      - Beta closes, 2026-12-09
+      - Launch review, 2026-12-17
     ---
-    Why we are doing this, and where things are.
+    The spring release: the export fixed, the copy written, five customers heard.
 
 **Any document can carry tags** — a note, a task, an event, a board, a quiz or a table — as a
 frontmatter `tags:` list, beside projects and independent of them:
@@ -529,10 +572,11 @@ the singular `tag:` is not read. Each tag has one of the ten hues, kept with the
 and a rename or a delete rewrites every document) rather than by editing that file. The Tasks
 page, the calendar and search each filter by one tag.
 
-One project note per folder; with two, the first by name is the folder's. A project note at the top
-level makes nothing a project. Nested projects are allowed, and a document's project is the
-innermost. `project_create` writes the note; `POST /__board/project {name, status?,
-hue?}` or `project_set` changes the two lines without touching the text.
+`project_create` writes the note; `project_set` (`POST /__board/project {name, kind?, state?, target?,
+milestones?}`) changes those lines without touching the text; `task_set`'s `project` and `milestone`
+write a task's two lines. **Rename a project with `project_rename`** (the app's title field does the
+same): it rewrites the `project:` line in every one of its tasks too, and says which kept changing. A
+title changed by editing the file leaves its tasks naming the old name.
 
 **A note and a board reference each other by id.** Every board and note has a permanent id — `id:`
 in its frontmatter, written when the app makes the file or the first time something links to it,

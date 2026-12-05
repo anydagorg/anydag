@@ -15,9 +15,9 @@ import { setImmediate as yieldNow } from "node:timers/promises";
 
 import { GRAPH_WIRE_VERSION, type GraphField, type GraphValue, type GraphWire } from "../src/graph/wire";
 import { collation } from "../src/locale";
-import { type Project, projectFolders, projectFor } from "../src/note/project";
+import { type Joined, memberOf, type Project, projectNames } from "../src/note/project";
 import { defaultHue, tagKey } from "../src/note/tags";
-import { STATUS_LABEL, STATUSES, type TaskStatus } from "../src/note/task";
+import { STATE_LABEL, STATES, type TaskState } from "../src/note/task";
 import { folderOf, type Kind, leafOf } from "./names";
 import { paced } from "./pace";
 import type { Registry } from "./tags";
@@ -33,8 +33,9 @@ export interface GraphDoc {
 }
 
 /* What the index says of a note. A template's are `null` already (`indexAnswer`). */
-const taskOf = (d: GraphDoc) => d.task as { status: TaskStatus } | null | undefined;
+const taskOf = (d: GraphDoc) => d.task as { state: TaskState } | null | undefined;
 const projectOf = (d: GraphDoc) => d.project as Project | null | undefined;
+const joinsOf = (d: GraphDoc) => (d.joins as Joined | null | undefined) ?? undefined;
 const tagsOf = (d: GraphDoc) => d.tags as string[] | null | undefined;
 
 /** What the vault is beside its documents: what a builder may read once for all of them. */
@@ -184,34 +185,39 @@ const projectField: FieldBuilder = {
   none: "No project",
   type: "one",
   async build({ docs }) {
-    /* Membership is a path (`src/note/project.ts`): every document under the project note's folder. */
+    /* Membership is a line (`src/note/project.ts`, #719): the project a note's `project:` names. */
     const projects: Record<string, Project> = {};
+    const titles: Record<string, string> = {};
     const byName = new Map<string, GraphDoc>();
     await paced(docs, (d) => {
       const p = d.kind === "note" ? projectOf(d) : null;
       if (!p) return;
       projects[d.name] = p;
+      titles[d.name] = d.title ?? leafOf(d.name);
       byName.set(d.name, d);
     });
-    const folders = projectFolders(projects);
+    const names = projectNames(projects, titles);
     const per: (string | null)[] = [];
     const values = new Map<string, GraphValue>();
     await paced(docs, (d) => {
-      const note = folders.size ? projectFor(d.name, folders) : undefined;
+      /* A project's note is in its own project; any other note, in the one its line names. */
+      const note = d.kind !== "note" || !names.size ? undefined : projects[d.name] ? d.name : memberOf(joinsOf(d), names);
       const p = note === undefined ? undefined : byName.get(note);
       if (!p) {
         per.push(null);
         return;
       }
       per.push(p.id);
-      if (!values.has(p.id))
-        values.set(p.id, { key: p.id, label: p.title ?? leafOf(p.name), hue: projects[p.name]!.hue ?? null });
+      /* A project has no colour of its own (T7.2): the graph gives it one of the ten by its place. */
+      if (!values.has(p.id)) values.set(p.id, { key: p.id, label: p.title ?? leafOf(p.name), hue: null });
     });
     return { values: byLabel([...values.values()]), per };
   },
 };
 
 /* ------------------------------------------------------------------------------------------ status */
+
+/* A task's state, one of the seven (#716). The field keeps the key `status` a saved view names. */
 
 const statusField: FieldBuilder = {
   key: "status",
@@ -222,11 +228,11 @@ const statusField: FieldBuilder = {
     const per: (string | null)[] = [];
     const seen = new Set<string>();
     await paced(docs, (d) => {
-      const s = taskOf(d)?.status ?? null;
+      const s = taskOf(d)?.state ?? null;
       if (s) seen.add(s);
       per.push(s);
     });
-    return { values: STATUSES.filter((s) => seen.has(s)).map((s) => ({ key: s, label: STATUS_LABEL[s] })), per };
+    return { values: STATES.filter((s) => seen.has(s)).map((s) => ({ key: s, label: STATE_LABEL[s] })), per };
   },
 };
 

@@ -1,0 +1,17 @@
+{
+  "about": "A project is a kind (#719), and a note of a kind other than an event is never an event: its `start:` is the author's. Its `state:` is a task's word, none of a project's five, so it reads as planned.",
+  "bom": false,
+  "frontmatter": "kind: project\nstate: todo\nstart: 2026-10-12",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "project",
+  "task": null,
+  "project": {
+    "state": "planned"
+  },
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

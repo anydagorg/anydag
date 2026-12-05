@@ -11,6 +11,7 @@ import {
   QUIZ_ABOUT,
   RECENT_FILES,
   SETTINGS_TAB,
+  PLACES_AWAY,
   SIDEBAR_FOLDERS,
   SIDEBAR_HIDDEN,
   STAMP,
@@ -135,8 +136,8 @@ const EVENTS = new Set([
   /* The vault's tag list changed: the change feed's event, and this tab's own after it creates,
      recolours or deletes a tag — `onTags`, `onTrash`'s shape. */
   "dag:tags",
-  /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the toast
-     that says so, and how to get back. */
+  /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the page
+     state that says so, and how to get back. */
   "dag:server-lost",
 ]);
 
@@ -223,7 +224,13 @@ describe("the preference list", () => {
     expect(ACCOUNT_PREF_KEYS.filter((k) => (VAULT_PREF_KEYS as readonly string[]).includes(k))).toEqual([]);
     /* The favourites, the attachments folder and the links switch go with the vault; how the window
        is laid out, the theme and the AI choices are the person's (#191). */
-    expect([...VAULT_PREF_KEYS].sort()).toEqual(["dag:attachments", "dag:favourites", "dag:templates", "dag:update-links"]);
+    expect([...VAULT_PREF_KEYS].sort()).toEqual([
+      "dag:attachments",
+      "dag:favourites",
+      "dag:tasks-folder",
+      "dag:templates",
+      "dag:update-links",
+    ]);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:theme");
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:ai");
     /* The Assistant's panel width is how this person reads beside a page, like the inspector's:
@@ -233,6 +240,11 @@ describe("the preference list", () => {
     /* How big this person reads their notes and the app is theirs too, in every vault (#325). */
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain("dag:text-size");
     expect(VAULT_PREF_KEYS as readonly string[]).not.toContain("dag:text-size");
+    /* Which places are put away is how this person's sidebar is arranged, in every vault (#674):
+       the places are the app's, not a folder's. */
+    expect(PREF_KEYS as readonly string[]).toContain(PLACES_AWAY);
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(PLACES_AWAY);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(PLACES_AWAY);
   });
 
   it("has no duplicates, because a key adopted twice is a key written twice", () => {

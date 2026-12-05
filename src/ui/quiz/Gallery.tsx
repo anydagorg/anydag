@@ -1,8 +1,9 @@
 import { GraduationCap, Play, Plus, RotateCcw } from "lucide-react";
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { BoardTree } from "@/board/useBoard";
 import { folderQuizzes } from "@/quiz/folder";
+import { PageLoading, StateForm } from "@/ui/StateForm";
 
 import type { Practice } from "./practice";
 import { collation } from "@/locale";
@@ -135,70 +136,101 @@ export function QuizzesView({ list, practice, onOpen, onPractice, onMistakes, on
           </button>
         ) : null}
       </div>
-      <div className="dag-quizzes__grid">
-        <section className="dag-quizzes__card dag-quizzes__card--mistakes" data-dag-quizzes-mistakes={inMistakes}>
-          <h2 className="dag-quizzes__title">
-            <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
-            Mistakes
-          </h2>
-          <p className="dag-quizzes__meta">
-            {inMistakes ? `${inMistakes} ${inMistakes === 1 ? "question" : "questions"} to practice` : "Nothing to practice"}
-          </p>
-          <p className="dag-quizzes__about">
-            A question you get wrong comes here, and leaves once you get it right {practice?.graduate ?? 2}{" "}
-            {(practice?.graduate ?? 2) === 1 ? "time" : "times in a row"} here.
-          </p>
-          {/* Nothing to practice is said in words above; a greyed button would say it twice. */}
-          {inMistakes ? (
-            <button type="button" className="dag-quizzes__practice" data-dag-quizzes-practice-mistakes="" onClick={onMistakes}>
-              <Play size={14} strokeWidth={2} aria-hidden="true" />
-              Practice
-            </button>
-          ) : null}
-        </section>
-        {shown.map((c) => (
-          <section key={c.name} className="dag-quizzes__card" data-dag-quizzes-card={c.name}>
-            <button type="button" className="dag-quizzes__open" onClick={() => onOpen(c.name)} title={c.name}>
-              <h2 className="dag-quizzes__title">
-                <GraduationCap size={16} strokeWidth={2} aria-hidden="true" />
-                {c.title}
-              </h2>
-              {c.folder ? <span className="dag-quizzes__where">{c.folder}</span> : null}
-            </button>
+      <QuizzesBody loaded={list.loaded}>
+        <div className="dag-quizzes__grid">
+          <section className="dag-quizzes__card dag-quizzes__card--mistakes" data-dag-quizzes-mistakes={inMistakes}>
+            <h2 className="dag-quizzes__title">
+              <RotateCcw size={16} strokeWidth={2} aria-hidden="true" />
+              Mistakes
+            </h2>
             <p className="dag-quizzes__meta">
-              {c.questions} {c.questions === 1 ? "question" : "questions"}
-              {c.mistakes ? <span className="dag-quizzes__mistakes"> · {c.mistakes} in Mistakes</span> : null}
+              {inMistakes ? `${inMistakes} ${inMistakes === 1 ? "question" : "questions"} to practice` : "Nothing to practice"}
             </p>
-            <button
-              type="button"
-              className="dag-quizzes__practice"
-              data-dag-quizzes-practice={c.name}
-              disabled={c.questions === 0}
-              onClick={() => onPractice(c.name)}
-            >
-              <Play size={14} strokeWidth={2} aria-hidden="true" />
-              Practice
-            </button>
+            <p className="dag-quizzes__about">
+              A question you get wrong comes here, and leaves once you get it right {practice?.graduate ?? 2}{" "}
+              {(practice?.graduate ?? 2) === 1 ? "time" : "times in a row"} here.
+            </p>
+            {/* Nothing to practice is said in words above; a greyed button would say it twice. */}
+            {inMistakes ? (
+              <button type="button" className="dag-quizzes__practice" data-dag-quizzes-practice-mistakes="" onClick={onMistakes}>
+                <Play size={14} strokeWidth={2} aria-hidden="true" />
+                Practice
+              </button>
+            ) : null}
           </section>
-        ))}
-        {onCreate ? (
-          <section className="dag-quizzes__card dag-quizzes__card--new">
-            <label className="dag-quizzes__new">
-              <Plus size={16} strokeWidth={2} aria-hidden="true" />
-              <input
-                type="text"
-                placeholder="New quiz"
-                aria-label="New quiz title"
-                value={draft}
-                data-dag-quizzes-new=""
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={onDraftKey}
-              />
-            </label>
-          </section>
-        ) : null}
-      </div>
-      {cards.length > 0 && shown.length === 0 ? <p className="dag-quizzes__empty">No quiz matches.</p> : null}
+          {shown.map((c) => (
+            <section key={c.name} className="dag-quizzes__card" data-dag-quizzes-card={c.name}>
+              <button type="button" className="dag-quizzes__open" onClick={() => onOpen(c.name)} title={c.name}>
+                <h2 className="dag-quizzes__title">
+                  <GraduationCap size={16} strokeWidth={2} aria-hidden="true" />
+                  {c.title}
+                </h2>
+                {c.folder ? <span className="dag-quizzes__where">{c.folder}</span> : null}
+              </button>
+              <p className="dag-quizzes__meta">
+                {c.questions} {c.questions === 1 ? "question" : "questions"}
+                {c.mistakes ? <span className="dag-quizzes__mistakes"> · {c.mistakes} in Mistakes</span> : null}
+              </p>
+              <button
+                type="button"
+                className="dag-quizzes__practice"
+                data-dag-quizzes-practice={c.name}
+                disabled={c.questions === 0}
+                onClick={() => onPractice(c.name)}
+              >
+                <Play size={14} strokeWidth={2} aria-hidden="true" />
+                Practice
+              </button>
+            </section>
+          ))}
+          {onCreate ? (
+            <section className="dag-quizzes__card dag-quizzes__card--new">
+              <label className="dag-quizzes__new">
+                <Plus size={16} strokeWidth={2} aria-hidden="true" />
+                <input
+                  type="text"
+                  placeholder="New quiz"
+                  aria-label="New quiz title"
+                  value={draft}
+                  data-dag-quizzes-new=""
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={onDraftKey}
+                />
+              </label>
+            </section>
+          ) : null}
+        </div>
+      </QuizzesBody>
+      <QuizNoMatch
+        cards={cards.length}
+        shown={shown.length}
+        filter={filter}
+        onClear={() => {
+          setFilter("");
+          setFolder(null);
+        }}
+      />
     </div>
+  );
+}
+
+/** The gallery while the list is read: blank for the beat, then one quiet line (#665). */
+function QuizzesBody({ loaded, children }: { loaded: boolean; children: ReactNode }) {
+  return loaded ? <>{children}</> : <PageLoading label="Reading the quizzes…" className="dag-quizzes__loading" />;
+}
+
+/** The filter leaves no quiz: said where the cards would be, with the one way back. */
+function QuizNoMatch({ cards, shown, filter, onClear }: { cards: number; shown: number; filter: string; onClear(): void }) {
+  if (cards === 0 || shown > 0) return null;
+  const words = filter.trim();
+  return (
+    <StateForm
+      heading="h2"
+      title={words ? `No quiz matches “${words}”` : "No quiz in this folder"}
+      sentence="The filter reads quiz titles and names."
+      actions={[{ label: "Clear the filter", onClick: onClear }]}
+      data={{ "data-dag-quizzes-empty": "" }}
+      className="dag-quizzes__state"
+    />
   );
 }

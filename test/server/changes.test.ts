@@ -329,10 +329,10 @@ describe("note changes", () => {
     const name = await env.vault.create("n", "note", "# N\n");
     const f = await feed();
     await sleep(100);
-    await env.vault.write(name, "note", "---\nstatus: done\n---\n# N\n", null);
+    await env.vault.write(name, "note", "---\nkind: task\nstate: done\n---\n# N\n", null);
     const got = await doc(f, "n", (d) => !!d.task);
     /* The feed carries what the listing counts beside the frontmatter: a body, and when it changed. */
-    expect(got.task).toEqual({ status: "done", body: true, changed: expect.any(Number) });
+    expect(got.task).toEqual({ state: "done", body: true, changed: expect.any(Number) });
     expect(got.event).toBeNull();
     expect(got.project).toBeNull();
   });
@@ -350,9 +350,20 @@ describe("note changes", () => {
     const name = await env.vault.create("w/n", "note", "# N\n");
     const f = await feed();
     await sleep(100);
-    await env.vault.write(name, "note", "---\nproject: active\nhue: coral\n---\n# N\n", null);
+    await env.vault.write(name, "note", "---\nkind: project\nstate: active\n---\n# N\n", null);
     const got = await doc(f, name, (d) => !!d.project);
-    expect(got.project).toEqual({ status: "active", hue: "coral" });
+    expect(got.project).toEqual({ state: "active" });
+    expect(got.joins).toBeNull();
+  });
+
+  it("says which project the note is in", async () => {
+    const name = await env.vault.create("w/t", "note", "# N\n");
+    const f = await feed();
+    await sleep(100);
+    await env.vault.write(name, "note", "---\nkind: task\nproject: Launch\nmilestone: Beta\n---\n# N\n", null);
+    const got = await doc(f, name, (d) => !!d.joins);
+    expect(got.joins).toEqual({ project: "Launch", milestone: "Beta" });
+    expect(got.project).toBeNull();
   });
 
   it("a note stored as `.note.md` is the same note", async () => {

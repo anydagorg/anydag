@@ -5,6 +5,7 @@
   "body": "Inline $x^2$ and display $$\\sum_i i$$ mid-line.\n\nBetween $5 and $10 is a price. Escaped \\$x\\$ too.\n\n$$\na = b\n$$\n\n`$code$` is code.\n",
   "title": null,
   "id": null,
+  "kind": null,
   "task": null,
   "project": null,
   "event": null,

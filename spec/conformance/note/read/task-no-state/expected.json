@@ -1,0 +1,18 @@
+{
+  "about": "The kind alone makes a task, in Inbox. The kind is read in any case.",
+  "bom": false,
+  "frontmatter": "kind: TASK\nnumber: '#7'",
+  "body": "",
+  "title": null,
+  "id": null,
+  "kind": "task",
+  "task": {
+    "state": "inbox",
+    "number": 7
+  },
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

@@ -1,8 +1,6 @@
 import {
   CalendarPlus,
   FileText,
-  FolderOpen,
-  FolderPlus,
   GraduationCap,
   LibraryBig,
   LockOpen,
@@ -19,9 +17,10 @@ import { useMemo, useState } from "react";
 
 import { everyFile, type BoardTree, type FileKind, type TextKind } from "@/board/useBoard";
 import { chordFor } from "@/edit/bindings";
-import { overdue, today } from "@/note/task";
+import { finished, overdue, today } from "@/note/task";
 import { lockedAffordance, refuseLocked, setLocked } from "@/settings/lock";
 
+import { StateForm } from "./StateForm";
 import { Button } from "@/ui/controls";
 
 import { Logo } from "./Logo";
@@ -136,12 +135,12 @@ export function Welcome({
   }, [files, stored]);
 
   /* What is due by the end of the coming week, soonest first. A task past its date is still due —
-     it is the first thing the list should say — so the window has no lower bound but "not done". */
+     it is the first thing the list should say — so the window has no lower bound but "not finished". */
   const due = useMemo(() => {
     if (!list.loaded) return [];
     const end = weekFrom(today());
     return Object.entries(list.tasks)
-      .filter(([, task]) => task.status !== "done" && task.due !== undefined && task.due <= end)
+      .filter(([, task]) => !finished(task.state) && task.due !== undefined && task.due <= end)
       .map(([name, task]) => ({ name, task, title: list.titles[name] ?? leaf(name) }))
       .sort(
         (a, b) => (a.task.due ?? "").localeCompare(b.task.due ?? "") || collation({ numeric: true }).compare(a.title, b.title),
@@ -244,7 +243,7 @@ export function Welcome({
 
         {recent.length && !empty ? (
           <section className="dag-welcome__section" data-dag-home-recent="">
-            <h2 className="dag-welcome__sectiontitle">Recent</h2>
+            <h2 className="dag-welcome__sectiontitle dag-voice-label">Recent</h2>
             <div className="dag-welcome__rows">
               {recent.map((file) => {
                 const Icon = KIND_ICON[file.kind];
@@ -260,7 +259,7 @@ export function Welcome({
                   >
                     <Icon {...ICON} aria-hidden="true" />
                     <span className="dag-welcome__rowtitle">{list.titles[file.name] ?? leaf(file.name)}</span>
-                    <span className="dag-welcome__rowmeta">{KIND_WORD[file.kind]}</span>
+                    <span className="dag-welcome__rowmeta dag-voice-fact">{KIND_WORD[file.kind]}</span>
                   </button>
                 );
               })}
@@ -270,7 +269,7 @@ export function Welcome({
 
         {due.length && !empty ? (
           <section className="dag-welcome__section" data-dag-home-due="">
-            <h2 className="dag-welcome__sectiontitle">Due soon</h2>
+            <h2 className="dag-welcome__sectiontitle dag-voice-label">Due soon</h2>
             <div className="dag-welcome__rows">
               {due.map(({ name, task, title }) => (
                 <button
@@ -283,7 +282,7 @@ export function Welcome({
                 >
                   <SquareCheckBig {...ICON} aria-hidden="true" />
                   <span className="dag-welcome__rowtitle">{title}</span>
-                  <span className="dag-welcome__rowmeta">
+                  <span className="dag-welcome__rowmeta dag-voice-fact">
                     {task.due === today() ? "Due today" : overdue(task) ? "Overdue" : `Due ${task.due}`}
                   </span>
                 </button>
@@ -413,37 +412,43 @@ export function NoVault() {
 
   return (
     <div className="dag-novault" data-dag-novault="">
-      <section className="dag-welcome" aria-label="No vault open">
-        <Logo size={28} />
-        <h1 className="dag-welcome__title">{asking === "create" ? "Create a vault" : "Open a vault"}</h1>
-        <p className="dag-welcome__hint">
-          {asking === "create"
+      <StateForm
+        title={asking === "create" ? "Create a vault" : "Open a vault"}
+        sentence={
+          asking === "create"
             ? "Give it a name and say which folder it lives in. A vault is that folder — its boards, notes and files."
-            : "A vault is a folder of boards, notes and files. Open one you have, or start a new one."}
-        </p>
+            : "A vault is a folder of boards, notes and files. Open one you have, or start a new one."
+        }
+        actions={
+          asking
+            ? []
+            : [
+                {
+                  label: "Open folder…",
+                  onClick: () => void open(),
+                  data: { "data-dag-welcome-open-folder": "" },
+                },
+                {
+                  label: "Create vault…",
+                  onClick: () => setAsking("create"),
+                  data: { "data-dag-welcome-create-vault": "" },
+                },
+              ]
+        }
+        data={{ "data-dag-novault-state": "" }}
+      >
         {asking === "open" ? (
           <OpenFolderForm onCancel={() => setAsking(null)} />
         ) : asking === "create" ? (
           <CreateVaultForm onCancel={() => setAsking(null)} />
-        ) : (
-          <div className="dag-welcome__acts">
-            <Button variant="primary" data-dag-welcome-open-folder="" onClick={() => void open()}>
-              <FolderOpen {...ICON} aria-hidden="true" />
-              <span>Open folder…</span>
-            </Button>
-            <Button data-dag-welcome-create-vault="" onClick={() => setAsking("create")}>
-              <FolderPlus {...ICON} aria-hidden="true" />
-              <span>Create vault…</span>
-            </Button>
-          </div>
-        )}
+        ) : null}
         {problem ? (
           <p className="dag-vault__problem" role="alert" data-dag-vault-problem="">
             {problem}
           </p>
         ) : null}
         <RecentVaults />
-      </section>
+      </StateForm>
     </div>
   );
 }

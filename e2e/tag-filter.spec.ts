@@ -62,9 +62,9 @@ const row = (page: Page, name: string) => page.locator(`[data-dag-task-row="${na
 
 test("the Tag select keeps the tasks carrying one tag, or none, and says so in the address", async ({ page }) => {
   const pricing = tag("pricing");
-  const a = write("a", "Draft the price list", ["status: todo", `tags: [${pricing.toUpperCase()}, ${tag("q4")}]`]);
-  const b = write("b", "Book the room", ["status: todo", `tags: [${tag("meeting")}]`]);
-  const c = write("c", "Water the plants", ["status: in-progress"]);
+  const a = write("a", "Draft the price list", ["kind: task", "state: todo", `tags: [${pricing.toUpperCase()}, ${tag("q4")}]`]);
+  const b = write("b", "Book the room", ["kind: task", "state: todo", `tags: [${tag("meeting")}]`]);
+  const c = write("c", "Water the plants", ["kind: task", "state: in-progress"]);
   await tasksPage(page, a);
   await expect(row(page, b)).toBeVisible();
   await expect(row(page, c)).toBeVisible();
@@ -96,8 +96,8 @@ test("the Tag select keeps the tasks carrying one tag, or none, and says so in t
 
 test("a row shows two chips, then a +n that names the rest and opens them", async ({ page }) => {
   const tags = ["pricing", "q4", "meeting", "design"].map(tag);
-  const a = write("a", "Send the price list", ["status: todo", `tags: [${tags.join(", ")}]`]);
-  const b = write("b", "Two only", ["status: todo", `tags: [${tags[0]}, ${tags[1]}]`]);
+  const a = write("a", "Send the price list", ["kind: task", "state: todo", `tags: [${tags.join(", ")}]`]);
+  const b = write("b", "Two only", ["kind: task", "state: todo", `tags: [${tags[0]}, ${tags[1]}]`]);
   await tasksPage(page, a);
 
   const chips = row(page, a).locator("[data-dag-tags-row] [data-dag-tag]");
@@ -138,27 +138,28 @@ test("a row shows two chips, then a +n that names the rest and opens them", asyn
 
 test("a task typed in while a tag is showing carries it", async ({ page }, info) => {
   const ops = tag("ops");
-  const anchor = write("anchor", "Something tagged", ["status: todo", `tags: [${ops}]`]);
+  const anchor = write("anchor", "Something tagged", ["kind: task", "state: todo", `tags: [${ops}]`]);
   await tasksPage(page, anchor, `&tag=${ops}`);
   const title = `Tagged quick ${info.testId}`;
-  const file = path.join(BOARDS, `${title}.md`);
+  /* Made in the vault's Tasks folder (#716). */
+  const file = path.join(BOARDS, "Tasks", `${title}.md`);
   made.push(file);
   const box = page.locator('[data-dag-task-add="todo"]');
   await box.fill(title);
   await box.press("Enter");
   await expect
     .poll(() => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : ""))
-    .toMatch(new RegExp(`^---\\nstatus: todo\\ntags: \\[${ops}\\]\\nid: [0-9a-z]{10}\\n---\\n$`));
+    .toMatch(new RegExp(`^---\\nkind: task\\nnumber: \\d+\\nstate: todo\\ntags: \\[${ops}\\]\\nid: [0-9a-z]{10}\\n---\\n$`));
   await expect(box).toHaveValue("");
   /* It is in view: the page shows that tag, and the words filter is what hides it. */
   await page.locator("[data-dag-tasks-filter]").fill(title);
-  await expect(page.locator(`[data-dag-task-row="${title}"]`)).toBeVisible();
+  await expect(page.locator(`[data-dag-task-row="Tasks/${title}"]`)).toBeVisible();
 });
 
 test("under 720px +n is a 44px target, and a tap opens the tags it hides", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   const tags = ["pricing", "q4", "meeting"].map(tag);
-  const a = write("a", "On a phone", ["status: todo", `tags: [${tags.join(", ")}]`]);
+  const a = write("a", "On a phone", ["kind: task", "state: todo", `tags: [${tags.join(", ")}]`]);
   await tasksPage(page, a);
   const more = row(page, a).locator("[data-dag-tags-more]");
   await expect(more).toHaveAccessibleName(`1 more tag: ${tags[2]}`);
@@ -174,10 +175,18 @@ test("under 720px +n is a 44px target, and a tap opens the tags it hides", async
 
 test("the Calendar's Show menu has the same Tag select, over tasks, events and notes", async ({ page }) => {
   const meeting = tag("meeting");
-  const project = write("project", "Calendar tags", ["project: active"]);
-  const review = write("review", "Design review", ["start: 2031-03-12", `tags: [${meeting}]`]);
-  const lunch = write("lunch", "Lunch", ["start: 2031-03-13"]);
-  const task = write("task", "Send the agenda", ["status: todo", "due: 2031-03-14", `tags: [${meeting}]`]);
+  /* A project is a note that says so, and each of the others names it in a line (#719). */
+  const called = `Calendar tags ${meeting}`;
+  const project = write("project", called, ["kind: project", "state: active"]);
+  const review = write("review", "Design review", ["start: 2031-03-12", `tags: [${meeting}]`, `project: ${called}`]);
+  const lunch = write("lunch", "Lunch", ["start: 2031-03-13", `project: ${called}`]);
+  const task = write("task", "Send the agenda", [
+    "kind: task",
+    "state: todo",
+    "due: 2031-03-14",
+    `tags: [${meeting}]`,
+    `project: ${called}`,
+  ]);
   let id: string | undefined;
   await expect
     .poll(async () => {

@@ -12,10 +12,11 @@ import { openDoc } from "./prefetch";
 import { FILE_LIST, readPref, writeLocal } from "../settings/prefs";
 import { rebaseOps } from "./rebase";
 import type { Board } from "./types";
-import type { EventChange, NoteEvent } from "../note/event";
+import { eventText, type EventChange, type NoteEvent } from "../note/event";
+import type { SeriesChange } from "../note/repeat";
 import { UNTITLED } from "../note/format";
-import type { Project, ProjectChange } from "../note/project";
-import type { Task, TaskChange, TaskStatus } from "../note/task";
+import type { JoinChange, Joined, Project, ProjectChange } from "../note/project";
+import type { Task, TaskChange, TaskState } from "../note/task";
 import { blankTable } from "../table/write";
 
 /**
@@ -507,11 +508,16 @@ export interface BoardTree {
    */
   tasks: Readonly<Record<string, Task>>;
   /**
-   * Which notes are projects, by name, and their status and colour — a project is a note
-   * whose frontmatter has a `project:`, and the folder it is in is the project. `projectFolders`
-   * turns this into which folder is whose.
+   * Which notes are projects, by name, and their state, target and milestones — a project is a
+   * note whose frontmatter says `kind: project` (#719). `projectNames` turns this into which name is
+   * whose.
    */
   projects: Readonly<Record<string, Project>>;
+  /**
+   * The project each note says it is in, by name — its `project:` line, and its `milestone:` — any
+   * note but a project. Where its file is means nothing (#719).
+   */
+  joins: Readonly<Record<string, Joined>>;
   /**
    * Which notes are events, by name, and when — an event is a note whose frontmatter has a
    * `start:` and no `status:`. What the sidebar's glyph and the calendar draw.
@@ -528,6 +534,11 @@ export interface BoardTree {
    * the day it was made. The server already leaves a template out of `tasks`, `projects` and `events`.
    */
   templates?: string | null;
+  /**
+   * The folder a new task is made in: the vault's setting, else `Tasks` (#716). Absent before the
+   * first answer, and then `TASKS_FOLDER_DEFAULT` is what it is.
+   */
+  taskFolder?: string;
   /**
    * When each file was made, by name — an instant in UTC, the store's record beside the id and never a
    * line in the file. The day the calendar puts a note on.
@@ -559,6 +570,7 @@ const NO_BOARDS: BoardTree = {
   titles: {},
   tasks: {},
   projects: {},
+  joins: {},
   events: {},
   tags: {},
   templates: null,
@@ -602,18 +614,48 @@ export const everyFile = (tree: KindLists): { name: string; kind: FileKind }[] =
  * a `changed` under a minute on is the same.
  */
 const sameTask = (a: Task | undefined, b: Task | undefined): boolean =>
-  a?.status === b?.status &&
+  a?.state === b?.state &&
+  a?.number === b?.number &&
+  a?.who === b?.who &&
   a?.priority === b?.priority &&
   a?.due === b?.due &&
   a?.start === b?.start &&
+  a?.parent === b?.parent &&
+  a?.blockedBy === b?.blockedBy &&
   a?.body === b?.body &&
   a?.items?.done === b?.items?.done &&
   a?.items?.total === b?.items?.total &&
   Math.abs((a?.changed ?? 0) - (b?.changed ?? 0)) < 60_000;
-const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean => a?.start === b?.start && a?.end === b?.end;
+const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean =>
+  a?.start === b?.start &&
+  a?.end === b?.end &&
+  a?.where === b?.where &&
+  a?.repeat === b?.repeat &&
+  a?.until === b?.until &&
+  (a?.skip ?? []).join() === (b?.skip ?? []).join();
 const sameTags = (a: readonly string[] | undefined, b: readonly string[] | undefined): boolean =>
   (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((t, i) => t === b?.[i]);
-const sameProject = (a: Project | undefined, b: Project | undefined): boolean => a?.status === b?.status && a?.hue === b?.hue;
+const sameProject = (a: Project | undefined, b: Project | undefined): boolean =>
+  a?.state === b?.state && a?.target === b?.target && JSON.stringify(a?.milestones) === JSON.stringify(b?.milestones);
+const sameJoin = (a: Joined | undefined, b: Joined | undefined): boolean =>
+  a?.project === b?.project && a?.milestone === b?.milestone;
+
+/**
+ * What a note's change says of the project it is in (#719): `undefined` for none, and `false` when
+ * the server did not say, which is a cue to ask for the list.
+ */
+const joinedOf = (kind: FileKind, change: BoardChange): Joined | undefined | false => {
+  if (kind !== "note") return undefined;
+  return change.joins === undefined ? false : (change.joins ?? undefined);
+};
+
+/** `map` with `name` set to `value`, or taken out when it is `undefined`: a copy, as React's state wants. */
+function put<T>(map: Readonly<Record<string, T>>, name: string, value: T | undefined): Record<string, T> {
+  const out = { ...map };
+  if (value === undefined) delete out[name];
+  else out[name] = value;
+  return out;
+}
 
 /** A listing as the server sent it, or as this browser kept it, with every field it lacks made empty. */
 function treeOf(d: Partial<BoardTree>, fresh: boolean): BoardTree {
@@ -626,9 +668,11 @@ function treeOf(d: Partial<BoardTree>, fresh: boolean): BoardTree {
     titles: d.titles ?? {},
     tasks: d.tasks ?? {},
     projects: d.projects ?? {},
+    joins: d.joins ?? {},
     events: d.events ?? {},
     tags: d.tags ?? {},
     templates: d.templates ?? null,
+    ...(typeof d.taskFolder === "string" ? { taskFolder: d.taskFolder } : {}),
     created: d.created ?? {},
     ids: d.ids ?? {},
     quizzes: d.quizzes ?? [],
@@ -770,7 +814,9 @@ export function useBoardList(who: string | null = null): BoardList {
       if (change.resume) return;
       const t = held.current;
       const listed = namesOf(t, kind).includes(change.name);
-      if (change.sha1 === null || !listed || change.title === undefined) return load();
+      /* Which project a note is in, which a server that does not say is one to ask, as below (#719). */
+      const joined = joinedOf(kind, change);
+      if (change.sha1 === null || !listed || change.title === undefined || joined === false) return load();
       /* A note's change says whether it is a task, and a server that does not say is one to ask. */
       if (kind === "note" && change.task === undefined) return load();
       /* And whether it is a project, for the same reason. */
@@ -791,6 +837,7 @@ export function useBoardList(who: string | null = null): BoardList {
         t.titles[change.name] === title &&
         sameTask(t.tasks[change.name], task) &&
         sameProject(t.projects[change.name], project) &&
+        sameJoin(t.joins[change.name], joined) &&
         sameEvent(t.events[change.name], event) &&
         t.questions[change.name] === asks &&
         sameTags(t.tags[change.name], tags)
@@ -806,6 +853,7 @@ export function useBoardList(who: string | null = null): BoardList {
         const projects = { ...was.projects };
         if (project === undefined) delete projects[change.name];
         else projects[change.name] = project;
+        const joins = put(was.joins, change.name, joined);
         const events = { ...was.events };
         if (event === undefined) delete events[change.name];
         else events[change.name] = event;
@@ -815,7 +863,7 @@ export function useBoardList(who: string | null = null): BoardList {
         const tagged = { ...was.tags };
         if (tags === undefined) delete tagged[change.name];
         else tagged[change.name] = tags;
-        return { ...was, titles, tasks, projects, events, questions, tags: tagged };
+        return { ...was, titles, tasks, projects, joins, events, questions, tags: tagged };
       });
       /* A list already on its way was asked before this change, and would put the old title back. */
       lister.stale();
@@ -985,21 +1033,21 @@ export const blankNoteText = (title: string = UNTITLED): string => `---\ntitle: 
 
 /**
  * What a task made from the sidebar or the Tasks page starts as: a note, titled *Untitled*
- * like any other, with a status — which is the whole of what makes it a task. A column's own `+`
- * starts it in that column.
+ * like any other, that says `kind: task` and has a state (#716). The server gives it the vault's next
+ * number in the same write that makes it. A column's own `+` starts it in that column.
  */
-export const blankTaskText = (status: TaskStatus = "todo", title: string = UNTITLED): string =>
-  `---\ntitle: ${titleScalar(title)}\nstatus: ${status}\n---\n`;
+export const blankTaskText = (state: TaskState = "todo", title: string = UNTITLED): string =>
+  `---\ntitle: ${titleScalar(title)}\nkind: task\nstate: ${state}\n---\n`;
 
 /**
  * What an event made from the sidebar or the calendar starts as: a note titled as asked —
- * *Untitled* from the sidebar, which names it in its title field — with a `start:` and an `end:`, the
- * whole of what makes it an event. The times are written with their offset (`timeOf`); a date alone
+ * *Untitled* from the sidebar, which names it in its title field — that says `kind: event` and has a
+ * `start:` and an `end:` (#735). The times are written with their offset (`timeOf`); a date alone
  * is all day. `body` is the text under the frontmatter — the calendar's card puts a description
- * there.
+ * there. `eventText` writes it, the writer `event_create` uses too, so the two make the same bytes.
  */
-export const blankEventText = (start: string, end?: string, title: string = UNTITLED, body = ""): string =>
-  `---\ntitle: ${titleScalar(title)}\nstart: ${start}\n${end ? `end: ${end}\n` : ""}---\n${body}`;
+export const blankEventText = (start: string, end?: string, title: string = UNTITLED, body = "", where?: string): string =>
+  eventText({ title, start, end, where }, body);
 
 export const createBoard = async (name: string, text?: string): Promise<Made> =>
   made("create", { name, text: text ?? newBoardText(name) });
@@ -1080,37 +1128,86 @@ export const retitleFile = (name: string, title: string, kind: FileKind = "board
   nameFrom("retitle", { name, title, kind, follow });
 
 /**
- * Change a note's status or due date, make it a task, or make it a plain note again: the
- * `status:` and `due:` lines of its frontmatter and nothing else, through `POST /__board/task`. A
- * key left out stays as it is and `null` takes it out. Resolves to the task the note is now — `null`
- * for a plain note — or `undefined` when the write was refused.
+ * Change a task's state, priority, dates or who, make a note a task (`kind: "task"`, given the
+ * vault's next number), or make it a plain note again (`kind: null`, the kind line alone): those
+ * lines of its frontmatter and nothing else, through `POST /__board/task`. A key left out stays as it
+ * is and `null` takes it out. Resolves to the task the note is now — `null` for a plain note — or
+ * `undefined` when the write was refused.
  */
-export const setTask = async (name: string, change: TaskChange): Promise<Task | null | undefined> => {
+export const setTask = async (name: string, change: TaskChange & JoinChange): Promise<Task | null | undefined> => {
   const done = await boardCall<{ task?: Task | null }>("task", { name, ...change });
   return done.ok ? (done.data.task ?? null) : undefined;
 };
 
 /**
- * Move an event, make a note one, or make it a plain note again: the `start:` and `end:`
- * lines and nothing else, through `POST /__board/event` — `setTask`'s shape. Resolves to the event the
- * note is now, `null` for a plain note, or `undefined` when the write was refused.
+ * Add one line at the end of a task's log, through `POST /__board/task/log` (#717): the server stamps
+ * it in the vault's time zone and appends it, re-reading on a conflict, so nothing else in the file
+ * changes. Resolves to whether it landed.
  */
-export const setEvent = async (name: string, change: EventChange): Promise<NoteEvent | null | undefined> => {
+export const logTask = async (name: string, text: string): Promise<boolean> => (await boardCall("task/log", { name, text })).ok;
+
+/**
+ * Make a task a sub-task of the task numbered `parent`, or of none (`null`), through
+ * `POST /__board/task/parent`; or say which task it waits on through `/__board/task/blocked-by`
+ * (#718). Each writes that one line. Resolves to the task as it is now, or to the server's sentence
+ * when the write was refused — a loop names its chain, which is what the picker shows.
+ */
+export const setTaskRelation = async (
+  name: string,
+  relation: "parent" | "blockedBy",
+  other: number | null,
+): Promise<{ task: Task } | { error: string }> => {
+  const done =
+    relation === "parent"
+      ? await boardCall<{ task?: Task }>("task/parent", { name, parent: other })
+      : await boardCall<{ task?: Task }>("task/blocked-by", { name, by: other });
+  if (!done.ok) return { error: done.error };
+  return done.data.task ? { task: done.data.task } : { error: "The task could not be changed. Try again." };
+};
+
+/**
+ * The vault's next task number, for a page that makes a task in the text it holds (the task's own
+ * page): the server counts it, so it is never one another writer has. `undefined` when refused.
+ */
+export const mintTaskNumber = async (): Promise<number | undefined> => {
+  const done = await boardCall<{ number?: number }>("task/number", {});
+  return done.ok && typeof done.data.number === "number" ? done.data.number : undefined;
+};
+
+/**
+ * Move an event, make a note one, or make it a plain note again: the `start:` and `end:`
+ * lines — and a series' `repeat:`, `until:` and `skip:` (#736) — and nothing else, through
+ * `POST /__board/event` — `setTask`'s shape. Resolves to the event the note is now, `null` for a
+ * plain note, or `undefined` when the write was refused.
+ */
+export const setEvent = async (name: string, change: EventChange & SeriesChange): Promise<NoteEvent | null | undefined> => {
   const done = await boardCall<{ event?: NoteEvent | null }>("event", { name, ...change });
   return done.ok ? (done.data.event ?? null) : undefined;
 };
 
 /**
- * Change a project's status or colour, or make its note a plain note again: the
- * `project:` and `hue:` lines and nothing else, through `POST /__board/project` — `setTask`'s shape.
- * The route names the status `status`, the page's `Project` does too, and the file says `project:`.
+ * One occurrence of a series moved or changed alone — the answer *this one* (#736): the occurrence
+ * on `date` becomes a file of its own at `change`'s times, and the series skips the date, through
+ * `POST /__board/event/occurrence`. Resolves to the new file's name, or the sentence saying why
+ * nothing was written.
  */
-export const setProject = async (name: string, change: ProjectChange): Promise<Project | null | undefined> => {
-  const body: Record<string, unknown> = { name };
-  if ("project" in change) body.status = change.project ?? null;
-  if ("hue" in change) body.hue = change.hue ?? null;
-  const done = await boardCall<{ project?: Project | null }>("project", body);
-  return done.ok ? (done.data.project ?? null) : undefined;
+export const setOccurrence = async (
+  name: string,
+  date: string,
+  change: { start: string; end: string | null },
+): Promise<{ copy: string } | { error: string }> => {
+  const done = await boardCall<{ copy?: string }>("event/occurrence", { name, date, ...change });
+  if (!done.ok) return { error: done.error };
+  return { copy: done.data.copy ?? "" };
+};
+
+/**
+ * Set a project's lines, or make a note one or a note again (`POST /__board/project`): `null` when it
+ * landed, or the refusal in the server's words — another project with its name, say.
+ */
+export const projectCall = async (name: string, change: ProjectChange): Promise<string | null> => {
+  const done = await boardCall("project", { name, ...change });
+  return done.ok ? null : done.error;
 };
 
 export const duplicateBoard = (name: string, to?: string, kind: FileKind = "board"): Promise<string | null> =>

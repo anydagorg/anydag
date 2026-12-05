@@ -100,22 +100,19 @@
 .dag-welcome--vault-empty .dag-welcome__acts--home { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dag-welcome__acts--home .dag-welcome__act--tile { width: auto; min-height: 66px; padding: 10px 8px; }
 .dag-welcome__section { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; }
+/* The label voice (`dag-voice-label`, #663): no capitals, and the section's own margin is the space above. */
 .dag-welcome__sectiontitle {
   margin: 0 0 2px;
   padding: 0 8px;
-  font-size: var(--chrome-text-xs);
-  font-weight: var(--dag-ui-weight-strong);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--dag-color-slate);
 }
-.dag-welcome__rows { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; }
+/* Five rows and half of a sixth, so a longer list shows that it scrolls; counted in rows, so at every Text size. */
+.dag-welcome__rows { display: flex; flex-direction: column; gap: 2px; max-height: calc(var(--chrome-row-list) * 5.5); overflow: auto; }
 .dag-welcome__row {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 30px;
+  min-height: var(--chrome-row-list);
   padding: 5px 8px;
   font: inherit;
   font-size: var(--chrome-text-md);
@@ -130,7 +127,7 @@
 .dag-welcome__row:focus-visible { box-shadow: var(--focus-ring-inset); }
 .dag-welcome__row > svg { flex: none; color: var(--dag-color-slate); }
 .dag-welcome__rowtitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dag-welcome__rowmeta { flex: none; margin-left: auto; padding-left: 8px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
+.dag-welcome__rowmeta { flex: none; margin-left: auto; padding-left: 8px; }
 @media (max-width: 719px) {
   .dag-welcome--home,
   .dag-welcome--vault-empty { width: 100%; max-width: calc(100% - 32px); padding: 18px; }
@@ -139,25 +136,150 @@
 @media (max-width: 719px) {
   .dag-welcome__act--tile { width: 100%; min-height: 52px; flex-direction: row; gap: 10px; justify-content: flex-start; }
   .dag-welcome__act--tile kbd { display: none; }
+  .dag-welcome__row { min-height: var(--dag-ui-control-touch); }
   .dag-welcome__acts { flex-direction: column; align-self: stretch; }
+}
+
+/* ---- the one state form (#665) ---- */
+
+/*
+ * Empty, failed and refused are one form (design refresh, decision 5.0): a heading that says the
+ * state, one sentence, and at most two actions, at the top of the page's reading column where its
+ * content would begin. No picture, no centred card and no spinner — the state is said in the same
+ * place and the same words wherever it is met. The heading is the title voice (#663), the sentence
+ * is body text in `slate`, and the actions are `Button`s, so the keyboard and the one focus ring
+ * come with them. Names grepped first: `dag-state*`, `data-dag-loading*` and `dag-progress*` were
+ * unclaimed.
+ *
+ * The column is the 650 px one decision 4.0 agreed for text pages. A page that has a column of its
+ * own (a note, a table) lays this one inside it; a state page is this column and nothing else.
+ */
+.dag-state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--dag-ui-space-2);
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 650px;
+  margin-inline: auto;
+  padding: var(--dag-ui-space-5) var(--dag-ui-space-4) var(--dag-ui-space-4);
+  color: var(--dag-color-ink);
+  text-align: left;
+}
+.dag-state__title { overflow-wrap: anywhere; }
+.dag-state__sentence {
+  margin: 0;
+  max-width: 560px;
+  line-height: 1.5;
+  color: var(--dag-color-slate);
+}
+.dag-state__sentence code {
+  font-family: var(--dag-font-mono);
+  font-size: var(--chrome-text-sm);
+  color: var(--dag-color-ink);
+  overflow-wrap: anywhere;
+}
+.dag-state__acts { display: flex; flex-wrap: wrap; gap: var(--dag-ui-space-2); margin-top: var(--dag-ui-space-1); }
+.dag-state--loading { min-height: 100%; }
+/* A board's page body while the file is read: the frame (the top bar) is already there, and this
+   is the paper where the canvas will be. */
+.dag-board-loading {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  z-index: calc(var(--dag-ui-layer-chrome) + 1);
+  background: var(--dag-color-paper);
+}
+/* The one quiet line a wait says, after the beat (`LOADING_BEAT_MS`). It does not move or pulse:
+   the line appearing is the whole of what it says. */
+.dag-state__loading {
+  margin: 0;
+  padding: var(--dag-ui-space-5) var(--dag-ui-space-4) var(--dag-ui-space-4);
+  font-family: var(--dag-font-sans);
+  font-size: var(--chrome-text-md);
+  line-height: 1.5;
+  color: var(--dag-color-slate);
+}
+/* A failed file's bytes, and what a bug report needs: below the state, in its column. */
+.dag-state__text {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: 320px;
+  margin: var(--dag-ui-space-3) 0 0;
+  padding: var(--dag-ui-space-3);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--dag-font-mono);
+  font-size: var(--chrome-text-sm);
+  line-height: 1.5;
+  color: var(--dag-color-ink);
+  background: var(--dag-color-paper100);
+  border: 1px solid var(--dag-color-outlineSoft);
+  border-radius: var(--dag-ui-radius-control);
+}
+.dag-state__details {
+  margin-top: var(--dag-ui-space-3);
+  font-size: var(--chrome-text-sm);
+  color: var(--dag-color-slate);
+}
+.dag-state__details summary { cursor: pointer; }
+.dag-state__details summary:focus-visible { box-shadow: var(--focus-ring); }
+.dag-state__facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--dag-ui-space-1) var(--dag-ui-space-3);
+  margin: var(--dag-ui-space-2) 0 0;
+}
+.dag-state__facts dt { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
+.dag-state__facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/*
+ * Work with a length: a count and a bar, where it was asked for (decision 5.4). The count is a
+ * fact, so it takes the fact voice; the bar is for the eye and is hidden from a screen reader,
+ * which already has the numbers in words.
+ */
+.dag-progress {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--dag-ui-space-1) var(--dag-ui-space-3);
+  align-items: baseline;
+  width: 100%;
+}
+.dag-progress__label { font-size: var(--chrome-text-md); color: var(--dag-color-ink); }
+.dag-progress__count { justify-self: end; }
+.dag-progress__bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  overflow: hidden;
+  background: var(--dag-color-paper200);
+  border-radius: var(--dag-ui-radius-pill);
+}
+.dag-progress__fill {
+  display: block;
+  height: 4px;
+  background: var(--dag-color-ink);
+  border-radius: inherit;
+  transition: width var(--dag-ui-motion-fast) var(--dag-ui-motion-ease);
 }
 
 /* ---- the file that is not there ---- */
 
 /*
- * The one card a board, note, quiz or table draws when the file could not be loaded
- * (`src/ui/FileProblem.tsx`). It takes the place of the DSL error card a board used to be drawn
- * with and the one-line notice a note used to say: both named the failure and neither named a next
- * step. Names grepped first: `dag-file-problem*` and `data-dag-file-problem*` were unclaimed.
- *
- * Over a canvas it sits in a layer of its own — the paper underneath is empty, but the dock and the
- * zoom cluster still exist, and the card is the page until the file is back. On a page without a
- * canvas it is the body, and `flex: 1` is what fills it.
+ * The page a board, note, quiz or table draws when the file could not be loaded
+ * (`src/ui/FileProblem.tsx`). A failed file is a page, not a dialog, and keeps its tab: the state
+ * form sits where the file's content would begin. Over a canvas it is the page body and covers the
+ * dock, since there is nothing on the page to edit; on a page without a canvas it is the body, and
+ * `flex: 1` is what fills it. Names grepped first: `dag-file-problem*` and
+ * `data-dag-file-problem*` were unclaimed.
  */
 .dag-file-problem__layer {
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
+  overflow: auto;
   z-index: calc(var(--dag-ui-layer-chrome) + 1) /* covers the dock, as it always did; under the floating sidebar */;
   background: var(--dag-color-paper);
 }
@@ -166,93 +288,12 @@
   min-width: 0;
   min-height: 100%;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 24px;
+  flex-direction: column;
   overflow: auto;
   background: var(--dag-color-paper);
   color: var(--dag-color-ink);
 }
 .dag-note-view--problem { display: flex; }
-.dag-file-problem__card {
-  width: min(480px, 100%);
-  padding: 24px 28px 22px;
-  text-align: center;
-  background: var(--dag-color-card);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-surface);
-  box-shadow: var(--dag-ui-elevation-modal);
-}
-.dag-file-problem__title {
-  margin: 0;
-  font-size: var(--chrome-text-xl);
-  font-weight: var(--dag-ui-weight-strong);
-  letter-spacing: -0.01em;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  color: var(--dag-color-ink);
-}
-.dag-file-problem__body {
-  margin: 8px 0 0;
-  font-size: var(--chrome-text-md);
-  line-height: 1.5;
-  color: var(--dag-color-slate);
-}
-.dag-file-problem__acts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 16px;
-}
-.dag-file-problem__act {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  font: inherit;
-  font-size: var(--chrome-text-md);
-  color: var(--dag-color-ink);
-  background: var(--dag-color-paper);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
-}
-.dag-file-problem__act:hover { background: var(--dag-color-paper100); }
-.dag-file-problem__act:focus-visible { box-shadow: var(--focus-ring-inset); }
-.dag-file-problem__act > svg { flex: none; color: var(--dag-color-slate); }
-.dag-file-problem__text {
-  max-height: 320px;
-  margin: 16px 0 0;
-  padding: 12px;
-  overflow: auto;
-  text-align: left;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-family: var(--dag-font-mono);
-  font-size: var(--chrome-text-sm);
-  line-height: 1.5;
-  color: var(--dag-color-ink);
-  background: var(--dag-color-paper);
-  border: 1px solid var(--dag-color-outlineSoft);
-  border-radius: var(--dag-ui-radius-control);
-}
-.dag-file-problem__details {
-  margin-top: 16px;
-  font-size: var(--chrome-text-sm);
-  text-align: left;
-  color: var(--dag-color-slate);
-}
-.dag-file-problem__details summary { cursor: pointer; }
-.dag-file-problem__details summary:focus-visible { box-shadow: var(--focus-ring); }
-.dag-file-problem__facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 10px;
-  margin: 10px 0 0;
-}
-.dag-file-problem__facts dt { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
-.dag-file-problem__facts dd { margin: 0; overflow-wrap: anywhere; }
 
 [data-snapshot="1"] .dag-toolbar,
 [data-snapshot="1"] .dag-pagebar { display: none; }

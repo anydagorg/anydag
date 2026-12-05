@@ -20,6 +20,7 @@
     "outline": "#3D424B",
     "outlineSoft": "#2E323A",
     "shadow": "#00000080",
+    "scrim": "#00000080",
     "externalBorder": "#525863",
 
     "accent": "#6B9BFF",
@@ -343,6 +344,7 @@
     "layer": { "chrome": 10, "popover": 20, "modal": 30, "toast": 40, "tooltip": 50 },
     "motion": { "fast": 120, "base": 160, "ease": "cubic-bezier(0.2, 0, 0, 1)" },
     "control": { "sm": 24, "md": 30, "touch": 44 },
+    "row": { "list": 36, "sidebar": 30, "bar": 40 },
     "focus": { "width": 2, "offset": 2 },
     "space": { "1": 4, "2": 8, "3": 12, "4": 16, "5": 24 }
   },

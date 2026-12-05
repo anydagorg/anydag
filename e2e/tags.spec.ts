@@ -234,7 +234,7 @@ test("a chip's dot recolours the tag in place, and Backspace in an empty field t
 });
 
 test("a task's Tags row sits with its other properties", async ({ page }) => {
-  const name = note("task", ["status: todo", `tags: [${tag("q4")}]`]);
+  const name = note("task", ["kind: task", "state: todo", `tags: [${tag("q4")}]`]);
   await page.goto(`/?note=${name}`);
   await ready(page);
   const bar = page.locator("[data-dag-taskbar]");

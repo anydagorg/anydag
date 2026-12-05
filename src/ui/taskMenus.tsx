@@ -1,7 +1,10 @@
-import { Calendar, CalendarPlus, CircleSlash, X } from "lucide-react";
+import { Ban, Calendar, CalendarPlus, CircleSlash, CornerDownRight, X } from "lucide-react";
+import { useMemo } from "react";
 
-import type { Project } from "@/note/project";
-import { STATUS_LABEL, STATUSES, today, type Priority, type TaskStatus } from "@/note/task";
+import { collation } from "@/locale";
+import { type Project, projectNames, projectOver } from "@/note/project";
+import type { Relation } from "@/note/relations";
+import { STATE_LABEL, STATES, today, type Priority, type TaskState } from "@/note/task";
 
 import { ProjectGlyph } from "./ProjectBar";
 import { dueText, PRIORITY_KEYS, PriorityMark, TaskGlyph } from "./TaskGlyph";
@@ -20,11 +23,39 @@ export interface ProjectChoice {
   title: string;
 }
 
-export const statusRows = (now: TaskStatus | null, pick: (s: TaskStatus) => void): MenuRow[] =>
-  STATUSES.map((s, i) => ({
+/**
+ * Every project in the listing as a menu offers it: what is being worked on first and the finished
+ * ones last, each by what it is called.
+ */
+export function projectChoices(
+  projects: Readonly<Record<string, Project>>,
+  titles: Readonly<Record<string, string>>,
+): ProjectChoice[] {
+  return Object.keys(projects)
+    .map((name) => ({ name, project: projects[name]!, title: titles[name] ?? name.slice(name.lastIndexOf("/") + 1) }))
+    .sort(
+      (a, b) =>
+        Number(projectOver(a.project.state)) - Number(projectOver(b.project.state)) ||
+        collation({ numeric: true }).compare(a.title, b.title),
+    );
+}
+
+/** The vault's projects by name (`projectNames`) and as a menu offers them, kept while the listing's are. */
+export function useProjects(
+  projects: Readonly<Record<string, Project>>,
+  titles: Readonly<Record<string, string>>,
+): { owners: Map<string, string[]>; choices: ProjectChoice[] } {
+  return useMemo(
+    () => ({ owners: projectNames(projects, titles), choices: projectChoices(projects, titles) }),
+    [projects, titles],
+  );
+}
+
+export const statusRows = (now: TaskState | null, pick: (s: TaskState) => void): MenuRow[] =>
+  STATES.map((s, i) => ({
     key: s,
-    label: STATUS_LABEL[s],
-    icon: <TaskGlyph status={s} />,
+    label: STATE_LABEL[s],
+    icon: <TaskGlyph state={s} />,
     hint: String(i + 1),
     checked: now === s,
     data: { "data-dag-task-menu-status": s },
@@ -65,6 +96,28 @@ export const projectRows = (
       onPick: () => pick(p.name),
     }),
   ),
+];
+
+/**
+ * The two rows under a task's states in its menu (#718): *Make a sub-task of…* and *Blocked by…*,
+ * each opening the picker (`TaskPicker`), where the line is set, changed or taken out.
+ */
+export const relationRows = (pick: (relation: Relation) => void): MenuRow[] => [
+  { kind: "rule", key: "relations" },
+  {
+    key: "parent",
+    label: "Make a sub-task of…",
+    icon: <CornerDownRight size={14} strokeWidth={2} aria-hidden="true" />,
+    data: { "data-dag-task-menu-relation": "parent" },
+    onPick: () => pick("parent"),
+  },
+  {
+    key: "blocked-by",
+    label: "Blocked by…",
+    icon: <Ban size={14} strokeWidth={2} aria-hidden="true" />,
+    data: { "data-dag-task-menu-relation": "blocked-by" },
+    onPick: () => pick("blockedBy"),
+  },
 ];
 
 /** `YYYY-MM-DD`, `days` after today here. */

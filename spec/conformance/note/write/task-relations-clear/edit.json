@@ -1,0 +1,7 @@
+{
+  "about": "`null` takes a relation's line out, and nothing else (#718).",
+  "relations": {
+    "parent": null,
+    "blockedBy": null
+  }
+}

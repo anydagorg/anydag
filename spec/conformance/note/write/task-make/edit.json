@@ -1,0 +1,6 @@
+{
+  "about": "Making a note a task writes the kind and, when the note names no state, `state: inbox` (#716).",
+  "task": {
+    "kind": "task"
+  }
+}

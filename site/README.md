@@ -17,15 +17,27 @@ blocks font files loaded from a `file://` page.
 |---|---|
 | `index.html` | The page: hero, features, screenshots, the licence and data-ownership section, AI, downloads, footer. |
 | `styles.css` | The paper and paper-dark palettes from `themes/`, Inter at four weights, and the layout. |
-| `main.js` | The theme toggle, the platform label on the download button, and the screenshot dialog. |
+| `main.js` | The theme toggle, the download buttons for the visitor's system, and the screenshot dialog. |
+| `detect.js` | Which system the visitor is on, from what the browser says. `test/site-downloads.test.ts` runs it. |
 | `assets/fonts/` | Inter and Fira Code, latin subset, with their OFL licences. |
 | `assets/screenshots/` | 1800 px and 900 px WebP captures of the app. |
 | `assets/og.png` | The 1200 × 630 social card. |
 
-The theme is chosen before the first paint: a stored choice, otherwise `prefers-color-scheme`. The
-download buttons all point at the repository's **Releases** page; the script only changes the label
-to the visitor's platform and highlights the matching card. With JavaScript off, the page still
-works and the button says *Download the latest release*.
+The theme is chosen before the first paint: a stored choice, otherwise `prefers-color-scheme`.
+
+## Downloads
+
+Every download button is a plain link to a file of the latest stable release:
+`releases/latest/download/<name>`, where the name has no version in it (`AnyDag.AppImage`,
+`AnyDag-Setup.exe`, `AnyDag-arm64.dmg`, `AnyDag-x64.dmg`; the release workflow uploads them, see
+`docs/RELEASING.md`). The page asks GitHub nothing before a click.
+
+- With JavaScript off, each group is three equal links: Linux, Windows, macOS.
+- The script puts the visitor's system first (*Download for Linux*) and makes the other two smaller,
+  and highlights the matching card.
+- macOS is Apple Silicon unless the browser says the Mac is Intel, which only Chromium does.
+- A phone or a tablet, and any window of 480 px or less, gets *Download for your computer*, which
+  goes to the downloads section. In that section the three stay as they are.
 
 ## Screenshots
 

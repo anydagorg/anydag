@@ -53,6 +53,7 @@ describe("names", () => {
     expect(label("surfaces--settings-vault-general-paper")).toBe("Settings vault general · light");
     expect(label("surfaces--board-paper-dark")).toBe("Board · dark");
     expect(label("callouts--callouts-note-neutral")).toBe("Callouts note · neutral");
+    expect(label("callouts--callouts-note-neutral-dark")).toBe("Callouts note · neutral dark");
   });
 });
 

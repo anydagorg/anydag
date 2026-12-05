@@ -79,14 +79,15 @@ async function fresh(page: Page, url = `/?board=${board()}`): Promise<void> {
 test("it is open by default, and one key puts it away and remembers", { tag: "@smoke" }, async ({ page }) => {
   await fresh(page);
   await expect(docked(page)).toBeVisible();
-  /* The mark is in the sidebar's header while it is docked, and never in two places. */
+  /* The mark is in the sidebar's header, and nowhere else: the rows above the page are the window's
+     and the page's, and neither carries it (#667). */
   await expect(page.locator("[data-dag-sidebar] .dag-sidebar__logo")).toHaveCount(1);
-  await expect(page.locator(".dag-toolbar .dag-toolbar__logo")).toHaveCount(0);
+  await expect(page.locator(".dag-toolbar__logo")).toHaveCount(0);
 
   await page.keyboard.press("Control+Backslash");
   await expect(sidebar(page)).toHaveCount(0);
   await expect(toggle(page)).toBeVisible();
-  await expect(page.locator(".dag-toolbar .dag-toolbar__logo")).toHaveCount(1);
+  await expect(page.locator(".dag-toolbar__logo")).toHaveCount(0);
 
   await page.reload();
   await ready(page);
@@ -98,7 +99,7 @@ test("it is open by default, and one key puts it away and remembers", { tag: "@s
   await expect(sidebar(page)).toHaveCount(0);
 });
 
-test("the toggle and the mark stay where they are, docked, away and peeking", async ({ page }) => {
+test("the toggle stays where it is, docked, away and peeking", async ({ page }) => {
   /* The toggle used to be two buttons taking turns — the header's at the column's right edge, the
      toolbar's at the window's left one — so it jumped 200px every time it was pressed, and a peek
      drew a third. It is one button now, in the corner, and this holds it there. */
@@ -108,9 +109,7 @@ test("the toggle and the mark stay where they are, docked, away and peeking", as
     const b = (await toggle(page).boundingBox())!;
     return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };
   };
-  const mark = async () => Math.round((await page.locator(".dag-lockup .dag-logo").boundingBox())!.x);
   const docked0 = await box();
-  const mark0 = await mark();
   /* In the top-left corner, where Claude.ai's is, and in the slot the header keeps for it. */
   expect(docked0.x).toBeLessThan(40);
   expect(docked0.y).toBeLessThan(20);
@@ -123,7 +122,11 @@ test("the toggle and the mark stay where they are, docked, away and peeking", as
   await toggle(page).click();
   await expect(sidebar(page)).toHaveCount(0);
   expect(await box()).toEqual(docked0);
-  expect(await mark()).toBe(mark0);
+  /* The mark is the column's alone: away, no row above the page draws it (#667). */
+  await expect(page.locator(".dag-lockup .dag-logo")).toHaveCount(0);
+  /* And the window row's slot is under the toggle, as the column's head was. */
+  const away = (await page.locator("[data-dag-windowrow] .dag-sidebar-toggle-slot").boundingBox())!;
+  expect(Math.round(away.x)).toBe(docked0.x);
   await expect(page.locator(".dag-viewport")).toBeFocused();
   await expect(toggle(page)).toHaveAttribute("aria-label", "Show the sidebar");
 
@@ -179,34 +182,40 @@ test("in the macOS desktop app the top row clears the traffic lights, and full s
       .first()
       .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 
-  /* 16px of the bars' own padding plus the lights' 64: the toggle and its slot move together. */
+  /* 16px of the rows' own padding plus the lights' 64: the toggle and its slot move together. */
   expect(await x("[data-dag-sidebar-toggle]")).toBe(80);
   expect(await x("[data-dag-sidebar] .dag-sidebar-toggle-slot")).toBe(80);
-  /* Docked, the toolbar starts at the column's edge, far from the lights, and keeps its padding. */
-  await expect(page.locator(".dag-toolbar")).not.toHaveAttribute("data-dag-toolbar-edge");
-  expect(await style(".dag-toolbar", "padding-left")).toBe("16px");
-  /* The page's header is the page's top edge — no rule under it — and still 48px tall. */
-  expect(await style(".dag-toolbar", "border-bottom-width")).toBe("0px");
-  expect(Math.round((await page.locator(".dag-toolbar").boundingBox())!.height)).toBe(48);
-  /* The top row drags the window; the controls in it, and the toggle drawn over it, do not. */
-  expect(await style(".dag-toolbar", "app-region")).toBe("drag");
+  /* Docked, the window row starts at the column's edge, far from the lights, and keeps its padding. */
+  await expect(page.locator("[data-dag-windowrow]")).not.toHaveAttribute("data-dag-windowrow-edge");
+  expect(await style("[data-dag-windowrow]", "padding-left")).toBe("8px");
+  /* The top row is the window row, 40px, level with the sidebar's head (#667); the toggle is centred in both. */
+  const box = async (sel: string) => (await page.locator(sel).first().boundingBox())!;
+  expect(Math.round((await box("[data-dag-windowrow]")).height)).toBe(40);
+  expect(Math.round((await box(".dag-sidebar__head")).height)).toBe(40);
+  expect(Math.round((await box("[data-dag-sidebar-toggle]")).y)).toBe(5);
+  /* The window row drags the window; the controls in it, and the toggle drawn over it, do not. The
+     page header under it is the page's and does not drag. */
+  expect(await style("[data-dag-windowrow]", "app-region")).toBe("drag");
   expect(await style(".dag-sidebar__head", "app-region")).toBe("drag");
   expect(await style("[data-dag-sidebar-toggle]", "app-region")).toBe("no-drag");
-  expect(await style(".dag-toolbar__board", "app-region")).toBe("no-drag");
+  expect(await style("[data-dag-history-back]", "app-region")).toBe("no-drag");
+  expect(await style("[data-dag-doctab]", "app-region")).toBe("no-drag");
+  expect(await style("[data-dag-details-toggle]", "app-region")).toBe("no-drag");
+  expect(await style(".dag-toolbar", "app-region")).not.toBe("drag");
 
-  /* Away, the toolbar is at the window's edge and keeps the toggle's slot under the toggle. */
+  /* Away, the window row is at the window's edge and keeps the toggle's slot under the toggle. */
   await page.keyboard.press("Control+Backslash");
   await expect(sidebar(page)).toHaveCount(0);
-  await expect(page.locator(".dag-toolbar")).toHaveAttribute("data-dag-toolbar-edge", "");
+  await expect(page.locator("[data-dag-windowrow]")).toHaveAttribute("data-dag-windowrow-edge", "");
   expect(await x("[data-dag-sidebar-toggle]")).toBe(80);
-  expect(await x(".dag-toolbar .dag-sidebar-toggle-slot")).toBe(80);
+  expect(await x("[data-dag-windowrow] .dag-sidebar-toggle-slot")).toBe(80);
 
   /* Full screen draws no lights, so the corner is the page's again. */
   await page.evaluate(() => (window as unknown as { fullScreen: (full: boolean) => void }).fullScreen(true));
   await expect(page.locator("html")).not.toHaveAttribute("data-dag-window");
   expect(await x("[data-dag-sidebar-toggle]")).toBe(16);
-  expect(await x(".dag-toolbar .dag-sidebar-toggle-slot")).toBe(16);
-  expect(await style(".dag-toolbar", "app-region")).not.toBe("drag");
+  expect(await x("[data-dag-windowrow] .dag-sidebar-toggle-slot")).toBe(16);
+  expect(await style("[data-dag-windowrow]", "app-region")).not.toBe("drag");
   await page.evaluate(() => (window as unknown as { fullScreen: (full: boolean) => void }).fullScreen(false));
   await expect(page.locator("html")).toHaveAttribute("data-dag-window", "inset");
   expect(await x("[data-dag-sidebar-toggle]")).toBe(80);
@@ -528,6 +537,123 @@ test("a folder in the breadcrumb is shown in the sidebar", async ({ page }) => {
   await page.locator(`[data-dag-crumb="${folder}"]`).click();
   await expect(page.locator('[data-dag-sidebar][data-mode="overlay"]')).toBeVisible();
   await expect(folderRow(page, folder)).toBeFocused();
+});
+
+test("the sidebar has four kinds, in this order, divided by labels and space", async ({ page }) => {
+  await fresh(page);
+  /* Places, then the files, then the tools, and housekeeping at the foot: decision 2.0's four
+     kinds and 2.1's two lists. The labels are the divider, not a rule (5.2). */
+  const placesLabel = page.locator("#dag-sidebar-places");
+  const filesLabel = page.locator("#dag-sidebar-files");
+  const toolsLabel = page.locator("#dag-sidebar-tools");
+  await expect(placesLabel).toHaveText("Places");
+  await expect(filesLabel).toHaveText("Files");
+  await expect(toolsLabel).toHaveText("Tools");
+
+  const top = async (sel: string) => (await page.locator(sel).boundingBox())!.y;
+  expect(await top("#dag-sidebar-places")).toBeLessThan(await top("#dag-sidebar-files"));
+  expect(await top("#dag-sidebar-files")).toBeLessThan(await top("#dag-sidebar-tools"));
+  expect(await top("#dag-sidebar-tools")).toBeLessThan(await top(".dag-sidebar__foot"));
+
+  /* The five places, in the order the app opens them — Home on a desktop too. */
+  const places = await page
+    .locator("[data-dag-sidebar-place]")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-sidebar-place")));
+  expect(places).toEqual(["home", "tasks", "calendar", "quizzes", "graph"]);
+
+  /* Each label is the label voice: 11px, heavy, quiet — and no capitals. */
+  const label = await placesLabel.evaluate((el) => {
+    const s = getComputedStyle(el);
+    return { size: s.fontSize, weight: s.fontWeight, transform: s.textTransform };
+  });
+  expect(label).toEqual({ size: "11px", weight: "600", transform: "none" });
+
+  /* The foot is housekeeping, set off by space: the line that used to divide it is gone. */
+  const foot = page.locator(".dag-sidebar__foot");
+  expect(await foot.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
+  await expect(foot.locator("[data-dag-vault-switcher]")).toBeVisible();
+  await expect(foot.locator("[data-dag-sidebar-trash]")).toBeVisible();
+  await expect(foot.locator("[data-dag-settings-toggle]")).toBeVisible();
+
+  /* Tools are the two controls, not rows of places: find and run (still Search, #676) and New. */
+  const tools = page.locator(".dag-sidebar__acts");
+  await expect(tools).toHaveAttribute("aria-labelledby", "dag-sidebar-tools");
+  await expect(tools.locator("[data-dag-sidebar-search]")).toBeVisible();
+  await expect(tools.locator("[data-dag-sidebar-new]")).toBeVisible();
+});
+
+test("a place is put away from its menu, still opens from find and run, and Settings brings it back", async ({ page }) => {
+  await fresh(page);
+  const tasks = page.locator('[data-dag-sidebar-place="tasks"]');
+  const folderFiles = () => fs.readdirSync(path.join(BOARDS, folder), { recursive: true }).map(String).sort();
+  const before = folderFiles();
+  await expect(tasks).toBeVisible();
+
+  /* Its own ⋯ opens one menu, Put away. */
+  await clickOnHover(page, '[data-dag-sidebar-place="tasks"]', '[data-dag-sidebar-place-more="tasks"]');
+  const menu = page.locator('[data-dag-sidebar-place-menu="tasks"]');
+  await expect(menu).toBeVisible();
+  const away = page.locator('[data-dag-sidebar-place-away="tasks"]');
+  await expect(away).toBeFocused();
+  await away.click();
+  await expect(tasks).toHaveCount(0);
+
+  /* A preference, not a deletion: the key follows the person, and the vault is byte for byte
+     what it was — opening it wrote nothing. */
+  expect(await page.evaluate(() => localStorage.getItem("dag:sidebar-places"))).toBe("tasks");
+  expect(folderFiles()).toEqual(before);
+
+  /* It is remembered across a reload. */
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('[data-dag-sidebar-place="tasks"]')).toHaveCount(0);
+
+  /* Find and run still reaches it: the Search control's field names the place, and Enter opens
+     its page. */
+  await page.locator("[data-dag-sidebar-search]").click();
+  const input = page.locator(".dag-panel__input");
+  await expect(input).toBeFocused();
+  await input.fill("tasks");
+  const place = page.locator('[data-dag-search-place="tasks"]');
+  await expect(place).toBeVisible();
+  await input.press("Enter");
+  await expect(page).toHaveURL(/tasks=1/);
+  await expect(page.locator("[data-dag-tasks]")).toBeVisible();
+
+  /* Settings → Appearance → Places brings it back. */
+  await page.locator("[data-dag-settings-toggle]").click();
+  await expect(page.locator("[data-dag-settings]")).toBeVisible();
+  await page.locator('[data-dag-settings-tab-button="appearance"]').click();
+  const sw = page.locator('[data-dag-setting-place="tasks"]');
+  await expect(sw).not.toBeChecked();
+  await sw.check();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
+  await expect(page.locator('[data-dag-sidebar-place="tasks"]')).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("dag:sidebar-places"))).toBeNull();
+});
+
+test("a place's menu is the keyboard's, and putting one away moves the focus on", async ({ page }) => {
+  await fresh(page);
+  const tasks = page.locator('[data-dag-sidebar-place="tasks"]');
+  await tasks.focus();
+  await page.keyboard.press("Shift+F10");
+  const away = page.locator('[data-dag-sidebar-place-away="tasks"]');
+  await expect(away).toBeFocused();
+
+  /* Escape puts the focus back on the ⋯, which is a Tab stop — not the tree's hidden tools. */
+  await page.keyboard.press("Escape");
+  const more = page.locator('[data-dag-sidebar-place-more="tasks"]');
+  await expect(more).toBeFocused();
+  await expect(more).toHaveCSS("box-shadow", /rgb/);
+
+  /* A press of the ⋯ opens it again, and the entry puts the place away; the next place takes the
+     focus rather than dropping it on `<body>`. */
+  await page.keyboard.press("Enter");
+  await expect(away).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(tasks).toHaveCount(0);
+  await expect(page.locator('[data-dag-sidebar-place="calendar"]')).toBeFocused();
 });
 
 test("Settings is reached from a note, which had no way to", async ({ page }) => {

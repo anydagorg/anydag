@@ -1,0 +1,7 @@
+{
+  "about": "A CRLF file with a byte-order mark: the writer adds a CRLF line and keeps the mark, and the store then writes the canonical form (#649).",
+  "log": {
+    "at": "2026-12-04 11:20",
+    "text": "Moved to Launch"
+  }
+}

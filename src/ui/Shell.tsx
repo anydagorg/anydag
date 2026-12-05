@@ -14,6 +14,7 @@ import {
 
 import {
   FILE_KINDS,
+  assertNever,
   blankBoardText,
   blankEventText,
   blankNoteText,
@@ -31,7 +32,7 @@ import {
   moveFolder,
   retitleFile,
   setEvent,
-  setProject,
+  projectCall,
   setTask,
   type FileKind,
   type TextKind,
@@ -41,8 +42,8 @@ import {
 import { filedIn, guess } from "@/board/guess";
 import { uploadFiles } from "@/files/upload";
 import { nextHourEvent, type NoteEvent } from "@/note/event";
-import { folderTitle, projectText, type Project } from "@/note/project";
-import { titleStem, type Task } from "@/note/task";
+import type { Project } from "@/note/project";
+import { TASKS_FOLDER_DEFAULT, type Task } from "@/note/task";
 import {
   FAVOURITES,
   SIDEBAR,
@@ -71,9 +72,9 @@ import { closeAssistant, setPanelDocument, usePanel } from "@/assistant/panelSta
 import { AssistantPanel } from "./chunks";
 import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
+import type { PlaceId } from "./places";
 import { TrashNotice, type Gone } from "./TrashNotice";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
-import { ServerLost } from "./ServerLost";
 import { ToastHost } from "./Toast";
 import { TelemetryPrompt } from "@/telemetry/Prompt";
 import type { NewTab } from "./tabs/intent";
@@ -126,6 +127,11 @@ export interface SidebarControl {
    * the AnyDag logo does — the column's own while it is docked, the toolbar's while it is away.
    */
   home(): void;
+  /**
+   * Open one of the five places by id — what find and run does when a place is picked, the same
+   * page its sidebar row opens. A place put away has no row, and this is still the way to it.
+   */
+  openPlace(id: PlaceId): void;
   /**
    * *Tags…*: a document's tags in a card under `anchor` — the top bar's `⋯` on a board, a quiz or a
    * table, and a sidebar row's menu on any text (#327). One card for the window, drawn here.
@@ -252,6 +258,16 @@ function usePersisted<T>(value: T, write: (value: T) => void): void {
  * is not. Being one element is also what keeps the keyboard's place: a button that unmounted under
  * the Enter that pressed it dropped the focus on `<body>`.
  */
+/**
+ * The folder a new file asked for in `folder` is made in: there, except a task asked for at the top,
+ * which goes in the vault's tasks folder (#716) — one asked for in a folder, a project's, stays in it.
+ */
+const homeOf = (kind: string, folder: string | null | undefined, taskFolder: string): string | null | undefined =>
+  kind === "task" && !folder ? taskFolder : folder;
+
+/** `stem` in `folder`, or at the top for none. */
+const inFolder = (folder: string | null | undefined, stem: string): string => (folder ? `${folder}/${stem}` : stem);
+
 export function Shell({
   boards,
   notes,
@@ -259,6 +275,7 @@ export function Shell({
   titles,
   ids,
   tasks,
+  taskFolder = TASKS_FOLDER_DEFAULT,
   projects,
   events,
   tags,
@@ -301,6 +318,8 @@ export function Shell({
   ids: Readonly<Record<string, string>>;
   /** Which notes are tasks, and their status — what a row's glyph and the Tasks count draw. */
   tasks: Readonly<Record<string, Task>>;
+  /** The folder a new task is made in, when it is made in no folder of its own (#716). */
+  taskFolder?: string;
   /** Which notes are projects, and their status and colour — what marks a folder as one. */
   projects: Readonly<Record<string, Project>>;
   /** Which notes are events, and when — what a row's glyph and its menu say. */
@@ -622,7 +641,7 @@ export function Shell({
            character of a title and never a folder, which is the rule the server files by too. */
         const known = new Set(everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name.toLowerCase()));
         const stem = named?.replace(/[\\/]+/g, "-") ?? UNTITLED;
-        const base = folder ? `${folder}/${stem}` : stem;
+        const base = inFolder(homeOf(kind, folder, taskFolder), stem);
         let ask = base;
         for (let i = 2; known.has(ask.toLowerCase()); i++) ask = `${base} ${i}`;
         /* A task is a note that starts with a status, and an event one that starts at the next whole
@@ -659,11 +678,11 @@ export function Shell({
           return null;
         });
       },
-      async upload(list, folder) {
+      async upload(list, folder, onProgress) {
         /* Into the folder asked for, which is opened so the rows appear where they were dropped
 . Nothing is opened for them: an upload is filing something away, and the page
            somebody is working on stays theirs. */
-        const { done, errors } = await uploadFiles(list, folder);
+        const { done, errors } = await uploadFiles(list, folder, onProgress);
         if (done.length && folder) setFolders((had) => (had.has(folder) ? had : new Set([...had, ...ancestors(`${folder}/x`)])));
         return errors;
       },
@@ -674,20 +693,9 @@ export function Shell({
       event(name, change) {
         void setEvent(name, change);
       },
-      makeProject(folder) {
-        /* The folder's project note, named after the folder and titled after it in words, then
-           opened with its title ready to type — a new note's way. `/create` numbers a
-           name that is taken, so a folder already holding a note of that name is no obstacle. */
-        const title = folderTitle(folder);
-        return createNote(`${folder}/${titleStem(title) || "project"}`, projectText(title)).then((made) => {
-          if ("error" in made) return made.error;
-          nameWhenOpened(made.name);
-          onOpen("note", made.name);
-          return null;
-        });
-      },
       project(name, change) {
-        void setProject(name, change);
+        /* A refusal is said under the tree: a note made a project whose name another project has (#719). */
+        return projectCall(name, change);
       },
       newFolder(parent) {
         /* `/mkdir` is idempotent — `Untitled` asked for twice is one folder — so the number is found
@@ -891,8 +899,7 @@ export function Shell({
       upload: held(raw.upload, () => Promise.resolve([])),
       task: held(raw.task, () => undefined),
       event: held(raw.event, () => undefined),
-      makeProject: held(raw.makeProject, refusedCreate),
-      project: held(raw.project, () => undefined),
+      project: held(raw.project, refusedCreate),
       newFolder: held(raw.newFolder, refusedCreate),
       retitle: held(raw.retitle, () => undefined),
       duplicate: held(raw.duplicate, () => undefined),
@@ -919,6 +926,7 @@ export function Shell({
     setFolders,
     moved,
     saveFavourites,
+    taskFolder,
   ]);
 
   const create = useCallback(
@@ -971,9 +979,25 @@ export function Shell({
       duplicate: (kind, name) => void duplicateBoard(name, undefined, kind),
       trash: (kind, name) => void files.trash([{ kind, name }]),
       home: openHome,
+      openPlace: (id) => {
+        switch (id) {
+          case "home":
+            return openHome();
+          case "tasks":
+            return openTasks();
+          case "calendar":
+            return openCalendar();
+          case "quizzes":
+            return openQuizzes();
+          case "graph":
+            return openGraph();
+          default:
+            return assertNever(id);
+        }
+      },
       editTags,
     }),
-    [mode, reveal, create, renamed, retitle, idOf, files, openHome, editTags],
+    [mode, reveal, create, renamed, retitle, idOf, files, openHome, openTasks, openCalendar, openQuizzes, openGraph, editTags],
   );
 
   /* What Undo did with what came back: a favourite is a favourite again, under the name it has now,
@@ -1144,7 +1168,6 @@ export function Shell({
           ) : null}
           {tagging ? <TagPopover what={tagging} tags={tags[tagging.name] ?? NO_TAGS} onClose={stopTagging} /> : null}
           {cloud ? <TelemetryPrompt page={asking} /> : null}
-          <ServerLost />
         </ToastHost>
       </SidebarContext.Provider>
     </div>

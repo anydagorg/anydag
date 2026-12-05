@@ -71,6 +71,13 @@ export const SIDEBAR_WIDTH = "dag:sidebar-w";
  */
 export const FAVOURITES = "dag:favourites";
 /**
+ * Which of the sidebar's five places are put away — a comma list of what is away, so a place added
+ * later is shown by default (#674). **The person's, in every vault, and in `PREF_KEYS`**: the
+ * places are the app's rather than a folder's, so putting Tasks away on the laptop puts it away on
+ * the phone too. `src/ui/places.ts` owns the list and the reading; a snapshot reads none of it.
+ */
+export const PLACES_AWAY = "dag:sidebar-places";
+/**
  * Which folders in the sidebar are open — **this browser's, and deliberately not in `PREF_KEYS`.**
  *
  * View state, like a scroll position: a laptop and a phone have no reason to agree on which
@@ -176,6 +183,13 @@ export const ATTACHMENTS = "dag:attachments";
  */
 export const TEMPLATES = "dag:templates";
 /**
+ * The folder a vault's new tasks are made in, relative to its root (#716). Unset, it is `Tasks`,
+ * which the first task made creates — never opening the vault. The vault's, for `TEMPLATES`'s reason:
+ * the server reads it out of the vault's bundle, because an agent's `task_create` files a task there
+ * too. A task's folder means nothing: moving the file changes nothing about the task.
+ */
+export const TASKS_FOLDER = "dag:tasks-folder";
+/**
  * Whether renaming or moving a document rewrites the `[[wikilinks]]` that name it, Obsidian's
  * *Automatically update internal links*: `"0"` for off, anything else — absent included — on. The
  * vault's, for `ATTACHMENTS`'s reason: the server reads it out of the vault's bundle on every rename
@@ -211,6 +225,7 @@ export const PREF_KEYS = [
   ASSISTANT_WIDTH,
   SIDEBAR,
   SIDEBAR_WIDTH,
+  PLACES_AWAY,
   FAVOURITES,
   CALENDAR_HIDE,
   TASKS_DISPLAY,
@@ -219,6 +234,7 @@ export const PREF_KEYS = [
   TIME_ZONE_SEEN,
   ATTACHMENTS,
   TEMPLATES,
+  TASKS_FOLDER,
   UPDATE_LINKS,
 ] as const;
 
@@ -228,7 +244,7 @@ export const PREF_KEYS = [
  * out of the vault's bundle. Everything else in `PREF_KEYS` is the person's, the same in every vault:
  * how the window is laid out, the theme and the AI choices (#191).
  */
-export const VAULT_PREF_KEYS = [FAVOURITES, ATTACHMENTS, TEMPLATES, UPDATE_LINKS] as const;
+export const VAULT_PREF_KEYS = [FAVOURITES, ATTACHMENTS, TEMPLATES, TASKS_FOLDER, UPDATE_LINKS] as const;
 export const ACCOUNT_PREF_KEYS = PREF_KEYS.filter((k) => !(VAULT_PREF_KEYS as readonly string[]).includes(k));
 
 /**

@@ -4959,13 +4959,24 @@
                     },
                     "relinked": {
                       "$ref": "#/components/schemas/Relinked"
+                    },
+                    "rejoined": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Rejoined"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "name",
                     "id",
                     "title",
-                    "relinked"
+                    "relinked",
+                    "rejoined"
                   ]
                 }
               }
@@ -5033,7 +5044,7 @@
     "/__board/task": {
       "post": {
         "operationId": "task",
-        "summary": "Set a task's status, dates or priority",
+        "summary": "Set a task's state, dates, priority or who, or make a note a task",
         "description": "Recomputed over the text that beat it on a conflict, rather than refused: a line or two nobody else is likely to be writing.",
         "tags": [
           "documents"
@@ -5058,7 +5069,7 @@
         },
         "responses": {
           "200": {
-            "description": "The task as it is now; `null` when the note is no task.",
+            "description": "The task as it is now, `null` when the note is no task, and the project it says it is in.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5076,18 +5087,29 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "joins": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Joined"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "name",
-                    "task"
+                    "task",
+                    "joins"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "A value that is not a status, a date or a priority; none sent; or a date or priority for a note with no status.",
+            "description": "A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5145,10 +5167,11 @@
         }
       }
     },
-    "/__board/project": {
+    "/__board/task/log": {
       "post": {
-        "operationId": "project",
-        "summary": "Set a project's status or colour",
+        "operationId": "taskLog",
+        "summary": "Add a line to a task's log",
+        "description": "One line at the end of the file, `- YYYY-MM-DD HH:MM  text`, stamped in the vault's time zone, and every other byte as it was; the first line makes the `## Log` section. Recomputed over the text that beat it on a conflict, so a line somebody else adds at the same moment lands too.",
         "tags": [
           "documents"
         ],
@@ -5165,14 +5188,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProjectBody"
+                "$ref": "#/components/schemas/TaskLogBody"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "The project as it is now; `null` when the note is no project.",
+            "description": "The line as written: its stamp and its text.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5181,27 +5204,32 @@
                     "name": {
                       "type": "string"
                     },
-                    "project": {
-                      "anyOf": [
-                        {
-                          "$ref": "#/components/schemas/Project"
+                    "entry": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "string"
                         },
-                        {
-                          "type": "null"
+                        "text": {
+                          "type": "string"
                         }
+                      },
+                      "required": [
+                        "at",
+                        "text"
                       ]
                     }
                   },
                   "required": [
                     "name",
-                    "project"
+                    "entry"
                   ]
                 }
               }
             }
           },
           "400": {
-            "description": "A value that is not a project status or a hue; none sent; or a colour for a note with no status.",
+            "description": "No text, or a note that is not a task.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5241,7 +5269,93 @@
             }
           },
           "409": {
-            "description": "The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "description": "The note kept changing underneath the line. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/task/number": {
+      "post": {
+        "operationId": "taskNumber",
+        "summary": "Mint the vault's next task number",
+        "description": "For a writer that makes a note a task in its own text (the task's own page): the number is the vault's, counted in `.anydag/tasks.json`, never given twice — not even after its task is trashed. `/__board/create` and `/__board/task` mint one themselves.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The number, now this caller's to write.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "number"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The vault's count kept changing underneath; try again. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5262,7 +5376,7 @@
     "/__board/event": {
       "post": {
         "operationId": "event",
-        "summary": "Set when an event starts and ends",
+        "summary": "Set when an event starts and ends, and where it is",
         "tags": [
           "documents"
         ],
@@ -5315,7 +5429,7 @@
             }
           },
           "400": {
-            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s); an end with no start, in the other form, or before the start.",
+            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5355,11 +5469,134 @@
             }
           },
           "409": {
-            "description": "The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "description": "The note changed since `base`, or kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/event/occurrence": {
+      "post": {
+        "operationId": "eventOccurrence",
+        "summary": "Move or change one occurrence of an event that repeats",
+        "description": "The answer *this one*: a new note for that day, and the day added to the series' `skip`. *All* is `/__board/event` on the series' note.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OccurrenceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The series as it is now, and the note the occurrence became.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "event": {
+                      "$ref": "#/components/schemas/Event"
+                    },
+                    "copy": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "occurrence": {
+                      "$ref": "#/components/schemas/Event"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "event",
+                    "copy",
+                    "id",
+                    "occurrence"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A date or a time that does not read; a note that is no event or does not repeat; no occurrence on that date; an end in the other form, or before the start.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The series changed since `base`, or while the occurrence was being made; nothing was written. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
                 }
               }
             }
@@ -5968,6 +6205,648 @@
           },
           "409": {
             "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/project": {
+      "get": {
+        "operationId": "readProject",
+        "summary": "Read a project, its progress and its tasks",
+        "description": "Its tasks are every task whose `project:` names it, wherever its file is. A cancelled task is not counted toward its progress.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "description": "The project's note, or its name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No project by that note or that name. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "project",
+        "summary": "Set a project's state, target or milestones, or make a note a project",
+        "description": "Recomputed over the text that beat it on a conflict, rather than refused: a line or two nobody else is likely to be writing.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The project as it is now; `null` when the note is no project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "project": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Project"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "project"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A value that is not a state, a date or a milestone; none sent; a target or milestones for a note that is not a project. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note kept changing underneath the edit. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/project/create": {
+      "post": {
+        "operationId": "createProject",
+        "summary": "Make a project",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProjectBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where it was filed, its id and the project.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "project": {
+                      "$ref": "#/components/schemas/Project"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "id",
+                    "project"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No title, a value that is not one, or a name the vault refuses. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/project/rename": {
+      "post": {
+        "operationId": "renameProject",
+        "summary": "Rename a project, and the line in each of its tasks",
+        "description": "Each task is an ordinary write under its sha1, recomputed from the text that beat it: a task changed meanwhile keeps its change. One that kept changing is in `missed`, nothing is rolled back, and it still names the old name: setting its `project` through `/__board/task` finishes it.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameProjectBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Where the note settled, and the tasks renamed and missed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "rejoined": {
+                      "$ref": "#/components/schemas/Rejoined"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "title",
+                    "rejoined"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No name. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No project by that note or that name. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/task/parent": {
+      "post": {
+        "operationId": "taskParent",
+        "summary": "Make a task a sub-task of another, or of none",
+        "description": "Writes the task's `parent:` line, the other task's number, and nothing else. The parent's count (*2 of 3*) is worked out from its sub-tasks' states and never written.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskParentBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "task": {
+                      "$ref": "#/components/schemas/Task"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "task"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a number; a note that is not a task; no task carrying the number (`{code: \"no-task\"}`); or a parent that would make the task its own, directly or through a chain — the sentence names the chain (`{code: \"cycle\"}`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note kept changing underneath the edit, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/task/blocked-by": {
+      "post": {
+        "operationId": "taskBlockedBy",
+        "summary": "Say which task a task waits on, or none",
+        "description": "Writes the task's `blocked-by:` line, the other task's number, and nothing else. The task reads as blocked while that one is listed and not finished; nothing is written when it finishes.",
+        "tags": [
+          "documents"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskBlockedByBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The task as it is now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "task": {
+                      "$ref": "#/components/schemas/Task"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "task"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a number; a note that is not a task; no task carrying the number (`{code: \"no-task\"}`); or a blocker that would make the task its own, directly or through a chain — the sentence names the chain (`{code: \"cycle\"}`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such note. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The note kept changing underneath the edit, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12112,6 +12991,16 @@
               "$ref": "#/components/schemas/Project"
             }
           },
+          "joins": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Joined"
+            },
+            "description": "The project each note says it is in, by name (#719)."
+          },
           "events": {
             "type": "object",
             "propertyNames": {
@@ -12139,6 +13028,10 @@
               "string",
               "null"
             ]
+          },
+          "taskFolder": {
+            "type": "string",
+            "description": "The folder a new task is made in: Settings' `dag:tasks-folder`, else `Tasks`."
           },
           "created": {
             "type": "object",
@@ -12201,9 +13094,11 @@
           "titles",
           "tasks",
           "projects",
+          "joins",
           "events",
           "tags",
           "templates",
+          "taskFolder",
           "created",
           "quizzes",
           "questions",
@@ -12216,13 +13111,28 @@
       "Task": {
         "type": "object",
         "properties": {
-          "status": {
+          "state": {
             "type": "string",
             "enum": [
+              "inbox",
+              "backlog",
               "todo",
               "in-progress",
-              "done"
-            ]
+              "in-review",
+              "done",
+              "cancelled"
+            ],
+            "description": "One of the seven; `inbox` when the file says none of them."
+          },
+          "number": {
+            "description": "The vault's number for it, `#31`; absent until one is minted.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "who": {
+            "description": "The agent it is handed to; absent, it is the person's.",
+            "type": "string"
           },
           "due": {
             "description": "`YYYY-MM-DD`.",
@@ -12240,6 +13150,18 @@
               "medium",
               "low"
             ]
+          },
+          "parent": {
+            "description": "The number of the task it is a sub-task of (`parent:`).",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "blockedBy": {
+            "description": "The number of the task it waits on (`blocked-by:`).",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           },
           "items": {
             "description": "Its check items: how many are ticked, of how many.",
@@ -12272,45 +13194,67 @@
           }
         },
         "required": [
-          "status"
+          "state"
         ],
-        "description": "A note that is a task, as its frontmatter says, with what the listing knows beside it."
+        "description": "A note that is a task — its frontmatter says `kind: task` — with what the listing knows beside it."
       },
       "Project": {
         "type": "object",
         "properties": {
-          "status": {
+          "state": {
             "type": "string",
             "enum": [
+              "planned",
               "active",
               "paused",
-              "done"
+              "done",
+              "cancelled"
             ]
           },
-          "hue": {
-            "$ref": "#/components/schemas/Hue"
+          "target": {
+            "type": "string"
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Milestone"
+            }
           }
         },
         "required": [
-          "status"
+          "state"
         ],
-        "description": "A note that is a project: its status, and its colour when it has one."
+        "description": "A note that is a project — its frontmatter says `kind: project` — with its state, its target date and its milestones (#719)."
       },
-      "Hue": {
-        "type": "string",
-        "enum": [
-          "indigo",
-          "teal",
-          "coral",
-          "spruce",
-          "ochre",
-          "violet",
-          "magenta",
-          "moss",
-          "crimson",
-          "bronze"
+      "Milestone": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
-        "description": "One of the ten hues a tag or a project is drawn in."
+        "description": "One of a project's milestones: its name, and the day it falls on when it has one."
+      },
+      "Joined": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "type": "string"
+          },
+          "milestone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "description": "The project a note says it is in — its `project:` line — and the milestone its `milestone:` names."
       },
       "Event": {
         "type": "object",
@@ -12320,12 +13264,27 @@
           },
           "end": {
             "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "repeat": {
+            "type": "string"
+          },
+          "until": {
+            "type": "string"
+          },
+          "skip": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
           "start"
         ],
-        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset."
+        "description": "A note that is an event: `start` and `end`, each a date (`YYYY-MM-DD`, all day) or a time with its offset, and `where` it is — an address, or a link. An event across days is one event. One that repeats is a series, one file: `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`), the last day it can fall on, `until` (included), and the days it does not happen, `skip`; its first occurrence is `start`."
       },
       "TextKind": {
         "type": "string",
@@ -12407,6 +13366,16 @@
                         }
                       ]
                     },
+                    "joins": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Joined"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "event": {
                       "anyOf": [
                         {
@@ -12457,6 +13426,7 @@
                     "title",
                     "task",
                     "project",
+                    "joins",
                     "event",
                     "tags",
                     "questions",
@@ -12522,6 +13492,12 @@
           "wiki": {
             "description": "A `[[wikilink]]`'s target as written.",
             "type": "string"
+          },
+          "task": {
+            "description": "A `#31` written in the text: the number of the task it names.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           },
           "type": {
             "type": "string"
@@ -12698,6 +13674,12 @@
                 "wiki": {
                   "description": "A `[[wikilink]]`'s target as written.",
                   "type": "string"
+                },
+                "task": {
+                  "description": "A `#31` written in the text: the number of the task it names.",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
                 },
                 "type": {
                   "type": "string"
@@ -13173,13 +14155,23 @@
           },
           "relinked": {
             "$ref": "#/components/schemas/Relinked"
+          },
+          "rejoined": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Rejoined"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "name",
           "id"
         ],
-        "description": "The name the document settled on and its id; a rename also says which links it kept (`relinked`), a copy does not."
+        "description": "The name the document settled on and its id; a rename also says which links it kept (`relinked`) and, for a project, which of its tasks it renamed it in (`rejoined`); a copy says neither."
       },
       "Relinked": {
         "anyOf": [
@@ -13231,6 +14223,62 @@
           "kind"
         ],
         "description": "A document, by its name and kind."
+      },
+      "Rejoined": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "note"
+                }
+              },
+              "required": [
+                "name",
+                "kind"
+              ]
+            }
+          },
+          "missed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "const": "note"
+                }
+              },
+              "required": [
+                "name",
+                "kind"
+              ]
+            }
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "files",
+          "missed"
+        ],
+        "description": "A project renamed in its members: the `project:` lines rewritten (`files`) and those that kept changing (`missed`), which still name the old name until their line is set (`/__board/task`)."
       },
       "DeleteBody": {
         "type": "object",
@@ -13412,21 +14460,44 @@
             "type": "string",
             "description": "The note's name."
           },
-          "status": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "task"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`task` makes a note a task (in Inbox unless `state` says otherwise); `null` makes it a note again, taking the `kind:` line out and keeping every other."
+          },
+          "state": {
             "anyOf": [
               {
                 "type": "string",
                 "enum": [
+                  "inbox",
+                  "backlog",
                   "todo",
                   "in-progress",
-                  "done"
+                  "in-review",
+                  "done",
+                  "cancelled"
                 ]
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The status; `null` makes the note no task."
+            "description": "One of the seven states; on a plain note it makes it a task. `null` takes the line out, which reads as Inbox."
+          },
+          "who": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent the task is handed to, or `null` for the person's own."
           },
           "due": {
             "type": [
@@ -13458,65 +14529,45 @@
               }
             ],
             "description": "The priority, or `null` for none."
+          },
+          "project": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The project the task is in, by its name (#719): its `project:` line. `null` takes it out of any, and its milestone with it."
+          },
+          "milestone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The milestone of its project the task names, or `null` for none."
           }
         },
         "additionalProperties": {},
-        "description": "What to change of a note that is a task. A field left out stays as it is; `null` takes its line out. At least one is sent.",
+        "description": "What to change of a note that is a task. A field left out stays as it is; `null` takes its line out. At least one is sent. A task with no number is given the vault's next one in the same write.",
         "required": [
           "name"
         ]
       },
-      "ProjectBody": {
+      "TaskLogBody": {
         "type": "object",
         "properties": {
           "name": {
             "type": "string",
-            "description": "The note's name."
+            "description": "The task's note name."
           },
-          "status": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "active",
-                  "paused",
-                  "done"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The project's status; `null` makes the note no project."
-          },
-          "hue": {
-            "anyOf": [
-              {
-                "type": "string",
-                "enum": [
-                  "indigo",
-                  "teal",
-                  "coral",
-                  "spruce",
-                  "ochre",
-                  "violet",
-                  "magenta",
-                  "moss",
-                  "crimson",
-                  "bronze"
-                ]
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Its colour, or `null` for none."
+          "text": {
+            "type": "string",
+            "description": "What to say. Line breaks are folded into spaces, so it is one line; it must keep a character."
           }
         },
         "additionalProperties": {},
-        "description": "What to change of a note that is a project. A field left out stays as it is; `null` takes its line out. At least one is sent.",
+        "description": "One line to add at the end of a task's log (#717). The server stamps it with the date and time in the vault's time zone.",
         "required": [
-          "name"
+          "name",
+          "text"
         ]
       },
       "EventBody": {
@@ -13539,12 +14590,98 @@
               "null"
             ],
             "description": "In `start`'s form: a date for an all-day event, a time for a timed one."
+          },
+          "where": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where it is: an address, kept as written, or an `http`/`https` link, which the page opens. Blank is none."
+          },
+          "repeat": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How it repeats: `daily`, `weekdays`, `weekly`, `every N weeks`, `monthly` or `yearly`. `null` makes it one event again, its `until` and `skip` going too."
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last day a series can fall on (`YYYY-MM-DD`, included)."
+          },
+          "skip": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The days a series does not happen (`YYYY-MM-DD` each); empty or `null` is none."
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `\"\"` included — is a 409 with the text that won."
           }
         },
         "additionalProperties": {},
-        "description": "When a note that is an event starts and ends. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone.",
+        "description": "When a note that is an event starts and ends, and where it is. A field left out stays as it is; `null` takes its line out. A time with no offset is read in the vault's time zone. A `start` given to a plain note makes it an event, writing `kind: event` too; `start: null` makes an event a plain note again.",
         "required": [
           "name"
+        ]
+      },
+      "OccurrenceBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The series' note's name."
+          },
+          "date": {
+            "type": "string",
+            "description": "Which occurrence: the day the series puts it on (`YYYY-MM-DD`)."
+          },
+          "start": {
+            "type": "string",
+            "description": "Its new start: a date (`YYYY-MM-DD`, all day) or a time."
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its new end, in `start`'s form; `null` for none."
+          },
+          "where": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its own place; `null` or blank for none."
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `\"\"` included — is a 409 with the text that won."
+          }
+        },
+        "additionalProperties": {},
+        "description": "One occurrence of an event that repeats, moved or changed alone — the answer *this one*. The occurrence on `date` becomes a file of its own, the series' file without its `repeat`, `until` and `skip`, at the times and place given (a field left out is the occurrence's own; an `end` left out keeps its length), and the series is given `date` in its `skip`. Two writes; when the second is refused the first is taken back, and nothing is left written. A time with no offset is read in the vault's time zone.",
+        "required": [
+          "name",
+          "date"
         ]
       },
       "Table": {
@@ -13966,6 +15103,365 @@
         ],
         "description": "A board's fences as the format reads them (`src/board/fences.ts`): each one's info line, where it is, and what it holds."
       },
+      "ProjectRead": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "project": {
+            "$ref": "#/components/schemas/Project"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "number": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string"
+                },
+                "milestone": {
+                  "description": "The milestone it names, `null` for none.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "title",
+                "number",
+                "state",
+                "milestone"
+              ]
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Another project with its name, and each milestone a task names that it does not have."
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "project",
+          "progress",
+          "tasks",
+          "problems"
+        ],
+        "description": "A project: its note, its name, what its file says, its progress, its tasks and what is wrong with it, in words."
+      },
+      "Progress": {
+        "type": "object",
+        "properties": {
+          "counts": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "done": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "counts",
+          "total",
+          "done"
+        ],
+        "description": "How far along a project is, off its tasks: how many are in each state, and — a cancelled one not counted — how many there are and how many are done."
+      },
+      "ProjectBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The note's name."
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "project"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`project` makes a note a project (planned unless `state` says otherwise); `null` makes it a note again, taking the `kind:` line out and keeping every other."
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "planned",
+                  "active",
+                  "paused",
+                  "done",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the five states; `null` takes the line out, which reads as planned."
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The target date, `YYYY-MM-DD`, or `null` to take it out."
+          },
+          "milestones": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "date": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every milestone, in order — `Name, YYYY-MM-DD` or `{name, date?}` each — replacing the list; `null` or `[]` takes it out."
+          }
+        },
+        "additionalProperties": {},
+        "description": "What to change of a note that is a project. A field left out stays as it is; `null` takes its line out. At least one is sent.",
+        "required": [
+          "name"
+        ]
+      },
+      "NewProjectBody": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "What the project is called: its name, which no other project may have."
+          },
+          "folder": {
+            "type": "string",
+            "description": "The folder its file goes in; left out, the vault's tasks folder. Where it is means nothing."
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "planned",
+                  "active",
+                  "paused",
+                  "done",
+                  "cancelled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the five states; `null` takes the line out, which reads as planned."
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The target date, `YYYY-MM-DD`, or `null` to take it out."
+          },
+          "milestones": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "date": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every milestone, in order — `Name, YYYY-MM-DD` or `{name, date?}` each — replacing the list; `null` or `[]` takes it out."
+          },
+          "goal": {
+            "type": "string",
+            "description": "The goal in words: the note's body."
+          }
+        },
+        "additionalProperties": {},
+        "description": "A project to make: a note titled `title` that says `kind: project`, in `folder` or else the vault's tasks folder.",
+        "required": [
+          "title"
+        ]
+      },
+      "RenameProjectBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The project's note, or its name."
+          },
+          "to": {
+            "type": "string",
+            "description": "What it is called now: a name no other project has."
+          }
+        },
+        "additionalProperties": {},
+        "description": "A project renamed: its title, its file when the file is called it, and the `project:` line of each of its tasks.",
+        "required": [
+          "name",
+          "to"
+        ]
+      },
+      "TaskParentBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The task's note's name."
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task it becomes a sub-task of, by its number (`31` or `\"#31\"`); `null` takes the line out."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Make a task a sub-task of another, or take it out from under one. The task is given the vault's next number in the same write when it has none.",
+        "required": [
+          "name",
+          "parent"
+        ]
+      },
+      "TaskBlockedByBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The task's note's name."
+          },
+          "by": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The task it waits on, by its number (`31` or `\"#31\"`); `null` takes the line out."
+          }
+        },
+        "additionalProperties": {},
+        "description": "Say which task a task waits on, or that it waits on none. The task is given the vault's next number in the same write when it has none.",
+        "required": [
+          "name",
+          "by"
+        ]
+      },
       "MkdirBody": {
         "type": "object",
         "properties": {
@@ -14149,6 +15645,22 @@
           "kinds"
         ],
         "description": "A tag: its spelling, its hue, whether the tag list holds it, how many documents carry it and of which kinds."
+      },
+      "Hue": {
+        "type": "string",
+        "enum": [
+          "indigo",
+          "teal",
+          "coral",
+          "spruce",
+          "ochre",
+          "violet",
+          "magenta",
+          "moss",
+          "crimson",
+          "bronze"
+        ],
+        "description": "One of the ten hues a tag or a project is drawn in."
       },
       "ApplyTagsBody": {
         "description": "One document's tags, added and taken off. A tag the vault has never seen is created — registered, with `hue` or its default.",

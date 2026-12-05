@@ -115,7 +115,7 @@ test("the top bar's switch and ctrl+shift+L lock and unlock, every tab of the br
 test("the Read only pill meets 4.5:1 in every theme", async ({ page }) => {
   const { name } = board();
   await lockFirst(page);
-  for (const theme of ["neutral", "paper", "paper-dark"]) {
+  for (const theme of ["neutral", "neutral-dark", "paper", "paper-dark"]) {
     await page.goto(`/?board=${name}&theme=${theme}`);
     await ready(page);
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);

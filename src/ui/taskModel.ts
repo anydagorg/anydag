@@ -1,20 +1,20 @@
 import { collation } from "@/locale";
-import { today, type Task, type TaskStatus } from "@/note/task";
+import { compareTasks, finished, numberOf, numberText, today, type Task, type TaskState } from "@/note/task";
 
 /**
  * The Tasks page's rules with no drawing in them (#311): which tab a task is on, how its date and
  * its last change are said, and what the count line says. `test/task-model.test.ts` holds them.
  */
 
-/** The three tabs in the top bar: what is still to do, what is finished, and both. */
+/** The three tabs in the top bar: what is still to do, what is finished (done or cancelled), and both. */
 export const TABS = ["open", "done", "all"] as const;
 export type TaskTab = (typeof TABS)[number];
 
 export const TAB_LABEL: Readonly<Record<TaskTab, string>> = { open: "Open", done: "Done", all: "All" };
 
 /** Whether a task in `status` is listed on `tab`. */
-export const onTab = (status: TaskStatus, tab: TaskTab): boolean =>
-  tab === "all" ? true : tab === "done" ? status === "done" : status !== "done";
+export const onTab = (state: TaskState, tab: TaskTab): boolean =>
+  tab === "all" ? true : tab === "done" ? finished(state) : !finished(state);
 
 /** A stored tab, or the open one for anything else. */
 export const tabOf = (raw: string | null | undefined): TaskTab =>
@@ -68,8 +68,8 @@ export function compareRecent(a: { task: Task; title: string }, b: { task: Task;
  * How far a due date is, in words, for a task's page: *Due today*, *1 day left*, *7 days left*,
  * *2 days late*. Nothing for a done task — its date says when and nothing more, as on the row.
  */
-export function dueDistance(due: string, status: TaskStatus, now: string = today()): string {
-  if (status === "done") return "";
+export function dueDistance(due: string, state: TaskState, now: string = today()): string {
+  if (finished(state)) return "";
   const day = (iso: string) => Date.UTC(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
   const diff = Math.round((day(due) - day(now)) / 86_400_000);
   if (diff === 0) return "Due today";
@@ -104,4 +104,35 @@ export function rememberOrder(names: readonly string[]): void {
 /** The order to step through: the Tasks page's last one when it holds `name`, else `fallback`. */
 export function stepOrder(name: string, fallback: () => readonly string[]): readonly string[] {
   return lastOrder?.includes(name) ? lastOrder : fallback();
+}
+
+/** A task the sub-task and blocker picker can offer (#718): its note's name, the task, and what it is called. */
+export interface TaskChoice {
+  name: string;
+  task: Task;
+  title: string;
+}
+
+/**
+ * Which tasks `typed` finds: by number when it is one (`31`, `#31` — every number that starts with
+ * those digits, the exact one first), and otherwise every task whose title holds each word. In the
+ * Tasks page's order, so what is being worked on comes first.
+ */
+export function pickable(choices: readonly TaskChoice[], typed: string): TaskChoice[] {
+  const q = typed.trim();
+  const digits = /^#?\d+$/.test(q) ? String(numberOf(q) ?? q.replace(/^#/, "")) : null;
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = choices.filter(
+    (c) =>
+      c.task.number !== undefined &&
+      (digits !== null
+        ? String(c.task.number).startsWith(digits)
+        : words.every((w) => `${c.title} ${numberText(c.task.number!)}`.toLowerCase().includes(w))),
+  );
+  return found.sort(
+    (a, b) =>
+      (digits !== null ? Number(String(b.task.number) === digits) - Number(String(a.task.number) === digits) : 0) ||
+      compareTasks(a, b) ||
+      collation({ numeric: true }).compare(a.name, b.name),
+  );
 }

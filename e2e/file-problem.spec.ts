@@ -7,8 +7,8 @@ import { expect, test, type Page } from "./fixture";
 /**
  * A file that cannot be opened says why and offers a way forward.
  *
- * The same card stands in for every document kind: `?board=does-not-exist` and
- * `?note=does-not-exist` are one `missing` card with the three ways to find the file, and a board
+ * The same page stands in for every document kind: `?board=does-not-exist` and
+ * `?note=does-not-exist` are one `missing` page with the two ways to find the file, and a board
  * whose read reaches no server is `unreachable` with *Try again*. The code and the raw message are
  * behind *Details for a bug report*, never in the sentence a person reads.
  *
@@ -39,16 +39,17 @@ test.afterEach(() => {
 const card = (page: Page, reason: "missing" | "unreachable" | "unreadable") =>
   page.locator(`[data-dag-file-problem="${reason}"]`);
 
-test("a missing board says which board and offers search, trash and home", async ({ page }, info) => {
+test("a missing board says which board and offers search and trash", async ({ page }, info) => {
   const name = `e2e-file-problem-${info.testId}`;
   await page.goto(`/?board=${name}`);
 
   const shown = card(page, "missing");
   await expect(shown).toBeVisible({ timeout: 20_000 });
-  await expect(shown).toContainText(`There's no board called \u201c${name}\u201d`);
-  await expect(shown).toContainText("It may have been renamed, moved or trashed.");
-  for (const action of ["search", "trash", "home"])
-    await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
+  await expect(shown.getByRole("heading", { level: 1 })).toHaveText(`There's no board called \u201c${name}\u201d`);
+  await expect(shown.locator(".dag-state__sentence")).toHaveText("It may have been renamed, moved or trashed.");
+  /* One form, two actions at most (decision 5.0). */
+  await expect(shown.locator(".dag-state__acts button")).toHaveCount(2);
+  for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
 
   /* The top bar does not keep naming the file as though it were open. */
   await expect(page.locator("[data-dag-open-boards]")).toHaveCount(0);
@@ -57,15 +58,14 @@ test("a missing board says which board and offers search, trash and home", async
   await expect(page.locator("[data-dag-trash]")).toBeVisible();
 });
 
-test("a missing note draws the same card, with the same three actions", async ({ page }, info) => {
+test("a missing note draws the same page, with the same two actions", async ({ page }, info) => {
   const name = `e2e-file-problem-note-${info.testId}`;
   await page.goto(`/?note=${name}`);
 
   const shown = card(page, "missing");
   await expect(shown).toBeVisible({ timeout: 20_000 });
   await expect(shown).toContainText(`There's no note called \u201c${name}\u201d`);
-  for (const action of ["search", "trash", "home"])
-    await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
+  for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
 
   await page.locator('[data-dag-file-problem-act="search"]').click();
   await expect(page.locator("[data-dag-boards]")).toBeVisible();
@@ -75,13 +75,11 @@ test("a missing quiz and a missing table are the same card", async ({ page }, in
   const stem = `e2e-file-problem-kind-${info.testId}`;
   await page.goto(`/?quiz=${stem}`);
   await expect(card(page, "missing")).toContainText(`There's no quiz called \u201c${stem}\u201d`, { timeout: 20_000 });
-  for (const action of ["search", "trash", "home"])
-    await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
+  for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
 
   await page.goto(`/?table=${stem}`);
   await expect(card(page, "missing")).toContainText(`There's no table called \u201c${stem}\u201d`, { timeout: 20_000 });
-  for (const action of ["search", "trash", "home"])
-    await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
+  for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
 });
 
 test("a board with no server says so, keeps its code in Details, and Try again reads it", async ({ page }, info) => {
@@ -135,10 +133,13 @@ test("a board the server cannot read is unreadable, not missing, and has no sear
   await expect(page.locator("[data-dag-file-problem-code]")).toHaveText("EB_UNREADABLE");
 });
 
-test("home from the card is the welcome page", async ({ page }, info) => {
+test("home from a state that offers it is the welcome page", async ({ page }, info) => {
   const name = `e2e-file-problem-home-${info.testId}`;
+  await page.route("**/__board/get?*", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "the disk refused it" }) }),
+  );
   await page.goto(`/?board=${name}`);
-  await expect(card(page, "missing")).toBeVisible({ timeout: 20_000 });
+  await expect(card(page, "unreadable")).toBeVisible({ timeout: 20_000 });
   await page.locator('[data-dag-file-problem-act="home"]').click();
   await expect(page.locator("[data-dag-welcome]")).toBeVisible();
 });
