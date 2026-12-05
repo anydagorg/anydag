@@ -154,6 +154,66 @@ for (const span of spans) {
   if (file && !file[1].includes("*") && !fs.existsSync(at(file[1]))) note("no such file", file[1]);
 }
 
+/* ---- A list row's states are not told by hue (#664) ---- */
+
+/*
+ * `ListRow` (`src/ui/ListRow.tsx`) draws seven states, and DESIGN.md's *A list row* says each has its
+ * own means so that every one reads in greyscale. Two parts of that are closed enough to hold: every
+ * state is drawn in the chrome by rules that set something besides a `color` (a fill, a weight, an
+ * outline, a ring, an opacity), and no rule for a list row strikes a name through, which is how done
+ * was told before and is a mark a second state (needs you) could not share.
+ */
+const LIST_ROW_STATES = [
+  { name: "under the pointer", selector: /\.dag-listrow:hover/ },
+  { name: "current", selector: /\.dag-listrow\[data-current\]/ },
+  { name: "selected", selector: /\.dag-listrow\[data-selected\]/ },
+  { name: "focus", selector: /\.dag-listrow:has\(\.dag-listrow__main:focus-visible\)/ },
+  { name: "needs you", selector: /\.dag-listrow\[data-needs\]/ },
+  { name: "done", selector: /\.dag-listrow\[data-done\]/ },
+  { name: "refused", selector: /\.dag-listrow\[data-refused\]/ },
+];
+/** The rows that are list rows: `ListRow` itself and the lists that draw one. */
+const LIST_ROWS = /\.dag-(?:listrow|tasks__row|trash__row)\b/;
+
+/** Every rule in the chrome's stylesheets, as a selector and its declarations, `@media` blocks opened. */
+function chromeRules() {
+  const dir = at("src", "styles", "chrome");
+  const out = [];
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".css"))) {
+    const css = fs.readFileSync(path.join(dir, file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    let depth = 0;
+    let start = 0;
+    let selector = "";
+    for (let i = 0; i < css.length; i++) {
+      if (css[i] === "{") {
+        selector = css.slice(start, i).trim().replace(/\s+/g, " ");
+        depth++;
+        start = i + 1;
+      } else if (css[i] === "}") {
+        if (!selector.startsWith("@")) out.push({ file, selector, decls: css.slice(start, i) });
+        selector = "";
+        depth = Math.max(0, depth - 1);
+        start = i + 1;
+      }
+    }
+  }
+  return out;
+}
+const rowProblems = [];
+const rowNote = (what, name) => rowProblems.push(`${what}: ${name}`);
+const rules = chromeRules();
+for (const state of LIST_ROW_STATES) {
+  const props = new Set(
+    rules.filter((r) => state.selector.test(r.selector)).flatMap((r) => [...r.decls.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1])),
+  );
+  if (!props.size) rowNote("a list row's state is drawn by no rule in src/styles/chrome/", state.name);
+  else if ([...props].every((p) => p === "color"))
+    rowNote("a list row's state is told by a colour alone, which greyscale loses", state.name);
+}
+for (const r of rules)
+  if (LIST_ROWS.test(r.selector) && /line-through/.test(r.decls))
+    rowNote(`a list row's name is struck through (${r.file}); done is a filled mark and a quiet name`, r.selector);
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
@@ -161,6 +221,12 @@ if (problems.length) {
   console.error("scripts/check-design.mjs if DESIGN.md is proposing it.");
   process.exit(1);
 }
+if (rowProblems.length) {
+  console.error(`${rowProblems.length} list row state(s) told by hue, or struck through:\n`);
+  for (const p of rowProblems) console.error(`  ${p}`);
+  console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*).");
+  process.exit(1);
+}
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour`,
 );

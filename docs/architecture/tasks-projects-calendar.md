@@ -22,7 +22,7 @@ on a board changes the task's file, and a sidebar row dropped on the canvas plac
 |---|---|
 | the sidebar | **Tasks** (with the open count) opens the Tasks page; **New task** makes `untitled` with `status: todo` and names it in its title; a task's row wears its status; a row's menu makes a note a task, marks it done or to do, or makes it a note again |
 | Home | **Due soon** lists the tasks that are not done and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
-| the Tasks page, `?tasks=1` | tabs in the top bar — *Open*, *Done*, *All*, each with its count — over a list grouped *In progress*, *To do* (and *Done* on *All*), each by due date then priority, or a board of three columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in the Order button's order; a filter line — the words field, a chip for each filter in use, **Filter**, the count (*13 open, 2 overdue*), **Order** and **Display**; the list's keys and a bar for the selected tasks (below); a row is the priority mark (a menu of the four and none), the status mark (the checkbox), the title, a page mark when it has a body, its tags, its check items ticked of all, its project, its due date — bold on the day, bold red once late, plain when done — and when it last changed; a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the top bar's primary button) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
+| the Tasks page, `?tasks=1` | tabs in the top bar — *Open*, *Done*, *All*, each with its count — over a list grouped *In progress*, *To do* (and *Done* on *All*), each by due date then priority, or a board of three columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in the Order button's order; a filter line — the words field, a chip for each filter in use, **Filter**, the count (*13 open, 2 overdue*), **Order** and **Display**; the list's keys and a bar for the selected tasks (below); a row is the priority mark (a menu of the four and none), the status mark (the checkbox), the title, a page mark when it has a body, its tags, its check items ticked of all, its project, its due date — bold on the day, bold red and *Overdue, Tue 1 Dec* in words once late, plain when done — and when it last changed; a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the top bar's primary button) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
 | the task's own page | its status mark beside the title (the row's checkbox); its properties in a panel at the right — *Status*, *Priority* and *Project* as the row's menus, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then *Linked from* — which the top bar's panel button, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Not a task*, and a plain note's has *Make it a task* |
 | a board, or a note, embedding one | a card — status as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the status, priority and date on a line above the text |
@@ -57,7 +57,7 @@ Twelve things are load-bearing:
   and a done one to do again — on the Tasks page, a card, an embed — and it is a `role="checkbox"`,
   *mixed* while in progress. In progress is one step further away: the row's menu (a right-click,
   its `⋯`, or `shift+F10`), the task's own page. On the Tasks page **the row stays where it was**,
-  struck through, until the toast that says so goes (five seconds, held while the pointer or the
+  done (its mark filled, its name quiet, no line through it), until the toast that says so goes (five seconds, held while the pointer or the
   focus is on it), so its Undo is where the click happened; a refused write puts it back by itself.
   A click that meant three things in turn was a click nobody could make without looking.
 - **Priority is four words and no line** (#311). `priorityOf` reads `urgent`, `high`, `medium` and
@@ -159,6 +159,16 @@ no drawing in them (`test/task-view.test.ts`); the menus and the bar are `TasksB
   `1`–`4` with `0` for none — `X` selects, and `Escape` lets go of the selection and then of the
   filter. `J` from nowhere goes to the first row. Space is the leader's: nothing here hears it or
   the key after it.
+- **A row is the one list row** (#664, `ListRow` in `src/ui/ListRow.tsx`, and *A list row* in
+  `DESIGN.md`): the priority and status marks are its mark, the title, page mark and tags its name,
+  the check items and project its facts, the date and the last change its end. It draws the states,
+  each by its own means and none by hue alone: selected is a fill, an outline and a tick in the
+  row's 20px gutter; the keyboard's focus on the title is the one ring, around the whole row; a task
+  past its date **needs you** — its name heavy and its date saying *Overdue* in words; done is the
+  mark filled and the name quiet. `TaskRow` keeps every hook and handler it had on the row's root
+  (`data-dag-task-row`, the Ctrl/Shift-click capture, the context menu), so the keys, the selection
+  and the virtual list's measured height are unchanged. An overdue date is wider than the 88px the
+  due column keeps, and widens its cell.
 - **A long list draws only the rows in view** (#267). A group, or the whole list when it is not
   grouped, of more than 100 rows draws the rows in view of the page's scroller and a margin
   (`TaskRows`, with the sidebar's `virtual.ts`). Every row is one height, measured off a drawn one,
