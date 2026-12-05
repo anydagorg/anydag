@@ -243,7 +243,6 @@ const COLUMN_ICON: Readonly<Record<TaskColumn, ReactNode>> = {
   priority: <PriorityMark priority="high" size={14} />,
   items: icon(ListChecks),
   project: icon(Folder),
-  changed: icon(History),
 };
 
 /** The Display menu: what the list is grouped by, and which columns a row draws. */

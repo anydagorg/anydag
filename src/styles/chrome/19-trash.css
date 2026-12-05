@@ -14,7 +14,7 @@
 }
 .dag-trash > * { max-width: 880px; margin-inline: auto; }
 /* A state is the 650 px reading column, not the page's 880 (#665). */
-.dag-trash .dag-state { max-width: 650px; }
+.dag-trash .dag-state { max-width: var(--chrome-column); }
 /* The field and *Empty trash* are the page header's (#668), where a bar of their own used to be. */
 .dag-trash__filter {
   flex: none;

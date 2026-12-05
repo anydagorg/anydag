@@ -253,6 +253,27 @@ average — most of it the sort when one letter matches every name — against t
 field, so even that is never between a key and its letter (`test/find-run.test.ts` bounds it,
 loosely, at 50).
 
+### What a range holds (#740)
+
+`GET /__board/calendar` is worked out from the listing the server keeps (`Vault.tree()`), never by
+reading the files (*What a range holds* in `tasks-projects-calendar.md`). Measured with `node
+scripts/bench.mjs --only calendar --sizes 1000,10000,50000` on a 12-thread laptop shared with other
+work: the bench's vault with its `status: todo` notes made tasks (a third picked for a day, a third
+planned for a week), one event for every 50 files (a tenth repeating weekly) and one project for
+every 1,000 with three milestones; June 2026 asked after the first listing.
+
+| `calendar.<n>.*` | 1k | 10k | 50k |
+|---|---|---|---|
+| tasks · events · projects | 40 · 20 · 1 | 407 · 200 · 10 | 1,992 · 1,000 · 50 |
+| `month` (the first, after the listing; `/api/health` waits as long) | 24 ms | 37 ms | 64 ms |
+| `month.warm` | 5 ms | 9 ms | 46 ms (0.16 MB) |
+| `week.warm` (with its side and next week) | 5 ms | 17 ms | 59 ms |
+
+Two things keep it there: a note's created date and an event's days as written are compared with the
+range as strings first, and only those within a day of it are read in the zone (`Intl`, the cost of
+a month: 229 ms at 50k before); and a series is placed through `occurrences()`, which jumps to the
+range. What is left is one pass over the index and a week plan for each of the month's weeks.
+
 ### Startup
 
 The desktop app (Electron on `desktop/dist/main.cjs`), from launch to its first window and to a

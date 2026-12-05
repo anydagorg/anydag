@@ -462,9 +462,14 @@ test("a laptop window keeps it docked, narrower, and a phone's is a sheet over t
   await expect(sidebar(page)).toHaveCount(0);
 });
 
-test("on a phone with nothing open, the sidebar is the home screen", async ({ page }) => {
+test("on a phone with nothing open, Home is the page and the sheet is the toggle away", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await fresh(page, "/");
+  /* Home is a page with one layout at every width (#675, decision 4.1), so a phone shows it rather
+     than the sheet over it. */
+  await expect(page.locator("[data-dag-home-section='start']")).toBeVisible();
+  await expect(sidebar(page)).toHaveCount(0);
+  await page.locator("[data-dag-sidebar-toggle]").click();
   await expect(page.locator("[data-dag-sidebar][data-sheet]")).toBeVisible();
   /* Opening anything puts it away, and the page has the window. */
   await page.locator("[data-dag-sidebar-tasks]").click();
@@ -495,6 +500,8 @@ test.describe("on a phone", () => {
 
     await home.tap();
     await expect(page.locator("[data-dag-welcome]")).toBeVisible();
+    /* Home is the page, not under the sheet (#675). */
+    await expect(page.locator("[data-dag-sidebar][data-sheet]")).toHaveCount(0);
     /* No page key is left: the address names the vault, as Home always does. */
     expect(new URL(page.url()).searchParams.get("board")).toBe(null);
   });

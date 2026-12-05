@@ -272,8 +272,8 @@ preference is the browser's and the app's home's, never a file in the folder.
 
 **One row draws every list of a page's things** (#664, decisions 4.0 and 5.0 of the design refresh):
 `ListRow` in `src/ui/ListRow.tsx`, drawn by `dag-listrow` in `src/styles/chrome/04-file-lists.css`.
-A task (`dag-tasks__row`) and a line in the Trash (`dag-trash__row`) are one today; a file on Home
-and a search result move onto it in their own issues. It has four slots, left to right: a **mark**
+A task (`dag-tasks__row`), a line in the Trash (`dag-trash__row`) and a row on Home (`dag-home__row`)
+are one today; a search result moves onto it in its own issue. It has four slots, left to right: a **mark**
 (`dag-listrow__mark`: a status, a kind), the **name** (`dag-listrow__name`, which grows and
 ellipsises), quiet **facts** (`dag-listrow__facts`, the fact voice), and at the **end** a date or a
 state (`dag-listrow__end`). A list's own stylesheet lays its slots out (its padding, its columns) and
@@ -290,16 +290,43 @@ overdue date); none of them depends on it.
 | Current | `current`, which is `data-current` and `aria-current` | A darker fill, `paper200`, and the heavy weight |
 | Selected, as one of several | `selected` (`data-selected`) | A fill, a 1px outline inside the row, and a tick (`data-dag-listrow-tick`) in the row's gutter |
 | Focus | the row's main control, `dag-listrow__main`, has `:focus-visible` | The one ring (`--focus-ring-inset`), on the row, inside it; the row's other controls keep their own |
-| Needs you | `needs` (`data-needs`) | The name heavy, and **said in words** at the end: *Overdue, Tue 1 Dec* (`DueLabel` with `said`) |
+| Needs you | `needs` (`data-needs`) | **Said in words** at the end, and those words heavy: *Overdue, Tue 1 Dec* (`DueLabel` with `said`), *Waiting for you*. The name stays regular |
 | Done | `done` (`data-done`) | The mark filled and the name quiet (`slate`). **No line through it** |
 | Refused | `refused="…"` (`data-refused`) | The mark, name and facts at half strength, and the reason in words (`data-dag-listrow-refused`, *Read only*) at full strength |
 
 - **Heavy in a row means current or needs you**, as *Type* says. Done and refused are quiet, never
-  heavy.
+  heavy. In a list of tasks it is narrower still (#723, T5.0): **only *Overdue* and *Waiting for
+  you* are heavy** — not a title, not a date that has not passed, not a count, not a folded heading.
 - **A list whose rows can be selected leaves a gutter at the start** for the tick, 20px.
 - `npm run check:design` holds two parts of this: every state is drawn in `src/styles/chrome/` by a
   rule that sets more than a `color`, and no rule for a list row (`dag-listrow`, `dag-tasks__row`,
   `dag-trash__row`) sets a `line-through`. A list row's height is the row size (*Space*).
+
+### A task's row
+
+A task is the list row with its slots set out once (#723, decisions T5.0 and T5.1 of the design
+refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
+
+- **The mark, the number, the title**: the state mark (`TaskGlyph`, the control that finishes the
+  task), its number in mono and `slate` at a width of its own (`dag-tasks__num`), then the title, and
+  after it what the other tasks say of it — a parent's count of its sub-tasks (*1 of 2*,
+  `dag-tasks__subtasks`) and *Blocked by #29* (`dag-tasks__blocked`), from #718 — then its check
+  items (`dag-tasks__sub`).
+- **Three slots at the right that keep their place, filled or empty**: project, priority, date
+  (`dag-tasks__slot--project`, `dag-tasks__slot--priority`, `dag-tasks__slot--date`, each a fixed
+  width, `data-dag-task-slot`). Every date starts at the same x down a list, and an empty slot keeps
+  its room. The row's `⋯` has a place of its own after them. Never a run of words, never two lines.
+- **Under 720px of page** (a container query on `.dag-tasks`) a row keeps its mark, number, title and
+  date; the project and priority slots go, and the check items and page mark after the title (the
+  tags stay, folded to their *+n*).
+- Display switching a slot off takes it from **every** row, so the dates still line up.
+- A list of tasks grouped by state reads **what needs the person first**: In review, In progress,
+  Todo (the overdue task first), Inbox, Backlog, then Done and Cancelled **folded to a quiet heading**
+  that says how many it holds (`data-dag-tasks-folded`, regular and `slate`, no band), opened and
+  folded by its twisty from the pointer or the keyboard.
+- `npm run check:design` holds two parts of this: each of the three slots has a fixed width of its
+  own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
+  (`data-needs`, `data-overdue`).
 
 ## Controls
 
@@ -366,7 +393,7 @@ These keep a plain `<button>`, and the code says why at each one:
 - the vault switcher (a picker's trigger);
 - the wordmark, and the folders and title in the page header (words that go somewhere), and the
   window row's folded tabs on a phone (a picker's trigger);
-- the empty board's and the Home card's tiles, which have a key or a kind under each name;
+- the empty board's tiles, which have a key under each name;
 - the selection bar's *Move*, *To vault* and *Trash*, which carry their word (#215);
 - the dock's *Locked* chip.
 
@@ -491,6 +518,33 @@ line says what is being read (`LoadingLine` in a page, `PageLoading` for the who
 page and no skeleton row. Work with a length shows a count and a bar (`Progress`, `dag-progress`,
 `dag-progress__bar`, `dag-progress__fill`); a working control says what it is doing in its own words
 and holds its width. `prefers-reduced-motion` stops anything that moves, as it does everywhere.
+
+## Home
+
+**Home is one reading column** (#675, decisions 2.1, 4.1 and 4.4 of the design refresh): `Home` in
+`src/ui/Home.tsx`, what it shows worked out in `src/ui/homeLists.ts`, drawn by `dag-home` in
+`src/styles/chrome/05-empty-and-errors.css`. The column is the one every text page shares,
+`--chrome-column` (650px), centred and the same at 1440, 1024 and 390px; there is no second layout
+for a narrow window and no second column for a wide one.
+
+- **Headed by the date** (`dag-home__date`, the title voice), the day in the vault's time zone, said
+  in the person's locale. The page header says *Home* and nothing more.
+- **Four sections, in this order, each drawn only when it has a row**: Today (what is overdue and
+  due, and today's events), Continue (what this browser opened last, then what was made since),
+  Practise (the quizzes with questions in Mistakes) and Start. A section is a label in the label
+  voice (`dag-home__label`) over `ListRow`s (`dag-home__row`). **An empty section is never drawn**,
+  not even as a heading with a line under it: a vault of boards and nothing else is Continue and
+  Start.
+- **A row's name is its one control and covers the row** (`dag-home__open`, which is also the row's
+  `dag-listrow__main`), so a press anywhere opens it and the keyboard's focus draws the row's ring.
+  An overdue task is the *needs you* state, said in words (*Overdue, Tue 1 Dec*).
+- **Start is buttons**, the chrome's `Button` (`dag-home__starts`), and *From a template* when the
+  vault has templates. **In an empty vault Start grows**: under the state form's heading (*This vault
+  is empty*), every kind of file is a row with one line on what it is for, then the two ways a vault
+  fills without the app writing anything — another folder, and an agent. There are no example files
+  and no checklist, and nothing is written until the person makes something.
+- `npm run check:design` holds the column: no rule in the chrome types `650px` but `--chrome-column`'s
+  own, and `dag-home__column` and `dag-state` read it.
 
 ## Overlays and layers
 
@@ -657,14 +711,16 @@ control's name, then the chord in parentheses. It is a `card` bubble with `ink` 
   promoted thing (`dag-icon--accent`), and `dangerText` in a danger control.
 - **An icon-only control is an `IconButton`**, so it has a name and a tooltip. A control that has to
   be understood at first sight gets words (a `Button` with an icon before them).
-- **A task's state is one mark of seven** (`TaskGlyph`, #716), the same everywhere a task is drawn —
-  a row, a card, an embed, the sidebar, the calendar, a menu: a dashed circle with a dot for Inbox, a
-  dashed one for Backlog, an empty one for Todo, a half-filled one for In progress, one with a dot
-  for In review, a ticked one for Done and a crossed one for Cancelled. The shape says the state and the
-  colour only sorts them: `slate` for the waiting three and Cancelled, `warningText` for the two
-  under way, `successText` for Done. Never a colour alone, and never a word in its place where a row
-  has room only for the mark: the state's name is its tooltip and its label. The mark is the task's
-  checkbox; a finished task's row is struck through.
+- **A task's state is one mark of seven** (`TaskGlyph`, #716, drawn by #723), the same everywhere a
+  task is drawn — a row, a card, an embed, the sidebar, the calendar, a menu — and **told apart by
+  shape alone**: a ring **dotted** for Inbox, **dashed** for Backlog, **open** for Todo, filled
+  **half** for In progress, **three quarters** for In review, **full** for Done, and **struck**
+  through for Cancelled. It is one inline SVG in `currentColor`, not a Lucide glyph, and nothing in
+  it has a hue of its own (`test/task-marks.test.ts`; `e2e/tasks.spec.ts` tells the seven apart in
+  greyscale, in one ink). The colour only sorts them: `slate` for the waiting three and Cancelled,
+  `warningText` for the two under way, `successText` for Done. Never a colour alone, and never a word
+  in its place where a row has room only for the mark: the state's name is its tooltip and its
+  label. The mark is the task's checkbox; a finished task's row is quiet, never struck through.
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 

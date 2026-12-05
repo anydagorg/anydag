@@ -126,7 +126,7 @@ Names claimed, grepped first: `dag-task-plan`, `data-dag-task-plan`, `data-dag-t
 | the sidebar | **Tasks** (with the open count) opens the Tasks page; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: todo` and names it in its title; a task's row wears its state; a row's menu makes a note a task, marks it done or reopens it, or makes it a note again |
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
-| the Tasks page, `?tasks=1` | one page header (#668): *Tasks*, the tabs — *Open*, *Done*, *All*, each with its count — then the count (*13 open, 2 overdue*), **Filter**, **Display**, **New task** and More, over a list grouped by the seven states (the finished two on *Done* and *All*), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the priority mark (a menu of the four and none), the status mark (the checkbox), the title, a page mark when it has a body, its tags, its check items ticked of all, its project, its due date — bold on the day, bold red and *Overdue, Tue 1 Dec* in words once late, plain when finished — and when it last changed; a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
+| the Tasks page, `?tasks=1` | one page header (#668): *Tasks*, the tabs — *Open*, *Done*, *All* (All tasks), each with its count — then the count (*13 open, 2 overdue*), **Filter**, **Display**, **New task** and More, over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and on *All* Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; the board keeps a box at the foot of each column |
 | the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then *Linked from* — which the window row's *Details*, or a window too narrow for it, folds into one line of pills above the text; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Not a task*, and a plain note's has *Make it a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the number, state, priority and date on a line above the text |
@@ -202,11 +202,11 @@ Twelve things are load-bearing:
 - **The listing carries three facts that are never a line in the file**: `items`, the check items
   the body ticks of all it has (`- [ ]`, `1. [x]`, as remark's GFM reads one, and none inside a code
   fence); `body`, whether there is any text under the frontmatter; and `changed`, the file's own
-  modified time. `taskFactsOf` counts the first two in `src/note/task.ts`, `indexedTask` puts them
+  modified time, which Order still sorts by. `taskFactsOf` counts the first two in `src/note/task.ts`, `indexedTask` puts them
   beside `taskOf`'s answer, and the server adds `changed` from the stat it already made — in the
   listing, the feed and `/__board/task`'s answer. `withTask` never writes any of them. A `changed` under
   a minute on is no redraw (`sameTask` in `useBoard.ts`): a task typed in every quarter-second would
-  otherwise redraw the list each time for a column that says *now*.
+  otherwise redraw the list each time for an answer that says nothing new.
 - **A card shows its own write at once** and takes what the server wrote when it answers: the index
   is a wait behind the change feed, and a button that sat on the old state for most of a second
   would read as a press that did not land. The Tasks page does the same with `pending`, let go of
@@ -222,9 +222,9 @@ and not the app's — view state, like which folders are open — written with `
 reads what is being worked on first and the board's columns run the way work moves, so the seven
 states come in two orders. The tabs count every task the vault lists, whatever the filters narrow
 the list to; the board shows every state, so there no tab is pressed and a press goes back
-to the list. *Done* is ordered by what changed last. When the page narrows its columns leave in this
-order — last changed, check items, project — and the due date stays (a container query on
-`.dag-tasks`, so a docked sidebar narrows it too). A filter that matches nothing says what it
+to the list. *Done* is ordered by what changed last. Under 720px of page a row keeps its mark,
+number, title and date (and its tags, folded to their *+n*), and the project and priority slots go (a container query on `.dag-tasks`, so
+a docked sidebar narrows it too). A filter that matches nothing says what it
 searched and offers *Clear the filter* and, on *Open*, *Look in Done too*. `src/ui/taskModel.ts`
 holds the rules with no drawing in them (`test/task-model.test.ts`), and `TasksMenu` is the page's
 one menu — the calendar's item menu written once.
@@ -248,8 +248,9 @@ tasks as* (the List/Board switch at the header's end) and the Order button are g
   and the order and no grouping, since its columns are its grouping.
 - **Display** groups by state (stored as `status`, the preference's word since #311), priority, due date (*Overdue*, *Today*, *Next 7 days*, *Later*,
   *No date*, and *Earlier* for a done task whose date has passed, which is never overdue), project,
-  or nothing, and switches the priority, check items, project and last-changed columns; the due date
-  is always drawn. The state grouping always has its seven groups and a priority its five, empty or
+  or nothing, and switches the project and priority slots and the check items off — a slot goes from
+  every row, so the dates still line up; the date is always drawn. *Last changed* was a column until
+  the row became three slots (#723); a stored display that hid it is read without it. The state grouping always has its seven groups and a priority its five, empty or
   not, so a `+` is there to make the first one — a `+` makes a task with its group's value (a state, a priority, a
   project, today); a due date and a project show only the groups something is in. Order and Display
   are one preference, `dag:tasks-display`, **in `PREF_KEYS` in the person's half** for
@@ -276,17 +277,40 @@ tasks as* (the List/Board switch at the header's end) and the Order button are g
   `1`–`4` with `0` for none — `X` selects, and `Escape` lets go of the selection and then of the
   filter. `J` from nowhere goes to the first row. Space is the leader's: nothing here hears it or
   the key after it.
-- **A row is the one list row** (#664, `ListRow` in `src/ui/ListRow.tsx`, and *A list row* in
-  `DESIGN.md`): the priority and status marks are its mark, the title, page mark and tags its name,
-  the check items and project its facts, the date and the last change its end. It draws the states,
-  each by its own means and none by hue alone: selected is a fill, an outline and a tick in the
-  row's 20px gutter; the keyboard's focus on the title is the one ring, around the whole row; a task
-  past its date **needs you** — its name heavy and its date saying *Overdue* in words; done is the
-  mark filled and the name quiet, and so is cancelled, the other finished state, whose filled mark is a
-  cross where done's is a tick. The five open states are rest, told apart by their marks' shapes. `TaskRow` keeps every hook and handler it had on the row's root
-  (`data-dag-task-row`, the Ctrl/Shift-click capture, the context menu), so the keys, the selection
-  and the virtual list's measured height are unchanged. An overdue date is wider than the 88px the
-  due column keeps, and widens its cell.
+- **A row is the one list row** (#664, `ListRow` in `src/ui/ListRow.tsx`, and *A list row* and *A
+  task's row* in `DESIGN.md`), its slots set out by #723 (decisions T5.0 and T5.1): the state mark and
+  the number are its mark; the title, then what the other tasks say of it right after it — a
+  parent's count of its sub-tasks (*1 of 2*) and *Blocked by #29* (#718) — then its check items
+  (`dag-tasks__sub`), the page mark and the tags, its name; **three slots at the right that keep their place,
+  filled or empty** — project and priority as its facts, the date as its end, then the row's `⋯` in
+  a place of its own — each a fixed width, so every date starts at the same x down the list and an
+  empty slot keeps its room. *A run of words* and *two lines* were rejected at T5.1: dates do not
+  line up, or a third fewer tasks are in view. The row draws the states, each by its own means and
+  none by hue alone: selected is a fill, an outline and a tick in the row's 20px gutter; the
+  keyboard's focus on the title is the one ring, around the whole row; done is the mark filled and
+  the name quiet, and so is cancelled, whose mark is struck. **Heavy means needs you, and nothing
+  else in the list is heavy**: a task past its date says *Overdue, Tue 1 Dec*, and a task In review
+  says *Waiting for you* where its date goes (the work came back to the person, T6.2) — those words
+  heavy, the title regular (`needs` weighs the row's end, not its name), and a date that is today ink
+  but regular. `TaskRow` keeps every hook and handler it had on the row's root (`data-dag-task-row`,
+  the Ctrl/Shift-click capture, the context menu), and the priority keeps `data-dag-task-priority`
+  on its slot's button, so the keys, the selection and the virtual list's measured height are
+  unchanged.
+- **The seven marks are told apart by shape** (#723, T5.0): `TaskGlyph` draws one inline SVG in
+  `currentColor` — a ring dotted (Inbox), dashed (Backlog) or whole, with a core filled none (Todo),
+  half (In progress), three quarters (In review) or all (Done), or struck through (Cancelled). The
+  fill grows with the work, so they also read in order. It is the one mark wherever a state is drawn
+  (a row, a card, an embed, the sidebar, a menu, the task's page), and `test/task-marks.test.ts`
+  holds each shape and that nothing in it is a colour; `e2e/tasks.spec.ts` screenshots the seven in
+  one ink with the colour taken out and finds seven different pictures.
+- **All tasks is the list on its *All* tab** (#723): every task grouped by state in
+  `STATE_ORDER`'s order, what needs the person first — In review, In progress, Todo, Inbox, Backlog —
+  with the overdue task first in its state whatever the Order (`groupRows`), then Done and Cancelled
+  (`FOLDED_STATES`) **folded to a quiet heading that says how many it holds**, opened and folded by
+  its twisty from the pointer or the keyboard (`data-dag-tasks-folded`). Inbox, which the drawing
+  leaves to a place of its own (#725), sits between Todo and Backlog, where it was. Filter and Display
+  (with Order inside it) keep their rules in the page header (#668); the *Open* and *Done* tabs stay
+  until the sidebar's places (#724) replace them.
 - **A long list draws only the rows in view** (#267). A group, or the whole list when it is not
   grouped, of more than 100 rows draws the rows in view of the page's scroller and a margin
   (`TaskRows`, with the sidebar's `virtual.ts`). Every row is one height, measured off a drawn one,
@@ -319,7 +343,7 @@ Names claimed, grepped first: `dag-task-*`, `dag-tasks*`, `dag-taskbar*`, `dag-e
 `data-dag-taskbar-priority-menu`, `data-dag-taskline-priority`, `data-dag-embed-priority`, `data-priority`
 on `.dag-task-priority`, `data-dag-tasks-none`, `data-dag-tasks-clear-filter`,
 `data-dag-tasks-look-done`, `data-today` on a due date, the storage keys `dag:tasks-view` and
-`dag:tasks-tab`, the preference `dag:tasks-display`, `data-dag-tasks-grouped`, `data-hide-*` on `.dag-tasks`, `data-selected` on a row, `data-dag-tasks-chip*`, `data-dag-tasks-clear-all`, `data-dag-tasks-filter-button`, `data-dag-tasks-filter-field`, `data-dag-tasks-filter-value`, `data-dag-tasks-order*`, `data-dag-tasks-then*`, `data-dag-tasks-display-button`, `data-dag-tasks-group-by`, `data-dag-tasks-column-toggle`, `data-dag-tasks-twisty`, `data-dag-tasks-bulk*`, `data-dag-tasks-notice*`, `dag-tasks__chip*`, `dag-tasks__line-button`, `dag-tasks__card-due`, `dag-tasks__bulk*`, the event `dag:place-file` (in `test/prefs.test.ts`'s list), and the query key
+`dag:tasks-tab`, the preference `dag:tasks-display`, `data-dag-tasks-grouped`, `data-hide-*` on `.dag-tasks`, `data-selected` on a row, `data-dag-tasks-chip*`, `data-dag-tasks-clear-all`, `data-dag-tasks-filter-button`, `data-dag-tasks-filter-field`, `data-dag-tasks-filter-value`, `data-dag-tasks-order*`, `data-dag-tasks-then*`, `data-dag-tasks-display-button`, `data-dag-tasks-group-by`, `data-dag-tasks-column-toggle`, `data-dag-tasks-twisty`, `data-dag-tasks-folded`, `data-dag-task-slot`, `data-dag-task-number`, `data-dag-task-waiting`, `data-dag-task-glyph-*`, `dag-tasks__num`, `dag-tasks__sub`, `dag-tasks__slot*`, `dag-tasks__waiting` (#723), `data-dag-tasks-bulk*`, `data-dag-tasks-notice*`, `dag-tasks__chip*`, `dag-tasks__line-button`, `dag-tasks__card-due`, `dag-tasks__bulk*`, the event `dag:place-file` (in `test/prefs.test.ts`'s list), and the query key
 `tasks`.
 
 **Out, and why:** assignees beyond `who:` (one agent a task is handed to, #716 — a person's own
@@ -686,6 +710,7 @@ and Today take a line of their own under the views. #741 replaces *Rows* and *Da
     start: 2026-10-03T09:00+02:00
     end: 2026-10-03T17:00+02:00
     where: 12 Rue Tarik Ibn Ziad
+    remind: 30m
     ---
     Agenda, who is bringing what.
 
@@ -888,6 +913,68 @@ menu `dag-cal-menu*` and `data-dag-cal-menu*`, and for the drag `data-dag-cal-mo
 `data-dag-setting-week-start`, the storage keys `dag:calendar-hide`, `dag:week-start` and
 `dag:calendar-view`, and the query keys `calendar`, `date` and `days`.
 
+### What a range holds (#740)
+
+**One answer for what a day, a week or a month holds** (decisions C1.1, C2.0, C2.3, C3.3 and C4.3):
+`GET /__board/calendar?range=day|week|month&date=&weekStart=`, the MCP tool `calendar_range`, and the
+Calendar page all call `src/calendar/range.ts` over the same listing, so the calendar, an agent and
+*This week* in Tasks never count a week two ways.
+
+| Where | What it does |
+|---|---|
+| `src/calendar/range.ts` | the arithmetic, no drawing: `calendarDays` (each day from a first to a last, and the plan of each week that holds one), `calendarRange` (shaped into a day, a week or a month), `weekPlan` (one week's plan), `rangeDays` (the days a range holds). (index, range, zone, week start) → the answer; no clock is read, today is passed in |
+| `server/routes/calendar.ts` · `server/schema/range.ts` | the route, over `Vault.tree()` — the index — with the vault's zone (`zoneOf`), the week start sent or else the person's (`planNow`), and the other calendars' copies over the days and next week |
+| `src/calendar/bridge.ts` | today's calendar drawn from the answer: `itemsOfDays` turns it back into the `CalItem`s the views have always drawn |
+| MCP | `calendar_range {range?, date?, week_start?}`, read only, in the agent's words (`from`, `no_day`, `waiting_in_todo`, `next_week`) |
+
+The rules, held by `test/calendar-range.test.ts` (a fixed today, every rule below) and
+`test/server/calendar-range.test.ts` (the route and the tool):
+
+- **A day holds marks, then events, then tasks, then a count of notes.** Its **marks** are what is
+  fixed: a task's **deadline**, its `due:` — from its `start:` when it has one, the span the calendar
+  has always drawn — which says `overdue` once today is after it and the task is not finished; a
+  task's **start** with no due date; a project's **milestone** and **target**, each saying the
+  project's name; an **event** that is a date or lasts a day or more. A mark across days is one mark,
+  listed on each of its days with its `first` and `last`. Its **events** are the timed ones, by
+  start, each saying where it is from (absent `outside`, the vault; else the calendar's name and when
+  its copy was read); an event across midnight is on both days. **A series is its occurrences** over
+  the days asked, a day either side for the zone, through `occurrences()` — never a walk of the
+  series. Its **tasks** are those picked for it (`day:`): **a finished one stays on its day; one not
+  finished stays while its day is today or later**, and once that day has passed it goes back to its
+  week's side, as *Left this week* (T3.1) or carried (T3.2). Nothing records when a task was finished
+  (its log is in the file, which the index does not read), so the day it was finished is its pick.
+  Its **notes** are a count and their list (C2.3): every note made on it — by the index's `created`,
+  in the zone — that is not a task or an event. A note is never a row among the plans.
+- **A day's and a week's answer carry the week's side**: `noDay` — its tasks with no pick, carried
+  in from a week that ended, or picked for a day already past and not finished — `planned` (its
+  tasks but the cancelled), `done`, and `waiting`, the tasks in Todo planned for no week (*Pull from
+  Todo*); and **`next`**, what next week already holds: how many tasks are planned for it and its
+  marks (C4.3).
+- **A month holds no picked task on any day** (C3.3): its days are its whole weeks (`rangeDays`, the
+  month view's grid) with marks, events and notes, and `weeks` says each week's `planned` — and for
+  this week and the past ones, `done` (`when`: `past`, `this`, `coming`).
+- **One plan in two layouts.** The week's side and a month's week are `weekPlan(index, week, now)`,
+  which is `weekTasks` (`src/note/plan.ts`) with the title, the no-day list and the counts. **#726's
+  *This week* calls `weekPlan`**, so its *5 of 9 done* is the calendar's.
+- **Weeks start on is a parameter.** The route takes `weekStart` (`0` Sunday to `6` Saturday) and,
+  without it, reads the person's (`dag:week-start`); the page passes its `useWeekStart`. A snapshot
+  reads no preference, so it is Monday.
+- **A day is read in the vault's zone** on the server (`zoneOf`) and the viewer's on the page —
+  which is the vault's unless the person chose another (*The time zone* below): today, a time's day,
+  a note's created day and overdue all are. Every step is on the calendar (`src/note/week.ts`).
+- **It is answered from the index, not by reading every file**: the route reads `Vault.tree()`, the
+  listing kept between answers, and the other calendars' kept copies; it reads no file and writes
+  no byte. A month on the bench's largest vault: `vault.50000.calendar.month` in
+  `scripts/bench.mjs` (*Resource use and limits*).
+- **Today's calendar reads the answer**, so nothing is lost before wave 2 redraws it: the page runs
+  `calendarDays` over the listing it already holds live — with what it moved and has not heard back
+  about (`pending`) — and `itemsOfDays` draws it exactly as `itemsOf` drew the listing
+  (`test/calendar-range.test.ts` holds the two equal over a week, a run of days and a month): a
+  deadline is its bar from start to due, a pick gone back to the side is still on its day, and each
+  note made on a day is still a row. A project's marks, the side and next week are wave 2's (#741).
+  The page computes rather than asks, because a drag's change is drawn before the server has it and a
+  fetched answer would put it back for the length of a round trip.
+
 ### Other calendars
 
 A calendar the person already has is added by the address it publishes, or from a file, and its
@@ -968,6 +1055,52 @@ Names claimed, grepped first: `data-dag-cal-stale`, `data-dag-cal-stale-calendar
 calendar item, `dag-calendar__stale`, `data-dag-setting-calendars`, `data-dag-calendars-*`, the
 Settings tab id `calendars`, the event `dag:calendars`, and the routes under `/api/calendars`.
 
+### A reminder
+
+**`remind: 30m` on an event**, how long before its start (`m`, `h`, `d`; #737, decision C2.2): the system's
+notification, **only while the app is open**. Nothing else in the app notifies — not a deadline, not
+a task, not the morning.
+
+- **The line is `src/note/remind.ts`'s**, beside `event.ts`, which reads it in one line
+  (`eventOfFront` spreads `remindOfFront`). `remindOf` reads it lenient in spelling and reports it
+  `30m`; a value that does not read is no reminder, and `remindProblem` says why in words — the
+  route and the MCP tools refuse one with it, and a file written by hand with one is read as an event
+  with none. `withRemind` writes the one line after the event's last (a series' `skip`, `until` or `repeat`,
+  its `where`, `end` or `start`), so
+  every other writer of the event leaves it alone and a moved event keeps it. Through
+  `POST /__board/event`'s `remind`, `event_create` and `event_set` (`none` takes it out); `event_list`
+  reports it. Spec: *Reminder* in `spec/note.md`.
+- **When it is due is `src/calendar/remind.ts`, pure**: `dueReminders(events, now, zone, fired)` gives
+  the reminders to show now and when to look again, and `test/remind.test.ts` holds it to a fake clock.
+  **An all-day event's start is the start of its day** in the zone the calendar draws in. **Written
+  against a series' occurrences**: `occurrencesOf` asks `occurrences` (`src/note/series.ts`, #736)
+  for the days around now, so a repeating event reminds once per occurrence, counted from that
+  occurrence's start; a skipped date or one after `until:` is no occurrence and never reminds.
+- **An outside calendar's events (#738) never remind.** They are not files, carry no `remind:`, and
+  are not in the list's `events` the scheduler reads; the issue names only an event's own line.
+- **Once, and never late.** A reminder's id is the event's name, the occurrence's date and its moment, kept for the session
+  and per vault in this browser (`dag:reminders-shown`, a `writeLocal` key, a day's worth), so a reload
+  in the same minute or a second tab does not show it again — and a move or a new value is another
+  moment, so another reminder. One is shown from its moment until its event starts (a minute's grace
+  for `0m`): a page opened a few minutes late still shows it, one opened after the start shows nothing,
+  and **nothing is kept to show one missed while the app was closed**.
+- **`useReminders` (`src/ui/useReminders.ts`) runs it on the page**, from `App`, on every change to
+  the list's events — so moving an event moves its reminder and trashing one takes it away, with
+  nothing to cancel — and again at the next reminder's moment, at most a minute on, since a timer set
+  for hours drifts across a sleeping laptop. Never in a snapshot.
+- **The desktop app shows it from the main process** (`notify:show` in `desktop/main.ts`, through the
+  preload's `notify`), with no permission to ask. **A browser asks once** (`src/ui/notify.ts`), at the
+  first reminder still ahead — never on a load with none — and `dag:notify-asked` remembers that it
+  asked, so a refusal or a dismissed prompt is not asked again on each load.
+- **Pressing it opens the calendar on that event**: the window comes forward, the page goes to
+  `?calendar=1&date=<its day>`, and the event's item there takes the focus (`useReminderFocus`).
+- **Settings → Calendar → Reminders says it plainly**: silent while the app is closed, then or later,
+  and whether this browser may show them — allowed, blocked (and where to change that), not yet
+  answered (with the one button that asks), or no notifications at all; on the desktop, the system's.
+
+Names claimed, grepped first: `dag:reminders-shown`, `dag:notify-asked`, `dag:reminder-focus`,
+`dag:notify`, `data-dag-setting-reminders` and the IPC channels `notify:show` and `notify:open`.
+
 ### The time zone
 
 A time carries its offset, and **an offset is a fact about the day, not a constant**: Casablanca's
@@ -999,8 +1132,8 @@ gets that date's offset.
 Names claimed, grepped first: `data-dag-setting-time-zone` and the storage keys `dag:time-zone` and
 `dag:time-zone-seen`.
 
-**Out, and why:** writing to Google Calendar or any other (other calendars are read, above), reminders
-and notifications; the calendar standard's repeat rules in a vault's file (`rrule:`, rejected at C2.1 —
+**Out, and why:** writing to Google Calendar or any other (other calendars are read, above); notifications other than
+an event's reminder (C2.2), and any while the app is closed; the calendar standard's repeat rules in a vault's file (`rrule:`, rejected at C2.1 —
 they say *the third Thursday* and nobody writes them by hand; an outside calendar's own rules are read,
 above, and drawn as its occurrences, never written or turned into a `repeat:`), and repeating tasks
 (T2.0); attendees (the description holds them; C2.0 left guests out);
