@@ -167,8 +167,7 @@ for (const theme of THEMES) {
     const ws = await vault(page);
     await go(page, ws, theme, "tasks=1");
     await expect(row(page, "late")).toBeVisible({ timeout: 15_000 });
-    /* *All*, where Done is folded to its heading until it is opened. */
-    await page.locator('[data-dag-tasks-tab="all"]').click();
+    /* All tasks folds Done to its heading until it is opened. */
     await page.locator('[data-dag-tasks-twisty="done"]').click();
     await expect(row(page, "done")).toBeVisible();
     await page.mouse.move(0, 0);

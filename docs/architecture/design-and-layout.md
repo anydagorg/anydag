@@ -155,7 +155,7 @@ holds the classes, the pass-through of every `data-dag-*` and the refusal.
 an accent fill on, so in greyscale only the knob's position told them apart; it is now a 1.5px
 outline off (knob left, slate) and a filled `accent` track on (knob right, card), in the same
 32×18 box. **The accent means act, and a segmented switch's chosen view is where you are** (#683,
-decisions 7.0 and 7.1): the chosen view in `dag-tasks__layout-choice` and `dag-tasks__tab` is
+decisions 7.0 and 7.1): the chosen view in `dag-tasks__layout-choice` is
 `paper200` with `ink` words — not the toggle above, which is a setting — the current sidebar row is
 `card` with the heavy weight, the current tab is `paper`, and the accent is kept for the primary
 action, the focus ring, a selected row's outline and tick, a drop target and a link. `check:design`
