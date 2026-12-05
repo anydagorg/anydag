@@ -118,6 +118,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Settings | [`settings.md`](settings.md) |
 | Settings that had no source-free way in | [`editing.md`](editing.md) |
 | Smart guides | [`groups-guides-tidy.md`](groups-guides-tidy.md) |
+| Sub-tasks and blocked by | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | Sync | [`sync.md`](sync.md) |
 | The api server | [`api.md`](api.md) |
 | The binding | [`core.md`](core.md) |

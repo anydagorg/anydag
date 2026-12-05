@@ -315,6 +315,16 @@
 .dag-templates__none .dag-panel__empty { padding-left: 0; }
 .dag-templates__problem { color: var(--dag-color-dangerText); }
 
+/*
+ * The task picker (#718): *Make a sub-task of…* and *Blocked by…*, the board browser's shape as the
+ * template picker is. Names claimed, grepped first: `dag-taskpick*`, `data-dag-taskpick*`,
+ * `data-dag-task-menu-relation`, `data-dag-task-subtasks`, `data-dag-task-blocked`,
+ * `data-dag-taskbar-parent`.
+ */
+.dag-taskpick__number { flex: none; margin-right: 6px; color: var(--dag-color-slate); font-variant-numeric: tabular-nums; }
+.dag-taskpick .dag-board[aria-current="true"] { font-weight: var(--dag-ui-weight-strong); }
+.dag-taskpick__problem { color: var(--dag-color-dangerText); }
+
 /* The search on a phone: the field, its clear button and every row are a finger's height. */
 @media (max-width: 719px) {
   .dag-browser { max-width: calc(100% - 24px); height: min(640px, calc(100% - 32px)); }

@@ -65,6 +65,7 @@ none of them.
 | `id` | the document id ([`vault.md`](vault.md), *Document ids*) |
 | `kind` | what the note is: `task` or `event` (below); `project` is reserved |
 | `number` `state` `due` `start` `priority` `who` | a **task** (below), when `kind` is `task` |
+| `parent` `blocked-by` | a task's **sub-task and blocker** lines (below), when `kind` is `task` |
 | `project` `hue` | a **project** (below) |
 | `start` `end` `where` | an **event** (below), unless the note is a task |
 | `tags` | the **tags** (below) |
@@ -111,6 +112,37 @@ a note is a plain note now, or an event when its `start:` is a moment. No reader
 it on its own.
 
 Cases: `task`, `task-no-state`, `task-invalid-values`, `not-a-task`, `status-start-is-event`.
+
+#### Sub-tasks and blockers
+
+A task may name two other tasks (#718). **Both name the other task by its number**, never by its
+name or id, because a number never changes and a name does on every move and rename.
+
+| Field | Key | Values | When missing or wrong |
+|---|---|---|---|
+| `parent` | `parent` | a task number, read as `number` is (`31`, `"31"`, `"#31"`) | absent |
+| `blockedBy` | `blocked-by` | the same | absent |
+
+- **`parent: 31`** makes the note a **sub-task** of task 31. A sub-task is a task in every respect,
+  with its own number, state and dates. Check items in the body stay for steps too small to track.
+- **`blocked-by: 29`** says the task waits on task 29: it must finish first.
+- A number resolves to a task as a `#31` in text does ([`references.md`](references.md)): the task
+  whose `number` it is, and of two that carry it, the shortest name, then the lesser.
+- On a note that is not a task neither line is read. A value that names no number is no relation,
+  and its line is left as it is.
+
+What the lines mean together is **worked out by a reader and never written**:
+
+- **A parent's count** (*2 of 3*) is how many of its sub-tasks are `done`, of how many count. **A
+  `cancelled` sub-task counts in neither.** A parent whose sub-tasks are all cancelled has no count.
+- **A task is blocked** while the task its `blocked-by` names is in the vault and not finished. Once
+  that task is `done` or `cancelled`, or is trashed, the task is not blocked, and nothing is written
+  to its file.
+- **A sub-task whose parent is gone** — trashed, or never in the vault — is still a task. Its
+  `parent:` line stays until a writer changes it, and an app says that the parent is gone.
+- A line naming the task's own number is read as written and means nothing to either rule.
+
+Cases: `task-relations`, `task-relations-invalid`, `relations-not-a-task`.
 
 #### Project
 
@@ -223,6 +255,22 @@ name holding `: `. That is the tags writer's rule (below). A writer never writes
 
 Cases: `task-make`, `task-unmake`, `task-remake`, `task-number`, `task-state`, `task-who`,
 `task-status-kept`.
+
+### A task's parent and blocker
+
+An edit is `{"relations": {"parent"?, "blockedBy"?}}`, each a task number or `null`. A field left
+out stays as it is, and `null` takes its line out. The lines are `parent:` and `blocked-by:`, set by
+*Setting keys* in that order, and a number is written bare (`parent: 31`).
+
+**A writer never closes a loop.** Before it writes `parent: N` on task M, a writer follows `parent`
+from task N, task to task; if the walk reaches M, M would be its own parent and the write is refused.
+The same holds for `blocked-by`, a chain of any length, and for N being M itself. The refusal names
+the chain in words (*#31 cannot be a sub-task of #33: #33 is a sub-task of #32, which is a sub-task
+of #31*). A loop already in the files, written by hand, is read as written and refuses only a write
+that passes through it. A writer that sets either line on a task with no `number:` gives it one in
+the same write ([`vault.md`](vault.md), *Task numbers*), since only a numbered task can be named back.
+
+Cases: `task-parent`, `task-blocked-by`, `task-relations-clear`.
 
 ### An event
 

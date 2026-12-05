@@ -207,6 +207,36 @@ describe("documents", () => {
     expect((await call(c, "task_set", { name: t.name, task: false, state: "todo" })).error).toBeDefined();
   });
 
+  it("task_parent and task_blocked_by set and clear the two lines, and task_list works them out (#718)", async () => {
+    const c = await connect();
+    const parent = (await call(c, "task_create", { title: "Interview customers" })).data;
+    const a = (await call(c, "task_create", { title: "Book the calls" })).data;
+    const b = (await call(c, "task_create", { title: "Write up what was heard" })).data;
+    await call(c, "task_parent", { name: a.name, parent: 1 });
+    expect((await call(c, "task_parent", { name: b.name, parent: "#1" })).data.task).toMatchObject({ number: 3, parent: 1 });
+    expect((await call(c, "task_blocked_by", { name: b.name, by: 2 })).data.task).toMatchObject({ blockedBy: 2 });
+    const row = async (name: string) => (await call(c, "task_list")).data.tasks.find((t: any) => t.name === name);
+    expect(await row(parent.name)).toMatchObject({
+      parent: null,
+      blocked_by: null,
+      subtasks: { done: 0, total: 2 },
+      blocked: false,
+    });
+    expect(await row(b.name)).toMatchObject({ parent: 1, blocked_by: 2, blocked: true });
+    await call(c, "task_set", { name: a.name, state: "done" });
+    expect(await row(parent.name)).toMatchObject({ subtasks: { done: 1, total: 2 } });
+    expect(await row(b.name)).toMatchObject({ blocked_by: 2, blocked: false });
+    /* A loop is refused in words that name it. */
+    expect((await call(c, "task_parent", { name: parent.name, parent: 3 })).error).toContain(
+      "#1 cannot be a sub-task of #3: #3 is a sub-task of #1.",
+    );
+    expect((await call(c, "task_blocked_by", { name: b.name, by: "soon" })).error).toBeDefined();
+    await call(c, "task_parent", { name: b.name, parent: "none" });
+    await call(c, "task_blocked_by", { name: b.name, by: "none" });
+    const text = (await call(c, "note_read", { name: b.name })).data.text as string;
+    expect(text).not.toMatch(/parent:|blocked-by:/);
+  });
+
   it("makes a plain note a task with the next number, and never gives one twice", async () => {
     const c = await connect();
     await call(c, "task_create", { title: "First" });

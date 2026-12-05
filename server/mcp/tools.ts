@@ -19,6 +19,7 @@ import { HUE_ORDER, type Hue } from "../../src/dsl/ir";
 import { eventOf, isDay } from "../../src/note/event";
 import { cleanTitle } from "../../src/note/format";
 import { PROJECT_STATUSES, hueOf, projectFolders, projectFor, withProject, type Project } from "../../src/note/project";
+import { type RelationFacts, relationFacts } from "../../src/note/relations";
 import { tagKey, tagsOf } from "../../src/note/tags";
 import {
   PRIORITIES,
@@ -207,7 +208,14 @@ const asked = (task: Task, state: TaskState | undefined, number: number | undefi
   (!state || task.state === state) && (number === undefined || task.number === number);
 
 /** One row of `task_list`'s answer: every field there, `null` for one the task has none of. */
-const taskRow = (name: string, task: Task, title: string | null, project: string | null, tags: readonly string[]) => ({
+const taskRow = (
+  name: string,
+  task: Task,
+  title: string | null,
+  project: string | null,
+  tags: readonly string[],
+  related: RelationFacts = {},
+) => ({
   name,
   number: task.number ?? null,
   title,
@@ -218,6 +226,15 @@ const taskRow = (name: string, task: Task, title: string | null, project: string
   who: task.who ?? null,
   project,
   tags,
+  ...relationRow(task, related),
+});
+
+/** A `task_list` row's relations (#718): the two lines as written, and what they work out to now. */
+const relationRow = (task: Task, related: RelationFacts) => ({
+  parent: task.parent ?? null,
+  blocked_by: task.blockedBy ?? null,
+  subtasks: related.subtasks ?? null,
+  blocked: related.blockedBy !== undefined,
 });
 
 /** `task_list`'s `number`: `31` or `#31`, or `undefined` for none asked; anything else is refused. */
@@ -1002,6 +1019,7 @@ const taskTools: Tool[] = [
     description: withNote(
       "Every task — a note whose frontmatter says `kind: task` — with its `number` (`#31`, the vault's count; null until one is minted), title, `state`, priority (`urgent`, `high`, `medium`, `low`, or null for none), due date, start date, `who` (the agent it is handed to; null for the person's own) and the project it is in, in the Tasks page's order: in progress, in review, todo, inbox, backlog, done, cancelled, each by due date then title. A task with a start and a due date spans the days between on the calendar. A note with only a `status:` line is not a task.\n\n" +
         "The seven states: `inbox` (captured, not yet decided), `backlog` (worth doing, not now), `todo` (next), `in-progress`, `in-review` (the work is back and waits for the person), `done`, `cancelled`.\n\n" +
+        "`parent` is the number of the task it is a sub-task of and `blocked_by` the number of the task it waits on, each null for none; `subtasks` is a parent's count, `{done, total}` of its sub-tasks with a cancelled one counted in neither (null when it has none), and `blocked` is true while the task it waits on is listed and not finished.\n\n" +
         "`number` finds one task by its number (`31` or `#31`). `project` narrows to one project, named by its folder or its note, subfolders included — or `none` for the tasks in no project. `state` narrows to one state. `tag` narrows to the tasks carrying one tag, ignoring case — or `none` for those carrying none.",
     ),
     write: false,
@@ -1017,13 +1035,14 @@ const taskTools: Tool[] = [
       const folders = projectFolders(got.projects);
       const want = project ? projectArg(project, got) : null;
       const only = numberArg(number);
+      const related = relationFacts(got.tasks);
       const tasks = [];
       for (const [name, task] of Object.entries<any>(got.tasks)) {
         const home = projectFor(name, folders) ?? null;
         if (want?.only && !name.startsWith(`${want.only}/`)) continue;
         if (want?.none && home !== null) continue;
         if (!asked(task, state, only) || !tagged(tag, got.tags?.[name])) continue;
-        tasks.push(taskRow(name, task, got.titles[name] ?? null, home, got.tags?.[name] ?? []));
+        tasks.push(taskRow(name, task, got.titles[name] ?? null, home, got.tags?.[name] ?? [], related.get(name)));
       }
       tasks.sort(
         (a, b) =>
@@ -1109,6 +1128,43 @@ const taskTools: Tool[] = [
           "say what to change: a `state`, a `priority`, a `due` date, a `start` date, `who`, `task`, or more than one",
         );
       return kit.api("POST", "/__board/task", { vault: v, body });
+    },
+  }),
+];
+
+/* -- how tasks know each other (#718) ----------------------------------------------------------- */
+
+/** A tool's other task: `31`, `"#31"`, or `"none"` to take the line out. */
+function otherArg(raw: number | string, what: string): number | null {
+  if (raw === "none") return null;
+  const n = numberOf(raw);
+  if (n === undefined) throw new ToolError(`\`${raw}\` is not a task's number: write it 31 or #31, or "none" for ${what}`);
+  return n;
+}
+
+const relationTools: Tool[] = [
+  tool({
+    name: "task_parent",
+    description: withNote(
+      "Make a task a sub-task of another — its `parent:` line, the other task's number — or `parent: \"none\"` to take it out from under one. A sub-task is a task of its own, with its own number, state and dates; its parent's count (`subtasks` in `task_list`) is worked out from its sub-tasks' states and never written. A task cannot be its own parent, directly or through a chain of any length: that is refused with a sentence naming the chain. Only that line of the note changes; a task with no number yet is given one.",
+    ),
+    write: true,
+    input: { name: z.string(), parent: z.union([z.number(), z.string()]), vault },
+    run: ({ name, parent, vault: v }, kit) => {
+      kit.needWrite("change a task");
+      return kit.api("POST", "/__board/task/parent", { vault: v, body: { name, parent: otherArg(parent, "no parent") } });
+    },
+  }),
+  tool({
+    name: "task_blocked_by",
+    description: withNote(
+      'Say which task a task waits on — its `blocked-by:` line, the other task\'s number — or `by: "none"` for none. The task reads as blocked (`blocked` in `task_list`) while that task is listed and not finished; nothing is written when it finishes or is cancelled. A task cannot be blocked by itself, directly or through a chain of any length: that is refused with a sentence naming the chain. Only that line of the note changes; a task with no number yet is given one.',
+    ),
+    write: true,
+    input: { name: z.string(), by: z.union([z.number(), z.string()]), vault },
+    run: ({ name, by, vault: v }, kit) => {
+      kit.needWrite("change a task");
+      return kit.api("POST", "/__board/task/blocked-by", { vault: v, body: { name, by: otherArg(by, "none") } });
     },
   }),
 ];
@@ -2009,6 +2065,7 @@ export const TOOLS: Tool[] = [
   ...quizMore,
   ...tableTools,
   ...taskTools,
+  ...relationTools,
   ...eventTools,
   ...projectTools,
   ...tagTools,

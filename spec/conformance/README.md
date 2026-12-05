@@ -94,7 +94,7 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
   "title": "…" | null,
   "id": "k3f9x2m1qa" | null | false,        // false: a foreign `id:`
   "kind": "task" | "event" | "project" | null,
-  "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?} | null,
+  "task": {"state", "number"?, "priority"?, "due"?, "start"?, "who"?, "parent"?, "blockedBy"?} | null,
   "project": {"status", "hue"?} | null,
   "event": {"start", "end"?, "where"?} | null,
   "tags": ["…"],
@@ -104,8 +104,8 @@ Edit: `{"ops": [patch ops]}`, after which the server's stamp runs, or `{"title":
 ```
 
 Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "state"?, "priority"?,
-"due"?, "start"?, "who"?}}`, `{"event": {"kind"?, "start"?, "end"?, "where"?}}` (each a value or
-`null`), `{"tags": {"add"?, "remove"?, "rename"?}}` or `{"title": "…"}`.
+"due"?, "start"?, "who"?}}`, `{"relations": {"parent"?, "blockedBy"?}}`, `{"event": {"kind"?, "start"?,
+"end"?, "where"?}}` (each a value or `null`), `{"tags": {"add"?, "remove"?, "rename"?}}` or `{"title": "…"}`.
 
 ### Quiz ([`quiz.md`](../quiz.md))
 

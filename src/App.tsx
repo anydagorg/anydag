@@ -177,6 +177,7 @@ import { splitNote } from "@/note/format";
 import { folderOf, projectFolders, projectOf, within, type Project } from "@/note/project";
 import { collation } from "@/locale";
 import { compareTasks, finished, STATES, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
+import { tasksByNumber } from "@/note/relations";
 import { tagsOf } from "@/note/tags";
 import { folderLabel, folderOfRun, folderQuizzes } from "@/quiz/folder";
 import { askable, parseQuiz, type Question } from "@/quiz/parse";
@@ -2266,6 +2267,13 @@ function NoteApp({
     });
   }, [task, name, list.tasks, list.titles]);
   const stepAt = steps.indexOf(name);
+  /* The task this one is a sub-task of (#718), resolved off the listing: gone when none carries its number. */
+  const parentNumber = task?.parent;
+  const parentLine = useMemo(() => {
+    if (parentNumber === undefined) return undefined;
+    const at = tasksByNumber(list.tasks).get(parentNumber);
+    return { number: parentNumber, title: at === undefined ? null : (list.titles[at] ?? leaf(at)) };
+  }, [parentNumber, list.tasks, list.titles]);
   /*
    * What the project holds, off the listing: every task under its folder, nested projects' too.
    * The listing is one round trip behind the page, so a note made a project a moment ago may not
@@ -2547,6 +2555,7 @@ function NoteApp({
         onPanelRoom={setPanelRoom}
         projects={projectChoices}
         facts={list.tasks[name]}
+        parent={parentLine}
         noteId={noteId}
         onProblem={setProblem}
         onSearch={openBrowser}

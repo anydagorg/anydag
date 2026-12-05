@@ -56,6 +56,7 @@ reach for first at the top. **Every one that touches a file takes a `vault`** �
 | `table_list` · `table_read` · `table_create` · `table_write` · `table_rename` · `table_duplicate` · `table_delete` · `table_title` · `table_check` | tables, the same way, and `table_check` for the `ET_`/`WT_` codes (with `text`, a draft's) |
 | `table_get` · `table_edit` | a table as data — every tab, column and row with its id, and each cell as written and as read — and edits to its cells, rows, columns and tabs by those ids, which never lose a person's edit to another row |
 | `task_list` · `task_create` · `task_set` | tasks — notes with `kind: task`, a `number` (`#31`), a `state` (one of seven) and maybe a `priority:`, a `due:`, a `start:` and a `who:`; the list narrows to a `number`, a `project`, a `state` or a `tag` |
+| `task_parent` · `task_blocked_by` | a sub-task's `parent:` and the task a task waits on (`blocked-by:`), each the other task's number or `"none"`; a loop through any chain is refused in words, and `task_list` says each task's `subtasks` count and whether it is `blocked` |
 | `event_list` · `event_create` · `event_set` | events — notes that say `kind: event`, with a `start:`, maybe an `end:` and a `where:` (an address, or a link); an event across days is one event; a time **as the person said it, with no offset** — the server puts their zone's on, and `whoami` says which zone that is; the list narrows to days, a `project` or a `tag` |
 | `project_list` · `project_create` · `project_set` | projects — a folder whose note has a `project:` |
 | `tag_list` · `tag_apply` · `tag_rename` · `tag_delete` · `tag_color` | tags — a frontmatter `tags:` on any document — with each one's colour and how many documents carry it (with `tag`, which ones); adding and taking them off one document (a tag the vault has never seen is created); renaming or merging one everywhere (**ask first before a merge**); deleting one everywhere, **only when asked**, with `confirm`; and a tag's colour, one of the ten hues. `note_create`, `task_create` and `event_create` take `tags` too |
@@ -480,7 +481,9 @@ not now), `todo` (next), `in-progress`, `in-review` (the work is back and waits 
 from one to the other. To change one without touching the text, `POST /__board/task {name, kind?,
 state?, priority?, due?, start?, who?}` (`null` takes a line out; `kind: null` makes it a plain note
 again and leaves every other line in the file, so `kind: "task"` brings it back as it was) or the
-`task_set` tool. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
+`task_set` tool. **A sub-task is a task with `parent: 31`**, and `blocked-by: 29` says a task waits on
+task 29 — both by number, set with `task_parent` and `task_blocked_by`; a parent's count and
+whether a task is blocked are worked out, never written. A new task goes in the vault's tasks folder (`Tasks` unless Settings names another)
 unless you name a folder. **`#31` in any note's text links to task 31**: write it bare, as typed, and
 it is a backlink on the task. On a board, a task's embed card draws its state as a button that
 changes the file.

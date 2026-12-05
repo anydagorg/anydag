@@ -968,6 +968,20 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
   white-space: nowrap;
 }
 .dag-tasks__changed > svg { flex: none; }
+/* What the other tasks say of a row (#718): a parent's count of its sub-tasks, and *Blocked by #29*
+   — words, beside the tags, kept on one line. The blocked words are the warning's ink: they say why
+   the task is waiting. */
+.dag-tasks__subtasks,
+.dag-tasks__blocked {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dag-tasks__subtasks > svg { flex: none; }
+.dag-tasks__blocked { color: var(--dag-color-warningText); }
 /* The last column gives way to the row's menu under the pointer, or when the keyboard is in the row. */
 .dag-tasks__more { position: absolute; inset: 0; display: none; align-items: center; justify-content: flex-end; }
 .dag-tasks__row:hover .dag-tasks__more,
