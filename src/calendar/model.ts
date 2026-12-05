@@ -56,6 +56,11 @@ export interface CalItem {
   task?: Task;
   event?: NoteEvent;
   /**
+   * An event from another calendar (#738): not a file, so `name` is only a key, and it is never
+   * opened, moved or renamed here. It says which calendar it is from and when that was read.
+   */
+  outside?: OutsideFrom;
+  /**
    * One occurrence of an event that repeats (#736): the day its series puts it on. `event` is then
    * that occurrence's times, `series` the series' own, and `name` the series' file — which is what
    * opening it opens.
@@ -63,6 +68,26 @@ export interface CalItem {
   occurrence?: string;
   series?: NoteEvent;
 }
+
+/** Where an outside event is from: its calendar's name and when its copy was read. */
+interface OutsideFrom {
+  calendar: string;
+  read: string | null;
+}
+
+/** An occurrence of an event from another calendar, as the calendar places it. */
+export interface OutsideItem extends OutsideFrom {
+  /** Where it is, as its calendar says: put on its event, as a vault event's place is (#735). */
+  where?: string;
+  /** Its calendar's id and the event's own, which with its start make a key no file can have. */
+  id: string;
+  uid: string;
+  title: string;
+  event: NoteEvent;
+}
+
+/** The key an outside event is drawn under: `name` for an item that has no file. */
+const outsideKey = (o: Pick<OutsideItem, "id" | "uid" | "event">): string => `outside:${o.id}:${o.uid}:${o.event.start}`;
 
 /** What the calendar reads off `/__board/list` — the page's `BoardTree` and the CLI's listing both have it. */
 export interface Listing {
@@ -73,6 +98,8 @@ export interface Listing {
   created?: Readonly<Record<string, string>>;
   /** The templates folder: what is in it is never on the calendar, whatever its frontmatter says. */
   templates?: string | null;
+  /** The other calendars' events over the days asked for (`/api/calendars/events`): drawn with the events. */
+  outside?: readonly OutsideItem[];
 }
 
 /* -- days ------------------------------------------------------------------------------------- */
@@ -260,6 +287,14 @@ export function repeatWords(event: NoteEvent, thisYear?: string): string {
 
 const RANK: Readonly<Record<CalKind, number>> = { event: 0, task: 1, note: 2 };
 
+/** An event from another calendar, placed as an event is, under a key no file has. */
+function outsideItem(o: OutsideItem): CalItem {
+  /* Its place is the event's, as a vault event's is (#735), so it is said and drawn the same way. */
+  const event = o.where ? { ...o.event, where: o.where } : o.event;
+  const outside: OutsideFrom = { calendar: o.calendar, read: o.read };
+  return { kind: "event", name: outsideKey(o), title: o.title, ...placeEvent(event), event, outside };
+}
+
 /** What one note of the listing puts on the calendar around `first` to `last`, of the kinds `show` names. */
 function itemsOfNote(listing: Listing, name: string, show: ReadonlySet<CalKind>, first: string, last: string): CalItem[] {
   const title = listing.titles?.[name] ?? name.slice(name.lastIndexOf("/") + 1);
@@ -290,19 +325,22 @@ export function itemsOf(
   keep: (name: string) => boolean = () => true,
 ): CalItem[] {
   const out: CalItem[] = [];
-  for (const name of listing.notes) {
-    if (inTemplates(name, listing.templates)) continue;
-    for (const item of itemsOfNote(listing, name, show, first, last))
-      if (item.last >= first && item.first <= last && keep(item.name)) out.push(item);
-  }
-  return out.sort(
-    (a, b) =>
-      a.first.localeCompare(b.first) ||
-      daysBetween(b.first, b.last) - daysBetween(a.first, a.last) ||
-      RANK[a.kind] - RANK[b.kind] ||
-      (a.at?.start ?? 0) - (b.at?.start ?? 0) ||
-      collation({ numeric: true }).compare(a.title, b.title),
-  );
+  for (const name of listing.notes)
+    if (!inTemplates(name, listing.templates)) out.push(...itemsOfNote(listing, name, show, first, last));
+  /* An outside event is in no project and carries no tag, so a project's or a tag's filter leaves it out
+     through `keep`. Its own calendar's repeats were worked out by the server (#738): `eventPlaces`
+     expands only a vault file's series (#736), and an outside event never carries a `repeat`. */
+  if (show.has("event")) out.push(...(listing.outside ?? []).map(outsideItem));
+  return out
+    .filter((item) => item.last >= first && item.first <= last && keep(item.name))
+    .sort(
+      (a, b) =>
+        a.first.localeCompare(b.first) ||
+        daysBetween(b.first, b.last) - daysBetween(a.first, a.last) ||
+        RANK[a.kind] - RANK[b.kind] ||
+        (a.at?.start ?? 0) - (b.at?.start ?? 0) ||
+        collation({ numeric: true }).compare(a.title, b.title),
+    );
 }
 
 /* -- lanes: bars across a run of days --------------------------------------------------------- */
@@ -440,6 +478,9 @@ export function clock(at: number | Date): string {
 export function dayWords(day: string, thisYear: string = dayOf(new Date()).slice(0, 4)): string {
   return (day.slice(0, 4) === thisYear ? DAY_WORDS : DAY_YEAR).format(calendarDate(day));
 }
+
+/** When a moment was, in words, here — `Wed, Dec 2, 10:00`: when another calendar's copy was read. */
+export const momentWords = (at: string): string => `${dayWords(dayOf(new Date(at)))}, ${clock(Date.parse(at))}`;
 
 /**
  * When an event is, in words, here: `Sat, Oct 3, 09:00 – 17:00`, `Mon, Oct 12 – Wed, Oct 14`, or a

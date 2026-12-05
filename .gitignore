@@ -41,6 +41,10 @@ __pycache__/
 .dev-home/
 boards/*/.anydag/
 
+# The showcase vaults (`docs/showcase/`) are committed as files; the app's folder in each, written
+# when one is opened, is not.
+docs/showcase/*/*/.anydag/
+
 # Secrets. The repository is public, so nothing below may ever be committed: keys and certificates,
 # env files (but their `.example`), and Google Cloud's service-account JSON. `scripts/secrets.sh`
 # scans what is committed; this keeps the usual shapes out of `git add .` in the first place.
