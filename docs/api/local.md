@@ -83,6 +83,7 @@ Generated from the code (`server/openapi.ts`, `server/schema/`): do not edit it 
 | `POST` | [`/__board/project/rename`](#op-renameproject) | Rename a project, and the line in each of its tasks |
 | `POST` | [`/__board/task/parent`](#op-taskparent) | Make a task a sub-task of another, or of none |
 | `POST` | [`/__board/task/blocked-by`](#op-taskblockedby) | Say which task a task waits on, or none |
+| `POST` | [`/__board/turn`](#op-turninto) | Turn a note into a note, a task, an event or a project |
 | `POST` | [`/__board/mkdir`](#op-mkdir) | Make a folder |
 | `POST` | [`/__board/rmdir`](#op-rmdir) | Move a folder to the trash |
 | `POST` | [`/__board/mvdir`](#op-mvdir) | Move or rename a folder |
@@ -1013,6 +1014,26 @@ Body (`application/json`): [`TaskBlockedByBody`](#schema-taskblockedbybody).
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | The note kept changing underneath the edit, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
+| 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
+
+<a id="op-turninto"></a>
+
+### `POST /__board/turn`
+
+**Turn a note into a note, a task, an event or a project.** Rewrites the note's `kind:` line, or takes it out, and keeps every other line, so turning it back restores it. A task gains the vault's next number when it has none and a state when it has no `state:` line (Inbox, Todo from an event); an event made a task takes the day the event starts; a task made an event starts on its day, else its due date, else today, at the next whole hour, for an hour; a note made a project with no state is Active; a task made a project takes its sub-tasks with it — each one's `parent:` line becomes the project's `project:` line, and no file moves.
+
+Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `turnInto`.
+
+Body (`application/json`): [`TurnIntoBody`](#schema-turnintobody).
+
+| Status | Body | Description |
+|---|---|---|
+| 200 | { name: string; from: [`NoteKind`](#schema-notekind); to: [`NoteKind`](#schema-notekind); task: [`Task`](#schema-task), or `null`; event: [`Event`](#schema-event), or `null`; project: [`Project`](#schema-project), or `null`; joins: [`Joined`](#schema-joined), or `null`; files: list of [`TurnedFile`](#schema-turnedfile); missed: list of string } | What the note is now, and every file the conversion wrote — the note first, then each sub-task a task made a project took with it. `files` is empty when the note was that kind already. `missed` names a sub-task that kept changing and still names its parent. |
+| 400 | [`Refusal`](#schema-refusal) | No `to`; a project's name another project has (`{code: "project-name-taken"}`). |
+| 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
+| 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
+| 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 409 | [`ConflictOrRefusal`](#schema-conflictorrefusal) | The note changed since `base`, or kept changing underneath the conversion, or the vault's count did. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 
 <a id="op-events"></a>
@@ -3849,6 +3870,38 @@ Say which task a task waits on, or that it waits on none. The task is given the 
 |---|---|---|---|
 | `name` | string | yes | The task's note's name. |
 | `by` | integer or string, or `null` | yes | The task it waits on, by its number (`31` or `"#31"`); `null` takes the line out. |
+
+<a id="schema-turnintobody"></a>
+
+### `TurnIntoBody`
+
+Turn a note into another kind: its `kind:` line is rewritten, or taken out, and nothing else in it changes but what the kind needs and the file lacks.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes | The note's name: its path in the vault without the suffix. |
+| `to` | `"note"` or `"task"` or `"event"` or `"project"` | yes | The kind it becomes. |
+| `base` | string, or `null` | no | The sha1 the note was read at. Left out or `null`, the conversion is made over whatever is there; a sha1 that is not the note's now is a 409 with the text that won. |
+
+<a id="schema-notekind"></a>
+
+### `NoteKind`
+
+What a note is: a plain note, a task, an event or a project.
+
+`"note"` or `"task"` or `"event"` or `"project"`
+
+<a id="schema-turnedfile"></a>
+
+### `TurnedFile`
+
+A file a conversion wrote: its text before, and the sha1 of what it holds now. Writing `was` back with that `base` undoes it; a file changed since is a 409.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `name` | string | yes |  |
+| `was` | string | yes |  |
+| `base` | string | yes | The sha1 of the text, which a write sends back as `base`. |
 
 <a id="schema-mkdirbody"></a>
 

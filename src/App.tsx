@@ -1,16 +1,4 @@
-import {
-  CalendarPlus,
-  FilePlus2,
-  SlidersHorizontal,
-  Play,
-  SquareCheckBig,
-  CircleSlash,
-  CalendarX2,
-  ChevronUp,
-  ChevronDown,
-  Trash2,
-  X,
-} from "lucide-react";
+import { FilePlus2, SlidersHorizontal, Play, ChevronUp, ChevronDown, Trash2, X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -170,7 +158,7 @@ import {
 } from "@/settings/prefs";
 import { type CalView, viewOf } from "@/calendar/model";
 import { useCalendarHidden, useWeekStart } from "@/calendar/usePrefs";
-import { dayOf, eventOf, momentOf, nextHourEvent, type NoteEvent } from "@/note/event";
+import { dayOf, eventOf, momentOf, type NoteEvent } from "@/note/event";
 import { Dock } from "@/ui/Dock";
 import { PageFoot } from "@/ui/PageFoot";
 import { ZoomBar } from "@/ui/ZoomBar";
@@ -218,6 +206,8 @@ import { useAi } from "@/settings/useAi";
 import { isLocked, refuseLocked, useLocked } from "@/settings/lock";
 import { openTemplates } from "@/ui/templates";
 import { projectChoices as choicesOf } from "@/ui/taskMenus";
+import { TURN_LABEL, type TurnKind } from "@/note/turn";
+import { TURN_ICON, turnFile, turnLabel, turnsFrom } from "@/ui/turn";
 import { track } from "@/telemetry/client";
 
 /* The library's open state lives in `settings/prefs.ts`, which is the one place that knows what
@@ -2459,6 +2449,17 @@ function useBoardDetails({
 }
 
 /**
+ * The hooks *Turn into*'s rows on a note's page keep from the rows they were (#721): a check that
+ * pressed *Make it a task* or *Not an event* presses the row that does it now.
+ */
+const TURN_HOOKS: Readonly<Record<string, string>> = {
+  "note>task": "data-dag-note-make-task",
+  "note>event": "data-dag-note-make-event",
+  "task>note": "data-dag-taskbar-untask",
+  "event>note": "data-dag-eventbar-unevent",
+  "project>note": "data-dag-projectbar-unproject",
+};
+/**
  * The note page: the toolbar, the note, and the board list.
  *
  * `space O` opens the list here too — while the caret is not in the text, where a space is a space.
@@ -2495,7 +2496,7 @@ function NoteApp({
   const [task, setTaskState] = useState<Task | undefined>(undefined);
   /* And whether it is a project, which is what the bar under the title counts for. */
   const [project, setProjectState] = useState<Project | undefined>(undefined);
-  /* And whether it is an event, which takes the place of *Make it a task* in the top bar. */
+  /* And whether it is an event, which the top bar's *Turn into* rows read the kind from. */
   const [event, setEventState] = useState<NoteEvent | undefined>(undefined);
   const noteId = useIndex().docs.find((d) => d.kind === "note" && d.name === name)?.id;
   /* A task's properties: beside the text, or folded into a line above it — this browser's choice —
@@ -2635,6 +2636,15 @@ function NoteApp({
     if (text == null) throw new Error("the note has not loaded yet");
     return text;
   }, []);
+  /* *Turn into* (#721): what is waiting to be saved goes first, then the route turns the file, and the
+     page adopts the new kind as it adopts any outside write. The notice's Undo is `Shell`'s. */
+  const turnHere = useCallback(
+    async (to: TurnKind) => {
+      await noteHandle.current?.text();
+      await turnFile(name, to);
+    },
+    [name],
+  );
   const exportNote = useCallback(
     async (kind: "pdf" | "md") => {
       const text = await noteText();
@@ -2723,65 +2733,19 @@ function NoteApp({
                note's own title needs. */
             !problem && noteId
               ? [
-                  ...(!task && !project && !event
-                    ? [
-                        writes({
-                          key: "make-task",
-                          label: "Make it a task",
-                          icon: SquareCheckBig,
-                          hook: "data-dag-note-make-task",
-                          title: "Make this note a task, with the vault's next number, and it is listed on the Tasks page",
-                          onSelect: () => noteHandle.current?.task({ kind: "task" }),
-                        }),
-                        writes({
-                          key: "make-event",
-                          label: "Make it an event",
-                          icon: CalendarPlus,
-                          hook: "data-dag-note-make-event",
-                          title: "Give this note a start and an end, and it is drawn on the calendar",
-                          onSelect: () => noteHandle.current?.event(nextHourEvent()),
-                        }),
-                      ]
-                    : []),
-                  /* And the way back from each: a row in the properties list said *Not a task* in
-                     the colour of a value, beside the values. */
-                  ...(task
-                    ? [
-                        writes({
-                          key: "untask",
-                          label: "Not a task",
-                          icon: CircleSlash,
-                          hook: "data-dag-taskbar-untask",
-                          split: true,
-                          /* The kind line alone (T3.4): its state and the rest stay, unread, for the way back. */
-                          onSelect: () => noteHandle.current?.task({ kind: null }),
-                        }),
-                      ]
-                    : []),
-                  ...(event
-                    ? [
-                        writes({
-                          key: "unevent",
-                          label: "Not an event",
-                          icon: CalendarX2,
-                          hook: "data-dag-eventbar-unevent",
-                          split: true,
-                          onSelect: () => noteHandle.current?.event({ start: null, end: null }),
-                        }),
-                      ]
-                    : []),
-                  ...(project
-                    ? [
-                        writes({
-                          key: "unproject",
-                          label: "Not a project",
-                          icon: CircleSlash,
-                          hook: "data-dag-projectbar-unproject",
-                          split: true,
-                          onSelect: () => noteHandle.current?.project({ kind: null }),
-                        }),
-                      ]
-                    : []),
+                  /* *Turn into* (#721): one step from what it is to each of the other three. These rows
+                     were *Make it a task*, *Make it an event* and each kind's way back, and keep their hooks. */
+                  ...turnsFrom(task ? "task" : project ? "project" : event ? "event" : "note").map((to, i) =>
+                    writes({
+                      key: `turn-${to}`,
+                      label: turnLabel(to),
+                      icon: TURN_ICON[to],
+                      hook: TURN_HOOKS[`${task ? "task" : project ? "project" : event ? "event" : "note"}>${to}`],
+                      split: i === 0,
+                      title: `Turn this into ${TURN_LABEL[to]}: only its kind changes, and turning it back restores it`,
+                      onSelect: () => void turnHere(to),
+                    }),
+                  ),
                   ...exportRows(NOTE_EXPORTS, exportNote),
                 ]
               : []

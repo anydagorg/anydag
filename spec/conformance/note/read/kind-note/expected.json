@@ -1,0 +1,15 @@
+{
+  "about": "`kind: note` says the file is a plain note: its `start:` moment is the author's, and it is no event (#721). *Turn into a note* writes it where taking the kind out would leave an event.",
+  "bom": false,
+  "frontmatter": "title: Offsite\nkind: note\nstart: 2026-12-10T14:00+01:00\nend: 2026-12-10T16:00+01:00",
+  "body": "Agenda.\n",
+  "title": "Offsite",
+  "id": null,
+  "kind": "note",
+  "task": null,
+  "project": null,
+  "event": null,
+  "tags": [],
+  "refs": [],
+  "math": []
+}

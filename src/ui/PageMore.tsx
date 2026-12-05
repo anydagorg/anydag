@@ -35,7 +35,7 @@ const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin:
 
 /**
  * The top bar's overflow: what a page can do to its file that is not the one thing it is
- * for. A note's *Make it a task* and *Make it an event*, a table's *Import CSV*, and on every file
+ * for. A note's *Turn into a task* and *Turn into an event*, a table's *Import CSV*, and on every file
  * Rename and *Show in the sidebar* — each was a labelled button in a 48px bar that also had to hold
  * the file's name, which is why a 929px window cut the name to three letters.
  *

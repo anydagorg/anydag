@@ -1,0 +1,18 @@
+{
+  "about": "A note made a task and a note again keeps the number and the state it was given, unread (#721).",
+  "turn": [
+    {
+      "to": "task",
+      "now": "2026-12-05T10:20:00Z",
+      "zone": "Europe/Paris",
+      "weekStart": 1,
+      "number": 41
+    },
+    {
+      "to": "note",
+      "now": "2026-12-05T10:20:00Z",
+      "zone": "Europe/Paris",
+      "weekStart": 1
+    }
+  ]
+}
