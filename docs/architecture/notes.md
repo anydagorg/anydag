@@ -231,7 +231,7 @@ notes with a line, and nothing else about it is special.
 |---|---|
 | Settings → This vault → Files and images → *Templates folder* | the vault's `dag:templates`, relative to its root; empty is `Templates`, **used only when that folder exists** |
 | the sidebar | **New note from template…** in the New menu and in a folder's menu, which makes in that folder |
-| the search card | a miss offers *New note “…” from template…*, the words typed being the title |
+| the Search page | a miss offers *New note “…” from template…*, the words typed being the title |
 | the leader key | `space m`, on a board and on every other page — refused while the app is locked, as every chord that makes something is |
 | the dialog (`src/ui/TemplatePicker.tsx`) | a **title** field first, with the caret in it, then the templates; Enter in the field makes the note when there is one template, and focuses the list when there are several; with none it says where templates live and offers **Add starter templates** |
 | `GET /__board/templates` · `POST /__board/from-template` · `POST /__board/templates/starters` | the list, the note made, and the three starters — over MCP `template_list`, `note_from_template`, `template_starters` |

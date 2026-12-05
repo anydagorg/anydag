@@ -2,7 +2,7 @@
  * What a search folds, splits, limits and marks — the rules every asker is answered by.
  *
  * The matching itself is the local server's: an SQLite FTS5 index kept on disk beside what the grammar
- * parsed (`server/words.ts`, #267), asked by `GET /__board/search` per query. The search card asks
+ * parsed (`server/words.ts`, #267), asked by `GET /__board/search` per query. The Search page asks
  * per query (`useSearch`) and never holds the units. This file is what the index, the query and the
  * snippet must agree on — how a text is cut into words and folded — and the snippet itself. The page
  * does not import it, so none of it is in the page's bundle.

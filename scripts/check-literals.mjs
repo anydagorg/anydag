@@ -302,7 +302,6 @@ const CHROME_ROWS = [
   ".dag-home__row",
   ".dag-trash__row",
   ".dag-quizzes__row",
-  ".dag-hit",
   /* Find and run's rows (#676): list rows, laid out by the field. */
   ".dag-find__row",
 ];

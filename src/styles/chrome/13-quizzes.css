@@ -430,8 +430,10 @@ button.dag-quiz__pin:disabled { opacity: 0.5; cursor: default; }
   left: 0;
   width: 32px;
   height: 18px;
-  background: var(--dag-color-outline);
+  background: transparent;
+  border: 1.5px solid var(--dag-color-mutedBorder);
   border-radius: var(--dag-ui-radius-pill);
+  box-sizing: border-box;
   box-shadow: none;
   transform: none;
   transition: background-color var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
@@ -443,14 +445,21 @@ button.dag-quiz__pin:disabled { opacity: 0.5; cursor: default; }
   left: 2px;
   width: 14px;
   height: 14px;
-  background: var(--dag-color-card);
+  background: var(--dag-color-slate);
   border-radius: 50%;
-  box-shadow: var(--dag-ui-elevation-raised);
   transition: transform var(--dag-ui-motion-base) var(--dag-ui-motion-ease);
 }
 .dag-quiz__shuffle .dag-switch:checked { background: transparent; }
-.dag-quiz__shuffle .dag-switch:checked::before { background: var(--dag-color-accent); transform: none; }
-.dag-quiz__shuffle .dag-switch:checked::after { transform: translateX(14px); }
+.dag-quiz__shuffle .dag-switch:checked::before {
+  background: var(--dag-color-accent);
+  border-color: var(--dag-color-accent);
+  transform: none;
+}
+.dag-quiz__shuffle .dag-switch:checked::after {
+  background: var(--dag-color-card);
+  box-shadow: var(--dag-ui-elevation-raised);
+  transform: translateX(14px);
+}
 .dag-quiz__shuffle .dag-switch:focus-visible { box-shadow: none; }
 .dag-quiz__shuffle .dag-switch:focus-visible::before { box-shadow: var(--focus-ring); }
 /* Under the words, past the switch's 32px and the gap. */
