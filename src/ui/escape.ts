@@ -22,19 +22,18 @@ export type EscapeLayer = (typeof ESCAPE_ORDER)[number];
 
 /** What each layer is, in `DESIGN.md`'s words, and how the document says one is open. */
 export const ESCAPE_LAYERS: Readonly<Record<EscapeLayer, { what: string; open: string | null }>> = {
-  /* A popover is a non-modal `dialog` that is not the library's tray or the problems list; the
-     shortcut sheet is a modal that predates the frame. Every listbox in the app is a popup, drawn
-     only while it lists something. */
+  /* A popover is a non-modal `dialog` that is not the library's tray or the problems list. Every
+     listbox in the app is a popup, drawn only while it lists something. */
   menu: {
     what: "a menu, popover or tooltip",
     open: [
       '[role="menu"]',
       '[role="tooltip"]',
       '[role="listbox"]',
-      '[role="dialog"]:not([aria-modal="true"]):not([data-dag-library]):not([data-dag-problems-tray]):not(.dag-shortcuts)',
+      '[role="dialog"]:not([aria-modal="true"]):not([data-dag-library]):not([data-dag-problems-tray])',
     ].join(","),
   },
-  dialog: { what: "find and run or a dialog", open: '[aria-modal="true"],[role="alertdialog"],[data-dag-shortcuts]' },
+  dialog: { what: "find and run or a dialog", open: '[aria-modal="true"],[role="alertdialog"]' },
   tray: { what: "the dock's tray", open: "[data-dag-library],[data-dag-problems-tray]" },
   drawer: { what: "the side panel, when it is a drawer", open: null },
   selection: { what: "what is selected", open: null },
