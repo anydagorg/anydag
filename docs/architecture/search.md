@@ -1,10 +1,73 @@
 # Search
 
-> The corpus in the grammar's worker, it and its words index (SQLite FTS5) kept in the app's home, one query per request from the page, ranking and snippets.
+> Find and run, the one field (#676). The corpus in the grammar's worker, it and its words index (SQLite FTS5) kept in the app's home, one query per request from the page, ranking and snippets.
+
+## Find and run
+
+`src/ui/FindRun.tsx` (decision 2.2 of the design refresh, #676). **One field** for getting to a file
+or a place, running a command and finding the words. Typed into, it shows three groups under quiet
+labels in the label voice: **Files and places** (the five `PLACES`, then up to six files by title or
+path), **Commands** (up to six), and **In the text** (the first four passages), and a **last row,
+*Search the vault for “…”***, which opens Search with what was typed — today the search card below
+(`BoardBrowser`, given the words as `initialQuery`); Search as a page is #677. **With nothing typed it
+shows the recent files** (`src/ui/recents.ts`, Home's five) and the last row, never the vault as a
+second tree: the tree is the sidebar's.
+
+**The ways in.** The sidebar's *Search* row (`askPage("search")`, heard by every page's
+`useChromeRequests`) and `space O` — on a board through the leader table (`boards`, which toggles the
+field), on every other page through `usePageKeys` — open the field. That chord is the one it has
+until depth 6 of #652 chooses one. The top bar's name (`data-dag-open-boards`), a file that could not
+be opened (`FileProblem`'s *Search*) and the welcome card open the search card directly: they are
+doors to Search, and `Finder` is the one component a page draws for both, told which with `opens`.
+
+**Every command the app has is published, not listed** (`src/ui/commands.ts`). There is no command
+table: a board's chords are `BINDINGS`, a page's are its top bar's `⋯` rows (`MoreItem`, Export's
+among them), and what works anywhere is the shell's. Each **publishes** its list while it is up —
+`useCommands(list, rank, live)` — and the field reads `commandsNow()` when it opens, the page's
+own first, one per id. A command is the callback its control or chord already runs, so nothing here
+is a second copy that could drift:
+
+| Source | Rank | What it lists |
+|---|---|---|
+| The top bar (`Toolbar`) | 0 | the page's `⋯` rows: Export's (as *Export board as SVG*: `MoreItem.phrase`, since the menu's *Board as SVG* leans on its menu), Board settings, Add a page, Copy link, Rename, Tags…, Lock |
+| The board page (`leaderCommands`) | 1 | the leader's chords, through `editor.run` — the editor's own switch, so a command does what its chord does — but not `space O` itself, nor `space A` and `space M`, which are the shell's |
+| The shell (`useShellCommands`, `src/ui/shellCommands.ts`) | 2 | New board, note, task, event, quiz and table in the open file's folder, New note from a template, the Assistant, the sidebar's toggle, Settings, Keyboard shortcuts, Trash, Send feedback, Lock or Unlock |
+
+A page kept behind the tab in front publishes nothing (`useTabActive`), so the field lists the front
+page's. A row that cannot run now is drawn **refused, in words** (*Read only* while locked, *Not
+available here* for a greyed row), and runs nothing. A command closes the field first and then runs,
+so what it opens is not under it.
+
+**Names in memory, words on the server.** Files, places and commands are matched in the page
+(`src/ui/findMatch.ts`): every word must be in the label or the path, folded as the index folds
+(accents and case); a label that starts with the first word ranks first, then one where every word
+starts a word, then the rest; then the shorter label. The names are folded once per listing and
+matched against React's deferred copy of the field (`useDeferredValue`), so a burst of keys is never
+held up by the list; on 10,000 names a key is one `includes` per name and a sort of what matched
+(`page.10000.find.*` in `limits.md`). **Passages are the search below**: `useSearch` on the same
+words, debounced, aborted when a newer query replaces it, newest answer wins, and a file already
+listed by its name is not listed again for its words (`byDocument`). Enter takes the first row for
+what is in the field *now*, not the deferred copy: a place, a file, a command, a settled passage, and
+otherwise the last row.
+
+**The keyboard.** The rows are real buttons — each a `ListRow` whose name is the button
+(`dag-listrow__main`), so the hover, the current file and **the one ring** are the list row's; the
+button's `::after` covers the row, so a press anywhere on it runs it. Down from the field is the first
+row, the arrows walk every row, Home and End the ends, up from the first is the field again, and a
+letter or Backspace on a row goes back into the field. Escape clears what is typed, then shuts.
+Tab walks the rows too, inside the dialog's trap. Under 720px a row is a finger's height and a
+passage's words take its second line.
+
+**Out, and why:** an `aria-activedescendant` combobox (the field keeping the focus while the arrows
+move a highlight), which would need a fourth way to draw a row's focus where `ListRow` has one;
+`#31` and `#tag` in the field — the search card has both, one row away; a second chord, which is depth
+6's; and the Settings panes as commands, which are Settings' own list.
+
+Names claimed, grepped first: `dag-find*`, `data-dag-find*`.
 
 ## Search
 
-`src/search/`. The search card (`space O`, the sidebar's Search, the board's own name)
+`src/search/`. The search card (find and run's last row, and the top bar's name)
 matches file names as it always has, and under them lists every match **in the text** of every board
 and note, in one ranked list. A result opens its document where the words are.
 

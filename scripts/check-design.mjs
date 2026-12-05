@@ -255,11 +255,47 @@ for (const { page, file, bar } of HEADER_PAGES) {
   }
 })(at("src"));
 
+/* ---- Find and run is one field, in three groups (#676) ---- */
+
+/*
+ * DESIGN.md's *Find and run*: three groups under label-voice labels, in a fixed order, then the last
+ * row that opens Search; and every row a `ListRow`, so the field draws no row of its own. Read off the
+ * component's source, which is where the order is written.
+ */
+const findProblems = [];
+{
+  const file = at("src", "ui", "FindRun.tsx");
+  const src = fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
+  if (!src) findProblems.push("src/ui/FindRun.tsx is missing");
+  else {
+    const labels = ['"Files and places"', '"Commands"', '"In the text"'];
+    const where = labels.map((l) => src.search(new RegExp(`section\\("[a-z]+", ${l}`)));
+    if (where.some((i) => i < 0))
+      findProblems.push(`a group's label is not drawn by section(): ${labels.filter((_, i) => where[i] < 0).join(", ")}`);
+    else if (!where.every((i, k) => k === 0 || where[k - 1] < i))
+      findProblems.push("the groups are not in the order Files and places, Commands, In the text");
+    const last = src.indexOf('"data-dag-find-search"');
+    if (last < 0 || last < Math.max(...where))
+      findProblems.push("the last row (data-dag-find-search) is not drawn after the three groups");
+    if (!/className="dag-find__label dag-voice-label"/.test(src))
+      findProblems.push("a group's label is not in the label voice (dag-voice-label)");
+    if (!/<ListRow\b/.test(src)) findProblems.push("the field's rows are not ListRow");
+    for (const other of ["dag-board", "dag-hit", "dag-board-row"])
+      if (new RegExp(`className=["{][^>]*\\b${other}\\b(?![-_])`).test(src))
+        findProblems.push(`the field draws a row of its own: ${other}`);
+  }
+}
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
   console.error("\nRename them in DESIGN.md to what the code calls them now, or add the name to PROPOSED in");
   console.error("scripts/check-design.mjs if DESIGN.md is proposing it.");
+  process.exit(1);
+}
+if (findProblems.length) {
+  console.error(`find and run is not drawn as DESIGN.md says (*Find and run*):\n`);
+  for (const p of findProblems) console.error(`  ${p}`);
   process.exit(1);
 }
 if (rowProblems.length) {
@@ -277,5 +313,5 @@ if (headerProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display`,
 );

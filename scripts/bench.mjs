@@ -1280,6 +1280,67 @@ async function pageGroup(n, s, v, b) {
     );
     await page.keyboard.press("Escape");
 
+    /* Find and run (#676): the sidebar's Search, typed into a key at a time. The names are matched in
+       the page's memory on every key and the passages are the server's, so what is measured is that
+       typing is never held up — the longest task on the page's main thread while the keys land —
+       and how soon each group answers. */
+    t = now();
+    let fieldOpen = "timeout";
+    try {
+      await page.locator("[data-dag-sidebar-search]").first().click({ timeout: 10_000 });
+      await page.locator("[data-dag-find-input]").waitFor({ timeout: STEP_MS });
+      fieldOpen = now() - t;
+    } catch {
+      /* fieldOpen stays timeout */
+    }
+    record(`${p}.find.open`, fieldOpen, "ms", "the sidebar's Search pressed to find and run's field");
+    if (fieldOpen !== "timeout") {
+      await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        w.__longest = 0;
+        w.__blocked = 0;
+        w.__watch = new PerformanceObserver((list) => {
+          for (const e of list.getEntries()) {
+            w.__longest = Math.max(w.__longest, e.duration);
+            w.__blocked += Math.max(0, e.duration - 50);
+          }
+        });
+        w.__watch.observe({ type: "longtask", buffered: false });
+      });
+      t = now();
+      let named = "timeout";
+      let passage = "timeout";
+      try {
+        /* A name — the vault's are `Note <i>` — then words only its text holds. */
+        await page.keyboard.type("note 12", { delay: 40 });
+        await page.locator("[data-dag-find-file]").first().waitFor({ timeout: STEP_MS });
+        named = now() - t;
+        await page.locator("[data-dag-find-input]").fill("");
+        t = now();
+        await page.keyboard.type("ledger", { delay: 40 });
+        await page.locator("[data-dag-find-hit]").first().waitFor({ timeout: STEP_MS });
+        passage = now() - t;
+      } catch {
+        /* stays timeout */
+      }
+      const typing = await page.evaluate(() => {
+        const w = /** @type {any} */ (window);
+        w.__watch.disconnect();
+        return { longest: w.__longest, blocked: w.__blocked };
+      });
+      record(`${p}.find.names`, named, "ms", "`note 12` typed at 40 ms a key to the first file named");
+      record(`${p}.find.passage`, passage, "ms", "`ledger` typed the same way to the first passage, the server's");
+      record(
+        `${p}.find.longest-task`,
+        typing.longest,
+        "ms",
+        "the longest main-thread task while both were typed (0: none over 50 ms)",
+      );
+      record(`${p}.find.blocking`, typing.blocked, "ms", "the main thread's blocking time over 50 ms while both were typed");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+    }
+
     /* The Tasks page: every note with a status (4% of the vault here), as a list. */
     t = now();
     let tasksAt = "timeout";

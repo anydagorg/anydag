@@ -74,6 +74,7 @@ import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
 import { TrashNotice, type Gone } from "./TrashNotice";
+import { useShellCommands } from "./shellCommands";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
 import { ToastHost } from "./Toast";
 import { TelemetryPrompt } from "@/telemetry/Prompt";
@@ -999,6 +1000,18 @@ export function Shell({
     }),
     [mode, reveal, create, renamed, retitle, idOf, files, openHome, openTasks, openCalendar, openQuizzes, openGraph, editTags],
   );
+
+  /* Find and run lists what works on every page (#676): the controls' own callbacks. */
+  useShellCommands({
+    current,
+    shown: mode !== null,
+    feedback: cloud,
+    assistant: assistantOn,
+    create,
+    toggleSidebar: toggle,
+    openTrash,
+    openAssistant,
+  });
 
   /* What Undo did with what came back: a favourite is a favourite again, under the name it has now,
      and the file that was open when it went is open again. */
