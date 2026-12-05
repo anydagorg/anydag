@@ -635,7 +635,7 @@ function ShowMenu({
           aria-label="What the calendar shows"
           data-dag-calendar-show-menu=""
         >
-          <p className="dag-calendar__show-head">Show</p>
+          <p className="dag-calendar__show-head dag-voice-label">Show</p>
           {CAL_KINDS.map((k) => (
             <button
               key={k}
@@ -656,7 +656,7 @@ function ShowMenu({
           ))}
           {projects.length || scope.kind !== "all" ? (
             <>
-              <p className="dag-calendar__show-head">Project</p>
+              <p className="dag-calendar__show-head dag-voice-label">Project</p>
               <select
                 className="dag-select dag-tasks__project"
                 aria-label="Show the calendar of"
@@ -683,7 +683,7 @@ function ShowMenu({
           ) : null}
           {tagged.length || tagFilter.kind !== "all" ? (
             <>
-              <p className="dag-calendar__show-head">Tag</p>
+              <p className="dag-calendar__show-head dag-voice-label">Tag</p>
               <TagSelect
                 list={list}
                 names={tagged}

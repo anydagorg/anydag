@@ -330,7 +330,7 @@ export function TasksView({
   const page = useRef<HTMLElement>(null);
   const [focusedRow, setFocusedRow] = useState<string | null>(null);
   const wantRow = useRef<string | null>(null);
-  const [rowHeight, setRowHeight] = useState(39);
+  const [rowHeight, setRowHeight] = useState(36);
   /* *Pick a date…* for several tasks: the browser's own picker, and the tasks it is for. */
   const picker = useRef<HTMLInputElement>(null);
   const [picking, setPicking] = useState<Row[]>([]);
@@ -1230,7 +1230,7 @@ function TaskRow({
       <span className="dag-tasks__cell dag-tasks__cell--items">
         {items ? (
           <span
-            className="dag-tasks__items"
+            className="dag-tasks__items dag-voice-fact"
             data-dag-task-items={`${items.done}/${items.total}`}
             title={`${items.done} of ${items.total} check items ticked`}
           >
@@ -1249,7 +1249,11 @@ function TaskRow({
       </span>
       <span className="dag-tasks__cell dag-tasks__cell--changed">
         {changed ? (
-          <span className="dag-tasks__changed" data-dag-task-changed="" title={`Changed ${new Date(changed).toLocaleString()}`}>
+          <span
+            className="dag-tasks__changed dag-voice-fact"
+            data-dag-task-changed=""
+            title={`Changed ${new Date(changed).toLocaleString()}`}
+          >
             <History size={12} strokeWidth={2} aria-hidden="true" />
             {sinceText(changed)}
           </span>
@@ -1612,7 +1616,7 @@ function Columns({
                       {chip(r) ? <ProjectChip project={chip(r)!.project} title={chip(r)!.title} /> : null}
                       {r.task.items ? (
                         <span
-                          className="dag-tasks__items"
+                          className="dag-tasks__items dag-voice-fact"
                           data-dag-task-items={`${r.task.items.done}/${r.task.items.total}`}
                           title={`${r.task.items.done} of ${r.task.items.total} check items ticked`}
                         >

@@ -244,7 +244,7 @@ export function Welcome({
 
         {recent.length && !empty ? (
           <section className="dag-welcome__section" data-dag-home-recent="">
-            <h2 className="dag-welcome__sectiontitle">Recent</h2>
+            <h2 className="dag-welcome__sectiontitle dag-voice-label">Recent</h2>
             <div className="dag-welcome__rows">
               {recent.map((file) => {
                 const Icon = KIND_ICON[file.kind];
@@ -260,7 +260,7 @@ export function Welcome({
                   >
                     <Icon {...ICON} aria-hidden="true" />
                     <span className="dag-welcome__rowtitle">{list.titles[file.name] ?? leaf(file.name)}</span>
-                    <span className="dag-welcome__rowmeta">{KIND_WORD[file.kind]}</span>
+                    <span className="dag-welcome__rowmeta dag-voice-fact">{KIND_WORD[file.kind]}</span>
                   </button>
                 );
               })}
@@ -270,7 +270,7 @@ export function Welcome({
 
         {due.length && !empty ? (
           <section className="dag-welcome__section" data-dag-home-due="">
-            <h2 className="dag-welcome__sectiontitle">Due soon</h2>
+            <h2 className="dag-welcome__sectiontitle dag-voice-label">Due soon</h2>
             <div className="dag-welcome__rows">
               {due.map(({ name, task, title }) => (
                 <button
@@ -283,7 +283,7 @@ export function Welcome({
                 >
                   <SquareCheckBig {...ICON} aria-hidden="true" />
                   <span className="dag-welcome__rowtitle">{title}</span>
-                  <span className="dag-welcome__rowmeta">
+                  <span className="dag-welcome__rowmeta dag-voice-fact">
                     {task.due === today() ? "Due today" : overdue(task) ? "Overdue" : `Due ${task.due}`}
                   </span>
                 </button>

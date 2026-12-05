@@ -213,7 +213,7 @@ export function DueLabel({ task }: { task: Task }) {
 export function WhoMark({ who, hook }: { who: string | undefined; hook: string }) {
   if (!who) return null;
   return (
-    <span className="dag-task-who" {...{ [hook]: who }} title={`Handed to ${who}`}>
+    <span className="dag-task-who dag-voice-fact" {...{ [hook]: who }} title={`Handed to ${who}`}>
       {`for ${who}`}
     </span>
   );

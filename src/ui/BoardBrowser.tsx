@@ -131,7 +131,7 @@ const TAG_TYPED = /^#([^\s#]*)$/;
  */
 const TASK_TYPED = /^#(\d{1,9})$/;
 
-/** What `#31` typed into the box names: the number, and the task carrying it — the lesser name of two. */
+/** What `#31` typed into the box names: the number, and the task carrying it — of two, the shortest name. */
 function typedTask(
   query: string,
   tasks: Readonly<Record<string, { number?: number }>>,
@@ -160,12 +160,12 @@ function NumberedTask({
 }) {
   return (
     <section className="dag-hits" aria-label="Task" data-dag-search-numbered={number}>
-      <h2 className="dag-hits__head">Task</h2>
+      <h2 className="dag-hits__head dag-voice-label">Task</h2>
       {name ? (
         <button type="button" className="dag-board" data-dag-search-task={name} title={name} onClick={() => onOpen(name)}>
           <KindMark kind="note" className="dag-board__kind" />
           {titles[name] ?? leaf(name)}
-          <span className="dag-board__what">{`#${number}`}</span>
+          <span className="dag-board__what dag-voice-fact">{`#${number}`}</span>
         </button>
       ) : (
         <p className="dag-panel__empty" data-dag-search-task-none="">
@@ -191,7 +191,7 @@ function TagOptions({
 }) {
   return (
     <section className="dag-hits" aria-label="Tags" data-dag-search-tags="">
-      <h2 className="dag-hits__head">Tags</h2>
+      <h2 className="dag-hits__head dag-voice-label">Tags</h2>
       {offered.map((t) => (
         <button
           key={t.name}
@@ -202,7 +202,7 @@ function TagOptions({
         >
           <span className="dag-tag__dot dag-board__kind" style={hueVars(t.hue)} aria-hidden="true" />
           {t.name}
-          <span className="dag-board__what">{t.count === 1 ? "1 document" : `${t.count} documents`}</span>
+          <span className="dag-board__what dag-voice-fact">{t.count === 1 ? "1 document" : `${t.count} documents`}</span>
         </button>
       ))}
       {offered.length === 0 ? (
@@ -617,7 +617,7 @@ export function BoardBrowser({
           >
             <KindMark kind={kind} name={name} className="dag-board__kind" />
             {labelOf(entry)}
-            <span className="dag-board__what">{tasks[name] ? "task" : events[name] ? "event" : kind}</span>
+            <span className="dag-board__what dag-voice-fact">{tasks[name] ? "task" : events[name] ? "event" : kind}</span>
           </button>
         </div>
       );
@@ -766,7 +766,7 @@ export function BoardBrowser({
 
         {terms.length > 0 && (split.hits.length > 0 || hits.length === 0) ? (
           <section className="dag-hits" aria-label={split.hits.length > 0 ? "In the text" : undefined} data-dag-hits="">
-            {split.hits.length > 0 ? <h2 className="dag-hits__head">In the text</h2> : null}
+            {split.hits.length > 0 ? <h2 className="dag-hits__head dag-voice-label">In the text</h2> : null}
             {split.hits.map((h, i) => (
               <button
                 /* With its place: two units of one document can share a part — two blocks with no

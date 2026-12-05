@@ -284,7 +284,7 @@ export function TrashView({ onOpen }: { onOpen(kind: FileKind, name: string): vo
                         <span className="dag-trash__title" title={e.name}>
                           {nameOf(e)}
                         </span>
-                        <span className="dag-trash__meta">
+                        <span className="dag-trash__meta dag-voice-fact">
                           {what}
                           {where ? ` · in ${where}` : ""}
                         </span>

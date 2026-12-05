@@ -1,0 +1,21 @@
+
+/* Depth L4 adds: file text, the table of promises, the quiet band, and the two whole-page frames side by side. */
+.vp { background: var(--bg); }
+.band { background: var(--fill-1); }
+.rule { background: var(--strong); border-radius: 2px; }
+.fold { border-top: 1px dashed var(--fill-3); }
+.field.page { opacity: 1; }
+.page { overflow: hidden; }
+.page svg { display: block; width: 100%; height: 100%; }
+.code { overflow: hidden; }
+.src { margin: 0; padding: calc(20 * var(--u)); font: 400 calc(12.5 * var(--u)) / 1.7 ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg); }
+.prom { padding: calc(14 * var(--u)) calc(22 * var(--u)); }
+.prom div { display: flex; justify-content: space-between; gap: calc(12 * var(--u)); padding: calc(15 * var(--u)) 0; border-bottom: 1px solid var(--line); }
+.prom div:last-child { border-bottom: 0; }
+.prom span { color: var(--soft); } .prom b { font-weight: 600; text-align: right; }
+.bx.on { stroke: var(--strong); stroke-width: 2; }
+.ar { fill: none; stroke: var(--strong); stroke-width: 1.6; }
+.ed.dash { stroke-dasharray: 4 4; }
+.k3 { fill: var(--fill-3); }
+.whole { display: grid; grid-template-columns: minmax(0, 1440fr) minmax(0, 470fr); gap: 20px; align-items: start; }
+@media (max-width: 700px) { .whole { grid-template-columns: 1fr; } .whole .fr:last-child { max-width: 300px; } }

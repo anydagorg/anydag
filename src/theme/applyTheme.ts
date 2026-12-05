@@ -79,6 +79,7 @@ const UI_UNITS: Record<keyof Theme["ui"], "px" | "ms" | ""> = {
   layer: "",
   motion: "ms",
   control: "px",
+  row: "px",
   focus: "px",
   space: "px",
 };
