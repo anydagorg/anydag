@@ -336,6 +336,15 @@ border between sections and no rule under the tools. The label is heavy because 
 inside a list, heavy still means current or needs you. **Housekeeping carries no visible label**:
 it is the foot, and its own words name what it holds.
 
+**A short window shrinks the places, never the foot or the tree** (#854, decisions 3.4 and 5.2). The column
+is a flex column and its parts give way in one order: `dag-sidebar__places` is `flex: 0 1 auto` with its
+own scroll (the label above it stays; never under two rows), the tools and the foot keep their height,
+and `dag-sidebar__tree` takes what is left but never less than four rows (`--sidebar-tree-rows`, three
+of the sheet's 44px rows on a phone). Settings is therefore always inside the window and the files always
+show their rows; with Tasks folded open at 1024 × 700 the places scroll. A window too short even for those
+minimums (a phone on its side) makes the sheet scroll as one column with the foot sticky at the glass.
+`e2e/sidebar-room.spec.ts` measures it at 390 × 844, 1024 × 700 and 1440 × 900.
+
 **A place can be put away from its own menu**, the `⋯` on its row (`data-dag-sidebar-place-more`,
 also `shift+F10` and a right-click), whose one entry is *Put away*. It is remembered as the
 preference `dag:sidebar-places` in `PREF_KEYS`, the person's and the same in every vault, as a comma
@@ -1357,7 +1366,10 @@ for a narrow window and no second column for a wide one.
   Start.
 - **A row's name is its one control and covers the row** (`dag-home__open`, which is also the row's
   `dag-listrow__main`), so a press anywhere opens it and the keyboard's focus draws the row's ring.
-  An overdue task is the *needs you* state, said in words (*Overdue, Tue 1 Dec*).
+  An overdue task is the *needs you* state, said in words (*Overdue, Tue 1 Dec*) **as a task list says it**:
+  the words at the row's end are heavy and `dangerText` (`dag-task-due[data-overdue]`), not the fact
+  voice, whose regular slate would take the row's heavy end back (#855); *Due today* beside it stays the
+  quiet fact.
 - **Start is buttons**, the chrome's `Button` (`dag-home__starts`), and *From a template* when the
   vault has templates. **In an empty vault Start grows**: under the state form's heading (*This vault
   is empty*), every kind of file is a row with one line on what it is for, then the two ways a vault
