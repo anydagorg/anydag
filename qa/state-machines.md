@@ -196,7 +196,7 @@ Cells of the documents themselves, which the same loop writes:
 | open → save untouched | any body (BOM, lists, fences, math, tables, callouts) | the same bytes | held (N1) |
 | edit one paragraph → save | — | that paragraph's bytes only (and a blank line next to it where it had none, by design) | held (N2) |
 | two writers on different lines | `merge3` | both changes kept | held (N3) |
-| open a note whose properties Obsidian emptied (`---\n---`) | — | an empty block, the body shown | **broken F-05** (text up to the next `---` rule hidden) |
+| open a note whose properties Obsidian emptied (`---\n---`) | — | an empty block, the body shown | held since #867 (F-05: the text up to the next `---` rule was hidden) |
 | table: any op list naming what is not there | — | refused, no byte changed | held (T3) |
 | table: delete the last column | — | refused, or the rows kept | held: refused (F-07, fixed in #844) |
 | table: add, move or remove rows and columns, type cells | — | ids kept, values read back, no diagnostics | held (T1, T2, T4); cells typed `<br>` or `\|` too (F-06, fixed #872) |
