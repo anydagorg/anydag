@@ -97,6 +97,9 @@ the same workers, which have already imported what it imports — the server, th
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04, fixed | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
+| `server/stale.test.ts` | PR14: every write route that takes a `base`, two at once against both orders, a stale write a 409 with the winner's text; F-40, F-41, F-42 | J-TASKS, J-EVENTS, J-NOTES |
+| `server/refuse.test.ts` | PR18: every write route's body generated from its OpenAPI schema and bent off it, R1–R5; F-43 to F-47 | — |
+| `server/mcp.test.ts` | PR19: the same op sequences through the routes and through the MCP tools, the same refusals and files ; F-48 | — |
 | `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-18–F-22 | J-BOARDS, J-SHELL |
 | `phase2/sync.test.ts` | the convergence harness on the seeds that broke it; F-09. **Not in the gate** — see *Phase 2* | J-SYNC |
 
@@ -198,6 +201,15 @@ request that found it files it and commits it as above.
 | F-20 | #587 | `ui/reply.test.ts` | `it.fails` |
 | F-21 | #589 | `ui/reply.test.ts` | `it.fails` |
 | F-22 | #882 | `ui/reply.test.ts` | `it.fails` |
+| F-40 | #907 | `server/stale.test.ts` | `it.fails` |
+| F-41 | #908 | `server/stale.test.ts` | `it.fails` |
+| F-42 | #909 | `server/stale.test.ts` | `it.fails` |
+| F-43 | #910 | `server/refuse.test.ts` | `it.fails` |
+| F-44 | #911 | `server/refuse.test.ts` | `it.fails` |
+| F-45 | #912 | `server/refuse.test.ts` | `it.fails` |
+| F-46 | #913 | `server/refuse.test.ts` | `it.fails` |
+| F-47 | #914 | `server/refuse.test.ts` | `it.fails` |
+| F-48 | #918 | `server/mcp.test.ts` | `it.fails` |
 
 ## Where a board's identity lives (PR15)
 
