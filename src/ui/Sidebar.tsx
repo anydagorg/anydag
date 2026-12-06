@@ -81,11 +81,21 @@ import { useVaults } from "@/vault/useVaults";
 
 import { askPage, type ChromeRequest } from "./chrome";
 import { Lockup } from "./Logo";
-import { PlaceRow, PinnedTaskRow, TaskPlaceRow } from "./PlaceRow";
+import { PlaceRow, PinnedTaskRow, PinnedViewRow, TaskPlaceRow } from "./PlaceRow";
 import { PLACES, useAwayPlaces, type PlaceId } from "./places";
-import { TASK_PLACES_SHOWN, taskPlaceCount, type TaskPlaceId } from "./taskPlaces";
-import { isPinned, pinnedProjects, useTaskPins, type TaskPin } from "./taskPins";
+import { askRename, removeKeptView, useKeptList } from "./keptStore";
+import {
+  keptIdOf,
+  keptPlace,
+  TASK_PLACES_SHOWN,
+  taskPlaceCount,
+  type KeptPlace,
+  type TaskPlaceId,
+  type TasksPlace,
+} from "./taskPlaces";
+import { isPinned, pinnedPlaces, useTaskPins, type TaskPin } from "./taskPins";
 import { usePlanNow } from "./TaskPlan";
+import { taskAim } from "./TaskFileDrop";
 import { holdStill, startDrag } from "./pointerDrag";
 import { copyText } from "./clipboard";
 import { appLink } from "@/refs/link";
@@ -167,6 +177,22 @@ export const folderKey = (path: string): string => `folder:${path}`;
 const rowKey = (r: Row): string => (r.type === "folder" ? folderKey(r.path) : keyOf(r.entry));
 
 const whereOf = (r: Row): string => (r.type === "folder" ? r.path : r.entry.name);
+
+/** The files a drag carries: the selection's, else the row's own — none for a folder alone. */
+const filesOf = (group: Picked | null, r: Row) => (group ? group.files : r.type === "file" ? [r.entry] : []);
+
+/**
+ * Files held off the column and over a board's canvas, at `x`, `y`: the canvas marked, and what
+ * letting them go there does — a card for each, the one the library's *Your notes* places (a task's
+ * status, a note's text, a board as a link). `null` anywhere else.
+ */
+function aimCanvas(files: PlaceFile["files"], hit: Element | null, x: number, y: number): (() => void) | null {
+  const canvas = files.length ? hit?.closest<HTMLElement>(".dag-viewport") : null;
+  if (!canvas || hit?.closest("[data-dag-sidebar]")) return null;
+  canvas.dataset.dagDropFile = "";
+  const detail: PlaceFile = { files: files.map((f) => ({ kind: f.kind, name: f.name })), x, y };
+  return () => void document.dispatchEvent(new CustomEvent("dag:place-file", { detail }));
+}
 
 const EMPTY: string[] = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
@@ -537,11 +563,11 @@ export function Sidebar({
   /** Whether the Tasks page is what is open, which its entry marks as the current page. */
   tasksOpen?: boolean;
   /** The place inside Tasks that is open, when the page is one; `null` on every other page. */
-  taskPlace?: TaskPlaceId | null;
+  taskPlace?: TasksPlace | null;
   /** Open the Tasks page, on its home place. Absent where there is none to open. */
   onTasks?(): void;
   /** Open one of the places under Tasks, from its row. */
-  onTaskPlace?(place: TaskPlaceId): void;
+  onTaskPlace?(place: TaskPlaceId | KeptPlace): void;
   /** Whether the Calendar page is what is open, and the way there. */
   calendarOpen?: boolean;
   onCalendar?(): void;
@@ -1237,15 +1263,16 @@ export function Sidebar({
     /* A selected row picked up with others selected carries all of them: into a folder, or
        onto the canvas as a card for every file in it — not the folders, which have no card, and not
        the board the canvas is. */
-    const carried = (g: Picked | null) =>
-      (g ? g.files : line.type === "file" ? [line.entry] : []).filter((f) => !(f.kind === "board" && f.name === board));
+    const carried = (g: Picked | null) => filesOf(g, line).filter((f) => !(f.kind === "board" && f.name === board));
     let group = sel.has(key) && chosenCount > 1 ? chosen : null;
     let placing = carried(group);
     let to: string | null = null;
-    /* Where on the glass a file would land on the canvas, when that is what the pointer is over. */
-    let onto: { x: number; y: number } | null = null;
+    /* What letting go does where that is no folder: a card on the canvas, or a place of Tasks (#729). */
+    let elsewhere: (() => void) | null = null;
+    const tasks = taskAim();
     let spring: { path: string; timer: number } | null = null;
     const clearMarks = () => {
+      tasks.clear();
       for (const el of overMarks(listRef.current)) delete el.dataset.dagSidebarOver;
       for (const el of document.querySelectorAll<HTMLElement>("[data-dag-drop-file]")) delete el.dataset.dagDropFile;
     };
@@ -1298,17 +1325,10 @@ export function Sidebar({
     const aim = () => {
       clearMarks();
       to = null;
-      onto = null;
       const hit = document.elementFromPoint(at.x, at.y);
-      /* Off the column and over a board's canvas, a file is a card to place: the one the library's
-         *Your notes* places — a task's status, a note's text, a board as a link. Not the board that
-         is open, which would be a card of itself. */
-      const canvas = placing.length ? hit?.closest<HTMLElement>(".dag-viewport") : null;
-      if (canvas && !hit?.closest("[data-dag-sidebar]")) {
-        canvas.dataset.dagDropFile = "";
-        onto = { x: at.x, y: at.y };
-        return;
-      }
+      /* A place of Tasks, else the canvas: not a card of the board that is open, which would be one of itself. */
+      elsewhere = tasks.aim(filesOf(group, line), hit, ghost) ?? aimCanvas(placing, hit, at.x, at.y);
+      if (elsewhere) return unspring();
       const over = hit?.closest<HTMLElement>("[data-dag-sidebar-drop]");
       const shut = over?.dataset.dagSidebarShut;
       if (shut !== undefined && spring?.path !== shut) {
@@ -1354,11 +1374,9 @@ export function Sidebar({
             dragged.current = true;
             return void refuseLocked();
           }
-          if (onto && placing.length) {
+          if (elsewhere) {
             dragged.current = true;
-            const detail: PlaceFile = { files: placing.map((f) => ({ kind: f.kind, name: f.name })), ...onto };
-            document.dispatchEvent(new CustomEvent("dag:place-file", { detail }));
-            return;
+            return elsewhere();
           }
           if (to === null) return;
           dragged.current = true;
@@ -1397,7 +1415,11 @@ export function Sidebar({
   /* Whether the Tasks row is unfolded is the person's, and a preference: absent is open. */
   const tasksUnfolded = usePref(TASKS_OPEN, "1") !== "0";
   const now = usePlanNow();
-  const pinned = useMemo(() => pinnedProjects(taskPins, ids, projects), [taskPins, ids, projects]);
+  /* The kept views are asked for only when a pin or the page in front is one (#731). */
+  const views = useKeptList(
+    tasksUnfolded && (taskPins.some((p) => p.kind === "view") || keptIdOf(taskPlace ?? null) !== null),
+  )?.views;
+  const pinned = useMemo(() => pinnedPlaces(taskPins, ids, projects, views ?? []), [taskPins, ids, projects, views]);
   const placeOpen = {
     home: onHome,
     tasks: onTasks,
@@ -1419,7 +1441,9 @@ export function Sidebar({
     !trashOpen &&
     !assistantOpen;
   /* The place row is current; the Tasks row is too only while its places are not drawn. */
-  const taskPlaceDrawn = TASK_PLACES_SHOWN.some((p) => p.id === taskPlace);
+  const taskPlaceDrawn =
+    TASK_PLACES_SHOWN.some((p) => p.id === taskPlace) ||
+    pinned.some((p) => p.kind === "view" && keptPlace(p.view.id) === taskPlace);
   const currentPlace: Record<PlaceId, boolean> = {
     home: homeOpen,
     tasks: tasksOpen && (!tasksUnfolded || !taskPlaceDrawn),
@@ -1557,19 +1581,33 @@ export function Sidebar({
                         onOpen={() => onTaskPlace?.(taskPlaceRow.id)}
                       />
                     ))}
-                    {pinned.map((name) => (
-                      <PinnedTaskRow
-                        key={name}
-                        name={name}
-                        title={titles[name] ?? leaf(name)}
-                        current={note === name}
-                        onOpen={() => onOpen("note", name)}
-                        onUnpin={() => {
-                          const id = ids[name];
-                          if (id) setTaskPin({ kind: "project", id }, false);
-                        }}
-                      />
-                    ))}
+                    {pinned.map((pin) =>
+                      pin.kind === "view" ? (
+                        <PinnedViewRow
+                          key={`view:${pin.view.id}`}
+                          id={pin.view.id}
+                          title={pin.view.name}
+                          current={taskPlace === keptPlace(pin.view.id)}
+                          locked={locked}
+                          onOpen={() => onTaskPlace?.(keptPlace(pin.view.id))}
+                          onRename={() => askRename(pin.view)}
+                          onUnpin={() => setTaskPin({ kind: "view", id: pin.view.id }, false)}
+                          onRemove={() => void removeKeptView(pin.view)}
+                        />
+                      ) : (
+                        <PinnedTaskRow
+                          key={pin.name}
+                          name={pin.name}
+                          title={titles[pin.name] ?? leaf(pin.name)}
+                          current={note === pin.name}
+                          onOpen={() => onOpen("note", pin.name)}
+                          onUnpin={() => {
+                            const id = ids[pin.name];
+                            if (id) setTaskPin({ kind: "project", id }, false);
+                          }}
+                        />
+                      ),
+                    )}
                   </div>
                 ) : null}
               </Fragment>

@@ -29,6 +29,10 @@ export const NEVER_IN_CHAT = new Set([
   "quiz_threshold",
   "trash_empty",
   "file_upload",
+  /* A task is handed to the Assistant by the person, and the turn's end hands it back (#733): a chat
+     taking or handing back a task itself would be the agent doing the app's half. */
+  "task_take",
+  "task_hand_back",
 ]);
 
 const changeBlock: Tool = {

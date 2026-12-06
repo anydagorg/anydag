@@ -41,6 +41,21 @@ const TASK =
   "---\ntitle: Interview customers\nkind: task\nnumber: 31\nstate: in-progress\npriority: high\nweek: 2026-W49\nday: 2026-12-03\n---\nFive calls.\n";
 
 describe("POST /__board/turn", () => {
+  it("makes a note a task in a week, in Todo and in one write, which its answer undoes (#729)", async () => {
+    write(env.root, "n.md", "# Ship it\n");
+    const got = await turn({ name: "n", to: "task", week: "2026-W49" });
+    expect(got.task).toMatchObject({ state: "todo", week: "2026-W49", number: 1 });
+    expect(got.files).toHaveLength(1);
+    expect(got.files[0].was).toBe("# Ship it\n");
+  });
+
+  it("refuses a week that does not read, or one sent with another kind (#729)", async () => {
+    write(env.root, "n.md", "# Ship it\n");
+    expect((await post("/__board/turn", { name: "n", to: "task", week: "soon" })).status).toBe(400);
+    expect((await post("/__board/turn", { name: "n", to: "event", week: "2026-W49" })).status).toBe(400);
+    expect(text("n")).toBe("# Ship it\n");
+  });
+
   it("turns a task into a note and back to the same bytes, with the same number", async () => {
     write(env.root, "t.md", TASK);
     const there = await turn({ name: "t", to: "note" });

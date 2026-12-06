@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { HUE_ORDER, type Hue } from "../../src/dsl/ir";
 import { eventOf, isDay } from "../../src/note/event";
+import { findView } from "../../src/note/keptview";
 import { cleanTitle } from "../../src/note/format";
 import {
   PROJECT_STATES,
@@ -56,6 +57,8 @@ import { matchKept, tieKey, tiesAsked, type KeptRow, type Tie } from "../../src/
 import type { Plan } from "../../src/note/plan";
 import { plusWeeks } from "../../src/note/week";
 import { joinOf, withJoin } from "../../src/note/project";
+import { ORDER_KEYS } from "../../src/note/taskview";
+import { viewShape } from "../schema/views";
 import { TURN_KINDS } from "../../src/note/turn";
 import { FetchRefused, fetchFile, type Fetched } from "../fetch";
 import { endsBeforeItStarts, placed, withTitle } from "../frontmatter";
@@ -352,6 +355,13 @@ function eventDays(event: { start: string; end?: string }): [string, string] {
 }
 
 /** Whether `task` is in the state and has the number `task_list` asked for, when it asked. */
+/** `task_list`'s `who`: the agent a task is handed to, ignoring case, or `none` for the person's own. */
+const heldBy = (task: Task, who: string | undefined): boolean => {
+  const want = who?.trim().toLowerCase();
+  if (!want) return true;
+  return want === "none" ? !task.who : task.who?.toLowerCase() === want;
+};
+
 const asked = (task: Task, state: TaskState | undefined, number: number | undefined): boolean =>
   (!state || task.state === state) && (number === undefined || task.number === number);
 
@@ -1222,7 +1232,7 @@ const taskTools: Tool[] = [
       "Every task — a note whose frontmatter says `kind: task` — with its `number` (`#31`, the vault's count; null until one is minted), title, `state`, priority (`urgent`, `high`, `medium`, `low`, or null for none), due date (a deadline), start date, `week` (the week it is planned for, `2026-W49`; null for none) and `day` (its pick inside that week; null for none — `task_plan` sets both, `task_week` lists a week), `who` (the agent it is handed to; null for the person's own) and the project it is in (its name, off the task's `project:` line) and the milestone it names, in the Tasks page's order: in progress, in review, todo, inbox, backlog, done, cancelled, each by due date then title. A task with a start and a due date spans the days between on the calendar. A note with only a `status:` line is not a task.\n\n" +
         "The seven states: `inbox` (captured, not yet decided), `backlog` (worth doing, not now), `todo` (next), `in-progress`, `in-review` (the work is back and waits for the person), `done`, `cancelled`.\n\n" +
         "`parent` is the number of the task it is a sub-task of and `blocked_by` the number of the task it waits on, each null for none; `subtasks` is a parent's count, `{done, total}` of its sub-tasks with a cancelled one counted in neither (null when it has none), and `blocked` is true while the task it waits on is listed and not finished.\n\n" +
-        "`number` finds one task by its number (`31` or `#31`). `project` narrows to one project, named by its name or its note — wherever a task's file is — or `none` for the tasks in no project. `state` narrows to one state. `tag` narrows to the tasks carrying one tag, ignoring case — or `none` for those carrying none.",
+        "`number` finds one task by its number (`31` or `#31`). `project` narrows to one project, named by its name or its note — wherever a task's file is — or `none` for the tasks in no project. `state` narrows to one state. `tag` narrows to the tasks carrying one tag, ignoring case — or `none` for those carrying none. `who` narrows to the tasks handed to one agent, by its name — what an agent asks to find the work handed to it, or sent back to it — or `none` for the person's own.",
     ),
     write: false,
     input: {
@@ -1230,9 +1240,10 @@ const taskTools: Tool[] = [
       project: z.string().optional(),
       state: z.enum(STATES).optional(),
       tag: tagInput,
+      who: z.string().optional(),
       vault,
     },
-    run: async ({ number, project, state, tag, vault: v }, kit) => {
+    run: async ({ number, project, state, tag, who, vault: v }, kit) => {
       const got = await kit.api("GET", "/__board/list", { vault: v });
       const names = projectNames(got.projects, got.titles);
       const inProject = projectFilter(project, got);
@@ -1241,7 +1252,7 @@ const taskTools: Tool[] = [
       const tasks = [];
       for (const [name, task] of Object.entries<any>(got.tasks)) {
         const home = homeOf(got, names, name);
-        if (!inProject(home) || !asked(task, state, only) || !tagged(tag, got.tags?.[name])) continue;
+        if (!inProject(home) || !asked(task, state, only) || !tagged(tag, got.tags?.[name]) || !heldBy(task, who)) continue;
         const called = home === null ? null : (got.titles[home] ?? leafOf(home));
         const milestone = got.joins?.[name]?.milestone ?? null;
         tasks.push(taskRow(name, task, got.titles[name] ?? null, called, milestone, got.tags?.[name] ?? [], related.get(name)));
@@ -1394,13 +1405,40 @@ const taskTools: Tool[] = [
     ),
     write: true,
     input: { name: z.string(), text: z.string(), vault },
-    run: ({ name, text, vault: v }, kit) => {
-      kit.needWrite("add to a task's log");
-      if (!logText(text)) throw new ToolError("say something: `text` is empty");
-      return kit.api("POST", "/__board/task/log", { vault: v, body: { name, text } });
+    run: withLine("/__board/task/log", "add to a task's log", "say something: `text` is empty"),
+  }),
+  tool({
+    name: "task_take",
+    description: withNote(
+      "Take a task to work on it (#733): it is `in-progress` and its `who` names you, and its log says so (`Todo to In progress`, `Handed to <who>`). `who` is your own name as the person would know you — `claude-code`, `codex` — never `assistant`, which is the app's own Assistant. Find the work handed or sent back to you with `task_list` and your `who`; a task another agent holds is refused until it is handed back. The task's text is the brief. Report what you do with `task_log`, and hand it back with `task_hand_back` when you are done, or when you stop.",
+    ),
+    write: true,
+    input: { name: z.string(), who: z.string(), vault },
+    run: ({ name, who, vault: v }, kit) => {
+      kit.needWrite("take a task");
+      if (!who.trim()) throw new ToolError("say who you are: `who` is empty");
+      return kit.api("POST", "/__board/task/take", { vault: v, body: { name, who } });
     },
   }),
+  tool({
+    name: "task_hand_back",
+    description: withNote(
+      "Hand a task back to the person (#733): `text` says what you did, in a sentence or two, and is written to its log; then it is `in-review` — the work is back and waits for the person — its `who` line goes, and the log says `In progress to In review` and `Back from <who>`. Hand it back too when you stop before finishing, and say why. The person finishes it, or sends it back with a line, and `task_list` with your `who` finds it again. A task finished meanwhile stays finished.",
+    ),
+    write: true,
+    input: { name: z.string(), text: z.string(), vault },
+    run: withLine("/__board/task/back", "hand a task back", "say what you did: `text` is empty"),
+  }),
 ];
+
+/** A task tool whose answer is a line for the log: refused when `text` is blank, sent to `route` otherwise. */
+function withLine(route: string, doing: string, blank: string) {
+  return ({ name, text, vault: v }: { name: string; text: string; vault?: string }, kit: Kit) => {
+    kit.needWrite(doing);
+    if (!logText(text)) throw new ToolError(blank);
+    return kit.api("POST", route, { vault: v, body: { name, text } });
+  };
+}
 
 /* -- how tasks know each other (#718) ----------------------------------------------------------- */
 
@@ -2034,6 +2072,95 @@ const tagTools: Tool[] = [
   }),
 ];
 
+/** A kept view as `GET /__board/views` says it. */
+interface SentView {
+  id: string;
+  name: string;
+  view: Record<string, unknown>;
+}
+
+/** The kept views and the `base` a change is made under, and the one `ref` names. */
+async function keptView(kit: Kit, ref: string, v: string | undefined): Promise<{ view: SentView; base: string }> {
+  const got = await kit.api("GET", "/__board/views", { vault: v });
+  const view = findView(got.views as SentView[], ref);
+  if (!view) throw new ToolError(`no kept view \`${ref}\` — \`view_list\` says which there are`);
+  return { view, base: got.base as string };
+}
+
+/** What a view shows, as `view_keep` takes it: the fields `.anydag/views.json` holds. */
+const VIEW_INPUT = viewShape(z.object({ by: z.enum(ORDER_KEYS), dir: z.enum(["first", "last"]) }));
+
+const viewTools: Tool[] = [
+  tool({
+    name: "view_list",
+    description: withNote(
+      'The vault\'s kept views: each a Filter, an Order and a Display of its tasks under a name, which the app shows as a place of its Tasks module. Each has an `id`, a `name` and its `view`: `layout` (list or board), `group`, `order` and `tie` (what it is ordered by, and what breaks ties), and what it narrows by — `text`, `status`, `priority`, `project` (titles, `""` for the tasks in none), `due`, `tag` (`""` for the tasks with no tag). A field it does not narrow by is left out.\n\n' +
+        "`view_read` answers the tasks of one.",
+    ),
+    write: false,
+    input: { vault },
+    run: ({ vault: v }, kit) => kit.api("GET", "/__board/views", { vault: v }),
+  }),
+  tool({
+    name: "view_read",
+    description: withNote(
+      "The tasks of a kept view, named by its `id` or its name, as the app draws it today: in its order, each with the `group` it stands under, empty groups left out. `missingProjects` are the projects it narrows to that no note is called, which therefore match nothing.",
+    ),
+    write: false,
+    input: { view: z.string(), vault },
+    run: ({ view, vault: v }, kit) => kit.api("GET", "/__board/views/tasks", { vault: v, query: { view } }),
+  }),
+  tool({
+    name: "view_keep",
+    description: withNote(
+      "Keep a view of the tasks under a name, or write a kept one again. Without `id`, a new view: `name` is required, and a part left out is the plain view's — a list grouped by status, by due date, narrowed by nothing. With `id` (or a kept view's name there), the parts sent replace that view's and the rest stay; `name` renames it too.\n\n" +
+        "Only the vault's list of views changes: no task is touched. Two views cannot have one name.",
+    ),
+    write: true,
+    input: { name: z.string().optional(), id: z.string().optional(), ...VIEW_INPUT, vault },
+    run: async ({ name, id, vault: v, ...parts }, kit) => {
+      kit.needWrite("keep a view");
+      const sent = Object.fromEntries(Object.entries(parts).filter(([, x]) => x !== undefined));
+      let body: Record<string, unknown>;
+      if (id === undefined) {
+        if (!name) throw new ToolError("pass `name`: what the view is called");
+        const { base } = await kit.api("GET", "/__board/views", { vault: v });
+        body = { base, name, view: sent };
+      } else {
+        const { view, base } = await keptView(kit, id, v);
+        body = { base, id: view.id, ...(name ? { name } : {}), view: { ...view.view, ...sent } };
+      }
+      return kit.api("POST", "/__board/views/keep", { vault: v, body });
+    },
+  }),
+  tool({
+    name: "view_rename",
+    description: withNote("Rename a kept view, named by its `id` or its name. What it shows stays."),
+    write: true,
+    input: { view: z.string(), to: z.string(), vault },
+    run: async ({ view: ref, to, vault: v }, kit) => {
+      kit.needWrite("rename a view");
+      const { view, base } = await keptView(kit, ref, v);
+      return kit.api("POST", "/__board/views/rename", { vault: v, body: { base, id: view.id, name: to } });
+    },
+  }),
+  tool({
+    name: "view_remove",
+    description: withNote(
+      "Remove a kept view, named by its `id` or its name: no task is touched. **Only when the person asked, and pass `confirm` as the view's name.** The answer's `view` is what it was, for `view_keep` to make again.",
+    ),
+    write: true,
+    input: { view: z.string(), confirm: z.string().default(""), vault },
+    run: async ({ view: ref, confirm, vault: v }, kit) => {
+      kit.needWrite("remove a view");
+      const { view, base } = await keptView(kit, ref, v);
+      if (confirm.toLowerCase() !== view.name.toLowerCase())
+        throw new ToolError(`to remove \`${view.name}\`, ask the person, and pass \`confirm\` as its name`);
+      return kit.api("POST", "/__board/views/remove", { vault: v, body: { base, id: view.id } });
+    },
+  }),
+];
+
 const findTools: Tool[] = [
   tool({
     name: "search",
@@ -2663,6 +2790,7 @@ export const TOOLS: Tool[] = [
   ...rangeTools,
   ...projectTools,
   ...tagTools,
+  ...viewTools,
   ...findTools,
   ...imageTools,
   ...fileTools,

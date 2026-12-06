@@ -38,7 +38,7 @@ export const turnLabel = (to: TurnKind): string => `Turn into ${TURN_LABEL[to]}`
 export const turnsFrom = (now: TurnKind): TurnKind[] => TURN_KINDS.filter((k) => k !== now);
 
 /** A file a conversion wrote: what it held before, and the sha1 it holds now. */
-interface TurnedFile {
+export interface TurnedFile {
   name: string;
   was: string;
   base: string;
@@ -77,10 +77,19 @@ export async function turnFile(name: string, to: TurnKind, base?: string): Promi
 }
 
 /**
+ * *Turn into a task* without the notice, for a drop that says its own (#729): the note made a task,
+ * in `week` when one is named. Resolves to what was written, or to the server's sentence.
+ */
+export async function turnQuietly(name: string, week?: string): Promise<{ files: TurnedFile[] } | { error: string }> {
+  const done = await boardCall<TurnAnswer>("turn", { name, to: "task", ...(week ? { week } : {}) });
+  return done.ok ? { files: done.data.files } : { error: done.error };
+}
+
+/**
  * Put back every file a conversion wrote, last first, each under the sha1 the conversion left it at.
  * Resolves to the names that could not be: changed since, or gone.
  */
-async function undoTurn(files: readonly TurnedFile[]): Promise<string[]> {
+export async function undoTurn(files: readonly TurnedFile[]): Promise<string[]> {
   const refused: string[] = [];
   for (const f of [...files].reverse()) {
     try {

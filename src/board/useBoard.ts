@@ -1230,8 +1230,10 @@ export const setOccurrence = async (
   name: string,
   date: string,
   change: { start: string; end: string | null },
+  /** The sha1 the series was read under: a series written since is refused. */
+  base?: string,
 ): Promise<{ copy: string } | { error: string }> => {
-  const done = await boardCall<{ copy?: string }>("event/occurrence", { name, date, ...change });
+  const done = await boardCall<{ copy?: string }>("event/occurrence", { name, date, ...change, ...(base ? { base } : {}) });
   if (!done.ok) return { error: done.error };
   return { copy: done.data.copy ?? "" };
 };

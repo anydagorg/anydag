@@ -25,6 +25,7 @@ import { calendarDate, dayWords, type CalItem } from "@/calendar/model";
 import type { DayHolds } from "@/calendar/range";
 import { withVault } from "@/vault/current";
 
+import { projectHand } from "./calendarHand";
 import { useHoursAdd } from "./CalendarHoursAdd";
 import { EventRow, useEventRows } from "./EventRow";
 
@@ -336,12 +337,16 @@ function Entry({
     </span>
   ) : null;
   if (entry.project) {
-    const { name, title } = entry.project;
+    const { name, title, milestone } = entry.project;
     return (
       <a
         className="dag-calendar__item"
         href={withVault(`?note=${encodeURIComponent(name)}`)}
         data-dag-cal-project-mark={name}
+        data-dag-cal-hand={projectHand(name, milestone)}
+        data-dag-cal-first={entry.first}
+        data-dag-cal-last={entry.last}
+        draggable={false}
         data-mark=""
         data-before={before ? "" : undefined}
         data-after={after ? "" : undefined}
@@ -390,7 +395,16 @@ function Column({
   const now = nowOn(day, drawing.today, drawing.now, span);
   const adding = useHoursAdd(day, span);
   return (
-    <div className="dag-cal-hrs__column" role="group" aria-label={dayWords(day)} data-dag-cal-hrs-column={day} {...adding.press}>
+    <div
+      className="dag-cal-hrs__column"
+      role="group"
+      aria-label={dayWords(day)}
+      data-dag-cal-hrs-column={day}
+      /* One day has no heading to hold the focus: its column does, for the keys' sake (#747). */
+      data-dag-cal-anchor={drawing.week ? undefined : day}
+      tabIndex={drawing.week ? undefined : -1}
+      {...adding.press}
+    >
       {stackDay(items, day, span, line).map((p) => {
         /* As many lines of words as are left uncovered above the next block, at least one. */
         const lines = Math.max(1, Math.floor((p.room * (height ? px : 1)) / TEXT_PX));

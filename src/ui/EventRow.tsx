@@ -99,7 +99,8 @@ const DAY_HOOKS = [
   "data-dag-cal-hrs-pick",
   "data-dag-cal-hrs-more",
   "data-dag-cal-more",
-  "data-dag-cal-from",
+  "data-dag-cal-first",
+  "data-dag-cal-anchor",
 ];
 const OF_A_DAY = DAY_HOOKS.map((a) => `[${a}]`).join(",");
 

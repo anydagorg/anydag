@@ -33,7 +33,8 @@ list is typed so a place that has no page is not drawn**, and all four have thei
 (`taskPlaceCount`), so a task caught or made updates them without a reload. A project is pinned from
 its row's menu and stored by its note's id, so a rename keeps it; the pinned row opens the project
 and unpins itself from its `⋯`. Whether the places are unfolded is `dag:tasks-open`, and the pins
-are `dag:tasks-pins`, both in `PREF_KEYS` and never in a vault file.
+are `dag:tasks-pins`, both in `PREF_KEYS` and never in a vault file. A kept view is a place of the
+module too, `tasks=kept-<id>`, pinned or not (*Kept views* below).
 
 **The place is the page, and the header says which.** Each place is a tab of its own and draws the
 page header: Inbox says *Inbox* with *2 to decide*, This week says *This week* with the week's count
@@ -78,7 +79,8 @@ removed it, because the places are in the sidebar now.
   drawn as the text it is. Typed alone into the find-and-run card (`#31`), the card offers that task
   and Enter opens it.
 - **Who** is an agent's name, or none: the person's own. It is written as every YAML reads it back
-  (`scalarOf`, the tags writer's rule).
+  (`scalarOf`, the tags writer's rule). `assistant` is the app's own Assistant (#733, *A task handed
+  to an agent* below).
 - **Where a new task goes.** **A task lands where it was made** (T4.0, `landingOf` in
   `src/note/task.ts`): made from anywhere, in Inbox; made in This week, in Todo and in that week
   (`week:`); made in a project, in that project's Backlog. A task made in no project goes in the
@@ -128,7 +130,8 @@ server, the page and the CLI share; the spec is *Turning into another kind* in
   the project's task — its `parent:` line goes and its `project:` names the project (`adoptedBy`;
   a milestone of another project goes with it) — and no file moves. A sub-task's own sub-tasks stay
   under it. A project made a task again leaves its tasks naming it, said under their *Project* row.
-- **`POST /__board/turn {name, to, base?}`** (`server/routes/turn.ts`) and the MCP tool
+- **`POST /__board/turn {name, to, base?, week?}`** (`server/routes/turn.ts`; `week` is a note
+  dropped on *This week*, *The keys and the drags*) and the MCP tool
   `turn_into {name, to}`. The note's first read is held to `base` when one is sent — a stale one is a
   409 with the text that won — and a conflict after it is recomputed, `/__board/task`'s way; each
   sub-task is written under its own sha1, and one that kept changing is answered in `missed`, the
@@ -252,7 +255,8 @@ by surface, is *The task screens* in `DESIGN.md`, and `npm run check:design` hol
   was until the toast goes**, and the toast's *Undo* puts the state and the week back in one plan
   write too. A refused write puts the row back by itself.
 - **The keys are the row's, not the place's** (T6.0): `W` is *This week*, and `S` is the state menu,
-  whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*. Inbox adds no page key of its own;
+  whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*; several selected answered at once
+  are one Undo (#729). Inbox adds no page key of its own;
   `J`, `K`, `Enter`, `Ctrl/Cmd+Enter`, `N`, `C` and the rest are the page's, as everywhere.
   Picking any state that is not Inbox from that menu leaves the same way, with the same Undo.
 - **Empty**, it is the one form for an empty state (#665): *Inbox is empty*, one sentence — *A task
@@ -401,8 +405,8 @@ Twelve things are load-bearing:
   because its body is prose, and a card's body is one line of `dag:` syntax.
 
 Which place of the module is shown is the address's (`tasks=week` or `tasks=1`, `tasksPlaceOf` in
-`src/ui/taskPlaces.ts`). Which layout All tasks shows is `dag:tasks-view`, this browser's and not the
-app's — view state, like which folders are open — written with `writeLocal`. The list reads what is
+`src/ui/taskPlaces.ts`). Which layout, Order, Display and Filter a place shows is what that place
+remembers (*Kept views* below). The list reads what is
 being worked on first and the board's columns run the way work moves, so the seven states come in
 two orders. The board shows every state, and on the list Done and Cancelled fold to their heading.
 Under 720px of page a row keeps its mark, number, title and date (and its tags, folded to their
@@ -411,8 +415,9 @@ narrows it too). A filter that matches nothing says what it searched and offers 
 `src/ui/taskModel.ts` holds the rules with no drawing in them (`test/task-model.test.ts`), and
 `TasksMenu` is the page's one menu — the calendar's item menu written once.
 
-**Order, Display, Filter, selection and the keys** (#311). The rules are `src/ui/taskView.ts`, with
-no drawing in them (`test/task-view.test.ts`); the menus and the bar are `TasksBar.tsx`. **They live
+**Order, Display, Filter, selection and the keys** (#311). The rules are `src/note/taskview.ts`
+(`src/ui/taskView.ts` passes them on to the page; the server reads a kept view with the same ones),
+with no drawing in them (`test/task-view.test.ts`); the menus and the bar are `TasksBar.tsx`. **They live
 in the page header** (#668, decisions 3.2 and 4.0): there is no filter line under it. `TasksView` is
 handed a `PageHeader` and calls it with its count, Filter (`FilterPopover`, a card: the
 field, the chips, the tag), Display (`TasksMenu`: *List* or *Board* as two radio rows, then *Order:
@@ -435,29 +440,27 @@ tasks as* (the List/Board switch at the header's end) and the Order button are g
   the row became three slots (#723); a stored display that hid it is read without it. The state grouping always has its seven groups and a priority its five, empty or
   not, so a `+` is there to make the first one — a `+` makes a task with its group's value (a state, a priority, a
   project, today); a due date and a project show only the groups something is in. Order and Display
-  are one preference, `dag:tasks-display`, **in `PREF_KEYS` in the person's half** for
-  `dag:calendar-hide`'s reason, read leniently by `displayOf` and absent while it is the default; it
-  is never written to a vault file.
+  are each place's own (*Kept views* below); a stored one is read leniently by `displayOf`.
 - **Filter** offers state, priority, project and due date, each a menu of values with boxes and how
   many tasks each would leave **with the other fields on and its own off**. A field in use is a chip
   that opens its values and has its own clear; *Clear all* comes with two. Values in one field are
   *or*, fields are *and*. The words field still reads titles, folders and projects. The filter is
-  this page's, not a preference, except that one project (or *No project* alone) is the URL's
-  `project=`, so the Projects page's *Open tasks* lands on it and a link to a project's tasks still
-  works; a project with no id leaves the URL alone rather than minting one. The *Tag* select (#327,
+  the place's, remembered (*Kept views* below); on All tasks one project (or *No project* alone) is
+  also the URL's `project=`, so the Projects page's *Open tasks* lands on it and a link to a
+  project's tasks still works; a project with no id leaves the URL alone rather than minting one. The *Tag* select (#327,
   `tag=`) sits beside **Filter** and is not one of its fields: it narrows every task before the
   fields and the words, so the counts are the tagged tasks', and a task made while it is on
   carries the tag.
 - **Selection**: `X`, Shift with the arrows or `J`/`K`, Ctrl/Cmd-click or Shift-click (a run from
-  the last). While anything is selected a bar floats over the foot of the list — *Status*,
+  the last); on every list, Inbox too. While anything is selected a bar floats over the foot of the list — *Status*,
   *Priority*, *Due date*, *Project*, *Move to trash* — and every change in it is one write per task,
   each with its own `base`; *Project* writes each task's `project:` line, and *Move to trash* answers with an Undo that
   restores each entry.
 - **The keys, while a row has the focus**: `J`/`K` or the arrows walk the open groups, `Enter` (the
   title's own) opens, `Ctrl+Enter` checks off (or back), `S`, `P`, `D`, `M` open the state,
   priority, date and project menus for the selection or the row — whose own keys pick, `1`–`7` and
-  `1`–`4` with `0` for none — `X` selects, and `Escape` lets go of the selection and then of the
-  filter. `J` from nowhere goes to the first row. Space is the leader's: nothing here hears it or
+  `1`–`4` with `0` for none — `W`, `T` and `L` move it and log it (*The keys and the drags*), `X`
+  selects, and `Escape` lets go of the selection and then of the filter. `J` from nowhere goes to the first row. Space is the leader's: nothing here hears it or
   the key after it.
 - **A row is the one list row** (#664, `ListRow` in `src/ui/ListRow.tsx`, and *A list row* and *A
   task's row* in `DESIGN.md`), its slots set out by #723 (decisions T5.0 and T5.1): the state mark and
@@ -541,7 +544,7 @@ about, never who does it or how urgent it is); a state set of a person's own (se
 columns are and what both parsers can be held to); any relation beside a parent and a blocker
 (*related* is a link in the text, *duplicates* and *blocks* are not kept, #718); and a manual order
 within a column (nothing stores one). Tasks are reached over MCP too: `task_list`, `task_create`,
-`task_set`, `task_log`, `task_parent`, `task_blocked_by`.
+`task_set`, `task_log`, `task_parent`, `task_blocked_by`, and the kept views' five (*Kept views*).
 
 ### This week (#726)
 
@@ -586,7 +589,7 @@ beside All tasks (`?tasks=1`, which a project's or a tag's link still lands on).
   `week:` line. Given another state first, it keeps the week unless that state is Inbox or Backlog,
   which are planned for no week.
 - **The page is a list and nothing else**: no board, no filter, no grouping. Display holds the order
-  and the columns, the same preference as All tasks'. The list's keys and the selection's bar are All
+  and the columns, remembered for This week alone (*Kept views* below). The list's keys and the selection's bar are All
   tasks' (`src/ui/taskList.tsx`, which both places use for their writes, selection, keys and menus);
   `T`, `W` and drags between bands are #729, but `W` on Inbox's row is #725's.
 - **The places are in the sidebar (#724)**, so the header has no *Week*, *Open*, *Done*, *All*
@@ -595,6 +598,61 @@ beside All tasks (`?tasks=1`, which a project's or a tag's link still lands on).
 
 Names claimed, grepped first: `dag-week*`, `data-dag-week*`, and the value `week` of the query key
 `tasks`.
+
+### Kept views (#731)
+
+**Every place remembers its own Filter, Order and Display, and *Keep view* gives the current one a
+name, in the vault** (decision T4.3). The two are stored apart, and only the second writes a file.
+
+**What a place remembers** is `src/ui/viewMemory.ts`'s: the preference `dag:tasks-places`, a JSON
+object keyed by place (`all`, `week`, `kept-<id>`), written with `writeLocal` and scoped to the
+vault. It is in neither `PREF_KEYS` nor the vault's settings: how a place was left is this device's,
+and **remembering writes nothing to the vault**. A place with nothing there opens as `dag:tasks-view`
+and `dag:tasks-display` said, the one view every place shared before; nothing writes those now.
+
+- **A project is remembered by its note's id**, so a rename keeps the filter; on the page it is the
+  note's name, and in a kept view the project's title.
+- **A kept view's memory is what was changed over it.** It is stored beside the view it was made
+  over and passed over once that view reads differently — kept again here, or on another device.
+  Putting the page back as it was kept forgets it.
+- **All tasks' address still says one project and one tag** (`project=`, `tag=`). An address that
+  says other than what the place remembers is a link: the page is drawn narrowed by it alone, in the
+  place's order and layout, and remembered once the person changes something.
+
+**A kept view** is an entry of `<vault>/.anydag/views.json`, a JSON object keyed by the view's id
+([`../../spec/vault.md`](../../spec/vault.md), *Kept views*). `src/note/keptview.ts` is the format —
+read leniently, written canonically, with the keys it does not know kept — and also what a view
+shows: `drawnGroups` is the page's own grouping and order, so the route and the page cannot disagree.
+
+- **The file follows the tag list's pattern** (`server/views.ts`): absent until something is kept,
+  written whole under the sha1 `base` of what was read, a stale one a 409, one watcher event
+  (`dag:views`), synced and merged view by view.
+- **The routes** (`server/routes/views.ts`, rows in `server/schema/views.ts`): `GET /__board/views`,
+  `GET /__board/views/tasks?view=<id or name>`, and `POST /__board/views/keep`, `rename` and
+  `remove`. Two views cannot be kept under one name (409 `view-name-taken`). MCP is `view_list`,
+  `view_read`, `view_keep`, `view_rename` and `view_remove`.
+- **A body is read strictly** — a state or a column nobody knows is a 400 — since a value read as
+  nothing would widen what the view shows.
+- **Projects are kept by title** (`""` for the tasks in none), as a task's `project:` line says
+  them. Retitling a project rewrites the views that name it, and renaming or merging a tag in every
+  document rewrites a view's `tag`. A title no note has is kept, said as *(no such project)* in the
+  filter, and matches nothing. Deleting a tag leaves views alone: the view then shows no task, and
+  says which tag.
+
+**On the page** (`src/ui/PlaceTasks.tsx`, which is All tasks and every kept view; `DESIGN.md`, *Kept
+views*): *Keep view…* in the Filter card and the `⋯`; a kept view's page adds *Keep changes* and
+*Reset* once changed, *Rename view…*, *Pin under Tasks* and *Remove view*, and a view that is not
+there says so with a way to All tasks. The page's list is `useKeptList` (`src/ui/keptStore.ts`):
+one list a window, reread on `dag:views`; a change refused as stale is sent once more only when the
+view it changes reads as it did. Remove acts at once with *Undo*, which keeps the view again under
+its id (`restore`). Find and run lists kept views with the places, and a pinned one is a row under
+Tasks (`PinnedViewRow`). The lock takes every write; remembering and pinning are preferences and
+stay.
+
+Names claimed, grepped first: `dag-keptview*`, `dag-tasks__place*`, `dag-tasks__changed`,
+`data-dag-kept-*` (`data-dag-keep` is the dock's), `data-dag-find-view`,
+`data-dag-sidebar-view-*`, the storage key `dag:tasks-places`, the event `dag:views`, and the
+value `kept-<id>` of the query key `tasks`.
 
 ### The log (#717)
 
@@ -723,7 +781,9 @@ split is inside the page, never the side panel, so the side panel stays Details 
   registered): J and K move the focus from row to row, and the split hears the focus land on a row
   (`onFocus`) and shows that task, the focus staying in the list. With a task beside the list,
   Enter on a row opens it as its page in a tab of its own (`open("note", name, {tab: "front"})`),
-  and Escape — after a selection, in `escapeFor`'s order — closes it, the focus back on the row. The
+  and Escape — after a selection, in `escapeFor`'s order — closes it, the focus back on the row, and
+  before the filter: the list's `letGo` leaves a filter alone while a task is beside it, so closing a
+  task never changes a kept view (#731). The
   task's corner has the same two as buttons (`data-dag-taskbeside-page`, `data-dag-taskbeside-close`).
 - **The narrow list** is CSS on `[data-dag-tasks-split]`: a row keeps its mark, its number and its
   title, and the task open is its `current` row. Details opens on the task beside the list, folded
@@ -731,7 +791,7 @@ split is inside the page, never the side panel, so the side panel stays Details 
 - **The task is its page** (`NoteView`, the same component as `?note=`), so the column is one, beside
   the list and as a page: the title with its number after it (`data-dag-note-number`), the property
   line (#679) — status, priority, project, milestone (when the project has milestones), week, day
-  (once there is a week), due, who (a fact until *Hand to*, #733), tags — then the description in the
+  (once there is a week), due, who (*Hand to*, *A task handed to an agent* below), tags — then the description in the
   note's editor, the sub-tasks (`SubtaskSection`, `src/ui/TaskSections.tsx`) and the log
   (`TaskLogSection`).
 
@@ -764,6 +824,99 @@ Names claimed, grepped first: `dag-tasks-split*`, `data-dag-tasks-split`, `data-
 `dag-note-view__titled`, `dag-note-view__number`, `data-dag-note-number`, `dag-note-view__sections`,
 `dag-note-view__more`, `data-dag-task-sections`, `dag-tasksec*`, `data-dag-tasksec-refused`,
 `dag-tasklog*`, `data-dag-tasklog*`, `data-dag-subtask*`, `data-by` on a log line.
+
+### A task handed to an agent (#733)
+
+**A task is handed to an agent by writing its `who:`, and the file is the whole record** (decisions
+T1.2 and T6.2). There is no queue, no screen of agents and no state of the app's own: a task an agent
+works is **In progress with a `who:`** (`worked`, `src/note/handoff.ts`), and a task back is **In
+review with no `who:`**, after a line saying what was done. Every page draws that from the file — the
+mark turns, *Waiting for you* is heavy — so a hand-over made by the Assistant, by an agent outside
+the app or by hand in an editor reads the same.
+
+- **Two writes, one module.** `handedTo` puts the task In progress, writes `who:`, and logs the
+  hander's line (a line sending it back), then `Todo to In progress` and `Handed to <who>`;
+  `handedBack` takes `who:` out, puts it In review, and logs what was done, then `In progress to In
+  review` and `Back from <who>`. A task finished meanwhile stays finished; only the `who:` goes.
+  Both are format code (`src/note/`), bundled into the server, the CLI and the conformance suite
+  (`spec/note.md`, *Handing a task over*). `server/handoff.ts` is where they meet the vault: one write
+  each, a number minted when the task has none, with the sha1 `base` the page read (a stale one is a
+  409 and nothing is written) or recomputed over whatever beat it (an agent, the Assistant's end).
+- **Refused, never forced**: a task another agent holds is a 409 `held` (*#28 is with codex: it hands
+  it back first, or the person takes it back*); handing back a task nobody holds is a 409
+  `not-handed`; a note that is no task is a 400.
+- **An agent outside the app** takes a task with `POST /__board/task/take {name, who, text?, base?}`
+  (`task_take`), reports with `POST /__board/task/log` (`task_log`) and hands it back with
+  `POST /__board/task/back {name, text?, base?}` (`task_hand_back`, whose `text` is what it did).
+  `who: assistant` is the app's own and refused there (400 `assistant`). `task_list` filters by `who`
+  (`none` is the person's own), so an agent finds its own work.
+- **The app's Assistant** is handed a task with `POST /__board/task/hand {name, text?, base?,
+  provider?, model?, effort?}`: it checks a model is set up **before it writes a byte** (409
+  `no-model`, saying what is missing), takes the task as `assistant`, and starts a turn in the chat
+  tied to the task, whose message is the task's number, title and description. The turn's end hands
+  it back. How a chat is tied to a task, and how a turn that never ends is handed back, is in
+  `assistant.md` (*A chat tied to a task*).
+- **However the work ends, the task comes back the same way**: done (its report in the log), stopped,
+  failed (*Stopped before it finished: …*), taken back by the person (`/task/back`, which also stops
+  the Assistant's turn), or the app closed under it (handed back as the server shuts, and, after a
+  crash, when the vault next opens). The person is never left with a task that says an agent has it
+  when none does.
+- **On the page** (`src/ui/TaskHand.tsx`): *Hand to* is the property line's *who* word and a row in
+  a task's menu, *Send back…* a dialog with the line that goes first in the log, *Take back* and *Open
+  the chat* while the Assistant holds it. The page writes none of it: it flushes the task's own save
+  first, then sends the route with the `base` it holds. What the person sees is in `DESIGN.md`
+  (*A task handed to an agent*).
+
+Names claimed, grepped first: `POST /__board/task/take`, `/task/back`, `/task/hand`, the MCP tools
+`task_take` and `task_hand_back`, `who: assistant`, `data-dag-task-glyph-turning`,
+`data-dag-fileline-who`, `data-dag-hand-menu`, `data-dag-hand-missing`, `data-dag-hand-notice`,
+`data-dag-task-menu-hand`, `dag-sendback*`, `data-dag-sendback*`, `--motion-turn`, and the home key
+`chat-task-hands`.
+
+### The keys and the drags (#729)
+
+Decision T6.0 of the design refresh. DESIGN.md's *The keys and the drags* says what the person sees;
+this is where it lives.
+
+- **One table of keys**, `TASK_KEYS` (`src/ui/taskKeys.ts`), read by the shortcuts sheet, the
+  tooltips, find and run's rows and `check:design`. The handler is the list's own, `useListKeys`
+  (`taskList.tsx`): a row or a card in hand, never anything typed into, never after the leader.
+  `W` (into this week, or out), `T` (picked for today, or put back) and `L` (a line for the log,
+  `TaskLogLine.tsx`) are the new ones. Inbox's own `W` handler went: the list's does the same, and
+  one Inbox row brought in is still Inbox's answer, which keeps the row until its toast goes.
+- **What a key and a drag mean is one pure file**, `taskMoves.ts`: the tasks in hand and, for a
+  drag, the target, in; the writes and the words, or why it is refused, out. A move into a week or a
+  day puts a task of Inbox or Backlog in Todo in the same write; a finished task is refused; a
+  sub-task that would close a loop is refused in the words the server uses.
+- **`taskMove.ts` makes the writes and their one Undo.** Each write is a route's —
+  `/__board/task/plan`, `/__board/task` (a `project:` line), `/__board/task/parent`,
+  `/__board/turn` — under the sha1 the server reads. The Undo is the same kind of write, made only
+  for a task that still says what the move wrote; one changed since is left, and counted. A plan is
+  put back by `planBack`, which sends `day: null` where the move gave a day.
+- **`POST /__board/turn` takes `week`** with `to: task`: the note is a task planned for that week, in
+  Todo, in one write, so a note dropped on *This week* has one thing to undo. The MCP twin stays
+  `turn_into` then `task_plan`.
+- **Find and run**: `taskCommands.ts` publishes the keys as commands for the selection, else the task
+  that last had the focus, else the one beside the list — the field takes the focus when it opens, so
+  *the task in hand* is remembered, not read off the document.
+- **A drag of a row or a card** (`useTaskDrag.ts`) is pointer events heard on the document by the task
+  page in front (`startDrag`), a mouse or a pen only. Its targets are found by the attributes already
+  there (`taskDropDom.ts`): the sidebar's places and pins, the Projects page's rows, a project's file
+  in the tree, another task's row, and This week's bands. On This week a row over another band is a
+  move between bands; over a row of its own band, a sub-task. A card of the board of columns is only
+  heard off its board: a column is the board's own drag.
+- **A note dragged from the files** is the sidebar's own drag: while it is over a place of Tasks or a
+  pin, `taskAim` (`TaskFileDrop.tsx`, mounted by the shell, which holds the listing) says what a drop
+  would do and does it. A project's file in the tree stays a folder's row there.
+- **A calendar day is a target** (#747): `Target` has `day` and `noday` kinds, and `dropOf` answers a
+  task's row dragged onto a day of the calendar, the same writes `T` and `W` make. What the
+  *calendar's* own drags mean is `calendarMoves.ts` (*The calendar's keys and drags*), which reuses
+  `weekToggle`, `dayToggle` and `taskMove.ts`.
+
+Names claimed, grepped first: `dag-taskghost*`, `data-dag-taskghost`, `data-dag-taskhint`,
+`data-dag-taskdrop`, `data-dag-taskheld`, `dag-logline`, `data-dag-tasklog-dialog`,
+`data-dag-tasklog-field`, `data-dag-tasklog-problem`, `data-dag-filedrop-notice`,
+`data-dag-filedrop-undo`, the command ids `task:*`, and `22-task-moves.css`.
 
 ## Projects
 
@@ -1197,8 +1350,9 @@ and a day, as lists*):
   person scrolls, presses or takes focus there. A week without today opens at its first day.
 - **Making from a list**: a press on the empty part of a day opens the event's row on it, a drag
   across days opens it over them (`useDayRange`), and a finger's tap does the first while its swipe
-  scrolls (*Making an event*, below). Nothing in a list is moved by a drag (#747); a row's menu is the
-  item's. Another calendar's row is no link; a project's date opens the project and has no menu.
+  scrolls (*Making an event*, below). A row of a list is moved by a drag and by the keys of *The
+  calendar's keys and drags* (#747); a row's menu is the item's. Another calendar's row is no link; a
+  project's date opens the project and has no menu.
 
 **Hours** is `CalendarHours` in `src/ui/CalendarHours.tsx` (`dag-cal-hrs`), and all of its placing
 is `src/calendar/hours.ts`, with no DOM and no clock (`test/calendar-hours.test.ts`):
@@ -1219,8 +1373,9 @@ week the headings open their days; in a day there is none, the strip holds marks
 strip), the side adds the picked tasks and the notes' count, and a block shows its place after its
 name. **Under 720px a week in hours is one day**, the one the address's `date` names, with the week's
 seven days above to pick another (`dag-cal-hrs__pick`). A block is the calendar's own item
-(`ItemLink`), so a press opens it and its menu is the calendar's; a drag over empty hours makes an
-event (*Making an event*, below), and nothing in Hours is moved by a drag yet (#747).
+(`ItemLink`), so a press opens it and its menu is the calendar's; a block is
+moved by a drag and by the keys (#747), and its foot pulls its end; a drag over empty hours makes an
+event (*Making an event*, below).
 
     ---
     title: Team offsite
@@ -1351,15 +1506,17 @@ Eighteen things are load-bearing:
   month that does picks it up, along the days, where the days it would land on wear the mark a range
   does. It keeps how long it is — `shiftEvent`, and a task's start and due move together
   (`shiftTask`). **The last few pixels at either side of a bar pull that end**, the other end kept and
-  never passed (`withEdge`, `taskEdge`); an end off the page has none. `useGrab` is all of it, and
-  what it previews is exactly what it writes. Four things about it: **the move is measured from where
+  never passed (`withEdge`, `taskEdge`); an end off the page has none. `useCalendarDrag` is
+  all of it, and what it previews is exactly what it writes. Four things about it: **the move is measured from where
   it was pressed**, never from the item's first day; **an `end:` nobody wrote stays unwritten** by a
   move; **a note does not move**, because its day is the store's and no line of its file says it; and
   **a finger scrolls** — a touch press is never picked up. Escape while it is held puts it back. The
   page shows the change at once and lets go once the list agrees (`pending`, the Tasks page's),
-  because the change feed is a wait behind the write. **Nothing in a week or a day is moved by a drag
-  yet** (#747): the arithmetic for moving on hours (`asAllDay`, `asTimed`, `blocks`) is still in
-  `model.ts`, held by `test/calendar.test.ts`, and no page calls it.
+  because the change feed is a wait behind the write. **A week and a day are moved by the same drag and
+  by keys** (#747, *The calendar's keys and drags*), and a block's foot pulls its end; **a drag over empty
+  hours makes a timed event** (#746, *Making an event*): the arithmetic of a drag on hours (`minutesAt`,
+  `snapMinute`, `clockOf`, `asAllDay`, `asTimed`, `blocks`) is in `model.ts`, held by
+  `test/calendar.test.ts`, and `calendarMoves.ts` and `typed.ts` are what call it.
 - **A task is on the calendar twice at most** (#720): on its `day:`, its pick, which a drag does not
   move, and from its `start:` to its `due:` — its deadline — which moves as above. `itemKey` keys a
   list by both, so the two never share a key.
@@ -1458,7 +1615,7 @@ and its reminder are set afterwards.
 
 Names claimed, grepped first: `dag-cal-add*`, `data-dag-cal-add`, `data-dag-cal-add-at`,
 `data-dag-cal-add-words`, `data-dag-cal-add-reads`, `data-dag-cal-add-problem`, `dag-cal-hrs__drawing`,
-`data-dag-cal-hrs-drawing`, `data-dag-cal-from`, `data-dag-find-new-event` and
+`data-dag-cal-hrs-drawing`, `data-dag-find-new-event` and
 `data-dag-caught-event`.
 
 ### The month
@@ -1483,10 +1640,10 @@ other one empty.
   is the mark the range answer gives — from its `start:` to its `due:` — so its drag and its ends are
   as they were; the pick is set where the week is planned.
 - **A project's marks** are links to its note, kept while Display's project and tag let that note
-  through. They are dates in the project's file, so they are not dragged here and have no item menu
-  (#747 owns that drag).
+  through. They are dates in the project's file and have no item menu; **a drag or a key moves the date in
+  that file and nothing else** (#747, `project` in `CalChange`).
 - **The week's cell** counts the whole vault, as the header does, not the project or tag Display
-  narrows to. It is a button, which opens the week; dropping a task on it is #747.
+  narrows to. It is a button, which opens the week; **a task dropped on it is planned for that week** (#747).
 - **Notes are not lines of a month.** On a phone the chosen day says how many were made on it, and the
   count opens their list (a `details`); the desktop grid draws none, and Display's *Notes* changes
   nothing there.
@@ -1498,6 +1655,57 @@ Names claimed, grepped first: `dag-cal-weekof*`, `dag-cal-week__cell`, `dag-cal-
 `dag-cal-dots__notes`, `dag-cal-dots__week`, `data-dag-cal-week`, `data-dag-cal-word`,
 `data-dag-cal-project-mark`, `data-dag-cal-dots-notes`, and on a thing `data-mark`, `data-over`,
 `data-all-day` and a sign's `data-sign`.
+
+### The calendar's keys and drags (#747)
+
+**Everything the pointer moves on the calendar the keyboard moves, in the same words** (decision C5.0;
+DESIGN.md's *The calendar's keys and drags*, held by `npm run check:design`). Five files, and the one
+that decides has no pointer, no key and no network in it:
+
+| File | Owns |
+|---|---|
+| `src/ui/calendarMoves.ts` | **What a drag or a key means**: `calDrop(held, target, ask)` and `calKey(held, key, ask)` answer a move (`CalMove`: the change, what it would do, what it did), a refusal in words, or `null` for a drop that changes nothing. `applyChange(text, change, ask)` makes the change **in the file's own text** and gives `null` when the file no longer says what was drawn. `test/calendar-moves.test.ts` |
+| `src/ui/calendarHand.ts` | `data-dag-cal-hand`, the word every row, block, bar and mark wears (`event:<name>:<occurrence or start>`, `pick:`, `dates:`, `note:`, `side:`, `project:<name>:<milestone>`), and `heldBy`, which names what each word is from the answer being drawn |
+| `src/ui/useCalendarDrag.ts` | Finds what is held and what it is over, **in the attributes the drawings carry** — `data-dag-cal-hand`, `-edge`, `-day`, `-week`, `-hrs-column`, `-hrs-cell`, `-side`, `-side-day`, `-side-next` — and has the chip (`dag-taskghost`) and the mark (`data-dag-taskdrop`) say what letting go would do |
+| `src/ui/useCalendarKeys.ts` | The keys of `calendarKeys.ts`'s `CAL_KEYS`, and every one of them as a `calendar:…` row of find and run, for the thing that last had the focus |
+| `src/ui/calendarWrite.ts`, `useCalendarMoves.tsx` | The write, its one Undo and what is said at the foot |
+
+- **A key and its drag cannot drift**: both ask `calendarMoves.ts`. A drag onto a day, `Shift ←` `→`,
+  and a task's menu rows (*Put back with no day*, *Plan for next week*) are the same `CalMove`.
+- **The meaning**: an event moves to another day or hour, to the quarter (`QUARTER`), keeping how long
+  it is, and its lower edge changes its end; a task from the side goes to a day, between days, back to
+  the side (it loses its `day:` and keeps its week), onto *Next week* or a month's week cell (planned
+  for that week); a deadline changes the due date and keeps its span; a milestone or a target changes
+  the project's file and nothing else; a task dropped on an hour takes the day only. **A day before
+  today is no pick**: it is refused, in words. An event from another calendar, a kept event whose
+  outside event is there, and a note do not move, by drag or by key (`whyFixed`).
+- **A task's keys are Tasks' own**: `calToggle` is `weekToggle` and `dayToggle`; `S` `P` `D` `M` `L`
+  and `Ctrl+Enter` open the menus and the log line of `taskList.tsx` through `TaskLayers quiet`, which
+  leaves out a task page's own rows and its drag (`useTaskCommands(args, quiet)`,
+  `useTaskDrag(on, quiet)`). `test/calendar-moves.test.ts` holds that no key of `CAL_KEYS` is a key of
+  `TASK_KEYS`. **A task's state mark finishes it** wherever the calendar draws one
+  (`data-dag-cal-finish`, caught on the page before the link's click opens the note).
+- **A write is the file's text changed, under the sha1 it was read with** (`writeMove`): the file is
+  read as the thing is picked up, and one that changed after that is a 409 when it is let go, said in
+  the store's words with nothing written — the same refusal every write of the app shows. The move is
+  **shown at once** (`pending`, a `Says` per file, until the list agrees) and taken back if refused.
+  **Undo is a version of the file**: the text from before, under the sha1 the move left, and a file
+  changed since is left alone and said so. *This one* of a repeating event is the one move that is two
+  files — `/__board/event/occurrence` — undone by putting the series back and trashing the copy
+  (`occurrenceBack`), and only while both are as the move left them.
+- **The focus is the hand**: a day is its heading's button (`data-dag-cal-day-open`) or, in one day's
+  list and one day's hours, the element that stands for it (`data-dag-cal-anchor`); the arrows walk
+  the days and the rows of a day, a day past the edge of the range moves the range, and a key aimed at
+  a field, a menu, a dialog or the page header's own controls is not the calendar's.
+- **Names claimed, grepped first**: `data-dag-cal-hand`, `-first`, `-last`, `-anchor`, `-finish`,
+  `-ghost`, `data-dag-cal-pulling="foot"`, `dag-calendar__finish`, `dag-calendar__foot`,
+  `dag-cal-hrs__ghost`, `data-dag-calendar-moved`, `data-dag-calendar-undo`.
+
+**Things that bite here**: the hand's word is read off the DOM and the thing off the answer being
+drawn — never a date off the page — so a drawing that forgets `data-dag-cal-hand` is a thing that
+neither moves nor is walked to; **`Shift` with an arrow selects in Tasks and moves here**, where
+nothing is selected; the occurrence's question is asked *where it was let go*, and Escape or a press
+elsewhere writes nothing.
 
 ### What a range holds (#740)
 

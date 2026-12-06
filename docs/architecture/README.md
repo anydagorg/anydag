@@ -140,6 +140,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Text emphasis | [`editing.md`](editing.md) |
 | The Assistant | [`assistant.md`](assistant.md) |
 | The calendar | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
+| The calendar's keys and drags | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | The command line | [`cli.md`](cli.md) |
 | The desktop app | [`desktop.md`](desktop.md) |
 | The dock's tooltip | [`getting-around.md`](getting-around.md) |
@@ -159,6 +160,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | The library | [`library.md`](library.md) |
 | The local server | [`server.md`](server.md) |
 | The lock | [`lock.md`](lock.md) |
+| The keys and the drags | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | The log | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | The page foot | [`sidebar.md`](sidebar.md) |
 | The pen's stroke | [`free-canvas.md`](free-canvas.md) |

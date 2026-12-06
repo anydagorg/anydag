@@ -13,7 +13,7 @@
  * `data-dag-calendar*`, `data-dag-cal-*`, `data-dag-eventbar*`,
  * `data-dag-eventline`, `data-dag-sidebar-calendar`, `data-dag-sidebar-new-event`,
  * `data-dag-sidebar-event`, `data-dag-note-make-event`, `dag-cal-menu*` and `data-dag-cal-menu*`,
- * the event's row's (#746: `dag-cal-add*`, `data-dag-cal-add*`, `data-dag-cal-from`,
+ * the event's row's (#746: `dag-cal-add*`, `data-dag-cal-add*`,
  * `dag-cal-hrs__drawing`, `data-dag-find-new-event`, `data-dag-caught-event`), the
  * storage keys `dag:calendar-hide`, `dag:week-start`, `dag:calendar-view`, `dag:calendar-week-layout`,
  * `dag:calendar-day-layout` and `dag:calendar-outside-off`, and the query keys `calendar`, `view` and `date`.
@@ -560,6 +560,7 @@ html[data-dag-cal-pulling] * { cursor: ew-resize !important; }
 .dag-cal-hrs__marks > .dag-calendar__item:hover { background: var(--dag-color-paper100); }
 .dag-cal-hrs .dag-calendar__item[data-mark]:not([data-outside]) { border: 1px solid var(--dag-color-outline); }
 .dag-cal-hrs .dag-calendar__item[data-mark] > .dag-task-glyph,
+.dag-cal-hrs .dag-calendar__item[data-mark] > .dag-calendar__finish,
 .dag-cal-hrs .dag-calendar__mark { display: none; }
 .dag-cal-hrs__word { flex: none; color: var(--dag-color-slate); }
 .dag-cal-hrs__word[data-overdue] { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }

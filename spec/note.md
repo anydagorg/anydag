@@ -120,6 +120,21 @@ it on its own; a person converts it (*Converting the lines written before v0.2*,
 
 Cases: `task`, `task-no-state`, `task-invalid-values`, `not-a-task`, `status-start-is-event`.
 
+#### Handed to an agent
+
+A task with a `who` is **handed** to that agent (#733): it is the agent's work until it is handed
+back, and the person's own again once the line is gone. The app's own Assistant is `who: assistant`;
+an agent outside the app is its own name (`claude-code`, `codex`). Two of the lines together say how
+the work stands, and a reader may show it:
+
+- **Worked**: a `who` and `state: in-progress`. The agent has the task and is on it.
+- **Back, waiting for the person**: `state: in-review` and no `who`. The agent handed it back, and
+  the person finishes it or hands it over again.
+
+The log ([*The log*](#the-log), below) says each step: who it was handed to and when, what the agent
+reported, and that it came back. Nothing else in the file records a hand-over: a reader that does not
+know of one reads a task with a `who`. A `who` on a task in any other state is read as written.
+
 #### A task's week, day and due date
 
 Three lines, each with one job (v0.2, #720):
@@ -512,6 +527,27 @@ that passes through it. A writer that sets either line on a task with no `number
 the same write ([`vault.md`](vault.md), *Task numbers*), since only a numbered task can be named back.
 
 Cases: `task-parent`, `task-blocked-by`, `task-relations-clear`.
+
+### Handing a task over
+
+An edit is `{"hand": {"to", "at", "text"?}}` (#733): `to` the agent's name to hand the task to it, or
+`null` to hand it back to the person; `at` a log stamp `YYYY-MM-DD HH:MM`; `text` a line of the
+hander's own. Only a task is written to. It is the task writer (*A task*) and the log writer (*A log
+entry*) together, in this order:
+
+1. `text`, when it is not blank, is written as a log entry: what the person asks for when they hand
+   the task over again, or what the agent did when it hands it back.
+2. **Handing it to an agent** sets `state: in-progress` and `who: <to>`. A task another agent holds is
+   refused: it is handed back first. Handing it to the agent that holds it changes no line.
+   **Handing it back** sets `state: in-review` and takes the `who:` line out; a task that is `done` or
+   `cancelled` keeps its state, and only the `who:` goes. A task nobody holds is refused.
+3. The log takes the app's own lines for what changed, as for any change of state and of `who`:
+   `Todo to In progress` then `Handed to <to>`, or `In progress to In review` then `Back from <who>`.
+
+However a task comes back — the agent finished, stopped, or failed, or the person took it back — it
+comes back the same way, so the person always has the next move.
+
+Cases: `hand-to`, `hand-to-again`, `hand-to-held`, `hand-back`, `hand-back-finished`, `hand-back-not-handed`.
 
 ### An event
 

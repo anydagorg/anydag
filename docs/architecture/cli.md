@@ -107,6 +107,9 @@ and deleting one are the page's and MCP's (`tag_list`, `tag_apply`, `tag_rename`
 back without a line of its own: `anydag ls --json` is the list route's answer, `tags` included, and
 `<kind> cat` prints the frontmatter that holds them.
 
+**Nor have kept views** (#731), for the same reason: they are the page's and MCP's (`view_list`,
+`view_read`, `view_keep`, `view_rename`, `view_remove`), `{"admin": false}` in `docs/parity.json`.
+
 **Out, and why:** every gesture inside a document and every feature of the app beyond administering a
 vault (MCP has them); undo; `login`/`logout` (no account); `share` (nothing to reach); `feedback`
 (the MCP `feedback` tool sends it when the person asks; sending feedback is not administering a vault).
