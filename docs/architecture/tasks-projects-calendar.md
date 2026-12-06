@@ -779,7 +779,9 @@ split is inside the page, never the side panel, so the side panel stays Details 
   registered): J and K move the focus from row to row, and the split hears the focus land on a row
   (`onFocus`) and shows that task, the focus staying in the list. With a task beside the list,
   Enter on a row opens it as its page in a tab of its own (`open("note", name, {tab: "front"})`),
-  and Escape — after a selection, in `escapeFor`'s order — closes it, the focus back on the row. The
+  and Escape — after a selection, in `escapeFor`'s order — closes it, the focus back on the row, and
+  before the filter: the list's `letGo` leaves a filter alone while a task is beside it, so closing a
+  task never changes a kept view (#731). The
   task's corner has the same two as buttons (`data-dag-taskbeside-page`, `data-dag-taskbeside-close`).
 - **The narrow list** is CSS on `[data-dag-tasks-split]`: a row keeps its mark, its number and its
   title, and the task open is its `current` row. Details opens on the task beside the list, folded

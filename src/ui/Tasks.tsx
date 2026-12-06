@@ -413,7 +413,8 @@ export function TasksView({
       selection.clear();
       return true;
     }
-    if (filtered) {
+    /* A task beside the list is let go next, by the split: a filter — a kept view's, say — outlives it. */
+    if (filtered && !split.beside) {
       setWords("");
       changeFilters(NO_FILTERS);
       return true;

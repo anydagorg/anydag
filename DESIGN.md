@@ -477,7 +477,8 @@ panel stays Details or the Assistant.
   (`data-dag-taskbeside-page`) and *Close* (`data-dag-taskbeside-close`).
 - **J and K walk the list and the task follows**, the focus staying in the list: they are the list's
   own keys, and the split hears the focus land on a row. **Enter opens it as a page in its own tab**;
-  **Escape closes it**, after a selection (*The keys every page shares*), and the focus stays on the row.
+  **Escape closes it**, after a selection (*The keys every page shares*) and before the filter, and
+  the focus stays on the row.
 - **On a page narrower than `TASK_BESIDE_MIN` (760px) a task opens as its page**, as it does from a
   board of tasks. The page is measured, not the window: at a 1024px window the docked sidebar leaves
   the page 768px, which still splits. The number is written once, there.

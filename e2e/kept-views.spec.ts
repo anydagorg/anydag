@@ -188,6 +188,12 @@ test("a kept view that arrived is a place, and says in words that it changed, un
   await expect(page.locator('[data-dag-tasks="list"]')).toBeVisible();
   await expect(changed(page)).toHaveCount(0);
 
+  /* A task opens beside a kept view's list (#727), as beside All tasks'. */
+  await page.locator('[data-dag-task-open="Write the copy"]').click();
+  await expect(page.locator('[data-dag-taskbeside="Write the copy"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-taskbeside]")).toHaveCount(0);
+
   await tasksLayout(page, "board");
   await page.locator("[data-dag-kept-keep-changes]").click();
   await expect(changed(page)).toHaveCount(0);
