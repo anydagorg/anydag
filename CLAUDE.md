@@ -40,7 +40,10 @@ the app's home).
 - `npm ci` — install (Node ≥ 24.7); it also installs the git hooks.
 - `npm run dev` — Vite + the local server. `npm run desktop:dev` — the Electron app.
 - `npm run checks` — the fast tier: Biome lint and format check, knip, typechecks, the `check:*` contracts, parity, the
-  unit suite. No browser, about half a minute. **Run it before every push**; it is also the pre-commit hook.
+  unit suite with the QA suite's properties (`qa/`, 100 runs on a fixed seed). No browser, about half a minute. **Run it
+  before every push**; it is also the pre-commit hook.
+- `npm run qa` — the QA suite alone; `npm run qa:deep` — 10,000 runs a property on a random seed, the nightly's.
+  `QA_RUNS` and `QA_SEED` replay a run; a counterexample becomes an `it.fails` and an issue (`qa/README.md`).
 - `ANYDAG_CLOUD_BUILD=on|off` and `ANYDAG_CLOUD=on|off` — the build's feature switch (`server/features.ts`,
   see *Feature switches* in `docs/architecture/server.md`): whether the app carries the features that talk to
   an AnyDag server (sync, anonymous logs, feedback). Off unless a build says on — no release does — and the
