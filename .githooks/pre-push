@@ -22,7 +22,8 @@
 #      check; neither check reads one.
 #   4. **Otherwise** the two checks, and with `ANYDAG_PREPUSH_E2E=1` also the browser selection
 #      `scripts/e2e-plan.mjs` answers — prose and CI config nothing; application code the `@smoke`
-#      tier; what can move pixels also the 45 reference screenshots; `api/` also `sync.spec.ts`; a
+#      tier and the specs of the journeys it reaches (`scripts/journeys.mjs`; a path the map does not
+#      know, the whole suite); what can move pixels also the 45 reference screenshots; `api/` also `sync.spec.ts`; a
 #      change under `e2e/` the specs Playwright's `--only-changed` traces it to — in Playwright's
 #      Docker image (`scripts/e2e-docker.sh`), or on the host with no screenshots when Docker is not
 #      running (`scripts/e2e-local.sh`), which says so. `ANYDAG_E2E_HOST=1` asks for the host.

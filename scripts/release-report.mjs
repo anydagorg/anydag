@@ -31,7 +31,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 import { RELEASE_ROWS } from "./bench-release.mjs";
@@ -1102,6 +1102,42 @@ function agentMetrics(fromMs, toMs) {
   };
 }
 
+/* ── The journeys ─────────────────────────────────────────────────────────────────────────────── */
+
+/**
+ * How many journeys clear *The bar*, read from the journey map **as the release was tagged**
+ * (`scripts/journeys.mjs` at the tag, #828), so a later edit of the map never rewrites an old release.
+ * The map imports only Node's own modules, so its copy at the tag loads on its own.
+ */
+async function metricJourneys() {
+  let text;
+  try {
+    text = execFileSync("git", ["show", `${TARGET.tag}:scripts/journeys.mjs`], {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    return notMeasured("the journey map (`scripts/journeys.mjs`, #828) did not exist at this release");
+  }
+  const file = path.join(os.tmpdir(), `anydag-journeys-${process.pid}-${crypto.randomUUID()}.mjs`);
+  fs.writeFileSync(file, text);
+  let value;
+  try {
+    value = (await import(pathToFileURL(file).href)).baseline();
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+  /* A point in time: the rolling value is the median count over this week's releases. */
+  const week = priorReports
+    .filter((r) => r.version !== version && Date.parse(r.date) >= ROLLING_FROM_MS && Date.parse(r.date) <= TO_MS)
+    .map((r) => r.metrics?.["journeys-baselined"]?.value)
+    .filter((v) => v && typeof v.baselined === "number");
+  week.push(value);
+  const rolling = { baselined: median(week.map((v) => v.baselined)), total: median(week.map((v) => v.total)) };
+  return { value, rolling, reason: null, rollingReason: null };
+}
+
 /* ── Assemble ─────────────────────────────────────────────────────────────────────────────── */
 
 function notMeasured(reason, rollingReason) {
@@ -1228,6 +1264,7 @@ metrics["diff-coverage"] = notMeasured("vitest coverage is not collected on pull
 metrics["duplication-and-complexity"] = notMeasured("depends on #526");
 metrics["security-backlog"] = notMeasured("depends on #112");
 metrics["visual-review"] = notMeasured("depends on #528");
+metrics["journeys-baselined"] = await metricJourneys();
 
 metrics["throughput"] = entry(metricThroughput(FROM_MS, TO_MS), metricThroughput(ROLLING_FROM_MS, TO_MS));
 metrics["work-in-progress"] = (() => {

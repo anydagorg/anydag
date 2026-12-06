@@ -205,6 +205,13 @@ Fifteen things are load-bearing:
   under the name the server settled on, a folder move carries the open file and the open folders
   with it (`rebase`), and a deleted one leaves nothing open. `fileActions` in `App` went with the
   dialog's file half.
+  **A rename that does not land is said (#852).** `retitle` asks `retitleFileSaying`, which keeps the
+  server's own words, and the row snaps back as before — but a toast in the alert role says
+  *Not renamed: <the title typed>. <why>* with *Try again* (`NotRenamed.tsx`, `data-dag-rename-refused`,
+  the shape of the quick capture's *Not made*). The typed title is kept in the toast and in its retry,
+  which asks for the same title again. The page header's title uses the same `retitle`, so it says it
+  too. A single-file move (#631) still says nothing: `move` answers a boolean with no reason, and the
+  bulk move says its problems under the tree.
 - **A folder moves whole, through `/mvdir`.** A name already taken, or a folder into its own
   subtree, is said in the row as it is typed and never sent; the server refuses both anyway, with a
   409 rather than a number, because merging two folders is not a rename. See *Folders* below for

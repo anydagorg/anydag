@@ -12,7 +12,7 @@ Four lists, agreed on 6 December 2026, one layer at a time. Each layer cites the
 |---|---|---|
 | [`promises.md`](promises.md) | what a person can rely on | P1–P15 (P12 is phase 2) |
 | [`workflows.md`](workflows.md) | the journeys: what a person comes to do | 27: 26 in phase 1, J-SYNC in phase 2 |
-| [`state-machines.md`](state-machines.md) | the machines behind the journeys, as states × events | 16 (six are stubs, #832; SM-SYNC is phase 2) |
+| [`state-machines.md`](state-machines.md) | the machines behind the journeys, as states × events | 16, every cell decided (#832); SM-SYNC is phase 2. Its own findings: F-60–F-71 |
 | [`properties.md`](properties.md) | the rules a generated input must keep | PR1–PR24 (PR24 is phase 2) |
 | [`findings.md`](findings.md) | the defects the workflow testing found | F-01–F-11 |
 
@@ -37,7 +37,10 @@ future feature is held to the same six.
   that stays open for it — the journey, the check, why, and what ends it. A pull request that relies on
   one links that issue. Without a written exception the journey is not baselined.
 - **The merge queue runs the checks a change reaches.** A pull request runs only the QA checks for the
-  journeys its change reaches; a release runs all of them (#828).
+  journeys its change reaches; a release runs all of them (#828). The map from paths to journeys, and
+  from each journey to its e2e specs and `qa/` tests, is `scripts/journeys.mjs`: a new spec or `qa/`
+  test is a line in it, and `test/journeys.test.ts` fails on one that belongs to no journey. Its `bar`
+  records the checks each journey clears, which the release health report counts.
 - **A feature meets the bar before it merges.** *Definition of Ready* and *Definition of Done* in
   [`CONTRIBUTING.md`](../CONTRIBUTING.md): the issue names its journey and the promises it touches; the
   pull request shows its checks pass, or writes the exception.
@@ -97,6 +100,10 @@ the same workers, which have already imported what it imports — the server, th
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04, fixed | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
+| `server/stale.test.ts` | PR14: every write route that takes a `base`, two at once against both orders, a stale write a 409 with the winner's text; F-40, F-41, F-42 | J-TASKS, J-EVENTS, J-NOTES |
+| `server/refuse.test.ts` | PR18: every write route's body generated from its OpenAPI schema and bent off it, R1–R5; F-43 to F-47 | — |
+| `server/mcp.test.ts` | PR19: the same op sequences through the routes and through the MCP tools, the same refusals and files ; F-48 | — |
+| `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-18–F-22 | J-BOARDS, J-SHELL |
 | `phase2/sync.test.ts` | the convergence harness on the seeds that broke it; F-09. **Not in the gate** — see *Phase 2* | J-SYNC |
 
 ```sh
@@ -170,6 +177,15 @@ Shrunk 14 time(s)
 A fixed seed is never moved to make a gate green. If the gate's own 100 cases find a bug, the pull
 request that found it files it and commits it as above.
 
+## The ledger
+
+UI flags start as a bullet under *New* in `boards/local/QA ledger.md` (local, untracked: the maintainer's
+own file) and end up as GitHub issues (#829). Ask an agent to **file the QA ledger**: the `qa-ledger`
+skill (`.claude/skills/qa-ledger/`, `scripts/qa-ledger.mjs`) merges duplicates, comments on an open issue
+that already covers a flag, matches the rest to a journey and to the rule they break, files them as
+`type: bug`, `qa: baseline` in the *QA baseline* milestone, and moves each bullet to *Filed* with its
+issue number. It never writes a secret or a path outside the vault into an issue.
+
 ## The findings
 
 | Finding | Issue | Test | State |
@@ -192,6 +208,53 @@ request that found it files it and commits it as above.
 | F-16 | #888 | `props/save-model.test.ts` | `it.fails`, three (quiz, table, note) |
 | F-17 | #889 | `props/save-model.test.ts` | the note's loop and the event row run as pinned copies (`PINS`) |
 | SM-SAVE | #583, #584, #588, #450 | `props/save-model.test.ts` | `it.fails`, filed before the model found them |
+| F-18 | #585 | `ui/reply.test.ts` | `it.fails` |
+| F-19 | #586 | `ui/reply.test.ts` | `it.fails` |
+| F-20 | #587 | `ui/reply.test.ts` | `it.fails` |
+| F-21 | #589 | `ui/reply.test.ts` | `it.fails` |
+| F-22 | #882 | `ui/reply.test.ts` | `it.fails` |
+| F-40 | #907 | `server/stale.test.ts` | `it.fails` |
+| F-41 | #908 | `server/stale.test.ts` | `it.fails` |
+| F-42 | #909 | `server/stale.test.ts` | `it.fails` |
+| F-43 | #910 | `server/refuse.test.ts` | `it.fails` |
+| F-44 | #911 | `server/refuse.test.ts` | `it.fails` |
+| F-45 | #912 | `server/refuse.test.ts` | `it.fails` |
+| F-46 | #913 | `server/refuse.test.ts` | `it.fails` |
+| F-47 | #914 | `server/refuse.test.ts` | `it.fails` |
+| F-48 | #918 | `server/mcp.test.ts` | `it.fails` |
+
+## Where a board's identity lives (PR15)
+
+What tells a request or a pending edit which board it is about, today. Written for the fixes of
+F-18 to F-22 (#585, #586, #587, #589, #882) and for machines A, SM-TABS and SM-PANEL; it decides
+nothing. `ui/reply.test.ts` drives every place listed here except App's own lines, which
+`ui/page.ts` transcribes (#883).
+
+- **The tab (SM-TABS) holds a place, not a document.** A tab is `board=A` (`src/ui/tabs/model.ts`).
+  Opening another board in the tab in front changes the place, and the board page stays mounted:
+  frames are keyed by the tab's id (`App.tsx`, `frames`). Switching tabs unmounts a board page,
+  because only notes are kept live behind. An unmount aborts the rewrite and a Generate, and the
+  panel flushes through its own page, so a tab switch with anything in flight holds in the model.
+- **The document is `useBoard`'s `name`, and nothing else carries it.** Each render's `send` captures
+  its `name`, so a write goes to the name of the render that queued it. `held` (the version, so the
+  base) and `board` outlive a name change until the next read answers, and the page goes on drawing
+  the old board meanwhile (`App.tsx` shows its loading card only when there is no board). `named`
+  answers "is this still the page's name?", but only the 404 asks it. The 200 and the 409 adopt
+  under the captured name (F-20). An edit made while the next board loads is sent there with the
+  old base (F-22).
+- **The editor resolves late.** `useEditor`'s `boardRef` and `handleRef` are whatever is newest.
+  `acceptDraft`, `applyRewrite` and `setBody` find the item and the handle when they run, not when
+  they were asked. Its reset on a board change is an effect on `board?.name`, so it runs only once
+  the next board has been adopted.
+- **Machine A, a rewrite:** `App.tsx` holds the controller and the preview, the preview by item id
+  only. The board-switch effect clears the preview but not the request, and the answer handler checks
+  only its signal (F-18).
+- **Machine A, a prompt card:** `PromptItem` holds its request in the card, which is keyed by its
+  id alone. A same-id card on the next board is the same component, and it aborts only on unmount
+  (F-19).
+- **SM-PANEL:** `Inspector`'s pending edit is `{ id, body }`, with no document. It is flushed by the
+  debounce, or on unmount, through `editor.setBody`, and so through the newest handle. The panel stays
+  mounted across a switch until `editing` is let go (F-21).
 
 ## SM-SAVE — the save loop (#834)
 

@@ -31,11 +31,18 @@ No other pre-release word (`rc`, `alpha`) is a release: `release.yml` refuses th
 
 | Event | Runs |
 |---|---|
-| a pull request into `develop` | fast tier (typecheck, lint, contracts, unit); the desktop app on **Linux**, if something it is made of changed; `e2e.yml`'s smoke tier; the policy checks (title, target, linked issue); CodeQL; dependency review |
-| a push to `develop` | fast tier; e2e |
+| a pull request into `develop`, in the merge queue too | fast tier (typecheck, lint, contracts, unit — with only the `qa/` tests of the journeys the change reaches); the desktop app on **Linux**, if something it is made of changed; `e2e.yml`'s selection: the smoke tier plus the specs of the journeys the change reaches (#828); the policy checks (title, target, linked issue); CodeQL; dependency review |
+| a push to `develop` | fast tier, every `qa/` test; the whole e2e suite |
 | a push to `release/**` or `hotfix/**`, a pull request into one, a pull request into `main` | the fast tier and the desktop app on **Linux, Windows and macOS**; e2e |
 | `nightly.yml`, every night at 02:00 UTC | everything: fast tier, the api server's convergence harness and Postgres suites, full e2e, desktop on all three — then publishes |
-| a release tag | the same everything, then publishes — and a stable release carries its development health report |
+| a release tag | the same everything — every e2e spec, every `qa/` property 10,000 times on a random seed — then publishes; a stable release carries its development health report |
+
+**The QA checks are selective until a release, and a release runs them all** (#828). A pull request
+and the merge queue run what the change reaches, by the journey map (`scripts/journeys.mjs`, *The merge
+queue* in `docs/architecture/gate-and-releases.md`): a path the map does not know reaches everything.
+A release runs every check of *The bar* (`qa/README.md`) at release counts — B1 and B3 in the whole e2e
+suite, B2, B4 and B6 in every `qa/` test 10,000 times, both in `release.yml`, and B5 in the visual
+review of the whole app, on the release machine before the tag (step 5 below).
 
 Docs-only changes (`**/*.md`, `docs/**`) skip the heavy jobs; the fast tier always runs, so a required
 check always reports. **`CI passed`** (in `ci.yml`) is the one check that stands for the tier — a skipped
@@ -89,7 +96,10 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
    `node scripts/visual-review.mjs --all origin/release/0.2.0` renders every surface in light and dark in the
    Playwright image, and the agent writes a report of what is inconsistent with `DESIGN.md`
    (*The visual review* in `docs/architecture/gate-and-releases.md`). It holds nothing back: file
-   what it finds as issues, and fix on the release branch only what should not ship.
+   what it finds as issues, and fix on the release branch only what should not ship. This is the
+   release's visual review of the whole app — check B5 of *The bar* for every journey at once, which no
+   pull request runs (#828) — so a release is not tagged without it; a "must fix" it reports is fixed
+   on the branch first (*Stable means* in `qa/README.md`).
 6. **Open the pull request** `release/0.2.0` → `main`, titled `chore(release): 0.2.0`, with the
    required checks green — the desktop app was built on all three systems for it. **Merge it with a
    merge commit** (never squash: `main` keeps the release branch's history).
@@ -100,7 +110,8 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
    git push origin v0.2.0
    ```
    `release.yml` refuses a stable tag that is not on `main`, or that disagrees with `VERSION`. It runs
-   everything, signs where it has the secrets, and publishes the *latest* release with the installers
+   everything — every e2e spec and every `qa/` property 10,000 times on a random seed, whatever the
+   pull requests' selections ran — signs where it has the secrets, and publishes the *latest* release with the installers
    and `latest.yml`, `latest-linux.yml`, `latest-mac.yml` — and nothing at all unless all of them are
    there. Stable builds are offered it within the day. It also uploads four copies under version-free
    names, `AnyDag.AppImage`, `AnyDag-Setup.exe`, `AnyDag-arm64.dmg` and `AnyDag-x64.dmg`
