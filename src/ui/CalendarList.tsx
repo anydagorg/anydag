@@ -24,6 +24,7 @@ import { calendarDate } from "@/calendar/model";
 import type { DayHolds } from "@/calendar/range";
 import { STATE_LABEL } from "@/note/task";
 
+import { itemHand, projectHand } from "./calendarHand";
 import { hrefOf, itemWords, menuAsked, openingClick, outsideWords, useDayRange, type AskMenu } from "./calendarItem";
 import { TaskGlyph } from "./TaskGlyph";
 
@@ -72,7 +73,12 @@ function RowWords({ entry }: { entry: Entry }) {
         {entry.time ? <span className="dag-cal-row__time">{entry.time}</span> : null}
         {entry.state ? (
           /* The glyph is drawn without words; here the state is part of what the row is called. */
-          <span className="dag-cal-row__state" role="img" aria-label={STATE_LABEL[entry.state]}>
+          <span
+            className="dag-cal-row__state"
+            role="img"
+            aria-label={STATE_LABEL[entry.state]}
+            data-dag-cal-finish={entry.item.task ? "" : undefined}
+          >
             <TaskGlyph state={entry.state} size={14} />
           </span>
         ) : null}
@@ -96,10 +102,17 @@ function RowWords({ entry }: { entry: Entry }) {
   );
 }
 
+/** What a row is on the page (#747): the word a drag and a key find it by. */
+const handOf = (entry: Entry): string =>
+  entry.kind === "project" ? projectHand(entry.item.name, entry.milestone) : itemHand(entry.item);
+
 /** The attributes every row carries, whatever it opens. */
 const rowHooks = (entry: Entry) => ({
   className: "dag-cal-row",
   "data-dag-cal-item": entry.item.name,
+  "data-dag-cal-hand": handOf(entry),
+  "data-dag-cal-first": entry.item.first,
+  "data-dag-cal-last": entry.item.last,
   "data-dag-cal-occurrence": entry.item.occurrence,
   "data-dag-cal-as": entry.item.as,
   "data-dag-cal-kept": entry.item.kept?.state,
@@ -239,6 +252,9 @@ function Day({
     <section
       className="dag-cal-list__day"
       data-dag-cal-day={d.day}
+      /* One day has no heading to hold the focus: the day itself does, for the keys' sake (#747). */
+      data-dag-cal-anchor={shape === "day" ? d.day : undefined}
+      tabIndex={shape === "day" ? -1 : undefined}
       data-today={d.day === today ? "" : undefined}
       data-past={d.day < today ? "" : undefined}
       aria-label={longDay(d.day)}

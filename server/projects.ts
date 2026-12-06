@@ -28,11 +28,13 @@ import {
   type Project,
   type Progress,
 } from "../src/note/project";
+import { retitleViewProjects } from "../src/note/keptview";
 import { inTemplates } from "../src/note/template";
 import type { Session } from "./context";
 import { Http, err, recompute } from "./http";
 import { leafOf } from "./names";
 import type { Tree } from "./vault";
+import { followViews } from "./views";
 
 /** A note a rename reached: its name. */
 interface Member {
@@ -139,6 +141,8 @@ export async function keepingMembers<T extends { name: string }>(
   const after = await s.vault.tree();
   const now = after.projects[result.name] ? projectName(after, result.name) : null;
   if (now === null || now === was) return { result, rejoined: null };
+  /* A kept view says a project by its title, so it follows too (#731). */
+  if (followViews(s.vault, (raw) => retitleViewProjects(raw, was, now))) s.vault.emit({ type: "views" });
   return { result, rejoined: await rejoin(s, was, now) };
 }
 

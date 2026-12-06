@@ -31,5 +31,7 @@
 @import "./chrome/20-assistant.css";
 @import "./chrome/21-graph.css";
 @import "./chrome/22-details.css";
+@import "./chrome/22-task-moves.css";
 @import "./chrome/23-projects.css";
 @import "./chrome/24-motion.css";
+@import "./chrome/25-calendar-moves.css";

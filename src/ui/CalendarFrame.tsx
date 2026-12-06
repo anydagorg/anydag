@@ -32,7 +32,8 @@ import {
   type LayoutRange,
 } from "@/calendar/model";
 import { MARK_WORD, type Picked } from "@/calendar/hours";
-import type { RangeAnswer } from "@/calendar/range";
+import type { PlanTask, RangeAnswer } from "@/calendar/range";
+import type { CalItem } from "@/calendar/model";
 import type { OutsideCalendar } from "@/calendar/outside";
 import type { PlanNow } from "@/note/plan";
 import type { Project } from "@/note/project";
@@ -47,6 +48,8 @@ import type { TagFilter } from "./tagFilter";
 import { TagSelect } from "./tags/TagFilter";
 import { TaskGlyph } from "./TaskGlyph";
 import { PlanMark, weekWords } from "./TaskPlan";
+import { pickHand, sideHand } from "./calendarHand";
+import { menuAsked, type AskMenu } from "./calendarItem";
 import { goingWords } from "./weekModel";
 
 /**
@@ -405,6 +408,8 @@ interface PlanProps {
   /** Whether a task is in what Display shows: its project and its tag. */
   inScope(name: string): boolean;
   onOpen(name: string): void;
+  /** A task's menu, at the pointer or under it (#747): its moves are the page's. */
+  onMenu?: AskMenu;
   onGo(next: { view: CalView; day: string }): void;
   /** *Pull from Todo*: the Tasks module, on This week, where Todo is pulled. */
   onTasks(): void;
@@ -421,7 +426,7 @@ export const forBrowser = (e: ReactMouseEvent): boolean => e.metaKey || e.ctrlKe
  * what next week already holds — its count of tasks and its marks — which opens next week. The tasks
  * listed are the ones Display's project and tag let through; the counts in the header are the week's.
  */
-function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks, picked }: PlanProps) {
+function PlanParts({ side, next, now, inScope, onOpen, onMenu, onGo, onTasks, picked }: PlanProps) {
   const rows = side.noDay.filter((t) => inScope(t.name));
   const thisWeek = weekWords(side.week, now);
   const open = (name: string) => (e: ReactMouseEvent) => {
@@ -431,7 +436,7 @@ function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks, picked }: 
   };
   return (
     <>
-      {picked ? <PickedPart picked={picked} now={now} open={open} /> : null}
+      {picked ? <PickedPart picked={picked} now={now} open={open} onMenu={onMenu} /> : null}
       <section className="dag-calside__part" data-dag-cal-side-noday={rows.length} aria-labelledby={`${side.week}-noday`}>
         <h2 id={`${side.week}-noday`} className="dag-calside__head dag-voice-label">
           {thisWeek}, no day yet
@@ -441,8 +446,17 @@ function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks, picked }: 
           <ul className="dag-calside__list">
             {rows.map((t) => (
               <li key={t.name}>
-                <a className="dag-calside__task" href={noteHref(t.name)} data-dag-cal-side-task={t.name} onClick={open(t.name)}>
-                  <TaskGlyph state={t.task.state} size={12} />
+                <a
+                  className="dag-calside__task"
+                  href={noteHref(t.name)}
+                  data-dag-cal-side-task={t.name}
+                  data-dag-cal-hand={sideHand(t.name)}
+                  data-done={finished(t.task.state) ? "" : undefined}
+                  draggable={false}
+                  onClick={open(t.name)}
+                  {...menuAsked(taskItem(t, side.first, side.last), onMenu)}
+                >
+                  <Finish state={t.task.state} />
                   <span className="dag-calside__name">{t.title}</span>
                   <PlanMark task={t.task} now={now} hook="data-dag-cal-side-plan" />
                 </a>
@@ -453,7 +467,7 @@ function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks, picked }: 
           <p className="dag-calside__none dag-voice-fact">Every task planned for it has a day.</p>
         )}
       </section>
-      <button type="button" className="dag-calside__row" data-dag-cal-side-pull={side.waiting} onClick={onTasks}>
+      <button type="button" className="dag-calside__row" data-dag-cal-side-pull={side.waiting} onClick={() => onTasks()}>
         <ListTodo size={14} strokeWidth={2} aria-hidden="true" />
         <span className="dag-calside__name">Pull from Todo</span>
         <span className="dag-voice-fact">{side.waiting} waiting</span>
@@ -483,6 +497,27 @@ function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks, picked }: 
   );
 }
 
+/** A task of the side as an item of the calendar, for its menu: the file and what it is called. */
+const taskItem = (t: PlanTask, first: string, last: string, as?: "day"): CalItem => ({
+  kind: "task",
+  name: t.name,
+  title: t.title,
+  first,
+  last,
+  allDay: true,
+  task: t.task,
+  ...(as ? { as } : {}),
+});
+
+/** A task's state mark in the side: a press finishes it, as it does wherever the calendar draws one (#747). */
+function Finish({ state }: { state: PlanTask["task"]["state"] }) {
+  return (
+    <span className="dag-calendar__finish" data-dag-cal-finish="" title={finished(state) ? "Reopen" : "Finish"}>
+      <TaskGlyph state={state} size={12} />
+    </span>
+  );
+}
+
 /** How a note's link is pressed: here, unless a modifier or the middle button means the browser's own. */
 type OpenOf = (name: string) => (e: ReactMouseEvent) => void;
 
@@ -492,7 +527,7 @@ const noteHref = (name: string) => withVault(`?note=${encodeURIComponent(name)}`
  * A day's side in Hours (#743; C4.0): the tasks picked for the day, a finished one keeping its row and
  * losing its weight (T5.0), and how many notes were made on it, a press that lists them (C2.3).
  */
-function PickedPart({ picked, now, open }: { picked: Picked; now: PlanNow; open: OpenOf }) {
+function PickedPart({ picked, now, open, onMenu }: { picked: Picked; now: PlanNow; open: OpenOf; onMenu?: AskMenu }) {
   const [listed, setListed] = useState(false);
   const id = useId();
   const title = picked.day === now.today ? "Picked for today" : `Picked for ${dayWords(picked.day, now.today.slice(0, 4))}`;
@@ -511,10 +546,13 @@ function PickedPart({ picked, now, open }: { picked: Picked; now: PlanNow; open:
                 className="dag-calside__task"
                 href={noteHref(t.name)}
                 data-dag-cal-side-picked={t.name}
+                data-dag-cal-hand={pickHand(t.name)}
                 data-done={finished(t.task.state) ? "" : undefined}
+                draggable={false}
                 onClick={open(t.name)}
+                {...menuAsked(taskItem(t, picked.day, picked.day, "day"), onMenu)}
               >
-                <TaskGlyph state={t.task.state} size={12} />
+                <Finish state={t.task.state} />
                 <span className="dag-calside__name">{t.title}</span>
               </a>
             </li>

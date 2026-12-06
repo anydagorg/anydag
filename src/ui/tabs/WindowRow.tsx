@@ -3,6 +3,7 @@ import { useState, type ComponentProps } from "react";
 
 import { toggleAssistant, usePanel } from "@/assistant/panelState";
 import { useAi } from "@/settings/useAi";
+import { useViewsOfPlaces } from "@/ui/keptStore";
 import { chordName } from "@/ui/appKeys";
 import { Button, IconButton } from "@/ui/controls";
 import { useDetails } from "@/ui/details";
@@ -95,15 +96,16 @@ function History() {
  */
 function TabsFold({ tabs, active, titles, onSwitch, onNew }: Pick<Props, "tabs" | "active" | "titles" | "onSwitch" | "onNew">) {
   const [at, setAt] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
+  const views = useViewsOfPlaces(tabs.list.map((t) => t.place));
   const front = tabs.list.find((t) => t.id === active) ?? tabs.list[0];
   if (!front) return null;
-  const label = tabLabel(front.place, titles);
+  const label = tabLabel(front.place, titles, views);
   const count = tabs.list.length;
   const rows: MenuRow[] = [
     ...tabs.list.map(
       (t): MenuRow => ({
         key: t.id,
-        label: tabLabel(t.place, titles),
+        label: tabLabel(t.place, titles, views),
         icon: <TabMark place={t.place} />,
         checked: t.id === active,
         data: { "data-dag-doctabs-fold-item": t.id },

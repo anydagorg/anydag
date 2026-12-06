@@ -31,6 +31,7 @@ import { cloudOn } from "./features";
 import { failure } from "./http";
 import { scoped } from "./scope";
 import { chatGuard, chatRoutes } from "./routes/chat";
+import { handoffRoutes } from "./routes/handoff";
 import { calendarRoutes } from "./routes/calendars";
 import { keptRoutes } from "./routes/kept";
 import { docRoutes } from "./routes/docs";
@@ -43,6 +44,7 @@ import { syncRoutes } from "./routes/sync";
 import { telemetryRoutes } from "./routes/telemetry";
 import { projectRoutes } from "./routes/projects";
 import { tagRoutes } from "./routes/tags";
+import { viewRoutes } from "./routes/views";
 import { relationRoutes } from "./routes/relations";
 import { templateRoutes } from "./routes/templates";
 import { vaultRoutes } from "./routes/vaults";
@@ -348,6 +350,7 @@ export function routes(opts: ServerOptions, passed: WeakSet<Request>): Hono {
   relationRoutes(app, s);
   turnRoutes(app, s);
   tagRoutes(app, s);
+  viewRoutes(app, s);
   calendarRoutes(app, s);
   keptRoutes(app, s);
   if (cloud) {
@@ -356,6 +359,7 @@ export function routes(opts: ServerOptions, passed: WeakSet<Request>): Hono {
     feedbackRoutes(app, s, opts.fetch);
   }
   chatRoutes(app, assistant);
+  handoffRoutes(app, s, assistant);
 
   app.onError((e, c) => {
     try {

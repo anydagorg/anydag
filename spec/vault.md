@@ -70,13 +70,14 @@ An attachment is the file itself. It has no frontmatter, so its id and title liv
 
 ### The `.anydag/` folder
 
-`<vault>/.anydag/` is the app's folder inside the vault. Three of its entries are part of the format:
+`<vault>/.anydag/` is the app's folder inside the vault. Four of its entries are part of the format:
 
 | Path | Holds |
 |---|---|
 | `.anydag/vault.json` | `{"id": "<id>"}`, the vault's own id, same shape as a document id. Its presence makes the folder a vault. |
 | `.anydag/files/<id>.json` | one attachment record each (above) |
 | `.anydag/tasks.json` | `{"last": <n>}`, the highest task number the vault has given (*Task numbers*, below). Absent until the first one is given. |
+| `.anydag/views.json` | the kept views of the vault's tasks (*Kept views*, below). Absent until the first one is kept. |
 
 The rest is app state and outside the format: `trash/` (deleted documents, kept thirty days),
 `components/` (saved components, which are boards), `settings.json`, `tags.json`. A reader may
@@ -106,6 +107,62 @@ ignore all of it. It is hidden from the listing by the dot rule above.
   [`conformance/vault/names.json`](conformance/vault/names.json).
 - **A rename does not touch ids**, so every `dag:` reference survives it. Wikilinks name documents
   by name, and the app rewrites them on a rename it makes ([`references.md`](references.md)).
+
+### Kept views
+
+A kept view is a way of looking at the vault's tasks under a name: what it narrows to, the order,
+and the groups. They are kept in `.anydag/views.json`, a JSON object keyed by the view's id:
+
+```json
+{
+  "3f0d9k2ab7": {
+    "name": "Launch, high",
+    "layout": "list",
+    "group": "status",
+    "order": { "by": "due", "dir": "first" },
+    "tie": { "by": "priority", "dir": "first" },
+    "priority": ["high"],
+    "project": ["Launch"]
+  }
+}
+```
+
+A key is a view's id: one to sixty-four of `a`–`z`, `A`–`Z`, `0`–`9`, `-` and `_`, the first a
+letter or a digit. A writer that makes a view gives it ten characters as a document id is made. An
+entry under another key, or with no `name`, is no view. `name` is one line: a reader folds each run
+of blank space in it to one space and drops those at its ends.
+
+| Key | Holds | Read when absent or unknown |
+|---|---|---|
+| `layout` | `list` or `board` | `list` |
+| `group` | `status`, `priority`, `due`, `project` or `none`: the list's headings. A board's columns are the states. | `status` |
+| `order` | `{"by", "dir"}`: `by` is `priority`, `due`, `start`, `project`, `changed` or `title`; `dir` is `first` (highest, soonest, newest, A) or `last` | by `due`, `first`. An unknown `dir` is `first`. |
+| `tie` | an order that breaks ties | none |
+| `text` | words, every one of which a task's title, folder or project's name must hold, case aside | none |
+| `status` | the states a task may be in | every one |
+| `priority` | `urgent`, `high`, `medium`, `low`, `none` (no priority) | every one |
+| `project` | project names, as a task's `project:` line says them, compared as that line is; `""` is the tasks in no project | every one |
+| `due` | `overdue`, `today`, `week` (the next seven days), `later`, `earlier` (a finished task whose date has passed), `none` | every one |
+| `tag` | a tag, compared case aside; `""` is the tasks with no tag | every one |
+| `hide` | columns not drawn: `priority`, `items` (check items), `project` | none |
+
+A list narrows by every field it holds, and within one field a task needs any one of its values. A
+value in a list that is not one of those above is passed over. A project no note is called matches
+no task.
+
+- **The view is the file's, not a person's.** What a person last chose in a place that is not kept is
+  an app's preference and is never written into the vault.
+- **Changed only under the hash of what was read**, as `tasks.json` is: a write that finds the file
+  changed writes nothing, or reads it again.
+- **Other keys in a view are kept** when it is written again, so a later version's additions survive
+  an older writer. A writer writes only the keys it narrows by.
+- **Sync** merges the file view by view.
+- **A rename follows.** A writer that renames a project rewrites the `project` entries that name it,
+  and one that renames a tag in every document rewrites the `tag` that names it.
+- Two views should not share a name; an app that keeps one refuses a name another has. Two devices
+  apart can still make two: both are kept.
+
+Cases: [`conformance/vault/views.json`](conformance/vault/views.json).
 
 ### Task numbers
 

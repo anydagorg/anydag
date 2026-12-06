@@ -129,7 +129,8 @@ colour**, so the page reads the same in the two Neutrals, state for state.
 | A band, a board's column, the sidebar | `paper100` | `dag-tasks__head`, `dag-week__todo-head`, `dag-tasks__column`, `dag-sidebar` |
 | The row open beside the list | `paper200`, and heavy | a current `dag-listrow` |
 | A row under the pointer | `paper100` | `dag-listrow` |
-| A selected row; a column a task is dragged onto | `accentSoft` with an `accent` outline, and on the row the tick | a selected `dag-listrow`, `data-dag-tasks-over` |
+| A selected row; a column or a target a task is dragged onto | `accentSoft` with an `accent` outline, and on the row the tick | a selected `dag-listrow`, `data-dag-tasks-over`, `data-dag-taskdrop` |
+| A target that would refuse a drag | a dashed `slate` outline, and the reason in words | `data-dag-taskdrop`, `dag-taskghost` |
 | The row the keys are on | the `accent` ring | `dag-listrow__main` |
 | *New task* | `accent` with `card` text, the one strong shape | `dag-button--primary` |
 | The seven state marks, the priority's bars, the week's bar and the check items' | `slate`: shape and length only | `dag-task-glyph`, `dag-task-priority`, `dag-tasks__bar-fill` |
@@ -178,6 +179,7 @@ state.
 | The card, and a menu | `card` with an `outline` border and a menu's shadow (`ui.elevation.overlay`) | `dag-calendar__new`, `dag-cal-menu`, `dag-cal-jump__card` |
 | The row the keys are on; a row being typed | the `accent` ring | `--focus-ring-inset`; the row being typed is #746's |
 | A day a thing is dragged onto, or a range drawn over days | `accentSoft` with an `accent` outline (T7.0) | `data-dag-cal-picked`; a week's cell takes no drop until #747 |
+| The block a drag in Hours would land as | `accentSoft` with a dashed `accent` outline: a drop target drawn where it would land (#811) | `dag-cal-hrs__ghost` |
 | *New event*, and the new card's own make | `accent` with `card` text: the one strong shape | `dag-calendar__make`, `dag-calendar__new-make` |
 | A task's state mark, the week's bar | `slate`: shape and length only (T7.0) | `dag-task-glyph`, `dag-cal-going__fill` |
 | A kind ticked in Display | `ink` with a `card` tick | `dag-calendar__tick` |
@@ -192,7 +194,7 @@ state.
   under the pointer, and the notice of a write that was refused.
 - `npm run check:design` holds this: no rule for a part of the calendar reads a theme colour with a
   hue other than the accent and `dangerText`, nor a tag's own hue or a tint; the accent is on a
-  focus ring, a day a drag marks, the make and a link; `dangerText` is on *Overdue* or a destructive
+  focus ring, a day a drag marks, the block a drag in Hours would land as, the make and a link; `dangerText` is on *Overdue* or a destructive
   row; and each surface above that is drawn reads its role.
 
 ### Contrast, measured
@@ -343,14 +345,15 @@ preference is the browser's and the app's home's, never a file in the folder.
 
 **One place has places inside it.** Tasks is the only row of the five that opens like a folder
 (#724, decision T4.1): Inbox, This week, All tasks and Projects, then whatever the person pinned —
-today a project, later a kept view (#731) — in the order `src/ui/taskPlaces.ts` keeps. Each is a row
+a project or a kept view (#731) — in the order `src/ui/taskPlaces.ts` keeps. Each is a row
 of the sidebar's height under Tasks, with no mark and indented, so the indent is what says it is
 inside one; the row of the place that is open is the current row (`data-dag-sidebar-task-place`),
 and the Tasks row is current only while they are folded. **The fold is a preference**,
 `dag:tasks-open` in `PREF_KEYS`, the person's and open when absent; its control is the row's twisty
 (`data-dag-sidebar-tasks-twisty`), not a second menu. **A place with no page is not drawn**: the list
 is typed, and all four have theirs. **A project is pinned from its row's menu** and stored by its note's id in
-`dag:tasks-pins`, so a rename keeps the row; the pinned row's own `⋯` unpins it. **The places are
+`dag:tasks-pins`, so a rename keeps the row; the pinned row's own `⋯` unpins it. A pinned kept view
+is a row of the same shape, whose `⋯` renames, unpins and removes it (*Kept views*). **The places are
 the pages, so there is no *Week*, *Open*, *Done*, *All* switch**: Inbox, This week, All tasks and
 Projects each draw the page header, and the module opens on This week.
 
@@ -461,7 +464,7 @@ decide*) and *New task* — and no views switch, Filter or Display.
   keyboard (`dag-tasks__answers`, `data-dag-task-answers`, each a quiet `Button` with
   `data-dag-task-answer`). Under 720px of page they show always, on a second line and a finger's
   height, since a finger has no hover. No hue, no weight, and the keyboard's ring is the control's.
-- **An answer is one click, or the row's own key**: `W` is *This week*; `S` opens the state menu,
+- **An answer is one click, or the row's own key**: `W` is *This week* (*The keys and the drags*); `S` opens the state menu,
   whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*. Inbox adds no keys of its own
   (T6.0). A state picked there that is not one of the four (*In progress*, *In review*, *Done*) keeps
   the week.
@@ -495,7 +498,8 @@ strip of days.
   how many wait. It opens Todo beside the week (`data-dag-week-todo`), under 720px of page in the
   week's place; Escape or its close button shuts it, and the focus goes back to the row.
 - **Planning is in place, with no mode**: no sheet and no step. A row's menu picks it for today and
-  puts it back, and brings a row of Todo into the week.
+  puts it back, and brings a row of Todo into the week; `T` and `W` do the same, and a row dragged
+  between *Today* and *Left this week* does `T` (*The keys and the drags*).
 - **A week with nothing in it says so** in the one state form (*States*), with *Pull from Todo* as
   its action.
 - `npm run check:design` holds three parts of this: the four bands and their order, the three answers
@@ -516,7 +520,8 @@ panel stays Details or the Assistant.
   (`data-dag-taskbeside-page`) and *Close* (`data-dag-taskbeside-close`).
 - **J and K walk the list and the task follows**, the focus staying in the list: they are the list's
   own keys, and the split hears the focus land on a row. **Enter opens it as a page in its own tab**;
-  **Escape closes it**, after a selection (*The keys every page shares*), and the focus stays on the row.
+  **Escape closes it**, after a selection (*The keys every page shares*) and before the filter, and
+  the focus stays on the row.
 - **On a page narrower than `TASK_BESIDE_MIN` (760px) a task opens as its page**, as it does from a
   board of tasks. The page is measured, not the window: at a 1024px window the docked sidebar leaves
   the page 768px, which still splits. The number is written once, there.
@@ -536,6 +541,115 @@ panel stays Details or the Assistant.
   narrow list hides its facts and its end; the width is one number, the one named here; and
   the task's page hands the editor the cut and adds a log line through the route, never by writing
   the log itself.
+
+### A task handed to an agent
+
+**A task is handed over from where it is drawn, and the file says the rest** (#733, decisions T1.2
+and T6.2 of the design refresh; `src/ui/TaskHand.tsx`). There is no screen of agents: a task handed
+over is a task with a `who:`, and every page that draws it reads that.
+
+- ***Hand to* is the property line's *who* word** (`HandWord`, `data-dag-fileline-who`), quiet while
+  nobody holds the task, and the same rows are at the foot of a row's `⋯` menu
+  (`data-dag-task-menu-hand`): *Hand to the Assistant*; *Send back…* on a task In review; and on a
+  task an agent holds, *Open the chat* (the Assistant's) and *Take back from …*. The word opens a
+  `TasksMenu` (`data-dag-hand-menu`).
+- **While an agent works a task, its mark turns** (`data-dag-task-glyph-turning`): In progress and
+  a `who:`, the one rule (`worked`, `src/note/handoff.ts`) on the row, the card and the task's page.
+  It is the one thing on a task screen that loops, slower than a spinner (`--motion-turn`, 2.4s),
+  because that work takes minutes; it has no colour of its own, and reduced motion stops it, which
+  leaves the half-filled mark and the words *With the Assistant* to say it.
+- **When it comes back it is In review and says *Waiting for you***, heavy, as any task In review
+  does (*A task's row*); the property line says *Back from the Assistant*, and the log holds what was
+  done, the agent's line in `ink` and the app's in `slate`. However it comes back — finished,
+  stopped, failed, taken back, or the app closed under it — it comes back the same way, so the
+  person always has a state to read and a task to take back.
+- ***Send back…* is a dialog with one line** (`dag-sendback`, in the settings card's frame): what to
+  change, written first in the log, and the task goes back to whoever it came back from, In
+  progress. Enter sends; what the server refused is said under the field, and the words stay.
+- **With no model set up, *Hand to* says what is missing and writes nothing**: the menu's foot says
+  it (`data-dag-hand-missing`) and the row's hint is *Not set up*; a refusal from the server is a
+  toast (`data-dag-hand-notice`).
+- **The page never writes a hand-over**: it asks the server (`POST /__board/task/hand`, `/take`,
+  `/back`), which writes the `who:`, the state and the log's lines in one write, as it does for an
+  agent outside the app.
+- `npm run check:design` holds it: the mark turns by `worked` on every page that draws it, at
+  `--motion-turn`, with no colour, stopped by reduced motion; the property line draws *Hand to*; and
+  the page hands a task over through the three routes and never writes one itself.
+
+### The keys and the drags
+
+A task is moved by keys and by drags that mean the same (#729, decision T6.0 of the design refresh).
+**The keys are bare, while a task's row or card holds the focus, and answered only when nothing is
+typed into**: not in a field, not in the editor, not in find and run, a dialog or a menu, and not
+after `space`, which is the board's leader. **With a selection every key acts on all of it.** They are
+one table, `TASK_KEYS` (`src/ui/taskKeys.ts`), which the shortcuts sheet, the tooltips, the menus'
+hints and find and run print.
+
+| Key | What it does |
+|---|---|
+| `J` `K` | The task after or before, as the arrows do; with `Shift`, selecting as they go |
+| `Enter` | Opens it beside the list; pressed again, as a page in its own tab |
+| `Ctrl+Enter` | Finishes it, or reopens it (`⌘` on macOS) |
+| `S` | Its state, then `1` to `7` |
+| `W` | Into this week; when every one in hand is in it, out of it |
+| `T` | Picked for today; when every one in hand is, put back |
+| `P`, `D` | Its priority, its due date |
+| `M` | Its project: a line in the file, which stays where it is |
+| `L` | A line for its log, typed over the list (`dag-logline`) |
+| `X` | Selects it |
+| `N`, `C` | A new task in this place; a new task with a description |
+| `Esc` | Lets go of the selection, then of the filter; then closes the task beside the list |
+
+- **The bar at the foot says how many are selected**, on every list.
+- **A move of several tasks is one Undo**: `W` on five rows brings five into the week, one toast says
+  so and its *Undo* puts all five back. A task that cannot go says why — *is done: reopen it first* —
+  and when none can, nothing is written.
+- **Every key that does something is a row in find and run**, for the selection, else the task that last had the focus,
+  else the one beside the list; a row that cannot run says why.
+- **A drag, with a mouse or a pen** (a finger scrolls): a row onto *This week* in the sidebar, onto a
+  project pinned under Tasks, onto another task to be its sub-task, and on *This week* between
+  *Today* and *Left this week*; a card of the board of columns onto the sidebar; a note of the files
+  onto *Inbox* or *This week*, which makes it a task, and a task note onto a project. A selected row
+  carries the selection. A list keeps the order its Order says: nothing is ordered by hand.
+- **While it is held, the chip by the pointer says what letting go would do** (`dag-taskghost`), and
+  the target is marked (`data-dag-taskdrop`): a target that would take it, `accentSoft` inside a solid
+  `accent` outline; one that would not, a dashed `slate` outline, and the chip says why in words.
+  Nothing is told by hue alone. `Escape` puts it down.
+- **Every drag has a key or a menu that does the same**: `W` for *This week*, `M` for a project, `T`
+  for *Today* and back, find and run's *Make … a sub-task of…* (or the state menu's) for a sub-task,
+  and *Turn into* in a note's menu, then `W`, for a note of the files.
+- `npm run check:design` holds this: the section names every key of `TASK_KEYS`; no task page answers
+  `W`, `T` or `L` for itself; the two drop marks read their roles, told apart by line; and no task
+  drag is the browser's own drag and drop.
+
+### Kept views
+
+**Every place remembers its own Filter, Order and Display, and a view is kept by name, in the
+vault** (#731, decision T4.3). All tasks, This week and each kept view open as they were left.
+
+- **What a place remembers is this device's** (`src/ui/viewMemory.ts`, the preference
+  `dag:tasks-places`, in neither the account's list nor the vault's settings): remembering writes
+  nothing to the vault. **Only *Keep view* writes**, into `.anydag/views.json` beside the tags, so a
+  kept view syncs and an agent reads it.
+- **Keep view is a quiet act, never the header's filled button**: a quiet `sm` `Button` in the
+  Filter card (`data-dag-kept-keep-here`) and a row of the page's `⋯` (`data-dag-kept-keep`), so
+  find and run lists it. It asks for one thing, a name, in a `Dialog` with *Pin under Tasks* ticked.
+  A name another view has is refused under the field, in words, with the words still in it.
+- **A kept view is a place**: its own page and tab, found in find and run among *Files and places*,
+  and pinned under Tasks if the person likes. Its header says the name and, quietly, *a kept view of
+  All tasks*; under 720px the name alone.
+- **Changed, it says so in words**: a line over the list, *Changed from the kept view*, with *Keep
+  changes* and *Reset* (`data-dag-kept-changed`). No dot, no hue and no weight on the name. The
+  change is remembered on this device until it is kept or reset.
+- **Rename and Remove are on the pinned row's `⋯` and the page's**, so the keyboard reaches both.
+  Remove acts at once and says so in a toast with *Undo* (`data-dag-kept-undo`); no task is touched,
+  so nothing is asked first.
+- **A project a view names that no note is called is still said**, *(no such project)* after its
+  name, and matches nothing: a filter that silently widened would show somebody the wrong list.
+
+`npm run check:design` holds that what a place remembers is stored on this device alone and never
+sends a request, that find and run lists kept views with the places, and that a changed view says so
+in those words.
 
 ## Controls
 
@@ -819,6 +933,64 @@ C4.0). Drawn by `src/ui/CalendarMonth.tsx` and placed by `src/calendar/month.ts`
 day it is picked for, the Calendar draws the week's cell and the phone's month, and today's number and
 the two signs are styled as above.
 
+### The calendar's keys and drags
+
+**The calendar is walked and moved from the keyboard, and everything a drag does a key or a menu
+does** (#747, decision C5.0 of the design refresh). The keys are one table, `CAL_KEYS`
+(`src/ui/calendarKeys.ts`), which the shortcuts sheet and find and run print. **They are bare, answered
+only when nothing is typed into**: not in a field, not in find and run, a dialog or a menu, and not
+after `space`, the board's leader. A day and a row are *in hand* by holding the focus; a key acts on
+what is in hand.
+
+| Key | What it does |
+|---|---|
+| `←` `→` | The day before or after; past the edge of the range, the range follows |
+| `↑` `↓`, `J` `K` | A day's rows |
+| `Enter` | Opens what is in hand; on a day's heading, the day |
+| `Shift+←` `→` | Moves what is in hand a day earlier or later |
+| `Shift+↑` `↓` | In Hours, an event a quarter of an hour earlier or later |
+| `Alt+Shift+↑` `↓` | In Hours, its end a quarter of an hour earlier or later |
+| `1` `2` `3` | Day, Week, Month |
+| `H` | List or Hours |
+| `[` `]` | The range before or after |
+| `.` | Today |
+| `Ctrl+Z` | Takes the last move back (`⌘` on macOS) |
+| `Esc` | Closes what is open, then lets go of what is in hand |
+
+- **On a task, every key of `TASK_KEYS` means what it means in Tasks** (*The keys and the drags*): `W`
+  and `T` plan it, `S` `P` `D` `M` open its menus, `L` takes a log line, `Ctrl+Enter` finishes it. They
+  are the same functions, so they are not said again here — which is why the ranges are digits and
+  today is `.`. `Shift` with an arrow selects in Tasks and moves here, where nothing is selected, and
+  `Shift+↑` `↓` do nothing on a task, which has no hour.
+- **Every key that does something is a row of find and run** (`calendar:…`), for the thing that last
+  had the focus; a row that cannot run says why — *is from another calendar*, *is a note*, *Read only*.
+- **What is moved is told by a drag and by a key in the same words**, from one file with no pointer in
+  it (`src/ui/calendarMoves.ts`): an event to another day or hour, to the quarter, its lower edge
+  changing its end; a task from the side to a day, between days, back to the side, onto *Next week* or
+  onto a month's week cell, which plans it for that week; a deadline, which changes the due date; a
+  milestone or a target, which changes the project's file and nothing else; a task dropped on an hour
+  takes the day only. A repeating event asks *this one* or *all*. **An event from another calendar,
+  a note and a kept event whose outside event is there do not move**, by drag or by key.
+- **The twins**: `Shift+←` `→` are the drag along the days; `Shift+↑` `↓` the drag in an hour;
+  `Alt+Shift+↑` `↓` the drag of a block's lower edge; `W` and `T` the drop on this week and on today;
+  a task's menu has *Put back with no day* and *Plan for next week*, the drop on the side and on
+  *Next week*; and a task's state mark finishes it where it is drawn.
+- **A move is one Undo**: the toast says what moved and its *Undo*, or `Ctrl+Z`, puts the file back as
+  it was. Every write carries the sha1 it was read with; a file changed in between is refused with the
+  store's own sentence, and nothing is written.
+- **While it is held, the chip by the pointer says what letting go would do**, and the target wears
+  the mark of a task's drag (`data-dag-taskdrop`): `accentSoft` inside a solid `accent` outline where
+  it would land, a dashed `slate` outline where it would not, and the chip says why. In Hours the
+  block it would become is drawn dashed in `accent` (`dag-cal-hrs__ghost`). Nothing is told by hue
+  alone. A mouse or a pen only: a finger scrolls. `Escape` puts it down.
+- **No key was changed from the issue's table**: none is answered by the page, the browser or the
+  desktop, and the chords of the app (`Ctrl/⌘` with `K`, `J`, `\`, `,`, `T`, `W`, `1`–`9`, `Tab`, `F6`) all
+  carry a modifier this table never takes.
+
+`npm run check:design` holds this: the section names every key of `CAL_KEYS`; the calendar page
+answers none of Tasks' keys for itself; no calendar drag is the browser's own drag and drop; and the
+two drop marks and the block's ghost are told apart by line.
+
 ## The side panel
 
 **One side panel, one tenant at a time** (#669, decisions 3.1 and 2.4): `dag-sidepanel`
@@ -930,7 +1102,7 @@ where and how it repeats; then the file's tags, each a word. *To do · High · L
   card under its word (`LineCard`, `dag-fileline__card`) holding the very controls Details draws.
   Escape gives the focus back to the word, and so does a pick made from the keyboard.
 - **A property not set is its name, quiet** (`data-unset`, `slate`: *Priority*, *Due date*, *Add
-  tag*), so it can be set from the line. **A property that needs the person is heavy** (`data-needs`):
+  tag*, a task's *Hand to*), so it can be set from the line. **A property that needs the person is heavy** (`data-needs`):
   *Overdue, Tue 1 Dec*, *Waiting for you*. Nothing else on the line is. A word nothing on the page
   changes is a fact (`dag-fileline__fact`: how an event repeats).
 - **Under 720px every word is 44px tall** (`--dag-ui-control-touch`), and a card is the column's
@@ -1191,7 +1363,8 @@ outside and dims nothing.
 (`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row, `Ctrl/⌘+K` and `space O` open.
 
 - **Three groups, in this order, each under a label in the label voice** (`dag-voice-label`): *Files
-  and places*, *Commands*, *In the text*. A group with nothing in it is not drawn; a label is never a
+  and places*, *Commands*, *In the text*. A kept view is a place, listed after the app's own
+  (`data-dag-find-view`). A group with nothing in it is not drawn; a label is never a
   heading with nothing under it.
 - **Its last row opens Search** (`data-dag-find-search`), with what was typed, below a hairline in
   `outlineSoft`: the one door to everything the field does not show.
@@ -1366,14 +1539,15 @@ sheet. A chord is never typed into a label.
 - **A loading line waits one beat.** `LOADING_BEAT_MS` (400ms, `src/ui/tooltipPlace.ts`) is the only
   delay: the frame draws at once, and only a wait that outlasts the beat says a line. It is the
   tooltip's delay too, so a fast local read shows nothing at all.
-- **Nothing loops except work in flight.** The three spinners and the *Saved* tick's fade have a
-  period rather than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a
-  new task row's highlight (`dag-tasks__row`) are one answer each. Those five values are the
-  chrome-local `--motion-*` names in `24-motion.css`, so **every transition and animation reads a
-  name and no rule types a time**; `check:literals` fails a sixth.
+- **Nothing loops except work in flight.** The three spinners, a task's mark while an agent works
+  it (`--motion-turn`, *A task handed to an agent*) and the *Saved* tick's fade have a period rather
+  than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a new task row's
+  highlight (`dag-tasks__row`) are one answer each. Those six values are the chrome-local
+  `--motion-*` names in `24-motion.css`, so **every transition and animation reads a name and no
+  rule types a time**; `check:literals` fails a seventh.
 - **Reduced motion turns movement off.** One `prefers-reduced-motion` block, the last rule in
-  `chrome.css`, zeroes both duration tokens and stops the three spinners (#206), so everything that
-  reads them is still. `e2e/motion.spec.ts` reads the computed durations of the new arrivals both
+  `chrome.css`, zeroes both duration tokens and stops the three spinners (#206) and the turning
+  mark (#733), so everything that reads them is still. `e2e/motion.spec.ts` reads the computed durations of the new arrivals both
   ways.
 
 ## Icons

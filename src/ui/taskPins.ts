@@ -3,19 +3,19 @@ import { useCallback, useMemo } from "react";
 import { TASKS_PINS, readPref, writePref } from "@/settings/prefs";
 import { usePref } from "@/settings/usePref";
 
+import type { KeptView } from "@/note/keptview";
 import type { Project } from "@/note/project";
 
 /**
- * What a person pinned under Tasks (#724, decision T4.1): today a project, later a kept view (#731).
+ * What a person pinned under Tasks (#724, decision T4.1): a project, or a kept view (#731).
  *
  * **A project is pinned by its note's id as the listing reports it, not its name**, so a rename or
  * a move keeps the row: the listing still resolves the id to whatever the project is called now. A
- * kind is stored beside the id so a kept view can join the same list without a second preference. It
- * is the person's, in
+ * kept view is pinned by its id in the vault's views, for the same reason. It is the person's, in
  * every vault, in `PREF_KEYS`; a snapshot reads none of it.
  */
 export interface TaskPin {
-  kind: "project";
+  kind: "project" | "view";
   id: string;
 }
 
@@ -29,7 +29,8 @@ export function pinsOf(raw: string | null): TaskPin[] {
     for (const value of saved) {
       if (!value || typeof value !== "object") continue;
       const pin = value as { kind?: unknown; id?: unknown };
-      if (pin.kind === "project" && typeof pin.id === "string" && pin.id) out.push({ kind: "project", id: pin.id });
+      if ((pin.kind === "project" || pin.kind === "view") && typeof pin.id === "string" && pin.id)
+        out.push({ kind: pin.kind, id: pin.id });
     }
     return out;
   } catch {
@@ -50,21 +51,29 @@ export function withPin(pins: readonly TaskPin[], pin: TaskPin, pinned: boolean)
   return pinned ? [...rest, pin] : rest;
 }
 
-/** The projects a list of pins names, in pin order: the listing's names for their ids, and none that names nothing. */
-export function pinnedProjects(
+/** A row a pin draws under Tasks: a project's note, or a kept view. */
+export type PinnedPlace = { kind: "project"; name: string } | { kind: "view"; view: KeptView };
+
+/** What a list of pins draws, in pin order: the listing's names for projects' ids, the vault's views, and nothing for a pin that names nothing. */
+export function pinnedPlaces(
   pins: readonly TaskPin[],
   ids: Readonly<Record<string, string>>,
   projects: Readonly<Record<string, Project>>,
-): string[] {
+  views: readonly KeptView[],
+): PinnedPlace[] {
   const byId = new Map<string, string>();
   for (const name of Object.keys(projects)) {
     const id = ids[name];
     if (id) byId.set(id, name);
   }
-  return pins
-    .filter((pin) => pin.kind === "project")
-    .map((pin) => byId.get(pin.id))
-    .filter((name): name is string => !!name);
+  return pins.flatMap((pin): PinnedPlace[] => {
+    if (pin.kind === "view") {
+      const view = views.find((v) => v.id === pin.id);
+      return view ? [{ kind: "view", view }] : [];
+    }
+    const name = byId.get(pin.id);
+    return name ? [{ kind: "project", name }] : [];
+  });
 }
 
 /**

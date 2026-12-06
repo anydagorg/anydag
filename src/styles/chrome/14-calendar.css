@@ -568,6 +568,7 @@ html[data-dag-cal-pulling] * { cursor: ew-resize !important; }
 .dag-cal-hrs .dag-calendar__item[data-all-day]:not([data-outside]) { border-color: transparent; background: var(--dag-color-paper200); }
 .dag-cal-hrs .dag-calendar__item[data-all-day][data-over]:not([data-outside]) { background: var(--dag-color-paper100); }
 .dag-cal-hrs .dag-calendar__item[data-mark] > .dag-task-glyph,
+.dag-cal-hrs .dag-calendar__item[data-mark] > .dag-calendar__finish,
 .dag-cal-hrs .dag-calendar__mark { display: none; }
 .dag-cal-hrs__word { flex: none; color: var(--dag-color-slate); }
 .dag-cal-hrs__word[data-overdue] { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-dangerText); }

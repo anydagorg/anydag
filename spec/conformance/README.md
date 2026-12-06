@@ -111,7 +111,8 @@ Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "
 `{"event": {"kind"?, "start"?, "end"?, "where"?}}`, `{"project": {"kind"?, "state"?, "target"?, "milestones"?: [{"name", "date"?}]}}`,
 `{"join": {"project"?, "milestone"?}}` (each a value or `null`), `{"series": {"repeat"?, "until"?,
 "skip"?}}` (`skip` a list of dates, or `null`), `{"remind": "…" | null}`, `{"kept": {"from", "uid"} | null}`, `{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title":
-"…"}`, `{"log": {"at", "text"}}` (one entry added to a task's log), `{"turn": {"to", "number"?, "now",
+"…"}`, `{"log": {"at", "text"}}` (one entry added to a task's log), `{"hand": {"to", "at", "text"?}}`
+(a task handed to the agent `to`, or back to the person with `null`: *Handing a task over*), `{"turn": {"to", "number"?, "now",
 "zone"?, "weekStart"?}}` or a list of them applied in order (*Turning into another kind*), or `{"adopt":
 {"project"}}` (a sub-task taken by the task made that project), or `{"upgrade": {"number"?, "project"?,
 "projects"?}}` (*Converting the lines written before v0.2*: refused when there is nothing to write).
@@ -165,6 +166,8 @@ already, so no case relies on a random id.
 | `vault/names.json` | `name` a writer would create | `true` when the name is refused |
 | `vault/ids.json`, `front` | `text`, a whole document | its id, `null` for none, `false` for a foreign one |
 | `vault/ids.json`, `valid` | `value`, any JSON | whether it has the id shape |
+| `vault/views.json`, `read` | `text`, a whole `.anydag/views.json` | the views it holds, by name: `[{"id", "name", "view"}]`, `view` with the keys of [`../vault.md`](../vault.md), *Kept views*, and no key it does not narrow by |
+| `vault/views.json`, `write` | `before`, the file's object, and one `change`: `{"keep": {"id", "name", "view"}}`, `{"rename": {"id", "name"}}`, `{"project": {"from", "to"}}` or `{"tag": {"from", "to"}}` | the file's object after |
 | `references/resolve.json` | `target` of a wikilink, against `docs` | the `name` of the document it resolves to, or `null` |
 | `note/weeks.json`, `labels` | `value`, a `week:` value | the week it reads as, `YYYY-Www`, or `null` for none |
 | `note/weeks.json`, `days` | `week`, a label, and `weekStart`, `0` Sunday to `6` Saturday | `{"first", "last"}`, the days the week holds |

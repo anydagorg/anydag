@@ -31,11 +31,13 @@ import { KEPT_ROUTES } from "./schema/kept";
 import { META_ROUTES } from "./schema/meta";
 import { PROJECT_ROUTES } from "./schema/projects";
 import { RANGE_ROUTES } from "./schema/range";
+import { HANDOFF_ROUTES } from "./schema/handoff";
 import { RELATION_ROUTES } from "./schema/relations";
 import type { LocalRoute } from "./schema/row";
 import { TAG_ROUTES } from "./schema/tags";
 import { TURN_ROUTES } from "./schema/turn";
 import { VAULT_ROUTES } from "./schema/vaults";
+import { VIEW_ROUTES } from "./schema/views";
 import { WEEK_ROUTES } from "./schema/week";
 
 export const ROUTES: LocalRoute[] = [
@@ -46,10 +48,12 @@ export const ROUTES: LocalRoute[] = [
   ...RANGE_ROUTES,
   ...PROJECT_ROUTES,
   ...RELATION_ROUTES,
+  ...HANDOFF_ROUTES,
   ...TURN_ROUTES,
   ...FOLDER_ROUTES,
   ...FILE_ROUTES,
   ...TAG_ROUTES,
+  ...VIEW_ROUTES,
   ...CALENDAR_ROUTES,
   ...KEPT_ROUTES,
   ...CHAT_ROUTES,
@@ -83,6 +87,7 @@ const TAGS = [
   { name: "trash", description: "What was deleted, kept until it expires." },
   { name: "files", description: "Attachments, a board's pasted images, and the change feed." },
   { name: "tags", description: "Tags across the vault, and their colours." },
+  { name: "views", description: "Kept views of the tasks: a Filter, an Order and a Display under a name." },
   { name: "templates", description: "Note templates." },
   {
     name: "calendars",

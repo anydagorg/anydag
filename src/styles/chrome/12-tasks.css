@@ -16,6 +16,15 @@
    dashed, open, half, three quarters, full, struck — and by shape alone, so all seven are slate
    (#734, T7.1). Slate and never muted: the mark is a checkbox, a control a person has to find. */
 .dag-task-glyph { flex: none; color: var(--dag-color-slate); }
+/* An agent working the task (#733, T6.2): the mark turns, slowly, while a `who:` holds it In
+   progress — the one thing on a task screen that loops, work in flight (6.0). Reduced motion stops
+   it (`24-motion.css`); the half-filled mark and the property line's *With the Assistant* still say it. */
+.dag-task-glyph[data-dag-task-glyph-turning] { animation: dag-task-turn var(--motion-turn) linear infinite; }
+@keyframes dag-task-turn { to { transform: rotate(360deg); } }
+/* *Send back* (#733): the settings card's frame, a sentence, the line and its two buttons. */
+.dag-sendback__what { margin: var(--dag-ui-space-2) 0 var(--dag-ui-space-3); font-size: var(--chrome-text-md); line-height: 1.5; color: var(--dag-color-slate); }
+.dag-sendback__form .dag-textfield-wrap, .dag-sendback__form .dag-textfield { width: 100%; }
+.dag-sendback__form .dag-settings__foot { gap: var(--dag-ui-space-2); margin-top: var(--dag-ui-space-3); }
 /* Who a task is handed to (#716), after its date in the lines that fold the properties panel: a fact
    (`dag-voice-fact`, #663), kept on one line. */
 .dag-task-who { white-space: nowrap; }
@@ -1399,3 +1408,32 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
   .dag-tasksec__field { min-height: var(--dag-ui-control-touch); }
   .dag-tasksec__input { font-size: var(--chrome-text-lg); }
 }
+
+/*
+ * Kept views (#731). Names grepped first: `dag-keptview*`, `dag-tasks__place*`, `dag-tasks__changed`
+ * and `data-dag-kept-*` were nobody's (`data-dag-keep` is the dock's).
+ */
+.dag-keptview__body { display: flex; flex-direction: column; gap: var(--dag-ui-space-3); margin-top: var(--dag-ui-space-3); }
+.dag-keptview__body .dag-textfield { width: 100%; }
+.dag-keptview__body .dag-purge__what { margin: 0; }
+.dag-keptview__pin { display: flex; align-items: center; gap: var(--dag-ui-space-2); font-size: var(--chrome-text-md); color: var(--dag-color-ink); cursor: pointer; }
+/* A kept view's header: its name, and quietly what it is. The quiet words give up their room first. */
+.dag-tasks__place { display: flex; align-items: center; gap: var(--dag-ui-space-2); min-width: 0; }
+.dag-tasks__place .dag-toolbar__board { flex: 0 1 auto; min-width: 0; }
+.dag-tasks__place-kind { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
+@media (max-width: 719px) {
+  .dag-tasks__place-kind { display: none; }
+}
+/* A kept view changed on the page: said in words over the list, with the two ways out of it. */
+.dag-tasks__changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dag-ui-space-2);
+  padding: var(--dag-ui-space-2) var(--dag-ui-space-4);
+  font-size: var(--chrome-text-sm);
+  color: var(--dag-color-slate);
+  background: var(--dag-color-paper100);
+  border-bottom: 1px solid var(--dag-color-outlineSoft);
+}
+.dag-tasks__changed > span { margin-inline-end: auto; }

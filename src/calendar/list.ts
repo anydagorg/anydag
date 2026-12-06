@@ -49,6 +49,8 @@ export interface Entry {
   state?: TaskState;
   /** A task's number, `#31`. */
   number?: string;
+  /** A project's milestone, when this is one: which of the project's dates it is (#747). */
+  milestone?: string;
   name: string;
   /** The one fact at the right of a day as a list: how long, where, which calendar, which project. */
   fact?: string;
@@ -173,7 +175,7 @@ function projectMark(m: Extract<Mark, { kind: "milestone" | "target" }>, ask: Li
     menu: false,
     word: MARK_WORD[m.kind],
     name: milestone ? m.milestone : m.title,
-    ...(milestone ? { fact: m.title } : {}),
+    ...(milestone ? { fact: m.title, milestone: m.milestone } : {}),
     overdue: false,
     quiet: m.first < ask.today,
   };
