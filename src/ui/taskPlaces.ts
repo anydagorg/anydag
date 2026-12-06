@@ -28,7 +28,8 @@ export const keptPlace = (id: string): KeptPlace => `${KEPT}${id}`;
 
 /** The kept view a `tasks=` value or a place names, or `null` for a place that is none. */
 export function keptIdOf(place: string | null): string | null {
-  const id = place?.startsWith(KEPT) ? place.slice(KEPT.length) : null;
+  /* A press handed straight to `openTasks` brings an event where a place goes: that is no place. */
+  const id = typeof place === "string" && place.startsWith(KEPT) ? place.slice(KEPT.length) : null;
   return isViewId(id) ? id : null;
 }
 

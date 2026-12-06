@@ -61,6 +61,9 @@ describe("an address", () => {
     expect(taskPageOf("kept-ab12")).toBe("kept-ab12");
     expect(keptIdOf(keptPlace("ab12"))).toBe("ab12");
     expect(keptIdOf("all")).toBeNull();
+    /* A click handed to `openTasks` as it is brings an event, and the module opens on This week. */
+    expect(keptIdOf({ type: "click" } as never)).toBeNull();
+    expect(taskPageOf({ type: "click" } as never)).toBe(TASKS_QUERY.week);
     expect(taskPlaceLabel("kept-ab12", [{ id: "ab12", name: "Launch, high", view: PLAIN_VIEW }])).toBe("Launch, high");
     expect(taskPlaceLabel("kept-ab12")).toBe("Kept view");
   });
