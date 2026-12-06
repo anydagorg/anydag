@@ -1533,6 +1533,8 @@ Eighteen things are load-bearing:
     start to the range — so a range a year away from a series ten years old costs what the range
     holds. `weekdays` walks the range's own days. At most `MOST_OCCURRENCES` (1,100) per call.
   - An occurrence's **date** is what `skip:` names and what `until:` is compared with.
+    An `until:` before the start is therefore no occurrence at all: a file written by hand that way
+    is read as a series on no day, and every writer refuses to make one (#818, `untilProblem`).
 - **Moving or changing one occurrence asks *this one* or *all*.** On the calendar, an occurrence
   (`CalItem.occurrence`, its series in `CalItem.series`, `name` the series' file — so a click opens the
   series) is dragged in a month like any event, and **where it is let go a menu asks** — `ScopeMenu`, the item

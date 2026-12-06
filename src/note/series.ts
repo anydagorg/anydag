@@ -23,7 +23,9 @@
  * range holds, not the ten years before it.
  *
  * An occurrence's **date** is the day the rule puts it on — what `skip:` names and what `until:`
- * (included) is compared with.
+ * (included) is compared with. An `until:` before the start is therefore a series with no occurrence
+ * at all: such a file written by hand reads that way, and every writer refuses to make one
+ * ({@link untilProblem}, #818).
  *
  * No browser, no React, no `@/` aliases: the server and the CLI bundle this.
  */
@@ -200,6 +202,28 @@ export function occurrences(
     if (!skip.has(dayAt(date))) out.push(occurrenceOn(event, shape, date, zone));
   }
   return out;
+}
+
+/**
+ * The day a series starts on in `zone`: the day of its first occurrence, and so the first day its
+ * `until` may name. A date is its own day; a time is that clock there.
+ */
+function startDay(event: NoteEvent, zone: string): string {
+  return isDay(event.start) ? event.start : wallIn(event.start, zone).day;
+}
+
+/**
+ * Why a series' `until` is before the day it starts, in words — or `undefined` when it holds. A
+ * series' first occurrence is its start and a date after `until` is no occurrence, so the two that way
+ * round leave a file that is on no day at all (#818). **Reading one is not refused**: a file written
+ * by hand with them that way is a series with no occurrence, as it always was; it is every writer that
+ * refuses to make one. The event route, the MCP tools and the page say this sentence.
+ */
+export function untilProblem(event: NoteEvent, zone: string): string | undefined {
+  if (!event.repeat || !event.until) return undefined;
+  const first = startDay(event, zone);
+  if (event.until >= first) return undefined;
+  return `\`${event.until}\` is before the series starts, \`${first}\`: a series stops on its first day or after`;
 }
 
 /** Whether a day's number is a Monday to Friday: 1970-01-01, day 0, was a Thursday. */

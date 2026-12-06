@@ -7,7 +7,7 @@ import type { Spot } from "@/calendar/menu";
 import { dayWords } from "@/calendar/model";
 import { occurrenceOpened } from "@/calendar/openedOn";
 import { eventOf, type NoteEvent } from "@/note/event";
-import type { Occurrence } from "@/note/series";
+import { untilProblem, type Occurrence } from "@/note/series";
 import { today } from "@/note/task";
 import { currentZone } from "@/note/zone";
 
@@ -66,6 +66,14 @@ export function useSeriesQuestion({
   const change = useRef((asked: EventEdit) => {
     const held = page.current.front();
     const series = held === undefined ? undefined : eventOf(held);
+    /* A series stops on its first day or after (#818): a rule or a stop that would break that is
+       refused in the server's words, and the page keeps what it holds. A moved time is `allEdit`'s,
+       which carries `until` with it. */
+    if (series && !asksScope(series, asked)) {
+      const next = eventOf(editedFront(held!, asked));
+      const problem = next ? untilProblem(next, currentZone()) : undefined;
+      if (problem) return setRefused(problem);
+    }
     const one =
       series && asksScope(series, asked)
         ? occurrenceMeant(series, currentZone(), today(), occurrenceOpened(page.current.name))
