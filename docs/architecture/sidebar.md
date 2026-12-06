@@ -34,10 +34,8 @@ preference is the browser's and the app's home's, never a file in the folder.
 **Tasks has places inside it (#724, decision T4.1).** Its row opens the module, and its twisty
 (`data-dag-sidebar-tasks-twisty`) folds the places under it: Inbox, This week, All tasks and
 Projects, then the projects the person pinned — and, when #731 lands, kept views. The order and what
-each is called are `src/ui/taskPlaces.ts`'s; **the list is typed, so a place that has no page yet is
-not drawn** (Inbox, This week and All tasks have theirs; #728 sets Projects'), and the row of the
-place that is open is the
-current one (`data-dag-sidebar-task-place`), while the Tasks row is current only once its places are
+each is called are `src/ui/taskPlaces.ts`'s; **the list is typed, so a place that has no page is
+not drawn** (all four have theirs), and the row of the place that is open is the current one (`data-dag-sidebar-task-place`), while the Tasks row is current only once its places are
 folded. Whether they are folded is `dag:tasks-open` in `PREF_KEYS`, the person's and open when
 absent; the write is `writePref` so a snapshot writes none of it. The counts beside Inbox and This
 week (`data-dag-sidebar-task-count`) are read off the listing the column already holds — the Inbox
@@ -718,9 +716,11 @@ Every kind of document has one — board, note, quiz, table, attachment — and 
 Calendar, the Graph, Quizzes, the Trash, the Assistant, Search (#677) and Home, which is what a new
 tab shows. Which page a tab is, its
 label and its mark are each a `switch` ending in `assertNever` (`kindOf`, `tabLabel`, `identity` in
-`model.ts`). The Tasks module has two places, so two tabs: *This week* (`?tasks=week`), which the
-sidebar's Tasks row and find and run open (#726), and all of the tasks (`?tasks=1`); see *This week*
-in [`tasks-projects-calendar.md`](tasks-projects-calendar.md).
+`model.ts`). The Tasks module has four places, so four tabs: *This week* (`?tasks=week`), which the
+sidebar's Tasks row and find and run open (#726), all of the tasks (`?tasks=1`), *Inbox*
+(`?tasks=inbox`, #725) and *Projects* (`?tasks=projects`, #728), each a row inside Tasks in the
+sidebar; see *This week*, *Inbox* and *Projects and a project's page* in
+[`tasks-projects-calendar.md`](tasks-projects-calendar.md).
 
 **Not the page foot.** A board's pages are `PageFoot` along the bottom and own `dag-pagefoot*` and
 `data-dag-page*`. These are `dag-doctabs*`, `data-dag-doctab*` and `dag-docs` (the column the strip

@@ -97,6 +97,8 @@ describe("a place", () => {
     expect(identity("calendar=week&date=2026-01-01")).toBe(identity("calendar=1"));
     expect(identity("tasks=1")).toBe("tasks:all");
     expect(identity("tasks=week")).toBe("tasks:week");
+    /* Projects is a place of the module like the others (#728). */
+    expect(identity("tasks=projects")).toBe("tasks:projects");
     expect(identity("graph=1")).not.toBeNull();
     expect(identity("graph=1")).not.toBe(identity("calendar=1"));
     expect(identity("search=export")).toBe("search");
@@ -115,6 +117,7 @@ describe("a place", () => {
     expect(tabLabel("calendar=1", {})).toBe("Calendar");
     expect(tabLabel("tasks=inbox", {})).toBe("Inbox");
     expect(tabLabel("graph=1", {})).toBe("Graph");
+    expect(tabLabel("tasks=projects", {})).toBe("Projects");
     expect(tabLabel("search=export", {})).toBe("Search: export");
     expect(tabLabel("search=", {})).toBe("Search");
     expect(tabLabel("", {})).toBe("Home");

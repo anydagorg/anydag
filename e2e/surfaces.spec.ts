@@ -133,6 +133,27 @@ const FILES: Record<string, string> = {
   "Renew the domain.md": "---\nkind: task\nstate: todo\ndue: 2031-03-20\n---\n# Renew the domain\n",
 };
 
+const member = (state: string, milestone?: string, more = ""): string =>
+  `---\nkind: task\nstate: ${state}\nproject: Launch\n${milestone ? `milestone: ${milestone}\n` : ""}${more}---\n`;
+
+/**
+ * Projects and a project's page (#728) in a vault of its own: projects in each kind of state, and one
+ * with a milestone open, one late and one finished, which folds.
+ */
+const PROJECT_FILES: Record<string, string> = {
+  "Launch.md":
+    "---\nkind: project\nstate: active\ntarget: 2031-03-18\nmilestones:\n  - Beta closes, 2031-03-14\n  - Docs ready, 2031-03-03\n  - Interviews, 2031-02-20\n---\nOpen the beta to the waiting list and say so.\n",
+  "Website.md": "---\nkind: project\nstate: planned\n---\n",
+  "Office.md": "---\nkind: project\nstate: paused\ntarget: 2031-02-28\n---\n",
+  "Clean-up.md": "---\nkind: project\nstate: done\ntarget: 2030-08-30\n---\n",
+  "Fix the sign-up form.md": member("in-review", "Beta closes", "priority: high\n"),
+  "Write the invitation.md": member("in-progress", "Beta closes", "due: 2031-03-12\n"),
+  "Collect the waiting list.md": member("done", "Beta closes"),
+  "Write the quickstart.md": member("todo", "Docs ready", "due: 2031-03-02\n"),
+  "Interview customers.md": member("done", "Interviews"),
+  "Pick a date for the call.md": member("backlog"),
+};
+
 /**
  * *This week* (#726) in a vault of its own, so the other pictures keep theirs: a task in each of its
  * four bands on the pinned Tuesday, and one waiting in Todo.
@@ -236,10 +257,13 @@ async function boardReady(page: Page): Promise<void> {
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 }
 
-/** The sidebar docked and listing the vault, which is what every page surface is drawn beside. */
-async function withSidebar(page: Page): Promise<void> {
+/**
+ * The sidebar docked and listing the vault, which is what every page surface is drawn beside; a
+ * surface with a vault of its own names a file `listed` there.
+ */
+async function withSidebar(page: Page, listed = "Launch plan"): Promise<void> {
   await openSidebar(page);
-  await expect(page.locator('[data-dag-sidebar-file="Launch plan"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(`[data-dag-sidebar-file="${listed}"]`)).toBeVisible({ timeout: 15_000 });
   /* The window row's Assistant arrives with the app's answer; a surface caught before it is a
      surface missing a button. */
   await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible({ timeout: 15_000 });
@@ -435,11 +459,73 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    name: "projects",
+    open: async (page, theme) => {
+      const vault = await makeVault(page.request, "Projects", PROJECT_FILES);
+      extra.push(vault);
+      await go(page, theme, "tasks=projects", { vault: vault.id });
+      await expect(page.locator('[data-dag-project-row="Launch"] [data-dag-project-progress]')).toHaveText("2 of 6 done", {
+        timeout: 15_000,
+      });
+      await withSidebar(page, "Launch");
+      await blur(page);
+    },
+  },
+  {
+    /* A project's page: the reading column, its goal, and its tasks under their milestones. */
+    name: "project",
+    open: async (page, theme) => {
+      const vault = await makeVault(page.request, "Project", PROJECT_FILES);
+      extra.push(vault);
+      await go(page, theme, "note=Launch", { vault: vault.id });
+      await expect(page.locator('[data-dag-projectpage] [data-dag-task-row="Pick a date for the call"]')).toBeVisible({
+        timeout: 15_000,
+      });
+      await withSidebar(page, "Launch");
+      await blur(page);
+    },
+  },
+  {
     name: "calendar",
     open: async (page, theme) => {
       await go(page, theme, "calendar=month&date=2031-03-11");
       await expect(page.locator("[data-dag-calendar]")).toBeVisible();
       await expect(page.locator('[data-dag-cal-item="launch/Launch review"]').first()).toBeVisible({ timeout: 15_000 });
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* The week of the pinned *now* as lists (#742), too narrow here for seven columns: the days down
+       the page, opened at today. */
+    name: "calendar-week",
+    open: async (page, theme) => {
+      await go(page, theme, "calendar=week&date=2031-03-11");
+      await withSidebar(page);
+      await expect(page.locator('[data-dag-cal-list="bands"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('[data-dag-cal-item="launch/Launch review"]')).toBeVisible();
+      await blur(page);
+    },
+  },
+  {
+    /* The same week on a window wide enough for its seven columns. */
+    name: "calendar-week-columns",
+    open: async (page, theme) => {
+      await page.setViewportSize({ width: 1600, height: 800 });
+      await go(page, theme, "calendar=week&date=2031-03-11");
+      await expect(page.locator('[data-dag-cal-list="columns"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('[data-dag-cal-item="launch/Launch review"]')).toBeVisible();
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* A day as a list: the reading column, with a time, a name and one fact. */
+    name: "calendar-day",
+    open: async (page, theme) => {
+      await go(page, theme, "calendar=day&date=2031-03-11");
+      await expect(page.locator('[data-dag-cal-list="day"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('[data-dag-cal-item="launch/Interview customers"]')).toBeVisible();
       await withSidebar(page);
       await blur(page);
     },

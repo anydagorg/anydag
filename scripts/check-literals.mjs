@@ -143,10 +143,10 @@ const STRUCTURAL = {
 };
 /* A transition and an animation read a movement name, never a number typed beside one: the two
    arrival durations are `--dag-ui-motion-fast`/`-base`, the one easing is `-ease`, and the periods
-   that are not arrivals are the six chrome-local names in `23-motion.css` (#682, #733). Only those are
+   that are not arrivals are the six chrome-local names in `24-motion.css` (#682, #733). Only those are
    allowed — a `var(--motion-…)` is not a licence to add a third duration under another name — and
    the declaration itself is checked against its value. */
-const MOTION_PART = "src/styles/chrome/23-motion.css";
+const MOTION_PART = "src/styles/chrome/24-motion.css";
 const PERIODS = {
   "--motion-spin": "0.9s",
   "--motion-spin-sync": "1.2s",
@@ -167,7 +167,7 @@ const MOTION_DECL = /(--motion-[a-z0-9-]+)\s*:\s*([^;{}]+)/g;
 const MOTION_PROPS =
   /(?<![\w-])(transition|transition-duration|transition-delay|animation|animation-duration|animation-delay)\s*:\s*([^;{}]+)/g;
 
-/* A declared `--motion-*` is one of the six, in `23-motion.css`, with the value the chrome already
+/* A declared `--motion-*` is one of the six, in `24-motion.css`, with the value the chrome already
    used. Anything else is a third duration under a new name, the hole the old check left open. The
    scan covers every stylesheet under `src/styles`, not only the chrome's: the diagram surface may
    not declare one either. */
@@ -373,6 +373,8 @@ const CHROME_ROWS = [
   ".dag-find__row",
   /* A property line in Details (#670): `--chrome-row-prop`. */
   ".dag-propline",
+  /* A day's rows on the Calendar (#742): a sidebar row in a week's column, a list row in a line. */
+  ".dag-cal-row",
 ];
 /** A selector with its attribute and pseudo-class parts taken off, which do not change which box it is. */
 const bare = (selector) =>

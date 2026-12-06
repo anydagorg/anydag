@@ -62,18 +62,10 @@ import type { ProjectFilter } from "./projectFilter";
 import { ProjectChip } from "./ProjectBar";
 import type { TagFilter } from "./tagFilter";
 import { TagChips, TagSelect } from "./tags/TagFilter";
-import {
-  displayRows,
-  filterFieldRows,
-  filterValueRows,
-  FilterChip,
-  LineButton,
-  orderRow,
-  orderRows,
-  filterValue,
-} from "./TasksBar";
+import { displayRows, filterFieldRows, filterValueRows, FilterChip, orderRow, orderRows, filterValue } from "./TasksBar";
 import { DueLabel, PriorityMark, StatusButton, TaskGlyph } from "./TaskGlyph";
 import { PlanMark, usePlanNow } from "./TaskPlan";
+import { displayPart, LineButton, newTaskAction } from "./taskHeader";
 import { NO_SPLIT, TaskSplit, type Split } from "./TaskBeside";
 import { countLine, needsYou, rememberOrder, waitingOn, type Counted } from "./taskModel";
 import {
@@ -196,33 +188,6 @@ function displayMenuRows(
     ...displayRows(display, (group) => setDisplay({ ...display, group }), column),
   ];
 }
-
-/** *New task* on the header of both places: the dialog, or — read only — the lock's word. */
-export const newTaskAction = (locked: boolean, onAsk?: (open: boolean) => void) => ({
-  label: "New task",
-  verb: "New",
-  render: (words: ReactNode) => (
-    <Button
-      variant="primary"
-      size="sm"
-      className="dag-tasks__new"
-      data-dag-tasks-new=""
-      title={locked ? undefined : "New task (C)"}
-      onClick={() => (locked ? refuseLocked() : onAsk?.(true))}
-    >
-      <Plus size={14} strokeWidth={2} aria-hidden="true" />
-      {words}
-      <kbd className="dag-tasks-kbd" aria-hidden="true">
-        C
-      </kbd>
-    </Button>
-  ),
-});
-
-/** Display on the header of both places: the button that opens that place's menu. */
-export const displayPart = (menu: { of: string } | null, open: (el: HTMLElement) => void) => () => (
-  <LineButton kind="display" label="Display" expanded={menu?.of === "display" || menu?.of === "order"} onOpen={open} />
-);
 
 /**
  * A task's text when it is typed into the Tasks page: its title, the column it was typed into, and

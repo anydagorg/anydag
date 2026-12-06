@@ -20,7 +20,10 @@ import {
   propertyMenus,
   propertyRows,
   TaskLayers,
+  pageRow,
+  rowMenu,
   useListKeys,
+  useMadeTask,
   usePageKeys,
   useRowFocus,
   useRowSelection,
@@ -35,7 +38,8 @@ import { rememberOrder } from "./taskModel";
 import { placeProps, TaskSplit, type TaskPlaceProps } from "./TaskBeside";
 import type { PageHeader } from "./Toolbar";
 import { usePlanNow, weekSpan } from "./TaskPlan";
-import { displayPart, newTaskAction, TaskRow, TasksEmpty, useTaskLists } from "./Tasks";
+import { displayPart, newTaskAction } from "./taskHeader";
+import { TaskRow, TasksEmpty, useTaskLists } from "./Tasks";
 import { columnRows, orderRow, orderRows } from "./TasksBar";
 import { under, type MenuRow } from "./TasksMenu";
 import { compareRows, displayOf, displayText, type TaskColumn, type TaskDisplay } from "./taskView";
@@ -55,9 +59,6 @@ import { BAND_LABEL, BANDS, finishedWords, goingWords, todoWaiting, weekBands, w
  */
 
 const ALL_TAGS = { kind: "all" } as const;
-/** How long a task just made is tinted where it landed. */
-const FRESH_MS = 1600;
-
 type WeekMenu = PropertyMenu | { of: "order"; at: Spot; from?: HTMLElement } | { of: "display"; at: Spot; from?: HTMLElement };
 
 type Answer = "keep" | "backlog" | "cancel";
@@ -342,13 +343,7 @@ export function ThisWeekView(props: ThisWeekProps) {
   /* A task made here lands in Todo and in this week. */
   const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft(null, "todo"));
   const making = { ...draft, folder: list.taskFolder, week };
-  const [fresh, setFresh] = useState<string | null>(null);
-  useEffect(() => {
-    if (!fresh) return;
-    const t = setTimeout(() => setFresh(null), FRESH_MS);
-    return () => clearTimeout(t);
-  }, [fresh]);
-  const onMade = (name: string, open: boolean) => (open ? onOpen(name) : setFresh(name));
+  const { fresh, onMade } = useMadeTask(onOpen);
   const ask = () => (locked ? refuseLocked() : onAsk?.(true));
 
   const shown = useMemo(() => (pull.open ? [...shape.inWeek, ...waiting] : shape.inWeek), [shape.inWeek, waiting, pull.open]);
@@ -396,9 +391,7 @@ export function ThisWeekView(props: ThisWeekProps) {
     if (rest.length) void writes.changeAll(rest, { state });
   };
 
-  const openMenu = (row: Row, at: Spot, of: "status" | "priority" = "status") => {
-    if (!locked) setMenu({ of, rows: [row], at });
-  };
+  const openMenu = rowMenu(locked, setMenu);
   const menuRows = (m: WeekMenu): MenuRow[] => {
     if (m.of === "order") return view.order();
     if (m.of === "display") return view.rows(() => setMenu({ of: "order", at: { ...m.at }, from: m.from }));
@@ -424,18 +417,11 @@ export function ThisWeekView(props: ThisWeekProps) {
   const draw = (r: Row, band: Band | "todo", style?: CSSProperties) => (
     <TaskRow
       key={r.name}
+      {...pageRow(r, { locked, writes, selection, fresh, onOpen, onMenu: openMenu })}
       style={style}
-      row={r}
       chip={r.project}
-      onOpen={onOpen}
-      onCheck={locked ? undefined : writes.onCheck}
-      onMenu={openMenu}
-      onPick={locked ? undefined : selection.pick}
-      selected={selection.selected.has(r.name)}
       current={split.beside === r.name}
-      fresh={fresh === r.name}
       planMark={band === "carried"}
-      moreTip="More"
       facts={band === "carried" && !locked && !finished(r.task.state) ? <Answers row={r} onAnswer={answer} /> : undefined}
       date={band === "done" ? <FinishedSlot row={r} now={now} /> : undefined}
     />

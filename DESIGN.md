@@ -308,11 +308,10 @@ inside one; the row of the place that is open is the current row (`data-dag-side
 and the Tasks row is current only while they are folded. **The fold is a preference**,
 `dag:tasks-open` in `PREF_KEYS`, the person's and open when absent; its control is the row's twisty
 (`data-dag-sidebar-tasks-twisty`), not a second menu. **A place with no page is not drawn**: the list
-is typed, and a row appears as its page lands — Inbox, This week and All tasks are here, and #728
-adds Projects. **A project is pinned from its row's menu** and stored by its note's id in
+is typed, and all four have theirs. **A project is pinned from its row's menu** and stored by its note's id in
 `dag:tasks-pins`, so a rename keeps the row; the pinned row's own `⋯` unpins it. **The places are
-the pages, so there is no *Week*, *Open*, *Done*, *All* switch**: Inbox, This week and All tasks each
-draw the page header, and the module opens on This week.
+the pages, so there is no *Week*, *Open*, *Done*, *All* switch**: Inbox, This week, All tasks and
+Projects each draw the page header, and the module opens on This week.
 
 ## Space, corners and elevation
 
@@ -715,9 +714,42 @@ month draws inside it is each range's own.
 Calendar hands the header `where` and draws the side and its sheet, and no small month is left in
 `src/`.
 
+### A week and a day, as lists
+
+**A day is a list, and a week is seven of them** (#742, decisions C3.1, C4.0 and C4.1;
+`src/ui/CalendarList.tsx`, `dag-cal-list`, a row `dag-cal-row`). What a row says is worked out in
+`src/calendar/list.ts` from the range answer, never from the files again.
+
+- **A week is seven columns, and a row takes the lines its name needs**: no name is cut. Where a
+  column would be narrower than 120px (`WEEK_COLUMN_MIN`, a working number, measured by `weekShape`
+  in the room the week has, not the window's) **the week is its days down the page**, full-width
+  bands, **opening at today** with the earlier days above. That is near a 1100px window, and every
+  phone. **A day is one reading column** (`--chrome-column`): a row is one line of time, name, and one
+  fact at the right.
+- **A day's order is fixed**: its marks, its events by time, a hairline, its tasks, and last the
+  notes' count (*3 notes made*), which unfolds them. A day with nothing says *Nothing yet*, or
+  *Nothing* once it has gone.
+- **A row is told by its shape, never by a hue.** It leads with its time or its state mark. **A mark
+  is outlined** — the whole row in a column, its word (*Due*, *Starts*, *Milestone*, *Target*,
+  *All day*) in a line. **Another calendar's event is dashed and quiet**, a rule down its side, a
+  mark of its own in a dashed outline; it is no link. **A task carries its state mark.** **Overdue is
+  the only heavy word.** These borders are `muted`, which the paper shows where `outline` does not.
+- **Today is a filled disc on its number**, `paper` on `ink`, its day on a `paper100` tint.
+- **The past goes quiet**: an event over at its end moment, a finished task, a mark whose day is
+  gone, and a past day's heading, in `slate`. A past day keeps its column and its width. **Nothing is
+  struck through**: done is said by the state mark, in these lists and in every other layout.
+- **A day's heading opens the day**, a button over its column or beside its band.
+- A row is `--chrome-row-sidebar` high in a column and `--chrome-row-list` in a line, 44px under
+  720px; every row, heading and count takes the focus ring inside its edge.
+
+`npm run check:design` holds the closed parts: the Calendar draws `CalendarList`, the week turns at
+`WEEK_COLUMN_MIN`, the day reads the reading column, today's number is a filled disc, a mark is
+outlined and another calendar's row dashed, no rule of the calendar strikes a line through, and no
+part of a row but *Overdue* is heavy.
+
 ### Hours
 
-The second layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2), drawn by
+The other layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2), drawn by
 `CalendarHours` (`dag-cal-hrs`) and placed by `src/calendar/hours.ts`.
 
 - **The hours drawn are the hours the range needs**: from its first event to its last, in whole hours
@@ -1039,6 +1071,34 @@ outside it, as the page's padding, so the page's box is `content-box`. The read-
 `?snapshot=1`) is the same column: its title and its lines (`dag-note-title--read`,
 `dag-taskbar--read`) and the article under them. None of them sets a text width of its own.
 
+## Projects
+
+**Projects is a list of rows, and a project's page is its note with its tasks under the goal** (#728,
+decisions T4.0 and T5.3 of the design refresh).
+
+- **No project wears a colour** (T7.2). A project is told by its name; its state by a mark's shape and
+  a word (`ProjectStateMark`); how far along it is by words, *3 of 8 done*, beside a bar told by its
+  length (`dag-project-bar`, `slate` on paper). A target date or a milestone's date that has passed
+  says *Overdue* and is heavy.
+- **Projects** (`dag-projects`, `src/ui/Projects.tsx`) is the last of the places inside *Tasks* in
+  the sidebar (*The sidebar's four kinds*). Its rows are the list row: the state's mark, the name,
+  then the state, the target date and the progress, each at a width of its own so they start together.
+  Active first, then Planned, Paused, Done and Cancelled. Narrow, the state's word and the bar go,
+  and under 540px of page the date and the count take a second line. *New project* is the header's
+  action (`C`).
+- **A project's page is the reading column** (*A note's page*): the title, the property line with its
+  state, target date and progress, each opening its menu, and the goal, which is the note's own text
+  in the editor. Under it, and **no part of the file**, the tasks that name the project
+  (`dag-projectpage`, `src/ui/ProjectTasks.tsx`), each the task's row without the project slot: under
+  the milestones in the file's order, then *No milestone*. The editor takes its own height there, and
+  the page has the one scroll.
+- **A milestone's heading is its twisty**: its name, its date, and *1 of 3*; its `⋯` renames it, sets
+  its date or removes it. One whose every task is finished **folds and says how many it holds**
+  (*2 tasks*), unless Display's *Fold finished milestones* is off.
+- **A title typed under the rows lands in the project's Backlog.**
+- `npm run check:design` holds the colour: no rule for a part of a project reads a theme colour that
+  is not ink, slate, paper, card or an outline.
+
 ## Quizzes, a quiz and a practice run
 
 **Each is the page header over a list or a text in the reading column** (#680, decision 5.0): nothing
@@ -1180,6 +1240,11 @@ first; a new popover does the same. Menus are
 `role="menu"` and their rows are moved by the arrow keys. A popover is a `card` surface with an
 `outline` border, `--dag-ui-radius-surface` corners and `--dag-ui-elevation-overlay`.
 
+**A menu a dialog opens stands on the dialog's layer** (a pill of *New task* or *New project*): it is
+portalled to `<body>` after the dialog, and `.dag-dialog ~ .dag-tasks-menu` puts it on
+`--dag-ui-layer-modal`. On the popover layer it is drawn under the card, where only the keyboard
+reaches it.
+
 ### The dock's tray
 
 The component library (`src/edit/Library.tsx`, `.dag-library`) is a tray that rises from the
@@ -1296,7 +1361,7 @@ sheet. A chord is never typed into a label.
   it (`--motion-turn`, *A task handed to an agent*) and the *Saved* tick's fade have a period rather
   than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a new task row's
   highlight (`dag-tasks__row`) are one answer each. Those six values are the chrome-local
-  `--motion-*` names in `23-motion.css`, so **every transition and animation reads a name and no
+  `--motion-*` names in `24-motion.css`, so **every transition and animation reads a name and no
   rule types a time**; `check:literals` fails a seventh.
 - **Reduced motion turns movement off.** One `prefers-reduced-motion` block, the last rule in
   `chrome.css`, zeroes both duration tokens and stops the three spinners (#206) and the turning

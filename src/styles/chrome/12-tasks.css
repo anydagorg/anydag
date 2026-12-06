@@ -18,7 +18,7 @@
 .dag-task-glyph { flex: none; color: var(--dag-color-slate); }
 /* An agent working the task (#733, T6.2): the mark turns, slowly, while a `who:` holds it In
    progress — the one thing on a task screen that loops, work in flight (6.0). Reduced motion stops
-   it (`23-motion.css`); the half-filled mark and the property line's *With the Assistant* still say it. */
+   it (`24-motion.css`); the half-filled mark and the property line's *With the Assistant* still say it. */
 .dag-task-glyph[data-dag-task-glyph-turning] { animation: dag-task-turn var(--motion-turn) linear infinite; }
 @keyframes dag-task-turn { to { transform: rotate(360deg); } }
 /* *Send back* (#733): the settings card's frame, a sentence, the line and its two buttons. */
@@ -517,8 +517,8 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   .dag-tags__more.dag-icon { width: var(--dag-ui-control-touch); height: var(--dag-ui-control-touch); }
   .dag-tags__menu .dag-more__item { height: var(--dag-ui-control-touch); }
 }
-.dag-projectbar__counts { display: inline-flex; align-items: center; gap: 12px; color: var(--dag-color-slate); }
-.dag-projectbar__count { display: inline-flex; align-items: center; gap: 4px; }
+.dag-projectbar__counts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 12px; min-width: 0; color: var(--dag-color-slate); }
+.dag-projectbar__count { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .dag-note-view > .dag-taskbar--read + .dag-taskbar--read { margin-top: 0; }
 
 .dag-project-chip {
@@ -910,6 +910,10 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
   border-radius: var(--dag-ui-radius-surface);
   box-shadow: var(--dag-ui-elevation-overlay);
 }
+/* A menu a dialog opens — a pill of New task or New project — is portalled after the dialog, and
+   stands on the dialog's own layer: on the popover's it was drawn under the card, where only the
+   keyboard reached it. */
+.dag-dialog ~ .dag-tasks-menu { z-index: var(--dag-ui-layer-modal); }
 .dag-tasks-menu__item { width: 100%; font-size: var(--chrome-text-md); color: var(--dag-color-ink); }
 .dag-tasks-menu__item[aria-checked="true"] { background: var(--dag-color-paper100); }
 .dag-tasks-menu__item:disabled { cursor: default; opacity: 0.5; }

@@ -621,7 +621,7 @@ export function fieldsOf(event: NoteEvent): EventFields {
 }
 
 /** A day and a time of day, here, as a moment. */
-export function momentAt(day: string, time: string): Date {
+function momentAt(day: string, time: string): Date {
   const [h, m] = time.split(":").map(Number) as [number, number];
   return new Date(
     instantOf({
