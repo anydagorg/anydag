@@ -26,7 +26,7 @@ future feature is held to the same six.
 
 | | Check | What it means | Held by |
 |---|---|---|---|
-| **B1** | **Happy path** | the journey runs end to end in the `@smoke` tier | the e2e suite (#839) |
+| **B1** | **Happy path** | the journey runs end to end in the `@smoke` tier: one test that does the job and reads the file on disk at the end, tagged with the journey's id (`{ tag: ["@smoke", "@J-NOTES"] }`) | the e2e suite (#839), `smokeCoverage` in `scripts/journeys.mjs`, `test/journeys.test.ts` |
 | **B2** | **Its state machine** | written as states × events with every empty cell decided, and driven by a model or property test. Each finding is an `it.fails` test until it is fixed | [`state-machines.md`](state-machines.md), `qa/` (#832, #834, #835) |
 | **B3** | **Failure states** | a failed first read, a refused write, a 409, deleted elsewhere, server gone and locked each show the one form (#665), keep what was typed, and offer a next step | the failure-state matrix and `check:states` (#833) |
 | **B4** | **Its files** | what it writes round-trips and passes `spec/` conformance, including on generated files | `qa/props/`, `spec/`, `test/spec-conformance.test.ts` (#836) |

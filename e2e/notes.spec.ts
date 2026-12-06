@@ -77,7 +77,9 @@ async function endOf(page: Page, text: string) {
   await page.keyboard.press("End");
 }
 
-test("typing rewrites the block it is in and leaves every other byte alone", { tag: "@smoke" }, async ({ page }) => {
+test("typing rewrites the block it is in and leaves every other byte alone", { tag: ["@smoke", "@J-NOTES"] }, async ({
+  page,
+}) => {
   await open(page);
   await endOf(page, "The second paragraph.");
   await page.keyboard.type(" Typed by a person.");

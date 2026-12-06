@@ -399,6 +399,47 @@ test("New project makes a project's note with the state and target asked, and op
   await expect(rows(page).locator("[data-dag-projectpage-empty]")).toBeVisible();
 });
 
+test("a project is made, its tasks name it, finishing one moves the progress, and renaming it takes every task's line along", {
+  tag: ["@smoke", "@J-PROJECTS"],
+}, async ({ page }) => {
+  const title = called;
+  const at = path.join(BOARDS, "Tasks", `${title}.md`);
+  const renamed = `${title} (renamed)`;
+  made.push(at, path.join(BOARDS, "Tasks", `${renamed}.md`));
+
+  /* Made from the Projects page: one note that says `kind: project`. */
+  await page.goto("/?tasks=projects");
+  await expect(page.locator("[data-dag-projects-new]")).toBeVisible();
+  await page.keyboard.press("c");
+  const dialog = page.locator("[data-dag-project-dialog]");
+  await dialog.locator("[data-dag-project-dialog-title]").fill(title);
+  await dialog.locator("[data-dag-project-dialog-create]").click();
+  await expect(rows(page)).toHaveAttribute("data-dag-projectpage", `Tasks/${title}`);
+  expect(fs.readFileSync(at, "utf8")).toMatch(/\nkind: project\n/);
+
+  /* Its tasks are the notes whose `project:` line names it, wherever they are. */
+  const one = member("one", "Collect the list", "todo");
+  const two = member("two", "Write the invitation", "todo");
+  await expect(taskRow(page, one)).toBeVisible({ timeout: 15_000 });
+  await expect(lineWord(page, "progress")).toHaveText("0 of 2 done");
+
+  /* Finished on the page: the task's line and the progress move, and the project's file is not touched. */
+  const before = fs.readFileSync(at, "utf8");
+  await taskRow(page, one).locator("[data-dag-task-status]").click();
+  await expect.poll(() => read("one")).toContain("\nstate: done\n");
+  await expect(lineWord(page, "progress")).toHaveText("1 of 2 done");
+  expect(fs.readFileSync(at, "utf8")).toBe(before);
+
+  /* Renamed where its title is: the file, and the `project:` line of each task that named it. */
+  const name = page.locator("[data-dag-note-title]");
+  await name.fill(renamed);
+  await name.press("Enter");
+  await expect.poll(() => fs.existsSync(path.join(BOARDS, "Tasks", `${renamed}.md`)), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => read("one")).toContain(`\nproject: ${renamed}\n`);
+  await expect.poll(() => read("two")).toContain(`\nproject: ${renamed}\n`);
+  expect(fs.existsSync(at)).toBe(false);
+});
+
 test("a project's goal is edited where it is read, and the rows under it are no part of the file", async ({ page }, info) => {
   const project = write("launch", called, ["kind: project", "state: active"], "Open the beta.\n");
   member("one", "Collect the waiting list", "todo");
