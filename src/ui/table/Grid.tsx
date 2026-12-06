@@ -1105,6 +1105,7 @@ function ColumnMenu({
   };
   const sortBy = (desc: boolean) => edit((t, a) => setTab(t, a.tab, { sort: [{ column: a.col(c), desc }] }));
   const filled = tab.rows.filter((r) => (r.cells[c] ?? "").trim()).length;
+  const last = tab.columns.length === 1 && tab.rows.length > 0;
   return (
     <Pop at={at} onClose={onClose} label={`Column ${col.name}`}>
       <label className="dag-grid__menu-field">
@@ -1210,7 +1211,11 @@ function ColumnMenu({
           type="button"
           className="dag-grid__menu-item dag-grid__menu-item--danger"
           data-dag-grid-delete-col=""
-          onClick={() => setSure(true)}
+          onClick={() =>
+            /* The last column of a tab with rows is refused (`removeColumn`, #817), so it asks for no
+              confirm: the write is tried and the page says why, above the grid. */
+            last ? (edit((t, a) => removeColumn(t, a.tab, a.col(c))), onClose()) : setSure(true)
+          }
         >
           <Trash2 {...ICON} aria-hidden="true" /> Delete column…
         </button>

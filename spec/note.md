@@ -343,7 +343,10 @@ is no rule for *the third Thursday*, and no `rrule:`.
 `until` is the last day a series can fall on, **included**: a calendar date, as for a task.
 `skip` is the days it does not happen: a YAML list of dates, or one date. Each entry that is not a
 date is dropped, and the rest are reported earliest first, each once; a list with none is no skip.
-Both are read only on a series. On an event that does not repeat they are the author's lines.
+Both are read only on a series. On an event that does not repeat they are the author's lines. An
+`until` before the series' first day names a last day before any occurrence: such a file written
+by hand is read as a series with no occurrence at all, and an app that writes events refuses to
+make one, saying which day is before which (#818).
 
 **One file is the series.** Its occurrences are worked out for the days somebody asks about and
 are never written anywhere. They are, in order:
@@ -641,10 +644,15 @@ project's task — its `parent:` line goes, and its `project:` is set to the pro
 else its file's name) by *A note's project*, a `milestone:` of another project going with it. No file
 moves. An edit of one such task is `{"adopt": {"project"}}`.
 
+**A turn whose result would not read as the kind asked for is refused, and nothing is written**
+(#815). The one way there is a frontmatter YAML cannot read — `title: Budget: Q1`, a colon in a value —
+which is still carried as one (*Frontmatter*) but whose `kind:` line reads as nothing: the note would
+stay a plain note. A writer says so, and where YAML stops reading, rather than write the line.
+
 A writer writes each file under its own check that nothing changed since it was read ([`vault.md`](vault.md),
 *Writing*), and writes no log entry: a kind changing is none of the log's.
 
-Cases: `turn-task-note`, `turn-task-note-back`, `turn-note-task`, `turn-note-task-number-kept`,
+Cases: `turn-unreadable`, `turn-task-note`, `turn-task-note-back`, `turn-note-task`, `turn-note-task-number-kept`,
 `turn-start-note`, `turn-task-event`, `turn-task-event-due`, `turn-event-task`, `turn-event-note`,
 `turn-task-project`, `turn-note-project`, `turn-same`, `turn-crlf-bom`, `adopt-subtask`.
 

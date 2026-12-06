@@ -332,6 +332,37 @@ describe("an event that repeats", () => {
     expect(items).toHaveLength(5);
     for (const i of items) expect(i.event!.start.slice(10)).toBe("T18:30+09:00");
   });
+
+  it("refuses an `until` before the series starts, through the route and MCP, writing nothing", async () => {
+    write(env.root, "Review.md", REVIEW);
+    const before = snapshot(env.root);
+    const res = await post("/__board/event", { name: "Review", until: "2026-11-01" });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/is before the series starts, `2026-12-04`/);
+    expect(snapshot(env.root)).toEqual(before);
+    /* Moving the start past the stop is the same series on no day: refused too. */
+    const moved = await post("/__board/event", { name: "Review", start: "2027-04-02T09:00" });
+    expect(moved.status).toBe(400);
+    expect(snapshot(env.root)).toEqual(before);
+
+    const c = await connect();
+    const refused = await call(c, "event_set", { name: "Review", scope: "all", until: "2026-11-01" });
+    expect(refused.error).toMatch(/is before the series starts/);
+
+    const made = await call(c, "event_create", {
+      title: "Doomed",
+      start: "2026-12-07T09:00",
+      repeat: "weekly",
+      until: "2026-11-01",
+    });
+    expect(made.error).toMatch(/is before the series starts/);
+    expect(fs.existsSync(path.join(env.root, "Doomed.md"))).toBe(false);
+    expect(snapshot(env.root)).toEqual(before);
+
+    /* The day it starts is the first last day it may stop on. */
+    const same = await post("/__board/event", { name: "Review", until: "2026-12-04" });
+    expect(same.status).toBe(200);
+  });
 });
 
 describe("POST /__board/event/occurrence: *this one*", () => {

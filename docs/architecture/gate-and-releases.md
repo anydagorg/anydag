@@ -137,13 +137,17 @@ its own. `node scripts/visual-review.mjs <pr>`:
 
 **`--all`** renders every surface at `origin/develop` (or a ref) for an audit of the whole app's
 chrome, a step before a release (`docs/RELEASING.md`): the agent writes `report.md` beside the
-pictures and offers its findings as issues. **It is advisory.** Whether a regression it reports
+pictures and offers its findings as issues. Its checklist carries the design refresh's decisions
+(depths 1 to 8 of `docs/design-refresh/DECISIONS.md`) as rules that name their decision and say *must
+fix* or *should fix* (#830), so the audit judges the shipped chrome against what was agreed as well as
+against `DESIGN.md`. **It is advisory.** Whether a regression it reports
 should hold a pull request — the queue could run it on a queued one that changes chrome — is decided
 after a few weeks of seeing how often it is right.
 
 **A release is a tag, and the workflow checks where it stands.** `release.yml` runs on `v*` tags that
 are not nightlies: a stable tag must be on `main` and a beta on `release/<core>` or `hotfix/<core>`.
-It runs the whole tier — `checks.yml` with the api's harness and its Postgres suites, `e2e.yml` with
+It runs the whole tier — `checks.yml` with the QA suite at 10,000 runs a property, the api's harness
+and its Postgres suites, `e2e.yml` with
 `scope: full`, the desktop app packaged and opened on Linux, Windows and macOS (signing where the
 secrets allow — see *The desktop app*) — and publishes only when `scripts/check-release-assets.mjs`
 finds every installer and the update feeds for the version's channel.
@@ -203,7 +207,7 @@ and asks GitHub's API nothing. `test/site-downloads.test.ts` holds the page's li
 
 **`npm run checks` is the fast tier** (`scripts/checks.sh`): `biome lint` → `biome format` (check only) → knip → typecheck →
 `check:version` → `check:case` → `check:theme` → `check:literals` → `check:icons` → `check:skill` →
-`check:design` → `check:site-colours` → `check:openapi` → `check:duplication` → `check:complexity` → vitest (parity included). It has three readers — the pre-commit hook, CI's `checks.yml`, and
+`check:design` → `check:states` → `check:site-colours` → `check:openapi` → `check:duplication` → `check:complexity` → vitest (parity and the QA suite included). It has three readers — the pre-commit hook, CI's `checks.yml`, and
 `scripts/gate.sh` — one list, so a check added is added everywhere. It needs no browser and no
 network and takes about half a minute, which is what lets it sit in a commit hook: `tsc` is
 incremental (its build info under `node_modules/.cache/tsc/`, which CI caches too) and the unit suite
@@ -273,6 +277,37 @@ summary — the list follow-up issues are opened from. Refactoring the existing 
 out of scope here (#526): the baseline and the nightly's list are how it gets smaller, one issue at a
 time. The optional agent-assisted suggestion — where a clone's shared helper should live in terms of
 the layer table in `CLAUDE.md` — is not part of it.
+
+**The QA suite runs at two counts (#827).** `qa/` holds the property and sequence tests of the QA
+baseline (#814): fast-check generating files, op sequences, grammar sources and task actions, and
+holding each promise over them (`qa/README.md`). It runs twice over, decisions QP1–QP3 of #814:
+
+- **In the fast tier, every property about 100 times on a fixed seed.** `vitest.config.ts` includes
+  `qa/**/*.test.ts`, so the commit hook, CI's `unit` job and `gate.sh` run it with the unit suite, in
+  the same workers — which have already imported what it imports (the server, the grammars, BlockNote),
+  so it costs its tests and not a second start. Measured on eight cores against the unit suite without
+  it, run alternately: 48 s and 48 s with it, 51 s and 47 s without, 200 s and 201 s of CPU with,
+  201 s and 192 s without — within the run-to-run spread. The whole `npm run checks`, on the same
+  machine at a load under five: 55 s and 60 s before, 57 s and 57 s after. Alone, its tests are about
+  7 s of CPU. Two
+  properties take a share of the count rather than all of it, because one case is slow: `series` O3b
+  (0.1, 10 cases) and the `tasks-model` sequences (0.2, 20 cases). The seed is fixed (`qa/env.ts`) so a
+  pull request never fails on a case its change did not reach.
+- **In the nightly and a release, 10,000 times on a random seed.** `checks.yml`'s `qa` job, on with
+  `qa: true` (both `nightly.yml` and `release.yml` pass it), runs `npm run qa:deep`, writes the seed to
+  the run summary, and fast-check prints it with any failure's shrunk case. It holds the publish back,
+  as the rest of `checks.yml` does: a failure is a bug no pull request ran into, not a flake. A full
+  run was 96 s on three workers here (170 s of CPU, seed 886453386, every property green), and the
+  job's limit is half an hour.
+- **A counterexample is committed and filed (QP3).** Its shrunk input becomes a fixed `finding(…)`
+  test beside the property — an `it.fails` naming its issue, until the fix turns it into a plain test —
+  and the issue is filed with the seed and the case. The procedure is *A counterexample* in
+  `qa/README.md`. `QA_RUNS=<n> QA_SEED=<seed> npm run qa` replays a run.
+
+Sync is phase 2 (#840): `qa/phase2/` (F-09 on the convergence harness) is out of every run unless
+`QA_PHASE2=1`, and `api/test/converge.test.ts` keeps its own counts — ten seeds in the unit suite, a
+hundred in the nightly's `api server` job. Which properties a pull request runs, by what it changed,
+is #828.
 
 **Secrets are refused before anything else** (`scripts/secrets.sh`, gitleaks with `.gitleaks.toml`).
 The repository is public — the API server too — so a pushed secret is a published one, and no later
@@ -422,6 +457,31 @@ backticks occurs under `src/` as a whole name, and every repository path exists.
 `…`, or a `<placeholder>`, makes a name a prefix. A name `DESIGN.md` gives as an open decision goes
 in the script's `PROPOSED` list (empty today) and must stay missing; when it lands, the check fails
 until the file catches up.
+
+**`check:states` holds the failure states (#833).** A component that writes, catches the write
+failing, and nowhere shows the problem is how an edit is lost in silence, so `scripts/check-states.mjs`
+reads every `.tsx` under `src/` and flags one that does all three. It is a heuristic over a file's text,
+no parser, about a tenth of a second, and the script's header is its full account:
+
+- **a write** is a `fetch` with `POST`, `PUT`, `PATCH` or `DELETE`, or a call to an exported function
+  of `src/` that makes one, directly or through another of its own module (a `use…` hook is not one:
+  its writes are told where it makes them);
+- **a failure branch** is `.catch(`, a `catch` block, `"error" in`, `!<response>.ok`, or a `status`
+  compared with a 4xx;
+- **shown** is `<StateForm`, `<FileProblem`, a `Toast` with `tone="danger"`, the `dag:upload-problem`
+  event (the board's toast) or `refuseLocked(` (the lock's pill).
+
+A component that says its problem its own way and keeps what was typed goes on the script's
+`ALLOWED` list with the reason; an entry that is no longer flagged fails too, so the list stays the
+size of what is true. What the check cannot see — a hook's failure handled in another file, words it
+does not know — is the browser's: **`e2e/failure-states.spec.ts` is the matrix** of the editors (note,
+board in place and in the panel, table, quiz, task, event, project, Settings, rename, move) against the
+failures (a first read that fails, a refused write, a stale `base`, the file deleted elsewhere, the
+server gone, the app locked from another tab). Each cell checks that the one form (#665) says it, that
+what was typed is kept, and that there is a next step. A cell is named `<journey> · <editor> · <failure>`
+(`J-NOTES`, `J-CANVAS`, … for the QA journeys, #828), a cell that fails today is a `test.fail` naming
+its open issue, and one that cannot happen is in its `NOT_A_CELL` with the reason. It is in the full
+suite, not `@smoke`.
 
 `test/parity.test.ts` runs in `npm run checks` too, so **a route, a command or a tool that
 `docs/parity.json` does not name fails the commit that adds it** (see *Parity* in `cli.md`).

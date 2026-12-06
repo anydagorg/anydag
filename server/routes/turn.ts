@@ -16,16 +16,27 @@
  * **A task made a project takes its sub-tasks** — every listed task whose `parent:` names its number —
  * each written under its own sha1, recomputed over a change it meets, and answered in `missed` when it
  * kept changing; nothing is rolled back, the tag rename's rule.
+ *
+ * **A conversion that would not take is refused before a byte is written** (#815). Every edit is
+ * held to the kind it asked for: when what would be written does not read as that kind, the route
+ * answers 400 and leaves the file as it was, rather than writing a `kind:` line nothing reads and
+ * saying it turned. The one way there today is a frontmatter YAML cannot read — `title: Budget: Q1`,
+ * a colon in a value, which Obsidian writes — so the words name the line and the fix
+ * (`properties-unreadable`); anything else is `turn-not-taken`. The page's notice, the sidebar's, a
+ * row's and `turn_into` all come here, so all of them say it.
  */
 
 import type { Hono } from "hono";
+import { parseDocument } from "yaml";
 
 import { eventOf } from "../../src/note/event";
+import { readFront } from "../../src/note/front";
 import { planChangeFor } from "../../src/note/plan";
 import { joinOf, projectOf } from "../../src/note/project";
+import { QUIET } from "../../src/note/quiet";
 import { tasksByNumber } from "../../src/note/relations";
 import { indexedTask, taskOf, withTask } from "../../src/note/task";
-import { adoptedBy, kindNow, turnInto, type TurnContext, type TurnKind } from "../../src/note/turn";
+import { adoptedBy, kindNow, TURN_LABEL, turnInto, type TurnContext, type TurnKind } from "../../src/note/turn";
 import type { Session } from "../context";
 import { Http, bodyAs, err, mustRead } from "../http";
 import { projectName, refuseClash } from "../projects";
@@ -96,6 +107,38 @@ function kinds(text: string) {
   };
 }
 
+/**
+ * `lines` with the `key: value` line at `at` (0-based) written with its value in quotes, when that
+ * makes the whole block read — `title: Budget: Q1`, a colon in a value — or `undefined`.
+ */
+function quoted(lines: string[], at: number): string | undefined {
+  const m = /^([^\s:#'"][^:#]*?):[ \t]+(.*\S)$/.exec(lines[at]!.trim());
+  if (!m || /^["'[{|>]/.test(m[2]!)) return undefined;
+  const fix = `${m[1]}: "${m[2]!.replace(/["\\]/g, "\\$&")}"`;
+  const fixed = lines.map((l, i) => (i === at ? l.replace(lines[at]!.trim(), fix) : l)).join("\n");
+  return parseDocument(fixed, QUIET).errors.length ? undefined : fix;
+}
+
+/**
+ * The refusal for `text` when what a conversion would write does not read as the kind asked for
+ * (#815), in words a person can act on: where YAML stops reading the frontmatter, and — when quoting
+ * a value is the fix — that line as it would read.
+ */
+function notTaken(text: string): never {
+  const front = readFront(text);
+  if (!front.block || front.data !== undefined)
+    throw err(400, `it would still be ${TURN_LABEL[kindNow(text)]}: nothing was written`, { code: "turn-not-taken" });
+  const lines = front.block[1]!.split(/\r?\n/);
+  const at = (parseDocument(lines.join("\n"), QUIET).errors[0]?.linePos?.[0].line ?? 0) - 1;
+  const line = lines[at]?.trim();
+  const code = { code: "properties-unreadable" };
+  /* Short, the fix first: the notice is one line (DESIGN.md, *Toast*). The file's first line is the `---`. */
+  if (!line) throw err(400, "its properties do not read. Fix the lines between the two --- at the top of the file.", code);
+  const fix = quoted(lines, at);
+  if (fix) throw err(400, `its properties do not read at line ${at + 2}. Write it “${fix}”.`, code);
+  throw err(400, `its properties do not read at line ${at + 2}, “${line}”. Fix that line in the file.`, code);
+}
+
 /** A task just made, planned for `week` (#729): Inbox and Backlog are not decided, so it is in Todo. */
 function intoWeek(text: string, week: string, weekStart: number): string {
   const task = taskOf(text)!;
@@ -117,6 +160,8 @@ async function turn(s: Session, name: string, to: TurnKind, base?: string | null
   let number: number | undefined;
   const numbered = (t: string): string => {
     const made = turnInto(t, to, ctx);
+    /* Held to the kind asked for before anything is written (#815): a `kind:` line nothing reads is no conversion. */
+    if (kindNow(made) !== to) notTaken(t);
     const out = week ? intoWeek(made, week, ctx.weekStart) : made;
     const task = taskOf(out);
     return task && task.number === undefined ? withTask(out, { number: (number ??= mintSync(s, highest)) }) : out;

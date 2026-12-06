@@ -135,7 +135,14 @@ server, the page and the CLI share; the spec is *Turning into another kind* in
   `turn_into {name, to}`. The note's first read is held to `base` when one is sent — a stale one is a
   409 with the text that won — and a conflict after it is recomputed, `/__board/task`'s way; each
   sub-task is written under its own sha1, and one that kept changing is answered in `missed`, the
-  tag rename's rule. A project's name another project has is refused (`project-name-taken`). No log
+  tag rename's rule. A project's name another project has is refused (`project-name-taken`). **A
+  conversion that would not take is refused before a byte is written** (#815): the route holds what
+  `turnInto` returns to the kind asked for, and a note whose frontmatter YAML cannot read
+  (`title: Budget: Q1`, a colon in a value, which Obsidian writes) is a 400,
+  `properties-unreadable`, whose sentence names the line YAML stops at and, when quoting the value
+  is the fix, the line quoted — so the page's notice (*Not turned into a task: …*), the sidebar's, a
+  row's and `turn_into` all say it, instead of *Turned into a task* over a file that is still a note.
+  The check is the route's, not `src/note/turn.ts`'s; the spec's case `turn-unreadable` holds it. No log
   line is written: a kind changing is none of the log's (#717), and a line would make the round trip
   a different file.
 - **Undo is a version of each file** (*Undo* in [`editing.md`](editing.md)). The answer lists every
@@ -1533,6 +1540,8 @@ Eighteen things are load-bearing:
     start to the range — so a range a year away from a series ten years old costs what the range
     holds. `weekdays` walks the range's own days. At most `MOST_OCCURRENCES` (1,100) per call.
   - An occurrence's **date** is what `skip:` names and what `until:` is compared with.
+    An `until:` before the start is therefore no occurrence at all: a file written by hand that way
+    is read as a series on no day, and every writer refuses to make one (#818, `untilProblem`).
 - **Moving or changing one occurrence asks *this one* or *all*.** On the calendar, an occurrence
   (`CalItem.occurrence`, its series in `CalItem.series`, `name` the series' file — so a click opens the
   series) is dragged in a month like any event, and **where it is let go a menu asks** — `ScopeMenu`, the item

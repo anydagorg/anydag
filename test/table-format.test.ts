@@ -383,6 +383,28 @@ describe("applyTableOps", () => {
     expect(opProblem({ op: "addColumn", tab: "t", name: "n", type: "money" })).toBe("`money` is not a column type");
   });
 
+  it("refuses the last column of a tab with rows, in words, and writes nothing (#817)", () => {
+    const one =
+      "## Deals {#deals}\n\n| Name {#name} | Stage {#stage} |\n| --- | --- |\n| Acme {#r1} | Lead |\n| Globex {#r2} | Won |\n";
+    const got = applyTableOps(one, [
+      { op: "removeColumn", tab: "deals", column: "name" },
+      { op: "removeColumn", tab: "deals", column: "stage" },
+    ]);
+    expect(got).toEqual({
+      ok: false,
+      status: 400,
+      error:
+        "`stage` is the last column of the tab `deals`, and its 2 rows would go with it: add another column first, or delete the rows",
+    });
+    /* The first removal alone is a write, and keeps both rows and their ids. */
+    const first = applyTableOps(one, [{ op: "removeColumn", tab: "deals", column: "name" }]);
+    expect(first.ok && parseTable(first.text).tabs[0]!.rows.map((r) => r.id)).toEqual(["r1", "r2"]);
+    expect(() => removeColumn(first.ok ? first.text : "", "deals", "stage")).toThrow("its 2 rows would go with it");
+    /* With its rows gone, the tab can lose its last column: nothing goes with it. */
+    const bare = removeRow(removeRow(first.ok ? first.text : "", "deals", "r1"), "deals", "r2");
+    expect(parseTable(removeColumn(bare, "deals", "stage")).tabs[0]!.columns).toEqual([]);
+  });
+
   it("imports a CSV as a new tab", () => {
     const done = applyTableOps(SAMPLE, [{ op: "importCsv", name: "Imported", csv: "Name,Count,When\nA,1,2026-01-01\nB,2,\n" }]);
     expect(done.ok).toBe(true);
