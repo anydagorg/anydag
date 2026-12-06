@@ -1,0 +1,18 @@
+/**
+ * J-NOTES — where a note's frontmatter ends (`src/note/front.ts`). Obsidian leaves `---\n---` at the
+ * top of a note whose properties were all removed; the note's first `---` rule further down must not
+ * turn the text between into frontmatter.
+ */
+import { describe, expect, it } from "vitest";
+
+import { leadingFront, readFront } from "../../src/note/front";
+
+const OBSIDIAN = "---\n---\n# Meeting\nAgenda: budget\n\n---\n\nMore\n";
+
+describe("findings", () => {
+  it.fails("F-05 an empty frontmatter block is a block, and the body under it stays body", () => {
+    /* Actual: the block runs to the `---` rule, so `# Meeting` and `Agenda: budget` are frontmatter, hidden. */
+    expect(readFront(OBSIDIAN).data).toBeUndefined();
+    expect(leadingFront(OBSIDIAN).front).toBe("---\n---\n");
+  });
+});
