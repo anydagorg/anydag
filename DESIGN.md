@@ -1349,6 +1349,12 @@ begin. No picture and no centred card. It is `StateForm` in `src/ui/StateForm.ts
 tab; a lost server takes the page; a list with nothing in it says so where its rows would begin. A
 state's own `h1` is the page's one title; a state inside a page that already has one is an `h2`.
 
+**A failed file's header says what was asked for** (#860, decision 3.2: *a header holds where you
+are*). A board, note, quiz or table that could not be opened keeps the page header, and the header
+names the file as it was asked for — its path as the page's query gave it — and carries the `⋯`.
+Because the file is not there, the header is not a file's: no folders, no *Rename*, *Copy link* or
+*Tags…*. It is never a blank 40px bar. Each page passes the name as `title` with `boardName` `null`.
+
 **Loading is quiet, then a line.** The page's frame draws at once and its body stays blank for
 `LOADING_BEAT_MS` (400 ms, beside `TOOLTIP_DELAY_MS` in `src/ui/tooltipPlace.ts`), then one quiet
 line says what is being read (`LoadingLine` in a page, `PageLoading` for the whole body, class
@@ -1407,7 +1413,8 @@ decisions T4.0 and T5.3 of the design refresh).
 - **No project wears a colour** (T7.2). A project is told by its name; its state by a mark's shape and
   a word (`ProjectStateMark`); how far along it is by words, *3 of 8 done*, beside a bar told by its
   length (`dag-project-bar`, `slate` on paper). A target date or a milestone's date that has passed
-  says *Overdue* and is heavy.
+  says *Overdue* and is heavy and `dangerText`, as a task list says it: the same `dag-task-due`
+  with `data-overdue`, not a rule of Projects' own (#859).
 - **Projects** (`dag-projects`, `src/ui/Projects.tsx`) is the last of the places inside *Tasks* in
   the sidebar (*The sidebar's four kinds*). Its rows are the list row: the state's mark, the name,
   then the state, the target date and the progress, each at a width of its own so they start together.
@@ -1723,6 +1730,11 @@ sheet. A chord is never typed into a label.
   greyscale, in one ink). All seven are `slate` (#734, T7.1): no state is told by a colour. Never a
   word in its place where a row has room only for the mark: the state's name is its tooltip and its
   label. The mark is the task's checkbox; a finished task's row is quiet, never struck through.
+- **A file wears one mark in a row and in a tab** (#862). The sidebar's tree and the window row's
+  tabs, and the folded tabs' menu under 720px, draw a file's mark with one function (`FileMark`,
+  `src/ui/FileMark.tsx`): a task's tab wears its state's ring and follows it when the state changes,
+  a project's a briefcase, an event's a calendar clock, a note's a document. Never a second
+  `kind → icon` table for files (`e2e/doctab-marks.spec.ts`).
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 
