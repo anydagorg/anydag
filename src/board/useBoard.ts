@@ -18,7 +18,7 @@ import { UNTITLED } from "../note/format";
 import type { PlanChange } from "../note/plan";
 import type { JoinChange, Joined, Project, ProjectChange, ProjectState } from "../note/project";
 import type { Task, TaskChange, TaskState } from "../note/task";
-import { landingOf } from "../note/task";
+import { landingOf, taskOf } from "../note/task";
 import { blankTable } from "../table/write";
 
 /**
@@ -1090,6 +1090,22 @@ const newNoteText = (name: string): string => `# ${name.slice(name.lastIndexOf("
 
 export const createNote = async (name: string, text?: string): Promise<Made> =>
   made("create", { name, text: text ?? newNoteText(name), kind: "note" });
+
+/** What making a task answers: the name it landed at and the number the server gave it, or why not. */
+export type MadeTask = { name: string; number?: number } | { error: string };
+
+/**
+ * `createNote` for a task whose maker has to say which one it made (#730): the same one write to
+ * `/__board/create`, which mints the vault's next number in it, and the number read off the text the
+ * server answers with.
+ */
+export const createTask = async (name: string, text: string): Promise<MadeTask> => {
+  const done = await boardCall<{ name?: string; text?: string }>("create", { name, text, kind: "note" });
+  if (!done.ok) return { error: done.error };
+  if (!done.data.name) return { error: "The server did not say what it made. Try again." };
+  const number = taskOf(done.data.text ?? "")?.number;
+  return { name: done.data.name, ...(number === undefined ? {} : { number }) };
+};
 
 /** What a quiz made from the sidebar or the Quizzes page starts as: a title and no questions yet. */
 export const blankQuizText = (title: string = UNTITLED): string => `---\ntitle: ${titleScalar(title)}\n---\n`;

@@ -246,11 +246,40 @@ Names claimed, grepped first: `dag-tasks__answers`, `dag-tasks__answer`, `data-d
 `data-dag-task-answer`, `data-dag-inbox-empty`, `data-dag-inbox-new`, `data-dag-tasks="inbox"`, and
 the query key `inbox`.
 
+### A task from anywhere (#730)
+
+**`Ctrl/⌘+K`, the task's title, `Ctrl/⌘+Enter`** (decision T6.1): the task is made, in Inbox, and
+find and run closes — from a note, a board, the calendar and every other page the field opens on.
+*New task: …* is also a row in the field's list, drawn once something is typed, and choosing it does
+the same. There is no field and no dialog of its own, and no project, week or priority is said while
+catching: those are decided in Inbox. In a place, `N` still makes a row to type in.
+
+- **Two jobs, told apart by the key that ends it.** `Enter` opens what is listed and never makes
+  anything: *New task* is not among what it takes (`firstOf` in `FindRun.tsx`). The chord is
+  `APP_CHORDS.newTask` (`ui/appKeys.ts`), heard by the field alone, in the capture phase, so neither
+  the input nor a focused row takes it as an Enter; the window's handler never hears it, since on a
+  page `Ctrl/⌘+Enter` finishes a task's row. With nothing typed it does nothing, a key held down
+  makes one task, and locked it makes none: the row says *Read only* and the lock's notice answers.
+- **Where it lands is `landingOf({})`**: Inbox, from wherever the person is, in the vault's tasks
+  folder — never the folder of the file that is open, which is the sidebar's *New task*'s rule.
+- **One write, the route every new task goes through**: `Shell`'s `useCapture` (`ui/capture.tsx`)
+  sends one `POST /__board/create` with the sidebar's blank task text titled with the words
+  (`blankTaskText`), and the server mints the number in it. A create is a new file, so there is no
+  `base` to send. `createTask` (`board/useBoard.ts`) reads the number off the text it answers with.
+- **The count beside Inbox moves at once**: the file is guessed onto the list with its state
+  (`guess`'s `add` takes a `task`), and taken off if the server refuses.
+- **Nothing is opened and the focus goes back** to where the chord was pressed (`openFind` in
+  `useAppKeys.ts`). A toast says *Task #12 in Inbox: …* with *Open* for eight seconds; one that was
+  refused says why and keeps the title, with *Try again*, until it is dismissed.
+
+Names claimed, grepped first: `data-dag-find-new-task`, `data-dag-caught`, `data-dag-caught-open`,
+`data-dag-caught-refused`, `data-dag-caught-retry`.
+
 | Where | What it does with one |
 |---|---|
 | the sidebar | **Tasks** opens the module on *This week* (#726), and its twisty unfolds the places under it (#724): *Inbox* (with how many wait), *This week*, *All tasks*, then Projects as its page lands, then the projects pinned under it; the row of the place that is open is the current one; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: inbox` and names it in its title; a task's row wears its state; a row's menu marks it done or reopens it, *Turn into* a note, an event or a project, or pins a project under Tasks |
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
-| find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
+| find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it. Words typed also offer *New task*, and `Ctrl/⌘+Enter` makes it: a task in Inbox, nothing opened (*A task from anywhere*) |
 | *This week*, `?tasks=week` | where the module opens: the week in four bands, its count on the header, a carried row's three answers and Todo pulled beside it (*This week* below) |
 | the All tasks page, `?tasks=1` | one page header (#668): *All tasks*, then the count (*13 tasks, 2 overdue*), **Filter**, **Display**, **New task** and More — there is no *Week*, *Open*, *Done*, *All* switch since #724 — over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; **where it is made is where it lands** — Inbox from anywhere, a project's Backlog with a project filter on (T4.0); the board keeps a box at the foot of each column |
 | Inbox, `?tasks=inbox` | the place of its own (T4.0, T5.0): the page header says *Inbox* with how many there are (*2 to decide*) and *New task*, and draws no tabs, Filter or Display; the list is the tasks in state Inbox, the one changed last first; the row in hand offers *This week*, *Todo*, *Backlog* and *Cancel* — one click each, or `W` and `S` with `2`/`3`/`7` — each one `POST /__board/task/plan` of the state and the week, leaving the row where it was until the toast's *Undo* (one plan write too); empty, it is the one form for an empty state — *Inbox is empty*, one sentence, *New task* |
