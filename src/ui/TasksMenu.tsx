@@ -94,7 +94,10 @@ export function TasksMenu({
       return shut(e.key);
     }
     /* A row's hint is the key that picks it: `1` in the status menu is To do, as it is after `S`. */
-    const hinted = rows.find((r): r is Item => r.kind !== "heading" && r.kind !== "rule" && !r.disabled && r.hint === e.key);
+    const key = e.key.toLowerCase();
+    const hinted = rows.find(
+      (r): r is Item => r.kind !== "heading" && r.kind !== "rule" && !r.disabled && String(r.hint ?? "").toLowerCase() === key,
+    );
     if (hinted && !e.ctrlKey && !e.metaKey && !e.altKey) {
       e.preventDefault();
       hinted.onPick();

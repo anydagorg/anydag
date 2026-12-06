@@ -1,6 +1,7 @@
 import { BINDINGS, bindingOn, LEADER_LABEL } from "@/edit/bindings";
 import { useAi } from "@/settings/useAi";
 import { APP_CHORDS, sheetKey } from "@/ui/appKeys";
+import { TASK_KEYS } from "@/ui/taskKeys";
 
 /**
  * Every key the app answers to, in one list with **one home**: Settings → You → Keyboard shortcuts
@@ -108,6 +109,17 @@ const SECTIONS: { title: string; rows: [string, string[]][] }[] = [
       ["Zoom about the pointer", ["⌃", "wheel"]],
       ["Drag the paper, over anything", ["space", "drag"]],
       ["Fit · 100% · zoom", ["F", "0", "+ −"]],
+    ],
+  },
+  {
+    /* A task's row in hand (#729): written from `ui/taskKeys.ts`, the table the tooltips and find and
+       run read, and the drags that do what some of those keys do. */
+    title: "Tasks",
+    rows: [
+      ...Object.values(TASK_KEYS).map((k): [string, string[]] => [k.label, k.cap.replace("Ctrl+", "⌃").split(" ")]),
+      ["Into this week, into a project, or under another task as a sub-task", ["drag a row"]],
+      ["Picked for today, or back to Left this week", ["drag a row between them"]],
+      ["Make a note a task in Inbox or in this week", ["drag it from the files"]],
     ],
   },
   {

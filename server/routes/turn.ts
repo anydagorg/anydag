@@ -21,6 +21,7 @@
 import type { Hono } from "hono";
 
 import { eventOf } from "../../src/note/event";
+import { planChangeFor } from "../../src/note/plan";
 import { joinOf, projectOf } from "../../src/note/project";
 import { tasksByNumber } from "../../src/note/relations";
 import { indexedTask, taskOf, withTask } from "../../src/note/task";
@@ -95,8 +96,16 @@ function kinds(text: string) {
   };
 }
 
+/** A task just made, planned for `week` (#729): Inbox and Backlog are not decided, so it is in Todo. */
+function intoWeek(text: string, week: string, weekStart: number): string {
+  const task = taskOf(text)!;
+  const undecided = task.state === "inbox" || task.state === "backlog";
+  return withTask(text, { ...planChangeFor(task, { week }, weekStart), ...(undecided ? { state: "todo" as const } : {}) });
+}
+
 /** Turn `name` into `to`, and a task made a project's sub-tasks into its tasks. */
-async function turn(s: Session, name: string, to: TurnKind, base?: string | null) {
+async function turn(s: Session, name: string, to: TurnKind, base?: string | null, week?: string) {
+  if (week && to !== "task") throw err(400, "expected `to`: `task` when `week` is sent");
   const before = await mustRead(s.vault, name, "note");
   const from = kindNow(before.text);
   const tree = await s.vault.tree();
@@ -107,7 +116,8 @@ async function turn(s: Session, name: string, to: TurnKind, base?: string | null
   const highest = highestIn(tree.tasks);
   let number: number | undefined;
   const numbered = (t: string): string => {
-    const out = turnInto(t, to, ctx);
+    const made = turnInto(t, to, ctx);
+    const out = week ? intoWeek(made, week, ctx.weekStart) : made;
     const task = taskOf(out);
     return task && task.number === undefined ? withTask(out, { number: (number ??= mintSync(s, highest)) }) : out;
   };
@@ -129,6 +139,6 @@ export function turnRoutes(app: Hono, s: Session): void {
     const body = await bodyAs(c, TurnBody);
     const name = typeof body.name === "string" ? body.name : "";
     if (!name) throw err(400, "expected `name`");
-    return c.json(await turn(s, name, body.to, body.base));
+    return c.json(await turn(s, name, body.to, body.base, body.week));
   });
 }

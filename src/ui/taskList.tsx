@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, typ
 
 import { deleteBoard, planTask, setTask, setTaskRelation, type BoardTree, type TrashEntry } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
-import { planChangeFor, type PlanChange } from "@/note/plan";
+import { planChangeFor, type PlanChange, type PlanNow } from "@/note/plan";
 import { folderOf, memberOf, type Project } from "@/note/project";
 import { relationFacts, type Relation, type RelationFacts } from "@/note/relations";
 import {
@@ -16,17 +16,22 @@ import {
   type TaskChange,
   type TaskState,
 } from "@/note/task";
-import { weekHolding } from "@/note/week";
-import { refuseLocked } from "@/settings/lock";
+import { refuseLocked, useLocked } from "@/settings/lock";
 
 import { Button } from "./controls";
 import { escapeFor } from "./escape";
 import { NewTaskDialog, type NewTaskDraft } from "./NewTask";
 import { tagMatches, type TagFilter } from "./tagFilter";
+import type { Split } from "./TaskBeside";
+import { useNewTaskCommand, useTaskCommands } from "./taskCommands";
+import { TaskLogLine } from "./TaskLogLine";
+import { leftWords, movedWords, runMove } from "./taskMove";
+import { dayToggle, dropOf, isRefused, planBack, weekToggle, type Verdict } from "./taskMoves";
 import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, turnRows, useProjects } from "./taskMenus";
 import { TaskPicker } from "./TaskPicker";
 import { usePlanNow } from "./TaskPlan";
 import { turnFile } from "./turn";
+import { useTaskDrag } from "./useTaskDrag";
 import { BulkBar } from "./TasksBar";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
 import type { ViewRow } from "./taskView";
@@ -44,7 +49,7 @@ import { restoreFromTrash } from "./trashApi";
 const SETTLE_MS = 5000;
 
 /** A key a task page answers is bare, and never one typed into a field. */
-export const isTyping = (t: EventTarget | null): boolean =>
+const isTyping = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 /** The New task row's folder, and the moment a task just made is tinted where it landed. */
@@ -146,6 +151,12 @@ interface Settling {
   planned?: true;
 }
 
+/** The tasks a log line is being typed for (#729), and what had the focus when it was asked. */
+export interface Logging {
+  rows: readonly Row[];
+  from: HTMLElement | null;
+}
+
 /** A message at the foot of the window: what a change did, and its Undo. */
 interface Notice {
   text: string;
@@ -164,6 +175,11 @@ export function useTaskWrites(list: BoardTree) {
   const [settling, setSettling] = useState<Settling | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const { weekStart } = usePlanNow();
+  /* The tasks as the page has them now, for a move's writes and its Undo made later (#729). */
+  const latest = useRef(list);
+  latest.current = useMemo(() => ({ ...list, tasks: withPending(list.tasks, pending) }), [list, pending]);
+  /* The tasks `L` was pressed on, while their log's line is being typed (#729). */
+  const [logging, setLogging] = useState<Logging | null>(null);
 
   useEffect(() => {
     setPending((had) => {
@@ -211,13 +227,7 @@ export function useTaskWrites(list: BoardTree) {
   );
   /* The Undo of that: the state, the week and the day it had, in one write. */
   const replan = useCallback(
-    (name: string, was: Task) =>
-      send(name, was, () => {
-        const day = was.day && (!was.week || weekHolding(was.day, weekStart) === was.week) ? was.day : undefined;
-        /* A day written by hand with no week is its own week: sent alone, it brings both back. */
-        const week = was.week ?? (day ? undefined : null);
-        return planTask(name, { state: was.state, ...(week === undefined ? {} : { week }), ...(day ? { day } : {}) });
-      }),
+    (name: string, was: Task) => send(name, was, () => planTask(name, planBack(was, weekStart))),
     [send, weekStart],
   );
 
@@ -291,7 +301,49 @@ export function useTaskWrites(list: BoardTree) {
   }, []);
   const landed = useCallback((name: string, task: Task) => setPending((had) => ({ ...had, [name]: task })), []);
 
+  /**
+   * A key or a drag that moves tasks (#729): its writes, shown at once, and **one Undo for all of
+   * them**, however many. One task of Inbox brought into the week is Inbox's own answer (#725), which
+   * keeps its row where it was until the toast goes. A refusal is said at the foot, and writes nothing.
+   */
+  const move = useCallback(
+    async (verdict: Verdict | null, held: readonly Row[] = []): Promise<void> => {
+      if (!verdict) return;
+      setSettling(null);
+      if (isRefused(verdict)) return setNotice({ text: verdict.refused });
+      const [first, ...rest] = verdict.writes;
+      const one = held.find((r) => r.name === first?.name);
+      if (!rest.length && one?.task.state === "inbox" && first?.kind === "plan" && first.change.week && !first.change.day)
+        return void answer(one, "todo", first.change.week, "This week");
+      setNotice(null);
+      const moved = await runMove(verdict.writes, {
+        weekStart,
+        task: (name) => latest.current.tasks[name],
+        join: (name) => latest.current.joins[name],
+        plan: (name, next) => {
+          const was = latest.current.tasks[name]!;
+          const shown: TaskChange = { ...planChangeFor(was, next, weekStart), ...(next.state ? { state: next.state } : {}) };
+          return send(name, changedTask(was, shown, today()), () => planTask(name, next)).then((got) => got ?? undefined);
+        },
+        project: async (name, change) => (await setTask(name, change)) !== undefined,
+        parent: async (name, parent) => {
+          const got = await setTaskRelation(name, "parent", parent);
+          if ("error" in got) return got.error;
+          landed(name, got.task);
+          return null;
+        },
+      });
+      const text = movedWords(verdict.said, moved, verdict.writes.length);
+      if (!moved.done) return setNotice({ text });
+      setNotice({ text, undo: () => void moved.undo().then((left) => left && setNotice({ text: leftWords(left) })) });
+    },
+    [answer, send, landed, weekStart],
+  );
+
   return {
+    move,
+    logging,
+    setLogging,
     pending,
     settling,
     setSettling,
@@ -434,7 +486,7 @@ export function useRowFocus() {
 
 /* ---- the keys ---- */
 
-interface ListKeys {
+export interface ListKeys {
   /** The rows the keys walk, in the order they are drawn. */
   walk: readonly string[];
   locked: boolean;
@@ -458,6 +510,8 @@ function leaderTakes(key: string, leader: { current: boolean }): boolean {
 }
 
 const STEP: Readonly<Record<string, 1 | -1>> = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 };
+/** `W` and `T` (#729): the two moves a key makes, which its drag makes too (`taskMoves.ts`). */
+const MOVE_KEY: Readonly<Record<string, typeof weekToggle>> = { w: weekToggle, t: dayToggle };
 const MENU_KEY: Readonly<Record<string, PropertyMenu["of"]>> = { s: "status", p: "priority", d: "due", m: "project" };
 
 /** J, K and the arrows walk the rows; with Shift they select as they go. */
@@ -478,21 +532,62 @@ function walkBy(k: ListKeys, at: string | null, step: 1 | -1, extend: boolean) {
 /** Ctrl+Enter: one task is checked, with its Undo; several are all finished, or all reopened. */
 function check(k: ListKeys, at: string | null) {
   if (k.locked) return void refuseLocked();
-  const targets = k.selection.targetsFor(at);
-  if (targets.length === 1) k.writes.onCheck(targets[0]!, toggledState(targets[0]!.task.state));
-  else if (targets.length)
-    void k.writes.changeAll(targets, { state: targets.every((r) => finished(r.task.state)) ? "todo" : "done" });
+  finishOrReopen(k.writes, k.selection.targetsFor(at));
 }
 
-/** Escape, S, P, D, M and X, bare. */
-function bareKey(k: ListKeys, e: KeyboardEvent, key: string, at: string | null) {
+export function finishOrReopen(writes: TaskWrites, targets: Row[]): void {
+  if (targets.length === 1) writes.onCheck(targets[0]!, toggledState(targets[0]!.task.state));
+  else if (targets.length)
+    void writes.changeAll(targets, { state: targets.every((r) => finished(r.task.state)) ? "todo" : "done" });
+}
+
+/** A row that moved is a new element, and one that left is gone: the focus stays on it, or goes to the one beside. */
+function keepFocus(walk: readonly string[], at: string) {
+  const i = walk.indexOf(at);
+  const near = [at, ...walk.slice(i + 1), ...walk.slice(0, Math.max(0, i)).reverse()];
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      for (const name of near) {
+        const el = document.querySelector<HTMLElement>(`[data-dag-task-open="${CSS.escape(name)}"]`);
+        if (el) return el.focus();
+      }
+    }),
+  );
+}
+
+/** `W` or `T` on the selection, or else on the row in hand (#729). */
+function moveKey(k: ListKeys, toggle: typeof weekToggle, at: string | null, now: PlanNow) {
+  if (k.locked) return void refuseLocked();
+  const targets = k.selection.targetsFor(at);
+  if (!targets.length) return;
+  void k.writes.move(toggle(targets, now), targets);
+  if (at) keepFocus(k.walk, at);
+}
+
+/** `L`: the log's line, typed for the selection or the row in hand (#729). */
+export function askLog(writes: TaskWrites, locked: boolean, targets: readonly Row[], at?: HTMLElement | null): void {
+  if (locked) return void refuseLocked();
+  const from = at ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  if (targets.length) writes.setLogging({ rows: targets, from });
+}
+
+/** Escape, S, W, T, P, D, M, L and X, bare. */
+function bareKey(k: ListKeys, e: KeyboardEvent, key: string, at: string | null, now: PlanNow) {
   if (key === "Escape") {
     /* Only when the press is for the selection: a tooltip, a dialog or a drawer has it first (`ui/escape.ts`). */
     if (escapeFor(e, "selection") && k.letGo()) e.preventDefault();
     return;
   }
+  const toggle = MOVE_KEY[key];
   const of = MENU_KEY[key];
-  if (of) {
+  if (toggle) {
+    e.preventDefault();
+    moveKey(k, toggle, at, now);
+  } else if (key === "l") {
+    e.preventDefault();
+    askLog(k.writes, k.locked, k.selection.targetsFor(at));
+  } else if (of) {
     e.preventDefault();
     const row = at ? document.querySelector(`[data-dag-task-row="${CSS.escape(at)}"]`) : null;
     const el = row?.querySelector(of === "priority" ? "[data-dag-task-priority]" : "[data-dag-task-open]") ?? row;
@@ -504,13 +599,16 @@ function bareKey(k: ListKeys, e: KeyboardEvent, key: string, at: string | null) 
 }
 
 /**
- * The list's keys, while one of its rows holds the focus: J/K or the arrows walk it (with Shift,
- * selecting as they go), X selects, Ctrl+Enter checks, S, P, D and M open the row's status,
- * priority, date and project menus — whose own keys (`1`–`3`, `1`–`4` and `0`) pick — and Escape
- * lets go. Enter is the title's own: it opens. Space is the leader's.
+ * The list's keys, while one of its rows holds the focus (`TASK_KEYS`): J/K or the arrows walk it
+ * (with Shift, selecting as they go), X selects, Ctrl+Enter checks, S, P, D and M open the row's
+ * status, priority, date and project menus — whose own keys (`1`–`7`, `1`–`4` and `0`) pick — W
+ * puts it into the week or out, T picks it for today or puts it back, L adds a line to its log, and
+ * Escape lets go. With a selection each acts on all of it. Enter is the title's own: it opens.
+ * Space is the leader's.
  */
 export function useListKeys(k: ListKeys) {
   const leader = useRef(false);
+  const now = usePlanNow();
   return (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.metaKey || isTyping(e.target) || leaderTakes(e.key, leader)) return;
     const at = (e.target as Element).closest?.("[data-dag-task-row]")?.getAttribute("data-dag-task-row") ?? null;
@@ -522,7 +620,7 @@ export function useListKeys(k: ListKeys) {
     } else if (key === "Enter" && e.ctrlKey) {
       e.preventDefault();
       check(k, at);
-    } else if (!(e.ctrlKey || e.shiftKey || e.repeat)) bareKey(k, e, key, at);
+    } else if (!(e.ctrlKey || e.shiftKey || e.repeat)) bareKey(k, e, key, at, now);
   };
 }
 
@@ -531,6 +629,8 @@ interface PageKeys {
   field?: RefObject<HTMLInputElement | null>;
   /** `C`, and `N` with no row: the New task dialog. */
   ask(): void;
+  /** What `ask` makes where it is not a task: find and run offers no *New task in this place* there. */
+  makes?: "project";
   /** J or K from nowhere in particular. Absent on a page with no list to walk. */
   first?(): void;
   letGo(): boolean;
@@ -567,6 +667,7 @@ function pageKey(p: PageKeys, e: globalThis.KeyboardEvent) {
 export function usePageKeys(p: PageKeys) {
   const now = useRef(p);
   now.current = p;
+  useNewTaskCommand(now);
   useEffect(() => {
     const leader = { current: false };
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -694,34 +795,59 @@ const PROPERTY_WORD: Readonly<Record<PropertyMenu["of"], string>> = {
 export const propertyLabel = (m: PropertyMenu): string =>
   m.rows.length === 1 ? `${m.rows[0]!.title}: ${PROPERTY_WORD[m.of]}` : `${m.rows.length} tasks: ${PROPERTY_WORD[m.of]}`;
 
-/** *Make a sub-task of…* or *Blocked by…* for one row: the picker, and its write (#718). */
+/** What the relation picker is up for: one row's line, or several tasks put under one (#729). */
+interface Relating {
+  relation: Relation;
+  row: Row;
+  /** More than one: every one is made a sub-task of the one picked, with one Undo. */
+  rows?: readonly Row[];
+}
+
+/** *Make a sub-task of…* or *Blocked by…*: the picker, and its write (#718). */
 function RelationPicker({
-  relating: { relation, row },
+  relating: { relation, row, rows },
   list,
-  onTask,
+  writes,
   onClose,
 }: {
-  relating: { relation: Relation; row: Row };
+  relating: Relating;
   list: BoardTree;
-  onTask(name: string, task: Task): void;
+  writes: TaskWrites;
   onClose(): void;
 }) {
+  const now = usePlanNow();
+  const held = rows && rows.length > 1 ? rows : null;
   const choices = useMemo(
-    () => Object.entries(list.tasks).map(([name, task]) => ({ name, task, title: list.titles[name] ?? leaf(name) })),
-    [list.tasks, list.titles],
+    () =>
+      Object.entries(list.tasks)
+        .filter(([name]) => !held?.some((h) => h.name === name))
+        .map(([name, task]) => ({ name, task, title: list.titles[name] ?? leaf(name) })),
+    [list.tasks, list.titles, held],
   );
+  /* Several: what dropping them on that task would do, writes and refusals alike. */
+  const under = async (other: number | null): Promise<string | null> => {
+    const parent = choices.find((c) => c.task.number === other);
+    const verdict = parent ? dropOf(held!, { kind: "task", ...parent }, now, list.tasks) : null;
+    if (verdict && isRefused(verdict)) return verdict.refused;
+    void writes.move(verdict, held!);
+    return null;
+  };
   return (
     <TaskPicker
       relation={relation}
-      of={row}
-      now={row.task[relation] ?? null}
+      of={held ? { name: row.name, title: `${held.length} tasks` } : row}
+      now={held ? null : (row.task[relation] ?? null)}
       choices={choices}
-      onPick={async (other) => {
-        const got = await setTaskRelation(row.name, relation, other);
-        if ("error" in got) return got.error;
-        onTask(row.name, got.task);
-        return null;
-      }}
+      onPick={
+        held
+          ? under
+          : async (other) => {
+              const got = await setTaskRelation(row.name, relation, other);
+              if ("error" in got) return got.error;
+              writes.landed(row.name, got.task);
+              return null;
+            }
+      }
       onClose={onClose}
     />
   );
@@ -792,7 +918,7 @@ function TaskToasts({ writes, byName }: { writes: TaskWrites; byName: ReadonlyMa
 export function useTaskPickers(writes: TaskWrites) {
   const date = useRef<HTMLInputElement>(null);
   const [dating, setDating] = useState<Row[]>([]);
-  const [relating, setRelating] = useState<{ relation: Relation; row: Row } | null>(null);
+  const [relating, setRelating] = useState<Relating | null>(null);
   const pickDate = (rows: Row[]) => {
     setDating(rows);
     showDatePicker(date.current);
@@ -828,6 +954,7 @@ export function TaskLayers<M extends UpMenu>({
   menuFor,
   dialog,
   onMade,
+  split,
 }: {
   list: BoardTree;
   writes: TaskWrites;
@@ -846,7 +973,12 @@ export function TaskLayers<M extends UpMenu>({
   /** The New task dialog, while it is up. */
   dialog: { draft: NewTaskDraft; onClose(): void } | null;
   onMade(name: string, open: boolean): void;
+  /** The page's split (#727), for find and run's rows that open a task as a page or close it. */
+  split?: Split;
 }) {
+  const locked = useLocked();
+  useTaskCommands({ byName, selection, writes, locked, menuFor, relate: pickers.relate, split });
+  useTaskDrag({ list, byName, selection, writes, locked });
   return (
     <>
       {selection.selected.size && bulk ? (
@@ -871,7 +1003,7 @@ export function TaskLayers<M extends UpMenu>({
         />
       ) : null}
       {pickers.relating ? (
-        <RelationPicker relating={pickers.relating} list={list} onTask={writes.landed} onClose={() => pickers.relate(null)} />
+        <RelationPicker relating={pickers.relating} list={list} writes={writes} onClose={() => pickers.relate(null)} />
       ) : null}
       <input
         ref={pickers.date}
@@ -885,6 +1017,7 @@ export function TaskLayers<M extends UpMenu>({
       {dialog ? (
         <NewTaskDialog initial={{ ...dialog.draft, title: "" }} projects={projects} onClose={dialog.onClose} onMade={onMade} />
       ) : null}
+      {writes.logging ? <TaskLogLine writes={writes} /> : null}
       <TaskToasts writes={writes} byName={byName} />
     </>
   );
