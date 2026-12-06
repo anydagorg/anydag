@@ -34,10 +34,12 @@ const made: string[] = [];
 export const watchedFromTheStart = process.env.ANYDAG_TEST_WATCH === "1";
 
 /** A temp vault folder and a temp home, closed and removed by `cleanup`. */
-export function makeEnv(opts: { types?: readonly string[] } = {}): Env {
+export function makeEnv(opts: { types?: readonly string[]; seed?: (root: string) => void } = {}): Env {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-vault-"));
   const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-home-"));
   made.push(root, homeDir);
+  /* Files a test wants there before the vault is opened, so that opening is what it is tested on. */
+  opts.seed?.(root);
   return build(root, homeDir, opts);
 }
 

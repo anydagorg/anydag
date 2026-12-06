@@ -24,6 +24,13 @@ the same workers, which have already imported what it imports — the server, th
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04 | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
+| `props/files.test.ts` | PR12 every kind reads the same in its canonical form, reads back the same, and a no-op writer leaves every byte; PR13 a board edit touches only its span (CRLF, mixed endings, a mark); F-32 | J-FILES, J-BOARDS |
+| `props/vault-gen.ts` · `props/ops.ts` | not tests: the generated vault (notes with a mark, CRLF or emptied properties, boards with a fence of every type, quizzes, tables, attachments, links, ids) and the ops the properties apply | — |
+| `server/opening.test.ts` | PR11 opening adds nothing but `.anydag/vault.json`; no GET route changes a byte; F-31 | J-VAULT |
+| `server/files.test.ts` | PR12 through the store: what `/get` says, `/put` writes in canonical form; attachment bytes | J-FILES |
+| `server/history.test.ts` | PR17 N ops then N undos give the original; trash then restore gives path, bytes, id and number; F-30 | J-FILES |
+| `server/renames.test.ts` | PR20 a rename, a move, a case change, a retitle or a folder move keeps links, embeds and backlinks | J-FILES |
+| `server/index.test.ts` | PR21 the app's index thrown away and rebuilt: search, backlinks, the task list and the calendar answer the same | J-FILES |
 | `phase2/sync.test.ts` | the convergence harness on the seeds that broke it; F-09. **Not in the gate** — see *Phase 2* | J-SYNC |
 
 ```sh
@@ -112,6 +119,9 @@ request that found it files it and commits it as above.
 | F-09 | #819 | `phase2/sync.test.ts` | `it.fails`, phase 2, out of the gate |
 | F-10 | #825 | `ui/window-row.test.ts` | fixed (#865): a plain test |
 | F-11 | #821 | `props/grammar.test.ts` | `it.fails` |
+| F-30 | #899 | `server/history.test.ts` | `it.fails` |
+| F-31 | #900 | `server/opening.test.ts` | `it.fails` |
+| F-32 | #901 | `props/files.test.ts` | `it.fails` |
 
 ## Phase 2
 

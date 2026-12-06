@@ -8,7 +8,7 @@ journey is something a person does end to end; the parity IDs say which features
 
 | ID | Journey | What a person does | Parity features | Tested here by | Result |
 |---|---|---|---|---|---|
-| J-VAULT | Open or create a vault | open a folder, make a new one, switch vaults, close one; opening writes nothing | `vault.list` `vault.open` `vault.create` `vault.close` `vault.settings` `vault.transfer` | browser survey (opened a seeded vault, checked its files' bytes after) | passes |
+| J-VAULT | Open or create a vault | open a folder, make a new one, switch vaults, close one; opening writes nothing | `vault.list` `vault.open` `vault.create` `vault.close` `vault.settings` `vault.transfer` | PR11 over generated vaults (`server/opening.test.ts`) and a generated vault's pages in a browser (`e2e/vault-open.spec.ts`); browser survey | **F-31** |
 | J-SHELL | Get around | the sidebar, tabs (kept by the server), back and forward, the side panels, phone width | `vault.tabs` `files.list` `files.watch` | browser survey, 19 pages × 2 widths, axe | **F-10** |
 | J-NOTES | Write notes | type in the block editor, `[[wikilinks]]`, `#31`, math, callouts; open notes written by Obsidian or on Windows | `note.*` `template.*` `files.refs` | property tests N1–N3 (bodies, edits, `merge3`), frontmatter property, browser | **F-05** |
 | J-CONVERT | Turn into another kind | note ↔ task ↔ event ↔ project from the ⋯ menu, the sidebar or a row; Undo | `kind.turn` `task.convert` | property tests P1–P4 on generated files, browser journey | **F-01 F-02 F-03** |
@@ -22,8 +22,8 @@ journey is something a person does end to end; the parity IDs say which features
 | J-SEARCH | Find and run, Search | `Ctrl K`, `#31`, search text | `files.search` `files.resolve` | browser survey (page opens, axe) | passes (shallow) |
 | J-TABLES | Tables | add and move rows and columns, type cells, delete a column | `table.*` | model-based op sequences (T1–T4), browser journey | **F-06 F-07** |
 | J-QUIZZES | Quizzes | write, practise, mistakes | `quiz.*` | not tested | not tested |
-| J-BOARDS | Diagrams on boards | write a fence by hand or by an agent, read its diagnostics | `board.*` `grammar.*` `item.*` `picture.*` | grammar fuzzing G1–G3 over 12 types | **F-11** |
-| J-FILES | Files, folders, trash | attachments, folders, trash and restore | `file.*` `folder.*` `trash.*` | trash and restore inside the task sequences; browser survey of Trash | passes (in what ran) |
+| J-BOARDS | Diagrams on boards | write a fence by hand or by an agent, read its diagnostics | `board.*` `grammar.*` `item.*` `picture.*` | grammar fuzzing G1–G3 over 12 types; PR13 a board edit touches only its span (`props/files.test.ts`) | **F-11 F-32** |
+| J-FILES | Files, folders, trash | attachments, folders, trash and restore | `file.*` `folder.*` `trash.*` | PR12, PR17, PR20, PR21 over generated vaults (`qa/server/`); trash and restore inside the task sequences; browser survey of Trash | **F-30** |
 | J-SYNC | Sync between devices | pair, sync, edit offline, rename, conflict copies | `sync.*` | the existing seeded convergence harness, 1,150 fresh seeds | **F-09** |
 | J-ASSIST | The Assistant and models | chat, approve, undo, prompt cards | `chat.*` `models.*` | not tested (needs a model login) | not tested |
 | J-AGENT | CLI and MCP | an agent drives everything the page can | `vault.mcp` `vault.serve` parity | indirectly: every route test is what MCP tools call | partly |
