@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CODES } from "@/dsl/codes";
 import { parseDiagram } from "@/dsl/parse";
+import { parseChart } from "@/dsl/chart";
 import { parseSequence } from "@/dsl/sequence";
 
 /**
@@ -239,5 +240,62 @@ describe("a quote inside a string", () => {
 
   it("says nothing about two strings a space apart", () => {
     expect(errors('box a "A" "meta"', "sketch")).toEqual([]);
+  });
+});
+
+/* #821. A backtick run closes on its own line. The tokenizer used to step over the newline that
+   ended an unclosed one, so the statement break vanished, the next line read as part of this one and
+   every later diagnostic was a line short. */
+describe("an unclosed backtick", () => {
+  const stray = (type: string, before: string, after: string, edge: string) => {
+    const g = parseDiagram(type, `${before}\n\`\n${after}\n${edge}`)!;
+    return { g, es: g.diagnostics.filter((d) => d.severity === "error") };
+  };
+
+  it.each([
+    ["flow", 'step a "A"', 'step b "B"', "a --> b"],
+    ["activity", 'start a "A"', 'action b "B"', "a --> b"],
+    ["arch", 'service a "A"', 'service b "B"', "a --> b"],
+    ["erd", "entity a { id uuid pk }", "entity b { id uuid pk }", "a ||--o{ b"],
+    ["state", 'state a "A"', 'state b "B"', "a --> b"],
+    ["class", "class A", "class B", "A --> B"],
+    ["usecase", 'actor a "A"', 'usecase b "B"', "a --> b"],
+  ])("ends at its line in %s: the next line is its own statement", (type, before, after, edge) => {
+    const { g, es } = stray(type, before, after, edge);
+    expect(es).toHaveLength(1);
+    expect(es[0]).toMatchObject({ line: 2, col: 1, code: CODES.E_UNTERMINATED_STRING });
+    expect(g.nodes.map((n) => n.id)).toHaveLength(2);
+    expect(g.edges).toHaveLength(1);
+  });
+
+  it("keeps the line of every later diagnostic", () => {
+    const g = parseDiagram("flow", 'step a "A"\n`\nstep b "B"\na --> ghost')!;
+    const unknown = g.diagnostics.find((d) => d.code === CODES.E_UNKNOWN_ID)!;
+    expect(unknown.line).toBe(4);
+  });
+
+  it("is reported at the backtick's column, mid-line too", () => {
+    const es = errors('step a "A"\nstep b "B" `POST /x\nstep c "C"', "flow");
+    expect(es).toHaveLength(1);
+    expect(es[0]).toMatchObject({ line: 2, col: 12, code: CODES.E_UNTERMINATED_STRING });
+  });
+
+  it("leaves a closed run alone", () => {
+    expect(errors('step a `POST /attempt`\nstep b "B"\na --> b', "flow")).toEqual([]);
+  });
+
+  it("ends at its line in a sequence", () => {
+    const m = parseSequence(`participant a "A"\n\`\nparticipant b "B"\na ->> b : "hi"`);
+    const es = m.diagnostics.filter((d) => d.severity === "error");
+    expect(es).toHaveLength(1);
+    expect(es[0]).toMatchObject({ line: 2, code: CODES.E_UNTERMINATED_STRING });
+    expect(m.participants.map((p) => p.id)).toEqual(["a", "b"]);
+    expect(m.events).toHaveLength(1);
+  });
+
+  it("ends at its line in a chart", () => {
+    const m = parseChart('bar\nx A B\n`\nseries s "S" 1 2');
+    const es = m.diagnostics.filter((d) => d.severity === "error");
+    expect(es.map((d) => [d.line, d.code])).toEqual([[3, CODES.E_UNTERMINATED_STRING]]);
   });
 });
