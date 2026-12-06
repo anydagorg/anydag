@@ -27,16 +27,22 @@ test names its issue.
 | ID | Journey | Finding | Class | Severity | Issue |
 |---|---|---|---|---|---|
 | F-03 | J-CONVERT | *Turn into* a note whose frontmatter YAML does not read says "Turned into a task" and leaves a note | swallowed failure | medium | #815, fixed (#845) |
-| F-05 | J-NOTES | A note whose properties Obsidian emptied (`---\n---`) hides its text up to the first `---` rule | data hidden (file corruption on read) | medium | #816 (#394, #460 are the BOM half) |
+| F-05 | J-NOTES | A note whose properties Obsidian emptied (`---\n---`) hides its text up to the first `---` rule | data hidden (file corruption on read) | medium | #816, fixed (#867) (#394, #460 are the BOM half) |
 | F-07 | J-TABLES | Deleting a table's last column deletes every row; the confirm says only "and 2 values" | data loss | medium | #817, fixed (#844) |
 | F-08 | J-EVENTS | An `until:` before the series starts is accepted, and the event then is on no day at all | input coerced instead of refused | medium | #818, fixed (#864) (#313 is the feature) |
 | F-09 | J-SYNC | After renames on two devices, a document's id can be on no file: its `dag:` links dangle | data loss (references) | medium | #819 (#18 closed, a flake) |
 | F-04 | J-TASKS | Two parent / blocked-by writes at once can make a loop the app refuses one at a time | illegal transition allowed | low | #820, fixed (#869) |
-| F-11 | J-BOARDS | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821, fixed (#870) (#437, #442 are other cascades) |
+| F-11 | J-DIAGRAM | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821, fixed (#870) (#437, #442 are other cascades) |
 | F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | #822, fixed (#871) |
 | F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | #823, fixed (#872) |
 | F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824 |
 | F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825, fixed (#865) |
+| F-12 | J-NOTES | What is typed into a note while a save that merges is out is dropped by the merge's `adopt` | data loss | major | #884 |
+| F-15 | J-NOTES | After a save that failed and is not retried, an outside write replaces the note's unsaved text | data loss | major | #887 (#588 is the conflict state) |
+| F-16 | J-NOTES, J-TABLES, J-QUIZZES | *Use theirs* shows the file as it was at the conflict, not as it is now, and says nothing | wrong state | minor | #888 |
+| F-13 | J-NOTES | A note whose re-read after an outside write fails keeps the old text without a word | swallowed failure | minor | #885 (#606 is the quiz's opposite) |
+| F-14 | J-NOTES | A save that lands through the merge leaves "could not be saved" up | wrong state | minor | #886 |
+| F-17 | J-NOTES, J-EVENTS | The note's save loop and the event row run only inside React components, out of a Node test's reach | testability | minor | #889 |
 
 ## Findings
 
@@ -60,7 +66,7 @@ test names its issue.
 
 ### F-05 — An emptied Obsidian properties block hides the text under it
 
-- **Journey:** J-NOTES (SM-DOC, open).
+- **Journey:** J-NOTES (SM-SAVE, open).
 - **Steps:** a note `---\n---\n# Meeting\nAgenda: budget\n\n---\n\nMore text after the rule.\n`
   (Obsidian leaves `---\n---` when every property is removed). Open it.
 - **Expected:** an empty frontmatter block; the heading, the line and the rule shown.
@@ -72,11 +78,11 @@ test names its issue.
 - **Test:** `qa/props/front.test.ts` › *F-05*; screenshot `note-obsidian-1280.png`.
 - **Where:** `BLOCK` in `src/note/front.ts` needs a line between the two `---` lines, so `---\n---`
   never matches as an empty block and the lazy match runs on to the next `---` line.
-- **Issue:** #816.
+- **Issue:** #816, fixed by #867; its test is now a plain one.
 
 ### F-07 — Deleting a table's last column deletes every row
 
-- **Journey:** J-TABLES (SM-DOC, table ops).
+- **Journey:** J-TABLES (SM-SAVE, table ops).
 - **Steps:** a table with columns *Name*, *Stage* and two rows. Column menu → *Delete column…* →
   *Delete it and 2 values* on *Name*, then the same on *Stage*.
 - **Expected:** the last column refused, or the rows kept (their ids are what links and agents name).
@@ -139,7 +145,7 @@ test names its issue.
 
 ### F-11 — A stray backtick swallows the next line of a diagram
 
-- **Journey:** J-BOARDS.
+- **Journey:** J-DIAGRAM.
 - **Steps:** a `flow` fence `step a "A"` / `` ` `` / `step b "B"` / `a --> b`.
 - **Expected:** an error on line 2; `b` declared; the edge drawn.
 - **Actual:** `step b` is never declared, and the edge's `E_UNKNOWN_ID` is reported on line 3
@@ -205,6 +211,14 @@ test names its issue.
 - **Test:** `qa/ui/window-row.test.ts` › *F-10*; screenshot `tasks-all-390.png` (from
   `qa/browser/survey.mjs`).
 - **Issue:** #825, fixed by #865; its test is now a plain one.
+
+### F-12 to F-17 — the save loop (SM-SAVE, #834)
+
+Found by `qa/props/save-model.test.ts`, the model of SM-SAVE (see `README.md`, *SM-SAVE*), each the case
+fast-check shrank to, replayed literally in the file's `findings` block; the issues carry the steps,
+the cause and the test. The model also found four bugs filed before it: #583 and #584 (quiz and
+table), #588 and #450 (note); their replays are there too. #611 does not reproduce: #809 replaced
+the New event card with the event row, which keeps its words and says why.
 
 ## Also seen (not new, or not a bug)
 
