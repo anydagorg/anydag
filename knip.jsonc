@@ -39,7 +39,7 @@
     "@iconify-json/logos",
     "@iconify-json/simple-icons"
   ],
-  // e2e/export.spec.ts imports "/src/export/svg.ts" inside page.evaluate(): a URL the Vite dev
-  // server answers in the browser, not a file path Node resolves.
-  "ignoreUnresolved": ["/src/export/svg.ts"]
+  // e2e/export.spec.ts imports "/src/export/svg.ts", and e2e/failure-states.spec.ts "/src/blocks/index.ts",
+  // inside page.evaluate(): URLs the Vite dev server answers in the browser, not file paths Node resolves.
+  "ignoreUnresolved": ["/src/export/svg.ts", "/src/blocks/index.ts"]
 }
