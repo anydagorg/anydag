@@ -34,7 +34,7 @@ test names its issue.
 | F-04 | J-TASKS | Two parent / blocked-by writes at once can make a loop the app refuses one at a time | illegal transition allowed | low | #820 |
 | F-11 | J-BOARDS | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821 (#437, #442 are other cascades) |
 | F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | #822 |
-| F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | #823 |
+| F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | #823, fixed (#872) |
 | F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824 |
 | F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825, fixed (#865) |
 
@@ -170,10 +170,10 @@ test names its issue.
 - **Expected:** the text as typed.
 - **Actual:** `Use ⏎ for a break` (a line break) and `C:\path | not a pipe` (the backslash gone).
 - **Class / severity:** input coerced / low.
-- **Test:** `qa/props/table-model.test.ts` › *F-06* (found by T1).
+- **Test:** `qa/props/table-model.test.ts` › *F-06* (found by T1); T1's values now include `<br>`, `\|` and a backslash before a break.
 - **Where:** `cellSource` / `cellText` in `src/table/parse.ts` escape `|` and line breaks but not a
   literal `<br>` or backslash.
-- **Issue:** #823.
+- **Issue:** #823, fixed by #872; its test is now a plain one. A literal `<br>` is written `\<br>`, and `spec/table.md` (*Cells*) holds the rule. The `\|` half was the test's own second `cellText` over `Row.cells`; the writer already round-tripped it.
 
 ### F-01 — Turned into a note and back is not always the same bytes
 

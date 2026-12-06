@@ -20,7 +20,7 @@ journey is something a person does end to end; the parity IDs say which features
 | J-CALENDARS | Other calendars | add a published calendar, keep one of its events, follow a move | `calendars.*` `event.keep` `event.follow` | not tested | not tested |
 | J-TAGS | Tags | tag anything, rename, merge, colour | `tag.*` | not tested | not tested |
 | J-SEARCH | Find and run, Search | `Ctrl K`, `#31`, search text | `files.search` `files.resolve` | browser survey (page opens, axe) | passes (shallow) |
-| J-TABLES | Tables | add and move rows and columns, type cells, delete a column | `table.*` | model-based op sequences (T1–T4), browser journey | **F-06 F-07** |
+| J-TABLES | Tables | add and move rows and columns, type cells, delete a column | `table.*` | model-based op sequences (T1–T4), browser journey | **F-06 F-07** (both fixed) |
 | J-QUIZZES | Quizzes | write, practise, mistakes | `quiz.*` | not tested | not tested |
 | J-BOARDS | Diagrams on boards | write a fence by hand or by an agent, read its diagnostics | `board.*` `grammar.*` `item.*` `picture.*` | grammar fuzzing G1–G3 over 12 types | **F-11** |
 | J-FILES | Files, folders, trash | attachments, folders, trash and restore | `file.*` `folder.*` `trash.*` | trash and restore inside the task sequences; browser survey of Trash | passes (in what ran) |
