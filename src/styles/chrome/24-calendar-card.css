@@ -5,7 +5,7 @@
  * week keeps its seven columns. `src/ui/CalendarCard.tsx` draws it; this is its look, and the look of
  * the two controls that replaced the browser's date and time fields — a date is a word that opens the
  * app's date menu and a month (`dag-datepick`), a time is typed (`dag-timefield`) — which an event's
- * line, its Details and the new-event card all share (`src/ui/DateTime.tsx`).
+ * line and its Details share (`src/ui/DateTime.tsx`).
  *
  * - `dag-calcard`: the card — `card` with an `outline` border and the menu's shadow, on the popover
  *   layer, a column of its title, its line of words, the start of its text and *Open*.
@@ -93,16 +93,6 @@
 .dag-datepick__word[aria-expanded="true"] { background: var(--dag-color-paper100); }
 .dag-datepick__word:focus-visible { outline: none; background: var(--dag-color-paper100); box-shadow: var(--focus-ring); }
 .dag-datepick__word:disabled { cursor: default; }
-/* In the new-event card it is a field, as its neighbours are. */
-.dag-calendar__new .dag-datepick__word {
-  padding: 5px 8px;
-  font-size: var(--chrome-text-md);
-  color: var(--dag-color-ink);
-  background: var(--dag-color-paper);
-  border-color: var(--dag-color-outline);
-}
-.dag-calendar__new .dag-datepick__word:disabled { opacity: 0.6; }
-.dag-calendar__new-times > .dag-calendar__new-label { font-size: var(--chrome-text-sm); cursor: default; }
 /* In a line the pair, a day and a time, sits at the right and wraps like words. */
 .dag-propline__value:has(.dag-datepick__word) { flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--dag-ui-space-1); }
 

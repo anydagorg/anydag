@@ -321,3 +321,21 @@ test("at 390px a day says how many notes were made on it, and the count opens th
   await notes.locator("summary").click();
   await expect(item(page, idea)).toBeVisible();
 });
+
+test("at 390px a press on the empty part of the chosen day's list opens a row there, and Enter makes it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const talk = write("talk", "Talk", ["start: 2001-05-09T11:00Z"]);
+  await calendar(page, "calendar=month&date=2001-05-09", talk);
+  const list = page.locator('[data-dag-cal-dots-list="2001-05-09"]');
+  const { height } = (await list.boundingBox())!;
+  await list.click({ position: { x: 4, y: height - 4 } });
+  const row = list.locator("[data-dag-cal-add]");
+  const words = row.locator("[data-dag-cal-add-words]");
+  await expect(words).toBeFocused();
+  expect((await words.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await words.fill("18:00 Brunch");
+  await words.press("Enter");
+  await expect(item(page, `${folder}/Brunch`)).toBeFocused();
+  await expect(row).toHaveCount(0);
+  expect(fs.readFileSync(path.join(dir, "Brunch.md"), "utf8")).toContain("start: 2001-05-09T18:00");
+});

@@ -120,6 +120,11 @@ export interface SidebarControl {
    */
   capture(title: string): void;
   /**
+   * An event made out of words, **opening nothing** (#746): find and run's *New event*. A time typed
+   * first is its time, and it lands on the day in hand on the Calendar, or today.
+   */
+  captureEvent(words: string): void;
+  /**
    * A page renamed the file it has open — a note's own title, written where it is drawn.
    * What the sidebar remembers by name follows it, as it follows a rename made in a row.
    */
@@ -1029,7 +1034,7 @@ export function Shell({
     [files],
   );
 
-  /* A task caught from find and run (#730): made in the vault's tasks folder, and left unopened. */
+  /* A task caught from find and run (#730), or an event (#746): made, and left unopened. */
   const caught = useCapture({
     folder: taskFolder,
     taken: () => everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name),
@@ -1076,6 +1081,7 @@ export function Shell({
       reveal,
       create,
       capture: caught.capture,
+      captureEvent: caught.captureEvent,
       renamed,
       retitle,
       idOf,
@@ -1106,6 +1112,7 @@ export function Shell({
       reveal,
       create,
       caught.capture,
+      caught.captureEvent,
       renamed,
       retitle,
       idOf,

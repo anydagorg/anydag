@@ -12,7 +12,9 @@
  * `dag-cal-going*`, `dag-app--calendar`, `dag-eventbar*`, `dag-eventline`, `dag-sidebar__event`,
  * `data-dag-calendar*`, `data-dag-cal-*`, `data-dag-eventbar*`,
  * `data-dag-eventline`, `data-dag-sidebar-calendar`, `data-dag-sidebar-new-event`,
- * `data-dag-sidebar-event`, `data-dag-note-make-event`, `dag-cal-menu*` and `data-dag-cal-menu*`, the
+ * `data-dag-sidebar-event`, `data-dag-note-make-event`, `dag-cal-menu*` and `data-dag-cal-menu*`,
+ * the event's row's (#746: `dag-cal-add*`, `data-dag-cal-add*`,
+ * `dag-cal-hrs__drawing`, `data-dag-find-new-event`, `data-dag-caught-event`), the
  * storage keys `dag:calendar-hide`, `dag:week-start`, `dag:calendar-view`, `dag:calendar-week-layout`,
  * `dag:calendar-day-layout` and `dag:calendar-outside-off`, and the query keys `calendar`, `view` and `date`.
  */
@@ -665,57 +667,68 @@ html[data-dag-cal-pulling] * { cursor: ew-resize !important; }
 .dag-cal-hrs__pick .dag-cal-hrs__day[aria-pressed="true"] { font-weight: var(--dag-ui-weight-strong); background: var(--dag-color-paper100); box-shadow: inset 0 -2px 0 var(--dag-color-ink); }
 .dag-cal-hrs__pick .dag-cal-hrs__day[aria-pressed="true"]:focus-visible { box-shadow: var(--focus-ring-inset); }
 
-/* The card that sets up what was drawn: its title, when it is, and what it is about. */
-.dag-calendar__new {
-  position: fixed;
-  z-index: var(--dag-ui-layer-popover);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: min(340px, calc(100vw - 24px));
-  padding: 12px;
-  background: var(--dag-color-card);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-surface);
-  box-shadow: var(--dag-ui-elevation-overlay);
-}
-.dag-calendar__new-when { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
-.dag-calendar__new-when > svg { flex: none; }
-.dag-calendar__new-zone { margin-left: auto; }
-.dag-calendar__new-field {
+/* An event is made as a row to type in (#746): a field with the accent's border, and under it what
+   Enter would make, in words. It stands where the event will: a line of a list's day, the hours it
+   was drawn over, a line of the strip or of a month's week. */
+.dag-cal-add { display: flex; flex-direction: column; min-width: 0; cursor: default; user-select: text; }
+.dag-cal-add__words {
+  box-sizing: border-box;
+  width: 100%;
   min-width: 0;
-  padding: 5px 8px;
-  font: inherit;
-  font-size: var(--chrome-text-md);
-  color: var(--dag-color-ink);
-  color-scheme: inherit;
-  background: var(--dag-color-paper);
-  border: 1px solid var(--dag-color-outline);
-  border-radius: var(--dag-ui-radius-control);
-}
-.dag-calendar__new-title { font-size: var(--chrome-text-lg); }
-.dag-calendar__new-field:focus-visible { border-color: var(--dag-color-accent); box-shadow: var(--focus-ring); }
-.dag-calendar__new-field:disabled { opacity: 0.6; }
-.dag-calendar__new-allday { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.dag-calendar__new-label { display: inline-flex; align-items: center; gap: 6px; font-size: var(--chrome-text-md); color: var(--dag-color-slate); cursor: pointer; }
-.dag-calendar__new-times { display: grid; grid-template-columns: 44px minmax(0, 1fr) 104px; align-items: center; gap: 6px; }
-.dag-calendar__new-times > label { font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
-.dag-calendar__new-times .dag-calendar__new-field { padding-inline: 6px; }
-.dag-calendar__new-description { min-height: 44px; resize: vertical; }
-.dag-calendar__new-acts { display: flex; justify-content: flex-end; gap: 8px; }
-.dag-calendar__new-cancel,
-.dag-calendar__new-make {
-  padding: 5px 12px;
+  min-height: 24px;
+  padding: 1px 6px;
   font: inherit;
   font-size: var(--chrome-text-sm);
-  font-weight: var(--dag-ui-weight-strong);
+  color: var(--dag-color-ink);
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-accent);
   border-radius: var(--dag-ui-radius-control);
-  cursor: pointer;
 }
-.dag-calendar__new-cancel { color: var(--dag-color-slate); background: transparent; border: 1px solid transparent; }
-.dag-calendar__new-cancel:hover { color: var(--dag-color-ink); background: var(--dag-color-paper100); }
-.dag-calendar__new-make { color: var(--dag-color-accent); background: var(--dag-color-accentSoft); border: 1px solid var(--dag-color-accent); }
-.dag-calendar__new-make:disabled { opacity: 0.6; cursor: default; }
+.dag-cal-add__words::placeholder { color: var(--dag-color-slate); }
+.dag-cal-add__words:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+.dag-cal-add__reads { margin: 0; padding: 1px 7px; font-size: var(--chrome-text-xs); line-height: 1.35; color: var(--dag-color-slate); overflow-wrap: anywhere; }
+.dag-cal-add__reads[data-dag-cal-add-problem] { color: var(--dag-color-dangerText); }
+.dag-cal-list__rows > .dag-cal-add { margin: 2px 3px; }
+/* Over a month's week or the strip, whose lines are 24px: what is read back lies over the line
+   below, on the card so it reads there. */
+.dag-cal-week > .dag-cal-add,
+.dag-cal-hrs__strip > .dag-cal-add { position: relative; z-index: 3; align-self: start; margin: 0 3px; }
+.dag-cal-week > .dag-cal-add > .dag-cal-add__reads,
+.dag-cal-hrs__strip > .dag-cal-add > .dag-cal-add__reads { background: var(--dag-color-card); border-radius: var(--dag-ui-radius-control); box-shadow: var(--dag-ui-elevation-overlay); }
+.dag-cal-hrs__marks > .dag-cal-add { flex: 1 1 100%; max-width: var(--chrome-column); }
+/* In the hours: over the time typed, its tint the drop target's, and never past the day's foot. */
+.dag-cal-hrs__column > .dag-cal-add {
+  position: absolute;
+  z-index: 4;
+  top: min(calc(var(--top) * 1%), calc(100% - 52px));
+  left: 2px;
+  right: 2px;
+  min-height: calc(var(--len) * 1%);
+  background: var(--dag-color-accentSoft);
+  border-radius: var(--dag-ui-radius-control);
+}
+.dag-cal-hrs__column > .dag-cal-add > .dag-cal-add__reads { color: var(--dag-color-ink); }
+/* The hours a drag has drawn so far, said inside them. */
+.dag-cal-hrs__drawing {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--top) * 1%);
+  left: 2px;
+  right: 2px;
+  box-sizing: border-box;
+  height: calc(var(--len) * 1%);
+  overflow: hidden;
+  padding: 0 5px;
+  font-size: var(--chrome-text-xs);
+  line-height: 1.35;
+  color: var(--dag-color-ink);
+  background: var(--dag-color-accentSoft);
+  border: 1px solid var(--dag-color-accent);
+  border-radius: var(--dag-ui-radius-control);
+  pointer-events: none;
+}
+.dag-cal-hrs__column,
+.dag-cal-hrs__cell { cursor: cell; }
 
 /*
  * A week and a day as lists (#742; C3.1, C4.0 and C4.1). **A week is seven columns**, a row taking
@@ -890,6 +903,7 @@ html[data-dag-cal-pulling] * { cursor: ew-resize !important; }
   .dag-cal-list__open,
   .dag-cal-list__count,
   .dag-cal-list[data-dag-cal-list] .dag-cal-row { min-height: var(--dag-ui-control-touch); }
+  .dag-cal-add__words { min-height: var(--dag-ui-control-touch); font-size: var(--chrome-text-xl); }
 }
 
 /* An event's own page: its place's link in Details, and its line where nothing may change it. */

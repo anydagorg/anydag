@@ -27,6 +27,7 @@ import { STATE_LABEL } from "@/note/task";
 import { itemHand, projectHand } from "./calendarHand";
 import { cardButton, hrefOf, itemWords, menuAsked, openingClick, outsideWords, useDayRange, type AskMenu } from "./calendarItem";
 import { useCardOpener, type CardTarget } from "./cardPress";
+import { EventRow, useEventRows } from "./EventRow";
 import { TaskGlyph } from "./TaskGlyph";
 
 /**
@@ -41,8 +42,8 @@ import { TaskGlyph } from "./TaskGlyph";
  *
  * A row is a link to what it names, pressed for its card (#745) — a note's for the note; an event
  * from another calendar is no link, only its card. A press on the empty
- * part of a day asks for an event on it, and a drag across days for one over them, as over a month's
- * cells; a finger scrolls, and a tap asks.
+ * part of a day opens the event's row in it (#746, `EventRow.tsx`), and a drag across days one over
+ * them, as over a month's cells; a finger scrolls, and a tap opens it.
  */
 
 type Shape = WeekShape | "day";
@@ -264,7 +265,8 @@ function Day({
   onPress(e: ReactPointerEvent): void;
   onTap(day: string, e: ReactMouseEvent): void;
 }) {
-  const empty = !d.marks.length && !d.events.length && !d.tasks.length && !d.notes.length;
+  const typing = useEventRows()?.row?.day === d.day;
+  const empty = !typing && !d.marks.length && !d.events.length && !d.tasks.length && !d.notes.length;
   return (
     <section
       className="dag-cal-list__day"
@@ -282,6 +284,7 @@ function Day({
       <div className="dag-cal-list__rows">
         <Rows rows={d.marks} {...props} />
         <Rows rows={d.events} {...props} />
+        {typing ? <EventRow place="list" /> : null}
         {d.events.length && d.tasks.length ? <hr className="dag-cal-list__rule" /> : null}
         <Rows rows={d.tasks} {...props} />
         {empty ? <p className="dag-cal-list__empty dag-voice-fact">{emptyWords(d.day, today)}</p> : null}
@@ -372,8 +375,8 @@ export function CalendarList({
   ask: ListAsk;
   onOpen(name: string): void;
   onMenu: AskMenu;
-  /** An event asked for over days of the list, at a point on the glass. */
-  onAsk(start: string, end: string | null, x: number, y: number): void;
+  /** An event asked for over days of the list. */
+  onAsk(start: string, end: string | null): void;
   /** A day's heading was pressed. */
   onDay(day: string): void;
 }) {
@@ -382,7 +385,7 @@ export function CalendarList({
   const tail = useRef<HTMLDivElement>(null);
   const shape = useShape(host, view);
   const opened = useOpensAtToday(host, content, tail, shape, `${days[0]?.day}:${ask.today}`);
-  const draw = useDayRange(host, (from, to, x, y) => onAsk(from, to === from ? null : to, x, y));
+  const draw = useDayRange(host, (from, to) => onAsk(from, to === from ? null : to));
   /* A finger's press is left to scroll; what it was is remembered for the click that may follow. */
   const finger = useRef(false);
   const press = (e: ReactPointerEvent) => {
@@ -390,8 +393,8 @@ export function CalendarList({
     if (!finger.current) draw(e);
   };
   const tap = (day: string, e: ReactMouseEvent) => {
-    const empty = !(e.target as Element).closest("a, button, [role=button]");
-    if (finger.current && empty) onAsk(day, null, e.clientX, e.clientY);
+    const empty = !(e.target as Element).closest("a, button, [role=button], [role=note]");
+    if (finger.current && empty) onAsk(day, null);
     finger.current = false;
   };
   return (
