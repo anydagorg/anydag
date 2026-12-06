@@ -1,7 +1,8 @@
 import { useCallback, useDeferredValue, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ListTodo, Search, TerminalSquare, X } from "lucide-react";
+import { ListFilter, ListTodo, Search, TerminalSquare, X } from "lucide-react";
 
 import type { FileKind } from "@/board/useBoard";
+import type { KeptView } from "@/note/keptview";
 import type { TaskState } from "@/note/task";
 import { byDocument } from "@/search/results";
 import { useSearch } from "@/search/useSearch";
@@ -16,6 +17,7 @@ import { best, fileHay, folderOf, labelHay, termsOf } from "./findMatch";
 import { ICON, KindMark } from "./KindMark";
 import { ListRow } from "./ListRow";
 import { TaskGlyph } from "./TaskGlyph";
+import { useKeptList } from "./keptStore";
 import { PLACES, type Place } from "./places";
 import { readRecent } from "./recents";
 import { useSidebar } from "./Shell";
@@ -64,6 +66,8 @@ export interface FindRunProps {
 type Row =
   | { type: "file"; entry: Entry; recent?: boolean }
   | { type: "place"; place: Place }
+  /* A kept view of the tasks (#731) is a place, pinned under Tasks or not. */
+  | { type: "view"; view: KeptView }
   | { type: "command"; command: RunCommand }
   | { type: "hit"; hit: Found }
   | { type: "task" }
@@ -73,6 +77,7 @@ type Row =
 interface Named {
   terms: string[];
   places: Place[];
+  views: KeptView[];
   files: Entry[];
   commands: RunCommand[];
 }
@@ -84,6 +89,7 @@ interface Named {
 function firstOf(now: Named, passage: Found | undefined, recent: Entry | undefined): Row {
   if (now.terms.length === 0) return recent ? { type: "file", entry: recent } : { type: "search" };
   if (now.places[0]) return { type: "place", place: now.places[0] };
+  if (now.views[0]) return { type: "view", view: now.views[0] };
   if (now.files[0]) return { type: "file", entry: now.files[0] };
   if (now.commands[0]) return { type: "command", command: now.commands[0] };
   return passage ? { type: "hit", hit: passage } : { type: "search" };
@@ -140,6 +146,8 @@ export function FindRun({
   /* Folded once per listing, not once per key. */
   const fileHays = useMemo(() => entries.map(fileHay), [entries]);
   const placeHays = useMemo(() => PLACES.map((p) => labelHay<Place>(p, p.label)), []);
+  const kept = useKeptList()?.views;
+  const viewHays = useMemo(() => (kept ?? []).map((v) => labelHay(v, v.name)), [kept]);
   /* What is published when the field opens: the front page's rows, the board's chords, the app's. */
   const commandHays = useMemo(() => commandsNow().map((c) => labelHay(c, c.label)), []);
   const recent = useMemo(() => {
@@ -155,11 +163,12 @@ export function FindRun({
       return {
         terms,
         places: best(placeHays, terms, PLACE_ROWS),
+        views: best(viewHays, terms, PLACE_ROWS),
         files: best(fileHays, terms, FILES),
         commands: best(commandHays, terms, COMMANDS),
       };
     },
-    [placeHays, fileHays, commandHays],
+    [placeHays, viewHays, fileHays, commandHays],
   );
   const found = useMemo(() => named(deferred), [named, deferred]);
 
@@ -173,6 +182,7 @@ export function FindRun({
       typed
         ? [
             ...found.places.map((place): Row => ({ type: "place", place })),
+            ...found.views.map((view): Row => ({ type: "view", view })),
             ...found.files.map((entry): Row => ({ type: "file", entry })),
             ...found.commands.map((command): Row => ({ type: "command", command })),
             ...passages.map((hit): Row => ({ type: "hit", hit })),
@@ -203,6 +213,9 @@ export function FindRun({
           return onClose();
         case "place":
           sidebar?.openPlace(row.place.id);
+          return onClose();
+        case "view":
+          sidebar?.openView(row.view.id);
           return onClose();
         case "command":
           if (row.command.refused) return;
@@ -309,6 +322,17 @@ export function FindRun({
       mark={<place.icon {...ICON} aria-hidden="true" />}
       name={go({ type: "place", place }, place.label, { "data-dag-find-place": place.id })}
       facts="place"
+    />
+  );
+
+  const viewRow = (view: KeptView) => (
+    <ListRow
+      as="li"
+      key={`view:${view.id}`}
+      className="dag-find__row"
+      mark={<ListFilter {...ICON} aria-hidden="true" />}
+      name={go({ type: "view", view }, view.name, { "data-dag-find-view": view.id })}
+      facts="view"
     />
   );
 
@@ -430,8 +454,12 @@ export function FindRun({
 
       <div className="dag-panel__list dag-find__list" ref={list} onKeyDown={onListKey}>
         {!typed && fileRows.length > 0 ? section("recent", "Recent", fileRows.map(fileRow)) : null}
-        {typed && (found.places.length > 0 || found.files.length > 0)
-          ? section("files", "Files and places", [...found.places.map(placeRow), ...fileRows.map(fileRow)])
+        {typed && (found.places.length > 0 || found.views.length > 0 || found.files.length > 0)
+          ? section("files", "Files and places", [
+              ...found.places.map(placeRow),
+              ...found.views.map(viewRow),
+              ...fileRows.map(fileRow),
+            ])
           : null}
         {typed && found.commands.length > 0 ? section("commands", "Commands", found.commands.map(commandRow)) : null}
         {typed && passages.length > 0 ? section("text", "In the text", passages.map(hitRow)) : null}

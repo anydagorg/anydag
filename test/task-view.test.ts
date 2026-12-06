@@ -5,7 +5,6 @@ import {
   compareRows,
   DEFAULT_DISPLAY,
   displayOf,
-  displayText,
   dueBucket,
   filtersInUse,
   FOLDED_STATES,
@@ -178,16 +177,15 @@ describe("filtering", () => {
 });
 
 describe("the display preference", () => {
-  it("is grouped by status and ordered by due date until somebody says otherwise, and stores nothing then", () => {
+  it("is grouped by status and ordered by due date until somebody says otherwise", () => {
     expect(displayOf(null)).toEqual(DEFAULT_DISPLAY);
     expect(DEFAULT_DISPLAY.group).toBe("status");
     expect(DEFAULT_DISPLAY.order.by).toBe("due");
-    expect(displayText(DEFAULT_DISPLAY)).toBeNull();
   });
 
-  it("reads back what it stored, and the default for anything it cannot read", () => {
+  it("reads back what was stored, and the default for anything it cannot read", () => {
     const mine = { ...DEFAULT_DISPLAY, group: "priority" as const, tie: null, hidden: ["items" as const] };
-    expect(displayOf(displayText(mine))).toEqual(mine);
+    expect(displayOf(JSON.stringify(mine))).toEqual(mine);
     expect(displayOf("{not json")).toEqual(DEFAULT_DISPLAY);
     expect(displayOf(JSON.stringify({ group: "colour", order: { by: "mood" }, hidden: ["project", "x"] }))).toEqual({
       ...DEFAULT_DISPLAY,

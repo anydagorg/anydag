@@ -302,14 +302,15 @@ preference is the browser's and the app's home's, never a file in the folder.
 
 **One place has places inside it.** Tasks is the only row of the five that opens like a folder
 (#724, decision T4.1): Inbox, This week, All tasks and Projects, then whatever the person pinned —
-today a project, later a kept view (#731) — in the order `src/ui/taskPlaces.ts` keeps. Each is a row
+a project or a kept view (#731) — in the order `src/ui/taskPlaces.ts` keeps. Each is a row
 of the sidebar's height under Tasks, with no mark and indented, so the indent is what says it is
 inside one; the row of the place that is open is the current row (`data-dag-sidebar-task-place`),
 and the Tasks row is current only while they are folded. **The fold is a preference**,
 `dag:tasks-open` in `PREF_KEYS`, the person's and open when absent; its control is the row's twisty
 (`data-dag-sidebar-tasks-twisty`), not a second menu. **A place with no page is not drawn**: the list
 is typed, and all four have theirs. **A project is pinned from its row's menu** and stored by its note's id in
-`dag:tasks-pins`, so a rename keeps the row; the pinned row's own `⋯` unpins it. **The places are
+`dag:tasks-pins`, so a rename keeps the row; the pinned row's own `⋯` unpins it. A pinned kept view
+is a row of the same shape, whose `⋯` renames, unpins and removes it (*Kept views*). **The places are
 the pages, so there is no *Week*, *Open*, *Done*, *All* switch**: Inbox, This week, All tasks and
 Projects each draw the page header, and the module opens on This week.
 
@@ -475,7 +476,8 @@ panel stays Details or the Assistant.
   (`data-dag-taskbeside-page`) and *Close* (`data-dag-taskbeside-close`).
 - **J and K walk the list and the task follows**, the focus staying in the list: they are the list's
   own keys, and the split hears the focus land on a row. **Enter opens it as a page in its own tab**;
-  **Escape closes it**, after a selection (*The keys every page shares*), and the focus stays on the row.
+  **Escape closes it**, after a selection (*The keys every page shares*) and before the filter, and
+  the focus stays on the row.
 - **On a page narrower than `TASK_BESIDE_MIN` (760px) a task opens as its page**, as it does from a
   board of tasks. The page is measured, not the window: at a 1024px window the docked sidebar leaves
   the page 768px, which still splits. The number is written once, there.
@@ -495,6 +497,35 @@ panel stays Details or the Assistant.
   narrow list hides its facts and its end; the width is one number, the one named here; and
   the task's page hands the editor the cut and adds a log line through the route, never by writing
   the log itself.
+
+### Kept views
+
+**Every place remembers its own Filter, Order and Display, and a view is kept by name, in the
+vault** (#731, decision T4.3). All tasks, This week and each kept view open as they were left.
+
+- **What a place remembers is this device's** (`src/ui/viewMemory.ts`, the preference
+  `dag:tasks-places`, in neither the account's list nor the vault's settings): remembering writes
+  nothing to the vault. **Only *Keep view* writes**, into `.anydag/views.json` beside the tags, so a
+  kept view syncs and an agent reads it.
+- **Keep view is a quiet act, never the header's filled button**: a quiet `sm` `Button` in the
+  Filter card (`data-dag-kept-keep-here`) and a row of the page's `⋯` (`data-dag-kept-keep`), so
+  find and run lists it. It asks for one thing, a name, in a `Dialog` with *Pin under Tasks* ticked.
+  A name another view has is refused under the field, in words, with the words still in it.
+- **A kept view is a place**: its own page and tab, found in find and run among *Files and places*,
+  and pinned under Tasks if the person likes. Its header says the name and, quietly, *a kept view of
+  All tasks*; under 720px the name alone.
+- **Changed, it says so in words**: a line over the list, *Changed from the kept view*, with *Keep
+  changes* and *Reset* (`data-dag-kept-changed`). No dot, no hue and no weight on the name. The
+  change is remembered on this device until it is kept or reset.
+- **Rename and Remove are on the pinned row's `⋯` and the page's**, so the keyboard reaches both.
+  Remove acts at once and says so in a toast with *Undo* (`data-dag-kept-undo`); no task is touched,
+  so nothing is asked first.
+- **A project a view names that no note is called is still said**, *(no such project)* after its
+  name, and matches nothing: a filter that silently widened would show somebody the wrong list.
+
+`npm run check:design` holds that what a place remembers is stored on this device alone and never
+sends a request, that find and run lists kept views with the places, and that a changed view says so
+in those words.
 
 ## Controls
 
@@ -1148,7 +1179,8 @@ outside and dims nothing.
 (`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row, `Ctrl/⌘+K` and `space O` open.
 
 - **Three groups, in this order, each under a label in the label voice** (`dag-voice-label`): *Files
-  and places*, *Commands*, *In the text*. A group with nothing in it is not drawn; a label is never a
+  and places*, *Commands*, *In the text*. A kept view is a place, listed after the app's own
+  (`data-dag-find-view`). A group with nothing in it is not drawn; a label is never a
   heading with nothing under it.
 - **Its last row opens Search** (`data-dag-find-search`), with what was typed, below a hairline in
   `outlineSoft`: the one door to everything the field does not show.

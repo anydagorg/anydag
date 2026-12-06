@@ -258,7 +258,7 @@
 .dag-sidebar__act--sub { padding-left: 32px; }
 /* Its one menu, hung under the row: Put away (decision 2.1). A card, the arrow keys' own, and
    Escape puts the focus back on the ⋯. */
-.dag-sidebar__menu--place {
+.dag-sidebar__menu.dag-sidebar__menu--place {
   position: absolute;
   top: calc(100% + 4px);
   right: 4px;
