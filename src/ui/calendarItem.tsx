@@ -106,7 +106,7 @@ export const outsideWords = (item: CalItem, from: NonNullable<CalItem["outside"]
  * (`data-dag-cal-day`), the way a drop target is everywhere on this app, and marked while the drag
  * lasts; a click is one day.
  */
-export function useDayRange(host: RefObject<HTMLElement | null>, ask: (from: string, to: string, x: number, y: number) => void) {
+export function useDayRange(host: RefObject<HTMLElement | null>, ask: (from: string, to: string) => void) {
   return useCallback(
     (e: ReactPointerEvent) => {
       const at = (x: number, y: number) =>
@@ -124,16 +124,12 @@ export function useDayRange(host: RefObject<HTMLElement | null>, ask: (from: str
         }
       };
       paint();
-      let x = e.clientX;
-      let y = e.clientY;
       const done = () => {
         const [a, b] = from <= to ? [from, to] : [to, from];
-        ask(a, b, x, y);
+        ask(a, b);
       };
       startDrag(e, {
         onMove(ev) {
-          x = ev.clientX;
-          y = ev.clientY;
           const d = at(ev.clientX, ev.clientY);
           if (d && d !== to) {
             to = d;

@@ -25,6 +25,9 @@ import { calendarDate, dayWords, type CalItem } from "@/calendar/model";
 import type { DayHolds } from "@/calendar/range";
 import { withVault } from "@/vault/current";
 
+import { useHoursAdd } from "./CalendarHoursAdd";
+import { EventRow, useEventRows } from "./EventRow";
+
 /**
  * The Hours layout of a day and a week (#743; decisions C3.2, C4.0, C4.1 and C4.2). **The grid draws
  * the hours the range needs and fits them to the window: it does not scroll and has no setting.**
@@ -34,8 +37,9 @@ import { withVault } from "@/vault/current";
  * to pick which.
  *
  * Every number is `src/calendar/hours.ts`'s: this file measures one thing, how tall the grid is, to
- * say how long one line of a name is in minutes. Nothing here is made or moved by a drag yet (#746,
- * #747): a press opens, and an item's menu is the calendar's.
+ * say how long one line of a name is in minutes. A press on an item opens it, and its menu is the
+ * calendar's; empty time makes an event (#746, `CalendarHoursAdd.tsx`; the strip opens an all-day
+ * row), and nothing is moved by a drag yet (#747).
  */
 
 /** One line of a name in the grid, in pixels: the block's line height, with a hair between two blocks. */
@@ -130,6 +134,9 @@ export function CalendarHours({
   );
   /* A day's picked tasks are at its side (C4.0), so its strip is its marks, and none is no strip. */
   const marks = entries.filter((e) => e.mark);
+  const row = useEventRows()?.row;
+  /* A day's strip holds its marks, and the row typed with no time drawn (#746). */
+  const typing = !week && row?.day === days[0] && !row.at;
   const hours = Array.from({ length: span.to - span.from + 1 }, (_, i) => span.from + i);
   return (
     <div
@@ -145,11 +152,12 @@ export function CalendarHours({
           <Headings days={days} today={today} onDay={onDay} />
           <WeekStrip days={days} entries={entries} drawing={drawing} onDay={onDay} />
         </>
-      ) : marks.length ? (
+      ) : marks.length || typing ? (
         <div className="dag-cal-hrs__marks" data-dag-cal-hrs-strip="">
           {marks.map((e) => (
             <Entry key={e.key} entry={e} drawing={drawing} />
           ))}
+          {typing ? <EventRow place="strip" /> : null}
         </div>
       ) : null}
       <div className="dag-cal-hrs__body" ref={body} style={{ "--hours": span.to - span.from } as CSSProperties}>
@@ -250,11 +258,26 @@ function WeekStrip({
   onDay(day: string): void;
 }) {
   const { bars, more, lines } = stripRows(entries, days);
+  const rows = useEventRows();
+  const row = rows?.row;
+  /* The row typed with no time drawn stands under the strip's lines, in its day (#746). */
+  const typing = row && !row.at ? days.indexOf(row.day) : -1;
+  const taken = Math.max(1, lines);
   return (
-    <div className="dag-cal-hrs__strip" data-dag-cal-hrs-strip="" style={{ "--lines": Math.max(1, lines) } as CSSProperties}>
+    <div
+      className="dag-cal-hrs__strip"
+      data-dag-cal-hrs-strip=""
+      style={{ "--lines": typing < 0 ? taken : taken + 2 } as CSSProperties}
+    >
       <span className="dag-cal-hrs__corner" aria-hidden="true" />
       {days.map((d, i) => (
-        <span key={d} className="dag-cal-hrs__cell" data-dag-cal-hrs-cell={d} style={{ gridColumn: i + 2 }} />
+        <span
+          key={d}
+          className="dag-cal-hrs__cell"
+          data-dag-cal-hrs-cell={d}
+          style={{ gridColumn: i + 2 }}
+          onClick={() => rows?.open(d)}
+        />
       ))}
       {/* By day, then by line, so Tab reads the strip a day at a time. */}
       {[...bars]
@@ -269,6 +292,7 @@ function WeekStrip({
             style={{ gridColumn: `${b.col + 2} / span ${b.span}`, gridRow: b.lane + 1 }}
           />
         ))}
+      {typing < 0 ? null : <EventRow place="strip" style={{ gridColumn: typing + 2, gridRow: `${taken + 1} / span 2` }} />}
       {more.map((n, i) =>
         n ? (
           <button
@@ -364,8 +388,9 @@ function Column({
   const px = height / minutes;
   const line = height ? Math.ceil(LINE_PX / px) : LINE_UNMEASURED;
   const now = nowOn(day, drawing.today, drawing.now, span);
+  const adding = useHoursAdd(day, span);
   return (
-    <div className="dag-cal-hrs__column" role="group" aria-label={dayWords(day)} data-dag-cal-hrs-column={day}>
+    <div className="dag-cal-hrs__column" role="group" aria-label={dayWords(day)} data-dag-cal-hrs-column={day} {...adding.press}>
       {stackDay(items, day, span, line).map((p) => {
         /* As many lines of words as are left uncovered above the next block, at least one. */
         const lines = Math.max(1, Math.floor((p.room * (height ? px : 1)) / TEXT_PX));
@@ -398,6 +423,7 @@ function Column({
           aria-hidden="true"
         />
       )}
+      {adding.drawn}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { useCallback, useDeferredValue, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ListTodo, Search, TerminalSquare, X } from "lucide-react";
+import { CalendarPlus, ListTodo, Search, TerminalSquare, X } from "lucide-react";
 
 import type { FileKind } from "@/board/useBoard";
+import { readTyped } from "@/calendar/typed";
 import type { TaskState } from "@/note/task";
 import { byDocument } from "@/search/results";
 import { useSearch } from "@/search/useSearch";
@@ -67,6 +68,7 @@ type Row =
   | { type: "command"; command: RunCommand }
   | { type: "hit"; hit: Found }
   | { type: "task" }
+  | { type: "event" }
   | { type: "search" };
 
 /** What the names matched, group by group. */
@@ -102,6 +104,8 @@ function firstOf(now: Named, passage: Found | undefined, recent: Entry | undefin
  * - **The field does two jobs, told apart by the key that ends it** (#730, T6.1): Enter opens what
  *   is listed, and `Ctrl/⌘+Enter` — or the *New task* row — makes a task in Inbox out of what is
  *   typed and closes the field (`capture.tsx`).
+ * - **An event is made the same way** (#746): the *New event* row above it, which reads a time typed
+ *   first as the Calendar's row does, and is not drawn where nothing but a time is typed.
  * - **The rows are real buttons**, walked by the arrows and pressed by Enter, each a `ListRow` whose
  *   name is the button (`dag-listrow__main`), so the one ring is the list row's. A letter typed
  *   while a row has the focus goes back to the field.
@@ -186,14 +190,18 @@ export function FindRun({
   const words = query.trim();
   const locked = useLocked();
 
-  /* The words become a task in Inbox (#730) and the field goes: nothing is opened. With nothing
-     typed there is nothing to make; locked, the lock's notice answers and the words stay. */
-  const makeTask = useCallback(() => {
-    if (!words || !sidebar) return;
-    if (locked) return void refuseLocked();
-    onClose();
-    sidebar.capture(words);
-  }, [words, sidebar, locked, onClose]);
+  /* The words become a task in Inbox (#730), or an event (#746), and the field goes: nothing is
+     opened. With nothing typed there is nothing to make; locked, the lock's notice answers and the
+     words stay. */
+  const make = useCallback(
+    (as: "capture" | "captureEvent") => {
+      if (!words || !sidebar) return;
+      if (locked) return void refuseLocked();
+      onClose();
+      sidebar[as](words);
+    },
+    [words, sidebar, locked, onClose],
+  );
 
   const run = useCallback(
     (row: Row) => {
@@ -211,7 +219,9 @@ export function FindRun({
           onClose();
           return row.command.run();
         case "task":
-          return makeTask();
+          return make("capture");
+        case "event":
+          return make("captureEvent");
         case "hit":
           if (onOpenAt) onOpenAt(row.hit.kind, row.hit.name, row.hit.part ?? undefined);
           else onOpen(row.hit.kind, row.hit.name);
@@ -223,7 +233,7 @@ export function FindRun({
           return onSearch(words);
       }
     },
-    [onOpen, onOpenAt, onClose, onSearch, sidebar, words, makeTask],
+    [onOpen, onOpenAt, onClose, onSearch, sidebar, words, make],
   );
 
   /**
@@ -256,7 +266,7 @@ export function FindRun({
     if (e.nativeEvent.isComposing || !isAppChord(e, "newTask")) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!e.repeat) makeTask();
+    if (!e.repeat) make("capture");
   };
 
   /* One Escape, the innermost thing first: what is typed, then the field. */
@@ -363,16 +373,16 @@ export function FindRun({
     />
   );
 
-  /* *New task*, from what is typed: in the last group, before Search, and never what Enter in the
-     field takes (`firstOf`). */
-  const taskRow = (
+  /* *New event* and *New task*, from what is typed: in the last group, before Search, and never what
+     Enter in the field takes (`firstOf`). */
+  const makingRow = (type: "event" | "task", Mark: typeof ListTodo, hook: string, end?: ReactNode) => (
     <ListRow
       as="li"
       className="dag-find__row"
       refused={locked ? "Read only" : undefined}
-      mark={<ListTodo {...ICON} aria-hidden="true" />}
-      name={go({ type: "task" }, saying("New task:", words), { "data-dag-find-new-task": "" })}
-      end={keycaps(chordName("newTask"), chordCaps("newTask"))}
+      mark={<Mark {...ICON} aria-hidden="true" />}
+      name={go({ type }, saying(`New ${type}:`, words), { [hook]: "" })}
+      end={end}
     />
   );
 
@@ -437,7 +447,10 @@ export function FindRun({
         {typed && passages.length > 0 ? section("text", "In the text", passages.map(hitRow)) : null}
         {searching ? <LoadingLine label="Searching the text…" className="dag-panel__loading dag-find__loading" /> : null}
         <ul className="dag-find__rows dag-find__last">
-          {words && sidebar ? taskRow : null}
+          {sidebar && readTyped(words).name ? makingRow("event", CalendarPlus, "data-dag-find-new-event") : null}
+          {words && sidebar
+            ? makingRow("task", ListTodo, "data-dag-find-new-task", keycaps(chordName("newTask"), chordCaps("newTask")))
+            : null}
           <ListRow
             as="li"
             className="dag-find__row"

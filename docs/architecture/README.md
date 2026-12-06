@@ -102,6 +102,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Layout, per diagram type | [`design-and-layout.md`](design-and-layout.md) |
 | Links, and drawing bare | [`links.md`](links.md) |
 | Logs | [`logs.md`](logs.md) |
+| Making an event | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | Note templates | [`notes.md`](notes.md) |
 | Notes | [`notes.md`](notes.md) |
 | Home | [`sidebar.md`](sidebar.md) |

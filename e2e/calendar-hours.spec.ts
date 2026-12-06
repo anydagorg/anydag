@@ -332,6 +332,79 @@ test("on a phone a week in hours is one day in hours, picked from the week's day
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+/* Making an event in Hours (#746): a drag over empty hours, or `N`. */
+const newRow = (page: Page): Locator => page.locator("[data-dag-cal-add]");
+const rowWords = (page: Page): Locator => page.locator("[data-dag-cal-add-words]");
+const made = (leaf: string): string => {
+  const at = path.join(dir, `${leaf}.md`);
+  return fs.existsSync(at) ? fs.readFileSync(at, "utf8") : "";
+};
+
+/** A point down a day's column, at an hour of the 09:00 to 18:00 a week with no event draws. */
+async function hourIn(page: Page, day: string, hour: number): Promise<{ x: number; y: number }> {
+  const box = (await page.locator(`[data-dag-cal-hrs-column="${day}"]`).boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + ((hour - 9) / 9) * box.height };
+}
+
+test("a drag from 14:00 to 15:30 opens the row with that time in it, and Enter makes it", { tag: "@smoke" }, async ({ page }) => {
+  await inHours(page);
+  await calendar(page, WEEK);
+  const day = "2037-05-15";
+  const [from, to] = [await hourIn(page, day, 14), await hourIn(page, day, 15.5)];
+
+  /* Escape while it is drawn leaves nothing. */
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await expect(page.locator("[data-dag-cal-hrs-drawing]")).toHaveText("14:00 – 15:30");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-cal-hrs-drawing]")).toHaveCount(0);
+  await page.mouse.up();
+  await expect(newRow(page)).toHaveCount(0);
+
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+  await expect(newRow(page)).toHaveAttribute("data-dag-cal-add", day);
+  await expect(newRow(page)).toHaveAttribute("data-dag-cal-add-at", "hours");
+  await expect(rowWords(page)).toBeFocused();
+  await expect(rowWords(page)).toHaveValue("14:00-15:30 ");
+  expect(Math.abs((await newRow(page).boundingBox())!.y - from.y)).toBeLessThan(2);
+  expect(await scrolling(page)).toEqual([]);
+  await page.keyboard.type("Review");
+  await page.keyboard.press("Enter");
+  await expect(item(page, `${folder}/Review`)).toBeFocused();
+  await expect(newRow(page)).toHaveCount(0);
+  expect(made("Review")).toContain("start: 2037-05-15T14:00+00:00\nend: 2037-05-15T15:30+00:00\n");
+});
+
+test("a press on empty hours opens the row at that quarter; N and the strip open one with no time", async ({ page }) => {
+  await inHours(page);
+  await calendar(page, DAY);
+  const at = await hourIn(page, TODAY, 10.4);
+  await page.mouse.click(at.x, at.y);
+  await expect(rowWords(page)).toBeFocused();
+  await expect(rowWords(page)).toHaveValue("10:15 ");
+  await page.keyboard.press("Escape");
+  await expect(newRow(page)).toHaveCount(0);
+
+  await page.keyboard.press("n");
+  await expect(newRow(page)).toHaveAttribute("data-dag-cal-add-at", "strip");
+  await expect(rowWords(page)).toBeFocused();
+  await page.keyboard.type("Pay the rent");
+  await page.keyboard.press("Enter");
+  await expect(item(page, `${folder}/Pay the rent`)).toBeFocused();
+  expect(made("Pay the rent")).toContain("start: 2037-05-13\n");
+
+  await calendar(page, WEEK, `${folder}/Pay the rent`);
+  await page.locator('[data-dag-cal-hrs-cell="2037-05-15"]').click({ position: { x: 20, y: 4 } });
+  await expect(newRow(page)).toHaveAttribute("data-dag-cal-add", "2037-05-15");
+  await expect(newRow(page)).toHaveAttribute("data-dag-cal-add-at", "strip");
+  await page.keyboard.press("Escape");
+  expect(await scrolling(page)).toEqual([]);
+});
+
 test("another calendar's event is dashed in the grid and the strip, over or not", async ({ page }, info) => {
   await inHours(page);
   outside = `e2e hours ${info.testId}`;

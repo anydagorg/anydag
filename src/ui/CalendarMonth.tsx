@@ -1,4 +1,12 @@
-import { Fragment, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
+import {
+  Fragment,
+  useEffect,
+  useState,
+  type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+  type Ref,
+} from "react";
 
 import { calendarDate, dayWords, rangeWords, type CalItem } from "@/calendar/model";
 import {
@@ -19,6 +27,7 @@ import type { PlanNow } from "@/note/plan";
 import { withVault } from "@/vault/current";
 
 import { GoingBar, forBrowser } from "./CalendarFrame";
+import { EventRow, useEventRows, type Row } from "./EventRow";
 import { middle } from "./tabs/intent";
 
 /**
@@ -35,7 +44,9 @@ import { middle } from "./tabs/intent";
  *   chosen day's list, then its week in one line.
  *
  * An item's own link, its menu and its drags are the page's (`Calendar.tsx`), which hands them in as
- * `draw`; nothing here reads the pointer.
+ * `draw`; nothing here reads the pointer. The row an event is typed into (#746, `EventRow.tsx`)
+ * stands in its day, or across the days of its week it was drawn over; on a phone, in the list under
+ * the grid, whose empty part a press opens it on.
  */
 
 /* Days are calendar squares (`calendarDate`), read in UTC whatever zone the page shows times in. */
@@ -183,15 +194,31 @@ function DayNumber({ day, today, onDay }: { day: string; today: string; onDay(da
   );
 }
 
+/** Where the typed row stands in a week: over the days it was drawn on, on the first line free in them. */
+function typedAt(
+  row: Row | null | undefined,
+  week: string[],
+  drawn: ReturnType<typeof placeWeek>["drawn"],
+): CSSProperties | null {
+  const col = row ? week.indexOf(row.day) : -1;
+  if (!row || col < 0) return null;
+  const span = week.filter((d) => d >= row.day && d <= row.last).length;
+  const taken = new Set(drawn.filter((b) => b.col < col + span && col < b.col + b.span).map((b) => b.lane));
+  const free = Array.from({ length: MONTH_LINES }, (_, i) => i).find((i) => !taken.has(i)) ?? MONTH_LINES - 1;
+  return { gridColumn: `${col + 2} / span ${span}`, gridRow: `${free + 2} / span 2` };
+}
+
 /**
  * One week's row. **Its parts are in the order a keyboard reads them**: the week, then day by day its
  * number, what starts on it and how many more; the grid places each, so the order is free.
  */
 function WeekRow({ week, plan, ...p }: Omit<MonthProps, "days" | "weeks"> & { week: string[]; plan: WeekPlan }) {
   const row = placeWeek(p.things, week);
+  const typing = typedAt(useEventRows()?.row, week, row.drawn);
   return (
     <div className="dag-cal-week" role="row" style={{ "--lines": MONTH_LINES } as CSSProperties}>
       <WeekCell plan={plan} now={p.now} onWeek={p.onWeek} />
+      {typing ? <EventRow place="month" style={typing} /> : null}
       {week.map((day, i) => (
         <Fragment key={day}>
           <div
@@ -303,6 +330,12 @@ export function DotMonth({
   notes: CalItem[];
 }) {
   const [picked, setPicked] = useState<string | null>(null);
+  const rows = useEventRows();
+  const typing = rows?.row?.day;
+  /* A row opened on a day is that day chosen, and stays chosen once the row is gone. */
+  useEffect(() => {
+    if (typing) setPicked(typing);
+  }, [typing]);
   const first = days[0]!;
   const last = days[days.length - 1]!;
   const on = picked && picked >= first && picked <= last ? picked : around.startsWith(p.month) ? around : `${p.month}-01`;
@@ -342,7 +375,14 @@ export function DotMonth({
           </button>
         ))}
       </div>
-      <section className="dag-cal-dots__list" aria-label={title} data-dag-cal-dots-list={on}>
+      <section
+        className="dag-cal-dots__list"
+        aria-label={title}
+        data-dag-cal-dots-list={on}
+        onClick={(e) => {
+          if (!(e.target as Element).closest("a, button, summary, [role=note], .dag-cal-add")) rows?.open(on);
+        }}
+      >
         <h2 className="dag-cal-dots__head">
           <button type="button" className="dag-cal-dots__open" data-dag-cal-day-open={on} onClick={() => p.onDay(on)}>
             {title}
@@ -352,6 +392,7 @@ export function DotMonth({
         {list.map((thing) => (
           <Thing key={thing.key} thing={thing} today={p.now.today} draw={p.draw} onOpen={p.onOpen} />
         ))}
+        {typing === on ? <EventRow place="list" /> : null}
         {made.length ? (
           <details key={on} className="dag-cal-dots__notes" data-dag-cal-dots-notes={made.length}>
             <summary>
@@ -362,7 +403,7 @@ export function DotMonth({
             ))}
           </details>
         ) : null}
-        {!list.length && !made.length ? <p className="dag-cal-dots__none">Nothing on this day.</p> : null}
+        {!list.length && !made.length && typing !== on ? <p className="dag-cal-dots__none">Nothing on this day.</p> : null}
         <button
           type="button"
           className="dag-cal-dots__week"

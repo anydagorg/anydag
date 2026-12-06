@@ -6,17 +6,14 @@ import {
   ExternalLink,
   FileDown,
   FileText,
-  Lock,
   Plus,
   Repeat,
-  Sun,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
 import {
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -30,14 +27,13 @@ import {
   type RefObject,
 } from "react";
 
-import { blankEventText, createNote, setEvent, setOccurrence, setTask, type BoardTree } from "@/board/useBoard";
+import { setEvent, setOccurrence, setTask, type BoardTree } from "@/board/useBoard";
 import {
   CAL_KINDS,
   addDays,
   clock,
   daysBetween,
   daysFrom,
-  fieldsOf,
   momentWords,
   placeEvent,
   rangeOf,
@@ -47,10 +43,6 @@ import {
   shiftTask,
   taskEdge,
   withEdge,
-  withAllDay,
-  withEnd,
-  withStart,
-  whenWords,
   type CalItem,
   type CalKind,
   type CalLayout,
@@ -68,18 +60,18 @@ import { useOutside } from "@/calendar/useOutside";
 import type { ListAsk } from "@/calendar/list";
 import { menuWithin } from "@/calendar/menu";
 import { useLayouts, useOutsideOff, useZone } from "@/calendar/usePrefs";
-import { dayOf, momentOf, type NoteEvent } from "@/note/event";
+import { dayOf, type NoteEvent } from "@/note/event";
 import type { PlanNow } from "@/note/plan";
 import { seriesMoved } from "@/note/series";
-import { currentZone, zoneName } from "@/note/zone";
-import { folderOf, memberOf, withJoin } from "@/note/project";
-import { finished, titleStem, type Task, type TaskChange } from "@/note/task";
-import { LOCK_HINT, refuseLocked, setLocked } from "@/settings/lock";
+import { currentZone } from "@/note/zone";
+import { folderOf, memberOf } from "@/note/project";
+import { finished, type Task, type TaskChange } from "@/note/task";
+import { LOCK_HINT } from "@/settings/lock";
 
 import { hrefOf, itemWords, menuAsked, openingClick, outsideWords, useDayRange, type AskMenu } from "./calendarItem";
 import { startDrag } from "./pointerDrag";
 import { TaskGlyph } from "./TaskGlyph";
-import { Button, Switch } from "./controls";
+import { Button } from "./controls";
 import {
   CalendarDisplay,
   PlanSheet,
@@ -94,6 +86,7 @@ import {
 import { DotMonth, MonthGrid, type MonthItem } from "./CalendarMonth";
 import { CalendarHours, type HoursItem } from "./CalendarHours";
 import { CalendarList } from "./CalendarList";
+import { EventRowsProvider, useEventRow } from "./EventRow";
 import { DisplayPopover } from "./HeaderPopover";
 import type { PageHeader } from "./Toolbar";
 import type { ProjectFilter } from "./projectFilter";
@@ -108,13 +101,13 @@ import { Toast } from "./Toast";
  *
  * Nothing here is a copy of anything. The items are `/__board/list`'s `tasks`, `events` and
  * `created`, kept current by the change feed, placed by `src/calendar/model.ts` in the viewer's zone;
- * a click on one opens its note; and the one thing the page writes is a new event, made the way the
- * Tasks page makes a task — a note named after what was typed, beside the project's note and with its
- * `project:` line when the page is showing one project (#719).
+ * a click on one opens its note; and the one thing the page makes is a new event — a note named after
+ * what was typed, beside the project's note and with its `project:` line when the page is showing one
+ * project (#719).
  *
- * **A drag across days makes an all-day event**: over a month's cells, or the days of a week's list.
- * The drag marks the days and nothing else, and a card at the pointer then asks for its details —
- * title, start and end, all day, description — with the title ready to type, so Enter makes it.
+ * **An event is made as a row to type in** (#746, `EventRow.tsx`): `N`, *New event*, or a press on
+ * the empty part of a day opens it there, a drag across days over them, and a drag over empty hours
+ * at those hours.
  *
  * **A drag on an event or a task in a month moves it by days**, keeping how long it is, and an end
  * pulled moves that end. A press that does not move is still a click that opens it. A note does not
@@ -215,15 +208,6 @@ function idle(item: CalItem, next: Write): boolean {
   if ("event" in next)
     return !!item.event && next.event.start === item.event.start && (next.event.end ?? undefined) === item.event.end;
   return !!item.task && sameTask(applied(item.task, next.task), item.task);
-}
-
-/** A range somebody drew, waiting for its details. */
-interface Making {
-  start: string;
-  end: string | null;
-  /** Where the card goes, on the glass. */
-  x: number;
-  y: number;
 }
 
 /**
@@ -357,7 +341,6 @@ export function CalendarView({
   /* Every moment is placed in the account's zone, so a change of zone places them again. */
   const [zone] = useZone();
   const { first, last } = rangeOf(view, day, weekStart);
-  const [making, setMaking] = useState<Making | null>(null);
 
   /* The project filter is the Tasks page's: everything, one project, or no project — what a note's
      `project:` line names, a task's, an event's or a plain note's, wherever its file is (#719). */
@@ -493,23 +476,18 @@ export function CalendarView({
     [write],
   );
 
-  /* A new event is made in the project the page is showing — its `project:` line (#719) — and its file
-     beside the project's note, where the person was looking. The card hands over the event it settled
-     on — its times already written in the viewer's zone — and the words typed under them. */
-  const { into, called } = eventHome(scoped, list.titles);
-  const make = useCallback(
-    async (title: string, when: NoteEvent, description: string) => {
-      if (locked) return void refuseLocked();
-      const t = title.trim() || "Untitled";
-      const stem = titleStem(t) || "untitled";
-      const body = description.trim();
-      const text = blankEventText(when.start, when.end, t, body ? `${body}\n` : "");
-      await createNote(into ? `${into}/${stem}` : stem, called ? withJoin(text, { project: called }) : text);
-    },
-    [into, called, locked],
+  /* A new event is made in the project the page is showing — its `project:` line (#719) — beside the
+     project's note, with the tag it is showing, so it stays in view: made as a row to type in (#746). */
+  const main = useRef<HTMLElement>(null);
+  const home = useMemo(
+    () => ({ ...eventHome(scoped, list.titles), ...(tagFilter.kind === "tag" ? { tags: [tagFilter.name] } : {}) }),
+    [scoped, list.titles, tagFilter],
   );
+  const listed = useCallback((name: string) => name in list.events, [list.events]);
+  const adding = useEventRow({ main, locked, today, anchor: day, first, last, view, home, listed });
+  const { open: openRow } = adding.rows;
+  const ask = useCallback((start: string, end: string | null) => openRow(start, end ?? start), [openRow]);
 
-  const ask = useCallback((start: string, end: string | null, x: number, y: number) => setMaking({ start, end, x, y }), []);
   const open = useCallback((name: string) => onOpen(name), [onOpen]);
 
   /* The item menu: where the pointer or the keyboard asked for it, and what it is about. The
@@ -581,12 +559,6 @@ export function CalendarView({
     plan?.week && plan.next
       ? { side: plan.week, next: plan.next, now, inScope, onOpen: open, onGo, onTasks, picked: hours?.picked }
       : null;
-  /* *New event*: the card a click on an empty day opens, for today when it is in view, else the day the view is on. */
-  const newEvent = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect();
-    ask(inRange(today, first, last) ? today : day, null, r.left, r.bottom);
-  };
-
   return (
     <>
       {header({
@@ -649,7 +621,9 @@ export function CalendarView({
               size="sm"
               className="dag-calendar__make"
               data-dag-calendar-make=""
-              onClick={(e) => newEvent(e.currentTarget)}
+              data-dag-readonly-blocked={locked ? "" : undefined}
+              title={locked ? LOCK_HINT : undefined}
+              onClick={adding.openInHand}
             >
               <Plus size={14} strokeWidth={2} aria-hidden="true" />
               {words}
@@ -657,67 +631,68 @@ export function CalendarView({
           ),
         },
       })}
-      <main
-        className="dag-calendar"
-        data-dag-calendar={view}
-        data-dag-calendar-first={first}
-        data-dag-calendar-last={last}
-        data-dag-calendar-drawn={layout}
-        onDragOver={dropped.onDragOver}
-        onDrop={dropped.onDrop}
-      >
-        <Stale calendars={outside.calendars} />
-        <Dropped said={dropped.said} />
-        {view === "month" ? (
-          <MonthRange
-            phone={phone}
-            first={first}
-            last={last}
-            day={day}
-            now={now}
-            answer={answer}
-            today={today}
-            items={items}
-            keepProject={keepProject}
-            onOpen={open}
-            onMenu={openMenu}
-            onAsk={ask}
-            onWrite={locked ? undefined : onWrite}
-            onGo={onGo}
-          />
-        ) : (
-          <WeekOrDay
-            view={view}
-            side={phone ? null : planProps}
-            hours={hours}
-            list={{ days: answer.days, ask: { ...kept, today, now: minute, projectOf } }}
-            onShow={(d) => onGo({ day: d })}
-            {...drawn}
-          />
-        )}
-        {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
-        {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
-        <ScopeAsk question={question} />
-        {keptSaid ? (
-          <Toast
-            icon={AlertCircle}
-            tone="danger"
-            role="alert"
-            data-dag-calendar-kept-refused=""
-            title={keptSaid}
-            timeout={8000}
-            onTimeout={() => setKeptSaid(null)}
-            onDismiss={() => setKeptSaid(null)}
-          >
-            {keptSaid}
-          </Toast>
-        ) : null}
-      </main>
+      <EventRowsProvider value={adding.rows}>
+        <main
+          ref={main}
+          {...adding.held}
+          className="dag-calendar"
+          data-dag-calendar={view}
+          data-dag-calendar-first={first}
+          data-dag-calendar-last={last}
+          data-dag-calendar-drawn={layout}
+          onDragOver={dropped.onDragOver}
+          onDrop={dropped.onDrop}
+        >
+          <Stale calendars={outside.calendars} />
+          <Dropped said={dropped.said} />
+          {view === "month" ? (
+            <MonthRange
+              phone={phone}
+              first={first}
+              last={last}
+              day={day}
+              now={now}
+              answer={answer}
+              today={today}
+              items={items}
+              keepProject={keepProject}
+              onOpen={open}
+              onMenu={openMenu}
+              onAsk={ask}
+              onWrite={locked ? undefined : onWrite}
+              onGo={onGo}
+            />
+          ) : (
+            <WeekOrDay
+              view={view}
+              side={phone ? null : planProps}
+              hours={hours}
+              list={{ days: answer.days, ask: { ...kept, today, now: minute, projectOf } }}
+              onShow={(d) => onGo({ day: d })}
+              {...drawn}
+            />
+          )}
+          {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
+          <ScopeAsk question={question} />
+          {keptSaid ? (
+            <Toast
+              icon={AlertCircle}
+              tone="danger"
+              role="alert"
+              data-dag-calendar-kept-refused=""
+              title={keptSaid}
+              timeout={8000}
+              onTimeout={() => setKeptSaid(null)}
+              onDismiss={() => setKeptSaid(null)}
+            >
+              {keptSaid}
+            </Toast>
+          ) : null}
+        </main>
+      </EventRowsProvider>
     </>
   );
 }
-
-const inRange = (day: string, first: string, last: string): boolean => day >= first && day <= last;
 
 /** What Hours' strip and a day's side keep of the answer: what Display shows, and its project and tag. */
 function keptOf(
@@ -808,7 +783,7 @@ function WeekOrDay({
   hours: HoursRange | null;
   /** The days as the range answer holds them, and what they are listed against. */
   list: { days: DaysAnswer["days"]; ask: ListAsk };
-  onAsk(start: string, end: string | null, x: number, y: number): void;
+  onAsk(start: string, end: string | null): void;
   onDay(day: string): void;
   /** Another day of a week in hours on a phone, which stays the week. */
   onShow(day: string): void;
@@ -1010,6 +985,7 @@ function FileLink(props: ItemProps) {
       className="dag-calendar__item"
       data-dag-cal-item={item.name}
       data-dag-cal-occurrence={item.occurrence}
+      data-dag-cal-from={item.first}
       data-kind={item.kind}
       data-dag-cal-as={item.as}
       data-dag-cal-kept={item.kept?.state}
@@ -1074,6 +1050,7 @@ function OutsideLink(props: ItemProps & { from: NonNullable<CalItem["outside"]> 
     <span
       className="dag-calendar__item"
       data-dag-cal-item={item.name}
+      data-dag-cal-from={item.first}
       data-kind="event"
       data-outside=""
       {...drawnAs(props)}
@@ -1297,7 +1274,7 @@ interface Grid {
   onOpen(name: string): void;
   onMenu: AskMenu;
   /** Absent while the app is locked, and with them the drags that make and move. */
-  onAsk?(start: string, end: string | null, x: number, y: number): void;
+  onAsk?(start: string, end: string | null): void;
   onWrite?: OnWrite;
 }
 
@@ -1350,7 +1327,7 @@ function Month({
   ...p
 }: Omit<Parameters<typeof MonthGrid>[0], "gridRef" | "onPointerDown" | "draw"> & Pick<Grid, "onMenu" | "onAsk" | "onWrite">) {
   const grid = useRef<HTMLDivElement>(null);
-  const drawRange = useDayRange(grid, (from, to, x, y) => onAsk?.(from, to === from ? null : to, x, y));
+  const drawRange = useDayRange(grid, (from, to) => onAsk?.(from, to === from ? null : to));
   const grab = useGrab(grid, (item, next, at) => onWrite?.(item, next, at));
   return (
     <MonthGrid
@@ -1460,230 +1437,5 @@ function useGrab(host: RefObject<HTMLElement | null>, onWrite: OnWrite): Grab {
       });
     },
     [host, onWrite],
-  );
-}
-
-/* -- the card that sets up what was drawn ----------------------------------------------------- */
-
-/**
- * What a drawn range becomes: a title, its start and end, whether it is all day, and an optional
- * description. Enter still makes the event at once, so the quick path is the one it was; Escape
- * leaves nothing.
- *
- * The fields are an event's own page's (`useEventControls` in `EventBar.tsx`): the same writers, so a time is shown and written in
- * the viewer's zone, a start changed keeps how long it is (`withStart`), an end that would come
- * before the start is moved an hour on (`withEnd`), and the switch takes the event to the all-day
- * row and back (`withAllDay`). The title alone keeps its own field, focused, above them.
- *
- * Placed where the drag ended and nudged back inside the window. It owns its own Escape and stops
- * it, the settings card's rule, so the window's handlers never see a key meant for it.
- */
-function NewEvent({
-  making,
-  locked = false,
-  onMake,
-  onClose,
-}: {
-  making: Making;
-  /** The app is read-only: the card opens to say why, and nothing it offers can write. */
-  locked?: boolean;
-  onMake(title: string, when: NoteEvent, description: string): Promise<void>;
-  onClose(): void;
-}) {
-  const ref = useRef<HTMLFormElement>(null);
-  const titleField = useRef<HTMLInputElement>(null);
-  const [title, setTitle] = useState("");
-  const [draft, setDraft] = useState<NoteEvent>(() =>
-    making.end ? { start: making.start, end: making.end } : { start: making.start },
-  );
-  const [description, setDescription] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [pos, setPos] = useState({ x: making.x, y: making.y });
-  /* The zone is read below (`zoneName`), so a change of it draws the card again. */
-  useZone();
-  const f = fieldsOf(draft);
-  const zone = f.allDay ? "" : zoneName(momentOf(draft.start));
-  const id = useId();
-  const allDayId = `${id}all-day`;
-  const startDayId = `${id}start-day`;
-  const startTimeId = `${id}start-time`;
-  const endDayId = `${id}end-day`;
-  const endTimeId = `${id}end-time`;
-  const off = locked || busy;
-
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    setPos({
-      x: Math.max(8, Math.min(making.x + 8, innerWidth - r.width - 8)),
-      y: Math.max(8, Math.min(making.y + 8, innerHeight - r.height - 8)),
-    });
-    titleField.current?.focus();
-  }, [making]);
-  usePressOutside(ref, onClose);
-
-  /* The event bar's writers: an end nobody has stays no line, not an empty one (`asEvent`). */
-  const setAllDay = (on: boolean) => setDraft((d) => asEvent(withAllDay(d, on)));
-  const setStart = (day: string, time?: string) => setDraft((d) => asEvent(withStart(d, day, time)));
-  const setEnd = (day: string, time?: string) => setDraft((d) => asEvent(withEnd(d, day, time)));
-
-  const submit = async () => {
-    if (locked) return void refuseLocked();
-    if (busy) return;
-    setBusy(true);
-    await onMake(title, draft, description);
-    onClose();
-  };
-  return (
-    <form
-      ref={ref}
-      className="dag-calendar__new"
-      data-dag-calendar-new=""
-      style={{ left: pos.x, top: pos.y }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit();
-      }}
-      onKeyDown={(e: ReactKeyboardEvent) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onClose();
-        }
-      }}
-    >
-      <input
-        ref={titleField}
-        type="text"
-        className="dag-calendar__new-field dag-calendar__new-title"
-        placeholder="New event"
-        aria-label="The event's title"
-        value={title}
-        disabled={busy}
-        readOnly={locked}
-        aria-disabled={locked || undefined}
-        title={locked ? LOCK_HINT : undefined}
-        data-dag-calendar-new-title=""
-        data-dag-readonly-blocked={locked ? "" : undefined}
-        onChange={(e) => setTitle(e.target.value)}
-      />
-      <p className="dag-calendar__new-when" data-dag-calendar-new-when="">
-        <CalendarClock size={14} strokeWidth={2} aria-hidden="true" />
-        <span>{whenWords(draft)}</span>
-        {zone ? (
-          <span
-            className="dag-calendar__new-zone"
-            title={`Shown in ${currentZone().replace(/_/g, " ")}, and written with its offset. Settings → Calendar changes the time zone.`}
-          >
-            {zone}
-          </span>
-        ) : null}
-      </p>
-      {locked ? (
-        <p className="dag-calendar__new-locked" data-dag-calendar-new-locked="" title={LOCK_HINT}>
-          <Lock size={14} strokeWidth={2} aria-hidden="true" />
-          <span>Read only — unlock to make an event.</span>
-          <button
-            type="button"
-            className="dag-calendar__new-cancel"
-            data-dag-calendar-new-unlock=""
-            onClick={() => setLocked(false)}
-          >
-            Unlock
-          </button>
-        </p>
-      ) : null}
-      <div className="dag-calendar__new-allday">
-        <label htmlFor={allDayId} className="dag-calendar__new-label">
-          <Sun size={14} strokeWidth={2} aria-hidden="true" />
-          All day
-        </label>
-        <Switch
-          id={allDayId}
-          checked={f.allDay}
-          disabled={off}
-          data-dag-calendar-new-allday=""
-          onChange={(e) => setAllDay(e.target.checked)}
-        />
-      </div>
-      <div className="dag-calendar__new-times">
-        <label htmlFor={startDayId}>Starts</label>
-        <input
-          id={startDayId}
-          type="date"
-          className="dag-calendar__new-field"
-          value={f.startDay}
-          disabled={off}
-          data-dag-calendar-new-start-day=""
-          onChange={(e) => e.target.value && setStart(e.target.value)}
-        />
-        {f.allDay ? (
-          <span aria-hidden="true" />
-        ) : (
-          <input
-            id={startTimeId}
-            type="time"
-            step={900}
-            className="dag-calendar__new-field"
-            value={f.startTime}
-            disabled={off}
-            aria-label="Start time"
-            data-dag-calendar-new-start-time=""
-            onChange={(e) => e.target.value && setStart(f.startDay, e.target.value)}
-          />
-        )}
-        <label htmlFor={endDayId}>Ends</label>
-        <input
-          id={endDayId}
-          type="date"
-          className="dag-calendar__new-field"
-          value={f.endDay}
-          min={f.startDay}
-          disabled={off}
-          data-dag-calendar-new-end-day=""
-          onChange={(e) => e.target.value && setEnd(e.target.value)}
-        />
-        {f.allDay ? (
-          <span aria-hidden="true" />
-        ) : (
-          <input
-            id={endTimeId}
-            type="time"
-            step={900}
-            className="dag-calendar__new-field"
-            value={f.endTime}
-            disabled={off}
-            aria-label="End time"
-            data-dag-calendar-new-end-time=""
-            onChange={(e) => e.target.value && setEnd(f.endDay, e.target.value)}
-          />
-        )}
-      </div>
-      <textarea
-        className="dag-calendar__new-field dag-calendar__new-description"
-        placeholder="Description (optional)"
-        aria-label="The event's description"
-        rows={2}
-        value={description}
-        disabled={off}
-        data-dag-calendar-new-description=""
-        onChange={(e) => setDescription(e.target.value)}
-      />
-      <div className="dag-calendar__new-acts">
-        <button type="button" className="dag-calendar__new-cancel" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          type="submit"
-          className="dag-calendar__new-make"
-          data-dag-calendar-new-make=""
-          aria-disabled={locked || undefined}
-          title={locked ? LOCK_HINT : undefined}
-          disabled={busy}
-        >
-          Make it
-        </button>
-      </div>
-    </form>
   );
 }
