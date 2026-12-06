@@ -40,6 +40,7 @@
     "check:icons": "node scripts/check-icons.mjs",
     "check:skill": "node scripts/check-skill.mjs",
     "check:design": "node scripts/check-design.mjs",
+    "check:states": "node scripts/check-states.mjs",
     "check:site-colours": "node scripts/site-colours.mjs --check",
     "openapi": "node scripts/openapi.mjs",
     "check:openapi": "node scripts/openapi.mjs --check",
