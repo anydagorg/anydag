@@ -1,4 +1,5 @@
 import { assertNever, FILE_KINDS, type FileKind } from "@/board/useBoard";
+import { taskPlaceLabel, tasksPlaceOf } from "@/ui/taskPlaces";
 import { leaf } from "@/ui/tree";
 
 /**
@@ -91,26 +92,6 @@ export function addressOf(place: string, address: URLSearchParams | string): URL
   return next;
 }
 
-/**
- * The places of the Tasks module an address names: `tasks=week` is **This week** (#726), where the
- * module opens, and `tasks=1` is All tasks, which a link to one project's or one tag's tasks lands
- * on. Anything else is no place of it. Each place is a page of its own, so each has its own tab
- * ({@link identity}).
- */
-export type TasksPlace = "week" | "all" | "inbox";
-
-/** The value of `tasks=` that names each place. */
-export const TASKS_QUERY: Readonly<Record<TasksPlace, string>> = { week: "week", all: "1", inbox: "inbox" };
-
-/** The place of the Tasks module `query` names, or `null` when it names none. */
-export function tasksPlaceOf(query: URLSearchParams | string): TasksPlace | null {
-  const q = typeof query === "string" ? new URLSearchParams(query) : query;
-  const asked = q.get("tasks");
-  if (asked === TASKS_QUERY.week) return "week";
-  if (asked === TASKS_QUERY.inbox) return "inbox";
-  return asked === TASKS_QUERY.all ? "all" : null;
-}
-
 /** What a tab shows: a file of one of the five kinds, one of the listing pages, or Home. */
 export type TabKind = FileKind | "tasks" | "calendar" | "graph" | "quizzes" | "trash" | "assistant" | "search" | "home";
 
@@ -144,10 +125,8 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
       const name = fileOf(place)?.name ?? "";
       return titles[name] ?? leaf(name);
     }
-    case "tasks": {
-      const at = tasksPlaceOf(place);
-      return at === "week" ? "This week" : at === "inbox" ? "Inbox" : "Tasks";
-    }
+    case "tasks":
+      return taskPlaceLabel(tasksPlaceOf(place));
     case "calendar":
       return "Calendar";
     case "graph":
@@ -193,10 +172,8 @@ export function identity(place: string): string | null {
     case "table":
     case "file":
       return `${kind}:${new URLSearchParams(place).get(kind)}`;
-    case "tasks": {
-      const at = tasksPlaceOf(place);
-      return at === "week" ? "tasks:week" : at === "inbox" ? "tasks:inbox" : kind;
-    }
+    case "tasks":
+      return `tasks:${tasksPlaceOf(place)}`;
     case "calendar":
     case "graph":
     case "quizzes":

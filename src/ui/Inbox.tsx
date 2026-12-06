@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import type { BoardTree } from "@/board/useBoard";
 import type { TaskState } from "@/note/task";
 import { weekHolding } from "@/note/week";
 import { refuseLocked } from "@/settings/lock";
@@ -27,10 +26,10 @@ import {
   type Row,
 } from "./taskList";
 import { compareRecent } from "./taskModel";
-import { NO_SPLIT, TaskSplit, type Split } from "./TaskBeside";
+import { placeProps, TaskSplit, type TaskPlaceProps } from "./TaskBeside";
+import type { PageHeader } from "./Toolbar";
 import { newTaskAction, TaskRow, useTaskLists } from "./Tasks";
 import { usePlanNow } from "./TaskPlan";
-import type { PageHeader } from "./Toolbar";
 
 /**
  * **Inbox** (#725, decisions T4.0 and T5.0): the Tasks module's captured tasks, the place that is
@@ -50,24 +49,13 @@ const INBOX_ANSWERS: readonly { key: InboxAnswer; label: string }[] = [
   { key: "cancel", label: "Cancel" },
 ];
 
-export function InboxView({
-  header,
-  list,
-  onOpen,
-  locked = false,
-  asking = false,
-  onAsk,
-  split = NO_SPLIT,
-}: {
+interface InboxProps extends TaskPlaceProps {
+  /** The page header, which this page hands its count, its Display and New task. */
   header: PageHeader;
-  /** The task open beside the list (#727), and what the split does with the list's keys. */
-  split?: Split;
-  list: BoardTree;
-  onOpen(name: string): void;
-  locked?: boolean;
-  asking?: boolean;
-  onAsk?(open: boolean): void;
-}) {
+}
+
+export function InboxView(props: InboxProps) {
+  const { header, list, onOpen, locked, asking, onAsk, split } = placeProps(props);
   const writes = useTaskWrites(list);
   const { allRows, byName, projects } = useTaskRows(list, writes, ALL_TAGS);
   const rows = useMemo(() => allRows.filter((r) => r.place.state === "inbox").sort(compareRecent), [allRows]);

@@ -81,6 +81,21 @@ export interface Split {
   onClose(): void;
 }
 
+/**
+ * What a place that lists tasks is handed — Inbox and This week alike — beside its page header, which
+ * each declares itself (`header: PageHeader`).
+ */
+export interface TaskPlaceProps {
+  /** The task open beside the list (#727), and what the split does with the list's keys. */
+  split?: Split;
+  list: BoardTree;
+  onOpen(name: string): void;
+  locked?: boolean;
+  /** Whether the New task dialog is up — the header's button opens it, and `C` on the page. */
+  asking?: boolean;
+  onAsk?(open: boolean): void;
+}
+
 /** No split: a page that lists tasks with nothing beside it. */
 export const NO_SPLIT: Split = {
   beside: null,
@@ -89,6 +104,11 @@ export const NO_SPLIT: Split = {
   onPage: () => undefined,
   onClose: () => undefined,
 };
+
+/** A place's props with what is left out filled in: no split, not locked, no dialog up. */
+export function placeProps<P extends TaskPlaceProps>(props: P): P & { split: Split; locked: boolean; asking: boolean } {
+  return { ...props, split: props.split ?? NO_SPLIT, locked: props.locked ?? false, asking: props.asking ?? false };
+}
 
 export function TaskSplit({ beside, pane, onFollow, onPage, onClose, children }: Split & { children: ReactNode }) {
   const open = beside !== null;

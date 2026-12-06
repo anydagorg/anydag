@@ -31,14 +31,14 @@ import {
   type Row,
   type TaskWrites,
 } from "./taskList";
-import { rememberOrder, type TaskTab } from "./taskModel";
-import { NO_SPLIT, TaskSplit, type Split } from "./TaskBeside";
+import { rememberOrder } from "./taskModel";
+import { placeProps, TaskSplit, type TaskPlaceProps } from "./TaskBeside";
+import type { PageHeader } from "./Toolbar";
 import { usePlanNow, weekSpan } from "./TaskPlan";
-import { displayPart, newTaskAction, TaskRow, TasksEmpty, TaskTabs, useTaskLists } from "./Tasks";
+import { displayPart, newTaskAction, TaskRow, TasksEmpty, useTaskLists } from "./Tasks";
 import { columnRows, orderRow, orderRows } from "./TasksBar";
 import { under, type MenuRow } from "./TasksMenu";
 import { compareRows, displayOf, displayText, type TaskColumn, type TaskDisplay } from "./taskView";
-import type { PageHeader } from "./Toolbar";
 import { BAND_LABEL, BANDS, finishedWords, goingWords, todoWaiting, weekBands, weekDone, type Band } from "./weekModel";
 
 /**
@@ -319,29 +319,13 @@ function useWeekDisplay() {
   return { display, rows, order, hidden };
 }
 
-export function ThisWeekView({
-  header,
-  list,
-  onOpen,
-  onTab,
-  locked = false,
-  asking = false,
-  onAsk,
-  split = NO_SPLIT,
-}: {
-  /** The page header, which this page hands the module's views, its count, its Display and New task. */
+interface ThisWeekProps extends TaskPlaceProps {
+  /** The page header, which this page hands its count, its Display and New task. */
   header: PageHeader;
-  /** The task open beside the list (#727), and what the split does with the list's keys. */
-  split?: Split;
-  list: BoardTree;
-  onOpen(name: string): void;
-  /** To the whole list, on that tab. */
-  onTab(tab: TaskTab): void;
-  locked?: boolean;
-  /** Whether the New task dialog is up — the header's button opens it, and `C` here. */
-  asking?: boolean;
-  onAsk(open: boolean): void;
-}) {
+}
+
+export function ThisWeekView(props: ThisWeekProps) {
+  const { header, list, onOpen, locked, asking, onAsk, split } = placeProps(props);
   const writes = useTaskWrites(list);
   const { allRows, byName, projects } = useTaskRows(list, writes, ALL_TAGS);
   const now = usePlanNow();
@@ -365,7 +349,7 @@ export function ThisWeekView({
     return () => clearTimeout(t);
   }, [fresh]);
   const onMade = (name: string, open: boolean) => (open ? onOpen(name) : setFresh(name));
-  const ask = () => (locked ? refuseLocked() : onAsk(true));
+  const ask = () => (locked ? refuseLocked() : onAsk?.(true));
 
   const shown = useMemo(() => (pull.open ? [...shape.inWeek, ...waiting] : shape.inWeek), [shape.inWeek, waiting, pull.open]);
   const walk = useMemo(() => names(shown), [shown]);
@@ -467,7 +451,6 @@ export function ThisWeekView({
   return (
     <>
       {header({
-        views: <TaskTabs tab={null} list={list} onTab={onTab} />,
         /* The week's days are the part that gives way: a header short of room drops them at its second
            fold step (this page's Display holds no folded part), before its title is cut short. */
         others: (
@@ -524,7 +507,7 @@ export function ThisWeekView({
             onMenuClose={() => setMenu(null)}
             pickers={pickers}
             menuFor={menuFor}
-            dialog={asking ? { draft: making, onClose: () => onAsk(false) } : null}
+            dialog={asking ? { draft: making, onClose: () => onAsk?.(false) } : null}
             onMade={onMade}
           />
         </main>

@@ -102,12 +102,10 @@ import {
   setPlace,
   tabById,
   kindOf,
-  TASKS_QUERY,
-  tasksPlaceOf,
   type Tab,
   type Tabs,
-  type TasksPlace,
 } from "@/ui/tabs/model";
+import { TASK_HOME, taskPageOf, taskPlaceLabel, tasksPlaceOf, type TaskPlaceId, type TasksPlace } from "@/ui/taskPlaces";
 import { changeTabs, tabsNow, useTabs } from "@/ui/tabs/store";
 import { useSettings } from "@/settings/useSettings";
 import { typing, useEditor, type Editor, type EditorKeep } from "@/edit/useEditor";
@@ -147,23 +145,12 @@ import { nameWhenOpened } from "@/ui/NoteTitle";
 import type { TasksLayout } from "@/ui/Tasks";
 import { useParentLine, useSubtasks } from "@/ui/TaskSections";
 import { TaskBeside, useBesideRoom } from "@/ui/TaskBeside";
-import { tabOf, type TaskTab } from "@/ui/taskModel";
 import { NO_PROJECT, type ProjectFilter } from "@/ui/projectFilter";
 import { tagFilterOf, tagParam, type TagFilter } from "@/ui/tagFilter";
 import { EmptyBoard } from "@/ui/Welcome";
 import { Home, type StartKind } from "@/ui/Home";
 import { rememberOpened } from "@/ui/recents";
-import {
-  CALENDAR_VIEW,
-  LIBRARY,
-  TASK_PANEL,
-  TASKS_TAB,
-  TASKS_VIEW,
-  readFlag,
-  readPref,
-  writeFlag,
-  writeLocal,
-} from "@/settings/prefs";
+import { CALENDAR_VIEW, LIBRARY, TASK_PANEL, TASKS_VIEW, readFlag, readPref, writeFlag, writeLocal } from "@/settings/prefs";
 import { type CalView, viewOf } from "@/calendar/model";
 import { useCalendarHidden, useWeekStart } from "@/calendar/usePrefs";
 import { dayOf, eventOf, momentOf, type NoteEvent } from "@/note/event";
@@ -511,7 +498,7 @@ function pageQuery(kind: FileKind, target: string | null): Record<string, string
 
 /** Which page an address draws: a listing page first, then a file, by the order the app always read it. */
 function pagesOf(query: URLSearchParams, assistantOn: boolean) {
-  /* `?tasks=` is the Tasks module — This week or All tasks (`tasksPlaceOf`) — the third page, and
+  /* `?tasks=` is the Tasks module — Inbox, This week or All tasks (`tasksPlaceOf`) — the third page, and
      `?quizzes=1` and `?quiz=` the fourth and fifth: each exclusive with the others, as the first two
      are with each other. */
   const tasks = tasksPlaceOf(query) !== null;
@@ -658,8 +645,10 @@ export function App() {
     [setQuery, visit, query],
   );
   /* The Tasks module opens on This week (#726, T4.0). */
-  const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.week }), [visit]);
-  const openInbox = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.inbox }), [visit]);
+  const openTasks = useCallback(
+    (place: TaskPlaceId = TASK_HOME) => visit({ ...pageQuery("board", null), tasks: taskPageOf(place) }),
+    [visit],
+  );
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
   /* An event's reminder, while the app is open (#737): its notification opens the calendar on the
      occurrence's day, and the event there takes the focus. */
@@ -876,10 +865,9 @@ export function App() {
         quiz={quiz}
         table={table}
         file={file}
-        tasksOpen={tasks && tasksPlaceOf(query) !== "inbox"}
+        tasksOpen={tasks}
+        taskPlace={tasksPlaceOf(query)}
         openTasks={openTasks}
-        inboxOpen={tasksPlaceOf(query) === "inbox"}
-        openInbox={openInbox}
         calendarOpen={calendar}
         openCalendar={openCalendar}
         graphOpen={graph}
@@ -1138,7 +1126,7 @@ type TabPageProps = {
   list: BoardTree;
   open: OpenFile;
   openQuizzes(run?: QuizzesRun): void;
-  openTasks(): void;
+  openTasks(place?: TaskPlaceId): void;
   openTrash(): void;
   goHome(): void;
 };
@@ -1169,7 +1157,7 @@ function PageInFront({
   openTrash,
   goHome,
 }: TabPageProps): ReactNode {
-  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} goSet={goSet} list={list} open={open} />;
+  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.calendar) return <CalendarApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />;
   if (shown.graph) return <GraphApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.quizzes) return <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />;
@@ -1519,13 +1507,11 @@ function useHeaderPage(props: PageProps, title: string) {
 function TasksApp({
   query,
   setQuery,
-  goSet,
   list,
   open,
 }: {
   query: URLSearchParams;
   setQuery: SetQuery;
-  goSet: GoPage;
   list: BoardTree;
   open: OpenFile;
 }) {
@@ -1534,34 +1520,27 @@ function TasksApp({
   const locked = useLocked() && !snapshot;
   const [layout, setLayout] = useState<TasksLayout>(readLayout);
   const { openBrowser, cards, scheme } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, place === "week" ? "This week" : place === "inbox" ? "Inbox" : "Tasks", openBrowser);
+  const header = usePageHeader(snapshot, taskPlaceLabel(place), openBrowser);
 
   const chooseLayout = useCallback((next: TasksLayout) => {
     setLayout(next);
     writeLocal(TASKS_VIEW, next);
   }, []);
-  const [tab, setTab] = useState<TaskTab>(() => tabOf(readPref(TASKS_TAB)));
   /* The New task dialog: the top bar's button, and `C` on the page. */
   const [asking, setAsking] = useState(false);
-  const goPlace = useCallback((to: TasksPlace) => goSet({ ...pageQuery("board", null), tasks: TASKS_QUERY[to] }), [goSet]);
-  /* A tab is the list's: pressed on the board or on This week, it goes to the list on that tab. */
-  const chooseTab = useCallback(
-    (next: TaskTab) => {
-      setTab(next);
-      writeLocal(TASKS_TAB, next);
-      if (layout === "board") chooseLayout("list");
-      if (place === "week") goPlace("all");
-    },
-    [layout, chooseLayout, place, goPlace],
-  );
 
   const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list);
 
   const split = useTaskSplit(list, locked, scheme, open, place === "all" && layout === "board");
-  const both = { header, list, locked, asking, onAsk: setAsking, onTab: chooseTab, ...split.props };
+  const both = { header, list, locked, asking, onAsk: setAsking, ...split.props };
 
   return (
-    <div ref={split.page} className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
+    <div
+      ref={split.page}
+      className="dag-app dag-app--tasks"
+      data-snapshot={snapshot ? "1" : undefined}
+      data-dag-tasks-place={place}
+    >
       {place === "week" ? (
         <ThisWeekView {...both} />
       ) : place === "inbox" ? (
@@ -1575,8 +1554,6 @@ function TasksApp({
           onScope={chooseScope}
           tagFilter={tagFilter}
           onTagFilter={chooseTag}
-          tab={tab}
-          onWeek={() => goPlace("week")}
         />
       )}
       {cards}
