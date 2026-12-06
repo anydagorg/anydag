@@ -88,7 +88,7 @@ the same workers, which have already imported what it imports — the server, th
 |---|---|---|
 | `props/turn.test.ts` | *Turn into*, P1–P4 over generated files (BOM, CRLF, key order, comments, block lists, unicode, `---` in the body); F-01, F-02 (fixed) | J-CONVERT |
 | `server/turn.test.ts` | *Turn into* through the route; F-03, fixed | J-CONVERT |
-| `props/front.test.ts` | where frontmatter ends; F-05 | J-NOTES |
+| `props/front.test.ts` | where frontmatter ends; F-05, fixed | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
@@ -177,7 +177,7 @@ request that found it files it and commits it as above.
 | F-02 | #822 | `props/turn.test.ts` | fixed (#871): F-02 and F-02b plain tests, and P1 and P4 no longer skip a body that opens with a rule |
 | F-03 | #815 | `server/turn.test.ts` | fixed (#845): a plain test |
 | F-04 | #820 | `server/tasks-model.test.ts` | fixed (#869): a plain test, and the model's two-writer step runs in every sequence |
-| F-05 | #816 | `props/front.test.ts` | `it.fails` |
+| F-05 | #816 | `props/front.test.ts` | fixed (#867): a plain test |
 | F-06 | #823 | `props/table-model.test.ts` | fixed (#872): a plain test, and T1 types `<br>` and `\|` |
 | F-07 | #817 | `props/table-model.test.ts` | fixed (#844): a plain test, and T1–T4 expect the refusal |
 | F-08 | #818 | `server/events.test.ts` | fixed (#864): a plain test |
