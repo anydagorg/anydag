@@ -16,6 +16,7 @@
     "server",
     "api",
     "e2e",
+    "qa",
     "desktop",
     "playwright.config.ts",
     "vite.config.ts",
