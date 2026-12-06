@@ -507,7 +507,10 @@ test("find and run opens the row, or makes the event typed, on the day in hand",
   await page.keyboard.press("Escape");
 
   await page.keyboard.press("Control+KeyK");
-  await page.keyboard.type("16:30 Vet");
+  /* The field has the focus before a key is typed: a key sent earlier is lost, and what is read is what is left. */
+  await expect(page.locator("[data-dag-find-input]")).toBeFocused();
+  await page.locator("[data-dag-find-input]").fill("16:30 Vet");
+  await expect(page.locator("[data-dag-find-new-event]")).toHaveText("New event: 16:30 Vet", { useInnerText: true });
   await page.locator("[data-dag-find-new-event]").click();
   await expect(page.locator("[data-dag-find]")).toHaveCount(0);
   await expect(page.locator("[data-dag-caught-event]")).toContainText("Event, Tue, Mar 11, 2031, 16:30 – 17:30: Vet");

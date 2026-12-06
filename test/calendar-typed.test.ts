@@ -115,6 +115,13 @@ describe("the event a row makes", () => {
     expect(paris("1:00-4:00 Night shift", "2031-03-30")?.end).toBe("2031-03-30T04:00+02:00");
   });
 
+  it("is the same read for find and run's words as for the row's: one parser, so the time is taken off once", () => {
+    expect(paris("16:30 Vet", "2031-03-11")).toEqual({ title: "Vet", start: "2031-03-11T16:30+01:00", end: null });
+    expect(readAs("16:30 Vet")).toBe("16:30 – 17:30");
+    /* What is left of the words when their first keys were lost is a name, never a time. */
+    expect(paris("30 Vet", "2031-03-11")).toEqual({ title: "30 Vet", start: "2031-03-11", end: null });
+  });
+
   it("is nothing without a name: a row left empty, or holding only a time, makes no file", () => {
     for (const words of ["", "   ", "16:30", "14:00-15:30 ", "16:30 - "]) expect(paris(words)).toBeNull();
   });
