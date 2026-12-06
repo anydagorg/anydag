@@ -9,6 +9,7 @@ import {
   Search,
   SquareKanban,
 } from "lucide-react";
+import { worked } from "@/note/handoff";
 import {
   useCallback,
   useEffect,
@@ -424,7 +425,7 @@ export function TasksView({
           setDisplay,
         );
       default:
-        return propertyRows(m, { writes, projects, relate: pickers.relate, pickDate: pickers.pickDate });
+        return propertyRows(m, { writes, projects, relate: pickers.relate, pickDate: pickers.pickDate, hand: pickers.handing });
     }
   };
   const menuLabel = (m: MenuFor): string => {
@@ -813,7 +814,12 @@ export function TaskRow({
       }}
       mark={
         <>
-          <StatusButton state={r.task.state} label={r.title} onState={onCheck ? (next) => onCheck(r, next) : undefined} />
+          <StatusButton
+            state={r.task.state}
+            label={r.title}
+            turning={worked(r.task)}
+            onState={onCheck ? (next) => onCheck(r, next) : undefined}
+          />
           {/* The number has its own width, filled or not, so the titles start together. */}
           <span className="dag-tasks__num" data-dag-task-number={r.task.number ?? ""}>
             {r.task.number ? numberText(r.task.number) : null}
@@ -1269,6 +1275,7 @@ function Columns({
                     <StatusButton
                       state={r.task.state}
                       label={r.title}
+                      turning={worked(r.task)}
                       onState={onCheck ? (next) => onCheck(r, next) : undefined}
                     />
                     <span className="dag-tasks__card-title">{r.title}</span>

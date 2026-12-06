@@ -11,6 +11,7 @@
  * each case's expected file instead of comparing. It is how a case is made, never how a failure is
  * fixed: a changed expected file is a change to the format, and is read and reviewed as one.
  */
+import { handedBack, handedTo } from "../src/note/handoff";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -249,6 +250,7 @@ interface NoteEdit {
   project?: ProjectChange;
   join?: JoinChange;
   log?: { at: string; text: string };
+  hand?: { to: string | null; at: string; text?: string };
   turn?: TurnEdit | TurnEdit[];
   adopt?: { project: string };
   upgrade?: { number?: number; project?: string; projects?: string[] };
@@ -270,6 +272,11 @@ const turned = (text: string, edits: TurnEdit | TurnEdit[]): string =>
     text,
   );
 
+/** A task handed to an agent, or back to the person (#733): refused when it cannot be. */
+function handed(text: string, { to, at, text: line }: NonNullable<NoteEdit["hand"]>): string | null {
+  return (to === null ? handedBack(text, { at, text: line }) : handedTo(text, to, { at, text: line })) ?? null;
+}
+
 function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.frontmatter) return withKeys(text, edit.frontmatter, Object.keys(edit.frontmatter));
   /* The task writer: the page's, the server's and every agent's, with making a task's Inbox (#716). */
@@ -290,6 +297,7 @@ function writeNote(text: string, edit: NoteEdit): string | null {
   if (edit.title !== undefined) return withTitle(text, edit.title, "note");
   /* One line at the end of a task's log (#717): only a task keeps one, and an empty line is none. */
   if (edit.log) return taskOf(text) ? (withLogEntry(text, edit.log) ?? null) : null;
+  if (edit.hand) return handed(text, edit.hand);
   if (edit.turn) return turned(text, edit.turn);
   if (edit.adopt) return adoptedBy(text, edit.adopt.project);
   /* The lines written before v0.2, made the new ones (#722): refused when there is nothing to write. */

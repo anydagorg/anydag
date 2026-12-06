@@ -66,11 +66,11 @@ test("a task's status is changed from its word by the keyboard, and only its lin
   await expect(line).toBeVisible();
 
   /* Under the title, in the order the drawing gives: status, priority, project, the week (#727), due,
-     then the tags. */
+     who it is handed to (*Hand to* while nobody has it, #733), then the tags. */
   const title = await page.locator("[data-dag-note-title]").boundingBox();
   expect((await line.boundingBox())!.y).toBeGreaterThan(title!.y);
   const words = line.locator(".dag-fileline__word");
-  await expect(words).toHaveText(["Todo", "Medium", "Project", "Week", "Due date", "writing", "launch"]);
+  await expect(words).toHaveText(["Todo", "Medium", "Project", "Week", "Due date", "Hand to", "writing", "launch"]);
   /* A property with no value is its name, quiet; a set one is not. */
   await expect(lineWord(page, "project")).toHaveAttribute("data-unset", "");
   await expect(lineWord(page, "priority")).not.toHaveAttribute("data-unset", "");
