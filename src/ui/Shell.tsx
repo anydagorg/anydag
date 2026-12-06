@@ -360,6 +360,7 @@ export function Shell({
   trashOpen,
   openTrash,
   assistantOpen,
+  searchOpen,
   openAssistant,
   openHome,
   open,
@@ -424,6 +425,8 @@ export function Shell({
   openTrash(): void;
   /** The Assistant page (`?chat=`), and the way to it — on a chat, or `1` for the newest. */
   assistantOpen: boolean;
+  /** The Search page (`?search=`) is open: a page and not a place, so no place row is current. */
+  searchOpen: boolean;
   openAssistant(chat?: string | null): void;
   /** Home: nothing open, the welcome card, as a new history entry — what the AnyDag logo does. */
   openHome(): void;
@@ -1252,6 +1255,7 @@ export function Shell({
                 dismiss();
               }}
               assistantOpen={assistantOpen}
+              searchOpen={searchOpen}
               trashOpen={trashOpen}
               onTrash={() => {
                 openTrash();
