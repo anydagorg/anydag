@@ -291,6 +291,52 @@ test("what is overdue and due today is under Today; tomorrow's and a done one ar
   await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(`${folder}/rent`);
 });
 
+/** A theme token's computed colour, resolved on the page so it is the value the surface wears. */
+const tokenColour = (page: Page, variable: string) =>
+  page.evaluate((v) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${v})`;
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, variable);
+
+/* #855: Home said an overdue task in the fact voice (regular, slate), the same as *Due today* under it;
+   on All tasks and in a project the same words are heavy and `dangerText`. It is the *needs you* state,
+   so the words at the row's end are heavy and `dangerText` in every theme, and the name stays regular. */
+for (const theme of ["paper", "paper-dark", "neutral", "neutral-dark"]) {
+  test(`an overdue task on Home is the needs you state: heavy, in dangerText, in words · ${theme}`, async ({ page }) => {
+    const task = (name: string, title: string, due: string) =>
+      fs.writeFileSync(
+        path.join(BOARDS, `${folder}/${name}.note.md`),
+        `---\ntitle: ${title}\nkind: task\nstate: todo\ndue: ${due}\n---\n`,
+      );
+    task("late", "File the taxes", day(-2));
+    task("rent", "Pay rent", day(0));
+
+    await page.goto(`/?theme=${theme}`);
+    const today = page.locator('[data-dag-home-section="today"]');
+    const late = today.locator(`[data-dag-home-due-item="${folder}/late"]`);
+    await expect(late).toBeVisible({ timeout: 10_000 });
+    await expect(late).toHaveAttribute("data-needs", "");
+    const end = late.locator(".dag-listrow__end > span");
+    await expect(end).toContainText("Overdue");
+    expect(Number(await end.evaluate((el) => getComputedStyle(el).fontWeight))).toBeGreaterThanOrEqual(600);
+    expect(await end.evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(page, "--dag-color-dangerText"));
+    /* Heavy means needs you, and only those words: the name stays regular. */
+    expect(Number(await late.locator(".dag-home__open").evaluate((el) => getComputedStyle(el).fontWeight))).toBeLessThan(600);
+
+    /* *Due today* is not that state: it stays the quiet fact. */
+    const due = today.locator(`[data-dag-home-due-item="${folder}/rent"]`);
+    await expect(due).toBeVisible();
+    await expect(due).not.toHaveAttribute("data-needs", "");
+    const quiet = due.locator(".dag-listrow__end > span");
+    expect(Number(await quiet.evaluate((el) => getComputedStyle(el).fontWeight))).toBeLessThan(600);
+    expect(await quiet.evaluate((el) => getComputedStyle(el).color)).toBe(await tokenColour(page, "--dag-color-slate"));
+  });
+}
+
 test("Home is headed by the date, in one column the same at 1440, 1024 and 390 px", async ({ page }) => {
   await page.goto("/");
   const date = page.locator("[data-dag-home-date]");

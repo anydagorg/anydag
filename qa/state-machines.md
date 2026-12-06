@@ -94,4 +94,4 @@ Not a state machine of the app, but the tokenizer's: `line`, `string`, `mono` (b
 |---|---|---|
 | any generated source, 12 types | no throw; every diagnostic on a line of the source | held (G1, G2; 3,000 runs) |
 | an edge to an id nothing declares | an error, not an invented card | held (G3) |
-| an unclosed backtick at the end of a line | the line ends there | **broken F-11** (the next line is swallowed; errors land a line early) |
+| an unclosed backtick at the end of a line | the line ends there | held since #870 (`E_UNTERMINATED_STRING` on its line; F-11 was the next line swallowed) |

@@ -855,7 +855,7 @@ export function tidy(diag: Diagnostic[]): Diagnostic[] {
    * `calls`. All three describe the pipes. Once the Mermaid sniffer has said *pipes*, and said what
    * to write instead, the other three are three more lines to read before reaching the same fix.
    */
-  const CAUSES: string[] = [CODES.E_MERMAID_SYNTAX, CODES.E_UNESCAPED_QUOTE];
+  const CAUSES: string[] = [CODES.E_MERMAID_SYNTAX, CODES.E_UNESCAPED_QUOTE, CODES.E_UNTERMINATED_STRING];
   const explained = new Set(diag.filter((d) => CAUSES.includes(d.code)).map((d) => d.line));
 
   const seen = new Set<string>();
