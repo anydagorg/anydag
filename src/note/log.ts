@@ -154,3 +154,57 @@ export function logStamp(at: Date | number = Date.now(), zone: string = currentZ
   const two = (n: number) => String(n).padStart(2, "0");
   return `${String(w.year).padStart(4, "0")}-${two(w.month)}-${two(w.day)} ${two(w.hour)}:${two(w.minute)}`;
 }
+
+/**
+ * A task's file cut where its page draws it (#727, T5.2): the frontmatter, the **description** — the
+ * text the note's editor holds — and the **log**, which the page draws as rows under it and never
+ * hands to the editor. BlockNote never parses or writes a byte of a note (`markdown.ts`), and the log
+ * is no exception: it is not one of the editor's blocks, so typing in the description cannot rewrite
+ * it, and a line added to it is `withLogEntry`'s one append, written by the server.
+ *
+ * The cut is at the start of the blank lines above the `## Log` heading, so the description ends on
+ * its own last line and those blank lines go with the log: the description the editor gives back
+ * untouched is the bytes it was given, and {@link joinLog} of the three is the text, byte for byte —
+ * a CRLF file, a byte-order mark, a log with no entry yet. A file with no log section (`logStart`)
+ * is all description, and its log is `""`.
+ *
+ * `front` is the frontmatter as `splitNote` reads it — the block with its last line break, or the
+ * byte-order mark of a file that has none.
+ */
+export interface LogParts {
+  front: string;
+  body: string;
+  log: string;
+}
+
+export function logParts(text: string): LogParts {
+  const start = bodyStart(text);
+  const front = text.slice(0, start);
+  const at = logStart(text);
+  if (at < 0) return { front, body: text.slice(start), log: "" };
+  /* Back over the blank lines above the heading: each is a line that ends where `cut` starts. */
+  let cut = at;
+  while (cut > start) {
+    const from = Math.max(start, text.lastIndexOf("\n", cut - 2) + 1);
+    if (text.slice(from, cut).trim() !== "") break;
+    cut = from;
+  }
+  return { front, body: text.slice(start, cut), log: text.slice(cut) };
+}
+
+/**
+ * The description and the log back together, as `logParts` cut them. `was` is the description as
+ * the file last held it: given back unchanged, the two are joined exactly as they were, so a save
+ * of a description nobody touched writes nothing. A description that was changed is kept apart from
+ * the heading by a line break of the log's own kind — ended when its last line has none, and a blank
+ * line between when the log has none above it — so the `## Log` heading never joins the paragraph
+ * above it.
+ */
+export function joinLog(body: string, log: string, was: string = body): string {
+  if (!log || !body) return body + log;
+  const eol = log.includes("\r\n") ? "\r\n" : "\n";
+  let gap = body.endsWith("\n") ? "" : eol;
+  const blankAbove = /\n[ \t]*\r?\n$/.test(body) || /^[ \t]*\r?\n/.test(log);
+  if (body !== was && !blankAbove) gap += eol;
+  return body + gap + log;
+}

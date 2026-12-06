@@ -461,6 +461,42 @@ strip of days.
 - `npm run check:design` holds three parts of this: the four bands and their order, the three answers
   and theirs, and a count whose bar is a `progressbar` that says its value.
 
+### A task beside the list, and its page
+
+**A task opens beside the list, and the page splits** (#727, decisions T4.2, T5.0 and T5.2 of the
+design refresh): every page that lists tasks — Tasks, This week and Inbox — draws its list inside
+`TaskSplit` (`src/ui/TaskBeside.tsx`, `dag-tasks-split`). The split is inside the page, so the side
+panel stays Details or the Assistant.
+
+- **The list narrows to the mark, the number and the title** (`data-dag-tasks-split`): its facts, its
+  three slots, its `⋯` and the New task row's pills go, and the task open is the row's `current`
+  state; Inbox's four answers go with the facts, and the task's status word answers instead. The
+  task takes the rest of the page (`TaskBeside`, `dag-tasks-split__task`) at the reading
+  column, with two buttons at its corner (`dag-tasks-split__acts`): *Open as a page*
+  (`data-dag-taskbeside-page`) and *Close* (`data-dag-taskbeside-close`).
+- **J and K walk the list and the task follows**, the focus staying in the list: they are the list's
+  own keys, and the split hears the focus land on a row. **Enter opens it as a page in its own tab**;
+  **Escape closes it**, after a selection (*The keys every page shares*), and the focus stays on the row.
+- **On a page narrower than `TASK_BESIDE_MIN` (760px) a task opens as its page**, as it does from a
+  board of tasks. The page is measured, not the window: at a 1024px window the docked sidebar leaves
+  the page 768px, which still splits. The number is written once, there.
+- **A task is one column, in the file's order, beside the list and as a page alike**: the title with
+  its number after it, mono and `slate` (`dag-note-view__number`), drawn once; the property line
+  (*The property line*); the description in the note's editor; the sub-tasks as list rows
+  (`dag-tasksec`, `data-dag-subtask`) with a field to add one (`data-dag-subtask-add`); then the log
+  (`dag-tasklog`), the day then the words, a line the app wrote in `slate` and one a person or an
+  agent wrote in `ink`, with a field to add a line (`data-dag-tasklog-add`). A section's heading is
+  its name in `ink`, strong, what it holds quiet after it.
+- **The log is never the editor's**: the page cuts the file in three (`logParts`, `src/note/log.ts`)
+  and hands the editor the description alone, so typing never rewrites the frontmatter or the log. A
+  line is added by the server's one append (`POST /__board/task/log`), and lands as the file's last.
+- **A field is the one outlined control, with the focus ring on the field** while its input has the
+  focus; under 720px it and a sub-task's row are 44px tall.
+- `npm run check:design` holds four parts of this: every page that lists tasks draws the split; the
+  narrow list hides its facts and its end; the width is one number, the one named here; and
+  the task's page hands the editor the cut and adds a log line through the route, never by writing
+  the log itself.
+
 ## Controls
 
 All of these are in `src/ui/controls.tsx`. They are the browser's own elements underneath (a

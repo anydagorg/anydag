@@ -1,10 +1,10 @@
-import { X } from "lucide-react";
+import { CircleSlash, Flag, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import type { Spot } from "@/calendar/menu";
 import { numberText, PRIORITY_LABEL, STATE_LABEL, overdue, type Task, type TaskChange, type TaskFacts } from "@/note/task";
 
-import { LineItem, LineWord, shutMenu } from "./FileLine";
+import { LineFact, LineItem, LineWord, shutMenu } from "./FileLine";
 import { ProjectChip } from "./ProjectBar";
 import { PropLine, PropNone, PropPress, PropSection } from "./PropLine";
 import { dueText, overdueText, PriorityMark, TaskGlyph } from "./TaskGlyph";
@@ -13,6 +13,7 @@ import { TasksMenu, under, type MenuRow } from "./TasksMenu";
 import { changedWords, dueDistance, waitingOn } from "./taskModel";
 import { dayRows, PlanMark, usePlanNow, weekRows, weekSpan, weekWords } from "./TaskPlan";
 import { planChangeFor, type PlanChange, type PlanNow } from "@/note/plan";
+import type { Milestone } from "@/note/project";
 
 /**
  * A task's properties on its own page (#311), two ways: **in Details** (#670), one property line
@@ -39,6 +40,11 @@ export interface TaskProps {
   id?: string | null;
   /** The task it is a sub-task of (#718), from the listing: its title, or `null` when it is gone. */
   parent?: ParentLine;
+  /** The milestone its `milestone:` line names (#719), and its project's milestones to choose from. */
+  milestone?: string;
+  milestones?: readonly Milestone[];
+  /** Choose a milestone of its project, or none: the `milestone:` line. */
+  onMilestone?(name: string | null): void;
 }
 
 /** A sub-task's parent as its page names it: the number its `parent:` line says, and that task's title — `null` once it is gone. */
@@ -66,10 +72,40 @@ function ParentWords({ parent }: { parent: ParentLine }) {
   );
 }
 
-type Field = "status" | "priority" | "project" | "due" | "start" | "week" | "day";
+type Field = "status" | "priority" | "project" | "milestone" | "due" | "start" | "week" | "day";
+
+/**
+ * A project's milestones as a menu (#727): no milestone, then each by its name with its day. A task
+ * names one by its `milestone:` line, which means nothing without a project.
+ */
+const milestoneRows = (
+  milestones: readonly Milestone[],
+  now: string | undefined,
+  pick: (name: string | null) => void,
+): MenuRow[] => [
+  {
+    key: "none",
+    label: "No milestone",
+    icon: <CircleSlash size={14} strokeWidth={2} aria-hidden="true" />,
+    checked: !now,
+    data: { "data-dag-task-menu-milestone": "" },
+    onPick: () => pick(null),
+  },
+  ...milestones.map(
+    (m): MenuRow => ({
+      key: m.name,
+      label: m.name,
+      icon: <Flag size={14} strokeWidth={2} aria-hidden="true" />,
+      hint: m.date ? dueText(m.date) : undefined,
+      checked: now?.trim().toLowerCase() === m.name.trim().toLowerCase(),
+      data: { "data-dag-task-menu-milestone": m.name },
+      onPick: () => pick(m.name),
+    }),
+  ),
+];
 
 /** The menu a property opens, and the date inputs *Pick a date…* opens the browser's picker on. */
-function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
+function useMenus({ task, onChange, projects, project, onProject, milestone, milestones, onMilestone }: TaskProps) {
   const [menu, setMenu] = useState<{ field: Field; at: Spot; opener: HTMLElement } | null>(null);
   const now = usePlanNow();
   /* A week and a day are written together, under the rule that keeps the day inside its week (#720). */
@@ -83,6 +119,8 @@ function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
         return priorityRows(task.priority ?? null, (priority) => priority !== (task.priority ?? null) && onChange({ priority }));
       case "project":
         return projectRows(projects, project, (name) => name !== project && onProject(name));
+      case "milestone":
+        return milestoneRows(milestones ?? [], milestone, (name) => onMilestone?.(name));
       case "due":
         return dueRows(
           task.due ?? null,
@@ -111,6 +149,7 @@ function useMenus({ task, onChange, projects, project, onProject }: TaskProps) {
           status: "Status",
           priority: "Priority",
           project: "Project",
+          milestone: "Milestone",
           due: "Due date",
           start: "Start date",
           week: "Week",
@@ -200,11 +239,8 @@ export function TaskPanel(props: TaskProps) {
           `Project: ${chosen ? chosen.title : "none"}`,
         )}
       </PropLine>
-      {task.who ? (
-        <PropLine name="Who" hook="who">
-          <span data-dag-taskbar-who={task.who}>{task.who}</span>
-        </PropLine>
-      ) : null}
+      {chosen && hasMilestones(props) ? <MilestoneLine milestone={props.milestone} pick={pick} /> : null}
+      {task.who ? <WhoLine who={task.who} /> : null}
       <PlanRows task={task} now={now} pick={pick} />
       <PropLine name="Starts" hook="start" htmlFor={`${props.id ?? "task"}-start`}>
         <DateField
@@ -235,15 +271,16 @@ export function TaskPanel(props: TaskProps) {
 
 /**
  * A task's words on the property line under its title (#679, decisions 4.2 and 5.3): its status with
- * the state mark in front, its priority, its project and its due date, each pressed to open the menu
- * Details opens for it, writing through the same `onChange`. A property not set is its name, quiet,
- * so it can be set from here. *Overdue, Tue 1 Dec* and *Waiting for you* are heavy: they need the
- * person. The rest — the plan, the start, who, the parent — is in Details. Items of a {@link FileLine},
- * which the page draws round these and the file's tags.
+ * the state mark in front, its priority, its project, its milestone (once its project has any), its
+ * week and the day picked in it (#727, as T5.0 drew the line), its due date, and who it is handed to —
+ * each pressed to open the menu Details opens for it, writing through the same `onChange`, but who,
+ * a fact until *Hand to* (#733). A property not set is its name, quiet, so it can be set from here.
+ * *Overdue, Tue 1 Dec* and *Waiting for you* are heavy: they need the person. The start and the parent
+ * are in Details. Items of a {@link FileLine}, which the page draws round these and the file's tags.
  */
 export function TaskWords(props: TaskProps) {
   const { task, editable, projects, project } = props;
-  const { open, element, pickers, showing } = useMenus(props);
+  const { open, element, pickers, showing, now } = useMenus(props);
   const chosen = project ? projects.find((p) => p.name === project) : undefined;
   const late = overdue(task);
   const waiting = waitingOn(task);
@@ -294,6 +331,9 @@ export function TaskWords(props: TaskProps) {
           unset: !chosen,
         })}
       </LineItem>
+      {/* Its milestone, once its project has any to choose from (#727). */}
+      {chosen && hasMilestones(props) ? <MilestoneWord milestone={props.milestone} word={word} /> : null}
+      <PlanWords task={task} now={now} word={word} />
       <LineItem hook="due">
         {word(
           "due",
@@ -305,7 +345,76 @@ export function TaskWords(props: TaskProps) {
         {pickers}
         {element}
       </LineItem>
+      {/* Who it is handed to: a fact here, changed by *Hand to* (#733). */}
+      {task.who ? (
+        <LineItem hook="who">
+          <LineFact data-dag-fileline-who={task.who}>{task.who}</LineFact>
+        </LineItem>
+      ) : null}
     </>
+  );
+}
+
+type WordFn = (
+  field: Field,
+  value: string,
+  children: ReactNode,
+  label: string,
+  how?: { needs?: boolean; unset?: boolean },
+) => ReactNode;
+
+/** Whether a task's project has milestones to choose from, or the task names one anyway. */
+const hasMilestones = (props: TaskProps): boolean => Boolean(props.milestones?.length || props.milestone);
+
+/** The week a task is planned for, and the day picked inside it (#720): a day only once there is a week. */
+function PlanWords({ task, now, word }: { task: Task; now: ReturnType<typeof useMenus>["now"]; word: WordFn }) {
+  return (
+    <>
+      <LineItem hook="week">
+        {word("week", task.week ?? "", task.week ? weekWords(task.week, now) : "Week", `Week: ${task.week ?? "none"}`, {
+          unset: !task.week,
+        })}
+      </LineItem>
+      {task.week ? (
+        <LineItem hook="day">
+          {word("day", task.day ?? "", task.day ? dueText(task.day, now.today) : "Day", `Day: ${task.day ?? "none"}`, {
+            unset: !task.day,
+          })}
+        </LineItem>
+      ) : null}
+    </>
+  );
+}
+
+/** The milestone's word on the line: its name, or *Milestone*, quiet, to choose one. */
+function MilestoneWord({ milestone, word }: { milestone?: string; word: WordFn }) {
+  return (
+    <LineItem hook="milestone">
+      {word("milestone", milestone ?? "", milestone ?? "Milestone", `Milestone: ${milestone ?? "none"}`, { unset: !milestone })}
+    </LineItem>
+  );
+}
+
+/** Details' *Milestone* line, once the task's project has any (#727). */
+function MilestoneLine({ milestone, pick }: { milestone?: string; pick: PickFn }) {
+  return (
+    <PropLine name="Milestone" hook="milestone">
+      {pick(
+        "milestone",
+        milestone ?? "",
+        milestone ? <span>{milestone}</span> : <PropNone />,
+        `Milestone: ${milestone ?? "none"}`,
+      )}
+    </PropLine>
+  );
+}
+
+/** Details' *Who* line: who the task is handed to, a fact until *Hand to* (#733). */
+function WhoLine({ who }: { who: string }) {
+  return (
+    <PropLine name="Who" hook="who">
+      <span data-dag-taskbar-who={who}>{who}</span>
+    </PropLine>
   );
 }
 
