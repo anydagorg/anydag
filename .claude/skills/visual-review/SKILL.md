@@ -75,11 +75,19 @@ comment. **You do the judgement**, and only on the pairs it hands you.
    every surface at that commit and prints JSON naming a folder and a `report` path.
 2. Open every picture in `after/`, light and dark side by side, with `DESIGN.md` and
    `references/critique.md`. Look **across** surfaces as much as at each: the same control drawn
-   two ways, two spacings for one kind of gap, a page that forgot dark mode.
+   two ways, two spacings for one kind of gap, a page that forgot dark mode. Judge against section 8
+   of the critique too, the design refresh's decisions (`docs/design-refresh/DECISIONS.md`): each of
+   its rules names its decision and says *must fix* or *should fix*. Look at 1440, 1024 and 390 px
+   and in all four themes (Paper, Paper Dark, Neutral, Neutral Dark); the specs photograph most
+   surfaces at one width, so take the other widths with a browser where a rule depends on one
+   (the shell, the header, the side panel and the sheets).
 3. Write `report.md` at that path: a short verdict, then one section per finding with its pictures
    (relative paths), what is wrong, the rule, and how much it matters. Sort the most visible first.
 4. Show the person the report's path and the top findings, and offer to file each as an issue
-   (`status: triage`). Do not fix anything as part of the audit.
+   (`status: triage`): a *must fix* as `type: bug`, `qa: baseline`, `area: design`, `severity: major` or
+   `minor`, a *should fix* as `minor` or `cosmetic`, each naming its journey, the surface, the width,
+   the theme and the rule with its decision number. Check for an open issue on the same thing first.
+   Do not fix anything as part of the audit.
 
 ## Never
 
