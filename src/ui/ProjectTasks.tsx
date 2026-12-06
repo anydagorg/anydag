@@ -272,47 +272,51 @@ export function ProjectTasks({
           No tasks yet. {onList ? "Type a title below" : "Press N to type a title and"} to add one to the Backlog.
         </p>
       ) : null}
-      {!onList ? (
+      {onList ? (
+        <>
+          {empty
+            ? null
+            : groups.map((g) => (
+                <Group
+                  key={g.key}
+                  group={g}
+                  label={headingOf(g, milestones.length)}
+                  folded={isFolded(g)}
+                  onToggle={() => setChosen((had) => ({ ...had, [g.key]: !isFolded(g) }))}
+                  onMore={
+                    g.milestone && !locked
+                      ? (opener) => setHeading({ milestone: g.milestone!.name, at: under(opener), opener })
+                      : undefined
+                  }
+                >
+                  {g.rows.length ? rowsOf(g) : null}
+                </Group>
+              ))}
+          <NewTaskRow
+            draft={making}
+            onDraft={setDraft}
+            projects={projects}
+            locked={locked}
+            field={field}
+            onMade={onMade}
+            placeholder={`New task in ${title}`}
+            fixedProject
+          />
+          {locked ? null : (
+            <Button
+              variant="quiet"
+              size="sm"
+              className="dag-projectpage__add"
+              data-dag-milestone-add=""
+              onClick={() => setEditing({ was: null })}
+            >
+              <Plus size={14} strokeWidth={2} aria-hidden="true" />
+              Add milestone
+            </Button>
+          )}
+        </>
+      ) : (
         <TaskBoard {...board.boardProps} chip={noChip} />
-      ) : empty ? null : (
-        groups.map((g) => (
-          <Group
-            key={g.key}
-            group={g}
-            label={headingOf(g, milestones.length)}
-            folded={isFolded(g)}
-            onToggle={() => setChosen((had) => ({ ...had, [g.key]: !isFolded(g) }))}
-            onMore={
-              g.milestone && !locked
-                ? (opener) => setHeading({ milestone: g.milestone!.name, at: under(opener), opener })
-                : undefined
-            }
-          >
-            {g.rows.length ? rowsOf(g) : null}
-          </Group>
-        ))
-      )}
-      <NewTaskRow
-        draft={making}
-        onDraft={setDraft}
-        projects={projects}
-        locked={locked}
-        field={field}
-        onMade={onMade}
-        placeholder={`New task in ${title}`}
-        fixedProject
-      />
-      {locked ? null : (
-        <Button
-          variant="quiet"
-          size="sm"
-          className="dag-projectpage__add"
-          data-dag-milestone-add=""
-          onClick={() => setEditing({ was: null })}
-        >
-          <Plus size={14} strokeWidth={2} aria-hidden="true" />
-          Add milestone
-        </Button>
       )}
       <TaskLayers
         list={list}

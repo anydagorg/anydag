@@ -53,6 +53,8 @@
 /* As a board (#732) its columns stand in the same column of the page, scrolling sideways, each as
    tall as what it holds up to most of the window, past which its cards scroll in it. */
 .dag-projectpage > .dag-tasks__columns { flex: none; min-height: 240px; max-height: max(360px, 70vh); padding: 12px 16px 12px 20px; }
+/* A card brought into view clears the selection's bar, which lies over the foot of the page. */
+.dag-projectpage .dag-tasks__card { scroll-margin-bottom: 64px; }
 @container dag-projectpage (max-width: 539px) {
   .dag-projectpage > .dag-tasks__columns { scroll-padding-inline: 20px; scroll-snap-type: x proximity; }
   .dag-projectpage .dag-tasks__column { scroll-snap-align: start; }

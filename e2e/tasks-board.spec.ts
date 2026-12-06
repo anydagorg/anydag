@@ -213,6 +213,7 @@ test("a project's page offers the board too: its own cards, moved by S and a num
   await expect(title(page, a)).toBeFocused();
   await expect(main.locator("[data-dag-task-card]")).toHaveCount(1);
   await expect(card(page, a).locator(".dag-project-chip")).toHaveCount(0);
+  await expect(main.locator("[data-dag-task-new], [data-dag-milestone-add]")).toHaveCount(0);
 
   await page.keyboard.press("s");
   await page.keyboard.press("5");
