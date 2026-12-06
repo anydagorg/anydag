@@ -104,7 +104,7 @@ test("a drop the server refuses says why at the foot, in its words, and the card
   await boardPage(page, one);
   /* The answer `recompute` gives when a note kept changing underneath a write (`server/http.ts`), as recorded. */
   const said = `\`${one}\` kept changing underneath that write; try again`;
-  await page.route("**/__board/task", (route) =>
+  await page.route("**/__board/task*", (route) =>
     route.request().method() === "POST"
       ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: said }) })
       : route.continue(),
