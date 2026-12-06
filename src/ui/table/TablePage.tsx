@@ -434,7 +434,8 @@ export function TablePage({
     <div className="dag-app dag-app--table" data-dag-tablepage={name}>
       <Toolbar
         boardName={loadProblem ? null : name}
-        title={loadProblem ? undefined : title}
+        /* A failed file is no file to rename, so the bar says what was asked for (#860). */
+        title={loadProblem ? name : title}
         kind={loadProblem ? undefined : "table"}
         onBoards={onBrowse}
         more={[

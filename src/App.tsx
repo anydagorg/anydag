@@ -910,6 +910,9 @@ export function App() {
         row={
           <WindowRow
             tabs={tabs}
+            tasks={list.tasks}
+            projects={list.projects}
+            events={list.events}
             active={active}
             titles={list.titles}
             onSwitch={switchTab}
@@ -2274,8 +2277,9 @@ function QuizApp({
   const problem = file.state.status === "problem" ? file.state.problem : null;
   /* A run that has its questions draws the header itself, with the count and its way out. */
   const asking = running && !problem && file.state.status !== "loading" && runFrom !== null;
-  /* What the header says the page is, which a file with a problem cannot. */
-  const where = problem ? { boardName: null } : { boardName: name, title, kind: "quiz" as const };
+  /* What the header says the page is. A file with a problem is no file to rename, copy a link to or tag, so
+     it has no name in the vault's sense; it says what was asked for (#860). */
+  const where = problem ? { boardName: null, title: name } : { boardName: name, title, kind: "quiz" as const };
   /* A run's header is the count and a way out; the exports stay in More. */
   const exportMenu = id && !asking ? <ExportButton key={name} what="quiz" options={QUIZ_EXPORTS} onExport={exportQuiz} /> : null;
   /* The header, and under it the question of two writers: the form's, and a run's own parts (#680). */
@@ -2913,7 +2917,7 @@ function NoteApp({
       {!snapshot && (
         <Toolbar
           boardName={problem ? null : name}
-          title={problem ? undefined : title}
+          title={problem ? name : title}
           kind={problem ? undefined : "note"}
           onBoards={openBrowser}
           display={projectPage?.display}
@@ -3796,7 +3800,8 @@ function BoardApp({
       {!snapshot && (
         <Toolbar
           boardName={problem ? null : boardName}
-          title={board?.title}
+          /* A failed file is no file to rename, so the bar says what was asked for instead (#860). */
+          title={problem ? (boardName ?? undefined) : board?.title}
           kind={!problem && boardName ? "board" : undefined}
           onBoards={openBrowser}
           more={

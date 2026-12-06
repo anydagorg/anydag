@@ -230,18 +230,45 @@ function delimiterCells(line: string): Segment[] | null {
   return cells;
 }
 
-/** A cell as a person reads it: `\|` is a pipe and `<br>` a line break. */
+/** A `<br>` as the file writes a break: `<br>`, `<br/>`, `<br />`, in any case. */
+const BR = "<br\\s*\\/?>";
+
+/**
+ * A cell as a person reads it. A run of backslashes before a `|` or a `<br>` is an escape:
+ *
+ * - before a `|`, one backslash is dropped (`\|` is a pipe, `\\|` a backslash and a pipe);
+ * - before a `<br>`, the run is halved, as CommonMark does a `\\`: an odd run leaves the tag as the
+ *   text `<br>` itself, an even one reads it as a line break.
+ *
+ * A `<br>` with no backslash is a line break. Any other backslash is itself.
+ */
 export function cellText(raw: string): string {
-  return raw.replace(/<br\s*\/?>/gi, "\n").replace(/\\\|/g, "|");
+  return raw.replace(new RegExp(`(\\\\+)?(${BR}|\\|)`, "gi"), (_, run: string | undefined, token: string) => {
+    const k = run?.length ?? 0;
+    if (token === "|") return "\\".repeat(Math.max(k - 1, 0)) + token;
+    return "\\".repeat(k >> 1) + (k % 2 ? token : "\n");
+  });
 }
 
-/** A cell as the file writes it: one line, a pipe escaped, a break as `<br>`. */
+/**
+ * A cell as the file writes it: one line, each line trimmed, a pipe escaped, a break as `<br>` — and
+ * what `cellText` would read as one of those written so it reads as itself: a backslash is added
+ * before a `|`, a literal `<br>` takes one more than the backslashes before it doubled, and a
+ * backslash before a break is doubled. `cellText(cellSource(t))` is `t` for any text whose lines have
+ * no white space at either end.
+ */
 export function cellSource(text: string): string {
   return text
     .replace(/\r\n?/g, "\n")
-    .replace(/\|/g, "\\|")
     .split("\n")
-    .map((l) => l.trim())
+    .map((l) =>
+      l
+        .trim()
+        .replace(new RegExp(`(\\\\*)(${BR}|\\|)`, "gi"), (_, run: string, token: string) =>
+          token === "|" ? `${run}\\|` : `${run}${run}\\${token}`,
+        ),
+    )
+    .map((l, i, all) => (i < all.length - 1 ? l.replace(/(\\+)$/, "$1$1") : l))
     .join("<br>")
     .trim();
 }

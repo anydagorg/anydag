@@ -1,6 +1,5 @@
 import {
   CalendarDays,
-  FileText,
   GraduationCap,
   Home,
   Inbox,
@@ -10,17 +9,16 @@ import {
   Plus,
   Search,
   Sparkles,
-  Table2,
   Trash2,
   Waypoints,
-  Workflow,
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import type { Spot } from "@/calendar/menu";
-import { FileIcon as AttachmentIcon } from "@/files/FileIcon";
 import { IconButton } from "@/ui/controls";
+import { FileMark } from "@/ui/FileMark";
+import type { Kinds } from "@/ui/filter";
 import { startDrag } from "@/ui/pointerDrag";
 import { tablistKeyDown } from "@/ui/tablistKeys";
 import { TasksMenu } from "@/ui/TasksMenu";
@@ -28,7 +26,8 @@ import { TasksMenu } from "@/ui/TasksMenu";
 import { middle } from "./intent";
 import { useViewsOfPlaces } from "@/ui/keptStore";
 import { keptIdOf, tasksPlaceOf } from "@/ui/taskPlaces";
-import { fileOf, kindOf, tabLabel, type Tab, type TabKind, type Tabs } from "./model";
+import { fileOf, isFileKind, kindOf, tabLabel, type Tab, type TabKind, type Tabs } from "./model";
+import type { FileKind } from "@/board/useBoard";
 
 /* The chords, as the menu names them — Ctrl, or ⌘ on a Mac (`keys.ts`). */
 const MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform ?? "");
@@ -36,12 +35,8 @@ const SHORT = { close: MAC ? "⌘W" : "Ctrl+W", reopen: MAC ? "⇧⌘T" : "Ctrl+
 
 const SMALL = { size: 14, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-/** Each kind of tab's mark — the sidebar's, so a tab and the row it came from wear the same one. */
+/** Each page's mark. A file's is `FileMark`, the sidebar's own function, so a tab and the row it came from wear the same one. */
 const KIND_ICON = {
-  board: Workflow,
-  note: FileText,
-  quiz: GraduationCap,
-  table: Table2,
   tasks: ListTodo,
   calendar: CalendarDays,
   graph: Waypoints,
@@ -50,19 +45,24 @@ const KIND_ICON = {
   assistant: Sparkles,
   search: Search,
   home: Home,
-} satisfies Record<Exclude<TabKind, "file">, LucideIcon>;
+} satisfies Record<Exclude<TabKind, FileKind>, LucideIcon>;
 
-export function TabMark({ place }: { place: string }) {
+export function TabMark({ place, kinds }: { place: string; kinds: Kinds }) {
+  const file = fileOf(place);
+  /* A file's tab wears its row's mark — a task's status, a project's briefcase, an event's calendar (#862). */
+  if (file) return <FileMark entry={file} kinds={kinds} />;
   const kind = kindOf(place);
-  if (kind === "file") return <AttachmentIcon name={fileOf(place)?.name ?? ""} {...SMALL} />;
   if (kind === "tasks" && tasksPlaceOf(place) === "inbox") return <Inbox {...SMALL} aria-hidden="true" />;
   if (kind === "tasks" && keptIdOf(tasksPlaceOf(place))) return <ListFilter {...SMALL} aria-hidden="true" />;
+  if (isFileKind(kind)) return <FileMark entry={{ kind, name: "" }} kinds={kinds} />;
   const Icon = KIND_ICON[kind];
   return <Icon {...SMALL} aria-hidden="true" />;
 }
 
 interface Props {
   tabs: Tabs;
+  /** The listing's tasks, projects and events, so a file's tab wears the mark its row does. */
+  kinds: Kinds;
   /** The tab in front: the address's, which may be a render ahead of `tabs.active`. */
   active: string;
   titles: Readonly<Record<string, string>>;
@@ -88,7 +88,7 @@ interface Props {
  * there on every page anyway, and nothing moves when a second tab opens. Under 720px the strip folds
  * into the title of the tab in front and a count (`WindowRow`).
  */
-export function DocTabs({ tabs, active, titles, onSwitch, onClose, onCloseOthers, onReopen, onMove, onNew }: Props) {
+export function DocTabs({ tabs, kinds, active, titles, onSwitch, onClose, onCloseOthers, onReopen, onMove, onNew }: Props) {
   const views = useViewsOfPlaces(tabs.list.map((t) => t.place));
   const scroll = useRef<HTMLDivElement>(null);
   /* The tab whose menu is open, and where. */
@@ -199,7 +199,7 @@ export function DocTabs({ tabs, active, titles, onSwitch, onClose, onCloseOthers
                 }}
                 onKeyDown={onKeyDown(tab.id, at)}
               >
-                <TabMark place={tab.place} />
+                <TabMark place={tab.place} kinds={kinds} />
                 <span className="dag-doctabs__label">{label}</span>
               </button>
               {/* The pointer's way to close. A tablist may hold only tabs, so it is out of the
