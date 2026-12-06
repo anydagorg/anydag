@@ -37,6 +37,22 @@ function subjectLines(s: Subject & { home: boolean }): string[] {
 }
 
 /**
+ * A chat *Hand to* started (#733): the subject is a task handed to the Assistant, its text is the
+ * brief, and the turn's end is the app's — the reply's last paragraph is written to the task's log
+ * and the task comes back In review. The model is told what the app will do with its words rather
+ * than asked to change the task's state, so a turn that ends any way leaves the file the same.
+ */
+function taskLines(s: Subject): string[] {
+  return [
+    "## This chat works a task",
+    `The person handed you the task “${s.title}”, this chat's subject. Its text is the brief: read the task, and its log, before you start, and do the work it asks for in the vault.`,
+    "You may add a line to the task's log with `task_log` when something is worth the person reading later. Do not change the task's `state` or `who`: the app does that when your turn ends.",
+    "End your reply with one short paragraph, a sentence or two, that says what you did. The app writes that paragraph to the task's log and hands the task back to the person, In review; they finish it or send it back with a line.",
+    "",
+  ];
+}
+
+/**
  * The documents a message named with `@` (#324): each by its title, name, kind and reference. It
  * says what the person meant by the name in their words — not that anything outside the subject may
  * be changed unasked, which stays the guard's rule.
@@ -60,6 +76,8 @@ export function systemPrompt(o: {
   others: { id: string; name: string }[];
   subject?: (Subject & { home: boolean }) | null;
   mentions?: readonly Mention[];
+  /** The subject is a task handed to the Assistant (#733). */
+  task?: boolean;
 }): string {
   const home = o.reach.find((r) => r.home);
   const lines = [
@@ -79,6 +97,7 @@ export function systemPrompt(o: {
     "A document is listed, read, made, written, renamed, copied, deleted and retitled with the `doc_*` tools and its `kind`; where a description names `note_read` or `board_write`, that is `doc_read` or `doc_write` with that kind.",
     "",
     ...(o.subject ? subjectLines(o.subject) : []),
+    ...(o.subject && o.task ? taskLines(o.subject) : []),
     ...(o.mentions?.length ? mentionLines(o.mentions, home?.id) : []),
     "## Changing things",
     'You may change the vaults in reach that are not marked read only. Before each distinct group of changes, call `change_block` with a short title saying what the group does ("Draw the auth flow", "Move the meeting notes into 2026/") — the person undoes a block as one. Deleting, moving folders and emptying the trash wait for the person\'s approval; if they say no, do not try another way around it.',

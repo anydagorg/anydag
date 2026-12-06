@@ -10,10 +10,12 @@ import { PropLine, PropNone, PropPress, PropSection } from "./PropLine";
 import { dueText, overdueText, PriorityMark, TaskGlyph } from "./TaskGlyph";
 import { dueRows, priorityRows, projectRows, showDatePicker, statusRows, type ProjectChoice } from "./taskMenus";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
+import { HandWord, type HandLine } from "./TaskHand";
 import { changedWords, dueDistance, waitingOn } from "./taskModel";
 import { dayRows, PlanMark, usePlanNow, weekRows, weekSpan, weekWords } from "./TaskPlan";
 import { planChangeFor, type PlanChange, type PlanNow } from "@/note/plan";
 import type { Milestone } from "@/note/project";
+import { holderWords, worked } from "@/note/handoff";
 
 /**
  * A task's properties on its own page (#311), two ways: **in Details** (#670), one property line
@@ -45,6 +47,8 @@ export interface TaskProps {
   milestones?: readonly Milestone[];
   /** Choose a milestone of its project, or none: the `milestone:` line. */
   onMilestone?(name: string | null): void;
+  /** What *Hand to* needs on the task's own page (#733); absent, who it is handed to is a fact. */
+  hand?: HandLine;
 }
 
 /** A sub-task's parent as its page names it: the number its `parent:` line says, and that task's title — `null` once it is gone. */
@@ -310,7 +314,7 @@ export function TaskWords(props: TaskProps) {
           "status",
           task.state,
           <>
-            <TaskGlyph state={task.state} />
+            <TaskGlyph state={task.state} turning={worked(task)} />
             {waiting ? "Waiting for you" : STATE_LABEL[task.state]}
           </>,
           `Status: ${STATE_LABEL[task.state]}${waiting ? ", waiting for you" : ""}`,
@@ -345,10 +349,12 @@ export function TaskWords(props: TaskProps) {
         {pickers}
         {element}
       </LineItem>
-      {/* Who it is handed to: a fact here, changed by *Hand to* (#733). */}
-      {task.who ? (
+      {/* Who it is handed to, and *Hand to* (#733): a word on its own page, a fact where nothing hands it over. */}
+      {props.hand ? (
+        <HandWord task={task} line={props.hand} editable={editable} />
+      ) : task.who ? (
         <LineItem hook="who">
-          <LineFact data-dag-fileline-who={task.who}>{task.who}</LineFact>
+          <LineFact data-dag-fileline-who={task.who}>{holderWords(task.who)}</LineFact>
         </LineItem>
       ) : null}
     </>
@@ -409,11 +415,11 @@ function MilestoneLine({ milestone, pick }: { milestone?: string; pick: PickFn }
   );
 }
 
-/** Details' *Who* line: who the task is handed to, a fact until *Hand to* (#733). */
+/** Details' *Who* line: who the task is handed to (#716); the property line's word hands it over (#733). */
 function WhoLine({ who }: { who: string }) {
   return (
     <PropLine name="Who" hook="who">
-      <span data-dag-taskbar-who={who}>{who}</span>
+      <span data-dag-taskbar-who={who}>{holderWords(who)}</span>
     </PropLine>
   );
 }

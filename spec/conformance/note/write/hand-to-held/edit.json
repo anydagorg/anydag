@@ -1,0 +1,7 @@
+{
+  "about": "A task another agent holds is not handed over: it is handed back first.",
+  "hand": {
+    "to": "claude-code",
+    "at": "2026-12-06 09:10"
+  }
+}

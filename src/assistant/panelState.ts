@@ -51,6 +51,8 @@ export const readPanel = (): Readonly<State> => state;
 /** `space A`, and the sparkle. */
 export const toggleAssistant = (): void => set({ ...state, open: !state.open });
 export const closeAssistant = (): void => set({ ...state, open: false });
+/** Open the panel on `chat`: the chat a task handed to the Assistant is worked in (#733). */
+export const openChat = (chat: string): void => set({ ...state, open: true, chat });
 /** The panel's chat, once it has made or chosen one — so the page it opens onto is the same chat. */
 export const showChat = (chat: string | null): void => set({ ...state, chat });
 

@@ -28,6 +28,7 @@ import { TaskLogLine } from "./TaskLogLine";
 import { leftWords, movedWords, runMove } from "./taskMove";
 import { dayToggle, dropOf, isRefused, planBack, weekToggle, type Verdict } from "./taskMoves";
 import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, turnRows, useProjects } from "./taskMenus";
+import { handRows, HandNotice, SendBack, useHand } from "./TaskHand";
 import { TaskPicker } from "./TaskPicker";
 import { usePlanNow } from "./TaskPlan";
 import { turnFile } from "./turn";
@@ -744,6 +745,8 @@ interface PropertyContext {
   pickDate(rows: Row[]): void;
   /** What a state picked does, where the place has more to say than the write. */
   setState?(rows: Row[], state: TaskState): void;
+  /** *Hand to*, *Take back*, *Send back…* for one task (#733), `useTaskPickers`' `handing`. */
+  hand?(row: Row): MenuRow[];
 }
 
 function stateRows(rows: Row[], c: PropertyContext): MenuRow[] {
@@ -761,6 +764,7 @@ function stateRows(rows: Row[], c: PropertyContext): MenuRow[] {
     ...states,
     ...relationRows((relation) => c.relate({ relation, row: one })),
     ...turnRows((to) => void turnFile(one.name, to)),
+    ...(c.hand?.(one) ?? []),
   ];
 }
 
@@ -927,7 +931,31 @@ export function useTaskPickers(writes: TaskWrites) {
     if (due && dating.length) void writes.changeAll(dating, { due });
     setDating([]);
   };
-  return { date, dated, pickDate, relating, relate: setRelating };
+  /* Handing a task over (#733): its menu's rows, the line *Send back…* asks for, and what was refused. */
+  const hand = useHand();
+  const [sending, setSending] = useState<Row | null>(null);
+  const [handSaid, setHandSaid] = useState<string | null>(null);
+  const handing = (row: Row): MenuRow[] =>
+    handRows(row.task, {
+      ready: hand.ready,
+      hand: () => void hand.hand(row.name).then(setHandSaid),
+      takeBack: () => void hand.takeBack(row.name).then(setHandSaid),
+      sendBack: () => setSending(row),
+      showChat: () => void hand.showChat(row.name).then(setHandSaid),
+    });
+  return {
+    date,
+    dated,
+    pickDate,
+    relating,
+    relate: setRelating,
+    handing,
+    sending,
+    send: setSending,
+    sendBack: hand.sendBack,
+    handSaid,
+    setHandSaid,
+  };
 }
 
 /** A menu a task page holds up: where it is, and — over a task's property — the rows it is for. */
@@ -1008,6 +1036,14 @@ export function TaskLayers<M extends UpMenu>({
       {pickers.relating ? (
         <RelationPicker relating={pickers.relating} list={list} writes={writes} onClose={() => pickers.relate(null)} />
       ) : null}
+      {pickers.sending ? (
+        <SendBack
+          title={pickers.sending.title}
+          onSend={(line) => pickers.sendBack(pickers.sending!.name, line)}
+          onClose={() => pickers.send(null)}
+        />
+      ) : null}
+      {pickers.handSaid ? <HandNotice text={pickers.handSaid} onDone={() => pickers.setHandSaid(null)} /> : null}
       <input
         ref={pickers.date}
         type="date"
