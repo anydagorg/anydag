@@ -207,7 +207,7 @@ and asks GitHub's API nothing. `test/site-downloads.test.ts` holds the page's li
 
 **`npm run checks` is the fast tier** (`scripts/checks.sh`): `biome lint` → `biome format` (check only) → knip → typecheck →
 `check:version` → `check:case` → `check:theme` → `check:literals` → `check:icons` → `check:skill` →
-`check:design` → `check:site-colours` → `check:openapi` → `check:duplication` → `check:complexity` → vitest (parity and the QA suite included). It has three readers — the pre-commit hook, CI's `checks.yml`, and
+`check:design` → `check:states` → `check:site-colours` → `check:openapi` → `check:duplication` → `check:complexity` → vitest (parity and the QA suite included). It has three readers — the pre-commit hook, CI's `checks.yml`, and
 `scripts/gate.sh` — one list, so a check added is added everywhere. It needs no browser and no
 network and takes about half a minute, which is what lets it sit in a commit hook: `tsc` is
 incremental (its build info under `node_modules/.cache/tsc/`, which CI caches too) and the unit suite
@@ -457,6 +457,31 @@ backticks occurs under `src/` as a whole name, and every repository path exists.
 `…`, or a `<placeholder>`, makes a name a prefix. A name `DESIGN.md` gives as an open decision goes
 in the script's `PROPOSED` list (empty today) and must stay missing; when it lands, the check fails
 until the file catches up.
+
+**`check:states` holds the failure states (#833).** A component that writes, catches the write
+failing, and nowhere shows the problem is how an edit is lost in silence, so `scripts/check-states.mjs`
+reads every `.tsx` under `src/` and flags one that does all three. It is a heuristic over a file's text,
+no parser, about a tenth of a second, and the script's header is its full account:
+
+- **a write** is a `fetch` with `POST`, `PUT`, `PATCH` or `DELETE`, or a call to an exported function
+  of `src/` that makes one, directly or through another of its own module (a `use…` hook is not one:
+  its writes are told where it makes them);
+- **a failure branch** is `.catch(`, a `catch` block, `"error" in`, `!<response>.ok`, or a `status`
+  compared with a 4xx;
+- **shown** is `<StateForm`, `<FileProblem`, a `Toast` with `tone="danger"`, the `dag:upload-problem`
+  event (the board's toast) or `refuseLocked(` (the lock's pill).
+
+A component that says its problem its own way and keeps what was typed goes on the script's
+`ALLOWED` list with the reason; an entry that is no longer flagged fails too, so the list stays the
+size of what is true. What the check cannot see — a hook's failure handled in another file, words it
+does not know — is the browser's: **`e2e/failure-states.spec.ts` is the matrix** of the editors (note,
+board in place and in the panel, table, quiz, task, event, project, Settings, rename, move) against the
+failures (a first read that fails, a refused write, a stale `base`, the file deleted elsewhere, the
+server gone, the app locked from another tab). Each cell checks that the one form (#665) says it, that
+what was typed is kept, and that there is a next step. A cell is named `<journey> · <editor> · <failure>`
+(`J-NOTES`, `J-CANVAS`, … for the QA journeys, #828), a cell that fails today is a `test.fail` naming
+its open issue, and one that cannot happen is in its `NOT_A_CELL` with the reason. It is in the full
+suite, not `@smoke`.
 
 `test/parity.test.ts` runs in `npm run checks` too, so **a route, a command or a tool that
 `docs/parity.json` does not name fails the commit that adds it** (see *Parity* in `cli.md`).
