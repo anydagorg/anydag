@@ -10,7 +10,7 @@ import { rememberOccurrence } from "@/calendar/openedOn";
 import { useZone } from "@/calendar/usePrefs";
 import { dayOf, eventOf, momentOf, type NoteEvent } from "@/note/event";
 import { memberOf, type ProjectChange } from "@/note/project";
-import { occurrences } from "@/note/series";
+import { occurrences, untilProblem } from "@/note/series";
 import { today as todayHere, type Task, type TaskChange } from "@/note/task";
 import { currentZone } from "@/note/zone";
 import { LOCK_HINT } from "@/settings/lock";
@@ -450,6 +450,10 @@ function EventLineOf({ item, page, note, reread, held, say, onRetarget }: BodyPr
     queue.current = queue.current.then(async () => {
       const read = held.current ?? note;
       const optimistic = eventOf(editedFront(read.text, asked));
+      /* A series stops on its first day or after (#818): refused here in the server's own words, and
+         nothing is written, so the card keeps the day it shows. */
+      const problem = optimistic ? untilProblem(optimistic, currentZone()) : undefined;
+      if (problem) return say(problem);
       page.settle(item.name, optimistic ? { event: optimistic } : null);
       const got = await setEvent(item.name, { ...asked, base: read.base });
       page.settle(item.name, got ? { event: got } : null);

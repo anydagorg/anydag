@@ -227,6 +227,31 @@ test("a repeating event says how it repeats, and changing its time asks this one
   await expect(page.locator("[data-dag-cal-scope]")).toHaveCount(0);
 });
 
+test("a stop before the series starts is refused in words, and the file keeps its day", async ({ page }) => {
+  const review = write("review", "Review", [
+    "kind: event",
+    "start: 2031-03-07T09:00Z",
+    "end: 2031-03-07T10:00Z",
+    "repeat: weekly",
+    "until: 2031-03-28",
+  ]);
+  await calendar(page, "calendar=week&date=2031-03-14", review);
+  const friday = page.locator(`[data-dag-cal-item="${review}"][data-dag-cal-occurrence="2031-03-14"]`);
+  const open = await pressForCard(page, friday);
+  await expect(open.locator("[data-dag-fileline-repeat]")).toContainText("Mar 28");
+  /* *Stops on another day…*, then 1 February, before the series starts on 7 March. */
+  await open.locator("[data-dag-fileline-repeat]").click();
+  await page.locator('[data-dag-event-until="pick"]').click();
+  const month = page.locator(".dag-datepick");
+  await expect(month).toBeVisible();
+  await month.locator("[data-dag-cal-jump-prev]").click();
+  await month.locator('[data-dag-cal-jump-day="2031-02-01"]:not([data-out])').click();
+  await expect(page.locator("[data-dag-calendar-refused]")).toContainText("is before the series starts");
+  /* Nothing was written, and the card still says the day the series stops. */
+  expect(read("review")).toContain("until: 2031-03-28");
+  await expect(open.locator("[data-dag-fileline-repeat]")).toContainText("Mar 28");
+});
+
 test("an event's page has one line of words each a control, and no browser date or time field", async ({ page }) => {
   const talk = write("talk", "Keynote", ["start: 2031-03-12T09:00Z", "end: 2031-03-12T10:30Z", "where: Room 4"]);
   await page.goto(`/?note=${encodeURIComponent(talk)}`);

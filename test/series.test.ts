@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { eventOf, type NoteEvent } from "@/note/event";
 import { repeatOf, seriesOf, skipOf, withSeries, withSkipped } from "@/note/repeat";
-import { detachedText, occurrences, seriesMoved } from "@/note/series";
+import { detachedText, occurrences, seriesMoved, untilProblem } from "@/note/series";
 
 /**
  * An event that repeats (#736): the three lines read and written, and a series' occurrences worked
@@ -294,5 +294,26 @@ describe("moving an occurrence", () => {
     expect(detachedText(text, { start: "2026-12-11T18:00+00:00", end: "2026-12-11T18:30+00:00" })).toBe(
       "---\ntitle: Weekly review\nkind: event\nstart: 2026-12-11T18:00+00:00\nend: 2026-12-11T18:30+00:00\nwhere: Room 4\n---\nAgenda.\n",
     );
+  });
+});
+
+describe("an until before the start", () => {
+  it("is refused in words, the day a time falls on read in the zone", () => {
+    expect(untilProblem({ start: "2026-12-07", repeat: "weekly", until: "2026-12-07" }, "UTC")).toBeUndefined();
+    expect(untilProblem({ start: "2026-12-07", repeat: "weekly", until: "2026-11-01" }, "UTC")).toBe(
+      "`2026-11-01` is before the series starts, `2026-12-07`: a series stops on its first day or after",
+    );
+    /* A time with an offset is read on the clock the series is read in, as its occurrences are. */
+    expect(untilProblem({ start: "2026-12-07T23:30-05:00", repeat: "daily", until: "2026-12-07" }, "Asia/Tokyo")).toMatch(
+      /before the series starts, `2026-12-08`/,
+    );
+    expect(untilProblem({ start: "2026-12-07T23:30-05:00", repeat: "daily", until: "2026-12-08" }, "Asia/Tokyo")).toBeUndefined();
+    /* Only a series has a stop to be before its start. */
+    expect(untilProblem({ start: "2026-12-07", until: "2026-11-01" }, "UTC")).toBeUndefined();
+    expect(untilProblem({ start: "2026-12-07", repeat: "weekly" }, "UTC")).toBeUndefined();
+    /* A file written that way still reads as the series it says: on no day at all. */
+    expect(
+      occurrences({ start: "2026-12-07", repeat: "weekly", until: "2026-11-01" }, "2026-11-01", "2027-01-31", "UTC"),
+    ).toEqual([]);
   });
 });
