@@ -279,9 +279,9 @@ if (!hasDeclaration((s) => s.includes(".dag-listrow__tick"), "color: var(--dag-c
 /*
  * DESIGN.md's *A task's row*: project, priority and date each sit in a slot of a fixed width, so the
  * dates line up down a list and an empty slot keeps its room; and in a task's row only what needs the
- * person — *Overdue*, *Waiting for you* — is heavy. Both are closed enough to hold: each slot's own
+ * person — *Overdue*, *Waiting for you*, *Blocked by* — is heavy. Both are closed enough to hold: each slot's own
  * rule sets a fixed `width` (a length, not `auto`), and no rule for a part of a task's row sets the strong weight unless its
- * selector is a needs-you one (`data-needs`, `data-overdue`).
+ * selector is a needs-you one (`data-needs`, `data-overdue`, the *Blocked by* words' own).
  */
 const TASK_SLOTS = ["project", "priority", "date"];
 for (const slot of TASK_SLOTS) {
@@ -289,12 +289,13 @@ for (const slot of TASK_SLOTS) {
   if (!own.some((r) => /(^|[;\s])width\s*:\s*\d/.test(r.decls)))
     rowNote("a task row's slot has no width of its own, so the slots do not keep their place", slot);
 }
-const TASK_ROW_PARTS = /\.dag-tasks__(?:row|title|num|sub|slot|pri|waiting|items|page)\b|\.dag-task-due\b/;
+const TASK_ROW_PARTS = /\.dag-tasks__(?:row|title|num|sub|slot|pri|waiting|blocked|items|page)\b|\.dag-task-due\b/;
+const NEEDS_YOU = /\[data-(?:needs|overdue)\]|^\.dag-tasks__blocked$/;
 for (const r of rules)
   if (
     TASK_ROW_PARTS.test(r.selector) &&
     /font-weight\s*:\s*var\(--dag-ui-weight-strong\)/.test(r.decls) &&
-    !/\[data-(?:needs|overdue)\]/.test(r.selector)
+    !NEEDS_YOU.test(r.selector)
   )
     rowNote(`a part of a task's row is heavy and does not need the person (${r.file})`, r.selector);
 
