@@ -34,6 +34,7 @@ import {
   type Row,
   type TaskWrites,
 } from "./taskList";
+import { TASK_KEYS, withKey } from "./taskKeys";
 import { rememberOrder } from "./taskModel";
 import { placeProps, TaskSplit, type TaskPlaceProps } from "./TaskBeside";
 import type { PageHeader } from "./Toolbar";
@@ -103,6 +104,8 @@ function planRows(row: Row, week: string, now: PlanNow, plan: TaskWrites["plan"]
   const item = (key: string, label: string, Icon: typeof CalendarCheck, change: Parameters<TaskWrites["plan"]>[1]): MenuRow => ({
     key: `week-${key}`,
     label,
+    /* The row's key does the same (`TASK_KEYS`), and picks it here too. */
+    hint: key === "today" || key === "putback" ? TASK_KEYS.today.cap : TASK_KEYS.week.cap,
     icon: <Icon size={14} strokeWidth={2} aria-hidden="true" />,
     data: { "data-dag-week-menu": key },
     onPick: () => void plan(row, change),
@@ -132,6 +135,7 @@ function Answers({ row, onAnswer }: { row: Row; onAnswer(row: Row, answer: Answe
           key={answer}
           size="sm"
           aria-label={`${label}: ${row.title}`}
+          title={answer === "keep" ? withKey(label, "week") : undefined}
           data-dag-week-answer={answer}
           onClick={() => onAnswer(row, answer)}
         >
@@ -495,6 +499,7 @@ export function ThisWeekView(props: ThisWeekProps) {
             menuFor={menuFor}
             dialog={asking ? { draft: making, onClose: () => onAsk?.(false) } : null}
             onMade={onMade}
+            split={split}
           />
         </main>
       </TaskSplit>
