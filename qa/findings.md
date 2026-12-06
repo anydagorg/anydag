@@ -1,8 +1,6 @@
 # QA findings — app workflows on `develop` (cd328046)
 
-> **Progress (2026-12-06):** built on fresh `origin/develop`; property tests for *Turn into* and a
-> model-based task sequence test through the real routes are in. Findings F-01…F-04 so far. Next:
-> events and repeats, note/quiz/table/board round trips, sync convergence, the app in a browser.
+> **Progress (2026-12-06):** property tests (turn into, note bodies, merge3, tables, repeats) and route-level sequences (tasks, events) are in; F-01…F-08 confirmed. Next: sync convergence, the app in a browser with screenshots, then the report.
 
 ## Findings
 
