@@ -253,7 +253,19 @@ function Line({
           {title}
         </button>
       }
-      end={fact ? <span className="dag-voice-fact">{fact}</span> : undefined}
+      end={
+        fact ? (
+          needs ? (
+            /* Said as a task list says it: the due date's own heavy `dangerText` words (`.dag-task-due[data-overdue]`),
+               not the fact voice, whose regular slate would take the row's heavy end back (#855). */
+            <span className="dag-task-due" data-overdue="">
+              {fact}
+            </span>
+          ) : (
+            <span className="dag-voice-fact">{fact}</span>
+          )
+        ) : undefined
+      }
       {...data}
     />
   );

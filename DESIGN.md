@@ -1353,7 +1353,10 @@ for a narrow window and no second column for a wide one.
   Start.
 - **A row's name is its one control and covers the row** (`dag-home__open`, which is also the row's
   `dag-listrow__main`), so a press anywhere opens it and the keyboard's focus draws the row's ring.
-  An overdue task is the *needs you* state, said in words (*Overdue, Tue 1 Dec*).
+  An overdue task is the *needs you* state, said in words (*Overdue, Tue 1 Dec*) **as a task list says it**:
+  the words at the row's end are heavy and `dangerText` (`dag-task-due[data-overdue]`), not the fact
+  voice, whose regular slate would take the row's heavy end back (#855); *Due today* beside it stays the
+  quiet fact.
 - **Start is buttons**, the chrome's `Button` (`dag-home__starts`), and *From a template* when the
   vault has templates. **In an empty vault Start grows**: under the state form's heading (*This vault
   is empty*), every kind of file is a row with one line on what it is for, then the two ways a vault
