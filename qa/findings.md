@@ -321,7 +321,8 @@ test names its issue.
 Found by `qa/props/save-model.test.ts`, the model of SM-SAVE (see `README.md`, *SM-SAVE*), each the case
 fast-check shrank to, replayed literally in the file's `findings` block; the issues carry the steps,
 the cause and the test. The model also found four bugs filed before it: #583 and #584 (quiz and
-table), #588 and #450 (note); their replays are there too. #611 does not reproduce: #809 replaced
+table), #588 and #450 (note); their replays are there too. #450 is fixed by #853 (a note's save that
+meets the file gone no longer replaces the deleted notice), and its replay is a plain test. #611 does not reproduce: #809 replaced
 the New event card with the event row, which keeps its words and says why.
 
 ### F-18 to F-22 — a reply lands on the board switched to (PR15)

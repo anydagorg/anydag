@@ -77,6 +77,17 @@ Nine things are load-bearing:
   with the unreadable or unreachable reason and reads again on the save's own backoff (#123, #201).
   A 404 is the one answer that says the note is missing, and that card offers to search for it,
   look in the trash or go home.
+  **A note sent to the trash while it is open is a problem, said once** (#853): the page keeps what
+  is on screen, read-only, and a toast in the alert role (`data-dag-note-deleted`, with its ×) offers
+  the way on — *Restore* (`data-dag-note-restore`) finds the note's entry in the trash, restores it
+  through the trash's own route and reads the file again, and *Save as a new note*
+  (`data-dag-note-save-new`) writes what is on screen to the same name through `/create`. Either way
+  the editor stays up with its text, so what was typed after the last save is written to the file as
+  the next save (or asked about as a conflict when the file is not what the page last saw); a name
+  taken since opens the file that landed instead. What the change feed says about the file while the
+  page says it is gone is not adopted (it would replace the text on screen), and a write that meets
+  the file gone is the deleted notice's to say, not a failed save's. A note that left the trash for
+  good, or went inside a folder, is not found by *Restore*: the toast says so and offers the other.
 - **One namespace, a `kind` beside the name.** A vault is a folder, so a name is one file:
   `server/names.ts` classifies a path by its suffix (`.board.md`, `.quiz.md`, `.table.md`, `.md` or
   `.note.md` for a note) and refuses a second file that would give a name two kinds. The

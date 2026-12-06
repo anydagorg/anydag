@@ -442,8 +442,6 @@ const COLUMNS: readonly Column[] = [note, boardInPlace, boardPanel, table, quiz,
  * title, `<journey> · <column> · <row>`.
  */
 const KNOWN: Record<string, string> = {
-  "J-NOTES · note · deleted": "#853: a note deleted elsewhere says so in a plain toast with no next step",
-  "J-PROJECTS · project · deleted": "#853: a note deleted elsewhere says so in a plain toast with no next step",
   "J-CANVAS · board, in place · refused": "#430: a board write refused with anything but a 409 is silent",
   "J-CANVAS · board, the panel · refused": "#430: a board write refused with anything but a 409 is silent",
   "J-CANVAS · board, the panel · stale": "#847: a field of the panel overwrites the other writer's change without a word",
