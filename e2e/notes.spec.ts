@@ -686,3 +686,79 @@ test("with nothing open, the welcome card starts a note", async ({ page }) => {
   await expect(title).not.toBeFocused();
   expect(fs.readFileSync(path.join(DIR, `${made_}.md`), "utf8")).toMatch(/^---\nid: [0-9a-z]{10}\n---\n$/);
 });
+
+/* #853: a note sent to the trash from elsewhere is a problem — the alert role, a ×, a next step —
+   and what is on screen stays, so the next step can keep it. */
+
+/** Typed and written, then sent to the trash the way another tab or an agent would send it. */
+async function typedThenDeleted(page: Page, typed: string) {
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(` ${typed}`);
+  await expect.poll(read, { timeout: 5_000 }).toContain(typed);
+  const gone = await page.request.post("/__board/delete", { data: { name, kind: "note" } });
+  expect(gone.ok()).toBe(true);
+  const toast = page.locator("[data-dag-note-deleted]");
+  await expect(toast).toBeVisible({ timeout: 10_000 });
+  await expect(toast).toHaveAttribute("role", "alert");
+  await expect(toast.locator("[data-dag-toast-dismiss]")).toBeVisible();
+  await expect(block(page, typed)).toBeVisible();
+  return toast;
+}
+
+/** What the trash holds of this note, emptied for good so a run leaves nothing behind. */
+async function forgetTrashed(page: Page) {
+  const list = (await (await page.request.get("/__board/trash")).json()) as { entries: { id: string; name: string }[] };
+  for (const e of list.entries) if (e.name === name) await page.request.post("/__board/trash/delete", { data: { id: e.id } });
+}
+
+test("a note deleted elsewhere offers Restore, which takes it back and keeps what is on screen", async ({ page }) => {
+  const toast = await typedThenDeleted(page, "Typed-restore.");
+  expect(fs.existsSync(file)).toBe(false);
+  await toast.locator("[data-dag-note-restore]").click();
+  await expect(toast).toHaveCount(0);
+  await expect.poll(() => fs.existsSync(file), { timeout: 10_000 }).toBe(true);
+  expect(read()).toContain("The last paragraph. Typed-restore.");
+  /* The page is live again: a keystroke is written to the restored file. */
+  await endOf(page, "Typed-restore.");
+  await page.keyboard.type(" More.");
+  await expect.poll(read, { timeout: 5_000 }).toContain("Typed-restore. More.");
+  await forgetTrashed(page);
+});
+
+test("a note deleted elsewhere offers Save as a new note, which writes what is on screen", async ({ page }) => {
+  /* A new note is filed under its title, so this one's is its own: the page opens on that file. */
+  const title = `Saved ${name}`;
+  fs.writeFileSync(file, NOTE.replace("title: A note", `title: ${title}`));
+  const saved = path.join(DIR, `${title}.md`);
+  made.push(saved);
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(" Typed-new.");
+  /* Not waited for: the delete may land before the quarter-second save, and the text is still on screen. */
+  const gone = await page.request.post("/__board/delete", { data: { name, kind: "note" } });
+  expect(gone.ok()).toBe(true);
+  const toast = page.locator("[data-dag-note-deleted]");
+  await expect(toast).toBeVisible({ timeout: 10_000 });
+  await expect(toast).toHaveAttribute("role", "alert");
+  await expect(block(page, "Typed-new.")).toBeVisible();
+  await toast.locator("[data-dag-note-save-new]").click();
+  await expect(toast).toHaveCount(0);
+  await expect.poll(() => fs.existsSync(saved), { timeout: 10_000 }).toBe(true);
+  expect(fs.readFileSync(saved, "utf8")).toContain("The last paragraph. Typed-new.");
+  /* The page is that new note, and the old file is still in the trash, not on disk. */
+  await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 10_000 }).toBe(title);
+  await expect(block(page, "Typed-new.")).toBeVisible();
+  expect(fs.existsSync(file)).toBe(false);
+  await forgetTrashed(page);
+  /* The save that was on its way when the file went met a 404, and Chromium logs any 4xx in its own words. */
+  problems = problems.filter((p) => !/status of 404/.test(p));
+});
+
+test("the × puts the deleted notice away and the text stays", async ({ page }) => {
+  const toast = await typedThenDeleted(page, "Typed-away.");
+  await toast.locator("[data-dag-toast-dismiss]").click();
+  await expect(toast).toHaveCount(0);
+  await expect(block(page, "Typed-away.")).toBeVisible();
+  await forgetTrashed(page);
+});

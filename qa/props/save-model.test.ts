@@ -282,12 +282,6 @@ const HELD: { finding: string; holds(e: Broken): boolean }[] = [
     holds: midConflict,
   },
   {
-    /* #450: a note deleted while its save is out ends on "could not be saved, tried again with the next
-       one" instead of the deleted notice, and takes edits that every save then refuses. */
-    finding: "#450",
-    holds: (e) => e.kind === "note" && e.gone && e.stand === "failed" && puts(e).includes(404),
-  },
-  {
     /* F-12 (#884): the note's merge adopts the merged text over whatever was typed while the save was out. */
     finding: "F-12",
     holds: (e) => e.kind === "note" && e.property === "P1" && merged(e),
@@ -448,7 +442,7 @@ const PINS: Record<string, string[]> = {
     /* flush */
     "if (text === h.text) return;",
     "const retry = !p.ok && p.retry === true && !leaving;",
-    'setStatus({ kind: "failed", retrying: retry });',
+    'setStatus((st) => (st.kind === "deleted" ? st : { kind: "failed", retrying: retry }));',
     "if (!retry || timer.current) return;",
     "timer.current = setTimeout(() => void again.current(false), wait);",
     "const put = await putNote(name, text, h.base, leaving);",
@@ -466,7 +460,11 @@ const PINS: Record<string, string[]> = {
     "if (applying.current) return;",
     "timer.current = setTimeout(() => void flush(false), WRITE_AFTER_MS);",
     /* the onNote listener */
-    'if (change.sha1 === null) return setStatus({ kind: "deleted" });',
+    "if (change.sha1 === null) return gone();",
+    /* gone: what was typed and not yet written has no file to go to */
+    "clearTimeout(timer.current);",
+    'setStatus({ kind: "deleted" });',
+    'if (statusRef.current.kind === "deleted") return;',
     "if (change.sha1 === held.current?.base) return;",
     "if (timer.current || writing.current) return;",
     "if (!got.ok || got.base === held.current?.base) return;",
@@ -572,10 +570,9 @@ describe("findings", () => {
       keepMine(),
     ]),
   );
-  finding("SM-SAVE", 450, "a note deleted while its save is out says it was deleted", () =>
-    /* P4: the save's 404 replaces "deleted" with "tried again with the next one", and every next save 404s. */
-    replay("P4", "note", order(1, 2, 3, 4, 5, 6, 7, 8, 9), [type(0), remove()]),
-  );
+  it("#450 a note deleted while its save is out says it was deleted (fixed by #853)", () =>
+    /* P4: the save's 404 used to replace "deleted" with "tried again with the next one", and every next save 404ed. */
+    model("note", order(1, 2, 3, 4, 5, 6, 7, 8, 9), [type(0), remove()], []));
   finding("F-12", 884, "what is typed into a note while a save that merges is out is kept", () =>
     /* P1: the merge's \`adopt\` puts the merged text over the editor, and m3 was typed after the save left. */
     replay("P1", "note", order(1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 7, 13, 14), [type(1), tick(1_000), outside(0), type(0)]),

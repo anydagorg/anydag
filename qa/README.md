@@ -94,9 +94,11 @@ the same workers, which have already imported what it imports — the server, th
 | `props/front.test.ts` | where frontmatter ends; F-05, fixed | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
-| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders; #583, #584, #588, #450, F-12–F-16 | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
+| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders; #583, #584, #588, #450 (fixed), F-12–F-16 | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
-| `props/grammar.test.ts` | 12 grammars on generated sources, G1–G3; F-11, fixed | J-DIAGRAM |
+| `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11, fixed; F-23 | J-DIAGRAM |
+| `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27 | J-DIAGRAM |
+| `props/core-listing.test.ts` | the Rust core's walk, scans and listing equal to the TypeScript's, to the byte, on random file trees, C1–C2; **only where `core/dist` is built** | J-VAULT |
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04, fixed | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
@@ -104,6 +106,13 @@ the same workers, which have already imported what it imports — the server, th
 | `server/refuse.test.ts` | PR18: every write route's body generated from its OpenAPI schema and bent off it, R1–R5; F-43 to F-47 | — |
 | `server/mcp.test.ts` | PR19: the same op sequences through the routes and through the MCP tools, the same refusals and files ; F-48 | — |
 | `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-18–F-22 | J-BOARDS, J-SHELL |
+| `props/files.test.ts` | PR12 every kind reads the same in its canonical form, reads back the same, and a no-op writer leaves every byte; PR13 a board edit touches only its span (CRLF, mixed endings, a mark); F-32 | J-FILES, J-CANVAS |
+| `props/vault-gen.ts` · `props/ops.ts` | not tests: the generated vault (notes with a mark, CRLF or emptied properties, boards with a fence of every type, quizzes, tables, attachments, links, ids) and the ops the properties apply | — |
+| `server/opening.test.ts` | PR11 opening adds nothing but `.anydag/vault.json`; no GET route changes a byte; F-31 | J-VAULT |
+| `server/files.test.ts` | PR12 through the store: what `/get` says, `/put` writes in canonical form; attachment bytes | J-FILES |
+| `server/history.test.ts` | PR17 N ops then N undos give the original; trash then restore gives path, bytes, id and number; F-30 | J-FILES |
+| `server/renames.test.ts` | PR20 a rename, a move, a case change, a retitle or a folder move keeps links, embeds and backlinks | J-FILES |
+| `server/index.test.ts` | PR21 the app's index thrown away and rebuilt: search, backlinks, the task list and the calendar answer the same | J-FILES |
 | `phase2/sync.test.ts` | the convergence harness on the seeds that broke it; F-09. **Not in the gate** — see *Phase 2* | J-SYNC |
 
 ```sh
@@ -111,6 +120,7 @@ npm run qa                                    # the suite alone, at the gate's c
 npm run qa -- qa/props/turn.test.ts           # one file
 QA_SHOW=1 npm run qa -- -t F-                 # the findings as plain tests, to read what each one got
 ANYDAG_TEST_WATCH=1 npm run qa -- qa/server   # the server tests on a watched vault, as `anydag serve` runs
+npm run core:build && npm run qa -- qa/props/core-listing.test.ts   # the core's listing: skipped, with its reason, where no binding is built
 ```
 
 ## Run counts and seeds
@@ -135,6 +145,8 @@ Decisions QP1 and QP2 of #814. Two environment variables, read once by the vites
   |---|---|---|---|---|
   | `series` O3b, a daily series with an offset over a year, in two zones | 0.1 | 10 | 1,000 | about 60 ms |
   | `tasks-model` I1–I5, up to 25 actions through the routes | 0.2 | 20 | 2,000 | about 50 ms |
+  | `layout` L1–L3, a parse and a layout of each of 14 types (ELK's seven take about 25 ms) | 0.1 | 10 each | 1,000 each | up to 25 ms |
+  | `core-listing` C1–C2, up to 40 files written, walked and listed both ways | 0.2 | 20 | 2,000 | about 15 ms |
 
 - **A property's time limit** grows with the count (`LIMIT` in `qa/runs.ts`): a minute at 100, 200 ms
   a case past it. At 10,000 the job's own limit, half an hour, is the one that counts; a full run
@@ -207,12 +219,20 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-15 | #887 | `props/save-model.test.ts` | `it.fails` |
 | F-16 | #888 | `props/save-model.test.ts` | `it.fails`, three (quiz, table, note) |
 | F-17 | #889 | `props/save-model.test.ts` | the note's loop and the event row run as pinned copies (`PINS`) |
-| SM-SAVE | #583, #584, #588, #450 | `props/save-model.test.ts` | `it.fails`, filed before the model found them |
+| SM-SAVE | #583, #584, #588, #450 | `props/save-model.test.ts` | `it.fails`, filed before the model found them; #450 is fixed (#853), its replay a plain `it` |
 | F-18 | #585 | `ui/reply.test.ts` | `it.fails` |
 | F-19 | #586 | `ui/reply.test.ts` | `it.fails` |
 | F-20 | #587 | `ui/reply.test.ts` | `it.fails` |
 | F-21 | #589 | `ui/reply.test.ts` | `it.fails` |
 | F-22 | #882 | `ui/reply.test.ts` | `it.fails` |
+| F-23 | #893 | `props/grammar.test.ts` | `it.fails` |
+| F-24 | #895 | `props/layout.test.ts` | `it.fails` |
+| F-25 | #896 | `props/layout.test.ts` | `it.fails` |
+| F-26 | #897 | `props/layout.test.ts` | `it.fails` |
+| F-27 | #902 | `props/layout.test.ts` | `it.fails` |
+| F-30 | #899 | `server/history.test.ts` | `it.fails` |
+| F-31 | #900 | `server/opening.test.ts` | `it.fails` |
+| F-32 | #901 | `props/files.test.ts` | `it.fails` |
 | F-40 | #907 | `server/stale.test.ts` | `it.fails` |
 | F-41 | #908 | `server/stale.test.ts` | `it.fails` |
 | F-42 | #909 | `server/stale.test.ts` | `it.fails` |
@@ -285,7 +305,7 @@ P1, P2 and P4 on the same server: #611 does not reproduce there.
 
 A case that breaks a property the way a held finding does is skipped (`HELD`, with `fc.pre`), so the
 property runs past it; `QA_SAVE_FIND=<finding>` holds every one but that one, to see it shrunk. The
-gate's 100 cases reach #583, #450 and F-12–F-15; #584, #588 and F-16 need the deep run's count.
+gate's 100 cases reach #583 and F-12–F-15; #584, #588 and F-16 need the deep run's count.
 
 ## The phase 2 tests
 

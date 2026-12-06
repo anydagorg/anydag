@@ -272,7 +272,8 @@ class NoteLoop implements Store {
       if (text === h.text) return;
       const failed = (p: Put) => {
         const retry = !p.ok && p.retry === true;
-        this.status = { kind: "failed", retrying: retry };
+        /* A write that met the file gone is the deleted notice's to say, not a failed save's (#853, #450). */
+        this.status = this.status.kind === "deleted" ? this.status : { kind: "failed", retrying: retry };
         if (!retry || this.timer) return;
         const wait = this.backoff;
         this.backoff = Math.min(wait * 2, RETRY_LAST_MS);
@@ -358,10 +359,21 @@ class NoteLoop implements Store {
     if (this.status.kind === "problem") this.open();
   }
 
+  /** `gone`: the file went to the trash; what was typed and not yet written stays on screen, and no timer sends it. */
+  private gone(): void {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    this.status = { kind: "deleted" };
+  }
+
   /** The `onNote` listener. */
   feed(sha1: string | null): void {
-    if (sha1 === null) return void (this.status = { kind: "deleted" });
+    if (sha1 === null) return void this.gone();
     if (sha1 === this.held?.base) return;
+    /* The file coming back while the page says it is gone is its own *Restore* or *Save as a new note*'s to read. */
+    if (this.status.kind === "deleted") return;
     if (this.timer || this.writing) return;
     void fetchNote(this.name)
       .then((got) => {

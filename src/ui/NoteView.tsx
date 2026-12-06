@@ -67,6 +67,7 @@ import { blankDraft, newTaskName, newTaskText } from "./NewTask";
 import { TaskPanel, TaskWords, type ParentLine, type TaskProps } from "./TaskPanel";
 import { SubtaskSection, TaskLogSection, type Subtasks } from "./TaskSections";
 import { Toast } from "./Toast";
+import { readTrash, restoreFromTrash } from "./trashApi";
 import { TagLine } from "./tags/TagChip";
 import { TagEditor } from "./tags/TagEditor";
 import { TagWords } from "./tags/TagWords";
@@ -132,6 +133,7 @@ type Status =
 
 /* What the note's toasts say: one line each, the whole of it in the title when the toast is narrow. */
 const DELETED = "This note was deleted. What is on screen is not saved anywhere.";
+const NOT_IN_TRASH = "It is not in the trash any more. Save what is on screen as a new note.";
 const CONFLICT = "This note was changed somewhere else, where you were writing.";
 function failedLine(status: Extract<Status, { kind: "failed" }>): string {
   if (status.title) return "The title could not be saved. The note keeps the name it had.";
@@ -386,6 +388,15 @@ export function NoteView({
   taskFolder?: string;
 }) {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
+  const statusRef = useRef(status);
+  statusRef.current = status;
+  /* The deleted notice's own state (#853): the sentence a next step answered with when it could not
+     be taken, whether one is under way, and whether the × put the notice away. */
+  const [deletedSaid, setDeletedSaid] = useState<{ problem: string | null; busy: boolean; away: boolean }>({
+    problem: null,
+    busy: false,
+    away: false,
+  });
   /* Bumped by *Try again*, so the read that opens the note can be asked for again at once. */
   const [attempt, setAttempt] = useState(0);
   /* Asked for as the page mounts, beside the note's own fetch — and never for a snapshot. */
@@ -630,7 +641,8 @@ export function NoteView({
          leaving: the page is gone, and whatever `keepalive` could carry has been sent. */
         const failed = (p: Put) => {
           const retry = !p.ok && p.retry === true && !leaving;
-          setStatus({ kind: "failed", retrying: retry });
+          /* A write that met the file gone is the deleted notice's to say, not a failure to save. */
+          setStatus((st) => (st.kind === "deleted" ? st : { kind: "failed", retrying: retry }));
           if (!retry || timer.current) return;
           const wait = backoff.current;
           backoff.current = Math.min(wait * 2, RETRY_LAST_MS);
@@ -1005,13 +1017,27 @@ export function NoteView({
   /* And when the app is about to restart into an update (`src/ui/pendingWrites.ts`). */
   useEffect(() => registerPendingWrites(() => flush(false)), [flush]);
 
+  /* The file went to the trash. What was typed and not yet written has no file to go to: it stays on
+     screen, for *Restore* or *Save as a new note*, and is not sent to a file that is gone. */
+  const gone = useCallback(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    setDeletedSaid({ problem: null, busy: false, away: false });
+    setStatus({ kind: "deleted" });
+  }, []);
+
   /* The other writer. Its own echo is dropped by sha1, as `useBoard` drops a board's. */
   useEffect(() => {
     if (snapshot) return;
     return onNote((change) => {
       if (!concerns(change, nameRef.current) || change.name === movingFrom.current) return;
-      if (change.sha1 === null) return setStatus({ kind: "deleted" });
+      if (change.sha1 === null) return gone();
       if (change.sha1 === held.current?.base) return;
+      /* The file coming back while the page says it is gone is this page's own *Restore* or *Save as a
+         new note*, which reads it itself: adopting it here would replace what is on screen. */
+      if (statusRef.current.kind === "deleted") return;
       /* A save is on its way; it will meet this change as a 409 and merge it. */
       if (timer.current || writing.current) return;
       void fetchNote(nameRef.current)
@@ -1023,7 +1049,7 @@ export function NoteView({
         /* The next change asks again; the page keeps the text it has. */
         .catch(() => undefined);
     });
-  }, [name, snapshot, adopt]);
+  }, [name, snapshot, adopt, gone]);
 
   /* Two frames: the first is the one the text is drawn in, and the editor is mounted once it is on
      screen. A tab in the background draws no frames, so a timer stands behind them. */
@@ -1119,6 +1145,80 @@ export function NoteView({
     openText(status.theirs.text, status.theirs.base);
     setStatus({ kind: "ready" });
   }, [status, openText]);
+
+  /** What is on screen as the note's whole text: the editor's blocks as they would be saved. */
+  const onScreen = useCallback((): string | null => {
+    const h = held.current;
+    if (!h) return null;
+    const ed = editor.current;
+    const l = loaded.current;
+    return ed && l ? textOf(h, saved(l, ed.document()).body) : h.text;
+  }, []);
+
+  /**
+   * The note's file is back — restored from the trash, or made again from what is on screen — at
+   * `landed`, and the page reads it again (#853). The editor stays up with its text, so what was
+   * typed after the last save is not lost: it is written over the file as the next save, unless the
+   * file is not what the page last saw, which is a conflict like any other, answered by *Keep mine*
+   * or *Use theirs*. A file that landed under another name — the old one was taken since — is opened
+   * instead, after the text on screen has been written into it.
+   */
+  const resume = useCallback(
+    async (landed: string, made: boolean): Promise<string | null> => {
+      const h = held.current;
+      const mine = onScreen();
+      if (!h || mine === null) return null;
+      const got = await fetchNote(landed);
+      if (!got.ok) return "The note could not be read again. Try again.";
+      if (landed !== nameRef.current) {
+        if (!made && got.text === h.text && mine !== h.text) {
+          const put = await putNote(landed, mine, got.base);
+          if (!put.ok) return `The note is back as “${landed}”, but what is on screen could not be saved in it. Try again.`;
+        }
+        onOpenNote?.(landed);
+        return null;
+      }
+      if (got.text !== h.text && got.text !== mine) {
+        setStatus({ kind: "conflict", theirs: heldOf(got.text, got.base), mine });
+        return null;
+      }
+      held.current = { ...h, base: got.base };
+      setStatus({ kind: "ready" });
+      void flush(false);
+      return null;
+    },
+    [onScreen, onOpenNote, flush],
+  );
+
+  /** *Restore*: the file comes back from the trash, by the trash's own route, and the page reads it again. */
+  const restore = useCallback(async () => {
+    if (status.kind !== "deleted" || deletedSaid.busy) return;
+    const name = nameRef.current;
+    setDeletedSaid({ problem: null, busy: true, away: false });
+    const said = async (): Promise<string | null> => {
+      const list = await readTrash();
+      if (!list) return "The trash could not be read. Try again.";
+      /* Newest first: the entry this note's delete made, not an older one of the same name. */
+      const entry = list.entries.find((e) => e.kind === "note" && e.name === name);
+      if (!entry) return NOT_IN_TRASH;
+      const back = await restoreFromTrash(entry.id);
+      return typeof back === "string" ? back : resume(back.name, false);
+    };
+    const problem = await said();
+    setDeletedSaid((was) => ({ ...was, problem, busy: false }));
+  }, [status.kind, deletedSaid.busy, resume]);
+
+  /** *Save as a new note*: what is on screen is written as a file of its own, which is then this page. */
+  const saveAsNew = useCallback(async () => {
+    if (status.kind !== "deleted" || deletedSaid.busy) return;
+    if (lockedRef.current) return void refuseLocked();
+    const mine = onScreen();
+    if (mine === null) return;
+    setDeletedSaid({ problem: null, busy: true, away: false });
+    const made = await createNote(nameRef.current, mine);
+    const problem = "error" in made ? made.error : await resume(made.name, true);
+    setDeletedSaid((was) => ({ ...was, problem, busy: false }));
+  }, [status.kind, deletedSaid.busy, onScreen, resume]);
 
   const done = snapshot ? body !== null : ready;
   /* A note that is not there, or not readable, is as finished as it will get: the card is the page,
@@ -1243,9 +1343,26 @@ export function NoteView({
     >
       {/* The note's states that last, in the app's one toast stack (#208): each stays for as long
           as it is true, and the conflict until it is answered. */}
-      {status.kind === "deleted" ? (
-        <Toast icon={Trash2} data-dag-note-deleted="" title={DELETED}>
-          {DELETED}
+      {status.kind === "deleted" && !deletedSaid.away ? (
+        <Toast
+          icon={Trash2}
+          tone="danger"
+          role="alert"
+          data-dag-note-deleted=""
+          title={deletedSaid.problem ?? DELETED}
+          onDismiss={() => setDeletedSaid((was) => ({ ...was, away: true }))}
+          actions={
+            <>
+              <Button data-dag-note-restore="" disabled={deletedSaid.busy} onClick={() => void restore()}>
+                Restore
+              </Button>
+              <Button data-dag-note-save-new="" disabled={deletedSaid.busy} onClick={() => void saveAsNew()}>
+                Save as a new note
+              </Button>
+            </>
+          }
+        >
+          {deletedSaid.problem ?? DELETED}
         </Toast>
       ) : null}
       {status.kind === "failed" ? (
