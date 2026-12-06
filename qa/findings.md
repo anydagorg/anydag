@@ -1,7 +1,245 @@
 # QA findings — app workflows on `develop` (cd328046)
 
-> **Progress (2026-12-06):** property tests (turn into, note bodies, merge3, tables, repeats) and route-level sequences (tasks, events) are in; F-01…F-08 confirmed. Next: sync convergence, the app in a browser with screenshots, then the report.
+> **Progress (2026-12-06):** done. 11 findings (F-01…F-11), each with a test; tests, docs and
+> screenshots pushed on `qa/app-workflow-testing`. Visual report: _(link added when published)_.
+
+Built from a fresh `origin/develop` (`cd328046`, *feat(tasks): a list drawn as a board (#813)*):
+`npm ci`, `npm run checks` green (324 files, 6,224 tests). Journeys are in [`workflows.md`](workflows.md),
+the models in [`state-machines.md`](state-machines.md), how to run everything in [`README.md`](README.md).
+
+**Severity:** *high* — data lost or corrupted in normal use; *medium* — wrong state, data hidden
+or lost in a plausible case, or a failure the app reports as success; *low* — an edge case, or
+bytes changed without changing meaning; *cosmetic* — words or looks only.
+
+**Class** is one of: data loss or file corruption · wrong state or illegal transition allowed ·
+async result on the wrong document or a swallowed failure · input coerced instead of refused ·
+grammar edge case · layout or accessibility · cosmetic.
+
+Every finding's test is an `it.fails` (`finding(…)` in `qa/finding.ts`): it passes while the bug is
+there and turns red the day it is fixed. `QA_SHOW=1 npm run qa -- -t F-` runs them as plain tests
+and prints what each got. **No GitHub issue exists for any of them** (searched open and closed
+issues by the words of each; the related ones are named).
+
+## Summary table
+
+| ID | Journey | Finding | Class | Severity | Issue |
+|---|---|---|---|---|---|
+| F-03 | J-CONVERT | *Turn into* a note whose frontmatter YAML does not read says "Turned into a task" and leaves a note | swallowed failure | medium | none |
+| F-05 | J-NOTES | A note whose properties Obsidian emptied (`---\n---`) hides its text up to the first `---` rule | data hidden (file corruption on read) | medium | none (#394, #460 are the BOM half) |
+| F-07 | J-TABLES | Deleting a table's last column deletes every row; the confirm says only "and 2 values" | data loss | medium | none |
+| F-08 | J-EVENTS | An `until:` before the series starts is accepted, and the event then is on no day at all | input coerced instead of refused | medium | none (#313 is the feature) |
+| F-09 | J-SYNC | After renames on two devices, a document's id can be on no file: its `dag:` links dangle | data loss (references) | medium | none (#18 closed, a flake) |
+| F-04 | J-TASKS | Two parent / blocked-by writes at once can make a loop the app refuses one at a time | illegal transition allowed | low | none |
+| F-11 | J-BOARDS | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | none (#437, #442 are other cascades) |
+| F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | none |
+| F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | none |
+| F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | none |
+| F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | none |
 
 ## Findings
 
-(filled in below as they are confirmed)
+### F-03 — *Turn into* on a note whose frontmatter does not read says it worked, and did not
+
+- **Journey:** J-CONVERT (SM-KIND, note → task).
+- **Steps:** a note `Budget Q1.md` holding `---\ntitle: Budget: Q1\n---\nNumbers for the first quarter.\n`
+  (a colon in a title: YAML cannot read it; Obsidian writes such titles). Open it, ⋯ → *Turn into a task*.
+- **Expected:** a task (the kind and state lines in readable frontmatter), or a refusal that says the
+  properties cannot be read.
+- **Actual:** the server writes `kind: task` and `state: inbox` into the unreadable block, answers
+  200, and the page says *Turned into a task: Budget Q1 · Undo*. The file is still read as a note: no
+  number is given, it is in no task list. The same for *an event* and *a project*.
+- **Class / severity:** swallowed failure / medium — the app reports success for a change that did
+  not happen, on a kind of file Obsidian users have.
+- **Test:** `qa/props/turn.test.ts` › *F-03*; browser: `qa/browser/journeys.mjs` (screenshots
+  `j-f03-menu.png`, `j-f03-after.png`). Smallest: `turnInto("---\ntitle: Budget: Q1\n---\n", "task", ctx)` reads as `note`.
+- **Where:** `server/routes/turn.ts` `turn()` writes whatever `turnInto` gives and never checks
+  `kindNow(out) === to`; the page also does not say the frontmatter is unreadable.
+- **Issue:** none.
+
+### F-05 — An emptied Obsidian properties block hides the text under it
+
+- **Journey:** J-NOTES (SM-DOC, open).
+- **Steps:** a note `---\n---\n# Meeting\nAgenda: budget\n\n---\n\nMore text after the rule.\n`
+  (Obsidian leaves `---\n---` when every property is removed). Open it.
+- **Expected:** an empty frontmatter block; the heading, the line and the rule shown.
+- **Actual:** the editor shows only *More text after the rule.* `# Meeting` and `Agenda: budget`
+  are read as frontmatter (`{Agenda: "budget"}`) and are not on screen; the note's properties say
+  `Agenda: budget`. The bytes are still in the file, but a person cannot see or edit them, and a
+  properties writer edits that block.
+- **Class / severity:** data hidden (corruption on read) / medium.
+- **Test:** `qa/props/front.test.ts` › *F-05*; screenshot `note-obsidian-1280.png`.
+- **Where:** `BLOCK` in `src/note/front.ts` needs a line between the two `---` lines, so `---\n---`
+  never matches as an empty block and the lazy match runs on to the next `---` line.
+- **Issue:** none.
+
+### F-07 — Deleting a table's last column deletes every row
+
+- **Journey:** J-TABLES (SM-DOC, table ops).
+- **Steps:** a table with columns *Name*, *Stage* and two rows. Column menu → *Delete column…* →
+  *Delete it and 2 values* on *Name*, then the same on *Stage*.
+- **Expected:** the last column refused, or the rows kept (their ids are what links and agents name).
+- **Actual:** *2 rows* becomes *0 rows* and *This tab has no columns yet.*; the confirm said only
+  "Delete it and 2 values". Adding a column back gives an empty table. Through MCP or the CLI the
+  same op list (`removeColumn` × 2) is accepted with `ok: true`.
+- **Class / severity:** data loss / medium (whether the page's undo brings the rows back was not checked).
+- **Test:** `qa/props/table-model.test.ts` › *F-07*; screenshots `j-f07-before.png`,
+  `j-f07-confirm-last.png`, `j-f07-after.png`.
+- **Where:** `removeColumn` in `src/table/write.ts` rewrites the grid with no columns, which writes no rows.
+- **Issue:** none.
+
+### F-08 — An `until` before the start is accepted and the series vanishes
+
+- **Journey:** J-EVENTS (SM-EVENT).
+- **Steps:** a weekly event starting Mon 7 Dec 2026 09:00. `POST /__board/event {name, until: "2026-11-01"}`
+  (what MCP `event_set` sends).
+- **Expected:** 400, as an end before the start is; or at least the first occurrence kept.
+- **Actual:** 200, `until: 2026-11-01` written, and the calendar shows the event on no day — not
+  even Mon 7, its own start. The week said *09:00 Standup · Weekly* before and *Nothing yet* after.
+- **Class / severity:** input coerced instead of refused / medium.
+- **Test:** `qa/server/events.test.ts` › *F-08*; screenshots `j-f08-before.png`, `j-f08-after.png`.
+- **Where:** `eventCheck` in `server/routes/docs.ts` checks end before start but not `until` before start.
+- **Issue:** none.
+
+### F-09 — Sync: renames on two devices can leave a document's id on no file
+
+- **Journey:** J-SYNC (SM-SYNC).
+- **Steps:** the existing convergence harness on fresh seeds:
+  `ANYDAG_API_SEEDS=1000 ANYDAG_API_SEED_FROM=20000 npx vitest run api/test/converge.test.ts -t "holds on"`.
+  4 of 1,000 fail; each replays alone, deterministically: `ANYDAG_API_SEED=20633 npx vitest run api/test/converge.test.ts`
+  (also 20170, 20259, 20590). Seeds 5000–5149 all passed.
+- **Expected:** the harness's third rule: no `dag:` link to an id nothing carries unless a step deleted it.
+- **Actual:** e.g. seed 20633: `notes/draft.md links dag:ctkekypksp, which no file carries`. Every
+  failing seed has a rename of the file that carries the id — two devices renaming the same file
+  while unwatched (20633: `log.md → notes/draft.md` on C, `log.md → plan.md` on A), or a case-only
+  rename (20590: `notes/ideas.md → notes/Ideas.md`), or a rename, a trash and a re-create (20170,
+  20259). The bytes converge and no token is lost; the link's target is.
+- **Class / severity:** data loss (references) / medium — rare (0.4% of random schedules) but silent,
+  and links break in every vault.
+- **Test:** `api/test/converge.test.ts` with the seeds above (the steps are printed on failure).
+- **Issue:** none open (#18, closed, was a flake of the same harness).
+
+### F-04 — Two relation writes at once can close a loop
+
+- **Journey:** J-TASKS (SM-TASK).
+- **Steps:** tasks #1 and #2. At the same moment: `POST /__board/task/blocked-by {name: #1's, by: 2}`
+  and `{name: #2's, by: 1}` (the same with `/task/parent`).
+- **Expected:** one 200, one 400 `cycle` — what each gets when sent one after the other.
+- **Actual:** both 200: #1 waits on #2 and #2 on #1 (or each is the other's parent).
+- **Class / severity:** illegal transition allowed / low — reproduced every time in-process (the
+  server's own routes, `app.request`); over HTTP against `npm run dev`, 0 of 20 tries, so it needs
+  two writers inside one request's await (an agent and the page, two agents).
+- **Test:** `qa/server/tasks-model.test.ts` › *F-04* (also with `ANYDAG_TEST_WATCH=1`).
+- **Where:** `relate` in `server/routes/relations.ts` checks the loop against the listing read
+  before its `recompute`, so the other write is not seen.
+- **Issue:** none.
+
+### F-11 — A stray backtick swallows the next line of a diagram
+
+- **Journey:** J-BOARDS.
+- **Steps:** a `flow` fence `step a "A"` / `` ` `` / `step b "B"` / `a --> b`.
+- **Expected:** an error on line 2; `b` declared; the edge drawn.
+- **Actual:** `step b` is never declared, and the edge's `E_UNKNOWN_ID` is reported on line 3
+  though the edge is on line 4; every later line number is one early. In `erd`, the entity under the
+  backtick vanishes with only *unexpected text* on line 1.
+- **Class / severity:** grammar edge case / low — agents write backticks.
+- **Test:** `qa/props/grammar.test.ts` › *F-11*.
+- **Where:** `src/dsl/tokenizer.ts` (the backtick run): it stops at `\n`, then `i++` steps over the
+  newline without counting the line or emitting the statement's end.
+- **Issue:** none (#437 and #442 are other cascades).
+
+### F-02 — *Turn into a note* that empties the block changes what the rest means
+
+- **Journey:** J-CONVERT.
+- **Steps:** (a) a task `---\nkind: task\n# from my template\n---\nBody\n` → *Turn into a note*;
+  (b) a task `---\nkind: task\n---\n---\nkey: value\n---\nText\n` → *Turn into a note*.
+- **Expected:** only the kind line goes.
+- **Actual:** (a) the result `---\n# from my template\n---\nBody` is no longer frontmatter (YAML reads a
+  lone comment as nothing), so the comment becomes a heading in the note; (b) the emptied block is
+  removed and the body's own `---` pair becomes the frontmatter: `key: value` disappears from view.
+- **Class / severity:** file corruption / low (needs a comment or a rule in that place).
+- **Test:** `qa/props/turn.test.ts` › *F-02*, *F-02b* (found by P1/P4 on generated files).
+- **Issue:** none.
+
+### F-06 — A cell typed with `<br>` or `\|` reads back changed
+
+- **Journey:** J-TABLES.
+- **Steps:** set a cell to `Use <br> for a break`, or to `C:\path \| not a pipe`.
+- **Expected:** the text as typed.
+- **Actual:** `Use ⏎ for a break` (a line break) and `C:\path | not a pipe` (the backslash gone).
+- **Class / severity:** input coerced / low.
+- **Test:** `qa/props/table-model.test.ts` › *F-06* (found by T1).
+- **Where:** `cellSource` / `cellText` in `src/table/parse.ts` escape `|` and line breaks but not a
+  literal `<br>` or backslash.
+- **Issue:** none.
+
+### F-01 — Turned into a note and back is not always the same bytes
+
+- **Journey:** J-CONVERT. The doc promises *a task turned into a note and back is the same file, byte for byte*.
+- **Steps:** a project made by the app (`projectText`: `title`, `kind: project`, `state`, `target`) →
+  *Turn into a note* → *Turn into a project*. Or a task written `kind`, `state`, `number` in that order.
+  Or `kind: Task`.
+- **Expected:** the same file.
+- **Actual:** the kind line comes back at the end of the block (projects, and tasks whose `kind:` was
+  not right above `number:`), and `Task` comes back `task`. Events are fine: they keep a `kind: note` line in place. Meaning
+  is kept; a sync or `git diff` sees a change. Tasks the app made round-trip exactly (held by P2).
+- **Class / severity:** file bytes changed on save / low.
+- **Test:** `qa/props/turn.test.ts` › *F-01*, *F-01b*.
+- **Where:** `withKind` in `src/note/turn.ts` puts a returning kind line above `number:` or at the end.
+- **Issue:** none.
+
+### F-10 — "3 open" on a phone counts tabs, beside "All tasks"
+
+- **Journey:** J-SHELL, at 390 px.
+- **Steps:** open All tasks on a phone-width window with three tabs open.
+- **Expected:** a count that says what it counts.
+- **Actual:** the header reads **All tasks 3 open**; the list under it has four open tasks. The
+  number is the window's folded tabs (`WindowRow`, `{count} open`).
+- **Class / severity:** cosmetic.
+- **Test:** none automated; screenshot `tasks-all-390.png` (from `qa/browser/survey.mjs`).
+- **Issue:** none.
+
+## Also seen (not new, or not a bug)
+
+- **#452 may be stale:** axe found **no** critical or serious violation on any of 19 pages at 1280 px,
+  Calendar and Tasks included (`qa/report/survey.json`). Worth re-checking before working it.
+- **#564** (the logs question cuts off "Never your files or names") is still visible (`j-f07-after.png`).
+- A hand-written task whose `week:` and `day:` disagree is listed in two weeks (seeded by me, not a
+  state the app writes: the plan route takes the day off when the week does not hold it).
+- Over HTTP the server serialised the F-04 race in 20 of 20 tries; the in-process race is real but
+  narrow.
+
+## Summary
+
+**Covered.** 16 of 21 journeys: file formats for notes, tasks, events, projects and tables (the
+`turnInto` writers, the note editor's span map and `merge3`, table ops, the frontmatter reader);
+the task state machine, relations, numbers, planning and trash through the real routes; repeats
+and occurrences against an independent walk, across DST; event inputs; the grammars of 12 diagram
+types; sync convergence on 1,150 new seeds; 19 pages at two widths in a real browser with axe and
+console checks; four findings driven in the UI with before and after screenshots.
+
+**Not covered.** Kept views (J-VIEWS), other calendars (J-CALENDARS), tags (J-TAGS), quizzes
+(J-QUIZZES), the Assistant and models (J-ASSIST, needs a model login); the board canvas's gestures,
+layout and export; the desktop shell; reminders firing; multi-vault; the e2e suite in Docker (CI
+runs it on every merge).
+
+**Which method found the most per hour.**
+
+| Method | Time (about) | Findings | Per hour |
+|---|---|---|---|
+| Running the existing sync harness on new seeds | 0.25 h | 1 (F-09) | 4 |
+| Grammar fuzzing (G1–G3) | 0.3 h | 1 (F-11) | 3 |
+| Property tests on file formats and pure writers (turn, front, table ops, note body, series) | 2 h | 6 (F-01, F-02, F-03, F-05, F-06, F-07) | 3 |
+| Route-level tests and model-based sequences | 1.25 h | 2 (F-04, F-08) | 1.6 |
+| The app in a browser (survey + journeys) | 1.25 h | 1 new (F-10); confirmed F-03, F-05, F-07, F-08 visibly | 0.8 new |
+
+Property tests on the pure writers paid most for the work, with the existing harnesses run on new
+seeds close behind for almost no work. The browser found little that was new but turned four
+findings into something a person can see.
+
+**What to add next.** (1) Run the convergence harness on 10,000 seeds nightly and shrink F-09 to
+its smallest schedule. (2) Point the table model at quizzes (`applyQuizOps`) and at kept views and
+tags, the journeys with no test. (3) A generated-file round trip through the store (`/__board/put`
+and back) for every kind, with BOM and CRLF, to hold *what the store writes is LF with no BOM* and
+*opening writes nothing*. (4) Concurrency as a property: two random route calls at once against the
+in-process server, checking the same invariants (it found F-04 in minutes). (5) A refusal sweep: every
+route given each field's wrong type and out-of-range value (it found F-08; #425 and #556 are the same family).
