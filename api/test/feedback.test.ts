@@ -1,6 +1,6 @@
 import fs from "node:fs";
 
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { attachmentUrl, GitHub, GitHubError } from "../server/github";
 import { issueBody, issueTitle } from "../server/routes/feedback";
@@ -94,18 +94,21 @@ const MP4 = new Uint8Array(64).fill(7);
 
 /* Each test opens its own PGlite database, which takes seconds on a busy machine. Past vitest's five,
    the test fails and `afterEach` closes a database still opening, so every test after it fails too
-   (#234). A slow machine should make this suite slow, not red. */
-vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
-/* The unit suite shares a worker between files (`isolate: false`), so the next file gets the defaults back. */
-afterAll(() => vi.resetConfig());
+   (#234). A slow machine should make this suite slow, not red.
+
+   The limit is on the `describe` and on the hook, not in `vi.setConfig`: that call edits the worker
+   state `vi` was made with, and the unit suite shares a worker between files (`isolate: false`), so it
+   holds only for the files in a worker's first batch. For any later file it changes nothing, and the
+   test gets vitest's 5 s (#945, #236). The same applies to `vi.resetConfig`, so neither is used. */
+const SLOW_MS = 30_000;
 
 let h: Harness | null = null;
 afterEach(async () => {
   await h?.close();
   h = null;
-});
+}, SLOW_MS);
 
-describe("/v1/feedback", () => {
+describe("/v1/feedback", { timeout: SLOW_MS }, () => {
   it("uploads every file, then makes one labelled issue, and keeps nothing", async () => {
     const gh = fakeGitHub();
     h = await harness("pglite", FEEDBACK, { fetch: gh.fetch });
