@@ -340,6 +340,16 @@ export const METRICS = [
     definition: "visual-review",
     polarity: "lower",
   },
+  {
+    id: "journeys-baselined",
+    section: "Code and test quality",
+    label: "Journeys baselined",
+    definition: "journeys-baselined",
+    polarity: "higher",
+    primary: (v) => v.baselined,
+    short: (v) => `${v.baselined}/${v.total}`,
+    show: (v) => `${v.baselined} of ${v.total} journeys clear the six checks of the bar`,
+  },
 
   /* ── Performance — the release bench ──────────────────────────────────────────────────────── */
   ...RELEASE_ROWS.map((row) => ({
@@ -509,6 +519,22 @@ function directionCell(metric, reports) {
 }
 
 /**
+ * Each journey of phase 1 against *The bar* (`qa/README.md`): the checks it is missing, and the
+ * issues that hold its written exceptions. Nothing when the release had no journey map.
+ */
+function journeyLines(section, current) {
+  const value = current.metrics?.["journeys-baselined"]?.value;
+  if (section !== "Code and test quality" || !value?.journeys) return [];
+  const lines = ["### The journeys against the bar", "", "| Journey | Missing | Exceptions |", "|---|---|---|"];
+  for (const [id, j] of Object.entries(value.journeys)) {
+    const exceptions = Object.entries(j.exceptions ?? {}).map(([check, issue]) => `${check} #${issue}`);
+    lines.push(`| ${id} | ${j.missing.length ? j.missing.join(" ") : "none — baselined"} | ${exceptions.join(", ") || "—"} |`);
+  }
+  lines.push("");
+  return lines;
+}
+
+/**
  * The report for `current`, rendered from every report up to it. `history` is what
  * `docs/metrics/*.json` holds plus the current one; a report for an old release is not rewritten to
  * include a newer release, so the file committed at 0.7.0 stays what it said then.
@@ -547,6 +573,7 @@ export function renderReport(current, history) {
       );
     }
     lines.push("");
+    lines.push(...journeyLines(section, current));
     if (section === "Agent output") {
       const acceptance = current.metrics?.["agent-acceptance"]?.value;
       const rework = current.metrics?.["agent-rework"]?.value;

@@ -131,9 +131,9 @@ test("in a browser, with no desktop bridge, there is no Update button", { tag: "
   await expect(page.locator("[data-dag-setting-update-channel]")).toHaveCount(0);
 });
 
-test("the button shows only when an update is ready, beside Settings, and a click installs", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("the button shows only when an update is ready, beside Settings, and a click installs", {
+  tag: ["@smoke", "@J-DESKTOP"],
+}, async ({ page }) => {
   await bridge(page);
   await open(page);
   await expect(button(page)).toHaveCount(0);

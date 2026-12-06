@@ -31,11 +31,18 @@ No other pre-release word (`rc`, `alpha`) is a release: `release.yml` refuses th
 
 | Event | Runs |
 |---|---|
-| a pull request into `develop` | fast tier (typecheck, lint, contracts, unit); the desktop app on **Linux**, if something it is made of changed; `e2e.yml`'s smoke tier; the policy checks (title, target, linked issue); CodeQL; dependency review |
-| a push to `develop` | fast tier; e2e |
+| a pull request into `develop`, in the merge queue too | fast tier (typecheck, lint, contracts, unit — with only the `qa/` tests of the journeys the change reaches); the desktop app on **Linux**, if something it is made of changed; `e2e.yml`'s selection: the smoke tier plus the specs of the journeys the change reaches (#828); the policy checks (title, target, linked issue); CodeQL; dependency review |
+| a push to `develop` | fast tier, every `qa/` test; the whole e2e suite |
 | a push to `release/**` or `hotfix/**`, a pull request into one, a pull request into `main` | the fast tier and the desktop app on **Linux, Windows and macOS**; e2e |
 | `nightly.yml`, every night at 02:00 UTC | everything: fast tier, the api server's convergence harness and Postgres suites, full e2e, desktop on all three — then publishes |
-| a release tag | the same everything, then publishes — and a stable release carries its development health report |
+| a release tag | the same everything — every e2e spec, every `qa/` property 10,000 times on a random seed — then publishes; a stable release carries its development health report |
+
+**The QA checks are selective until a release, and a release runs them all** (#828). A pull request
+and the merge queue run what the change reaches, by the journey map (`scripts/journeys.mjs`, *The merge
+queue* in `docs/architecture/gate-and-releases.md`): a path the map does not know reaches everything.
+A release runs every check of *The bar* (`qa/README.md`) at release counts — B1 and B3 in the whole e2e
+suite, B2, B4 and B6 in every `qa/` test 10,000 times, both in `release.yml`, and B5 in the visual
+review of the whole app, on the release machine before the tag (step 5 below).
 
 Docs-only changes (`**/*.md`, `docs/**`) skip the heavy jobs; the fast tier always runs, so a required
 check always reports. **`CI passed`** (in `ci.yml`) is the one check that stands for the tier — a skipped
@@ -89,7 +96,15 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
    `node scripts/visual-review.mjs --all origin/release/0.2.0` renders every surface in light and dark in the
    Playwright image, and the agent writes a report of what is inconsistent with `DESIGN.md`
    (*The visual review* in `docs/architecture/gate-and-releases.md`). It holds nothing back: file
-   what it finds as issues, and fix on the release branch only what should not ship.
+   what it finds as issues, and fix on the release branch only what should not ship. This is the
+   release's visual review of the whole app — check B5 of *The bar* for every journey at once, which no
+   pull request runs (#828) — so a release is not tagged without it; a "must fix" it reports is fixed
+   on the branch first (*Stable means* in `qa/README.md`).
+   **Then walk the desktop app by hand**, on each of the three systems the release ships for, with the
+   installer the release branch built (`release/` from `npm run desktop:dist`, or the artifacts of the
+   run): the journey J-DESKTOP of `qa/workflows.md`, whose last mile no test reaches (*The desktop
+   app, by hand* below). A step that fails is an issue, and a release is not tagged over one that
+   loses a person's work.
 6. **Open the pull request** `release/0.2.0` → `main`, titled `chore(release): 0.2.0`, with the
    required checks green — the desktop app was built on all three systems for it. **Merge it with a
    merge commit** (never squash: `main` keeps the release branch's history).
@@ -100,7 +115,8 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
    git push origin v0.2.0
    ```
    `release.yml` refuses a stable tag that is not on `main`, or that disagrees with `VERSION`. It runs
-   everything, signs where it has the secrets, and publishes the *latest* release with the installers
+   everything — every e2e spec and every `qa/` property 10,000 times on a random seed, whatever the
+   pull requests' selections ran — signs where it has the secrets, and publishes the *latest* release with the installers
    and `latest.yml`, `latest-linux.yml`, `latest-mac.yml` — and nothing at all unless all of them are
    there. Stable builds are offered it within the day. It also uploads four copies under version-free
    names, `AnyDag.AppImage`, `AnyDag-Setup.exe`, `AnyDag-arm64.dmg` and `AnyDag-x64.dmg`
@@ -136,6 +152,43 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
     Open it into `develop`, titled `chore: merge 0.2.0 into develop and begin 0.3.0`, and merge it with
     a **merge commit**. Do it the same day: until `develop` says `0.3.0`, the nightly would be stamped
     `0.2.0-nightly.…`, a version that sorts *before* the release that has already shipped.
+
+## The desktop app, by hand
+
+**J-DESKTOP** (*install, update and restart, the server child, `anydag://` links*) runs in the gate as far
+as there is a harness, and the rest is this list, run before every stable release (#839):
+
+- **What the gate runs.** `e2e/update.spec.ts`, in the `@smoke` tier, drives the page against a stub of
+  the preload's `updates` bridge, member for member: no Update button in a browser, the button shown
+  only when an update is ready and beside Settings, and a click reaching `install()`. `npm run
+  desktop:smoke` (`desktop-build.yml`, three systems) starts the packaged app on a fresh vault and
+  waits for the page to draw a board. `test/desktop-updates.test.ts`, `desktop-launch.test.ts`,
+  `desktop-forward.test.ts` and `desktop-feed.test.ts` hold the main process's half against fakes: the
+  update states, the arguments a launch is given, the forward over `node:http` and the feed.
+- **What nothing reaches, so a person checks it.** On each system, with a build one version behind the
+  release:
+  1. **Install.** Run the installer (the AppImage, the `.dmg`, `AnyDag-Setup.exe`). The app starts, asks
+     for no account, and opens the folder it is given or the picker. Nothing is written to the vault
+     but its `.anydag/` marker.
+  2. **Update and restart.** On the `latest` channel, wait for *Update* beside Settings (or Settings →
+     About → *Check for updates*), press it: the app quits, installs and comes back on the new version
+     (About says so) with the same vault, tabs and a note typed before the restart intact. On a build
+     that cannot install (an unsigned one, an AppImage run from a read-only place) the button says
+     *Download update* and opens the release page.
+  3. **The server child.** The app runs one `anydag` server process on `127.0.0.1`, started with a
+     token in its environment. Quit the app: the process is gone (none in the process list) and the
+     port is free. Start it again and kill the child from the process list: the app leaves with it
+     (`the server went`), and no file of the vault has changed. Save a provider key in Settings →
+     Providers: the server is restarted, the page keeps its tabs and reconnects, and the vaults that
+     were open are open again.
+  4. **`anydag://` links.** With the app running, `anydag://open?vault=<id>&note=<name>` opened from a
+     terminal or a browser (`xdg-open`, `open`, `start`) brings the window of that vault forward on
+     that note; with a vault that has no window it opens one; with the app not running it starts the
+     app on the link. The registration is the installed build's own: an AppImage registers none, a
+     packaged build does (`setAsDefaultProtocolClient`), so run it on the installer's build.
+  5. **A second launch.** Starting the app again, with a folder or a link, hands it to the running
+     instance (the single-instance lock) rather than starting a second server: a folder becomes a vault
+     window, and on macOS a link arrives as an event while the app is cold.
 
 ## A hotfix
 

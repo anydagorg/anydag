@@ -87,7 +87,7 @@ async function openABC(page: Page): Promise<void> {
   await expect.poll(() => here(page)).toBe(name("c"));
 }
 
-test("A, then B, then C: Back twice is A, and Forward is B", { tag: "@smoke" }, async ({ page }) => {
+test("A, then B, then C: Back twice is A, and Forward is B", { tag: ["@smoke", "@J-SHELL"] }, async ({ page }) => {
   await openA(page);
   await expect(back(page)).toBeDisabled();
   await expect(forward(page)).toBeDisabled();

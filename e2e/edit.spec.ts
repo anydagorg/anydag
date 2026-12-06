@@ -46,7 +46,7 @@ async function open(page: import("@playwright/test").Page, query = "") {
   await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 }
 
-test("a drag pins the item it moved, and every item that was flowing", { tag: "@smoke" }, async ({ page }) => {
+test("a drag pins the item it moved, and every item that was flowing", { tag: ["@smoke", "@J-CANVAS"] }, async ({ page }) => {
   await open(page);
 
   const one = page.locator('[data-dag-item="one"]');

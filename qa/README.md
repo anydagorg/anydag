@@ -12,7 +12,7 @@ Four lists, agreed on 6 December 2026, one layer at a time. Each layer cites the
 |---|---|---|
 | [`promises.md`](promises.md) | what a person can rely on | P1–P15 (P12 is phase 2) |
 | [`workflows.md`](workflows.md) | the journeys: what a person comes to do | 27: 26 in phase 1, J-SYNC in phase 2 |
-| [`state-machines.md`](state-machines.md) | the machines behind the journeys, as states × events | 16 (six are stubs, #832; SM-SYNC is phase 2) |
+| [`state-machines.md`](state-machines.md) | the machines behind the journeys, as states × events | 16, every cell decided (#832); SM-SYNC is phase 2. Its own findings: F-60–F-71 |
 | [`properties.md`](properties.md) | the rules a generated input must keep | PR1–PR24 (PR24 is phase 2) |
 | [`findings.md`](findings.md) | the defects the workflow testing found | F-01–F-11 |
 
@@ -26,7 +26,7 @@ future feature is held to the same six.
 
 | | Check | What it means | Held by |
 |---|---|---|---|
-| **B1** | **Happy path** | the journey runs end to end in the `@smoke` tier | the e2e suite (#839) |
+| **B1** | **Happy path** | the journey runs end to end in the `@smoke` tier: one test that does the job and reads the file on disk at the end, tagged with the journey's id (`{ tag: ["@smoke", "@J-NOTES"] }`) | the e2e suite (#839), `smokeCoverage` in `scripts/journeys.mjs`, `test/journeys.test.ts` |
 | **B2** | **Its state machine** | written as states × events with every empty cell decided, and driven by a model or property test. Each finding is an `it.fails` test until it is fixed | [`state-machines.md`](state-machines.md), `qa/` (#832, #834, #835) |
 | **B3** | **Failure states** | a failed first read, a refused write, a 409, deleted elsewhere, server gone and locked each show the one form (#665), keep what was typed, and offer a next step | the failure-state matrix and `check:states` (#833) |
 | **B4** | **Its files** | what it writes round-trips and passes `spec/` conformance, including on generated files | `qa/props/`, `spec/`, `test/spec-conformance.test.ts` (#836) |
@@ -37,7 +37,10 @@ future feature is held to the same six.
   that stays open for it — the journey, the check, why, and what ends it. A pull request that relies on
   one links that issue. Without a written exception the journey is not baselined.
 - **The merge queue runs the checks a change reaches.** A pull request runs only the QA checks for the
-  journeys its change reaches; a release runs all of them (#828).
+  journeys its change reaches; a release runs all of them (#828). The map from paths to journeys, and
+  from each journey to its e2e specs and `qa/` tests, is `scripts/journeys.mjs`: a new spec or `qa/`
+  test is a line in it, and `test/journeys.test.ts` fails on one that belongs to no journey. Its `bar`
+  records the checks each journey clears, which the release health report counts.
 - **A feature meets the bar before it merges.** *Definition of Ready* and *Definition of Done* in
   [`CONTRIBUTING.md`](../CONTRIBUTING.md): the issue names its journey and the promises it touches; the
   pull request shows its checks pass, or writes the exception.
@@ -86,7 +89,7 @@ the same workers, which have already imported what it imports — the server, th
 
 | File | What it holds | Journey |
 |---|---|---|
-| `props/turn.test.ts` | *Turn into*, P1–P4 over generated files (BOM, CRLF, key order, comments, block lists, unicode, `---` in the body); F-01, F-02 (fixed) | J-CONVERT |
+| `props/turn.test.ts` | *Turn into*, P1–P4 and P2b over generated files (BOM, CRLF, key order, comments, block lists, unicode, `---` in the body); F-01, F-02 (fixed) | J-CONVERT |
 | `server/turn.test.ts` | *Turn into* through the route; F-03, fixed | J-CONVERT |
 | `props/front.test.ts` | where frontmatter ends; F-05, fixed | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
@@ -174,11 +177,20 @@ Shrunk 14 time(s)
 A fixed seed is never moved to make a gate green. If the gate's own 100 cases find a bug, the pull
 request that found it files it and commits it as above.
 
+## The ledger
+
+UI flags start as a bullet under *New* in `boards/local/QA ledger.md` (local, untracked: the maintainer's
+own file) and end up as GitHub issues (#829). Ask an agent to **file the QA ledger**: the `qa-ledger`
+skill (`.claude/skills/qa-ledger/`, `scripts/qa-ledger.mjs`) merges duplicates, comments on an open issue
+that already covers a flag, matches the rest to a journey and to the rule they break, files them as
+`type: bug`, `qa: baseline` in the *QA baseline* milestone, and moves each bullet to *Filed* with its
+issue number. It never writes a secret or a path outside the vault into an issue.
+
 ## The findings
 
 | Finding | Issue | Test | State |
 |---|---|---|---|
-| F-01 | #824 | `props/turn.test.ts` | `it.fails` |
+| F-01 | #824 | `props/turn.test.ts` | fixed (#919): F-01 and F-01b plain tests, and P2b holds every kind in any line order and spelling |
 | F-02 | #822 | `props/turn.test.ts` | fixed (#871): F-02 and F-02b plain tests, and P1 and P4 no longer skip a body that opens with a rule |
 | F-03 | #815 | `server/turn.test.ts` | fixed (#845): a plain test |
 | F-04 | #820 | `server/tasks-model.test.ts` | fixed (#869): a plain test, and the model's two-writer step runs in every sequence |

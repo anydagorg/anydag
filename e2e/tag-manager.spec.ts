@@ -109,7 +109,7 @@ test("a row says each tag's colour and count, and a swatch recolours it", async 
   expect((await listed(page, prices))?.registered).toBe(true);
 });
 
-test("renaming a tag rewrites every document, and its colour goes with it", async ({ page }) => {
+test("renaming a tag rewrites every document, and its colour goes with it", { tag: ["@smoke", "@J-TAGS"] }, async ({ page }) => {
   const from = tag("prices");
   const to = tag("pricing");
   const at = note("a", [from, tag("keep")]);
@@ -156,7 +156,9 @@ test("Escape leaves a rename, and digits alone are refused with the reason", asy
   expect(read("a")).toContain(`tags: [${name}]`);
 });
 
-test("renaming onto a tag that exists asks to merge, and Merge leaves one tag", async ({ page }) => {
+test("renaming onto a tag that exists asks to merge, and Merge leaves one tag", { tag: ["@smoke", "@J-TAGS"] }, async ({
+  page,
+}) => {
   const from = tag("prices");
   const to = tag("pricing");
   const at = note("a", [from]);

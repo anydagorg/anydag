@@ -33,10 +33,13 @@
  *   landed as a squash, *update branch* would conflict in every file they touched; the queue rebases
  *   the branch's own commits onto `develop` and force-pushes with a lease instead, and says so on the
  *   pull request. A conflict there stops it as a merge conflict does (exit 3, `kind: "rebase"`).
- * - **The commit that lands ran the whole browser suite.** `e2e.yml` runs everything for a pull
- *   request labelled `queue`; a front pull request whose last `e2e` run was still the selection (it
- *   was up to date when it reached the front, so no update started a run) has that run started again,
- *   whole, before auto-merge goes on.
+ *
+ * **What lands ran the checks its change reaches** (#828). The queue arms auto-merge on the green of
+ * the pull request's own selection — the `@smoke` tier and the specs of the journeys its change
+ * reaches (`scripts/e2e-plan.mjs`, `scripts/journeys.mjs`), and the `qa/` tests of those journeys in
+ * the `unit` job — run on the `develop` it lands on. It used to keep auto-merge off until a whole
+ * browser suite had run (#560); a release runs everything instead (`release.yml`), and so does the
+ * push to `develop`.
  *
  * The ruleset on `develop` requires a branch to be up to date (`strict_required_status_checks_policy`),
  * so GitHub itself refuses a merge that was not tested on the current `develop`, whoever asks; the
@@ -62,8 +65,6 @@ const BASELINE = /-baseline\.json$/;
 export const BASELINES = { "scripts/complexity-baseline.json": "node scripts/check-complexity.mjs --update-baseline" };
 /** The commit that retakes a baseline, the last on the branch when it is current. */
 const RETAKEN = /^chore(\([^)]*\))?!?: retake .*baseline/i;
-/** An `e2e.yml` shard's job name, which carries the scope it ran: `shard 2/4 (full)`. */
-const SHARD = /^shard \d+\/\d+ \((\w+)\)$/;
 const POLL_MS = 20_000;
 /** Green, armed and still open this long means something else holds it: a review, a thread. */
 const BLOCKED_MS = 3 * 60_000;
@@ -94,26 +95,6 @@ const changesGate = (pr) => gateFiles(filesOf(pr)).length > 0;
  */
 export function landingOrder(queue) {
   return [...queue.filter((pr) => !changesGate(pr)), ...queue.filter(changesGate)];
-}
-
-/**
- * The scope of the latest `e2e.yml` run on a commit — `changed`, `smoke` or `full` — from its shards'
- * job names; `null` when no shard ran (a change the browser suite cannot see).
- */
-export function e2eScope(contexts) {
-  let scope = null;
-  let when = "";
-  for (const c of contexts) {
-    if (c.__typename !== "CheckRun") continue;
-    const m = SHARD.exec(c.name);
-    if (!m) continue;
-    const started = c.startedAt ?? "￿";
-    if (scope === null || started >= when) {
-      scope = m[1];
-      when = started;
-    }
-  }
-  return scope;
 }
 
 /** Whether the branch's last commit is the retake of its baselines, made on the `develop` it has. */
@@ -150,16 +131,15 @@ export function checksOf(contexts) {
  * snapshot: `state`, `isDraft`, `base`, `labels`, `mergeable`, `behind` (commits of `develop` it
  * lacks), `autoMerge`, `checks` (from `checksOf`), and optionally `stackedOn` (a squash-merged pull
  * request whose head the branch still carries), `baselines` (the `*-baseline.json` it changes),
- * `headCommit` (`{ parents, message }`) and `e2eScope`; `retried` says the failed checks already had
- * their second try on this commit, `widened` that its `e2e` run was already started again whole.
+ * `headCommit` (`{ parents, message }`); `retried` says the failed checks already had their second try
+ * on this commit.
  */
-export function decide(pr, { required, retried = false, widened = false }) {
+export function decide(pr, { required, retried = false }) {
   const failed = required.filter((name) => pr.checks[name]?.state === "failure");
   return (
     whyLeave(pr, failed) ??
     bringUpToDate(pr) ??
     judgeChecks(pr, failed, retried) ??
-    wholeSuite(pr, widened) ??
     (pr.autoMerge ? { do: "wait", green: required.every((n) => pr.checks[n]?.state === "success") } : { do: "arm" })
   );
 }
@@ -198,15 +178,6 @@ function judgeChecks(pr, failed, retried) {
   const runs = [...new Set(failed.map((name) => pr.checks[name].runId))];
   if (retried || runs.some((id) => !id)) return { do: "eject", reason: `${named(failed)} failed`, failed };
   return { do: "retry", runs };
-}
-
-/** The selection's green is not the one to land on: auto-merge off until the whole suite has run. */
-function wholeSuite(pr, widened) {
-  if (!pr.e2eScope || pr.e2eScope === "full") return null;
-  if (pr.autoMerge) return { do: "disarm" };
-  const run = pr.checks.e2e?.runId;
-  if (widened || pr.checks.e2e?.state !== "success" || !run) return { do: "wait", green: false };
-  return { do: "widen", run };
 }
 
 /* ── GitHub ─────────────────────────────────────────────────────────────────────────────────── */
@@ -278,7 +249,6 @@ function fetchPr(r, number) {
     behind: compare.behind_by,
     autoMerge: Boolean(raw.autoMergeRequest),
     checks: checksOf(contexts),
-    e2eScope: e2eScope(contexts),
     baselines: filesOf(raw).filter((f) => BASELINE.test(f)),
     headCommit: head ? { parents: head.parents.totalCount, message: head.message } : null,
     /* Only a branch behind develop can be carrying a pull request that has since landed. */
@@ -360,13 +330,10 @@ function updateBranch(r, pr) {
   }
 }
 
-/**
- * Re-runs a workflow run's failed jobs, or all of them; false when the run has not finished, which
- * GitHub refuses.
- */
-function rerun(id, { failed = true } = {}) {
+/** Re-runs a workflow run's failed jobs; false when the run has not finished, which GitHub refuses. */
+function rerun(id) {
   try {
-    gh(["run", "rerun", String(id), ...(failed ? ["--failed"] : [])], { quiet: true });
+    gh(["run", "rerun", String(id), "--failed"], { quiet: true });
     return true;
   } catch (e) {
     if (/already running|cannot be rerun/i.test(`${e.stdout ?? ""}${e.stderr ?? ""}`)) return false;
@@ -596,17 +563,6 @@ const STEPS = {
     await sleep(POLL_MS);
     return null;
   },
-  disarm: (pr) => {
-    say(`#${pr.number}: auto-merge off until the whole browser suite has run`);
-    disableAuto(pr.number);
-    return null;
-  },
-  widen: async (pr, next, st) => {
-    say(`#${pr.number}: e2e ran the selection; running the whole suite on ${pr.headSha.slice(0, 7)} (run ${next.run})`);
-    st.widened = rerun(next.run, { failed: false });
-    await sleep(POLL_MS);
-    return null;
-  },
   arm: async (pr) => {
     const method = MERGE_COMMIT.test(pr.head) ? "--merge" : "--squash";
     say(`#${pr.number}: auto-merge on at ${pr.headSha.slice(0, 7)} (${method.slice(2)})`);
@@ -621,11 +577,11 @@ const STEPS = {
 async function work(r, required, number) {
   const began = Date.now();
   /* What the queue has done to this commit: reset when the branch moves. */
-  const st = { r, sha: "", retried: false, widened: false, greenSince: 0 };
+  const st = { r, sha: "", retried: false, greenSince: 0 };
   for (;;) {
     const pr = fetchPr(r, number);
-    if (pr.headSha !== st.sha) Object.assign(st, { sha: pr.headSha, retried: false, widened: false, greenSince: 0 });
-    const next = decide(pr, { required, retried: st.retried, widened: st.widened });
+    if (pr.headSha !== st.sha) Object.assign(st, { sha: pr.headSha, retried: false, greenSince: 0 });
+    const next = decide(pr, { required, retried: st.retried });
     if (Date.now() - began > TIMEOUT_MS && next.do !== "done") {
       say(`#${number}: an hour without landing, out of the queue`);
       eject(number, "it waited an hour at the front of the queue without landing");

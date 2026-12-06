@@ -94,7 +94,7 @@ async function idOf(page: Page, name: string): Promise<string> {
 }
 
 test("a note of kind task is on the Tasks page, in its group, and one click on its mark checks it off", {
-  tag: "@smoke",
+  tag: ["@smoke", "@J-TASKS"],
 }, async ({ page }) => {
   const late = write("late", "Send the invoice", ["kind: task", "state: todo", `due: ${day(-2)}`]);
   const doing = write("doing", "Ship the pricing page", ["kind: task", "state: in-progress", `due: ${day(1)}`]);

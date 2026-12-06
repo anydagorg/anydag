@@ -388,9 +388,9 @@ async function week(page: Page): Promise<string> {
   return anchor;
 }
 
-test("N on a day in hand opens a row there, and 16:30 Dentist and Enter make that event, in hand", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("N on a day in hand opens a row there, and 16:30 Dentist and Enter make that event, in hand", {
+  tag: ["@smoke", "@J-EVENTS"],
+}, async ({ page }) => {
   const anchor = await week(page);
   await page.locator(`[data-dag-cal-item="${anchor}"]`).focus();
   await page.keyboard.press("n");

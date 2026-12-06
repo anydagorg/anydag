@@ -6,11 +6,15 @@
 #      `hotfix/X.Y.Z`) of the same version. Any other pre-release word is refused.
 #   1. The tag must equal `VERSION` and `package.json` (`scripts/check-version.mjs`), so a release
 #      can never be built from a tree that says another number.
-#   2. Everything runs, once: the fast tier, the QA suite at 10,000 runs a property on a random seed
-#      and the api server's suites (`checks.yml`), the full
-#      Playwright run (`e2e.yml`), and the desktop app packaged and opened on each system
+#   2. Everything runs, once, at release counts: the fast tier, **every** `qa/` property 10,000 times
+#      on a random seed and the api server's suites (`checks.yml` with `qa: true`), **every** e2e spec
+#      (`e2e.yml` with `scope: full`), and the desktop app packaged and opened on each system
 #      (`desktop-build.yml`) — an AppImage for x64 Linux, an NSIS installer for x64 Windows, a dmg and
-#      a zip each for arm64 and x64 macOS.
+#      a zip each for arm64 and x64 macOS. A pull request and the merge queue run only the QA checks
+#      their change reaches (the journey map, `scripts/journeys.mjs`, #828); a release is where all of
+#      them run, whatever the selections were. The visual review of the whole app, the last of the
+#      bar's checks, is not a runner's: it is step 5 of *A stable release* in `docs/RELEASING.md`,
+#      done on the release machine before the tag.
 #   3. A GitHub Release is created for the tag with every installer, their blockmaps, and the three
 #      files the app's updater reads — `latest-linux.yml`, `latest.yml` and `latest-mac.yml` for a stable
 #      release, `beta*.yml` for a beta (`scripts/check-release-assets.mjs` holds the list). It is not
@@ -21,6 +25,7 @@
 #      version-free names, which the landing page links (`scripts/stable-downloads.mjs`).
 #   4. A stable release also carries the development health report (#529): the JSON and the MD are
 #      attached to the release, and the back-merge into develop commits them (`docs/metrics/README.md`).
+#      It says how many journeys of the QA baseline clear the bar, and what each is missing (#828).
 #      **No `anydag-api` release asset**: the api server is #99's, and until the `cloud` switch is
 #      on (#103) a release publishes no server binary or image, and its notes link none. It runs
 #      from a checkout (`api/dist/`, `deploy/`), and CI keeps running its suites.

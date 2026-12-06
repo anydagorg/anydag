@@ -82,7 +82,10 @@
 }
 
 /* On a phone the stack is the window's width less a margin, and the actions take their own row
-   under the line, so the line keeps the room a sentence needs. */
+   under the line, so the line keeps the room a sentence needs. The line may wrap there (#906): on one
+   line the words, which do not shrink, left a name no room and drew it as nothing, and the end of the
+   sentence was cut. Words and name now run inline, so the sentence is whole and a name only gives way
+   in its middle (`ToastName`) when it is wider than a line of its own. */
 @media (max-width: 719px) {
   .dag-toasts { left: 0; bottom: 72px; padding: 0 var(--dag-ui-space-3); }
   .dag-toasts > .dag-toast {
@@ -94,7 +97,16 @@
     max-width: none;
   }
   .dag-toasts .dag-toast__mark { grid-area: mark; }
-  .dag-toasts .dag-toast__text { grid-area: text; }
+  .dag-toasts .dag-toast__text {
+    grid-area: text;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .dag-toasts .dag-toast__text:has(.dag-toast__name) { display: block; }
+  .dag-toasts .dag-toast__words { white-space: pre-wrap; }
+  .dag-toasts .dag-toast__name { display: inline-flex; max-width: 100%; vertical-align: top; }
   .dag-toasts .dag-toast__close { grid-area: close; }
   .dag-toasts .dag-toast__acts { grid-area: acts; justify-content: flex-end; }
 }
