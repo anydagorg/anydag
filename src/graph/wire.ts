@@ -34,7 +34,7 @@ export interface GraphWire {
 export interface GraphValue {
   key: string;
   label: string;
-  /** The value's own colour (a tag's, a project's), or absent for none: the palette hands one out. */
+  /** The value's own colour (a tag's), or absent for none: the palette hands one out. */
   hue?: Hue | null;
   /**
    * Drawn in slate and handed no hue: the ground the other values stand on — a note among the kinds,

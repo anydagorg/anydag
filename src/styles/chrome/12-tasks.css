@@ -1,9 +1,11 @@
 /* ---------------------------------------------------------------------------------------------------
  * Tasks. A task is a note with a status, and these are the places one is
  * drawn as one: its glyph and due date wherever it appears, the bar on its own page, the Tasks page,
- * and the count beside Tasks in the sidebar. Every colour is the theme's: to do is slate, in progress
- * the warning text, done the success text, and a date that has passed the danger text — so a theme
- * that makes those greys (`neutral`) draws tasks in greys, which is its business.
+ * and the count beside Tasks in the sidebar. **Only what is overdue has a hue** beside the accent
+ * (#734, decisions T7.0 and T7.1): the marks, the priority and the bars are slate, told by shape and
+ * length, and a project has no colour (T7.2). The accent is on *New task*, a focus ring, a
+ * selection, a drop target and a link. The map is DESIGN.md's *The task screens*, and
+ * `check:design` holds it.
  *
  * Names claimed, grepped first: `dag-task-*` (`dag-task-priority`, `dag-task-pri`), `data-priority`, `dag-tasks*`, `dag-taskbar*`, `dag-toolbar__make-task`,
  * `dag-sidebar__badge`, `data-dag-task*`, `data-dag-tasks*`, `data-dag-taskbar*`, `data-dag-taskline`,
@@ -11,17 +13,9 @@
  * `dag:tasks-view`, `dag-week*`, `data-dag-week*`, and the query key `tasks`.
  * ------------------------------------------------------------------------------------------------- */
 /* The seven state marks (#723): one inline SVG in `currentColor`, told apart by shape — dotted,
-   dashed, open, half, three quarters, full, struck — so the hues below only sort them. To do is slate
-   and in progress the darker amber (#311): the mark is a checkbox, a control a person has to find,
-   and muted (2.5:1) and warning (1.9:1) were both under 3:1 on paper. */
-.dag-task-glyph { flex: none; }
-.dag-task-glyph[data-status="inbox"],
-.dag-task-glyph[data-status="backlog"],
-.dag-task-glyph[data-status="todo"],
-.dag-task-glyph[data-status="cancelled"] { color: var(--dag-color-slate); }
-.dag-task-glyph[data-status="in-progress"],
-.dag-task-glyph[data-status="in-review"] { color: var(--dag-color-warningText); }
-.dag-task-glyph[data-status="done"] { color: var(--dag-color-successText); }
+   dashed, open, half, three quarters, full, struck — and by shape alone, so all seven are slate
+   (#734, T7.1). Slate and never muted: the mark is a checkbox, a control a person has to find. */
+.dag-task-glyph { flex: none; color: var(--dag-color-slate); }
 /* Who a task is handed to (#716), after its date in the lines that fold the properties panel: a fact
    (`dag-voice-fact`, #663), kept on one line. */
 .dag-task-who { white-space: nowrap; }
@@ -48,21 +42,15 @@ button.dag-task-pri:hover { background: var(--dag-color-paper200); }
 button.dag-task-status:focus-visible,
 button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 
-/* The priority mark (#311): four bars, as many filled as the task matters, in the level's colour.
-   Urgent is the danger hue, high the darker amber, medium the accent, low slate; a bar not filled is
-   the outline, and a task with no priority is four of those. */
-.dag-task-priority { flex: none; }
+/* The priority mark (#311): four bars, as many filled as the task matters — how many says it, so no
+   level has a hue (#734, T7.1). A filled bar is slate, a bar not filled the outline, and a task with
+   no priority is four of those. */
+.dag-task-priority { flex: none; color: var(--dag-color-slate); }
 .dag-task-priority rect { fill: var(--dag-color-outline); }
 .dag-task-priority rect[data-on] { fill: currentColor; }
-.dag-task-priority[data-priority="urgent"] { color: var(--dag-color-danger); }
-.dag-task-priority[data-priority="high"] { color: var(--dag-color-warningText); }
-.dag-task-priority[data-priority="medium"] { color: var(--dag-color-accent); }
-.dag-task-priority[data-priority="low"] { color: var(--dag-color-slate); }
 
 .dag-task-due { flex: none; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); white-space: nowrap; }
 .dag-task-due[data-overdue] { color: var(--dag-color-dangerText); font-weight: var(--dag-ui-weight-strong); }
-/* Today is ink and regular: heavy means needs you, and a date that has not passed does not (#723). */
-.dag-task-due[data-today] { color: var(--dag-color-ink); }
 
 /* The open count beside Tasks in the sidebar, and how many links the folded Shared row holds. */
 .dag-sidebar__act .dag-sidebar__badge,
@@ -143,7 +131,7 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-facts__date--empty input:not(:focus) { color: transparent; }
 .dag-facts__empty { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); color: var(--dag-color-slate); pointer-events: none; }
 .dag-facts__date--empty:focus-within .dag-facts__empty { display: none; }
-.dag-facts__date[data-late] input { color: var(--dag-color-dangerText); }
+.dag-facts__date[data-late] input { color: var(--dag-color-dangerText); font-weight: var(--dag-ui-weight-strong); }
 .dag-taskbar__clear:focus-visible,
 .dag-taskbar__untask:focus-visible { box-shadow: var(--focus-ring); }
 
@@ -162,7 +150,7 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
 
 /*
  * The ten hues as swatches — `Palette` (`src/ui/Palette.tsx`), every colour choice in the chrome:
- * a project's, a tag's, the strip under *Create tag* (#327). Each is a 24px hit box round a 16px dot,
+ * a tag's and the strip under *Create tag* (#327). A project has none to choose (T7.2). Each is a 24px hit box round a 16px dot,
  * none overlapping, and a 44px one under 720px, where the strip wraps to two rows of five. Names
  * grepped first: `dag-swatch` is the board panel's.
  */
@@ -628,7 +616,8 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   .dag-toolbar .dag-tasks__count--inbox { display: inline; margin-inline-end: var(--dag-ui-space-2); }
 }
 /* The quiet buttons — the header's Display, the Filter card's *Add a filter* — and a field in use as
-   a chip (#311): the chip opens the field's values, its × clears it. */
+   a chip (#311): the chip opens the field's values, its × clears it. A field in use is a choice, not
+   a row that is selected, so it is the segmented switch's grey (`paper200`) and not the accent. */
 .dag-tasks__line-button { flex: none; color: var(--dag-color-slate); }
 .dag-tasks__line-button:hover { color: var(--dag-color-ink); }
 .dag-tasks__chip {
@@ -638,7 +627,7 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   max-width: 260px;
   height: 24px;
   color: var(--dag-color-ink);
-  background: var(--dag-color-accentSoft);
+  background: var(--dag-color-paper200);
   border-radius: var(--dag-ui-radius-control);
 }
 .dag-tasks__chip-open {
@@ -656,7 +645,7 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   border-radius: var(--dag-ui-radius-control) 0 0 var(--dag-ui-radius-control);
   cursor: pointer;
 }
-.dag-tasks__chip-mark { display: inline-flex; flex: none; color: var(--dag-color-accent); }
+.dag-tasks__chip-mark { display: inline-flex; flex: none; color: var(--dag-color-slate); }
 .dag-tasks__chip-field { flex: none; color: var(--dag-color-slate); }
 .dag-tasks__chip-words { min-width: 0; overflow: hidden; font-weight: var(--dag-ui-weight-strong); text-overflow: ellipsis; white-space: nowrap; }
 .dag-tasks__chip-clear {
@@ -791,8 +780,10 @@ body:has(.dag-tasks__bulk) .dag-toasts { bottom: 84px; }
 .dag-tasks__sub { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dag-tasks__slot { display: flex; flex: none; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
 .dag-tasks__slot--project { width: 128px; }
-/* In the slot the project is a fact like the others: its word regular (heavy means needs you). */
-.dag-tasks__slot--project .dag-project-chip { max-width: 100%; font-size: var(--chrome-text-sm); font-weight: var(--dag-ui-weight-regular); }
+/* In the slot the project is a fact like the others: its name, regular and slate (T7.2). */
+.dag-tasks__slot--project .dag-project-chip { max-width: 100%; font-size: var(--chrome-text-sm); }
+.dag-tasks__slot--project .dag-project-chip,
+.dag-tasks__card-meta .dag-project-chip { padding-inline: 0; font-weight: var(--dag-ui-weight-regular); color: var(--dag-color-slate); background: transparent; }
 .dag-tasks__slot--priority { width: 84px; }
 /* The date slot is wide enough for *Overdue, Wed 30 Dec*, and its words start at its left edge. */
 .dag-tasks__slot--date { width: 136px; }
@@ -821,6 +812,9 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__row:focus-within .dag-tasks__pri[data-dag-task-priority="none"] .dag-task-priority { visibility: visible; }
 /* *Waiting for you* (T6.2): the work came back; ink, and heavy with the row's `needs`. */
 .dag-tasks__waiting { font-size: var(--chrome-text-sm); color: var(--dag-color-ink); }
+/* A finished row is slate words, its mark filled (T7.0). */
+.dag-tasks__row[data-done],
+.dag-tasks__row[data-done] .dag-tag { color: var(--dag-color-slate); }
 /* Inbox (T4.0, T5.0): the row in hand offers four answers — this week, Todo, Backlog, Cancel — in
    place of its date. They show under the pointer or the keyboard, so the row at rest keeps its
    date; under 720px of page they always show, on a second line, since a finger has no hover. */
@@ -849,9 +843,11 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__items { display: inline-flex; align-items: center; gap: 6px; }
 /* The check items' bar, which the task's panel draws (`TaskPanel`). */
 .dag-tasks__bar-track { display: inline-block; width: 36px; height: 4px; overflow: hidden; background: var(--dag-color-paper200); border-radius: var(--dag-ui-radius-pill); }
-.dag-tasks__bar-fill { display: block; height: 100%; background: var(--dag-color-success); border-radius: var(--dag-ui-radius-pill); }
+.dag-tasks__bar-fill { display: block; height: 100%; background: var(--dag-color-slate); border-radius: var(--dag-ui-radius-pill); }
 /* What the other tasks say of a row (#718): a parent's count of its sub-tasks, and *Blocked by #29*
-   — words right after the title, in the fact voice, kept on one line. No hue: the words say it (#757). */
+   — words right after the title, in the fact voice, kept on one line. No hue: the words say it (#757).
+   *Blocked by* needs the person and nothing failed, so it is ink and heavy (#734, T7.0), and on a
+   finished row slate and regular like its other words. */
 .dag-tasks__subtasks,
 .dag-tasks__blocked {
   display: inline-flex;
@@ -862,6 +858,8 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
   white-space: nowrap;
 }
 .dag-tasks__subtasks > svg { flex: none; }
+.dag-tasks__blocked { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
+.dag-tasks__row[data-done] .dag-tasks__blocked { color: var(--dag-color-slate); font-weight: var(--dag-ui-weight-regular); }
 /* The row's `⋯` has its own place after the date, shown under the pointer or the keyboard. */
 .dag-tasks__more { display: flex; flex: none; align-items: center; justify-content: flex-end; width: 28px; }
 .dag-tasks__more > * { visibility: hidden; }
@@ -1040,14 +1038,15 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 /* The browser's date picker, opened by *Pick a date…*: there, under the pills, and not seen. */
 .dag-tasks-pills__date { position: absolute; right: 0; bottom: 0; width: 0; height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 
-/* A task just made, where it landed: the accent's tint, fading. */
+/* A task just made, where it landed: the deeper grey, fading. It is not a selection, so it is not the
+   accent's tint (#734). */
 .dag-tasks__row[data-fresh] { animation: dag-tasks-fresh var(--motion-fresh) var(--dag-ui-motion-ease); }
 @keyframes dag-tasks-fresh {
-  from { background: var(--dag-color-accentSoft); }
+  from { background: var(--dag-color-paper200); }
   to { background: transparent; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dag-tasks__row[data-fresh] { animation: none; background: var(--dag-color-accentSoft); }
+  .dag-tasks__row[data-fresh] { animation: none; background: var(--dag-color-paper200); }
 }
 
 /* A group heading's `+`, at the band's end. */
@@ -1093,14 +1092,14 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
   border-radius: var(--dag-ui-radius-surface);
 }
 .dag-tasks__column .dag-tasks__head { padding: 2px 4px 8px; }
-.dag-tasks__column[data-dag-tasks-over] { border-color: var(--dag-color-accent); box-shadow: 0 0 0 1px var(--dag-color-accent); }
+.dag-tasks__column[data-dag-tasks-over] { background: var(--dag-color-accentSoft); border-color: var(--dag-color-accent); box-shadow: 0 0 0 1px var(--dag-color-accent); }
 .dag-tasks__cards { display: flex; flex-direction: column; gap: 8px; }
 .dag-tasks__card {
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 8px 10px;
-  background: var(--dag-color-paper);
+  background: var(--dag-color-card);
   border: 1px solid var(--dag-color-outline);
   border-radius: var(--dag-ui-radius-surface);
   cursor: grab;
@@ -1113,6 +1112,8 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__card[data-dag-task-dragging] { position: relative; z-index: 2; pointer-events: none; box-shadow: var(--dag-ui-elevation-overlay); }
 .dag-tasks__card-top { display: flex; align-items: flex-start; gap: 6px; }
 .dag-tasks__card-title { flex: 1; min-width: 0; padding-top: 2px; font-size: var(--chrome-text-md); line-height: 1.35; overflow-wrap: anywhere; }
+/* A finished card's words are a finished row's: slate, the mark filled (T7.0). */
+.dag-tasks__column:is([data-dag-tasks-column="done"], [data-dag-tasks-column="cancelled"]) .dag-tasks__card-title { color: var(--dag-color-slate); }
 .dag-tasks__card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-left: 28px; }
 /* The date at the card's right edge, where the eye goes down a column to find what is due. */
 .dag-tasks__card-due { margin-left: auto; }
@@ -1238,7 +1239,6 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-week__span { white-space: nowrap; }
 .dag-week__count { display: inline-flex; flex: none; align-items: center; gap: 8px; font-size: var(--chrome-text-sm); white-space: nowrap; }
 .dag-week__count .dag-week__bar { width: 96px; }
-.dag-week__bar .dag-tasks__bar-fill { background: var(--dag-color-slate); }
 /* The days fold away with the header's second step (`ThisWeek.tsx`); the bar and the word at phone width. */
 @media (max-width: 719px) {
   .dag-toolbar .dag-week__bar,

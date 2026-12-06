@@ -208,7 +208,7 @@ export interface NoteHandle {
    * is never an outside writer to itself. A task with no number is given one first.
    */
   task(change: TaskChange): void;
-  /** The same for a project's two lines, `project:` and `hue:`. */
+  /** The same for a project's lines: `kind:`, `state:`, `target:` and `milestones:`. */
   project(change: ProjectChange): void;
   /** And for an event's, `start:` and `end:`. */
   event(change: EventChange): void;
@@ -278,7 +278,7 @@ export function NoteView({
   onRenamed?(from: string, to: string): void;
   /** Whether the note is a task, and what its status and due date are, whenever that changes. */
   onTask?(task: Task | undefined): void;
-  /** Whether the note is a project, and its status and colour, whenever that changes. */
+  /** Whether the note is a project, and its state, whenever that changes. */
   onProject?(project: Project | undefined): void;
   /** Whether the note is an event, and when, whenever that changes. */
   onEvent?(event: NoteEvent | undefined): void;
