@@ -1,0 +1,9 @@
+{
+  "about": "A task whose body opens with a `---` pair turned into a note says `kind: note`: the emptied block would go, and the body's pair would be read as the frontmatter, hiding its lines (#822).",
+  "turn": {
+    "to": "note",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1
+  }
+}

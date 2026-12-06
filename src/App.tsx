@@ -81,6 +81,7 @@ import {
 import { useTabKeys } from "@/ui/tabs/keys";
 import { flushTabs, noteFiles, reconcile, restoredTabs, saveTabs, tabFiles } from "@/ui/tabs/saved";
 import { TaskFileDrop } from "@/ui/TaskFileDrop";
+import { DocSaveToasts } from "@/ui/DocSaveToasts";
 import { Toast, ToastWords } from "@/ui/Toast";
 import { focusEvent, useReminderFocus, useReminders } from "@/ui/useReminders";
 import { readTrash } from "@/ui/trashApi";
@@ -912,6 +913,9 @@ export function App() {
           row={
             <WindowRow
               tabs={tabs}
+              tasks={list.tasks}
+              projects={list.projects}
+              events={list.events}
               active={active}
               titles={list.titles}
               onSwitch={switchTab}
@@ -2204,21 +2208,6 @@ function FolderRun({
   );
 }
 
-/** The question of two writers on a quiz, under the page header: the same questions, changed twice. */
-function QuizConflict({ onKeep, onTheirs }: { onKeep(): void; onTheirs(): void }) {
-  return (
-    <div className="dag-quiz__conflict" role="alert" data-dag-quiz-conflict="">
-      <span>Somebody changed the same questions while you were editing.</span>
-      <button type="button" data-dag-quiz-keep="" onClick={onKeep}>
-        Keep mine
-      </button>
-      <button type="button" data-dag-quiz-theirs="" onClick={onTheirs}>
-        Use theirs
-      </button>
-    </div>
-  );
-}
-
 /**
  * A quiz's own page: the form that edits it, and the run that practises it — `?quiz=`,
  * and `&run=1` for the run. A snapshot is the sheet, every question with its answers.
@@ -2292,8 +2281,9 @@ function QuizApp({
   const problem = file.state.status === "problem" ? file.state.problem : null;
   /* A run that has its questions draws the header itself, with the count and its way out. */
   const asking = running && !problem && file.state.status !== "loading" && runFrom !== null;
-  /* What the header says the page is, which a file with a problem cannot. */
-  const where = problem ? { boardName: null } : { boardName: name, title, kind: "quiz" as const };
+  /* What the header says the page is. A file with a problem is no file to rename, copy a link to or tag, so
+     it has no name in the vault's sense; it says what was asked for (#860). */
+  const where = problem ? { boardName: null, title: name } : { boardName: name, title, kind: "quiz" as const };
   /* A run's header is the count and a way out; the exports stay in More. */
   const exportMenu = id && !asking ? <ExportButton key={name} what="quiz" options={QUIZ_EXPORTS} onExport={exportQuiz} /> : null;
   /* The header, and under it the question of two writers: the form's, and a run's own parts (#680). */
@@ -2311,7 +2301,6 @@ function QuizApp({
           {exportMenu}
         </Toolbar>
       )}
-      {file.state.status === "conflict" ? <QuizConflict onKeep={file.keepMine} onTheirs={file.useTheirs} /> : null}
     </>
   );
   /* *Practice* is the page's main action while the quiz is not being run. */
@@ -2388,15 +2377,14 @@ function QuizApp({
       );
   else
     body = (
-      <QuizEditor name={name} scheme={scheme} text={file.text} onChange={file.change} target={target} onTargetShown={clearTarget}>
-        <span
-          className="dag-quiz__status"
-          data-dag-quiz-saving={file.state.status === "ready" && file.state.saving ? "" : undefined}
-        >
-          {/* What is unfinished is the form's to say, under the description, with a way to it (#257). */}
-          {file.state.status === "ready" && file.state.failed ? "Not saved yet. Trying again." : ""}
-        </span>
-      </QuizEditor>
+      <QuizEditor
+        name={name}
+        scheme={scheme}
+        text={file.text}
+        onChange={file.change}
+        target={target}
+        onTargetShown={clearTarget}
+      />
     );
 
   return (
@@ -2404,6 +2392,7 @@ function QuizApp({
       {asking ? null : pageHeader({ action: practiceAction })}
       {body}
       {cards}
+      <DocSaveToasts kind="quiz" file={file} />
     </div>
   );
 }
@@ -2932,7 +2921,7 @@ function NoteApp({
       {!snapshot && (
         <Toolbar
           boardName={problem ? null : name}
-          title={problem ? undefined : title}
+          title={problem ? name : title}
           kind={problem ? undefined : "note"}
           onBoards={openBrowser}
           display={projectPage?.display}
@@ -3815,7 +3804,8 @@ function BoardApp({
       {!snapshot && (
         <Toolbar
           boardName={problem ? null : boardName}
-          title={board?.title}
+          /* A failed file is no file to rename, so the bar says what was asked for instead (#860). */
+          title={problem ? (boardName ?? undefined) : board?.title}
           kind={!problem && boardName ? "board" : undefined}
           onBoards={openBrowser}
           more={
