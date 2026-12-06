@@ -384,6 +384,18 @@ none of them is about. `sidebar.spec.ts` clears the key and checks what a person
 inside pages; titles instead of names (`/list` carries names alone); and Recent, which is Home's
 (`src/ui/recents.ts`) rather than a second list in the column.
 
+**What gives way when the column is short** (#854). The column is a flex column with a fixed order of
+giving way, so that Settings is always inside the window and the files always show rows. The head, the
+section labels, the tools and the foot keep their height. `.dag-sidebar__places` is `flex: 0 1 auto`
+with `overflow-y: auto` and a floor of two rows, so it is what shrinks, and scrolls on its own, when
+Tasks is folded open and the window is short (1024 × 700). `.dag-sidebar__tree` is `flex: 1 1 0` with a
+floor of `--sidebar-tree-rows` rows (four; three on the sheet, whose rows are 44px), read from
+`--sidebar-row`, so the Text size moves it. Where even those floors do not fit (a phone on its side)
+the sheet itself scrolls and its foot is `position: sticky` at the glass. A place's `⋯` menu hangs
+inside the places' scroll box, so the last row's menu can scroll that box a little: it is the same
+reach the tree's own menus have. `sidebar-room.spec.ts` measures Settings, the foot and the rows of
+the tree in view at 390 × 844, 1024 × 700 and 1440 × 900.
+
 ## Choosing a board
 
 **Find and run is the picker** (#676, decision 2.2): the sidebar's *Search* row and `space O` open
