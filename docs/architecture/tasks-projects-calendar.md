@@ -789,12 +789,19 @@ items stay for steps too small to track; *related* stays a link in the text (T2.
   a `#31` in text does: the shortest name of two that carry it, then the lesser (`tasksByNumber`).
 - **A loop is refused, in words.** `POST /__board/task/parent {name, parent}` and
   `POST /__board/task/blocked-by {name, by}` (`server/routes/relations.ts`; `null` takes the line
-  out) walk the chain from the other task through the listing (`cycleThrough`, one pure function) and
+  out) walk the chain from the other task (`cycleThrough`, one pure function, over each task's file) and
   refuse, `{code: "cycle"}`, when it comes back to the task — itself, two steps, or any length — with
   a sentence naming it: *#31 cannot be a sub-task of #33: #33 is a sub-task of #32, which is a
   sub-task of #31.* A number no task carries is `{code: "no-task"}`. A task with no number is given
   one in the same write, since only a numbered task can be named back. A loop already written by hand
   is read as written and refuses only a write that passes through it.
+- **Two relation writes at once cannot close a loop between them** (#820). #1 under #2 and #2 under
+  #1 are each no loop alone, so the walk and the write are one step: a vault's relation writes run
+  one after the other (`inTurn`, a promise chain per vault — nothing is held that a failed request
+  could leave behind), and the walk reads each task on the chain from its file, not the listing a
+  watched vault brings up to date only once the watcher hears the write before. The page, an agent
+  through MCP and a second tab all come through these two routes, so all are held; a `parent:` line
+  written into the file by hand is not, and is read as written.
 - **A parent or blocker that is trashed leaves the line where it is.** The sub-task stays a task,
   and its page says so in a sentence in the *Parent* property (*Its parent, #31, is gone: it was
   moved to the trash or is not in this vault*) — not an error; the blocked row just stops saying
