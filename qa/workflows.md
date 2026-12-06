@@ -41,7 +41,7 @@ Baselined first.
 | J-SEARCH | Find and run, Search | `Ctrl K`, `#31`, search text | `files.search` `files.resolve` | browser survey (page opens, axe) | passes (shallow) |
 | J-TABLES | Tables | add and move rows and columns, type cells, delete a column | `table.*` | model-based op sequences (T1–T4), browser journey | **F-06 F-07** (both fixed) |
 | J-QUIZZES | Quizzes | write, practise, mistakes | `quiz.*` | not tested | not tested |
-| J-BOARDS | Diagrams on boards | write a fence by hand or by an agent, read its diagnostics | `board.*` `grammar.*` `item.*` `picture.*` | grammar fuzzing G1–G3 over 12 types | **F-11** |
+| J-BOARDS | Diagrams on boards | write a fence by hand or by an agent, read its diagnostics | `board.*` `grammar.*` `item.*` `picture.*` | grammar fuzzing G1–G3 over all 14 types; layout properties L1–L3 over all 14 types, in Node | **F-11** (fixed), **F-23 F-24 F-25 F-26 F-27** |
 | J-SYNC | Sync between devices | pair, sync, edit offline, rename, conflict copies | `sync.*` | the existing seeded convergence harness, 1,150 fresh seeds | **F-09** |
 | J-ASSIST | The Assistant and models | chat, approve, undo, prompt cards | `chat.*` `models.*` | not tested (needs a model login) | not tested |
 | J-SETTINGS | Settings, privacy, feedback | preferences, the logs question, send feedback | `account.*` | browser survey (the logs prompt) | passes (known #564 seen) |
@@ -94,15 +94,15 @@ no test of the baseline's kind reached the journey; every journey has e2e specs.
 
 | Journey | Tested here by | Result |
 |---|---|---|
-| J-VAULT | browser survey (opened a seeded vault, checked its files' bytes after) | passes |
+| J-VAULT | `server/opening.test.ts` (PR11: opening and every read route write nothing, over generated vaults), `e2e/vault-open.spec.ts` (the pages of a generated vault), browser survey | F-31 |
 | J-SHELL | browser survey, 19 pages × 2 widths, axe; `ui/window-row.test.ts` | F-10, fixed (#865) |
 | J-NOTES | `props/note-body.test.ts` (N1–N3), `props/front.test.ts`, browser | F-05 |
-| J-DIAGRAM | `props/grammar.test.ts` (G1–G3, 12 types) | F-11 |
-| J-CANVAS | not tested | not tested |
-| J-FILES | trash and restore inside the task sequences; browser survey of Trash | passes (in what ran) |
+| J-DIAGRAM | `props/grammar.test.ts` (G1–G3, all 14 types), `props/layout.test.ts` (L1–L3, all 14 types in Node) | F-11 fixed (#870); F-23 to F-27 |
+| J-CANVAS | `props/files.test.ts` (PR13: a board edit touches only its span) | F-32 |
+| J-FILES | `props/files.test.ts` and `server/files.test.ts` (PR12 round trips), `server/history.test.ts` (PR17 undo, trash and restore), `server/index.test.ts` (PR21 the index thrown away); trash and restore inside the task sequences; browser survey of Trash | F-30 |
 | J-AGENT | indirectly: every route test is what MCP calls | partly |
 | J-TASKS | `server/tasks-model.test.ts` (I1–I5), browser | F-04 |
-| J-LINK | not tested as one job | not tested |
+| J-LINK | `server/renames.test.ts` (PR20: a rename keeps links, embeds and backlinks) | passes (in what ran) |
 | J-CONVERT | `props/turn.test.ts` (P1–P4), `server/turn.test.ts`, browser | F-01, F-02; F-03 fixed (#845) |
 | J-PLAN | route sequences (plan actions), browser survey | passes (in what ran) |
 | J-PROJECTS | browser survey; turn-into properties (project kind) | partly (F-01 touches it) |

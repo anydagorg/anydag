@@ -57,8 +57,8 @@ export const CHECKS = ["B1", "B2", "B3", "B4", "B5", "B6"];
 export const JOURNEYS = {
   "J-VAULT": {
     paths: ["server/routes/vaults.ts", "src/vault/**", "src/ui/{Vaults,NoVaultPage,Welcome}.tsx", "core/**", "server/core.ts"],
-    specs: ["vaults.spec.ts", "credential.spec.ts"],
-    qa: ["qa/props/core-listing.test.ts"],
+    specs: ["vaults.spec.ts", "credential.spec.ts", "vault-open.spec.ts"],
+    qa: ["qa/props/core-listing.test.ts", "qa/server/opening.test.ts"],
     bar: { B1: true },
   },
   "J-SHELL": {
@@ -212,7 +212,7 @@ export const JOURNEYS = {
       "failure-states.spec.ts",
       "board-not-saved.spec.ts",
     ],
-    qa: ["qa/ui/reply.test.ts"],
+    qa: ["qa/ui/reply.test.ts", "qa/props/files.test.ts"],
     bar: { B1: true },
   },
   "J-FILES": {
@@ -224,7 +224,7 @@ export const JOURNEYS = {
       "src/ui/trashApi.ts",
     ],
     specs: ["attachments.spec.ts", "folders.spec.ts", "trash.spec.ts", "file-problem.spec.ts"],
-    qa: [],
+    qa: ["qa/props/files.test.ts", "qa/server/files.test.ts", "qa/server/history.test.ts", "qa/server/index.test.ts"],
     bar: { B1: true },
   },
   "J-AGENT": {
@@ -263,7 +263,7 @@ export const JOURNEYS = {
   "J-LINK": {
     paths: ["src/refs/**", "server/{relink,ids}.ts"],
     specs: ["refs.spec.ts", "wikilinks.spec.ts"],
-    qa: [],
+    qa: ["qa/server/renames.test.ts"],
     bar: { B1: true },
   },
   "J-CONVERT": {
