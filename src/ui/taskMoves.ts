@@ -1,7 +1,10 @@
+import { dayWords } from "@/calendar/model";
 import type { PlanChange, PlanNow } from "@/note/plan";
 import { cycleThrough, cycleWords, tasksByNumber } from "@/note/relations";
 import { finished, numberText, STATE_LABEL, type Task, type TaskState } from "@/note/task";
 import { weekHolding } from "@/note/week";
+
+import { weekWords } from "./TaskPlan";
 
 /**
  * What `W`, `T` and every drag of a task **mean** (#729, decisions T3.x and T6.0), with no pointer,
@@ -55,7 +58,11 @@ export type Target =
   | { kind: "projects" }
   | { kind: "project"; name: string; title: string }
   | { kind: "band"; band: "carried" | "today" | "left" | "done" | "todo" }
-  | { kind: "task"; name: string; title: string; task: Task };
+  | { kind: "task"; name: string; title: string; task: Task }
+  /** A day of the calendar (#747): the task is picked for it. */
+  | { kind: "day"; day: string }
+  /** A week with no day — the calendar's side, *Next week*, a month's week (#747): planned for it. */
+  | { kind: "noday"; week: string };
 
 /* ---- one task's step ---- */
 
@@ -167,6 +174,40 @@ export function dayToggle(held: readonly Held[], now: PlanNow): Verdict {
   return back ? planned(held, (t) => putBack(t, now), BACK) : planned(held, (t) => pickToday(t, now), TODAY);
 }
 
+/** Picked for `day` (#747): a day to come, or today. */
+function pickFor(task: Task, day: string, now: PlanNow): Step {
+  if (day < now.today) return over(task) ?? { why: "cannot be picked for a day that has gone" };
+  if (task.day === day && !undecided(task.state)) return over(task) ?? { why: "is picked for that day already" };
+  return over(task) ?? { change: { day, ...landed(task) } };
+}
+
+/** Planned for `week` on no day of it (#747): a pick is taken off. */
+function weekWithNoDay(task: Task, week: string, now: PlanNow): Step {
+  if (week < thisWeek(now)) return over(task) ?? { why: "cannot be planned for a week that has ended" };
+  if (plannedWeek(task, now.weekStart) === week && !task.day && !undecided(task.state))
+    return over(task) ?? { why: "is planned for that week already, on no day" };
+  return over(task) ?? { change: { week, day: null, ...landed(task) } };
+}
+
+/** A day of the calendar, dropped on (#747). */
+function ontoDay(held: readonly Held[], day: string, now: PlanNow): Verdict {
+  const on = day === now.today ? "today" : dayWords(day, now.today.slice(0, 4));
+  const words = { hint: `Pick for ${on}`, one: `Picked for ${on}`, many: `picked for ${on}` };
+  return planned(held, (t) => pickFor(t, day, now), words);
+}
+
+/** What a week with no day says: *Put back with no day* when each task's pick is in it, else the week. */
+function noDayWords(held: readonly Held[], week: string, now: PlanNow): Words {
+  if (held.every((h) => h.task.day && weekHolding(h.task.day, now.weekStart) === week))
+    return { hint: "Put back with no day", one: "Put back with no day", many: "put back with no day" };
+  const named = weekWords(week, now);
+  const of = /^(This|Next|Last) week$/.test(named) ? named.toLowerCase() : `the week of ${named}`;
+  return { hint: `Plan for ${of}`, one: `Planned for ${of}`, many: `planned for ${of}` };
+}
+
+const ontoNoDay = (held: readonly Held[], week: string, now: PlanNow): Verdict =>
+  planned(held, (t) => weekWithNoDay(t, week, now), noDayWords(held, week, now));
+
 function intoProject(held: readonly Held[], project: { name: string; title: string }): Verdict {
   const moving = held.filter((h) => h.project?.name !== project.name && h.name !== project.name);
   if (!moving.length) return none(held, `is already in ${project.title}`);
@@ -248,6 +289,10 @@ export function dropOf(
       return ontoBand(held, target.band, now);
     case "task":
       return underTask(held, target, tasks);
+    case "day":
+      return ontoDay(held, target.day, now);
+    case "noday":
+      return ontoNoDay(held, target.week, now);
   }
 }
 
@@ -320,6 +365,9 @@ export function fileDropOf(files: readonly HeldFile[], target: Target, now: Plan
     }
     case "band":
     case "task":
+    /* A note of the files dropped on a day of the calendar is not part of #747. */
+    case "day":
+    case "noday":
       return null;
   }
 }
