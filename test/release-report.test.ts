@@ -156,6 +156,26 @@ describe("the rendered report", () => {
     expect(renderReport(history[1], history)).toBe(renderReport(history[1], history));
   });
 
+  it("says how many journeys are baselined, and what each one is missing (#828)", () => {
+    const history = [fake("0.1.0", 2), fake("0.2.0", 1)];
+    const value = {
+      baselined: 1,
+      total: 2,
+      journeys: {
+        "J-NOTES": { missing: [], exceptions: { B5: 912 } },
+        "J-QUIZZES": { missing: ["B1", "B2", "B4"], exceptions: {} },
+      },
+    };
+    history[1].metrics["journeys-baselined"] = { value, rolling: { baselined: 1, total: 2 }, reason: null, rollingReason: null };
+    const markdown = renderReport(history[1], history);
+    const line = markdown.split("\n").find((l: string) => l.includes("[Journeys baselined]"));
+    expect(line).toContain("1 of 2 journeys clear the six checks of the bar");
+    expect(markdown).toContain("### The journeys against the bar");
+    expect(markdown).toContain("| J-NOTES | none — baselined | B5 #912 |");
+    expect(markdown).toContain("| J-QUIZZES | B1 B2 B4 | — |");
+    expect(renderReport(history[0], history)).not.toContain("### The journeys against the bar");
+  });
+
   it("links every one of its rows", () => {
     const history = [fake("0.1.0", 2), fake("0.2.0", 1)];
     const markdown = renderReport(history[1], history);
