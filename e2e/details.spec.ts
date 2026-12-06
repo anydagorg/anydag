@@ -191,7 +191,7 @@ test("an event's place is written from its line in Details", async ({ page }) =>
   await page.keyboard.press("Enter");
   await expect.poll(() => read("review.note.md"), { timeout: 5_000 }).toContain("\nwhere: Room 4\n");
   await expect(page.locator(".dag-note-view [data-dag-fileline-where]")).toHaveText("Room 4");
-  await expect(section(page, "event").locator("[data-dag-eventbar-start-day]")).toHaveValue("2026-12-10");
+  await expect(section(page, "event").locator("[data-dag-eventbar-start-day]")).toHaveAttribute("data-value", "2026-12-10");
 });
 
 test("a task's field written from Details over another writer's change meets the 409 and keeps both", async ({ page }) => {

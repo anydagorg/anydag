@@ -25,6 +25,7 @@ import { calendarDate, dayWords, type CalItem } from "@/calendar/model";
 import type { DayHolds } from "@/calendar/range";
 import { withVault } from "@/vault/current";
 
+import { useCardOpener } from "./cardPress";
 import { projectHand } from "./calendarHand";
 import { useHoursAdd } from "./CalendarHoursAdd";
 import { EventRow, useEventRows } from "./EventRow";
@@ -336,6 +337,17 @@ function Entry({
       {word}
     </span>
   ) : null;
+  const card = useCardOpener(
+    entry.project
+      ? {
+          kind: "project",
+          name: entry.project.name,
+          mark: entry.word === "Milestone" ? "milestone" : "target",
+          ...(entry.project.milestone ? { milestone: entry.project.milestone } : {}),
+          day: entry.first,
+        }
+      : null,
+  );
   if (entry.project) {
     const { name, title, milestone } = entry.project;
     return (
@@ -343,6 +355,7 @@ function Entry({
         className="dag-calendar__item"
         href={withVault(`?note=${encodeURIComponent(name)}`)}
         data-dag-cal-project-mark={name}
+        {...card.hooks}
         data-dag-cal-hand={projectHand(name, milestone)}
         data-dag-cal-first={entry.first}
         data-dag-cal-last={entry.last}
@@ -355,6 +368,7 @@ function Entry({
         onClick={(e: ReactMouseEvent) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
           e.preventDefault();
+          if (card.open) return card.open(e.currentTarget, e.detail === 0);
           drawing.onOpen(name);
         }}
       >

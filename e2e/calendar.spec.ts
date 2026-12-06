@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { weekHolding } from "../src/note/week";
 import { BOARDS } from "./boards";
+import { pickDay, pressToOpen, typeTime } from "./card";
 import { detailsToggle, lineCard, lineWord } from "./fileline";
 import { expect, test, type Page } from "./fixture";
 import { openDisplay } from "./header";
@@ -123,7 +124,8 @@ test("a month draws each thing on its days, and a click opens it", { tag: "@smok
   await expect(page.locator(`[data-dag-cal-item="${done}"]`)).toHaveAttribute("data-done", "");
   await expect(page.locator(`[data-dag-cal-item="${done}"] .dag-calendar__name`)).toHaveCSS("text-decoration-line", "none");
 
-  await bar.click();
+  /* A press opens the thing's card beside it (#745); *Open* opens its page. */
+  await pressToOpen(page, bar);
   await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(trip);
   await expect(lineWord(page, "when")).toBeVisible({ timeout: 15_000 });
 });
@@ -298,16 +300,24 @@ test("an event's when opens a card whose names act on the control beside them, a
   await expect(allDay).toBeFocused();
 
   /* The visible name names each control for a screen reader too. */
-  await expect(startDay).toHaveAccessibleName("Starts");
+  await expect(startDay).toHaveAccessibleName(/^Starts/);
   await expect(startTime).toHaveAccessibleName("Starts");
-  await expect(endDay).toHaveAccessibleName("Ends");
+  await expect(endDay).toHaveAccessibleName(/^Ends/);
   await expect(endTime).toHaveAccessibleName("Ends");
 
-  /* A name is a pointer to its control. */
+  /* A name is a pointer to its control: a day's opens the date menu, a time's takes the focus. */
   await label("start").click();
+  const menu = page.locator("[data-dag-datepick-menu]");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
   await expect(startDay).toBeFocused();
   await label("end").click();
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(endDay).toBeFocused();
+  /* The card is still open: Escape closed the menu first. */
+  await expect(card).toBeVisible();
 
   /* All day acts on the switch, and the timed fields go away. */
   await expect(allDay).not.toBeChecked();
@@ -552,7 +562,7 @@ test("an event made with a title shows it on its page, and editing starts from i
 
   const item = page.locator(`[data-dag-cal-item="${folder}/team offsite"]`);
   await expect(item).toBeVisible({ timeout: 15_000 });
-  await item.click();
+  await pressToOpen(page, item);
   await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(`${folder}/team offsite`);
 
   const title = page.locator("[data-dag-note-title]");
@@ -583,8 +593,8 @@ test("New event makes one at the next hour, and its property line moves it and m
     );
     /* Moving the start keeps how long it is: from the card its *when* opens on the property line. */
     const card = await lineCard(page, "when");
-    await card.locator("[data-dag-eventbar-start-day]").fill("2031-03-12");
-    await card.locator("[data-dag-eventbar-start-time]").fill("14:30");
+    await pickDay(page, card.locator("[data-dag-eventbar-start-day]"), "2031-03-12");
+    await typeTime(card.locator("[data-dag-eventbar-start-time]"), "14:30");
     await expect.poll(text).toMatch(/start: 2031-03-12T14:30[+-]\d{2}:\d{2}\nend: 2031-03-12T15:30[+-]\d{2}:\d{2}\n/);
     await card.locator("[data-dag-eventbar-allday]").check();
     await expect.poll(text).toMatch(/^---\nkind: event\nstart: 2031-03-12\nid: [0-9a-z]{10}\n---\n$/);
@@ -816,17 +826,22 @@ test("an end is pulled in a month: a bar's by days, and a task's due date", asyn
  * calendar's, so empty time still has none — a right-drag there is nothing, as it always was.
  */
 
-test("right-clicking an item offers open, open in a new tab, duplicate and move to trash", async ({ page }) => {
+test("right-clicking an event offers open, open in a new tab, duplicate, turn into, copy the link and move to trash", async ({
+  page,
+}) => {
   const trip = write("trip", "Conference", ["start: 2031-03-12", "end: 2031-03-14"]);
   await calendar(page, "calendar=month&date=2031-03-15", trip);
   await page.locator(`[data-dag-cal-item="${trip}"]`).first().click({ button: "right" });
 
   const menu = page.locator("[data-dag-cal-menu]");
   await expect(menu).toBeVisible();
-  await expect(menu.locator("[data-dag-cal-menu-item]")).toHaveCount(4);
+  /* An event's menu is its own (#745, C5.0): *Turn into* is a row for each kind it can become. */
+  await expect(menu.locator("[data-dag-cal-menu-item]")).toHaveCount(8);
   await expect(menu.locator('[data-dag-cal-menu-item="open"]')).toHaveText("Open");
-  await expect(menu.locator('[data-dag-cal-menu-item="new-tab"]')).toHaveText("Open in new tab");
+  await expect(menu.locator('[data-dag-cal-menu-item="new-tab"]')).toHaveText("Open in a new tab");
   await expect(menu.locator('[data-dag-cal-menu-item="duplicate"]')).toHaveText("Duplicate");
+  for (const to of ["note", "task", "project"]) await expect(menu.locator(`[data-dag-cal-menu-item="turn-${to}"]`)).toBeVisible();
+  await expect(menu.locator('[data-dag-cal-menu-item="copy-link"]')).toHaveText("Copy the link");
   await expect(menu.locator('[data-dag-cal-menu-item="trash"]')).toHaveText("Move to trash");
 
   /* Open goes to the note, as a click on the item does. */
@@ -991,7 +1006,7 @@ test("the side lists the week's tasks with no day, and next week at its foot ope
   /* A task on the side opens its note; Pull from Todo opens Tasks on This week (#726), which pulls it. */
   await calendar(page, "calendar=week&date=2034-08-16");
   await expect(side.locator(`[data-dag-cal-side-task="${loose}"]`)).toBeVisible({ timeout: 15_000 });
-  await side.locator(`[data-dag-cal-side-task="${loose}"]`).click();
+  await pressToOpen(page, side.locator(`[data-dag-cal-side-task="${loose}"]`));
   await expect(page).toHaveURL(new RegExp(`note=${encodeURIComponent(loose)}`));
   await page.goBack();
   await side.locator("[data-dag-cal-side-pull]").click();
@@ -1046,7 +1061,7 @@ test("an event that repeats is drawn on each of its days from one file, and a cl
     await expect(page.locator(`[data-dag-cal-item="${review}"][data-dag-cal-occurrence="${d}"]`)).toHaveCount(1);
   await expect(items.first().locator(".dag-calendar__repeat")).toBeVisible();
 
-  await page.locator(`[data-dag-cal-item="${review}"][data-dag-cal-occurrence="2031-03-14"]`).click();
+  await pressToOpen(page, page.locator(`[data-dag-cal-item="${review}"][data-dag-cal-occurrence="2031-03-14"]`));
   await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(review);
   await expect(lineWord(page, "repeat")).toHaveText("Weekly, until Fri, Mar 28, 2031");
 });

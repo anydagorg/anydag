@@ -28,6 +28,7 @@ import { withVault } from "@/vault/current";
 
 import { projectHand } from "./calendarHand";
 import { GoingBar, forBrowser } from "./CalendarFrame";
+import { useCardOpener } from "./cardPress";
 import { EventRow, useEventRows, type Row } from "./EventRow";
 import { middle } from "./tabs/intent";
 
@@ -121,15 +122,23 @@ function Thing({
 }
 
 /**
- * A project's milestone or target on its day (C2.0): a mark, saying the project's name, which opens
- * the project's note. It is a date in that file: it has no menu, and what a drag or a key does to it
+ * A project's milestone or target on its day (C2.0): a mark, saying the project's name, pressed for
+ * its card (#745). It is a date in that file: it has no menu, and what a drag or a key does to it
  * is the project's file's alone (`calendarMoves.ts`, #747) — its hand says which date it is.
  */
 function ProjectLink({ mark, style, onOpen }: { mark: ProjectMark; style?: CSSProperties; onOpen(name: string): void }) {
   const words = projectWords(mark);
   const said = `${words} — ${mark.kind === "milestone" ? "Milestone" : "Target"}, ${dayWords(mark.first)}`;
+  const card = useCardOpener({
+    kind: "project",
+    name: mark.name,
+    mark: mark.kind,
+    ...(mark.kind === "milestone" ? { milestone: mark.milestone } : {}),
+    day: mark.first,
+  });
   return (
     <a
+      {...card.hooks}
       href={withVault(`?note=${encodeURIComponent(mark.name)}`)}
       className="dag-calendar__item"
       data-kind="project"
@@ -148,6 +157,7 @@ function ProjectLink({ mark, style, onOpen }: { mark: ProjectMark; style?: CSSPr
         /* Ctrl or ⌘ is a tab of this window, which `onOpen` hears from the press itself. */
         if (forBrowser(e) && !(e.metaKey || e.ctrlKey)) return;
         e.preventDefault();
+        if (card.open && !forBrowser(e)) return card.open(e.currentTarget, e.detail === 0);
         onOpen(mark.name);
       }}
       onAuxClick={middle(() => onOpen(mark.name))}

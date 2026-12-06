@@ -3019,6 +3019,7 @@ function NoteApp({
         noteId={noteId}
         subtasks={subtasks}
         onOpenTask={(n) => open("note", n)}
+        onOpenNote={(n) => open("note", n)}
         taskFolder={list.taskFolder}
         onProblem={setProblem}
         onSearch={openBrowser}
