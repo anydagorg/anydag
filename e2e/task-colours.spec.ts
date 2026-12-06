@@ -167,8 +167,11 @@ for (const theme of THEMES) {
     const ws = await vault(page);
     await go(page, ws, theme, "tasks=1");
     await expect(row(page, "late")).toBeVisible({ timeout: 15_000 });
-    /* All tasks folds Done to its heading until it is opened. */
-    await page.locator('[data-dag-tasks-twisty="done"]').click();
+    /* All tasks folds Done to its heading until it is opened, here by the keyboard. A page that
+       drew before the files were listed has the New task field focused, and its hint line leaves on
+       blur, so a pointer's press would land on the heading below. */
+    await expect(page.locator("[data-dag-tasks-count]")).toHaveText("6 tasks, 1 overdue");
+    await page.locator('[data-dag-tasks-twisty="done"]').press("Enter");
     await expect(row(page, "done")).toBeVisible();
     await page.mouse.move(0, 0);
 
