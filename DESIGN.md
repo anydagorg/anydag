@@ -1050,6 +1050,15 @@ outside and dims nothing.
   heading with nothing under it.
 - **Its last row opens Search** (`data-dag-find-search`), with what was typed, below a hairline in
   `outlineSoft`: the one door to everything the field does not show.
+- **A task is made from anywhere in this field** (#730, decision T6.1): `Ctrl/⌘+K`, its title,
+  `Ctrl/⌘+Enter`. There is no field and no dialog of its own. With words typed, *New task: …*
+  (`data-dag-find-new-task`) is a row just above Search, its chord as keycaps; locked, it is
+  `refused`. **The field does two jobs, told apart by the key that ends it**: `Enter` opens what is
+  listed and never takes that row, so nothing is made by it.
+- **The task lands in Inbox and nothing is opened** (`src/ui/capture.tsx`): one write, the count
+  beside Inbox moving at once, the focus back where the chord was pressed, and a toast with the
+  task's number and *Open* (`data-dag-caught`, `data-dag-caught-open`). One that was not made says
+  why and keeps the title, with *Try again*.
 - **Nothing typed shows the recent files** (*Recent*), never the vault as a tree: the tree is the
   sidebar's.
 - **Every row is a list row** (`ListRow`, *A list row* above), its name the button
@@ -1062,7 +1071,9 @@ outside and dims nothing.
   a page's `⋯`, a board's leader, the shell. A new command is added there, never to the field.
 
 `npm run check:design` holds the order of the three labels, the last row after them, and that the
-field draws its rows with `ListRow` and no other row class.
+field draws its rows with `ListRow` and no other row class; and, for the task made from it, that
+*New task* sits in the last group above Search, that `Enter` in the field never takes it, that its
+chord is `APP_CHORDS`' and that the task lands by `landingOf`.
 
 ### Search, a page
 
@@ -1157,6 +1168,7 @@ sheet. A chord is never typed into a label.
 | Chord | What it does |
 |---|---|
 | `Ctrl/⌘+K` | Find and run. **In a note with text selected it makes the selection a link**; with nothing selected it opens the field |
+| `Ctrl/⌘+Enter` | **In find and run only**: a task in Inbox from what is typed (*Find and run*). Elsewhere it keeps what it does there: a task's row finishes, a board's source is left |
 | `Ctrl/⌘+Shift+\` | Shows or hides Details |
 | `Ctrl/⌘+J` | Shows or hides the Assistant |
 | `Ctrl/⌘+\` | The sidebar, as before |

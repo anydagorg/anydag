@@ -252,6 +252,21 @@ export function holds(inside: Contents): string[] {
 /** The leaf, which is what a reader is scanning for; the folder is already the heading above it. */
 export const leaf = (name: string): string => name.slice(name.lastIndexOf("/") + 1);
 
+/**
+ * The name to ask for a file called `title` in `folder` (`""` is the top): the title itself, a `/` in
+ * it read as a character and never a folder, and numbered while some file in `taken` already has it,
+ * case aside — one namespace for every kind. The server numbers it too if somebody takes it
+ * meanwhile; finding it here is what lets a row be drawn before the server answers.
+ */
+export function freeName(folder: string | null | undefined, title: string, taken: Iterable<string>): string {
+  const stem = title.replace(/[\\/]+/g, "-");
+  const base = folder ? `${folder}/${stem}` : stem;
+  const known = new Set([...taken].map((n) => n.toLowerCase()));
+  let ask = base;
+  for (let i = 2; known.has(ask.toLowerCase()); i++) ask = `${base} ${i}`;
+  return ask;
+}
+
 /** The folder a board sits in, with its trailing slash, kept when it is renamed: renaming is not moving. */
 export const folderOf = (name: string): string => (name.includes("/") ? `${name.slice(0, name.lastIndexOf("/"))}/` : "");
 

@@ -9,7 +9,10 @@ or a place, running a command and finding the words. Typed into, it shows three 
 labels in the label voice: **Files and places** (the five `PLACES`, then up to six files by title or
 path), **Commands** (up to six), and **In the text** (the first four passages), and a **last row,
 *Search the vault for “…”***, which opens the **Search page** with what was typed
-(`src/ui/SearchPage.tsx`, `?search=`, #677). **With nothing typed it shows the recent files**
+(`src/ui/SearchPage.tsx`, `?search=`, #677). Between those groups and that last row, once something is typed, is ***New task: …***, which makes a
+task in Inbox out of the words and closes the field — as `Ctrl/⌘+Enter` does from the input or any row
+(#730; *A task from anywhere* in `tasks-projects-calendar.md`). `Enter` never takes it.
+**With nothing typed it shows the recent files**
 (`src/ui/recents.ts`, Home's five) and the last row, never the vault as a second tree: the tree is
 the sidebar's.
 
