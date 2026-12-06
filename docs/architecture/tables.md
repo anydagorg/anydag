@@ -43,6 +43,17 @@ Ten things are load-bearing:
   link column; a value it cannot read stays, drawn red and wavy and warned `WT_CELL`, and sorts after
   every value that reads. Retyping a column never touches a cell — a column made a number shows its
   words as words.
+- **A cell's text reads back exactly as it was typed (#823).** The file has two characters it cannot
+  hold in a cell, `|` and a line break, and writes them `\|` and `<br>`; so a text that holds a
+  `<br>` itself, or a backslash before one of those, needs an escape of its own. `cellSource` and
+  `cellText` in `src/table/parse.ts` are one pair: a backslash run before a `|` loses one, before a
+  `<br>` it is halved (odd keeps the tag as text, even is a break), as CommonMark does a `\\`. A file
+  that held `<br>`, `<br/>`, `\|` or a lone backslash before today reads as it did; only a backslash
+  directly before a `<br>` changed. Both writers (`setCell`, `rowLine`) go through `cellSource`, and
+  a row's cell is **already text** once `parseTable` has read it, so never run `cellText` over a
+  `Row.cells` entry again — a second decode eats a backslash. What a cell does not keep is the white
+  space at either end of a line (the writer trims it), and `test/table-format.test.ts` holds the rest
+  over every short string of the awkward characters.
 - **A write touches the smallest span that means it, and never re-pads.** A cell is its segment of
   its row's line; a row added, moved, removed or resized is that one line; a column renamed or
   retyped is the header line (and the delimiter, where GFM says a number is right-aligned); a column
@@ -72,7 +83,9 @@ Ten things are load-bearing:
   choice: "is" on a fresh line keeps the value field, and an unfinished line writes no byte.
 - **The file is kept by `useDocFile`, the quiz's controller** (`src/ui/docFile.ts`, which both pages
   share): a `put` 250 ms after a change against the sha1 last seen, a 409 merged line by line, *Keep
-  mine* or *Use theirs* when both touched one line, a retry on a backoff. **Undo is a version of the
+  mine* or *Use theirs* when both touched one line, a retry on a backoff. **Both are said as the note's
+  toasts, in the alert role** (`DocSaveToasts`, #849: `data-dag-doc-failed`, `data-dag-doc-conflict` with
+  `data-dag-doc-keep` and `data-dag-doc-theirs`) — no status line and no box of the page's own. **Undo is a version of the
   file** — `History` from `src/edit/`, holding texts rather than sha1s — and a stack whose top is not
   what the page holds, because another writer's change was adopted, is dropped rather than applied.
 - **A card reads the table's text once, however many show it.** `useTableText` in

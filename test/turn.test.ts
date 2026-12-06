@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { eventOf } from "../src/note/event";
+import { frontBlock, leadingFront, readFront } from "../src/note/front";
 import { joinOf, projectOf } from "../src/note/project";
 import { taskOf } from "../src/note/task";
 import {
@@ -139,6 +140,60 @@ describe("turn into: a note and a task", () => {
     expect(note.startsWith("﻿---\r\n")).toBe(true);
     expect(note).not.toMatch(/[^\r]\n/);
     expect(turnInto(note, "task", ctx)).toBe(crlf);
+  });
+});
+
+/** What the page draws as the note: the text behind the frontmatter, past any mark. */
+const bodyOf = (text: string): string => text.slice(leadingFront(text).start);
+
+describe("turn into a note: the rest of the file means what it meant (#822)", () => {
+  /* F-02: a block left holding only a comment is no frontmatter, so the comment would be a heading. */
+  const COMMENTED = "---\nkind: task\n# from my template\n---\nBody\n";
+  /* F-02b: the emptied block goes, and the body's own `---` pair would be read as the frontmatter. */
+  const RULED = "---\nkind: task\n---\n---\nkey: value\n---\nText\n";
+
+  it("a task whose block also holds a comment says `kind: note`, so the comment stays in the frontmatter", () => {
+    const note = turnInto(COMMENTED, "note", ctx);
+    expect(note).toBe("---\nkind: note\n# from my template\n---\nBody\n");
+    expect(frontBlock(note)).not.toBeNull();
+    expect(bodyOf(note)).toBe("Body\n");
+    expect(kindNow(note)).toBe("note");
+  });
+
+  it("a task whose body opens with a `---` pair says `kind: note`, so the pair stays in the body", () => {
+    const note = turnInto(RULED, "note", ctx);
+    expect(note).toBe("---\nkind: note\n---\n---\nkey: value\n---\nText\n");
+    expect(bodyOf(note)).toBe(bodyOf(RULED));
+    expect(readFront(note).data).not.toHaveProperty("key");
+    expect(kindNow(note)).toBe("note");
+  });
+
+  it("holds both with CRLF line ends and a mark", () => {
+    for (const lf of [COMMENTED, RULED]) {
+      const crlf = `\uFEFF${lf.replace(/\n/g, "\r\n")}`;
+      const note = turnInto(crlf, "note", ctx);
+      expect(note).toBe(crlf.replace("kind: task", "kind: note"));
+      expect(bodyOf(note)).toBe(bodyOf(crlf));
+    }
+  });
+
+  it("turns back into the same task, byte for byte", () => {
+    for (const lf of [COMMENTED, RULED]) {
+      const task = lf.replace("kind: task\n", "kind: task\nnumber: 31\nstate: todo\n");
+      expect(turnInto(turnInto(task, "note", ctx), "task", ctx)).toBe(task);
+    }
+  });
+
+  it("still takes the block out when the kind was all it held and the body reads the same without it", () => {
+    expect(turnInto("---\nkind: task\n---\nBody\n", "note", ctx)).toBe("Body\n");
+    /* One rule opening the body is no pair: the body is the same bytes with the block gone. */
+    expect(turnInto("---\nkind: task\n---\n---\nJust a rule\n", "note", ctx)).toBe("---\nJust a rule\n");
+  });
+
+  it("still takes the kind line alone out when the rest of the block reads as a frontmatter", () => {
+    expect(turnInto("---\nkind: task\n# from my template\nstate: todo\n---\nBody\n", "note", ctx)).toBe(
+      "---\n# from my template\nstate: todo\n---\nBody\n",
+    );
   });
 });
 

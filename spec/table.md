@@ -50,6 +50,20 @@ leading `|` and one trailing `|` (unless escaped). The rest is split at each `|`
 Each cell is trimmed, and its **text** is the cell with `<br>` (any case, `<br/>`, `<br />`) read as a
 line break and `\|` read as `|`. Case: `cells`.
 
+**Escapes (#823).** A run of `k` backslashes directly before a `|` or a `<br>` is an escape; any
+other backslash is itself.
+
+- Before a `|`, one backslash is dropped: `\|` is `|`, `\\|` is a backslash and a `|`. (A `|`
+  preceded by a backslash never ends a cell, whatever the run.)
+- Before a `<br>` (the three forms above), the run is halved, rounding down. With `k` even the tag
+  is a line break; with `k` odd it is the text of the tag as written, `<br>` or `<BR />`: `\<br>`
+  is the text `<br>`, `\\<br>` a backslash and a line break, `\\\<br>` a backslash and the text `<br>`.
+
+A writer writes a cell's text so it reads back as itself: a line break is `<br>`, and in the text a
+`|` takes one more backslash than it has, a literal `<br>` takes one more than twice those before
+it, and a backslash that ends a line before a break is doubled. Lines are trimmed of white space at
+either end, which the cell does not keep. Cases: `cell-escapes`, `cell-literal-br`, `cells-escapes`.
+
 ### Columns
 
 Each header cell is a column. If the cell ends in an attribute list (the tab-heading rule, above),
@@ -126,7 +140,8 @@ editing two rows merge.
   *Conventions*): every line LF and no byte-order mark, a CRLF file's untouched lines included
   (#649). Case: `crlf-add-row`.
 - **House form.** A row the writer writes whole is `| a | b |`: cells separated by ` | `, each cell
-  being its text with line breaks as `<br>`, `|` as `\|`, and each line trimmed. The first cell
+  being its text with line breaks as `<br>`, `|` as `\|`, a literal `<br>` and a backslash before a
+  break escaped (*Cells*), and each line trimmed. The first cell
   carries `{#id h=N}` and any extra attributes. A header cell is the name, then
   `{#id <type> options="a,b" w=N}` (the type only when not `text`, commas in an option made spaces),
   then extras, with `|` escaped inside the braces. A delimiter cell is `---:` for a `number`
