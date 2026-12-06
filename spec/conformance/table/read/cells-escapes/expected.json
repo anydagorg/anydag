@@ -1,0 +1,108 @@
+{
+  "about": "",
+  "frontmatter": null,
+  "description": "",
+  "tabs": [
+    {
+      "id": "t",
+      "name": "T",
+      "sort": [],
+      "filter": [],
+      "extra": [],
+      "line": 1,
+      "columns": [
+        {
+          "id": "a",
+          "name": "A",
+          "type": "text",
+          "extra": []
+        },
+        {
+          "id": "b",
+          "name": "B",
+          "type": "text",
+          "extra": []
+        }
+      ],
+      "rows": [
+        {
+          "id": "r1",
+          "cells": [
+            "a<br>b",
+            "a\nb"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "a<br>b"
+            },
+            {
+              "ok": true,
+              "value": "a\nb"
+            }
+          ],
+          "extra": [],
+          "line": 5
+        },
+        {
+          "id": "r2",
+          "cells": [
+            "a\\\nb",
+            "a\\<br/>b"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "a\\\nb"
+            },
+            {
+              "ok": true,
+              "value": "a\\<br/>b"
+            }
+          ],
+          "extra": [],
+          "line": 6
+        },
+        {
+          "id": "r3",
+          "cells": [
+            "C:\\dir \\| x",
+            "| \\\\|"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "C:\\dir \\| x"
+            },
+            {
+              "ok": true,
+              "value": "| \\\\|"
+            }
+          ],
+          "extra": [],
+          "line": 7
+        },
+        {
+          "id": "r4",
+          "cells": [
+            "one\ntwo",
+            "<BR />"
+          ],
+          "values": [
+            {
+              "ok": true,
+              "value": "one\ntwo"
+            },
+            {
+              "ok": true,
+              "value": "<BR />"
+            }
+          ],
+          "extra": [],
+          "line": 8
+        }
+      ]
+    }
+  ],
+  "diagnostics": []
+}
