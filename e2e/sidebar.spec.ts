@@ -595,8 +595,8 @@ test("the Tasks row opens its places, and the row of the place that is open is c
   const all = page.locator('[data-dag-sidebar-task-place="all"]');
   const tasks = page.locator('[data-dag-sidebar-place="tasks"]');
 
-  /* The places are unfolded for a person who has not said otherwise: Inbox, This week and All tasks,
-     and nothing that has no page yet. */
+  /* The places are unfolded for a person who has not said otherwise: Inbox, This week, All tasks and
+     Projects, in the drawn order. */
   await expect(week).toBeVisible();
   await expect(week).toContainText("This week");
   await expect(all).toBeVisible();
@@ -605,7 +605,7 @@ test("the Tasks row opens its places, and the row of the place that is open is c
     await page
       .locator("[data-dag-sidebar-task-place]")
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-dag-sidebar-task-place"))),
-  ).toEqual(["inbox", "week", "all"]);
+  ).toEqual(["inbox", "week", "all", "projects"]);
 
   /* The twisty is absolutely placed inside the row: it must not add a line under it, so the Tasks
      line is exactly the Calendar line's height, unfolded and folded. */

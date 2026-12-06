@@ -115,6 +115,7 @@ function TaskPills({
   projects,
   hook,
   status = true,
+  fixedProject = false,
 }: {
   draft: NewTaskDraft;
   onDraft(next: NewTaskDraft): void;
@@ -122,6 +123,8 @@ function TaskPills({
   /** The attribute prefix the suite finds the pills by: `data-dag-task-<hook>-priority`. */
   hook: "new" | "dialog";
   status?: boolean;
+  /** The project is the page's, so it has no pill: a project's page (#728). */
+  fixedProject?: boolean;
 }) {
   const [menu, setMenu] = useState<{ field: Field; at: Spot } | null>(null);
   const date = useRef<HTMLInputElement>(null);
@@ -185,13 +188,15 @@ function TaskPills({
         draft.priority ? PRIORITY_LABEL[draft.priority] : "Priority",
         `Priority: ${draft.priority ? PRIORITY_LABEL[draft.priority] : "none"}`,
       )}
-      {pill(
-        "project",
-        project !== undefined,
-        project ? <ProjectGlyph project={project.project} /> : <Folder size={14} strokeWidth={2} aria-hidden="true" />,
-        project ? project.title : "No project",
-        `Project: ${project ? project.title : "none"}`,
-      )}
+      {fixedProject
+        ? null
+        : pill(
+            "project",
+            project !== undefined,
+            project ? <ProjectGlyph project={project.project} /> : <Folder size={14} strokeWidth={2} aria-hidden="true" />,
+            project ? project.title : "No project",
+            `Project: ${project ? project.title : "none"}`,
+          )}
       {pill(
         "due",
         draft.due !== null,
@@ -234,6 +239,8 @@ export function NewTaskRow({
   locked,
   field,
   onMade,
+  placeholder = "New task",
+  fixedProject = false,
 }: {
   draft: NewTaskDraft;
   onDraft(next: NewTaskDraft): void;
@@ -242,6 +249,9 @@ export function NewTaskRow({
   field: RefObject<HTMLInputElement | null>;
   /** A task was made: by name, and whether to open it. */
   onMade(name: string, open: boolean): void;
+  placeholder?: string;
+  /** Every task typed here is one project's, which no pill changes. */
+  fixedProject?: boolean;
 }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -286,7 +296,7 @@ export function NewTaskRow({
             ref={field}
             type="text"
             className="dag-tasks-new__title"
-            placeholder="New task"
+            placeholder={placeholder}
             aria-label={`New task${status === "todo" ? "" : ` in ${STATE_LABEL[status]}`}: type a title and press Enter`}
             value={draft.title}
             disabled={busy}
@@ -305,7 +315,14 @@ export function NewTaskRow({
             }}
           />
         </label>
-        <TaskPills draft={draft} onDraft={onDraft} projects={projects} hook="new" status={status !== "todo"} />
+        <TaskPills
+          draft={draft}
+          onDraft={onDraft}
+          projects={projects}
+          hook="new"
+          status={status !== "todo" && !fixedProject}
+          fixedProject={fixedProject}
+        />
         <kbd className="dag-tasks-kbd dag-tasks-new__key" aria-hidden="true">
           N
         </kbd>
@@ -318,7 +335,7 @@ export function NewTaskRow({
           <kbd className="dag-tasks-kbd">Shift</kbd> <kbd className="dag-tasks-kbd">Enter</kbd> adds it and opens its page
         </span>
         <span>
-          <kbd className="dag-tasks-kbd">Tab</kbd> priority, project, due date
+          <kbd className="dag-tasks-kbd">Tab</kbd> {fixedProject ? "priority, due date" : "priority, project, due date"}
         </span>
         <span>
           <kbd className="dag-tasks-kbd">Esc</kbd> leaves
@@ -330,6 +347,29 @@ export function NewTaskRow({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** The head of a short dialog of the module: what it is, and its way out. */
+export function TaskDialogHead({
+  title,
+  busy,
+  onClose,
+  ...close
+}: {
+  title: string;
+  /** A write is in flight: it stays until it lands. */
+  busy?: boolean;
+  onClose(): void;
+} & Record<`data-${string}`, string>) {
+  return (
+    <header className="dag-task-dialog__head">
+      <span>{title}</span>
+      <span className="dag-toolbar__spacer" />
+      <IconButton aria-label="Close" shortcut="Escape" size="sm" disabled={busy} onClick={onClose} {...close}>
+        <X size={14} strokeWidth={2} aria-hidden="true" />
+      </IconButton>
+    </header>
   );
 }
 
@@ -388,20 +428,7 @@ export function NewTaskDialog({
         }
       }}
     >
-      <header className="dag-task-dialog__head">
-        <span>New task</span>
-        <span className="dag-toolbar__spacer" />
-        <IconButton
-          aria-label="Close"
-          shortcut="Escape"
-          size="sm"
-          data-dag-task-dialog-close=""
-          disabled={busy}
-          onClick={onClose}
-        >
-          <X size={14} strokeWidth={2} aria-hidden="true" />
-        </IconButton>
-      </header>
+      <TaskDialogHead title="New task" busy={busy} onClose={onClose} data-dag-task-dialog-close="" />
       <div className="dag-task-dialog__body">
         <input
           ref={title}

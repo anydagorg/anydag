@@ -142,6 +142,8 @@ import {
   TablePage,
   InboxView,
   PlaceTasks,
+  ProjectsView,
+  ProjectTasks,
   ThisWeekView,
   TrashView,
 } from "@/ui/chunks";
@@ -151,6 +153,10 @@ import type { ChromeAsk } from "@/ui/chrome";
 import type { PlaceFile } from "@/ui/Sidebar";
 import { NoteView, useNoteKey, type NoteHandle } from "@/ui/NoteView";
 import type { ProjectMembers } from "@/ui/ProjectBar";
+import type { ProjectTasksHandle } from "@/ui/ProjectTasks";
+import { displayPart, newTaskAction } from "@/ui/taskHeader";
+import { under } from "@/ui/TasksMenu";
+import type { Spot } from "@/calendar/menu";
 import { nameWhenOpened } from "@/ui/NoteTitle";
 import { useParentLine, useSubtasks } from "@/ui/TaskSections";
 import { TaskBeside, useBesideRoom } from "@/ui/TaskBeside";
@@ -178,7 +184,16 @@ import { Backlinks } from "@/refs/Backlinks";
 import { fileStem, saveFile } from "@/export/save";
 import { printAs } from "@/export/print";
 import { splitNote } from "@/note/format";
-import { memberOf, progressOf, projectNames, projectOf, projectProblems, type Joined, type Project } from "@/note/project";
+import {
+  memberOf,
+  progressOf,
+  projectNames,
+  projectOf,
+  projectProblems,
+  type Joined,
+  type Project,
+  type ProjectChange,
+} from "@/note/project";
 import { compareTasks, finished, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
 import { tagsOf } from "@/note/tags";
 import { folderLabel, folderOfRun, folderQuizzes } from "@/quiz/folder";
@@ -1534,7 +1549,8 @@ function TasksApp({
   /* Whether All tasks or a kept view is drawn as a board, which nothing opens beside. */
   const [board, setBoard] = useState(false);
 
-  const split = useTaskSplit(list, locked, scheme, open, board);
+  /* Projects lists no tasks and a board's columns are the page, so neither has a split. */
+  const split = useTaskSplit(list, locked, scheme, open, place === "projects" || board);
   const both = { header, list, locked, asking, onAsk: setAsking, ...split.props };
 
   return (
@@ -1544,7 +1560,9 @@ function TasksApp({
       data-snapshot={snapshot ? "1" : undefined}
       data-dag-tasks-place={place}
     >
-      {place === "week" ? (
+      {place === "projects" ? (
+        <ProjectsView header={header} list={list} locked={locked} onOpen={(name) => open("note", name)} />
+      ) : place === "week" ? (
         <ThisWeekView {...both} />
       ) : place === "inbox" ? (
         <InboxView {...both} />
@@ -1572,11 +1590,11 @@ function TasksApp({
  * is beside the list the window row's *Details* opens its properties in the side panel; the split is
  * inside the page, so the side panel stays Details or the Assistant.
  */
-function useTaskSplit(list: BoardTree, locked: boolean, scheme: "light" | "dark", open: OpenFile, board: boolean) {
+function useTaskSplit(list: BoardTree, locked: boolean, scheme: "light" | "dark", open: OpenFile, whole: boolean) {
   const page = useRef<HTMLDivElement>(null);
   const room = useBesideRoom(page);
   const [beside, setBeside] = useState<string | null>(null);
-  const shown = room && !board ? beside : null;
+  const shown = room && !whole ? beside : null;
   /* A task gone from the vault — trashed, or turned into something else — leaves the split. Gone
      means listed once and then not: a task just made (*Create and open*) is not listed yet. */
   const listed = useRef<string | null>(null);
@@ -1587,10 +1605,10 @@ function useTaskSplit(list: BoardTree, locked: boolean, scheme: "light" | "dark"
   }, [gone]);
   const onOpen = useCallback(
     (name: string) => {
-      if (newTabWanted() || !room || board) return open("note", name);
+      if (newTabWanted() || !room || whole) return open("note", name);
       setBeside(name);
     },
-    [open, room, board],
+    [open, room, whole],
   );
   const asPage = useCallback((name: string) => open("note", name, { tab: "front" }), [open]);
   const close = useCallback(() => {
@@ -2620,6 +2638,27 @@ const TURN_HOOKS: Readonly<Record<string, string>> = {
   "project>note": "data-dag-projectbar-unproject",
 };
 /**
+ * What a project's page puts on its header (#728): *Display* and its menu, and whether its New task
+ * dialog is up. `null` on any other note. Another note, and both are shut.
+ */
+function useProjectPage(name: string, project: Project | undefined) {
+  const [menu, setMenu] = useState<{ at: Spot; opener: HTMLElement } | null>(null);
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    setMenu(null);
+    setAsking(false);
+  }, [name]);
+  if (!project) return null;
+  return {
+    menu,
+    asking,
+    onAsk: setAsking,
+    closeMenu: () => setMenu(null),
+    display: displayPart(menu ? { of: "display" } : null, (el) => setMenu((had) => (had ? null : { at: under(el), opener: el }))),
+  };
+}
+
+/**
  * The note page: the toolbar, the note, and the board list.
  *
  * `space O` opens the list here too — while the caret is not in the text, where a space is a space.
@@ -2724,6 +2763,7 @@ function NoteApp({
    * with it in words. The listing is one round trip behind the page, so a note made a project a moment
    * ago may not be in `projects` yet; it is counted as itself until it is.
    */
+  const projectTasks = useRef<ProjectTasksHandle | null>(null);
   const members = useMemo<ProjectMembers | undefined>(() => {
     if (!project) return undefined;
     const projects = list.projects[name] ? list.projects : { ...list.projects, [name]: project };
@@ -2745,6 +2785,8 @@ function NoteApp({
       problems: projectProblems(name, names, projects, list.titles, joins),
       onTasks: id ? () => goSet({ ...pageQuery("board", null), tasks: "1", project: id }) : undefined,
       onCalendar: id ? () => goSet({ ...pageQuery("board", null), calendar: "1", project: id }) : undefined,
+      onMilestone: (milestone) => projectTasks.current?.editMilestone(milestone),
+      onRemoveMilestone: (milestone) => projectTasks.current?.removeMilestone(milestone),
     };
   }, [project, name, list.projects, list.titles, list.tasks, list.joins, list.ids, goSet]);
   const sidebar = useSidebar();
@@ -2777,6 +2819,7 @@ function NoteApp({
    * this page; hand the page back to whoever asked, for `dag:export` below.
    */
   const noteHandle = useRef<NoteHandle | null>(null);
+  const writeProject = useCallback((change: ProjectChange) => noteHandle.current?.project(change), []);
   const [printing, setPrinting] = useState<{
     title?: string;
     task?: Task;
@@ -2870,6 +2913,9 @@ function NoteApp({
   );
 
   const locked = useLocked() && !snapshot;
+  /* A project's page (#728) makes tasks and has a Display, both from the header; its rows are
+     `ProjectTasks`, under the note's text. */
+  const projectPage = useProjectPage(name, project && !problem ? project : undefined);
   /* A row that changes the file is greyed while locked, rather than gone: the menu still
      says what unlocking gives back. */
   const writes = (row: MoreItem): MoreItem => (locked ? { ...row, disabled: true } : row);
@@ -2882,6 +2928,8 @@ function NoteApp({
           title={problem ? undefined : title}
           kind={problem ? undefined : "note"}
           onBoards={openBrowser}
+          display={projectPage?.display}
+          action={projectPage ? newTaskAction(locked, projectPage.onAsk) : undefined}
           more={
             /* Once the index has it, which is when it is known to exist. A plain note becomes a task
                or an event here — the `⋯`, where two labelled buttons would take the room the
@@ -2944,6 +2992,22 @@ function NoteApp({
         onProject={setProjectState}
         onEvent={setEventState}
         members={members}
+        below={(held) => (
+          <ProjectTasks
+            name={name}
+            project={held}
+            list={list}
+            locked={locked}
+            asking={projectPage?.asking ?? false}
+            onAsk={(asking) => projectPage?.onAsk(asking)}
+            onOpen={(task) => open("note", task)}
+            onWrite={writeProject}
+            problems={members?.problems ?? []}
+            handle={projectTasks}
+            display={projectPage?.menu ?? null}
+            onDisplayClose={() => projectPage?.closeMenu()}
+          />
+        )}
         onRenamed={renamed}
         panel={assistantHolds ? "folded" : panel}
         onPanelRoom={setPanelRoom}

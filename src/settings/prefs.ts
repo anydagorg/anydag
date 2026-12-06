@@ -144,6 +144,13 @@ export const TASKS_DISPLAY = "dag:tasks-display";
  * opens as `TASKS_VIEW` and `TASKS_DISPLAY`, which held one view for all of them, said.
  */
 export const TASKS_PLACES = "dag:tasks-places";
+
+/**
+ * Whether a project's page folds the milestones whose every task is finished (#728, decision T5.3):
+ * `"0"` once somebody turns Display's *Fold finished milestones* off, absent while it is on. **The
+ * person's, in every vault**, for {@link TASKS_DISPLAY}'s reason, and a snapshot reads none of it.
+ */
+export const PROJECT_FOLD = "dag:project-fold";
 /** Whether a task's properties are beside its text or folded into a line above it (#311): this browser's view. */
 export const TASK_PANEL = "dag:task-panel";
 
@@ -278,6 +285,7 @@ export const PREF_KEYS = [
   FAVOURITES,
   CALENDAR_HIDE,
   TASKS_DISPLAY,
+  PROJECT_FOLD,
   WEEK_START,
   TIME_ZONE,
   TIME_ZONE_SEEN,

@@ -534,6 +534,8 @@ interface PageKeys {
   /** J or K from nowhere in particular. Absent on a page with no list to walk. */
   first?(): void;
   letGo(): boolean;
+  /** The page is kept behind another tab: its keys are not heard. */
+  off?: boolean;
 }
 
 /** Keys that are not for the page: typed into a field, or aimed at a menu or a dialog. */
@@ -568,6 +570,7 @@ export function usePageKeys(p: PageKeys) {
   useEffect(() => {
     const leader = { current: false };
     const onKey = (e: globalThis.KeyboardEvent) => {
+      if (now.current.off) return;
       if (elsewhere(e)) leader.current = false;
       else if (!leaderTakes(e.key, leader) && !(e.ctrlKey || e.metaKey || e.altKey || e.repeat)) pageKey(now.current, e);
     };
@@ -575,6 +578,52 @@ export function usePageKeys(p: PageKeys) {
     return () => removeEventListener("keydown", onKey);
   }, []);
 }
+
+/* ---- what a page's rows are drawn with ---- */
+
+/** How long a task just made is tinted where it landed. */
+const FRESH_MS = 1600;
+
+/** The task just made on a page, tinted for a moment, and what making one does: opens it, or tints it. */
+export function useMadeTask(onOpen: (name: string) => void) {
+  const [fresh, setFresh] = useState<string | null>(null);
+  useEffect(() => {
+    if (!fresh) return;
+    const t = setTimeout(() => setFresh(null), FRESH_MS);
+    return () => clearTimeout(t);
+  }, [fresh]);
+  const onMade = (name: string, open: boolean) => (open ? onOpen(name) : setFresh(name));
+  return { fresh, onMade };
+}
+
+/** A row's own menu, asked for from the row: its state's, or its priority's. None while read only. */
+export const rowMenu =
+  (locked: boolean, open: (menu: { of: "status" | "priority"; rows: Row[]; at: Spot }) => void) =>
+  (row: Row, at: Spot, of: "status" | "priority" = "status") => {
+    if (!locked) open({ of, rows: [row], at });
+  };
+
+/** What every row of a page of tasks is drawn with, beside what that page adds to its own. */
+export const pageRow = (
+  row: Row,
+  page: {
+    locked: boolean;
+    writes: TaskWrites;
+    selection: ReturnType<typeof useRowSelection>;
+    fresh: string | null;
+    onOpen(name: string): void;
+    onMenu(row: Row, at: Spot, of?: "status" | "priority"): void;
+  },
+) => ({
+  row,
+  onOpen: page.onOpen,
+  onCheck: page.locked ? undefined : page.writes.onCheck,
+  onMenu: page.onMenu,
+  onPick: page.locked ? undefined : page.selection.pick,
+  selected: page.selection.selected.has(row.name),
+  fresh: page.fresh === row.name,
+  moreTip: "More",
+});
 
 /* ---- menus ---- */
 

@@ -36,6 +36,8 @@ const calendar = chunk(() => import("./Calendar"));
 const tasks = chunk(() => import("./PlaceTasks"));
 const thisWeek = chunk(() => import("./ThisWeek"));
 const inbox = chunk(() => import("./Inbox"));
+const projects = chunk(() => import("./Projects"));
+const projectTasks = chunk(() => import("./ProjectTasks"));
 const graph = chunk(() => import("./graph/GraphPage"));
 const trash = chunk(() => import("./Trash"));
 const assistant = chunk(() => import("@/assistant/Page"));
@@ -52,6 +54,8 @@ export const CalendarView = part(calendar, (m) => m.CalendarView, "CalendarView"
 export const PlaceTasks = part(tasks, (m) => m.PlaceTasks, "PlaceTasks");
 export const ThisWeekView = part(thisWeek, (m) => m.ThisWeekView, "ThisWeekView");
 export const InboxView = part(inbox, (m) => m.InboxView, "InboxView");
+export const ProjectsView = part(projects, (m) => m.ProjectsView, "ProjectsView");
+export const ProjectTasks = part(projectTasks, (m) => m.ProjectTasks, "ProjectTasks");
 export const GraphPage = part(graph, (m) => m.GraphPage, "GraphPage");
 export const TrashView = part(trash, (m) => m.TrashView, "TrashView");
 export const AssistantView = part(assistant, (m) => m.AssistantView, "AssistantView");
