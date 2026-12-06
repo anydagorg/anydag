@@ -81,10 +81,19 @@ import { useVaults } from "@/vault/useVaults";
 
 import { askPage, type ChromeRequest } from "./chrome";
 import { Lockup } from "./Logo";
-import { PlaceRow, PinnedTaskRow, TaskPlaceRow } from "./PlaceRow";
+import { PlaceRow, PinnedTaskRow, PinnedViewRow, TaskPlaceRow } from "./PlaceRow";
 import { PLACES, useAwayPlaces, type PlaceId } from "./places";
-import { TASK_PLACES_SHOWN, taskPlaceCount, type TaskPlaceId } from "./taskPlaces";
-import { isPinned, pinnedProjects, useTaskPins, type TaskPin } from "./taskPins";
+import { askRename, removeKeptView, useKeptList } from "./keptStore";
+import {
+  keptIdOf,
+  keptPlace,
+  TASK_PLACES_SHOWN,
+  taskPlaceCount,
+  type KeptPlace,
+  type TaskPlaceId,
+  type TasksPlace,
+} from "./taskPlaces";
+import { isPinned, pinnedPlaces, useTaskPins, type TaskPin } from "./taskPins";
 import { usePlanNow } from "./TaskPlan";
 import { holdStill, startDrag } from "./pointerDrag";
 import { copyText } from "./clipboard";
@@ -537,11 +546,11 @@ export function Sidebar({
   /** Whether the Tasks page is what is open, which its entry marks as the current page. */
   tasksOpen?: boolean;
   /** The place inside Tasks that is open, when the page is one; `null` on every other page. */
-  taskPlace?: TaskPlaceId | null;
+  taskPlace?: TasksPlace | null;
   /** Open the Tasks page, on its home place. Absent where there is none to open. */
   onTasks?(): void;
   /** Open one of the places under Tasks, from its row. */
-  onTaskPlace?(place: TaskPlaceId): void;
+  onTaskPlace?(place: TaskPlaceId | KeptPlace): void;
   /** Whether the Calendar page is what is open, and the way there. */
   calendarOpen?: boolean;
   onCalendar?(): void;
@@ -1397,7 +1406,11 @@ export function Sidebar({
   /* Whether the Tasks row is unfolded is the person's, and a preference: absent is open. */
   const tasksUnfolded = usePref(TASKS_OPEN, "1") !== "0";
   const now = usePlanNow();
-  const pinned = useMemo(() => pinnedProjects(taskPins, ids, projects), [taskPins, ids, projects]);
+  /* The kept views are asked for only when a pin or the page in front is one (#731). */
+  const views = useKeptList(
+    tasksUnfolded && (taskPins.some((p) => p.kind === "view") || keptIdOf(taskPlace ?? null) !== null),
+  )?.views;
+  const pinned = useMemo(() => pinnedPlaces(taskPins, ids, projects, views ?? []), [taskPins, ids, projects, views]);
   const placeOpen = {
     home: onHome,
     tasks: onTasks,
@@ -1419,7 +1432,9 @@ export function Sidebar({
     !trashOpen &&
     !assistantOpen;
   /* The place row is current; the Tasks row is too only while its places are not drawn. */
-  const taskPlaceDrawn = TASK_PLACES_SHOWN.some((p) => p.id === taskPlace);
+  const taskPlaceDrawn =
+    TASK_PLACES_SHOWN.some((p) => p.id === taskPlace) ||
+    pinned.some((p) => p.kind === "view" && keptPlace(p.view.id) === taskPlace);
   const currentPlace: Record<PlaceId, boolean> = {
     home: homeOpen,
     tasks: tasksOpen && (!tasksUnfolded || !taskPlaceDrawn),
@@ -1557,19 +1572,33 @@ export function Sidebar({
                         onOpen={() => onTaskPlace?.(taskPlaceRow.id)}
                       />
                     ))}
-                    {pinned.map((name) => (
-                      <PinnedTaskRow
-                        key={name}
-                        name={name}
-                        title={titles[name] ?? leaf(name)}
-                        current={note === name}
-                        onOpen={() => onOpen("note", name)}
-                        onUnpin={() => {
-                          const id = ids[name];
-                          if (id) setTaskPin({ kind: "project", id }, false);
-                        }}
-                      />
-                    ))}
+                    {pinned.map((pin) =>
+                      pin.kind === "view" ? (
+                        <PinnedViewRow
+                          key={`view:${pin.view.id}`}
+                          id={pin.view.id}
+                          title={pin.view.name}
+                          current={taskPlace === keptPlace(pin.view.id)}
+                          locked={locked}
+                          onOpen={() => onTaskPlace?.(keptPlace(pin.view.id))}
+                          onRename={() => askRename(pin.view)}
+                          onUnpin={() => setTaskPin({ kind: "view", id: pin.view.id }, false)}
+                          onRemove={() => void removeKeptView(pin.view)}
+                        />
+                      ) : (
+                        <PinnedTaskRow
+                          key={pin.name}
+                          name={pin.name}
+                          title={titles[pin.name] ?? leaf(pin.name)}
+                          current={note === pin.name}
+                          onOpen={() => onOpen("note", pin.name)}
+                          onUnpin={() => {
+                            const id = ids[pin.name];
+                            if (id) setTaskPin({ kind: "project", id }, false);
+                          }}
+                        />
+                      ),
+                    )}
                   </div>
                 ) : null}
               </Fragment>

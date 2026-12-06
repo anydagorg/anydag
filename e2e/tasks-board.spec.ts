@@ -161,7 +161,7 @@ test("List and Board keep the Filter and the task that had the focus", async ({ 
   await shutTaskFilter(page);
 });
 
-test("each place remembers whether it was a board", async ({ page }) => {
+test("each place remembers whether it was a board: All tasks by its view, a project's page by its own", async ({ page }) => {
   const called = `Place ${folder}`;
   const project = write("launch", called, ["kind: project", "state: active"]);
   const a = write("a", "Alpha", ["kind: task", "state: todo", `project: ${called}`]);
@@ -172,23 +172,32 @@ test("each place remembers whether it was a board", async ({ page }) => {
       return id;
     })
     .toBeTruthy();
+  const main = page.locator("[data-dag-projectpage]");
 
   await boardPage(page, a);
-  /* The project's page is a place of its own: still a list. */
-  await page.goto(`/?tasks=1&project=${id}`);
-  await expect(page.locator(`[data-dag-task-row="${a}"]`)).toBeVisible();
-  await expect(page.locator('[data-dag-tasks="list"]')).toBeVisible();
-  await tasksLayout(page, "board");
   await page.reload();
+  await expect(page.locator('[data-dag-tasks="board"]')).toBeVisible();
   await expect(card(page, a)).toBeVisible();
-  /* All tasks is as it was left, and so is the project's once All tasks is a list again. */
+  /* A link to the project's tasks is drawn as the place was left. */
+  await page.goto(`/?tasks=1&project=${id}`);
+  await expect(page.locator('[data-dag-tasks="board"]')).toBeVisible();
+  await expect(card(page, a)).toBeVisible();
+
+  /* The project's page is a place of its own: a list until it is changed, and then it stays one. */
+  await page.goto(`/?note=${project}`);
+  await expect(main.locator(`[data-dag-task-row="${a}"]`)).toBeVisible({ timeout: 20_000 });
+  await page.locator("[data-dag-tasks-display-button]").click();
+  await page.locator('[data-dag-project-display] [data-dag-tasks-layout="board"]').click();
+  await expect(main.locator(`[data-dag-task-card="${a}"]`)).toBeVisible();
+  await page.reload();
+  await expect(main.locator(`[data-dag-task-card="${a}"]`)).toBeVisible({ timeout: 20_000 });
+
+  /* All tasks went on being a board, and turning it into a list leaves the project's page as it is. */
   await page.goto("/?tasks=1");
   await expect(page.locator('[data-dag-tasks="board"]')).toBeVisible();
   await tasksLayout(page, "list");
-  await page.goto(`/?tasks=1&project=${id}`);
-  await expect(page.locator('[data-dag-tasks="board"]')).toBeVisible();
-  await page.goto("/?tasks=1");
-  await expect(page.locator('[data-dag-tasks="list"]')).toBeVisible();
+  await page.goto(`/?note=${project}`);
+  await expect(main.locator(`[data-dag-task-card="${a}"]`)).toBeVisible({ timeout: 20_000 });
 });
 
 test("a project's page offers the board too: its own cards, moved by S and a number, N into its Backlog", async ({ page }) => {
@@ -237,11 +246,8 @@ test("a project's page offers the board too: its own cards, moved by S and a num
   made.push(at);
   expect(fs.readFileSync(at, "utf8")).toContain(`project: ${called}`);
 
-  /* All tasks narrowed to this project is the same place, and remembers the same. */
-  const ids = ((await (await page.request.get("/__board/list")).json()) as { ids: Record<string, string> }).ids;
-  await page.goto(`/?tasks=1&project=${ids[project]}`);
-  await expect(page.locator('[data-dag-tasks="board"]')).toBeVisible();
-  await page.goto(`/?note=${project}`);
+  /* Back to a list, which the page remembers as it did the board. */
+  await page.reload();
   await expect(card(page, a)).toBeVisible({ timeout: 20_000 });
   await choose("list");
   await expect(main.locator(`[data-dag-task-row="${a}"]`)).toBeVisible();

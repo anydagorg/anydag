@@ -105,7 +105,17 @@ import {
   type Tab,
   type Tabs,
 } from "@/ui/tabs/model";
-import { TASK_HOME, taskPageOf, taskPlaceLabel, tasksPlaceOf, type TaskPlaceId, type TasksPlace } from "@/ui/taskPlaces";
+import { useKeptList } from "@/ui/keptStore";
+import {
+  TASK_HOME,
+  keptIdOf,
+  taskPageOf,
+  taskPlaceLabel,
+  tasksPlaceOf,
+  type KeptPlace,
+  type TaskPlaceId,
+  type TasksPlace,
+} from "@/ui/taskPlaces";
 import { changeTabs, tabsNow, useTabs } from "@/ui/tabs/store";
 import { useSettings } from "@/settings/useSettings";
 import { typing, useEditor, type Editor, type EditorKeep } from "@/edit/useEditor";
@@ -131,7 +141,7 @@ import {
   Settings,
   TablePage,
   InboxView,
-  TasksView,
+  PlaceTasks,
   ProjectsView,
   ProjectTasks,
   ThisWeekView,
@@ -148,7 +158,6 @@ import { displayPart, newTaskAction } from "@/ui/taskHeader";
 import { under } from "@/ui/TasksMenu";
 import type { Spot } from "@/calendar/menu";
 import { nameWhenOpened } from "@/ui/NoteTitle";
-import { useListPlace, type ListPlace } from "@/ui/taskLayout";
 import { useParentLine, useSubtasks } from "@/ui/TaskSections";
 import { TaskBeside, useBesideRoom } from "@/ui/TaskBeside";
 import { NO_PROJECT, type ProjectFilter } from "@/ui/projectFilter";
@@ -661,7 +670,7 @@ export function App() {
   );
   /* The Tasks module opens on This week (#726, T4.0). */
   const openTasks = useCallback(
-    (place: TaskPlaceId = TASK_HOME) => visit({ ...pageQuery("board", null), tasks: taskPageOf(place) }),
+    (place: TaskPlaceId | KeptPlace = TASK_HOME) => visit({ ...pageQuery("board", null), tasks: taskPageOf(place) }),
     [visit],
   );
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
@@ -1141,7 +1150,7 @@ type TabPageProps = {
   list: BoardTree;
   open: OpenFile;
   openQuizzes(run?: QuizzesRun): void;
-  openTasks(place?: TaskPlaceId): void;
+  openTasks(place?: TaskPlaceId | KeptPlace): void;
   openTrash(): void;
   goHome(): void;
 };
@@ -1172,7 +1181,7 @@ function PageInFront({
   openTrash,
   goHome,
 }: TabPageProps): ReactNode {
-  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />;
   if (shown.calendar) return <CalendarApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />;
   if (shown.graph) return <GraphApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.quizzes) return <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />;
@@ -1359,10 +1368,6 @@ function usePageKeys(snapshot: boolean, on: { settings(): void; search(): void }
   }, [snapshot, active]);
 }
 
-/** The place a `project=` address is (#732): All tasks, or that project's, by the id the address holds. */
-const listPlaceOf = (project: string | null): ListPlace =>
-  project && project !== NO_PROJECT ? { kind: "project", id: project } : { kind: "all" };
-
 /**
  * The one way a page opens Search (#677): `App`'s own visit, so the page is the front tab's, a new
  * history entry, and Back returns to it with the words in its box. A context rather than a prop on
@@ -1511,32 +1516,41 @@ function useHeaderPage(props: PageProps, title: string) {
 }
 
 /**
- * The Tasks module: *This week* (`?tasks=week`, where it opens, #726) and every note that is a task,
- * as a list or a board (`?tasks=1`).
+ * The Tasks module: *This week* (`?tasks=week`, where it opens, #726), *Inbox*, every note that is a
+ * task as a list or a board (`?tasks=1`), and each kept view (`?tasks=kept-<id>`, #731).
  *
  * A third page beside the note and the board, for the note page's reason: nothing on it is a
  * canvas, so `useEditor` is not mounted and owns no key here. It carries the cards the sidebar asks
  * a page for — the search, Settings, Send feedback — as the note page does, and opening a task from
  * it is opening that note.
  */
-function TasksApp({ query, setQuery, list, open }: PageProps) {
+function TasksApp({
+  query,
+  setQuery,
+  list,
+  open,
+  openTasks,
+}: {
+  query: URLSearchParams;
+  setQuery: SetQuery;
+  list: BoardTree;
+  open: OpenFile;
+  openTasks(place: "all" | KeptPlace): void;
+}) {
   const place: TasksPlace = tasksPlaceOf(query) ?? "all";
   const snapshot = query.get("snapshot") === "1";
   const locked = useLocked() && !snapshot;
-  /* List or Board, and the columns folded by hand, are each place's own (#732). */
-  const { layout, folds, chooseLayout, chooseFolds, carry } = useListPlace(listPlaceOf(query.get("project")));
   const { openBrowser, cards, scheme } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, taskPlaceLabel(place), openBrowser);
+  /* A kept view's page is named by the view. */
+  const views = useKeptList(keptIdOf(place) !== null)?.views;
+  const header = usePageHeader(snapshot, taskPlaceLabel(place, views), openBrowser);
   /* The New task dialog: the top bar's button, and `C` on the page. */
   const [asking, setAsking] = useState(false);
+  /* Whether All tasks or a kept view is drawn as a board, which nothing opens beside. */
+  const [board, setBoard] = useState(false);
 
-  /* The page's own Filter changing the place: the board stays a board. */
-  const keepLayout = useCallback((id: string | null) => carry(listPlaceOf(id)), [carry]);
-  const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list, keepLayout);
-
-  /* Projects lists no tasks and the board's columns are the page, so neither has a split. */
-  const whole = place === "projects" || (place === "all" && layout === "board");
-  const split = useTaskSplit(list, locked, scheme, open, whole);
+  /* Projects lists no tasks and a board's columns are the page, so neither has a split. */
+  const split = useTaskSplit(list, locked, scheme, open, place === "projects" || board);
   const both = { header, list, locked, asking, onAsk: setAsking, ...split.props };
 
   return (
@@ -1553,16 +1567,15 @@ function TasksApp({ query, setQuery, list, open }: PageProps) {
       ) : place === "inbox" ? (
         <InboxView {...both} />
       ) : (
-        <TasksView
+        <PlaceTasks
+          key={place}
           {...both}
-          layout={layout}
-          onLayout={chooseLayout}
-          folds={folds}
-          onFolds={chooseFolds}
-          scope={scope}
-          onScope={chooseScope}
-          tagFilter={tagFilter}
-          onTagFilter={chooseTag}
+          place={place}
+          query={query}
+          setQuery={setQuery}
+          onOpenPlace={openTasks}
+          onSearch={openBrowser}
+          onBoard={setBoard}
         />
       )}
       {cards}
@@ -1805,13 +1818,7 @@ function AssistantApp({ query, setQuery, list, open }: ListingProps) {
  * project being renamed or moved; the page turns it into the name it is listed under now. `tag=` is
  * the tag's name: a tag has no id, and a rename rewrites every document anyway.
  */
-function useScopeAndTag(
-  query: URLSearchParams,
-  setQuery: SetQuery,
-  list: BoardTree,
-  /** Hears the new `project=` before the address changes: the Tasks page's board stays a board (#732). */
-  leaving?: (project: string | null) => void,
-) {
+function useScopeAndTag(query: URLSearchParams, setQuery: SetQuery, list: BoardTree) {
   const wanted = query.get("project");
   const scope = useMemo<ProjectFilter>(() => {
     if (!wanted) return { kind: "all" };
@@ -1822,10 +1829,9 @@ function useScopeAndTag(
   const chooseScope = useCallback(
     (next: ProjectFilter) => {
       const id = next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null);
-      leaving?.(id);
       setQuery("project", id);
     },
-    [setQuery, list.ids, leaving],
+    [setQuery, list.ids],
   );
   const tagFilter = useMemo(() => tagFilterOf(query.get("tag")), [query]);
   const chooseTag = useCallback((next: TagFilter) => setQuery("tag", tagParam(next)), [setQuery]);

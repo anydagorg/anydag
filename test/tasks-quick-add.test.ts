@@ -3,8 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { BoardTree } from "@/board/useBoard";
+import { DEFAULT_DISPLAY, NO_FILTERS } from "@/note/taskview";
 import { afterQuickAdd, QuickAdd, type QuickAddState } from "@/ui/TaskBoard";
 import { TasksView } from "@/ui/Tasks";
+import type { PlaceView } from "@/ui/viewMemory";
 
 /**
  * The Tasks page's quick add. What was silent or looked like a button is the whole of issue 80:
@@ -32,6 +34,20 @@ const EMPTY: BoardTree = {
   tables: [],
   files: [],
   sizes: {},
+};
+
+/* All tasks as nobody changed it. */
+const ALL: PlaceView = {
+  words: "",
+  setWords: () => {},
+  filters: NO_FILTERS,
+  setFilters: () => {},
+  display: DEFAULT_DISPLAY,
+  setDisplay: () => {},
+  layout: "list",
+  setLayout: () => {},
+  tag: { kind: "all" },
+  setTag: () => {},
 };
 
 const typing = (title: string): QuickAddState => ({ title, problem: null });
@@ -65,9 +81,7 @@ describe("the New task box", () => {
   });
 
   it("leaves the empty state under the New task row, pointing at it", () => {
-    const html = renderToStaticMarkup(
-      createElement(TasksView, { header: () => null, list: EMPTY, layout: "list", onLayout: () => {}, onOpen: () => {} }),
-    );
+    const html = renderToStaticMarkup(createElement(TasksView, { header: () => null, list: EMPTY, view: ALL, onOpen: () => {} }));
     /* The row comes first, so what the sentence points up at is there. */
     expect(html.indexOf("data-dag-task-new")).toBeGreaterThan(-1);
     const empty = html.indexOf("data-dag-tasks-empty");

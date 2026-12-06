@@ -1,8 +1,8 @@
-import { ChevronRight, EyeOff, MoreHorizontal, PinOff } from "lucide-react";
+import { ChevronRight, EyeOff, MoreHorizontal, PencilLine, PinOff, Trash2, type LucideIcon } from "lucide-react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react";
 
 import { IconButton } from "./controls";
-import { useMenuCard } from "./menuCard";
+import { nextRow, useMenuCard } from "./menuCard";
 import type { Place, PlaceId } from "./places";
 import type { TaskPlace } from "./taskPlaces";
 
@@ -212,11 +212,117 @@ export function TaskPlaceRow({
   );
 }
 
+/** One entry of a pinned row's menu. */
+interface PinnedAct {
+  label: string;
+  icon: LucideIcon;
+  /** The attribute the suite finds it by. */
+  data: Record<`data-${string}`, string>;
+  onSelect(): void;
+}
+
 /**
- * A project pinned under Tasks (#724, decision T4.1): one press opens its note, and its own `⋯`
- * unpins it. A pin is the person's preference, by the note's id, so this row keeps its place when
- * the project is renamed; one whose project is gone is not drawn at all.
+ * A row pinned under Tasks (#724, decision T4.1): one press opens it, and its own `⋯` — the pointer's
+ * second button and `shift+F10` too — has what can be done to the pin. A pin is the person's
+ * preference, by an id, so the row keeps its place when what it names is renamed; one that names
+ * nothing is not drawn at all.
  */
+function PinnedRow({
+  title,
+  current,
+  data,
+  more: moreData,
+  menu: menuData,
+  tip,
+  acts,
+  onOpen,
+}: {
+  title: string;
+  current: boolean;
+  /** The row's, its `⋯`'s and its menu's attributes, which the suite finds them by. */
+  data: Record<`data-${string}`, string>;
+  more: Record<`data-${string}`, string>;
+  menu: Record<`data-${string}`, string>;
+  tip: string;
+  acts: readonly PinnedAct[];
+  onOpen(): void;
+}) {
+  const { open, setOpen, box, toggle: more, menu } = useMenuCard(true);
+
+  return (
+    <div
+      ref={box}
+      className="dag-sidebar__line dag-sidebar__line--place"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
+    >
+      <button
+        type="button"
+        className="dag-sidebar__act dag-sidebar__act--sub"
+        {...data}
+        aria-current={current ? "page" : undefined}
+        title={title}
+        onClick={onOpen}
+        {...menuTriggers(setOpen)}
+      >
+        <span>{title}</span>
+      </button>
+      <span className="dag-sidebar__tools">
+        <IconButton
+          ref={more}
+          size="sm"
+          className="dag-sidebar__tool"
+          {...moreData}
+          aria-label={`More for ${title}`}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          tip={tip}
+          onClick={() => setOpen((was) => !was)}
+        >
+          <MoreHorizontal {...SMALL} aria-hidden="true" />
+        </IconButton>
+      </span>
+      {open ? (
+        <div
+          ref={menu}
+          className="dag-sidebar__menu dag-sidebar__menu--place"
+          role="menu"
+          aria-label={title}
+          {...menuData}
+          onKeyDown={(e) => {
+            const rows = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+            const at = nextRow(rows, e.key);
+            if (at === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            rows[at]!.focus();
+          }}
+        >
+          {acts.map(({ label, icon: Icon, data: hook, onSelect }, i) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              className="dag-more__item"
+              {...hook}
+              autoFocus={i === 0}
+              onClick={() => {
+                setOpen(false);
+                onSelect();
+              }}
+            >
+              <Icon {...ICON} aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** A project pinned under Tasks: it opens the project's note, and its `⋯` unpins it. */
 export function PinnedTaskRow({
   name,
   title,
@@ -232,66 +338,60 @@ export function PinnedTaskRow({
   onOpen(): void;
   onUnpin(): void;
 }) {
-  const { open, setOpen, box, toggle: more, menu } = useMenuCard(true);
-
   return (
-    <div
-      ref={box}
-      className="dag-sidebar__line dag-sidebar__line--place"
-      onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
-      }}
-    >
-      <button
-        type="button"
-        className="dag-sidebar__act dag-sidebar__act--sub"
-        data-dag-sidebar-task-pin={name}
-        aria-current={current ? "page" : undefined}
-        title={title}
-        onClick={onOpen}
-        {...menuTriggers(setOpen)}
-      >
-        <span>{title}</span>
-      </button>
-      <span className="dag-sidebar__tools">
-        <IconButton
-          ref={more}
-          size="sm"
-          className="dag-sidebar__tool"
-          data-dag-sidebar-task-pin-more={name}
-          aria-label={`More for ${title}`}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          tip="Unpin from Tasks"
-          onClick={() => setOpen((was) => !was)}
-        >
-          <MoreHorizontal {...SMALL} aria-hidden="true" />
-        </IconButton>
-      </span>
-      {open ? (
-        <div
-          ref={menu}
-          className="dag-sidebar__menu dag-sidebar__menu--place"
-          role="menu"
-          aria-label={title}
-          data-dag-sidebar-task-pin-menu={name}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            className="dag-more__item"
-            data-dag-sidebar-task-unpin={name}
-            autoFocus
-            onClick={() => {
-              setOpen(false);
-              onUnpin();
-            }}
-          >
-            <PinOff {...ICON} aria-hidden="true" />
-            <span>Unpin from Tasks</span>
-          </button>
-        </div>
-      ) : null}
-    </div>
+    <PinnedRow
+      title={title}
+      current={current}
+      data={{ "data-dag-sidebar-task-pin": name }}
+      more={{ "data-dag-sidebar-task-pin-more": name }}
+      menu={{ "data-dag-sidebar-task-pin-menu": name }}
+      tip="Unpin from Tasks"
+      acts={[{ label: "Unpin from Tasks", icon: PinOff, data: { "data-dag-sidebar-task-unpin": name }, onSelect: onUnpin }]}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** A kept view pinned under Tasks (#731): it opens the view, and its `⋯` renames, unpins or removes it. */
+export function PinnedViewRow({
+  id,
+  title,
+  current,
+  locked,
+  onOpen,
+  onRename,
+  onUnpin,
+  onRemove,
+}: {
+  id: string;
+  title: string;
+  current: boolean;
+  /** Read only: the pin is the person's and still moves; the view is the vault's and does not. */
+  locked: boolean;
+  onOpen(): void;
+  onRename(): void;
+  onUnpin(): void;
+  onRemove(): void;
+}) {
+  const unpin = { label: "Unpin from Tasks", icon: PinOff, data: { "data-dag-sidebar-view-unpin": id }, onSelect: onUnpin };
+  return (
+    <PinnedRow
+      title={title}
+      current={current}
+      data={{ "data-dag-sidebar-view-pin": id }}
+      more={{ "data-dag-sidebar-view-pin-more": id }}
+      menu={{ "data-dag-sidebar-view-pin-menu": id }}
+      tip="Rename, unpin or remove"
+      acts={
+        locked
+          ? [unpin]
+          : [
+              { label: "Rename view…", icon: PencilLine, data: { "data-dag-sidebar-view-rename": id }, onSelect: onRename },
+              unpin,
+              { label: "Remove view", icon: Trash2, data: { "data-dag-sidebar-view-remove": id }, onSelect: onRemove },
+            ]
+      }
+      onOpen={onOpen}
+    />
   );
 }
