@@ -735,8 +735,8 @@ const monthProblems = [];
 const CALENDAR_PART = /\.dag-(?:calendar|calside|cal-|eventbar)|\[data-dag-(?:calendar|cal-|eventbar)/;
 const CALENDAR_NEUTRALS = new Set(["ink", "slate", "paper", "paper100", "paper200", "card", "outline", "outlineSoft", "shadow"]);
 const CALENDAR_ACCENT_ON =
-  /:focus|\[data-dag-cal-picked\]|^\.dag-cal-hrs__ghost$|\.dag-calendar__new-make(?![\w-])|^a\.dag-eventbar__place$/;
-const CALENDAR_DANGER_ON = /overdue\]|="overdue"\]|\.dag-cal-menu__danger/;
+  /:focus|\[data-dag-cal-picked\]|^\.dag-cal-hrs__ghost$|^\.dag-cal-add__words$|^\.dag-cal-hrs__column > \.dag-cal-add$|^\.dag-cal-hrs__drawing$|^a\.dag-eventbar__place$/;
+const CALENDAR_DANGER_ON = /overdue\]|="overdue"\]|\.dag-cal-menu__danger|\[data-dag-cal-add-problem\]/;
 const CALENDAR_TODAY = [
   ".dag-cal-day[data-today] .dag-cal-day__num",
   ".dag-cal-list__day[data-today] .dag-cal-list__n",
@@ -783,8 +783,6 @@ const CALENDAR_ROLES = [
   [".dag-cal-jump__day[data-today]", "box-shadow", "ink"],
   [".dag-cal-hrs__now", "background", "ink"],
   [".dag-cal-hrs__now::before", "background", "ink"],
-  [".dag-calendar__new", "background", "card"],
-  [".dag-calendar__new", "border", "outline"],
   [".dag-cal-menu", "background", "card"],
   [".dag-cal-menu", "border", "outline"],
   ...CALENDAR_PICKED.flatMap((s) => [
@@ -793,8 +791,11 @@ const CALENDAR_ROLES = [
   ]),
   [".dag-cal-hrs__ghost", "background", "accentSoft"],
   [".dag-cal-hrs__ghost", "border", "accent"],
-  [".dag-calendar__new-make", "background", "accent"],
-  [".dag-calendar__new-make", "color", "card"],
+  [".dag-cal-add__words", "background", "card"],
+  [".dag-cal-add__words", "border", "accent"],
+  [".dag-cal-hrs__column > .dag-cal-add", "background", "accentSoft"],
+  [".dag-cal-hrs__drawing", "background", "accentSoft"],
+  [".dag-cal-hrs__drawing", "border", "accent"],
   [".dag-task-glyph", "color", "slate"],
   [".dag-cal-going__fill", "background", "slate"],
 ];
@@ -833,11 +834,50 @@ for (const selector of CALENDAR_OVERDUE)
 for (const selector of [".dag-calendar__item[data-outside]", ".dag-cal-row[data-outside]"])
   if (!sets(selector, "border(?:-left)?", "dashed"))
     calendarColourProblems.push(`${selector} is not dashed; it is told by its shape`);
-for (const selector of [".dag-calendar__new", ".dag-cal-menu"])
+for (const selector of [".dag-cal-menu"])
   if (!sets(selector, "box-shadow", "var\\(--dag-ui-elevation-overlay\\)"))
     calendarColourProblems.push(`${selector} does not wear a menu's shadow`);
 if (!/variant="primary"[^<>]*?className="dag-calendar__make"/.test(fs.readFileSync(at("src", "ui", "Calendar.tsx"), "utf8")))
   calendarColourProblems.push("New event is not the primary button, the one strong shape");
+
+/* ---- An event is made as a row to type in (#746, decision C5.2) ---- */
+
+/*
+ * DESIGN.md's *Making an event*: one row, drawn by every layout where the event will stand, a leading
+ * time read only with its colon, and no card of fields left anywhere.
+ */
+const makingProblems = [];
+{
+  const read = (...p) => fs.readFileSync(at(...p), "utf8");
+  for (const drawing of ["CalendarList.tsx", "CalendarHours.tsx", "CalendarMonth.tsx"])
+    if (!/<EventRow\b/.test(read("src", "ui", drawing))) makingProblems.push(`src/ui/${drawing} does not draw EventRow`);
+  if (!read("src", "ui", "EventRow.tsx").includes('id: "app:new-event"'))
+    makingProblems.push("the Calendar does not publish app:new-event, so New event in find and run is not its row");
+  const lead = /const LEAD = \/(.*)\/;/.exec(read("src", "calendar", "typed.ts"))?.[1] ?? "";
+  if (!lead.startsWith("^(\\d{1,2}):(\\d{2})"))
+    makingProblems.push("a leading time is not read by its colon (LEAD, src/calendar/typed.ts)");
+  const css = read("src", "styles", "chrome", "14-calendar.css");
+  for (const [what, rule] of [
+    [
+      "the row's field does not wear the accent's border",
+      /\.dag-cal-add__words \{[^}]*border: 1px solid var\(--dag-color-accent\)/,
+    ],
+    ["the row's field has no focus ring", /\.dag-cal-add__words:focus-visible \{[^}]*box-shadow: var\(--focus-ring-inset\)/],
+    [
+      "the hours a drag draws are not the drop target's tint",
+      /\.dag-cal-hrs__drawing \{[^}]*background: var\(--dag-color-accentSoft\)/,
+    ],
+  ])
+    if (!rule.test(css)) makingProblems.push(what);
+  eachSource(
+    at("src"),
+    (name) => /\.(tsx?|css)$/.test(name),
+    (p) => {
+      if (fs.readFileSync(p, "utf8").includes("dag-calendar__new"))
+        makingProblems.push(`${path.relative(root, p)} still draws the card a new event was set up in`);
+    },
+  );
+}
 
 /* ---- What gives way when the window narrows (#671, decision 3.4) ---- */
 
@@ -904,13 +944,20 @@ const findProblems = [];
     for (const other of ["dag-board", "dag-hit", "dag-board-row"])
       if (new RegExp(`className=["{][^>]*\\b${other}\\b(?![-_])`).test(src))
         findProblems.push(`the field draws a row of its own: ${other}`);
-    /* A task made from the field (#730): its row, the key that makes it, and where it lands. */
+    /* A task made from the field (#730), and an event (#746): their rows, the key that makes a task,
+       and where it lands. */
     const lastGroup = src.slice(src.indexOf("dag-find__last"));
-    const row = lastGroup.indexOf("taskRow");
-    if (!src.includes('"data-dag-find-new-task"') || row < 0 || row > lastGroup.indexOf('"data-dag-find-search"'))
-      findProblems.push("New task (data-dag-find-new-task) is not drawn in the last group, above Search");
+    const search = lastGroup.indexOf('"data-dag-find-search"');
+    for (const [what, hook] of [
+      ["New event", '"data-dag-find-new-event"'],
+      ["New task", '"data-dag-find-new-task"'],
+    ]) {
+      const row = lastGroup.indexOf(hook);
+      if (row < 0 || row > search)
+        findProblems.push(`${what} (${hook.slice(1, -1)}) is not drawn in the last group, above Search`);
+    }
     const first = src.match(/function firstOf\([^]*?\n}/)?.[0] ?? "";
-    if (!first || first.includes('"task"')) findProblems.push("Enter in the field (firstOf) may take New task");
+    if (!first || /"(task|event)"/.test(first)) findProblems.push("Enter in the field (firstOf) may take New task or New event");
     if (!/isAppChord\(\w+, "newTask"\)/.test(src)) findProblems.push("the field's chord for a task is not APP_CHORDS' newTask");
     const capture = at("src", "ui", "capture.tsx");
     if (!fs.existsSync(capture) || !fs.readFileSync(capture, "utf8").includes("landingOf({})"))
@@ -1321,6 +1368,12 @@ if (calendarColourProblems.length) {
   console.error("\nOn the calendar only *Overdue* has a hue beside the accent (DESIGN.md, *The calendar's surfaces*).");
   process.exit(1);
 }
+if (makingProblems.length) {
+  console.error(`${makingProblems.length} problem(s) with how an event is made:\n`);
+  for (const p of makingProblems) console.error(`  ${p}`);
+  console.error("\nAn event is made as a row to type in (DESIGN.md, *Making an event*).");
+  process.exit(1);
+}
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; on the calendar only *Overdue* has a hue beside the accent, and ${CALENDAR_ROLES.length} surfaces read their roles`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon; on the calendar only *Overdue* has a hue beside the accent, and ${CALENDAR_ROLES.length} surfaces read their roles`,
 );

@@ -190,7 +190,7 @@ for (const theme of THEMES) {
     await expect(side).toBeFocused();
     expect(await css(side, "box-shadow")).toContain(await token(page, "accent"));
 
-    /* Days a drag marks, today among them: the tint and the accent's outline. Escape lets the card go. */
+    /* Days a drag marks, today among them: the tint and the accent's outline. Letting go asks for an event as a row. */
     const room = (await today.boundingBox())!;
     const next = (await page.locator('.dag-cal-list__day[data-dag-cal-day="2039-08-11"]').boundingBox())!;
     await page.mouse.move(room.x + room.width / 2, room.y + room.height - 40);
@@ -203,16 +203,16 @@ for (const theme of THEMES) {
     for (const day of await picked.all()) expect(await css(day, "box-shadow")).toContain(await token(page, "accent"));
     await page.mouse.up();
 
-    /* The card of a new event: a card with an outline and a shadow, its make the strong shape. */
-    const card = page.locator("[data-dag-calendar-new]");
-    await wears(page, card, "background-color", "card");
-    await wears(page, card, "border-top-color", "outline");
-    expect(await css(card, "box-shadow")).not.toBe("none");
-    const make = card.locator("[data-dag-calendar-new-make]");
-    await wears(page, make, "background-color", "accent");
-    await wears(page, make, "color", "card");
+    /* The row a drag asks for: a field on the card with the accent's border and ring, and what it reads back quiet. */
+    const words = page.locator("[data-dag-cal-add-words]");
+    await expect(words).toBeFocused();
+    await wears(page, words, "background-color", "card");
+    await wears(page, words, "border-top-color", "accent");
+    await wears(page, words, "color", "ink");
+    expect(await css(words, "box-shadow")).toContain(await token(page, "accent"));
+    await wears(page, page.locator("[data-dag-cal-add-reads]"), "color", "slate");
     await page.keyboard.press("Escape");
-    await expect(card).toHaveCount(0);
+    await expect(page.locator("[data-dag-cal-add]")).toHaveCount(0);
 
     /* Display: a kind that is shown is ticked in ink. */
     await openDisplay(page, "data-dag-calendar-show", "data-dag-calendar-show-menu");

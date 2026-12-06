@@ -176,25 +176,26 @@ state.
 | Today's disc, and the line of now | `ink` with `paper` figures: where you are is grey and weight (7.1) | `dag-cal-day__num`, `dag-cal-list__n`, `dag-cal-hrs__n`, `dag-cal-dots__num`, `dag-cal-hrs__now` |
 | The month to jump to: today, and the days of the range | a ring of `ink`; `paper200` | `dag-cal-jump__day` |
 | The thing whose card is open | `paper200` and heavy | nothing yet: the card is #745's |
-| The card, and a menu | `card` with an `outline` border and a menu's shadow (`ui.elevation.overlay`) | `dag-calendar__new`, `dag-cal-menu`, `dag-cal-jump__card` |
-| The row the keys are on; a row being typed | the `accent` ring | `--focus-ring-inset`; the row being typed is #746's |
+| A menu, and the jump month's card | `card` with an `outline` border and a menu's shadow (`ui.elevation.overlay`) | `dag-cal-menu`, `dag-cal-jump__card` |
+| The row the keys are on | the `accent` ring | `--focus-ring-inset` |
+| A row being typed: an event made as a row | its field on `card` with an `accent` border and the ring; in Hours the row is the drop target's `accentSoft`, and the hours a drag draws are `accentSoft` with an `accent` outline; what it reads back is `slate`, and a problem in it `dangerText` (#746) | `dag-cal-add__words`, `dag-cal-add__reads`, `dag-cal-hrs__drawing` |
 | A day a thing is dragged onto, or a range drawn over days | `accentSoft` with an `accent` outline (T7.0) | `data-dag-cal-picked`; a week's cell takes no drop until #747 |
 | The block a drag in Hours would land as | `accentSoft` with a dashed `accent` outline: a drop target drawn where it would land (#811) | `dag-cal-hrs__ghost` |
-| *New event*, and the new card's own make | `accent` with `card` text: the one strong shape | `dag-calendar__make`, `dag-calendar__new-make` |
+| *New event* | `accent` with `card` text: the one strong shape | `dag-calendar__make` |
 | A task's state mark, the week's bar | `slate`: shape and length only (T7.0) | `dag-task-glyph`, `dag-cal-going__fill` |
 | A kind ticked in Display | `ink` with a `card` tick | `dag-calendar__tick` |
 
 - **No event, calendar, state mark or bar has a hue.** A kind is told by its mark, a mark by its
   outline and its word, an event from another calendar by its dashed edge, one that is over by its
   quieter fill and words.
-- **The accent appears on the calendar only** on *New event* and the make in its card, a focus ring,
-  a row being typed, a drop target and a link. The new card's *All day* is the shared toggle
-  (`dag-switch`), a setting, which keeps #666's fill.
+- **The accent appears on the calendar only** on *New event*, a focus ring,
+  a row being typed, a drop target and a link.
 - **`dangerText` is *Overdue***, and besides it only danger's own job: a menu's *Move to trash*
-  under the pointer, and the notice of a write that was refused.
+  under the pointer, and the notice of a write that was refused, which is what a row being typed says
+  when its words cannot be made an event.
 - `npm run check:design` holds this: no rule for a part of the calendar reads a theme colour with a
   hue other than the accent and `dangerText`, nor a tag's own hue or a tint; the accent is on a
-  focus ring, a day a drag marks, the block a drag in Hours would land as, the make and a link; `dangerText` is on *Overdue* or a destructive
+  focus ring, a day a drag marks, the block a drag in Hours would land as, a row being typed, the one strong button and a link; `dangerText` is on *Overdue* or a destructive
   row; and each surface above that is drawn reads its role.
 
 ### Contrast, measured
@@ -933,6 +934,39 @@ C4.0). Drawn by `src/ui/CalendarMonth.tsx` and placed by `src/calendar/month.ts`
 day it is picked for, the Calendar draws the week's cell and the phone's month, and today's number and
 the two signs are styled as above.
 
+### Making an event
+
+**An event is made as a row to type in** (#746, decision C5.2): there is no card of fields.
+`EventRow` (`dag-cal-add`) is the one row, and every drawing of the calendar puts it where the event
+will stand.
+
+- **`N`, a press on the empty part of a day, or *New event*** opens it in that day: at the foot of a
+  list's events, in a month's week (across the days of a drag), on a phone at the end of the chosen
+  day's list, and in Hours in the strip. `N` and *New event* take **the day in hand**: the day of what
+  has the focus, else the day last pressed, else today, else the day the range is around, and always
+  one that is drawn. The made event is on the project and tag the page is showing.
+- **A drag over empty hours opens it in that column at those hours**, to the quarter, its time
+  already typed; a press, or a finger's tap, at the quarter pressed. While the drag is on, the hours
+  it has drawn are said inside it (`dag-cal-hrs__drawing`), and Escape leaves nothing.
+- **A time typed first is its time** (`src/calendar/typed.ts`): *16:30 Dentist* is timed and *3
+  things to buy* is a name; with no time the event is all day. **A time needs a colon**, on the
+  24-hour clock, and may say its end after a dash (*14:00-15:30*).
+- **Under the field, what Enter would make is said in words** (`dag-cal-add__reads`): *All day*, or
+  the hours. A create that did not land says why there, and the words stay.
+- **`Enter` makes it, `Escape` leaves nothing**, and **a row left with no name closes and makes no
+  file**. One row at a time; its name goes with it to another day pressed.
+- **The event made is in hand**: its item takes the focus, so `Enter` opens it. Nothing else opens.
+- **From find and run** (`data-dag-find-new-event`), *New event: …* is made at once on the day in hand
+  on the Calendar, or today, and says so in a toast with *Open*, as *New task* does.
+- **Told by shape and words**: the field has the accent's border and its focus ring, the hours drawn
+  are the drop target's tint inside an accent edge, and the time is read back as text.
+- **Locked, no row opens**: the lock's notice answers, and the header's button wears the read-only
+  look.
+
+`npm run check:design` holds it: no card of fields is left, the list, the hours
+and the month each draw `EventRow`, a leading time needs a colon, the field wears the accent's border,
+and the Calendar publishes the `app:new-event` command.
+
 ### The calendar's keys and drags
 
 **The calendar is walked and moved from the keyboard, and everything a drag does a key or a menu
@@ -1377,6 +1411,9 @@ outside and dims nothing.
   beside Inbox moving at once, the focus back where the chord was pressed, and a toast with the
   task's number and *Open* (`data-dag-caught`, `data-dag-caught-open`). One that was not made says
   why and keeps the title, with *Try again*.
+- **An event is made the same way** (#746): *New event: …* is the row above *New task* wherever what
+  is typed holds a name, locked it is `refused`, and `Enter` in the field never takes it (*Making an
+  event*, above).
 - **Nothing typed shows the recent files** (*Recent*), never the vault as a tree: the tree is the
   sidebar's.
 - **Every row is a list row** (`ListRow`, *A list row* above), its name the button
@@ -1390,8 +1427,8 @@ outside and dims nothing.
 
 `npm run check:design` holds the order of the three labels, the last row after them, and that the
 field draws its rows with `ListRow` and no other row class; and, for the task made from it, that
-*New task* sits in the last group above Search, that `Enter` in the field never takes it, that its
-chord is `APP_CHORDS`' and that the task lands by `landingOf`.
+*New event* and *New task* sit in the last group above Search, that `Enter` in the field takes
+neither, that the task's chord is `APP_CHORDS`' and that it lands by `landingOf`.
 
 ### Search, a page
 

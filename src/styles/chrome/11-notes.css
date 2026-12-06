@@ -443,16 +443,6 @@
    that moves under the pointer is one more thing that looks broken. */
 [data-dag-readonly-blocked] { opacity: 0.55; cursor: not-allowed; }
 [data-dag-readonly-blocked]:focus-visible { box-shadow: var(--focus-ring); }
-.dag-calendar__new-locked {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  font-size: var(--chrome-text-sm);
-  color: var(--dag-color-slate);
-}
-.dag-calendar__new-locked > svg { flex: none; color: var(--dag-color-slate); }
-.dag-calendar__new-locked > button { margin-left: auto; }
 /* What only means something to an editor goes while locked: the hand that offers to move an item,
    and the hover that offers to drag a sidebar row. Selecting and panning stay. */
 html[data-dag-locked] .dag-item[data-dag-movable] { cursor: default; }
