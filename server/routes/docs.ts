@@ -958,7 +958,9 @@ export function docRoutes(app: Hono, s: Session): void {
     if (!event?.repeat) throw err(400, `\`${name}\` does not repeat: change it with /__board/event`);
     const was = occurrences(event, date, date, zone).find((o) => o.date === date);
     if (!was) throw err(400, `\`${name}\` has no occurrence on ${date}`);
-    const text = occurrenceText(current.text, name, occurrenceTimes(body, was, zone), body);
+    const remind = remindAsked(body);
+    const detached = occurrenceText(current.text, name, occurrenceTimes(body, was, zone), body);
+    const text = remind === undefined ? detached : withRemind(detached, remind);
     /* Named after the series' title, and dated: its title says what it is, its name which day. */
     const copy = await s.vault.create(titleName(`${titleOf(text) ?? leafOf(name)} ${date}`, folderOf(name)), "note", text);
     await skipOrTakeBack(s, { name, text: current.text, base: current.base }, withSkipped(current.text, event.skip, date), copy);

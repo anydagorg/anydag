@@ -1215,7 +1215,10 @@ export const mintTaskNumber = async (): Promise<number | undefined> => {
  * `POST /__board/event` — `setTask`'s shape. Resolves to the event the note is now, `null` for a
  * plain note, or `undefined` when the write was refused.
  */
-export const setEvent = async (name: string, change: EventChange & SeriesChange): Promise<NoteEvent | null | undefined> => {
+export const setEvent = async (
+  name: string,
+  change: EventChange & SeriesChange & { remind?: string | null; base?: string },
+): Promise<NoteEvent | null | undefined> => {
   const done = await boardCall<{ event?: NoteEvent | null }>("event", { name, ...change });
   return done.ok ? (done.data.event ?? null) : undefined;
 };
@@ -1229,7 +1232,7 @@ export const setEvent = async (name: string, change: EventChange & SeriesChange)
 export const setOccurrence = async (
   name: string,
   date: string,
-  change: { start: string; end: string | null },
+  change: { start?: string | null; end?: string | null; where?: string | null; remind?: string | null; base?: string },
 ): Promise<{ copy: string } | { error: string }> => {
   const done = await boardCall<{ copy?: string }>("event/occurrence", { name, date, ...change });
   if (!done.ok) return { error: done.error };

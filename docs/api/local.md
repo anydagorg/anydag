@@ -3502,7 +3502,7 @@ When a note that is an event starts and ends, where it is, and how long before i
 
 ### `OccurrenceBody`
 
-One occurrence of an event that repeats, moved or changed alone — the answer *this one*. The occurrence on `date` becomes a file of its own, the series' file without its `repeat`, `until` and `skip`, at the times and place given (a field left out is the occurrence's own; an `end` left out keeps its length), and the series is given `date` in its `skip`. Two writes; when the second is refused the first is taken back, and nothing is left written. A time with no offset is read in the vault's time zone.
+One occurrence of an event that repeats, moved or changed alone — the answer *this one*. The occurrence on `date` becomes a file of its own, the series' file without its `repeat`, `until` and `skip`, at the times, place and reminder given (a field left out is the occurrence's own; an `end` left out keeps its length), and the series is given `date` in its `skip`. Two writes; when the second is refused the first is taken back, and nothing is left written. A time with no offset is read in the vault's time zone.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
@@ -3511,6 +3511,7 @@ One occurrence of an event that repeats, moved or changed alone — the answer *
 | `start` | string | no | Its new start: a date (`YYYY-MM-DD`, all day) or a time. |
 | `end` | string, or `null` | no | Its new end, in `start`'s form; `null` for none. |
 | `where` | string, or `null` | no | Its own place; `null` or blank for none. |
+| `remind` | string, or `null` | no | Its own reminder, as `/__board/event` takes one; `null` or blank for none. Left out, the series'. |
 | `base` | string, or `null` | no | The sha1 the text was read at (`base` of the read). Left out or `null`, the write is made over whatever is there; any other string that is not the file's sha1 now — `""` included — is a 409 with the text that won. |
 
 <a id="schema-table"></a>

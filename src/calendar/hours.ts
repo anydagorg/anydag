@@ -180,7 +180,7 @@ export type StripEntry = {
 } & (
   | { item: CalItem; project?: undefined }
   /* A project's milestone or target: the project's own note, with what the mark says. */
-  | { item?: undefined; project: { name: string; title: string } }
+  | { item?: undefined; project: { name: string; title: string; milestone?: string } }
 );
 
 /** What the strip keeps: the kinds Display shows, and its project and tag — for a note, and for a project's own marks. */
@@ -195,7 +195,8 @@ function markEntry(m: Mark, kept: Kept): StripEntry | undefined {
   if (m.kind === "milestone" || m.kind === "target") {
     if (!kept.project(m.name)) return undefined;
     const title = m.kind === "milestone" ? `${m.milestone}, ${m.title}` : m.title;
-    return { ...base, key: `${m.kind}:${m.name}:${m.first}:${title}`, project: { name: m.name, title } };
+    const project = { name: m.name, title, ...(m.kind === "milestone" ? { milestone: m.milestone } : {}) };
+    return { ...base, key: `${m.kind}:${m.name}:${m.first}:${title}`, project };
   }
   const got = markItem(m);
   if (!got) return undefined;

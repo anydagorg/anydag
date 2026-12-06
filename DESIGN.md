@@ -713,6 +713,52 @@ Calendar hands the header `where` and draws the side and its sheet, and no small
 outlined and another calendar's row dashed, no rule of the calendar strikes a line through, and no
 part of a row but *Overdue* is heavy.
 
+### The card where a thing was pressed
+
+**A press on a thing of the calendar opens a card beside it, never over it** (#745, decisions C4.0,
+C5.0, C5.1 and C6.0; `src/ui/CalendarCard.tsx`, `dag-calcard`, placed by `placeCard` in
+`src/calendar/card.ts`). It is for an event, a task, another calendar's event and a project's
+milestone or target; a note has no card and opens. The row is in hand — **the thing whose card is open
+is `paper200` and heavy** (`data-dag-card-open`), two marks that are no hue — and **the week keeps its
+seven columns**: the card is a popover on `--dag-ui-layer-popover` beside the row, never a split and
+never a sheet of details.
+
+- **What it holds, top to bottom**: the title, the thing's property line as it would read on its page
+  (the same quiet words, each a control), the start of its text (four lines), and *Open*. Nothing else.
+  A task's is its status, priority, project and due; a mark's its day; an event's its when, where,
+  repeat and reminder: *Fri 4 Dec, 16:30 to 17:15 · 12 Rue Tarik Ibn Ziad · Reminder 30 min before*.
+- **Beside it, in this order**: right of the thing, else left, else below, else above; a card that
+  fits nowhere scrolls inside the room it has. It is `card` with an `outline` border and the menu's
+  shadow (`--dag-ui-elevation-overlay`), 340px at most and 8px short of the window.
+- **Keys**: a press or Enter on the row opens it and takes the focus to *Open*; **Enter again opens
+  the thing as a page in a tab of its own**, Ctrl or ⌘ behind the current one; **Escape closes the
+  card and the row is still in hand** (focused, `paper200`); Tab stays in it. A press outside shuts it.
+  A menu or month it opens takes Escape first.
+- **Another calendar's event** has its calendar's name, its when and where, its text, and *Keep in the
+  vault*. Nothing that changes it: *It cannot be moved or renamed here.*
+- **A repeating event** says how it repeats on its line (*Fridays, 17:30 to 18:00 · Every week until
+  26 Mar 2027 · Not on 25 Dec*). **Changing its time, place or reminder asks *this one* or *all***, in
+  a menu under the word that was changed, the question naming the day (*This one, Fri 4 Dec*). Its
+  rule and the day it stops are every occurrence's, and ask nothing.
+
+**An event's page** is a note's page: its title, then one line of quiet words, each a control (*when*,
+*where*, *repeat*, *reminder*), then its text (decision C4.0, `EventWords` in `src/ui/EventBar.tsx`,
+the property line below). *More* in Details holds *Turn into*. **An event's menu** (a right press or
+the key) is *Open*, *Open in a new tab*, *Duplicate*, *Turn into*, *Copy the link* and *Move to trash*.
+
+**One clock everywhere** (C5.0). A day is a word that opens the app's own date menu — *Today*,
+*Tomorrow*, *In a week*, *Pick a date…*, which opens a month under it — and **a time is typed in the
+calendar's 24-hour clock** (`16:30`; 9, 930 and 9h30 are read as times, 5pm is not and is put back
+with what a time looks like), in the time zone Settings chose, and written when the field is left or
+Enter is pressed (`DatePick` and `TimeField`, `src/ui/DateTime.tsx`). **No event or calendar surface
+draws a browser date or time field**: a browser draws its own clock, in its own locale, in the corner
+of ours. A changed *when* writes the file with its sha1 `base` and the row moves.
+
+`npm run check:design` holds the closed parts: the Calendar draws the card, the card is on the popover
+layer with `card` and `outline`, the open thing is `paper200` and heavy, no source of the event page,
+the card, the calendar or the new-event card draws `type="date"` or `type="time"`, and the card never
+reaches for a placement but `placeCard`.
+
 ### Hours
 
 The other layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2), drawn by

@@ -1749,7 +1749,7 @@ const eventTools: Tool[] = [
     description: withNote(
       "Move an event, say where it is or when it reminds, or make a plain note one by giving it a `start`.\n\n" +
         '`start`, `end`, `where` and `remind` are what `event_create` takes — a time with no offset is in the vault\'s time zone — and `end: "none"` takes the end off, `where: "none"` the place, `remind: "none"` the reminder, and `start: "none"` makes it a plain note again, taking out its times and its `kind: event` line (its place stays in the file, unread). A plain note given a `start` is written `kind: event` too. Only those lines change. A task is refused: its dates are `task_set`\'s `start` and `due`.\n\n' +
-        '**An event that repeats needs `scope`.** `scope: "all"` changes the series\' one file, and every occurrence follows. `scope: "this"` with `date` (`YYYY-MM-DD`, the occurrence\'s, as `event_list` names it) changes that occurrence alone: it becomes a note of its own — the series\' fields without `repeat`, `until` and `skip`, at the `start`, `end` and `where` sent (any left out are the occurrence\'s own) — and the series skips that date. `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`, or `"none"` to make it one event again), `until` (`YYYY-MM-DD`, included, or `"none"`) and `skip` (the dates it does not happen; `[]` for none) are the series\' own lines.',
+        '**An event that repeats needs `scope`.** `scope: "all"` changes the series\' one file, and every occurrence follows. `scope: "this"` with `date` (`YYYY-MM-DD`, the occurrence\'s, as `event_list` names it) changes that occurrence alone: it becomes a note of its own — the series\' fields without `repeat`, `until` and `skip`, at the `start`, `end`, `where` and `remind` sent (any left out are the occurrence\'s own) — and the series skips that date. `repeat` (`daily`, `weekdays`, `weekly`, `every N weeks`, `monthly`, `yearly`, or `"none"` to make it one event again), `until` (`YYYY-MM-DD`, included, or `"none"`) and `skip` (the dates it does not happen; `[]` for none) are the series\' own lines.',
     ),
     write: true,
     input: {
@@ -1787,9 +1787,9 @@ const eventTools: Tool[] = [
       if (scope === "all") return kit.api("POST", "/__board/event", { vault: v, body: { ...body, base: read.base } });
       if (!date)
         throw new ToolError('`scope: "this"` changes one occurrence: say which, as its `date` (`YYYY-MM-DD`, from `event_list`)');
-      if (start === "none" || repeat !== undefined || until !== undefined || skip !== undefined || remind !== undefined)
+      if (start === "none" || repeat !== undefined || until !== undefined || skip !== undefined)
         throw new ToolError(
-          '`repeat`, `until`, `skip` and `remind` are the series\', and `start: "none"` would end it: send them with `scope: "all"`',
+          '`repeat`, `until` and `skip` are the series\', and `start: "none"` would end it: send them with `scope: "all"`',
         );
       const { name: _, ...change } = body;
       return kit.api("POST", "/__board/event/occurrence", { vault: v, body: { name, date, ...change, base: read.base } });

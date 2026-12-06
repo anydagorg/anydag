@@ -25,6 +25,8 @@ import { calendarDate, dayWords, type CalItem } from "@/calendar/model";
 import type { DayHolds } from "@/calendar/range";
 import { withVault } from "@/vault/current";
 
+import { useCardOpener } from "./cardPress";
+
 /**
  * The Hours layout of a day and a week (#743; decisions C3.2, C4.0, C4.1 and C4.2). **The grid draws
  * the hours the range needs and fits them to the window: it does not scroll and has no setting.**
@@ -311,6 +313,17 @@ function Entry({
       {word}
     </span>
   ) : null;
+  const card = useCardOpener(
+    entry.project
+      ? {
+          kind: "project",
+          name: entry.project.name,
+          mark: entry.word === "Milestone" ? "milestone" : "target",
+          ...(entry.project.milestone ? { milestone: entry.project.milestone } : {}),
+          day: entry.first,
+        }
+      : null,
+  );
   if (entry.project) {
     const { name, title } = entry.project;
     return (
@@ -318,6 +331,7 @@ function Entry({
         className="dag-calendar__item"
         href={withVault(`?note=${encodeURIComponent(name)}`)}
         data-dag-cal-project-mark={name}
+        {...card.hooks}
         data-mark=""
         data-before={before ? "" : undefined}
         data-after={after ? "" : undefined}
@@ -326,6 +340,7 @@ function Entry({
         onClick={(e: ReactMouseEvent) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
           e.preventDefault();
+          if (card.open) return card.open(e.currentTarget, e.detail === 0);
           drawing.onOpen(name);
         }}
       >

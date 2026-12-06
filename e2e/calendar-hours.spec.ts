@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
+import { card, pressToOpen } from "./card";
 import { expect, test, type Locator, type Page } from "./fixture";
 import { openDisplay } from "./header";
 
@@ -269,7 +270,7 @@ test("the strip holds a week's marks and picked tasks; a day's side adds what wa
   await expect(side.locator(`[data-dag-cal-side-picked="${picked}"]`)).toBeVisible();
   /* So the page is only time: the picked task is at the side and nowhere in the grid. */
   await expect(grid(page).locator(`[data-dag-cal-item="${picked}"]`)).toHaveCount(0);
-  await side.locator(`[data-dag-cal-side-picked="${picked}"]`).click();
+  await pressToOpen(page, side.locator(`[data-dag-cal-side-picked="${picked}"]`));
   await expect(page.locator("[data-dag-note-view]")).toBeVisible();
 });
 
@@ -306,6 +307,9 @@ test("everything in Hours is reached with the keyboard, and shows its focus ring
     }
   }
   expect([...seen]).toEqual(wanted);
+  /* Enter on the row opens its card, with the focus on *Open*; Enter again opens the page. */
+  await page.keyboard.press("Enter");
+  await expect(card(page)).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-dag-note-view]")).toBeVisible();
 });

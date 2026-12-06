@@ -4,12 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { useBlockEditor, type NoteEditor } from "@/blocks";
 import { concerns, onNote } from "@/board/events";
 import { openDoc } from "@/board/prefetch";
-import { createNote, logTask, mintTaskNumber, retitleFile, setTask, type LoadProblem } from "@/board/useBoard";
+import { createNote, logTask, mintTaskNumber, retitleFile, setOccurrence, setTask, type LoadProblem } from "@/board/useBoard";
 import { joinNote, pageTitle, splitNote } from "@/note/format";
 import { joinLog, logParts } from "@/note/log";
 import { blockAt, load, plan, saved, settle, type Loaded, type NoteBlock } from "@/note/markdown";
 import { anchorsOf } from "@/note/anchors";
-import { eventOf, withEvent, type EventChange, type NoteEvent } from "@/note/event";
+import type { EventEdit } from "@/calendar/eventEdit";
+import { eventOf, type EventChange, type NoteEvent } from "@/note/event";
 import { clearTarget, useTarget } from "@/refs/target";
 import { useTabActive } from "@/ui/tabs/keep";
 import { merge3 } from "@/note/merge";
@@ -51,6 +52,7 @@ import { typing } from "@/edit/useEditor";
 import { Button } from "@/ui/controls";
 
 import { EventDetails, EventLine, EventWords } from "./EventBar";
+import { useSeriesQuestion } from "./useSeriesQuestion";
 import { FileLine } from "./FileLine";
 import { PageLoading } from "./StateForm";
 import { FileProblem } from "./FileProblem";
@@ -325,6 +327,7 @@ export function NoteView({
   noteId,
   subtasks,
   onOpenTask,
+  onOpenNote,
   taskFolder,
 }: {
   name: string;
@@ -377,6 +380,8 @@ export function NoteView({
   subtasks?: Subtasks;
   /** Open another task — a sub-task's row: beside the list where this one is, else as its page. */
   onOpenTask?(name: string): void;
+  /** Open another note: the file one occurrence of a series became, changed alone from its page (#745). */
+  onOpenNote?(name: string): void;
   /** The vault's tasks folder (#716), where a sub-task added here is made. */
   taskFolder?: string;
 }) {
@@ -835,19 +840,35 @@ export function NoteView({
     [flush, tellProject],
   );
 
-  /** An event's lines changed from this page: `changeTask`'s path, for `start:` and `end:`. */
-  const changeEvent = useCallback(
-    (change: EventChange) => {
-      if (lockedRef.current) return void refuseLocked();
+  /* An event's lines changed from this page (#745): `changeTask`'s path, and a series asked first
+     *this one* or *all*. *This one* is the server's two writes, over what this page has saved, and
+     the file it makes is what the page shows next. */
+  const series = useSeriesQuestion({
+    name,
+    title: title || leafOf(name),
+    front: () => held.current?.front,
+    apply: (front) => {
       const h = held.current;
-      if (!h) return;
-      const front = withEvent(h.front, change);
-      if (front === h.front) return;
+      if (!h || front === h.front) return;
       held.current = { ...h, front };
       tellEvent(eventOf(front));
       void flush(false);
     },
-    [flush, tellEvent],
+    thisOne: async (date, change) => {
+      await flush(false);
+      const base = held.current?.base;
+      const got = await setOccurrence(nameRef.current, date, { ...change, ...(base ? { base } : {}) });
+      if ("error" in got) return got.error;
+      if (got.copy) onOpenNote?.(got.copy);
+      return null;
+    },
+  });
+  const changeEvent = useCallback(
+    (change: EventEdit) => {
+      if (lockedRef.current) return void refuseLocked();
+      series.change(change);
+    },
+    [series.change],
   );
 
   /**
@@ -1369,6 +1390,7 @@ export function NoteView({
       {/* The note's Details (#670): drawn in the side panel, the window's one column at the right,
           which it shares with the Assistant (#669). What the note is first — a task, a project, an
           event — then the file's own: its tags and what links here. */}
+      {series.element}
       {sidePanel ? (
         <DetailsSlot>
           <NoteDetails
@@ -1464,7 +1486,7 @@ function UnderTitle({
   onTags(change: TagChange, created?: { name: string; hue: Hue }): Promise<void> | undefined;
   editable: boolean;
   onProject(change: ProjectChange): void;
-  onEvent(change: EventChange): void;
+  onEvent(change: EventEdit): void;
 }) {
   if (!taskProps && !project && !event && !tags.length && locked) return null;
   const hook = taskProps ? "task" : project ? "project" : event ? "event" : "note";
@@ -1502,7 +1524,7 @@ function NoteDetails({
   members?: ProjectMembers;
   editable: boolean;
   onProject(change: ProjectChange): void;
-  onEvent(change: EventChange): void;
+  onEvent(change: EventEdit): void;
   tags: ReactNode;
   id?: string | null;
 }) {

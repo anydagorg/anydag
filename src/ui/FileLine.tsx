@@ -144,7 +144,7 @@ export function LineCard({
     const away = (e: PointerEvent) => {
       const t = e.target as Element | null;
       if (!t || card.current?.contains(t) || anchor?.contains(t)) return;
-      if (t.closest?.("[role='menu'], [data-dag-tag-hues]")) return;
+      if (t.closest?.("[role='menu'], .dag-datepick, [data-dag-tag-hues]")) return;
       shut.current();
     };
     document.addEventListener("pointerdown", away, true);
@@ -182,7 +182,11 @@ export function LineCard({
 export function shutMenu(opener: HTMLElement, close: () => void): void {
   const fromMenu = document.activeElement?.closest("[role='menu']");
   close();
-  if (fromMenu) requestAnimationFrame(() => opener.isConnected && opener.focus());
+  /* Unless the pick opened something that took the focus meanwhile: a series' question. */
+  if (fromMenu)
+    requestAnimationFrame(() => {
+      if (opener.isConnected && (!document.activeElement || document.activeElement === document.body)) opener.focus();
+    });
 }
 
 /** Which word's card is open, and the word, so the card hangs from it and gives it the focus back. */

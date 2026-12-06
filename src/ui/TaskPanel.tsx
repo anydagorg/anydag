@@ -2,8 +2,9 @@ import { CircleSlash, Flag, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 
 import type { Spot } from "@/calendar/menu";
-import { numberText, PRIORITY_LABEL, STATE_LABEL, overdue, type Task, type TaskChange, type TaskFacts } from "@/note/task";
+import { numberText, PRIORITY_LABEL, STATE_LABEL, overdue, today, type Task, type TaskChange, type TaskFacts } from "@/note/task";
 
+import { MonthDrop } from "./DateTime";
 import { LineFact, LineItem, LineWord, shutMenu } from "./FileLine";
 import { ProjectChip } from "./ProjectBar";
 import { PropLine, PropNone, PropPress, PropSection } from "./PropLine";
@@ -40,6 +41,11 @@ export interface TaskProps {
   id?: string | null;
   /** The task it is a sub-task of (#718), from the listing: its title, or `null` when it is gone. */
   parent?: ParentLine;
+  /**
+   * *Pick a date…* opens the app's month rather than the browser's own picker (#745): the card on
+   * the calendar draws no browser field. The task's own page keeps the browser's.
+   */
+  appDates?: boolean;
   /** The milestone its `milestone:` line names (#719), and its project's milestones to choose from. */
   milestone?: string;
   milestones?: readonly Milestone[];
@@ -105,8 +111,9 @@ const milestoneRows = (
 ];
 
 /** The menu a property opens, and the date inputs *Pick a date…* opens the browser's picker on. */
-function useMenus({ task, onChange, projects, project, onProject, milestone, milestones, onMilestone }: TaskProps) {
+function useMenus({ task, onChange, projects, project, onProject, milestone, milestones, onMilestone, appDates }: TaskProps) {
   const [menu, setMenu] = useState<{ field: Field; at: Spot; opener: HTMLElement } | null>(null);
+  const [month, setMonth] = useState<{ field: "due" | "start"; opener: HTMLElement } | null>(null);
   const now = usePlanNow();
   /* A week and a day are written together, under the rule that keeps the day inside its week (#720). */
   const plan = (change: PlanChange) => onChange(planChangeFor(task, change, now.weekStart));
@@ -125,13 +132,13 @@ function useMenus({ task, onChange, projects, project, onProject, milestone, mil
         return dueRows(
           task.due ?? null,
           (due) => onChange({ due }),
-          () => showDatePicker(dates.due.current),
+          () => (appDates && menu ? setMonth({ field: "due", opener: menu.opener }) : showDatePicker(dates.due.current)),
         );
       case "start":
         return dueRows(
           task.start ?? null,
           (start) => onChange({ start }),
-          () => showDatePicker(dates.start.current),
+          () => (appDates && menu ? setMonth({ field: "start", opener: menu.opener }) : showDatePicker(dates.start.current)),
         );
       case "week":
         return weekRows(task, now, plan);
@@ -162,19 +169,31 @@ function useMenus({ task, onChange, projects, project, onProject, milestone, mil
       rows={rows(menu.field)}
     />
   ) : null;
-  /* Out of sight, and there for *Pick a date…* to open the browser's own picker on. */
-  const pickers = (["due", "start"] as const).map((f) => (
-    <input
-      key={f}
-      ref={dates[f]}
-      type="date"
-      className="dag-tasks-pills__date"
-      tabIndex={-1}
-      aria-hidden="true"
-      value={task[f] ?? ""}
-      onChange={(e) => onChange({ [f]: e.target.value || null })}
-    />
-  ));
+  /* Out of sight, and there for *Pick a date…* to open the browser's own picker on — or the app's month. */
+  const pickers = appDates ? (
+    month ? (
+      <MonthDrop
+        day={task[month.field] ?? today()}
+        label={month.field === "due" ? "Due date: pick a date" : "Start date: pick a date"}
+        anchor={month.opener}
+        onPick={(day) => onChange({ [month.field]: day })}
+        onClose={() => setMonth(null)}
+      />
+    ) : null
+  ) : (
+    (["due", "start"] as const).map((f) => (
+      <input
+        key={f}
+        ref={dates[f]}
+        type="date"
+        className="dag-tasks-pills__date"
+        tabIndex={-1}
+        aria-hidden="true"
+        value={task[f] ?? ""}
+        onChange={(e) => onChange({ [f]: e.target.value || null })}
+      />
+    ))
+  );
   return { open, element, pickers, now, showing: menu?.field };
 }
 

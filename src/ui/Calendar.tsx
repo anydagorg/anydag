@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileDown,
   FileText,
+  Link as LinkIcon,
   Lock,
   Plus,
   Repeat,
@@ -31,6 +32,7 @@ import {
 } from "react";
 
 import { blankEventText, createNote, setEvent, setOccurrence, setTask, type BoardTree } from "@/board/useBoard";
+import { allEdit, type EventEdit } from "@/calendar/eventEdit";
 import {
   CAL_KINDS,
   addDays,
@@ -67,19 +69,25 @@ import { followOutside, keepOutside, useTies } from "@/calendar/useKept";
 import { useOutside } from "@/calendar/useOutside";
 import type { ListAsk } from "@/calendar/list";
 import { menuWithin } from "@/calendar/menu";
+import { rememberOccurrence } from "@/calendar/openedOn";
 import { useLayouts, useOutsideOff, useZone } from "@/calendar/usePrefs";
 import { dayOf, momentOf, type NoteEvent } from "@/note/event";
 import type { PlanNow } from "@/note/plan";
-import { seriesMoved } from "@/note/series";
 import { currentZone, zoneName } from "@/note/zone";
 import { folderOf, memberOf, withJoin } from "@/note/project";
 import { finished, titleStem, type Task, type TaskChange } from "@/note/task";
+import { appLink } from "@/refs/link";
 import { LOCK_HINT, refuseLocked, setLocked } from "@/settings/lock";
+import type { TurnKind } from "@/note/turn";
 
-import { hrefOf, itemWords, menuAsked, openingClick, outsideWords, useDayRange, type AskMenu } from "./calendarItem";
+import { copyText } from "./clipboard";
+import { cardButton, hrefOf, itemWords, menuAsked, openingClick, outsideWords, useDayRange, type AskMenu } from "./calendarItem";
+import { useCalendarCard, type Answered } from "./CalendarCard";
+import { CardPress, useCardOpener } from "./cardPress";
 import { startDrag } from "./pointerDrag";
 import { TaskGlyph } from "./TaskGlyph";
 import { Button, Switch } from "./controls";
+import { DatePick, TimeField } from "./DateTime";
 import {
   CalendarDisplay,
   PlanSheet,
@@ -101,6 +109,7 @@ import { tagMatches, type TagFilter } from "./tagFilter";
 import { useProjects } from "./taskMenus";
 import type { NewTab } from "./tabs/intent";
 import { Toast } from "./Toast";
+import { TURN_ICON, turnFile, turnLabel, turnsFrom } from "./turn";
 
 /**
  * The Calendar page: tasks, events and notes on one timeline, as a day, a week or a month —
@@ -141,7 +150,15 @@ const sameTask = (a: Task | undefined, b: Task): boolean => !!a && a.state === b
 /** A task that is done or cancelled: drawn quiet, and its state mark says which. */
 const isFinished = (task: Task | undefined): boolean => task !== undefined && finished(task.state);
 const sameEvent = (a: NoteEvent | undefined, b: NoteEvent | undefined): boolean =>
-  !!a && !!b && a.start === b.start && a.end === b.end;
+  !!a &&
+  !!b &&
+  a.start === b.start &&
+  a.end === b.end &&
+  a.where === b.where &&
+  a.remind === b.remind &&
+  a.repeat === b.repeat &&
+  a.until === b.until &&
+  (a.skip ?? []).join() === (b.skip ?? []).join();
 
 /**
  * Whether an item moves when it is dragged: an event or a task's dates — never a note, whose day is
@@ -168,7 +185,15 @@ type Edge = "start" | "end";
 type Grab = (item: CalItem, e: ReactPointerEvent<HTMLElement>, dragged: () => void, edge?: Edge) => void;
 
 /** What a right-click on a calendar item offers. */
-type MenuAction = "open" | "new-tab" | "duplicate" | "trash" | "keep" | "follow";
+type MenuAction =
+  | "open"
+  | "new-tab"
+  | "duplicate"
+  | "trash"
+  | "keep"
+  | "follow"
+  | "copy-link"
+  | `turn-${"note" | "task" | "project"}`;
 
 /** An item's menu, open at the point it was asked for. */
 interface OpenMenu {
@@ -188,11 +213,26 @@ type OnWrite = (item: CalItem, next: Write, at?: At) => void;
 /** The two answers a moved occurrence of a series is asked for (#736). */
 type Scope = "this" | "all";
 
-/** An occurrence dropped somewhere else, waiting for *this one* or *all*. */
+/** An occurrence changed — dropped somewhere else, or edited on its card (#745) — waiting for *this one* or *all*. */
 interface Asking {
   item: CalItem;
-  next: { start: string; end: string | null };
+  next: EventEdit;
   at: At;
+  /** The sha1 the card read the file at, which *all* is written over. */
+  base?: string;
+  /** What the card does once it is answered. */
+  done?(got: Answered): void;
+}
+
+/** A series with a change of its lines applied, as the list will hold it: `null` takes a line away. */
+function appliedEvent(series: NoteEvent, change: EventEdit): NoteEvent {
+  const out: Record<string, unknown> = { ...series };
+  for (const [key, value] of Object.entries(change)) {
+    if (key === "kind") continue;
+    if (value === null || (Array.isArray(value) && !value.length)) delete out[key];
+    else if (value !== undefined) out[key] = value;
+  }
+  return out as unknown as NoteEvent;
 }
 
 /** An event's lines as the list holds them: an absent end is no key. */
@@ -273,8 +313,8 @@ function ScopeAsk({ question }: { question: ReturnType<typeof useScope> }) {
 function useScope(settle: (name: string, got: Moved | null) => void) {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
-  const ask = useCallback((item: CalItem, next: Asking["next"], at?: At) => {
-    setAsking({ item, next, at: at ?? { x: innerWidth / 2, y: innerHeight / 2 } });
+  const ask = useCallback((item: CalItem, next: Asking["next"], at?: At, how?: Pick<Asking, "base" | "done">) => {
+    setAsking({ item, next, at: at ?? { x: innerWidth / 2, y: innerHeight / 2 }, ...how });
   }, []);
   const answer = useCallback(
     async (scope: Scope) => {
@@ -283,16 +323,17 @@ function useScope(settle: (name: string, got: Moved | null) => void) {
       if (!a?.item.series || !a.item.occurrence) return;
       const { item, next } = a;
       if (scope === "this") {
-        const got = await setOccurrence(item.name, a.item.occurrence, next);
+        const got = await setOccurrence(item.name, a.item.occurrence, { ...next, ...(a.base ? { base: a.base } : {}) });
         if ("error" in got) setRefused(got.error);
+        else a.done?.(got);
         return;
       }
-      const lines = seriesMoved(a.item.series, a.item.occurrence, next, currentZone());
-      const { end, ...rest } = { ...a.item.series, ...lines };
-      settle(item.name, { event: end ? { ...rest, end } : rest });
-      const got = await setEvent(item.name, lines);
+      const lines = allEdit(a.item.series, a.item.occurrence, next, currentZone());
+      settle(item.name, { event: appliedEvent(a.item.series, lines) });
+      const got = await setEvent(item.name, { ...lines, ...(a.base ? { base: a.base } : {}) });
       settle(item.name, got ? { event: got } : null);
-      if (!got) setRefused(`${item.title} could not be moved. Try again.`);
+      if (!got) setRefused(`${item.title} could not be ${"start" in next ? "moved" : "changed"}. Try again.`);
+      else a.done?.({});
     },
     [asking, settle],
   );
@@ -361,7 +402,8 @@ export function CalendarView({
 
   /* The project filter is the Tasks page's: everything, one project, or no project — what a note's
      `project:` line names, a task's, an event's or a plain note's, wherever its file is (#719). */
-  const { owners, choices: projects } = useProjects(list.projects, list.titles);
+  const projectSet = useProjects(list.projects, list.titles);
+  const { owners, choices: projects } = projectSet;
   const scoped = scope.kind === "project" ? scope.name : scope.kind === "none" ? null : undefined;
   const inScope = useCallback(
     (name: string) =>
@@ -544,10 +586,35 @@ export function CalendarView({
     },
     [list.events],
   );
+  /* *Copy the link* (#745): the app's link to the file, by its id — the sidebar's row says the same. */
+  const ids = list.ids;
+  const copyLink = useCallback(
+    async (name: string) => {
+      const id = ids[name];
+      if (!id || !(await copyText(appLink(id)))) setKeptSaid("The link could not be copied. Try again.");
+    },
+    [ids],
+  );
+  /* What a press on a thing opens (#745, C5.1): its card, beside it. */
+  const cards = useCalendarCard(
+    {
+      list: listing,
+      projects: projectSet,
+      locked,
+      onOpen,
+      onKeep: keep,
+      onFollow: follow,
+      settle,
+      ask: askScope,
+      asking: question.asking !== null,
+    },
+    `${view}:${first}`,
+  );
   const pick = useCallback(
     (what: MenuAction) => {
       if (!menu) return;
       const name = menu.item.name;
+      rememberOccurrence(name, menu.item.occurrence);
       /* The menu shuts before the action runs, as every menu here does — and only Duplicate leaves
          the item it was asked about on the glass to put the focus back on. */
       closeMenu(what === "duplicate");
@@ -557,9 +624,11 @@ export function CalendarView({
       else if (what === "duplicate") onDuplicate(name);
       else if (what === "keep") void keep(menu.item);
       else if (what === "follow") void follow(name);
+      else if (what === "copy-link") void copyLink(name);
+      else if (what.startsWith("turn-")) void turnFile(name, what.slice("turn-".length) as TurnKind);
       else onTrash(name);
     },
-    [menu, closeMenu, onOpen, onDuplicate, onTrash, keep, follow],
+    [menu, closeMenu, onOpen, onDuplicate, onTrash, keep, follow, copyLink],
   );
 
   /* What a month and a week or a day are all drawn with. */
@@ -657,62 +726,65 @@ export function CalendarView({
           ),
         },
       })}
-      <main
-        className="dag-calendar"
-        data-dag-calendar={view}
-        data-dag-calendar-first={first}
-        data-dag-calendar-last={last}
-        data-dag-calendar-drawn={layout}
-        onDragOver={dropped.onDragOver}
-        onDrop={dropped.onDrop}
-      >
-        <Stale calendars={outside.calendars} />
-        <Dropped said={dropped.said} />
-        {view === "month" ? (
-          <MonthRange
-            phone={phone}
-            first={first}
-            last={last}
-            day={day}
-            now={now}
-            answer={answer}
-            today={today}
-            items={items}
-            keepProject={keepProject}
-            onOpen={open}
-            onMenu={openMenu}
-            onAsk={ask}
-            onWrite={locked ? undefined : onWrite}
-            onGo={onGo}
-          />
-        ) : (
-          <WeekOrDay
-            view={view}
-            side={phone ? null : planProps}
-            hours={hours}
-            list={{ days: answer.days, ask: { ...kept, today, now: minute, projectOf } }}
-            onShow={(d) => onGo({ day: d })}
-            {...drawn}
-          />
-        )}
-        {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
-        {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
-        <ScopeAsk question={question} />
-        {keptSaid ? (
-          <Toast
-            icon={AlertCircle}
-            tone="danger"
-            role="alert"
-            data-dag-calendar-kept-refused=""
-            title={keptSaid}
-            timeout={8000}
-            onTimeout={() => setKeptSaid(null)}
-            onDismiss={() => setKeptSaid(null)}
-          >
-            {keptSaid}
-          </Toast>
-        ) : null}
-      </main>
+      <CardPress.Provider value={cards.press}>
+        <main
+          className="dag-calendar"
+          data-dag-calendar={view}
+          data-dag-calendar-first={first}
+          data-dag-calendar-last={last}
+          data-dag-calendar-drawn={layout}
+          onDragOver={dropped.onDragOver}
+          onDrop={dropped.onDrop}
+        >
+          <Stale calendars={outside.calendars} />
+          <Dropped said={dropped.said} />
+          {view === "month" ? (
+            <MonthRange
+              phone={phone}
+              first={first}
+              last={last}
+              day={day}
+              now={now}
+              answer={answer}
+              today={today}
+              items={items}
+              keepProject={keepProject}
+              onOpen={open}
+              onMenu={openMenu}
+              onAsk={ask}
+              onWrite={locked ? undefined : onWrite}
+              onGo={onGo}
+            />
+          ) : (
+            <WeekOrDay
+              view={view}
+              side={phone ? null : planProps}
+              hours={hours}
+              list={{ days: answer.days, ask: { ...kept, today, now: minute, projectOf } }}
+              onShow={(d) => onGo({ day: d })}
+              {...drawn}
+            />
+          )}
+          {making ? <NewEvent making={making} locked={locked} onMake={make} onClose={() => setMaking(null)} /> : null}
+          {menu ? <ItemMenu menu={menu} locked={locked} onPick={pick} onClose={() => closeMenu(true)} /> : null}
+          <ScopeAsk question={question} />
+          {cards.element}
+          {keptSaid ? (
+            <Toast
+              icon={AlertCircle}
+              tone="danger"
+              role="alert"
+              data-dag-calendar-kept-refused=""
+              title={keptSaid}
+              timeout={8000}
+              onTimeout={() => setKeptSaid(null)}
+              onDismiss={() => setKeptSaid(null)}
+            >
+              {keptSaid}
+            </Toast>
+          ) : null}
+        </main>
+      </CardPress.Provider>
     </>
   );
 }
@@ -1003,11 +1075,13 @@ function FileLink(props: ItemProps) {
   const canMove = !!grab && movable(item);
   const time = item.at && !item.allDay ? clock(item.at.start) : null;
   const said = itemWords(item);
-  const opening = openingClick(item.name, onOpen);
+  const card = useCardOpener({ kind: "item", item });
+  const opening = openingClick(item.name, onOpen, card.open);
   return (
     <a
       href={hrefOf(item.name)}
       className="dag-calendar__item"
+      {...card.hooks}
       data-dag-cal-item={item.name}
       data-dag-cal-occurrence={item.occurrence}
       data-kind={item.kind}
@@ -1061,8 +1135,8 @@ function FileLink(props: ItemProps) {
 /**
  * An event from another calendar (#738): drawn where a vault event would be, told apart by its shape —
  * a dashed outline, slate words, no fill (C6.0). It is not a link, because it is no file; it is not
- * picked up, because it is not this app's to move. Its menu has one row, *Keep in the vault* (#739),
- * which makes it a note of its own drawn in its place. Its words say which calendar it is from and
+ * picked up, because it is not this app's to move. A press opens its card (#745) and its menu has
+ * one row, *Keep in the vault* (#739), which makes it a note of its own drawn in its place. Its words say which calendar it is from and
  * when that was read. **Everything it says is text**: the title and the place are a stranger's, and
  * React draws them as text, nothing more.
  */
@@ -1070,9 +1144,11 @@ function OutsideLink(props: ItemProps & { from: NonNullable<CalItem["outside"]> 
   const { item, from, style, short, lead, lines, bare, onMenu } = props;
   const time = item.at && !item.allDay ? clock(item.at.start) : null;
   const words = outsideWords(item, from);
+  const card = useCardOpener({ kind: "item", item });
   return (
     <span
       className="dag-calendar__item"
+      {...card.hooks}
       data-dag-cal-item={item.name}
       data-kind="event"
       data-outside=""
@@ -1080,12 +1156,12 @@ function OutsideLink(props: ItemProps & { from: NonNullable<CalItem["outside"]> 
       style={style}
       title={words}
       aria-label={words}
-      role="note"
-      /* A keyboard reaches it, to hear what it is and which calendar it is from. */
+      role="button"
+      /* A keyboard reaches it, and `Enter` opens its card: which calendar it is from, and *Keep in the vault*. */
       tabIndex={0}
       /* Never the start of a range somebody meant to draw, nor of a drag. */
       onPointerDown={(e) => e.stopPropagation()}
-      {...menuAsked(item, onMenu)}
+      {...cardButton(card.open, menuAsked(item, onMenu))}
     >
       <Words lines={lines}>
         {bare ? null : <KindMark kind="event" item={item} />}
@@ -1126,14 +1202,35 @@ const MENU_ROWS: { what: MenuAction; label: string; icon: LucideIcon; changes?: 
 ];
 
 /**
+ * An event's menu (#745, C5.0): *Open*, *Open in a new tab*, *Duplicate*, *Turn into* a note, a task
+ * or a project, *Copy the link* and *Move to trash*. A task's and a note's is the shorter one above:
+ * a task's menu is its own (T6.0).
+ */
+const EVENT_ROWS: typeof MENU_ROWS = [
+  { what: "open", label: "Open", icon: ArrowUpRight },
+  { what: "new-tab", label: "Open in a new tab", icon: ExternalLink },
+  { what: "duplicate", label: "Duplicate", icon: Copy, changes: true },
+  ...turnsFrom("event").map((to) => ({
+    what: `turn-${to}` as MenuAction,
+    label: turnLabel(to),
+    icon: TURN_ICON[to],
+    changes: true,
+  })),
+  { what: "copy-link", label: "Copy the link", icon: LinkIcon },
+  { what: "trash", label: "Move to trash", icon: Trash2, changes: true, danger: true },
+];
+
+/**
  * The rows an item's menu offers (#739): an outside event's one, *Keep in the vault*; a kept event's
- * offer to follow its outside event when that moved, before the rest; every other item's, the rest.
+ * offer to follow its outside event when that moved, before the rest; an event's, its own; every
+ * other item's, the shorter.
  */
 function rowsFor(item: CalItem): typeof MENU_ROWS {
   if (item.outside) return [{ what: "keep", label: "Keep in the vault", icon: FileDown, changes: true }];
+  const rows = item.kind === "event" ? EVENT_ROWS : MENU_ROWS;
   if (item.kept?.state === "moved")
-    return [{ what: "follow", label: "Move to its new time", icon: CalendarClock, changes: true }, ...MENU_ROWS];
-  return MENU_ROWS;
+    return [{ what: "follow", label: "Move to its new time", icon: CalendarClock, changes: true }, ...rows];
+  return rows;
 }
 
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -1141,7 +1238,13 @@ const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin:
 /** `onClose` on a press anywhere outside `ref`'s element — a menu's or a card's way of being left. */
 function usePressOutside(ref: RefObject<HTMLElement | null>, onClose: () => void): void {
   useEffect(() => {
-    const away = (e: PointerEvent) => void (ref.current?.contains(e.target as Node) || onClose());
+    /* A press in a menu or a month opened from inside — both portalled to `<body>` — is inside. */
+    const away = (e: PointerEvent) =>
+      void (
+        ref.current?.contains(e.target as Node) ||
+        (e.target as Element).closest?.(".dag-tasks-menu, .dag-datepick") ||
+        onClose()
+      );
     document.addEventListener("pointerdown", away, true);
     return () => document.removeEventListener("pointerdown", away, true);
   }, [ref, onClose]);
@@ -1505,10 +1608,6 @@ function NewEvent({
   const zone = f.allDay ? "" : zoneName(momentOf(draft.start));
   const id = useId();
   const allDayId = `${id}all-day`;
-  const startDayId = `${id}start-day`;
-  const startTimeId = `${id}start-time`;
-  const endDayId = `${id}end-day`;
-  const endTimeId = `${id}end-time`;
   const off = locked || busy;
 
   useLayoutEffect(() => {
@@ -1606,56 +1705,34 @@ function NewEvent({
           onChange={(e) => setAllDay(e.target.checked)}
         />
       </div>
+      {/* The app's date menu and a typed time, as the event's own line asks (#745): no browser field. */}
       <div className="dag-calendar__new-times">
-        <label htmlFor={startDayId}>Starts</label>
-        <input
-          id={startDayId}
-          type="date"
-          className="dag-calendar__new-field"
-          value={f.startDay}
-          disabled={off}
-          data-dag-calendar-new-start-day=""
-          onChange={(e) => e.target.value && setStart(e.target.value)}
-        />
+        <span className="dag-calendar__new-label">Starts</span>
+        <DatePick value={f.startDay} label="Starts on" disabled={off} data-dag-calendar-new-start-day="" onPick={setStart} />
         {f.allDay ? (
           <span aria-hidden="true" />
         ) : (
-          <input
-            id={startTimeId}
-            type="time"
-            step={900}
-            className="dag-calendar__new-field"
+          <TimeField
             value={f.startTime}
+            className="dag-calendar__new-field"
             disabled={off}
             aria-label="Start time"
             data-dag-calendar-new-start-time=""
-            onChange={(e) => e.target.value && setStart(f.startDay, e.target.value)}
+            onCommit={(time) => setStart(f.startDay, time)}
           />
         )}
-        <label htmlFor={endDayId}>Ends</label>
-        <input
-          id={endDayId}
-          type="date"
-          className="dag-calendar__new-field"
-          value={f.endDay}
-          min={f.startDay}
-          disabled={off}
-          data-dag-calendar-new-end-day=""
-          onChange={(e) => e.target.value && setEnd(e.target.value)}
-        />
+        <span className="dag-calendar__new-label">Ends</span>
+        <DatePick value={f.endDay} label="Ends on" disabled={off} data-dag-calendar-new-end-day="" onPick={setEnd} />
         {f.allDay ? (
           <span aria-hidden="true" />
         ) : (
-          <input
-            id={endTimeId}
-            type="time"
-            step={900}
-            className="dag-calendar__new-field"
+          <TimeField
             value={f.endTime}
+            className="dag-calendar__new-field"
             disabled={off}
             aria-label="End time"
             data-dag-calendar-new-end-time=""
-            onChange={(e) => e.target.value && setEnd(f.endDay, e.target.value)}
+            onCommit={(time) => setEnd(f.endDay, time)}
           />
         )}
       </div>
