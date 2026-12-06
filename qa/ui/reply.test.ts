@@ -47,7 +47,7 @@ describe("PR15 a reply lands only on the file it was asked for", () => {
     async () => {
       await fc.assert(
         fc.asyncProperty(fc.scheduler(), fc.array(step, { maxLength: 25 }), async (s, steps) => {
-          /* F-12…F-16 are held: a board opened in the tab in front lets what is in flight land first
+          /* F-18…F-22 are held: a board opened in the tab in front lets what is in flight land first
              (`settled` in `page.ts`). Everything else is drawn as it comes. */
           const run = await runPage(s, steps, { settled: true });
           expect(told(run)).toEqual({ broken: [], sent: run.sent, words: run.words });
@@ -80,7 +80,7 @@ describe("findings", () => {
    * runs, shrunk five times. *Change with AI* is asked on A's `#svc` while C is loading; C's read
    * answers, then the model's; the preview stands on C's `#svc`, and Accept writes A's draft into C.
    */
-  finding("F-12", 585, "a rewrite answered after a board switch is not accepted onto the new board", async () => {
+  finding("F-18", 585, "a rewrite answered after a board switch is not accepted onto the new board", async () => {
     const run = await replay(
       [1, 2, 3, 4], // get A, get C, generate (the rewrite), patch C
       [{ k: "reply" }, { k: "open", file: "C", tab: false }, { k: "rewrite" }, { k: "reply" }, { k: "reply" }, { k: "accept" }],
@@ -94,7 +94,7 @@ describe("findings", () => {
    * shrunk twice. Generate on A's `#ask`, then B opened in the same tab; B's read answers, then the
    * model's, and `acceptDraft` replaces B's `#ask` with the diagram A's prompt asked for.
    */
-  finding("F-13", 586, "a Generate answered after a board switch leaves the new board's card alone", async () => {
+  finding("F-19", 586, "a Generate answered after a board switch leaves the new board's card alone", async () => {
     const run = await replay(
       [1, 2, 3, 4], // get A, generate, get B, patch B
       [{ k: "reply" }, { k: "generate" }, { k: "open", file: "B", tab: false }],
@@ -110,7 +110,7 @@ describe("findings", () => {
    * B's base, the version the page held by then) and its retry. Each is adopted under A's name, the
    * one the write went to, so the page on B ends up holding A.
    */
-  finding("F-14", 587, "a write answered after a board switch does not become the new board", async () => {
+  finding("F-20", 587, "a write answered after a board switch does not become the new board", async () => {
     const run = await replay(
       [1, 2, 3, 4, 5], // get A, patch A, get B, patch A, patch A
       [{ k: "reply" }, { k: "write", x: 0 }, { k: "write", x: 0 }, { k: "open", file: "B", tab: false }],
@@ -124,7 +124,7 @@ describe("findings", () => {
    * the debounce; B's read answers, `editing` is let go, the panel unmounts and flushes through B's
    * handle: B's `#pic` is given A's words.
    */
-  finding("F-15", 589, "a panel edit pending when the board changes is not written onto the new board", async () => {
+  finding("F-21", 589, "a panel edit pending when the board changes is not written onto the new board", async () => {
     const run = await replay(
       [1, 2, 3], // get A, get B, patch B
       [{ k: "reply" }, { k: "panel" }, { k: "open", file: "B", tab: false }, { k: "reply" }],
@@ -139,7 +139,7 @@ describe("findings", () => {
    * `#svc` moved: the move goes to B with A's base, the 409 hands back B's text, and the move,
    * rebased onto it, moves B's `#svc`.
    */
-  finding("F-16", 882, "an edit made while the next board loads is not written into it", async () => {
+  finding("F-22", 882, "an edit made while the next board loads is not written into it", async () => {
     const run = await replay(
       [1, 2, 3, 4], // get A, get B, patch B (409, A's base), patch B (rebased)
       [{ k: "reply" }, { k: "open", file: "B", tab: false }, { k: "write", x: 0 }],

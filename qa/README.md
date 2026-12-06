@@ -24,7 +24,7 @@ the same workers, which have already imported what it imports — the server, th
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04 | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
-| `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-12–F-16 | J-BOARDS, J-SHELL |
+| `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-18–F-22 | J-BOARDS, J-SHELL |
 | `phase2/sync.test.ts` | the convergence harness on the seeds that broke it; F-09. **Not in the gate** — see *Phase 2* | J-SYNC |
 
 ```sh
@@ -113,16 +113,16 @@ request that found it files it and commits it as above.
 | F-09 | #819 | `phase2/sync.test.ts` | `it.fails`, phase 2, out of the gate |
 | F-10 | #825 | `ui/window-row.test.ts` | fixed (#865): a plain test |
 | F-11 | #821 | `props/grammar.test.ts` | `it.fails` |
-| F-12 | #585 | `ui/reply.test.ts` | `it.fails` |
-| F-13 | #586 | `ui/reply.test.ts` | `it.fails` |
-| F-14 | #587 | `ui/reply.test.ts` | `it.fails` |
-| F-15 | #589 | `ui/reply.test.ts` | `it.fails` |
-| F-16 | #882 | `ui/reply.test.ts` | `it.fails` |
+| F-18 | #585 | `ui/reply.test.ts` | `it.fails` |
+| F-19 | #586 | `ui/reply.test.ts` | `it.fails` |
+| F-20 | #587 | `ui/reply.test.ts` | `it.fails` |
+| F-21 | #589 | `ui/reply.test.ts` | `it.fails` |
+| F-22 | #882 | `ui/reply.test.ts` | `it.fails` |
 
 ## Where a board's identity lives (PR15)
 
 What tells a request or a pending edit which board it is about, today. Written for the fixes of
-F-12 to F-16 (#585, #586, #587, #589, #882) and for machines A, SM-TABS and SM-PANEL; it decides
+F-18 to F-22 (#585, #586, #587, #589, #882) and for machines A, SM-TABS and SM-PANEL; it decides
 nothing. `ui/reply.test.ts` drives every place listed here except App's own lines, which
 `ui/page.ts` transcribes (#883).
 
@@ -136,21 +136,21 @@ nothing. `ui/reply.test.ts` drives every place listed here except App's own line
   base) and `board` outlive a name change until the next read answers, and the page goes on drawing
   the old board meanwhile (`App.tsx` shows its loading card only when there is no board). `named`
   answers "is this still the page's name?", but only the 404 asks it. The 200 and the 409 adopt
-  under the captured name (F-14). An edit made while the next board loads is sent there with the
-  old base (F-16).
+  under the captured name (F-20). An edit made while the next board loads is sent there with the
+  old base (F-22).
 - **The editor resolves late.** `useEditor`'s `boardRef` and `handleRef` are whatever is newest.
   `acceptDraft`, `applyRewrite` and `setBody` find the item and the handle when they run, not when
   they were asked. Its reset on a board change is an effect on `board?.name`, so it runs only once
   the next board has been adopted.
 - **Machine A, a rewrite:** `App.tsx` holds the controller and the preview, the preview by item id
   only. The board-switch effect clears the preview but not the request, and the answer handler checks
-  only its signal (F-12).
+  only its signal (F-18).
 - **Machine A, a prompt card:** `PromptItem` holds its request in the card, which is keyed by its
   id alone. A same-id card on the next board is the same component, and it aborts only on unmount
-  (F-13).
+  (F-19).
 - **SM-PANEL:** `Inspector`'s pending edit is `{ id, body }`, with no document. It is flushed by the
   debounce, or on unmount, through `editor.setBody`, and so through the newest handle. The panel stays
-  mounted across a switch until `editing` is let go (F-15).
+  mounted across a switch until `editing` is let go (F-21).
 
 ## Phase 2
 
