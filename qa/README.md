@@ -169,6 +169,15 @@ Shrunk 14 time(s)
 A fixed seed is never moved to make a gate green. If the gate's own 100 cases find a bug, the pull
 request that found it files it and commits it as above.
 
+## The ledger
+
+UI flags start as a bullet under *New* in `boards/local/QA ledger.md` (local, untracked: the maintainer's
+own file) and end up as GitHub issues (#829). Ask an agent to **file the QA ledger**: the `qa-ledger`
+skill (`.claude/skills/qa-ledger/`, `scripts/qa-ledger.mjs`) merges duplicates, comments on an open issue
+that already covers a flag, matches the rest to a journey and to the rule they break, files them as
+`type: bug`, `qa: baseline` in the *QA baseline* milestone, and moves each bullet to *Filed* with its
+issue number. It never writes a secret or a path outside the vault into an issue.
+
 ## The findings
 
 | Finding | Issue | Test | State |
