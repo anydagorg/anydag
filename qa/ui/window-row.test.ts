@@ -6,12 +6,10 @@
  */
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
-import { describe, expect, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { openTab, single } from "@/ui/tabs/model";
 import { WindowRow } from "@/ui/tabs/WindowRow";
-
-import { finding } from "../finding";
 
 const g = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
 const none = () => undefined;
@@ -55,8 +53,8 @@ function foldedCount(): string | undefined {
 }
 
 describe("findings", () => {
-  finding("F-10", 825, "the folded tabs' count says it counts tabs", () => {
-    /* Actual: `3 open`, beside the page's own title. */
-    expect(foldedCount()).toMatch(/\btabs?\b/);
+  it("F-10 (#825) the folded tabs' count says it counts tabs", () => {
+    /* `3 tabs` since #825; before it, `3 open`, beside the page's own title. */
+    expect(foldedCount()).toBe("3 tabs");
   });
 });

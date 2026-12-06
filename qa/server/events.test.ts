@@ -2,7 +2,6 @@
  * J-EVENTS — an event and its repeats through the routes (SM-EVENT in qa/state-machines.md): what
  * must be refused is refused with nothing written, and *this one* never leaves two copies of a day.
  */
-import { finding } from "../finding";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { server, type Server } from "./harness";
@@ -72,11 +71,12 @@ const eventsOn = async (day: string) =>
   ((await s.get(`/__board/calendar?range=day&date=${day}`)).body.days ?? []).flatMap((d) => d.events.map((e) => e.name));
 
 describe("findings", () => {
-  finding("F-08", 818, "an `until` before the series starts is refused, not written", async () => {
+  it("F-08 (#818) an `until` before the series starts is refused, not written", async () => {
     await setup();
     expect(await eventsOn("2026-12-07")).toContain("Standup");
     const r = await s.post("/__board/event", { name: "Standup", until: "2026-11-01" });
-    /* Actual: 200, written, and the event is on no day at all — not even the day it starts. */
+    /* Refused since #818; before it, 200, written, and the event on no day at all. */
     expect({ status: r.status, on: await eventsOn("2026-12-07") }).toEqual({ status: 400, on: ["Standup"] });
+    expect(s.text("Standup")).toBe(SERIES);
   });
 });

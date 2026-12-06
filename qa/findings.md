@@ -29,14 +29,14 @@ test names its issue.
 | F-03 | J-CONVERT | *Turn into* a note whose frontmatter YAML does not read says "Turned into a task" and leaves a note | swallowed failure | medium | #815, fixed (#845) |
 | F-05 | J-NOTES | A note whose properties Obsidian emptied (`---\n---`) hides its text up to the first `---` rule | data hidden (file corruption on read) | medium | #816 (#394, #460 are the BOM half) |
 | F-07 | J-TABLES | Deleting a table's last column deletes every row; the confirm says only "and 2 values" | data loss | medium | #817, fixed (#844) |
-| F-08 | J-EVENTS | An `until:` before the series starts is accepted, and the event then is on no day at all | input coerced instead of refused | medium | #818 (#313 is the feature) |
+| F-08 | J-EVENTS | An `until:` before the series starts is accepted, and the event then is on no day at all | input coerced instead of refused | medium | #818, fixed (#864) (#313 is the feature) |
 | F-09 | J-SYNC | After renames on two devices, a document's id can be on no file: its `dag:` links dangle | data loss (references) | medium | #819 (#18 closed, a flake) |
 | F-04 | J-TASKS | Two parent / blocked-by writes at once can make a loop the app refuses one at a time | illegal transition allowed | low | #820 |
 | F-11 | J-BOARDS | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821 (#437, #442 are other cascades) |
 | F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | #822 |
 | F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | #823 |
 | F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824 |
-| F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825 |
+| F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825, fixed (#865) |
 
 ## Findings
 
@@ -100,7 +100,7 @@ test names its issue.
 - **Class / severity:** input coerced instead of refused / medium.
 - **Test:** `qa/server/events.test.ts` › *F-08*; screenshots `j-f08-before.png`, `j-f08-after.png`.
 - **Where:** `eventCheck` in `server/routes/docs.ts` checks end before start but not `until` before start.
-- **Issue:** #818.
+- **Issue:** #818, fixed by #864; its test is now a plain one.
 
 ### F-09 — Sync: renames on two devices can leave a document's id on no file
 
@@ -200,7 +200,7 @@ test names its issue.
 - **Class / severity:** cosmetic.
 - **Test:** `qa/ui/window-row.test.ts` › *F-10*; screenshot `tasks-all-390.png` (from
   `qa/browser/survey.mjs`).
-- **Issue:** #825.
+- **Issue:** #825, fixed by #865; its test is now a plain one.
 
 ## Also seen (not new, or not a bug)
 
