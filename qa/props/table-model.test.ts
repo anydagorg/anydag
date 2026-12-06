@@ -7,12 +7,11 @@
  *  T3 a refused op list changes no byte; the frontmatter and the description never change;
  *  T4 no op produces a diagnostic on a table that had none.
  */
-import { finding } from "../finding";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { applyTableOps } from "../../src/table/ops";
-import { cellText, parseTable } from "../../src/table/parse";
+import { parseTable } from "../../src/table/parse";
 import { LIMIT, runs } from "../runs";
 
 const START = (bom: boolean, crlf: boolean) => {
@@ -20,7 +19,7 @@ const START = (bom: boolean, crlf: boolean) => {
   return (bom ? "﻿" : "") + (crlf ? t.replace(/\n/g, "\r\n") : t);
 };
 
-/* `<br>` and `\\|` typed in a cell are F-06, held below. */
+/* `<br>`, `\\|` and a backslash before a break are F-06 (#823, fixed): all in the values. */
 const value = fc.constantFrom(
   "",
   "plain",
@@ -34,6 +33,10 @@ const value = fc.constantFrom(
   "#31",
   "--- ",
   "x\\",
+  "Use <br> for a break",
+  "C:\\path \\| not a pipe",
+  "<BR />|\\<br>",
+  "ends\\\nnext",
 );
 const colName = fc.constantFrom("Owner", "Due date", "a|b", "Ünï", "{#x}", "Name");
 
@@ -187,7 +190,7 @@ function agrees(text: string, m: Model, step: string) {
   tab.rows.forEach((r, i) => {
     m.columns.forEach((c, k) => {
       const want = m.rows[i]!.cells[c] ?? "";
-      expect(cellText(r.cells[k] ?? ""), `cell ${r.id}/${c} after ${step}`).toBe(want.trim() === want ? want : want.trim());
+      expect(r.cells[k] ?? "", `cell ${r.id}/${c} after ${step}`).toBe(want.trim() === want ? want : want.trim());
     });
   });
   expect(table.diagnostics, `diagnostics after ${step}`).toEqual([]);
@@ -235,11 +238,12 @@ describe("table ops", () => {
 
 const ONE =
   "## Deals {#deals}\n\n| Name {#name} | Stage {#stage} |\n| --- | --- |\n| Acme {#r1} | Lead |\n| Globex {#r2} | Won |\n";
-const cellOf = (text: string, row: number, col: number) => cellText(parseTable(text).tabs[0]!.rows[row]!.cells[col] ?? "");
+/* `Row.cells` are text already: a second `cellText` over them is what made the `\\|` case look broken. */
+const cellOf = (text: string, row: number, col: number) => parseTable(text).tabs[0]!.rows[row]!.cells[col] ?? "";
 
 describe("findings", () => {
-  for (const typed of ["Use <br> for a break", "C:\\path \\| not a pipe"]) {
-    finding("F-06", 823, `a cell typed as ${JSON.stringify(typed)} reads back as typed`, () => {
+  for (const typed of ["Use <br> for a break", "C:\\path \\| not a pipe", "a\\\nb", "\\<br>"]) {
+    it(`F-06 (#823) a cell typed as ${JSON.stringify(typed)} reads back as typed`, () => {
       const got = applyTableOps(ONE, [{ op: "cell", tab: "deals", row: "r1", column: "name", value: typed }]);
       expect(got.ok && cellOf(got.text, 0, 0)).toBe(typed);
     });

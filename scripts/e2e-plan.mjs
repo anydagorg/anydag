@@ -35,11 +35,19 @@
  * specs that import `e2e/keys.ts` run when it changes, and why a change to `src/` alone is *not*
  * traced to specs: they drive a browser, and `--only-changed` cannot follow a page.
  *
+ * **And the journeys a change reaches** (#828). `scripts/journeys.mjs` maps paths to the QA
+ * baseline's journeys, and each journey names its specs: a change to `src/quiz/` also runs the five
+ * quiz specs and the failure-state matrix, J-QUIZZES'. A path that map does not know reaches every
+ * journey, so it runs the whole suite. The same answer names the `qa/` tests the change reaches
+ * (`qa`, all of them or a list), which CI's `unit` job hands the unit suite as `QA_SELECT`.
+ *
  * The answer is a single `--grep` regular expression (`@smoke|reference\.spec\.ts|…`), because
  * Playwright ANDs a file argument with `--grep`, and a union has to be one expression.
  */
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+
+import { select } from "./journeys.mjs";
 
 /* Order matters: the first rule that matches a path decides its kind. */
 const RULES = [
@@ -86,36 +94,60 @@ function asked(kinds) {
 }
 
 /**
+ * The specs the change asks for, and whether that is the whole suite: the kinds' own, the reached
+ * journeys' (a path the journey map does not know is every journey), and the specs a change under
+ * `e2e/` traces to — none traced, as for `global-setup.ts`, which only the config imports, being a
+ * change to every spec's starting point.
+ */
+function specsFor(kinds, reach, tracedSpecs) {
+  const { smoke, specs } = asked(kinds);
+  if (reach.specs === "all") return { smoke, specs, all: true };
+  for (const s of reach.specs) specs.add(s);
+  const e2eSide = [...(kinds.get("spec") ?? []), ...(kinds.get("snapshot") ?? [])];
+  if (e2eSide.length === 0) return { smoke, specs, all: false };
+  const traced = tracedSpecs(e2eSide);
+  const all = traced.length === 0 && specs.size === 0;
+  for (const s of traced) specs.add(s.replace(/^.*\//, ""));
+  return { smoke, specs, all };
+}
+
+/** The sentence a run prints for its plan. */
+function sayWhy(kinds, reach, { run, all, smoke, specs }) {
+  const why = [...kinds].map(([k, fs]) => `${fs.length} ${k}`).join(", ") || "no changes";
+  const whole = reach.unknown.length ? `the whole suite (${reach.unknown.join(", ")}: every journey)` : "the whole suite";
+  const asks = all ? [whole] : [smoke ? "the @smoke tier" : "", ...[...specs].sort()].filter(Boolean);
+  const journeys = reach.journeys === "all" ? "every journey" : reach.journeys.join(", ") || "no journey";
+  return run ? `${why} → ${asks.join(" + ")}; ${journeys}` : `${why} → nothing the browser suite could see; ${journeys}`;
+}
+
+/**
  * @param {string[]} files   changed paths, relative to the repository root
  * @param {(string[]) => string[]} [tracedSpecs]  the spec files Playwright's `--only-changed` names,
  *        given the changed `e2e/` paths; only asked when something under `e2e/` changed
+ * @param {(f: string) => boolean} [exists]  whether a journey's `qa/` test is there to run
+ *        (`scripts/journeys.mjs`'s `select`; the default asks the disk)
  */
-export function plan(files, tracedSpecs = () => []) {
+export function plan(files, tracedSpecs = () => [], exists = undefined) {
   const kinds = new Map();
   for (const f of files) kinds.set(kindOf(f), [...(kinds.get(kindOf(f)) ?? []), f]);
-  const { smoke, specs } = asked(kinds);
-  const e2eSide = [...(kinds.get("spec") ?? []), ...(kinds.get("snapshot") ?? [])];
-
-  /* A change under `e2e/` that no spec traces to — `global-setup.ts`, which only the config imports —
-     is a change to every spec's starting point. */
-  let all = false;
-  if (e2eSide.length) {
-    const traced = tracedSpecs(e2eSide);
-    all = traced.length === 0 && specs.size === 0;
-    for (const s of traced) specs.add(s.replace(/^.*\//, ""));
-  }
+  /* The journeys the change reaches, from what the browser suite can see. */
+  const reach = select(
+    files.filter((f) => kindOf(f) !== "ignore"),
+    exists,
+  );
+  const { smoke, specs, all } = specsFor(kinds, reach, tracedSpecs);
 
   const run = smoke || specs.size > 0 || all;
   const parts = [];
   if (smoke) parts.push("@smoke");
   for (const s of [...specs].sort()) parts.push(s.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"));
-  const why = [...kinds].map(([k, fs]) => `${fs.length} ${k}`).join(", ") || "no changes";
-  const asks = all ? ["the whole suite"] : [smoke ? "the @smoke tier" : "", ...[...specs].sort()].filter(Boolean);
   return {
     run,
     grep: run && !all ? parts.join("|") : null,
     kinds: Object.fromEntries([...kinds].map(([k, fs]) => [k, fs.length])),
-    why: run ? `${why} → ${asks.join(" + ")}` : `${why} → nothing the browser suite could see`,
+    journeys: reach.journeys,
+    qa: reach.qa,
+    why: sayWhy(kinds, reach, { run, all, smoke, specs }),
   };
 }
 
@@ -163,7 +195,10 @@ function main(argv) {
   const args = (name) => argv.flatMap((a, i) => (a === name ? [argv[i + 1]] : []));
   const arg = (name) => args(name)[0];
   const field = arg("--field");
-  const out = (answer) => console.log(field ? String(answer[field] ?? "") : JSON.stringify(answer));
+  /* A list is printed comma-separated, and an empty one as `none`: `--field qa` is `all`, `none` or
+     the tests, which is what `QA_SELECT` takes. */
+  const show = (v) => (Array.isArray(v) ? v.join(",") || "none" : String(v ?? ""));
+  const out = (answer) => console.log(field ? show(answer[field]) : JSON.stringify(answer));
   const explicit = arg("--files");
   let files;
   let base = arg("--base");
@@ -173,7 +208,14 @@ function main(argv) {
     const heads = args("--head");
     base = (base && ref(base)) || ref("origin/develop") || ref("origin/main");
     if (!base) {
-      out({ run: true, grep: null, kinds: {}, why: "no origin/develop or origin/main to compare with → the whole suite" });
+      out({
+        run: true,
+        grep: null,
+        kinds: {},
+        journeys: "all",
+        qa: "all",
+        why: "no origin/develop or origin/main to compare with → the whole suite",
+      });
       return;
     }
     files = [

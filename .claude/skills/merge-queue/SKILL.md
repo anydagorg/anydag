@@ -22,9 +22,11 @@ Three things it does that a person once had to (#560):
 - **A stacked branch is rebased.** When the branch still carries a pull request that landed as a
   squash, the queue rebases the branch's own commits onto `develop`, force-pushes with a lease and
   comments. A conflict there stops it like a merge conflict, with `"kind": "rebase"`.
-- **What lands ran the whole browser suite.** `e2e.yml` runs everything for a pull request labelled
-  `queue`; the queue keeps auto-merge off until the latest `e2e` run is the whole suite, starting one
-  itself if the front pull request's last run was the selection.
+- **What lands ran the checks its change reaches** (#828). The queue arms auto-merge on the front
+  pull request's own green: the `@smoke` tier and the e2e specs of the journeys its change reaches,
+  and those journeys' `qa/` tests in `unit` (the journey map, `scripts/journeys.mjs`). A path the map
+  does not know runs everything. It no longer waits for, or starts, a whole browser suite; the push
+  to `develop` and a release run that.
 
 ## Commands
 
@@ -106,5 +108,6 @@ check's header), the commit message to use (`commit`) and the `push` command.
 A pull request is ready for the queue when its checks are green and its review threads resolved. Do
 not turn on auto-merge for it: the queue turns it off on everything but the front, to keep the order.
 A pull request into `main`, `release/*` or `hotfix/*` is not for the queue; it takes it out.
-Labelling a pull request `queue` makes its next `e2e` run the whole suite, so push fixes before
-labelling, not after.
+Labelling a pull request `queue` changes nothing it runs: the front one's *update branch* runs its
+selection again on the new `develop`. Push fixes before labelling, not after, so it is not a
+moving target at the front.

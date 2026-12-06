@@ -93,6 +93,20 @@ export const idIn = (text: string): string | null | false => frontId(text);
 
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * How long a test waits for the watcher to say what it did (#715): its debounce, a cold listing and a
+ * runner with every core busy, with room to spare. It is the deadline of the `until` that waits, so a
+ * change that never comes fails in words — `timed out waiting for a change to plan`.
+ */
+export const EVENT_MS = 20_000;
+/**
+ * What vitest allows a test that waits on the watcher: the deadline above and the setup before it.
+ * It has to be longer than the deadline, or vitest's own "Test timed out" speaks first and says
+ * nothing of what was awaited. At vitest's default 5000 ms the deadline *was* the test's timeout, so
+ * on a loaded runner a test that was only slow was failed by the clock rather than by the event.
+ */
+export const EVENT_TEST_MS = EVENT_MS + 15_000;
+
 /** Poll until `fn` returns something truthy, or fail after `ms`. */
 export async function until<T>(fn: () => T | Promise<T>, ms = 5000, what = "condition"): Promise<NonNullable<T>> {
   const stop = Date.now() + ms;

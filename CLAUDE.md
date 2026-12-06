@@ -155,6 +155,8 @@ One line each; the full account with the defect that found it is in
   `npm run e2e:docker -- --update-snapshots=all`, read a sample, and commit the images on their own.
 - **Measure flakes at no more workers than the machine has cores.**
 - **The unit suite shares modules between files** (`isolate: false`): put back any global you stub.
+- **A new e2e spec or `qa/` test is a line in the journey map, `scripts/journeys.mjs`, in the same
+  commit**: the merge queue selects by it (#828), and `test/journeys.test.ts` fails on one of no journey.
 - **A new route, command or MCP tool is a line in `docs/parity.json` in the same commit**; a new local
   route is also a row in `server/schema/`, its body read through `bodyAs` (*The local OpenAPI document*).
 - **`check:skill` holds `skills/anydag/SKILL.md` to the code**; in its *Through MCP* section any
@@ -188,6 +190,7 @@ One line each; the full account with the defect that found it is in
 | the Assistant (chat) | [`assistant.md`](docs/architecture/assistant.md) |
 | anonymous logs | [`logs.md`](docs/architecture/logs.md) |
 | Send feedback, the feedback relay | [`feedback.md`](docs/architecture/feedback.md) |
+| the QA baseline: the promises, journeys, state machines and properties, and the bar a feature is held to | [`qa/README.md`](qa/README.md), then [`promises.md`](qa/promises.md), [`workflows.md`](qa/workflows.md), [`state-machines.md`](qa/state-machines.md), [`properties.md`](qa/properties.md) |
 | the gate, CI, releases | [`gate-and-releases.md`](docs/architecture/gate-and-releases.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), `docs/RELEASING.md` |
 | the development health report per release | [`docs/metrics/README.md`](docs/metrics/README.md), `scripts/release-report.mjs` |
 | resource use, limits, `scripts/bench.mjs` and its nightly guards | [`limits.md`](docs/architecture/limits.md) |
