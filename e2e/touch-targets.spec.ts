@@ -20,14 +20,10 @@ import { filterTasks, openDisplay, openTaskFilter, shutTaskFilter } from "./head
  *
  * Deliberate exceptions, and the reason for each:
  *
- * - **A timed block in a week or a day** (`.dag-cal-column > .dag-calendar__item`) is drawn at the
- *   event's duration on the hour grid. Its height *is* the time it lasts, and padding it to 24px
- *   would draw an event that ends later than the file says. This check walks the month, where every
- *   all-day bar is at least 24px and a day's number is 24px, and the rows view, where a bar is 24px
- *   tall and drawn at least 24px wide.
  * - **A timed block in Hours** (`.dag-cal-hrs__column > .dag-calendar__item`, #743) is drawn at the
- *   event's duration too, on a grid fitted to the window; the strip, the headings and the rest of the
- *   page are measured.
+ *   event's duration on a grid fitted to the window: its height *is* the time it lasts, and padding
+ *   it to 24px would draw an event that ends later than the file says. The strip, the headings and
+ *   the rest of the page are measured, as are the month's bars and the lists' rows.
  * - **A tick in a read-only table cell** (`.dag-grid__check`) is paint, not a control: the cell is
  *   the target, and it is 34px high. In edit mode the press is a cell gesture too, so the span has
  *   no box of its own to grow.
