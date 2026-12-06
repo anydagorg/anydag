@@ -96,7 +96,9 @@ the same workers, which have already imported what it imports — the server, th
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
 | `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders; #583, #584, #588, #450, F-12–F-16 | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
-| `props/grammar.test.ts` | 12 grammars on generated sources, G1–G3; F-11, fixed | J-DIAGRAM |
+| `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11, fixed; F-23 | J-DIAGRAM |
+| `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27 | J-DIAGRAM |
+| `props/core-listing.test.ts` | the Rust core's walk, scans and listing equal to the TypeScript's, to the byte, on random file trees, C1–C2; **only where `core/dist` is built** | J-VAULT |
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04, fixed | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
@@ -118,6 +120,7 @@ npm run qa                                    # the suite alone, at the gate's c
 npm run qa -- qa/props/turn.test.ts           # one file
 QA_SHOW=1 npm run qa -- -t F-                 # the findings as plain tests, to read what each one got
 ANYDAG_TEST_WATCH=1 npm run qa -- qa/server   # the server tests on a watched vault, as `anydag serve` runs
+npm run core:build && npm run qa -- qa/props/core-listing.test.ts   # the core's listing: skipped, with its reason, where no binding is built
 ```
 
 ## Run counts and seeds
@@ -142,6 +145,8 @@ Decisions QP1 and QP2 of #814. Two environment variables, read once by the vites
   |---|---|---|---|---|
   | `series` O3b, a daily series with an offset over a year, in two zones | 0.1 | 10 | 1,000 | about 60 ms |
   | `tasks-model` I1–I5, up to 25 actions through the routes | 0.2 | 20 | 2,000 | about 50 ms |
+  | `layout` L1–L3, a parse and a layout of each of 14 types (ELK's seven take about 25 ms) | 0.1 | 10 each | 1,000 each | up to 25 ms |
+  | `core-listing` C1–C2, up to 40 files written, walked and listed both ways | 0.2 | 20 | 2,000 | about 15 ms |
 
 - **A property's time limit** grows with the count (`LIMIT` in `qa/runs.ts`): a minute at 100, 200 ms
   a case past it. At 10,000 the job's own limit, half an hour, is the one that counts; a full run
@@ -220,6 +225,11 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-20 | #587 | `ui/reply.test.ts` | `it.fails` |
 | F-21 | #589 | `ui/reply.test.ts` | `it.fails` |
 | F-22 | #882 | `ui/reply.test.ts` | `it.fails` |
+| F-23 | #893 | `props/grammar.test.ts` | `it.fails` |
+| F-24 | #895 | `props/layout.test.ts` | `it.fails` |
+| F-25 | #896 | `props/layout.test.ts` | `it.fails` |
+| F-26 | #897 | `props/layout.test.ts` | `it.fails` |
+| F-27 | #902 | `props/layout.test.ts` | `it.fails` |
 | F-30 | #899 | `server/history.test.ts` | `it.fails` |
 | F-31 | #900 | `server/opening.test.ts` | `it.fails` |
 | F-32 | #901 | `props/files.test.ts` | `it.fails` |
