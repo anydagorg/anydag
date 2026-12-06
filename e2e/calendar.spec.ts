@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { weekHolding } from "../src/note/week";
 import { BOARDS } from "./boards";
 import { detailsToggle, lineCard, lineWord } from "./fileline";
 import { expect, test, type Page } from "./fixture";
@@ -117,9 +118,10 @@ test("a month draws each thing on its days, and a click opens it", { tag: "@smok
   await expect(bar).toHaveCount(1);
   await expect(bar).toHaveCSS("grid-column-end", "span 3");
   await expect(page.locator(`[data-dag-cal-item="${ship}"]`)).toHaveCSS("grid-column-end", "span 2");
-  /* A timed event says its hour; a done task is struck through. */
+  /* A timed event says its hour; a done task is said by its mark, and its name is not struck through. */
   await expect(page.locator(`[data-dag-cal-item="${talk}"] .dag-calendar__time`)).toBeVisible();
   await expect(page.locator(`[data-dag-cal-item="${done}"]`)).toHaveAttribute("data-done", "");
+  await expect(page.locator(`[data-dag-cal-item="${done}"] .dag-calendar__name`)).toHaveCSS("text-decoration-line", "none");
 
   await bar.click();
   await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(trip);
@@ -129,9 +131,12 @@ test("a month draws each thing on its days, and a click opens it", { tag: "@smok
 test("a note is on the day it was made, and each kind switches off at once and stays off", async ({ page }) => {
   const idea = write("idea", "An idea");
   const event = write("event", "Lunch", [`start: ${today()}`]);
-  await calendar(page, "calendar=week", idea);
+  await calendar(page, "calendar=week", event);
+  /* The notes made on a day are behind their count (#742). */
+  const count = page.locator("[data-dag-cal-list] [data-today] [data-dag-cal-notes]");
+  await expect(count).toHaveText("1 note made", { timeout: 15_000 });
+  await count.click();
   await expect(page.locator(`[data-dag-cal-item="${idea}"]`)).toHaveAttribute("data-kind", "note");
-  await expect(page.locator(`[data-dag-cal-item="${event}"]`)).toBeVisible();
 
   /* The three kinds are behind Display, with the project and the tag, on the page header (#668). */
   await showMenu(page);
@@ -148,20 +153,9 @@ test("a note is on the day it was made, and each kind switches off at once and s
   await expect(page.locator("[data-dag-calendar-show]")).toHaveAccessibleName("Display, 2 on");
   await showMenu(page);
   await page.locator('[data-dag-calendar-kind="note"]').click();
+  await page.keyboard.press("Escape");
+  await count.click();
   await expect(page.locator(`[data-dag-cal-item="${idea}"]`)).toBeVisible();
-});
-
-test("a week's all-day row shows three lanes, then how many more, which unfolds it", async ({ page }) => {
-  const names = ["one", "two", "three", "four", "five"].map((n) => write(`busy-${n}`, `Busy ${n}`, ["start: 2031-03-12"]));
-  await calendar(page, "calendar=week&date=2031-03-12", names[0]);
-  const row = page.locator("[data-dag-cal-allday]");
-  await expect(row.locator("[data-dag-cal-item]")).toHaveCount(3);
-  const more = row.locator('[data-dag-cal-allday-more="2031-03-12"]');
-  await expect(more).toHaveText("2 more");
-  await more.click();
-  await expect(row.locator("[data-dag-cal-item]")).toHaveCount(5);
-  await row.locator("[data-dag-cal-allday-less]").click();
-  await expect(row.locator("[data-dag-cal-item]")).toHaveCount(3);
 });
 
 test("the week starts on the day Settings says, Monday until then", async ({ page }) => {
@@ -178,7 +172,7 @@ test("the week starts on the day Settings says, Monday until then", async ({ pag
   await page.locator("[data-dag-setting-week-start]").selectOption("0");
   await page.keyboard.press("Escape");
   await expect(page.locator("[data-dag-calendar]")).toHaveAttribute("data-dag-calendar-first", "2031-03-09");
-  await expect(page.locator(".dag-cal-cols__weekday").first()).toHaveText("Sun");
+  await expect(page.locator(".dag-cal-list__weekday").first()).toHaveText("Sun");
   await page.locator("[data-dag-calendar-title]").click();
   await expect(page.locator("[data-dag-cal-jump-day]").first()).toHaveAttribute("data-dag-cal-jump-day", "2031-02-23");
   await expect(page.locator(".dag-cal-jump__name").first()).toHaveText("Su");
@@ -337,22 +331,14 @@ test("an event's when opens a card whose names act on the control beside them, a
   await expect(card).toHaveCount(0);
 });
 
-test("a day is one day in hours, and its arrows move a day at a time", async ({ page }) => {
+test("a day is one day, and its arrows move a day at a time", async ({ page }) => {
   const talk = write("talk", "Keynote", ["start: 2031-03-13T09:00Z", "end: 2031-03-13T10:30Z"]);
   await calendar(page, "calendar=day&date=2031-03-13", talk);
-  await expect(page.locator(".dag-cal-column")).toHaveCount(1);
+  await expect(page.locator("[data-dag-cal-list] [data-dag-cal-day]")).toHaveCount(1);
   await expect(page.locator("[data-dag-calendar]")).toHaveAttribute("data-dag-calendar-first", "2031-03-13");
   await expect(page.locator("[data-dag-calendar]")).toHaveAttribute("data-dag-calendar-last", "2031-03-13");
   await expect(page.locator("[data-dag-calendar-title]")).toHaveText("Thu 13 Mar 2031");
-  /* In its day's column, at its hour, as tall as it lasts. */
-  const block = page.locator(`[data-dag-cal-column="2031-03-13"] [data-dag-cal-item="${talk}"]`);
-  await expect(block).toBeVisible();
-  const style = await block.getAttribute("style");
-  const at = await page.evaluate(
-    () => new Date("2031-03-13T09:00Z").getHours() * 60 + new Date("2031-03-13T09:00Z").getMinutes(),
-  );
-  expect(style).toContain(`--at: ${at}`);
-  expect(style).toContain("--len: 90");
+  await expect(page.locator(`[data-dag-cal-day="2031-03-13"] [data-dag-cal-item="${talk}"]`)).toBeVisible();
 
   await page.locator("[data-dag-calendar-next]").click();
   await expect(page.locator("[data-dag-calendar]")).toHaveAttribute("data-dag-calendar-first", "2031-03-14");
@@ -367,56 +353,27 @@ test("a day is one day in hours, and its arrows move a day at a time", async ({ 
   await expect(page.locator("[data-dag-calendar]")).toHaveAttribute("data-dag-calendar-first", "2031-03-20");
 });
 
-test("a drag in the hour grid makes an event with that start and end, beside the project, naming it", async ({ page }) => {
-  write("anchor", "Anchor", ["start: 2031-03-12"]);
+/** A week's list, and the card a press on the empty part of Wednesday the 12th opens. */
+async function pressWednesday(page: Page) {
+  write("anchor", "Anchor", ["start: 2031-03-10"]);
   await calendar(page, "calendar=week&date=2031-03-12", `${folder}/anchor`);
-  /* From 10:00 to 11:30. The grid opens scrolled to the working day, so both are on screen, and the
-     column's box — most of it scrolled out of the top — still says where each minute is. */
-  const column = page.locator('[data-dag-cal-column="2031-03-12"]');
-  const b = (await column.boundingBox())!;
-  const minute = b.height / 1440;
-  const x = b.x + b.width / 2;
-  await page.mouse.move(x, b.y + 600 * minute + 2);
-  await page.mouse.down();
-  await page.mouse.move(x, b.y + 650 * minute, { steps: 4 });
-  await page.mouse.move(x, b.y + 680 * minute, { steps: 4 });
-  await page.mouse.up();
+  const wed = (await dayOfList(page, "2031-03-12").boundingBox())!;
+  await page.mouse.click(wed.x + wed.width / 2, wed.y + wed.height - 20);
+  return page.locator("[data-dag-calendar-new]");
+}
 
-  const card = page.locator("[data-dag-calendar-new]");
-  await expect(card).toBeVisible();
-  await expect(card.locator("[data-dag-calendar-new-when]")).toContainText("10:00 – 11:30");
-  await card.locator("[data-dag-calendar-new-title]").fill("Planning");
-  await card.locator("[data-dag-calendar-new-title]").press("Enter");
-  await expect(card).toHaveCount(0);
-
-  await expect
-    .poll(() => read("Planning"))
-    .toMatch(joined("kind: event\\nstart: 2031-03-12T10:00[+-]\\d{2}:\\d{2}\\nend: 2031-03-12T11:30[+-]\\d{2}:\\d{2}\\n"));
-  await expect(page.locator(`[data-dag-cal-item="${folder}/Planning"]`)).toBeVisible();
-});
-
-test("the card's times are the drag's, and editing them changes the event it makes", async ({ page }) => {
-  write("anchor", "Anchor", ["start: 2031-03-12"]);
-  await calendar(page, "calendar=week&date=2031-03-12", `${folder}/anchor`);
-  /* A drag from 10:00 to 11:30 on the Wednesday, as the test above makes one. */
-  const column = page.locator('[data-dag-cal-column="2031-03-12"]');
-  const b = (await column.boundingBox())!;
-  const minute = b.height / 1440;
-  const x = b.x + b.width / 2;
-  await page.mouse.move(x, b.y + 600 * minute + 2);
-  await page.mouse.down();
-  await page.mouse.move(x, b.y + 680 * minute, { steps: 4 });
-  await page.mouse.up();
-
-  const card = page.locator("[data-dag-calendar-new]");
+test("the card's day is the press's, and its times, set in it, are the event it makes, beside the project", async ({ page }) => {
+  const card = await pressWednesday(page);
   const startDay = card.locator("[data-dag-calendar-new-start-day]");
   const startTime = card.locator("[data-dag-calendar-new-start-time]");
   const endDay = card.locator("[data-dag-calendar-new-end-day]");
   const endTime = card.locator("[data-dag-calendar-new-end-time]");
   await expect(startDay).toHaveValue("2031-03-12");
-  await expect(startTime).toHaveValue("10:00");
   await expect(endDay).toHaveValue("2031-03-12");
-  await expect(endTime).toHaveValue("11:30");
+  await card.locator("[data-dag-calendar-new-allday]").uncheck();
+  await startTime.fill("10:00");
+  await endTime.fill("11:30");
+  await expect(card.locator("[data-dag-calendar-new-when]")).toContainText("10:00 – 11:30");
 
   /* A start moved keeps the length, as the event bar does, and the end is set afterwards. */
   await startTime.fill("14:15");
@@ -442,24 +399,15 @@ test("the card's times are the drag's, and editing them changes the event it mak
         "Bring the roadmap\\.\\n",
       ),
     );
-  await expect(page.locator(`[data-dag-cal-column="2031-03-12"] [data-dag-cal-item="${folder}/Planning"]`)).toBeVisible();
-  await expect(page.locator(`[data-dag-cal-column="2031-03-13"] [data-dag-cal-item="${folder}/Planning"]`)).toBeVisible();
+  await expect(dayOfList(page, "2031-03-12").locator(`[data-dag-cal-item="${folder}/Planning"]`)).toBeVisible();
+  await expect(dayOfList(page, "2031-03-13").locator(`[data-dag-cal-item="${folder}/Planning"]`)).toBeVisible();
 });
 
-test("the all-day switch takes the new event to the all-day row", async ({ page }) => {
-  write("anchor", "Anchor", ["start: 2031-03-12"]);
-  await calendar(page, "calendar=week&date=2031-03-12", `${folder}/anchor`);
-  const column = page.locator('[data-dag-cal-column="2031-03-12"]');
-  const b = (await column.boundingBox())!;
-  const minute = b.height / 1440;
-  const x = b.x + b.width / 2;
-  await page.mouse.move(x, b.y + 600 * minute + 2);
-  await page.mouse.down();
-  await page.mouse.move(x, b.y + 680 * minute, { steps: 4 });
-  await page.mouse.up();
-
-  const card = page.locator("[data-dag-calendar-new]");
-  await expect(card.locator("[data-dag-calendar-new-start-time]")).toHaveValue("10:00");
+test("the all-day switch takes the new event's times away and back, and all day it is a mark", async ({ page }) => {
+  const card = await pressWednesday(page);
+  await expect(card.locator("[data-dag-calendar-new-start-time]")).toHaveCount(0);
+  await card.locator("[data-dag-calendar-new-allday]").uncheck();
+  await expect(card.locator("[data-dag-calendar-new-start-time]")).toHaveValue("09:00");
   await card.locator("[data-dag-calendar-new-allday]").check();
   /* No time to set on an all-day event: the two fields go and the summary says the day. */
   await expect(card.locator("[data-dag-calendar-new-start-time]")).toHaveCount(0);
@@ -471,8 +419,9 @@ test("the all-day switch takes the new event to the all-day row", async ({ page 
   await expect(card).toHaveCount(0);
 
   await expect.poll(() => read("Offsite")).toMatch(joined("kind: event\\nstart: 2031-03-12\\n"));
-  await expect(page.locator(`[data-dag-cal-allday] [data-dag-cal-item="${folder}/Offsite"]`)).toBeVisible();
-  await expect(page.locator(`.dag-cal-column [data-dag-cal-item="${folder}/Offsite"]`)).toHaveCount(0);
+  const row = page.locator(`[data-dag-cal-item="${folder}/Offsite"]`);
+  await expect(row).toHaveAttribute("data-dag-cal-mark", "");
+  await expect(row.locator(".dag-cal-row__word")).toHaveText("All day");
 });
 
 test("a click on a month's day asks for an all-day event on it, and Escape leaves nothing", async ({ page }) => {
@@ -654,19 +603,18 @@ test("a task is drawn on the day it is picked for in a week, and in a month only
   const deadline = page.locator(`[data-dag-cal-item="${ship}"][data-dag-cal-as="deadline"]`);
   await expect(onDay).toHaveAttribute("title", /Picked for 2031-03-12/);
   await expect(deadline).toHaveAttribute("title", /Due 2031-03-14/);
-  /* The day sits in Wednesday's column, the deadline in Friday's: two columns apart. */
-  const cell = async (d: string) => (await page.locator(`.dag-cal-allday [data-dag-cal-day="${d}"]`).boundingBox())!;
-  const a = (await onDay.boundingBox())!;
-  const b = (await deadline.boundingBox())!;
-  expect(Math.round(b.x - a.x)).toBe(Math.round((await cell("2031-03-14")).x - (await cell("2031-03-12")).x));
-  /* A pick is set where the week is planned, not dragged; the deadline moves as a task's dates do. */
-  await expect(onDay).not.toHaveAttribute("data-movable", "");
-  await expect(deadline).toHaveAttribute("data-movable", "");
+  /* The pick is a row of Wednesday, the deadline one of Friday. */
+  await expect(dayOfList(page, "2031-03-12").locator(`[data-dag-cal-item="${ship}"]`)).toHaveAttribute("data-dag-cal-as", "day");
+  await expect(dayOfList(page, "2031-03-14").locator(`[data-dag-cal-item="${ship}"]`)).toHaveAttribute(
+    "data-dag-cal-as",
+    "deadline",
+  );
 
   /* A month holds what is fixed (#744, C3.3): the deadline, and no pick. */
   await page.locator('[data-dag-calendar-view="month"]').click();
   await expect(items).toHaveCount(1);
   await expect(deadline).toHaveCount(1);
+  /* There the deadline moves as a task's dates do; nothing in a list is moved by a drag (#747). */
   await expect(deadline).toHaveAttribute("data-movable", "");
 });
 
@@ -712,18 +660,24 @@ test("an all-day event and one from Wednesday to Friday are one bar each, and a 
   await expect(bar.locator("[data-dag-cal-place]")).toHaveText("12 Rue Tarik Ibn Ziad");
   await expect(bar).toHaveAttribute("title", /12 Rue Tarik Ibn Ziad/);
 
-  /* The week: both in the all-day row, the trip one item across three columns; the call an hour in the grid. */
+  /* The week as lists: the trip is on each of its days, all day; the call at its time. */
   await page.goto(page.url().replace("calendar=month", "calendar=week"));
-  const row = page.locator("[data-dag-cal-allday]");
-  await expect(row.locator(`[data-dag-cal-item="${trip}"]`)).toHaveCount(1);
-  await expect(row.locator(`[data-dag-cal-item="${trip}"]`)).toHaveCSS("grid-column-end", "span 3");
-  await expect(row.locator(`[data-dag-cal-item="${day}"]`)).toHaveCount(1);
-  const block = page.locator(`[data-dag-cal-column] [data-dag-cal-item="${call}"]`);
-  await expect(block).toHaveCount(1);
-  const hour = (await page.locator('[data-dag-cal-column="2031-03-12"]').boundingBox())!.height / 24;
-  const b = (await block.boundingBox())!;
-  expect(Math.abs(b.height + 2 - hour)).toBeLessThan(2);
-  await expect(block.locator("[data-dag-cal-place]")).toHaveText("https://meet.example.com/abc");
+  for (const d of ["2031-03-12", "2031-03-13", "2031-03-14"])
+    await expect(dayOfList(page, d).locator(`[data-dag-cal-item="${trip}"] .dag-cal-row__word`)).toHaveText("All day");
+  await expect(page.locator(`[data-dag-cal-item="${call}"]`)).toHaveCount(1);
+  /* A day has the room for the fact, which is the place. */
+  await page.goto(page.url().replace("calendar=week", "calendar=day").replace("2031-03-12", "2031-03-13"));
+  await expect(page.locator(`[data-dag-cal-item="${call}"] [data-dag-cal-place]`)).toHaveText("https://meet.example.com/abc");
+
+  /* The hours (#743): the call is an hour tall. */
+  await page.addInitScript(() => localStorage.setItem("dag:calendar-day-layout", "hours"));
+  await page.reload();
+  const grid = page.locator("[data-dag-cal-hrs]");
+  const block = page.locator(`[data-dag-cal-hrs-column] [data-dag-cal-item="${call}"]`);
+  await expect(block).toBeVisible({ timeout: 15_000 });
+  const hours = Number(await grid.getAttribute("data-dag-cal-hrs-to")) - Number(await grid.getAttribute("data-dag-cal-hrs-from"));
+  const hour = (await page.locator("[data-dag-cal-hrs-column]").boundingBox())!.height / hours;
+  expect(Math.abs((await block.boundingBox())!.height - hour)).toBeLessThan(3);
 });
 
 test("an event's place is a field under its where: a link opens, an address is shown as written", async ({ page }) => {
@@ -765,54 +719,9 @@ test("an event's place is a field under its where: a link opens, an address is s
   await expect(place).toHaveText("https://meet.example.com/abc");
 });
 
-test("a drag in the hour grid moves an event by quarter hours and days, keeping its length; Escape puts it back", async ({
-  page,
-}) => {
-  /* In UTC, and every expectation read in the browser: the machine's Node and its Chromium need not
-     agree about a zone's offset in 2031, and the browser's is the one the grid is drawn in. */
-  const talk = write("talk", "Keynote", ["start: 2031-03-12T09:00Z", "end: 2031-03-12T10:30Z"]);
-  write("idea", "An idea", [], "Made today, so it is not in this week.\n");
-  await calendar(page, "calendar=week&date=2031-03-12", talk);
-  const block = page.locator(`[data-dag-cal-item="${talk}"]`);
-  const col = async (d: string) => (await page.locator(`[data-dag-cal-column="${d}"]`).boundingBox())!;
-  const c12 = await col("2031-03-12");
-  const c13 = await col("2031-03-13");
-  const hour = c12.height / 24;
-  const b = (await block.boundingBox())!;
-  const from = { x: b.x + b.width / 2, y: b.y + 8 };
-
-  /* Escape while it is held puts it back, and writes nothing. */
-  const before = read("talk");
-  await drag(page, from, 0, hour * 3, async () => {
-    await expect(page.locator("[data-dag-cal-moving-to]")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator("[data-dag-cal-moving-to]")).toHaveCount(0);
-  });
-  await page.waitForTimeout(300);
-  expect(read("talk")).toBe(before);
-
-  /* A day on and an hour and a quarter later, the ghost saying when it would start. */
-  const wall = (iso: string) => page.evaluate((at) => new Date(at).toTimeString().slice(0, 5), iso);
-  const starts = await wall("2031-03-13T10:15Z");
-  const ends = await wall("2031-03-13T11:45Z");
-  await drag(page, from, c13.x - c12.x, hour * 1.25, async () => {
-    await expect(page.locator(`[data-dag-cal-column="2031-03-13"] [data-dag-cal-moving-to="${starts}"]`)).toBeVisible();
-  });
-  await expect
-    .poll(() => read("talk"))
-    .toMatch(new RegExp(`start: 2031-03-13T${starts}[+-]\\d{2}:\\d{2}\nend: 2031-03-13T${ends}[+-]\\d{2}:\\d{2}\n`));
-  await expect(page.locator(`[data-dag-cal-column="2031-03-13"] [data-dag-cal-item="${talk}"]`)).toBeVisible();
-  expect(new URL(page.url()).searchParams.get("note")).toBeNull();
-
-  /* And a press that does not move is still a click that opens it. */
-  await page.locator(`[data-dag-cal-item="${talk}"]`).click();
-  await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(talk);
-});
-
-test("an end is pulled: a bar's by days, a task's due date, a block's by quarter hours", async ({ page }) => {
+test("an end is pulled in a month: a bar's by days, and a task's due date", async ({ page }) => {
   const trip = write("trip", "Conference", ["start: 2031-03-12", "end: 2031-03-14"]);
   const ship = write("ship", "Ship it", ["kind: task", "state: todo", "start: 2031-03-10", "due: 2031-03-11"]);
-  const talk = write("talk", "Keynote", ["start: 2031-03-12T09:00Z", "end: 2031-03-12T10:30Z"]);
   await calendar(page, "calendar=month&date=2031-03-15", trip);
   const cell = async (d: string) => (await page.locator(`.dag-cal-month [data-dag-cal-day="${d}"]`).boundingBox())!;
   const step = (await cell("2031-03-13")).x - (await cell("2031-03-12")).x;
@@ -831,52 +740,6 @@ test("an end is pulled: a bar's by days, a task's due date, a block's by quarter
   /* The task's due date two later; its start stays. */
   await drag(page, await mid(`[data-dag-cal-item="${ship}"] [data-dag-cal-edge="end"]`), step * 2, 0);
   await expect.poll(() => read("ship")).toContain("start: 2031-03-10\ndue: 2031-03-13\n");
-
-  /* A block's bottom half an hour lower, the ghost saying where it would end. */
-  await page.goto(page.url().replace("calendar=month&date=2031-03-15", "calendar=week&date=2031-03-12"));
-  const block = page.locator(`[data-dag-cal-item="${talk}"]`);
-  await expect(block).toBeVisible();
-  const hour = (await page.locator('[data-dag-cal-column="2031-03-12"]').boundingBox())!.height / 24;
-  const wall = (iso: string) => page.evaluate((at) => new Date(at).toTimeString().slice(0, 5), iso);
-  const starts = await wall("2031-03-12T09:00Z");
-  const ends = await wall("2031-03-12T11:00Z");
-  await drag(page, await mid(`[data-dag-cal-item="${talk}"] [data-dag-cal-edge="end"]`), 0, hour / 2, async () => {
-    await expect(page.locator(`[data-dag-cal-moving-end="${ends}"]`)).toBeVisible();
-  });
-  await expect
-    .poll(() => read("talk"))
-    .toMatch(new RegExp(`start: 2031-03-12T09:00Z\nend: 2031-03-12T${ends}[+-]\\d{2}:\\d{2}\n`));
-  expect(starts).toBe(await wall("2031-03-12T09:00Z"));
-});
-
-test("a timed event let go on the all-day row is all day there, and an all-day one let go in the grid is an hour", async ({
-  page,
-}) => {
-  const talk = write("talk", "Keynote", ["start: 2031-03-12T09:00Z", "end: 2031-03-12T10:00Z"]);
-  const trip = write("trip", "Offsite", ["start: 2031-03-13"]);
-  await calendar(page, "calendar=week&date=2031-03-12", talk);
-  const box = async (sel: string) => (await page.locator(sel).boundingBox())!;
-
-  const b = await box(`[data-dag-cal-item="${talk}"]`);
-  const cell = await box('.dag-cal-allday [data-dag-cal-day="2031-03-14"]');
-  const from = { x: b.x + b.width / 2, y: b.y + 8 };
-  await drag(page, from, cell.x + cell.width / 2 - from.x, cell.y + cell.height / 2 - from.y, async () => {
-    await expect(page.locator('.dag-cal-allday [data-dag-cal-day="2031-03-14"][data-dag-cal-picked]')).toHaveCount(1);
-  });
-  await expect.poll(() => read("talk")).toMatch(/start: 2031-03-14\n---/);
-  await expect(page.locator(`.dag-cal-allday [data-dag-cal-item="${talk}"]`)).toBeVisible();
-
-  /* An all-day bar into the grid, inside the quarter hour from two in the afternoon on the 15th. */
-  const t = await box(`[data-dag-cal-item="${trip}"]`);
-  const col = await box('[data-dag-cal-column="2031-03-15"]');
-  const hour = col.height / 24;
-  const start = { x: t.x + 12, y: t.y + t.height / 2 };
-  await page.locator('[data-dag-cal-column="2031-03-15"]').scrollIntoViewIfNeeded();
-  const col2 = await box('[data-dag-cal-column="2031-03-15"]');
-  await drag(page, start, col2.x + col2.width / 2 - start.x, col2.y + hour * 14 + hour / 8 - start.y, async () => {
-    await expect(page.locator('[data-dag-cal-column="2031-03-15"] [data-dag-cal-moving-to="14:00"]')).toBeVisible();
-  });
-  await expect.poll(() => read("trip")).toMatch(/start: 2031-03-15T14:00[+-]\d{2}:\d{2}\nend: 2031-03-15T15:00[+-]\d{2}:\d{2}\n/);
 });
 
 /*
@@ -1010,7 +873,7 @@ test("the switch is Day, Week and Month; it opens on this week, and on the range
   await expect(cal).toHaveAttribute("data-dag-calendar", "week", { timeout: 15_000 });
   await page.goto(page.url().replace("calendar=1", "calendar=days&days=3&date=2031-03-11"));
   await expect(cal).toHaveAttribute("data-dag-calendar", "week", { timeout: 15_000 });
-  await expect(page.locator(".dag-cal-column")).toHaveCount(7);
+  await expect(page.locator("[data-dag-cal-list] [data-dag-cal-day]")).toHaveCount(7);
   /* And back, so the next test in this browser profile is where it expects. */
   await page.evaluate(() => localStorage.removeItem("dag:calendar-view"));
 });
@@ -1176,4 +1039,223 @@ test("answering all moves the series' one file and every occurrence follows; Esc
     await expect(page.locator(`[data-dag-cal-item="${review}"][data-dag-cal-occurrence="${d}"]`)).toHaveCount(1);
   await expect(page.locator(`[data-dag-cal-item="${review}"]`)).toHaveCount(3);
   expect(fs.readdirSync(dir).sort()).toEqual(["project.note.md", "review.note.md"]);
+});
+
+/* -- a week and a day, as lists (#742) --------------------------------------------------------- */
+
+const list = (page: Page) => page.locator("[data-dag-cal-list]");
+const dayOfList = (page: Page, day: string) => list(page).locator(`[data-dag-cal-day="${day}"]`);
+
+/** The items a day of a list holds, from the top, by the note each opens. */
+const heldBy = (page: Page, day: string): Promise<(string | null)[]> =>
+  dayOfList(page, day)
+    .locator("[data-dag-cal-item]")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-cal-item")));
+
+test("at 1440px a week is seven columns of one width, and every name is read whole", { tag: "@smoke" }, async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.setFixedTime(new Date("2031-03-13T12:00:00Z"));
+  const long = write("long", "Quarterly planning with the whole finance department", [
+    "start: 2031-03-11T09:00Z",
+    "end: 2031-03-11T10:00Z",
+  ]);
+  write("due", "Photograph the studio and send the pictures", ["kind: task", "state: todo", "due: 2031-03-15"]);
+  const done = write("done", "Old thing", ["kind: task", "state: done", "week: 2031-W11", "day: 2031-03-12"]);
+  await calendar(page, "calendar=week&date=2031-03-13", long);
+
+  await expect(list(page)).toHaveAttribute("data-dag-cal-list", "columns");
+  /* A past day keeps its column and its width: Monday to Wednesday as wide as the rest. */
+  const widths = await list(page)
+    .locator("[data-dag-cal-day]")
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+  expect(widths).toHaveLength(7);
+  for (const w of widths) {
+    expect(w).toBeGreaterThanOrEqual(119.5);
+    expect(Math.abs(w - widths[0]!)).toBeLessThan(1.5);
+  }
+  await expect(dayOfList(page, "2031-03-12")).toHaveAttribute("data-past", "");
+
+  /* No name is cut: the long one takes the lines it needs. */
+  const cut = await list(page)
+    .locator("[data-dag-cal-item]")
+    .evaluateAll((els) =>
+      els.flatMap((el) => {
+        const name = el.querySelector(".dag-cal-row__name")!;
+        const box = el.getBoundingClientRect();
+        const out = [...name.getClientRects()].some((r) => r.right > box.right + 0.5);
+        return el.scrollWidth > el.clientWidth + 1 || getComputedStyle(name).textOverflow === "ellipsis" || out
+          ? [el.textContent]
+          : [];
+      }),
+    );
+  expect(cut).toEqual([]);
+  expect((await page.locator(`[data-dag-cal-item="${long}"]`).boundingBox())!.height).toBeGreaterThan(40);
+
+  /* Done is said by the state mark: nothing is struck through. */
+  const finished = page.locator(`[data-dag-cal-item="${done}"]`);
+  await expect(finished.getByRole("img", { name: "Done" })).toBeVisible();
+  await expect(finished.locator(".dag-cal-row__name")).toHaveCSS("text-decoration-line", "none");
+  /* Today is a filled disc on its number. */
+  const disc = dayOfList(page, "2031-03-13").locator(".dag-cal-list__n");
+  await expect(disc).toHaveCSS("border-radius", "50%");
+  await expect(disc).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});
+
+/* Thursday at 1024px; and at 390px the week's last day, which has to reach the top too. */
+for (const [width, height, today] of [
+  [1024, 768, "2031-03-13"],
+  [390, 844, "2031-03-16"],
+] as const) {
+  test(`at ${width}px the week is its days down the page, and opens at today`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.clock.setFixedTime(new Date(`${today}T12:00:00Z`));
+    const names = [10, 11, 12, 13, 14, 15, 16].map((d) =>
+      write(`on-${d}`, `Meeting of the ${d}th`, [`start: 2031-03-${d}T15:00Z`]),
+    );
+    await calendar(page, "calendar=week&date=2031-03-13", names[0]);
+
+    await expect(list(page)).toHaveAttribute("data-dag-cal-list", "bands");
+    const band = list(page).locator("[data-dag-cal-day][data-today]");
+    await expect(band).toHaveAttribute("data-dag-cal-day", today);
+    const offset = async () => (await band.boundingBox())!.y - (await list(page).boundingBox())!.y;
+    await expect.poll(async () => Math.abs(await offset())).toBeLessThan(2);
+    /* The earlier days are above it, a scroll away, and each band is as wide as the list. */
+    await expect(dayOfList(page, "2031-03-10")).not.toBeInViewport();
+    await list(page).evaluate((el) => el.scrollTo(0, 0));
+    await expect(dayOfList(page, "2031-03-10")).toBeInViewport();
+    const [a, b] = [(await dayOfList(page, "2031-03-10").boundingBox())!, (await band.boundingBox())!];
+    expect(Math.abs(a.width - b.width)).toBeLessThan(1.5);
+    /* Where the person scrolled is theirs: a change of size does not take it back. */
+    await page.setViewportSize({ width, height: height - 60 });
+    await expect(dayOfList(page, "2031-03-10")).toBeInViewport();
+  });
+}
+
+test("a day holds its marks, its events by time, its tasks and the notes' count; what is over is quiet", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  /* Today, since a note is on the day it was really made; at noon, so one event is an hour over. */
+  const day = today();
+  await page.clock.setFixedTime(new Date(`${day}T12:00:00Z`));
+  const due = write("due", "Report", ["kind: task", "state: todo", `due: ${day}`]);
+  const later = write("later", "Review", [`start: ${day}T14:00Z`, `end: ${day}T15:00Z`]);
+  const early = write("early", "Standup", [`start: ${day}T10:00Z`, `end: ${day}T11:00Z`]);
+  const pick = write("pick", "Write it up", ["kind: task", "state: todo", `week: ${weekHolding(day, 1)}`, `day: ${day}`]);
+  const idea = write("idea", "An idea");
+  await calendar(page, `calendar=day&date=${day}`, due);
+
+  await expect(list(page)).toHaveAttribute("data-dag-cal-list", "day");
+  await expect.poll(() => heldBy(page, day)).toEqual([due, early, later, pick]);
+  await expect(dayOfList(page, day).locator(".dag-cal-list__rule")).toHaveCount(1);
+  const count = dayOfList(page, day).locator("[data-dag-cal-notes]");
+  await expect(count).toHaveText("1 note made");
+  const row = (name: string) => page.locator(`[data-dag-cal-item="${name}"]`);
+  expect((await count.boundingBox())!.y).toBeGreaterThan((await row(pick).boundingBox())!.y);
+
+  await expect(row(early)).toHaveAttribute("data-quiet", "");
+  await expect(row(later)).not.toHaveAttribute("data-quiet", "");
+  const ink = (name: string) => row(name).evaluate((el) => getComputedStyle(el).color);
+  expect(await ink(early)).not.toBe(await ink(later));
+
+  /* A day is a reading column, a row one line of time, name and fact. */
+  expect((await dayOfList(page, day).locator(".dag-cal-list__rows").boundingBox())!.width).toBeLessThanOrEqual(651);
+  await expect(row(early).locator(".dag-cal-row__fact")).toHaveText("1 h");
+
+  /* The count unfolds the notes under it, from the keyboard, and its ring shows. */
+  await count.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(count).toBeFocused();
+  await expect(count).not.toHaveCSS("box-shadow", "none");
+  await page.keyboard.press("Enter");
+  await expect(count).toHaveAttribute("aria-expanded", "true");
+  await expect.poll(() => heldBy(page, day)).toEqual([due, early, later, pick, idea]);
+});
+
+test("a day's heading opens the day, and the keyboard reaches it, each row and its menu", async ({ page }) => {
+  const talk = write("talk", "Keynote", ["start: 2031-03-10T09:00Z"]);
+  await calendar(page, "calendar=week&date=2031-03-10", talk);
+  const head = page.locator('[data-dag-cal-day-open="2031-03-10"]');
+  await expect(head).toHaveAccessibleName("Open Monday 10 March");
+  const row = page.locator(`[data-dag-cal-item="${talk}"]`);
+
+  await head.focus();
+  await page.keyboard.press("Tab");
+  await expect(row).toBeFocused();
+  await expect(row).not.toHaveCSS("box-shadow", "none");
+  await page.keyboard.press("Shift+Tab");
+  await expect(head).toBeFocused();
+  await expect(head).not.toHaveCSS("box-shadow", "none");
+
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Shift+F10");
+  await expect(page.locator("[data-dag-cal-menu]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+
+  await head.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-calendar]")).toHaveAttribute("data-dag-calendar", "day");
+  await expect(page.locator("[data-dag-calendar]")).toHaveAttribute("data-dag-calendar-first", "2031-03-10");
+});
+
+test("a press on the empty part of a day in a list asks for an event on it, and a drag across days for one over them", async ({
+  page,
+}) => {
+  write("anchor", "Anchor", ["start: 2031-03-10"]);
+  await calendar(page, "calendar=week&date=2031-03-12", `${folder}/anchor`);
+  const wed = (await dayOfList(page, "2031-03-12").boundingBox())!;
+  const fri = (await dayOfList(page, "2031-03-14").boundingBox())!;
+  await page.mouse.click(wed.x + wed.width / 2, wed.y + wed.height - 20);
+  const card = page.locator("[data-dag-calendar-new]");
+  await expect(card.locator("[data-dag-calendar-new-when]")).toContainText("Wed, Mar 12, 2031");
+  await card.locator("[data-dag-calendar-new-title]").press("Escape");
+  await expect(card).toHaveCount(0);
+
+  await page.mouse.move(wed.x + wed.width / 2, wed.y + wed.height - 20);
+  await page.mouse.down();
+  await page.mouse.move(fri.x + fri.width / 2, fri.y + fri.height - 20, { steps: 6 });
+  await page.mouse.up();
+  await card.locator("[data-dag-calendar-new-title]").fill("Retreat");
+  await card.locator("[data-dag-calendar-new-make]").click();
+  await expect.poll(() => read("Retreat")).toMatch(joined("kind: event\\nstart: 2031-03-12\\nend: 2031-03-14\\n"));
+});
+
+test.describe("a week's list under a finger", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("a swipe scrolls and asks for nothing; a tap on the empty part of a day asks for an event", async ({ page }) => {
+    const names = [10, 11, 12, 13, 14, 15, 16].flatMap((d) =>
+      [9, 11, 14].map((h) =>
+        write(`at-${d}-${h}`, `Meeting ${d} at ${h}`, [`start: 2031-03-${d}T${String(h).padStart(2, "0")}:00Z`]),
+      ),
+    );
+    await calendar(page, "calendar=week&date=2031-03-12", names[0]);
+    await expect(list(page)).toHaveAttribute("data-dag-cal-list", "bands");
+    const card = page.locator("[data-dag-calendar-new]");
+    /* Under a day's heading, beside its rows: nothing is there. */
+    const empty = async (day: string) => {
+      const b = (await dayOfList(page, day).boundingBox())!;
+      return { x: b.x + 12, y: b.y + b.height - 8 };
+    };
+
+    const from = await empty("2031-03-12");
+    const touch = await page.context().newCDPSession(page);
+    const send = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+      touch.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: from.x, y }] });
+    await send("touchStart", from.y);
+    for (let up = 20; up <= 200; up += 20) await send("touchMove", from.y - up);
+    await send("touchEnd");
+    await expect.poll(() => list(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(50);
+    await expect(card).toHaveCount(0);
+
+    /* The fling runs on after the finger has gone: back to the top once it has stopped. */
+    await expect(async () => {
+      await list(page).evaluate((el) => el.scrollTo(0, 0));
+      await page.waitForTimeout(200);
+      expect(await list(page).evaluate((el) => el.scrollTop)).toBe(0);
+    }).toPass({ timeout: 10_000 });
+    const at = await empty("2031-03-12");
+    await page.touchscreen.tap(at.x, at.y);
+    await expect(card.locator("[data-dag-calendar-new-when]")).toContainText("Wed, Mar 12, 2031");
+  });
 });

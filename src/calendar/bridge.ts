@@ -1,16 +1,18 @@
 /**
- * Today's calendar, drawn from the range answer (#740) until wave 2 redraws it.
+ * The month and the hours, drawn from the range answer (#740) until wave 2 redraws them. A week and
+ * a day as lists read the answer's days directly (`list.ts`, #742).
  *
- * The page's month, week, rows and run of days are drawn from `CalItem`s (`model.ts`); since #740
+ * The month's grid and a week's or a day's hours are drawn from `CalItem`s (`model.ts`); since #740
  * those items are read off `calendarDays` (`range.ts`) — the answer `GET /__board/calendar` gives —
  * rather than off the listing directly, so the page and the route say one thing. **This changes the
- * data, not the drawing**: what the answer holds that today's drawing has no place for (a project's
- * milestone or target, a week's side, next week) is left for wave 2, and what today's drawing shows
- * that the answer keeps elsewhere is put back where it was drawn —
+ * data, not the drawing**: what the answer holds that those drawings have no place for (a project's
+ * milestone or target, a week's side, next week) is left for wave 2, and what they show that the
+ * answer keeps elsewhere is put back where it was drawn —
  *
  * - a deadline is one bar from the task's `start:` to its `due:`, as it was;
  * - a task picked for a day already past and not finished, which the answer moves to its week's side,
- *   is still drawn on that day (in a week and a day: a month draws no pick, `month.ts`);
+ *   is still among that day's items, though no view draws it there: a week's and a day's lists read
+ *   the answer, where it is on the side, and a month draws no pick (`month.ts`);
  * - each note made on a day is still a row on it, from the day's list behind its count.
  *
  * No browser, no React: plain arithmetic, held by `test/calendar-range.test.ts`.
@@ -22,7 +24,7 @@ function assertNever(x: never): never {
   throw new Error(`not a mark: ${JSON.stringify(x)}`);
 }
 
-function eventItem(e: RangeEvent): CalItem {
+export function eventItem(e: RangeEvent): CalItem {
   return {
     kind: "event",
     name: e.name,
@@ -109,7 +111,7 @@ export function itemsOfDays(
     if (show.has(item.kind) && !out.has(key) && keep(item.name)) out.set(key, item);
   };
   for (const d of answer.days) for (const one of dayItems(d)) put(one);
-  /* A pick gone back to its week's side — its day past, not finished — is still drawn on that day. */
+  /* A pick gone back to its week's side — its day past, not finished — is still among its day's items. */
   for (const w of answer.weeks)
     for (const t of w.noDay)
       if (t.task.day && t.task.day >= first && t.task.day <= last) put([`task\u0000${t.name}\u0000day`, dayItem(t, t.task.day)]);
