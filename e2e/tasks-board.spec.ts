@@ -191,6 +191,62 @@ test("each place remembers whether it was a board", async ({ page }) => {
   await expect(page.locator('[data-dag-tasks="list"]')).toBeVisible();
 });
 
+test("a project's page offers the board too: its own cards, moved by S and a number, N into its Backlog", async ({ page }) => {
+  const called = `Plan ${folder}`;
+  const project = write("plan", called, ["kind: project", "state: active", "milestones:", "  - Beta, 2099-01-05"]);
+  const a = write("a", "Alpha", ["kind: task", "state: todo", `project: ${called}`, "milestone: Beta"]);
+  write("other", "Not in it");
+  const main = page.locator("[data-dag-projectpage]");
+  const display = page.locator("[data-dag-tasks-display-button]");
+  const choose = async (layout: "list" | "board") => {
+    await display.click();
+    await page.locator(`[data-dag-project-display] [data-dag-tasks-layout="${layout}"]`).click();
+    await expect(page.locator("[data-dag-project-display]")).toHaveCount(0);
+  };
+
+  await page.goto(`/?note=${project}`);
+  const row = main.locator(`[data-dag-task-row="${a}"] [data-dag-task-open]`);
+  await expect(row).toBeVisible({ timeout: 20_000 });
+  await row.focus();
+  await choose("board");
+  /* The task that had the focus has it, on a board of this project's tasks, which do not name it. */
+  await expect(title(page, a)).toBeFocused();
+  await expect(main.locator("[data-dag-task-card]")).toHaveCount(1);
+  await expect(card(page, a).locator(".dag-project-chip")).toHaveCount(0);
+
+  await page.keyboard.press("s");
+  await page.keyboard.press("5");
+  await expect.poll(() => read("a")).toContain("\nstate: in-review\n");
+  await expect.poll(() => logged(read("a"))).toHaveLength(1);
+  await expect(column(page, "in-review").locator(`[data-dag-task-card="${a}"]`)).toBeVisible();
+  await expect(title(page, a)).toBeFocused();
+
+  /* With no card in hand, N types where a task made here lands: the project's Backlog. */
+  await page.reload();
+  await expect(card(page, a)).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press("n");
+  const field = page.locator('[data-dag-task-add="backlog"]');
+  await expect(field).toBeFocused();
+  await page.keyboard.type(`Bravo ${folder}`);
+  await page.keyboard.press("Enter");
+  const added = main.locator('[data-dag-tasks-column="backlog"] [data-dag-task-card]');
+  await expect(added).toHaveCount(1);
+  const name = (await added.getAttribute("data-dag-task-card"))!;
+  const at = path.join(BOARDS, `${name}.md`);
+  made.push(at);
+  expect(fs.readFileSync(at, "utf8")).toContain(`project: ${called}`);
+
+  /* All tasks narrowed to this project is the same place, and remembers the same. */
+  const ids = ((await (await page.request.get("/__board/list")).json()) as { ids: Record<string, string> }).ids;
+  await page.goto(`/?tasks=1&project=${ids[project]}`);
+  await expect(page.locator('[data-dag-tasks="board"]')).toBeVisible();
+  await page.goto(`/?note=${project}`);
+  await expect(card(page, a)).toBeVisible({ timeout: 20_000 });
+  await choose("list");
+  await expect(main.locator(`[data-dag-task-row="${a}"]`)).toBeVisible();
+  await expect(main.locator("[data-dag-task-card]")).toHaveCount(0);
+});
+
 test("an empty column is its mark and its count; a column folds and opens by hand and by key, and stays so", async ({ page }) => {
   const a = write("a", "Alpha");
   write("b", "Bravo");

@@ -26,9 +26,10 @@ import {
   type Row,
 } from "./taskList";
 import { compareRecent } from "./taskModel";
+import { newTaskAction } from "./taskHeader";
 import { placeProps, TaskSplit, type TaskPlaceProps } from "./TaskBeside";
 import type { PageHeader } from "./Toolbar";
-import { newTaskAction, TaskRow, useTaskLists } from "./Tasks";
+import { TaskRow, useTaskLists } from "./Tasks";
 import { usePlanNow } from "./TaskPlan";
 
 /**

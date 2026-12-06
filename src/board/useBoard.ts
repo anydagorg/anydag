@@ -16,7 +16,7 @@ import { eventText, type EventChange, type NoteEvent } from "../note/event";
 import type { SeriesChange } from "../note/repeat";
 import { UNTITLED } from "../note/format";
 import type { PlanChange } from "../note/plan";
-import type { JoinChange, Joined, Project, ProjectChange } from "../note/project";
+import type { JoinChange, Joined, Project, ProjectChange, ProjectState } from "../note/project";
 import type { Task, TaskChange, TaskState } from "../note/task";
 import { landingOf, taskOf } from "../note/task";
 import { blankTable } from "../table/write";
@@ -1244,6 +1244,14 @@ export const projectCall = async (name: string, change: ProjectChange): Promise<
   const done = await boardCall("project", { name, ...change });
   return done.ok ? null : done.error;
 };
+
+/**
+ * Make a project (`POST /__board/project/create`, #728): a note titled `title` saying `kind: project`,
+ * in the vault's tasks folder, with the state and target date given. A name another project has is
+ * refused, in the server's words.
+ */
+export const createProject = (title: string, change: { state?: ProjectState; target?: string } = {}): Promise<Made> =>
+  made("project/create", { title, ...change });
 
 export const duplicateBoard = (name: string, to?: string, kind: FileKind = "board"): Promise<string | null> =>
   nameFrom("duplicate", { name, to, kind });

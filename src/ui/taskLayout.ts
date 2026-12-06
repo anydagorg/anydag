@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { STATES } from "@/note/task";
 import { readPref, TASKS_VIEW, writeLocal } from "@/settings/prefs";
@@ -61,6 +61,10 @@ export function placeViewsOf(raw: string | null | undefined): PlaceViews {
 
 const NO_FOLDS: ColumnFolds = {};
 
+/* Every page on screen that remembers places holds the one map: a page kept behind another tab hears
+   what this one chose, so its own next choice does not write over it. */
+const holders = new Set<(views: PlaceViews) => void>();
+
 export interface PlaceControl {
   layout: TasksLayout;
   folds: ColumnFolds;
@@ -87,15 +91,18 @@ export function useListPlace(place: ListPlace): PlaceControl {
   }
   const layout = carried?.to === key ? carried.layout : (views[key]?.layout ?? "list");
 
+  useEffect(() => {
+    holders.add(setViews);
+    return () => void holders.delete(setViews);
+  }, []);
+
   const remember = useCallback(
     (patch: PlaceView) => {
-      setViews((had) => {
-        const next = { ...had, [key]: { ...had[key], ...patch } };
-        writeLocal(TASKS_VIEW, JSON.stringify(next));
-        return next;
-      });
+      const next = { ...views, [key]: { ...views[key], ...patch } };
+      writeLocal(TASKS_VIEW, JSON.stringify(next));
+      for (const hold of holders) hold(next);
     },
-    [key],
+    [key, views],
   );
   const chooseLayout = useCallback(
     (next: TasksLayout) => {

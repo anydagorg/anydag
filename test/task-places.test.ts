@@ -28,13 +28,13 @@ describe("the places", () => {
     expect(TASK_PLACES.map((p) => p.label)).toEqual(["Inbox", "This week", "All tasks", "Projects"]);
   });
 
-  it("draws the places whose page exists — Inbox, This week and All tasks today — and opens the module on This week", () => {
-    expect(TASK_PLACES_SHOWN.map((p) => p.id)).toEqual(["inbox", "week", "all"]);
+  it("draws every place, each with a page of its own, and opens the module on This week", () => {
+    expect(TASK_PLACES_SHOWN.map((p) => p.id)).toEqual(["inbox", "week", "all", "projects"]);
     expect(TASK_HOME).toBe("week");
-    expect(TASKS_QUERY).toEqual({ inbox: "inbox", week: "week", all: "1" });
+    expect(TASKS_QUERY).toEqual({ inbox: "inbox", week: "week", all: "1", projects: "projects" });
     expect(taskPageOf("inbox")).toBe("inbox");
     expect(taskPageOf("week")).toBe("week");
-    expect(taskPageOf("projects")).toBe("week");
+    expect(taskPageOf("projects")).toBe("projects");
     expect(taskPageOf("all")).toBe("1");
   });
 });
@@ -45,7 +45,8 @@ describe("an address", () => {
     expect(tasksPlaceOf("tasks=1")).toBe("all");
     expect(tasksPlaceOf("tasks=1&project=launch")).toBe("all");
     expect(tasksPlaceOf("tasks=inbox")).toBe("inbox");
-    expect(tasksPlaceOf("tasks=projects")).toBeNull();
+    expect(tasksPlaceOf("tasks=projects")).toBe("projects");
+    expect(tasksPlaceOf("tasks=nowhere")).toBeNull();
     expect(tasksPlaceOf("note=ideas")).toBeNull();
     expect(tasksPlaceOf("")).toBeNull();
   });
@@ -54,6 +55,7 @@ describe("an address", () => {
     expect(taskPlaceLabel("week")).toBe("This week");
     expect(taskPlaceLabel("all")).toBe("All tasks");
     expect(taskPlaceLabel("inbox")).toBe("Inbox");
+    expect(taskPlaceLabel("projects")).toBe("Projects");
     expect(taskPlaceLabel(null)).toBe("All tasks");
   });
 });

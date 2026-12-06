@@ -1,4 +1,4 @@
-import { ChevronDown, FileText, List, MoreHorizontal, Plus, Search, SquareKanban } from "lucide-react";
+import { ChevronDown, FileText, MoreHorizontal, Plus, Search } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -45,36 +45,33 @@ import {
   filterFieldRows,
   filterValueRows,
   FilterChip,
-  LineButton,
+  layoutRows,
   orderRow,
   orderRows,
   filterValue,
 } from "./TasksBar";
-import { TaskBoard, type Into, type TaskBoardHandle } from "./TaskBoard";
-import { boardColumns, type ColumnFolds } from "./taskColumns";
+import { TaskBoard, type Into } from "./TaskBoard";
+import type { ColumnFolds } from "./taskColumns";
 import { pickOnClick, RelationWords } from "./taskFacts";
 import { DueLabel, PriorityMark, StatusButton } from "./TaskGlyph";
 import { PlanMark, usePlanNow } from "./TaskPlan";
+import { displayPart, LineButton, newTaskAction } from "./taskHeader";
 import { NO_SPLIT, TaskSplit, type Split } from "./TaskBeside";
-import { countLine, needsYou, rememberOrder, waitingOn, type Counted } from "./taskModel";
+import { countLine, needsYou, waitingOn, type Counted } from "./taskModel";
 import type { TasksLayout } from "./taskLayout";
+import { useTaskBoard, type FollowedMenu } from "./useTaskBoard";
 import {
   leaf,
   placed,
   propertyLabel,
-  propertyMenus,
   propertyRows,
-  taskAt,
   TaskLayers,
-  useListKeys,
   usePageKeys,
   useRowFocus,
-  useRowSelection,
   useTaskPickers,
   useTaskRows,
   useTaskWrites,
   type Placed,
-  type PropertyMenu,
   type Row,
 } from "./taskList";
 import {
@@ -128,28 +125,6 @@ const NO_FOLDS: ColumnFolds = {};
 const ALL_TAGS: TagFilter = { kind: "all" };
 
 /**
- * List or Board, at the top of the Display menu (#668): one choice of two, so two radio rows. It was a
- * switch at the end of the header, which is the place of the page's views (Open, Done, All).
- */
-const layoutRows = (layout: TasksLayout, onLayout: (next: TasksLayout) => void): MenuRow[] => [
-  { kind: "heading", key: "h-layout", label: "Layout" },
-  ...[
-    { value: "list" as const, label: "List", Icon: List },
-    { value: "board" as const, label: "Board", Icon: SquareKanban },
-  ].map(
-    ({ value, label, Icon }): MenuRow => ({
-      key: `layout-${value}`,
-      label,
-      icon: <Icon size={14} strokeWidth={2} aria-hidden="true" />,
-      checked: layout === value,
-      data: { "data-dag-tasks-layout": value },
-      onPick: () => onLayout(value),
-      stay: true,
-    }),
-  ),
-];
-
-/**
  * The Display menu (#668): List or Board, the order, and on the list the groups and the columns. The
  * board has no grouping: its columns are its grouping.
  */
@@ -175,33 +150,6 @@ function displayMenuRows(
   ];
 }
 
-/** *New task* on the header of both places: the dialog, or — read only — the lock's word. */
-export const newTaskAction = (locked: boolean, onAsk?: (open: boolean) => void) => ({
-  label: "New task",
-  verb: "New",
-  render: (words: ReactNode) => (
-    <Button
-      variant="primary"
-      size="sm"
-      className="dag-tasks__new"
-      data-dag-tasks-new=""
-      title={locked ? undefined : "New task (C)"}
-      onClick={() => (locked ? refuseLocked() : onAsk?.(true))}
-    >
-      <Plus size={14} strokeWidth={2} aria-hidden="true" />
-      {words}
-      <kbd className="dag-tasks-kbd" aria-hidden="true">
-        C
-      </kbd>
-    </Button>
-  ),
-});
-
-/** Display on the header of both places: the button that opens that place's menu. */
-export const displayPart = (menu: { of: string } | null, open: (el: HTMLElement) => void) => () => (
-  <LineButton kind="display" label="Display" expanded={menu?.of === "display" || menu?.of === "order"} onOpen={open} />
-);
-
 /**
 /** Where a task typed in goes (#719): the vault's tasks folder, with the tag and the project the page shows. */
 function intoOf(project: string | null | undefined, list: BoardTree, tag: string | undefined): Into {
@@ -211,7 +159,7 @@ function intoOf(project: string | null | undefined, list: BoardTree, tag: string
 
 /** What a menu on the page is for: one property of some tasks, the filter, or how the list is drawn. */
 type MenuFor =
-  | (PropertyMenu & { from?: HTMLElement; follow?: string })
+  | FollowedMenu
   | { of: "filter"; at: Spot }
   | { of: "filter-values"; field: FilterField; at: Spot }
   | { of: "order" | "display"; at: Spot; from?: HTMLElement };
@@ -277,18 +225,6 @@ export function TasksView({
   /* The page's scroller, which a long list draws the rows in view of (`TaskRows`). */
   const page = useRef<HTMLElement>(null);
   const focus = useRowFocus();
-  /* The board, which knows what it draws; the task that had the focus last, in either layout; and
-     the one to give it back to once the other layout is drawn (#732). */
-  const board = useRef<TaskBoardHandle>(null);
-  const lastTask = useRef<string | null>(null);
-  const returnTo = useRef<string | null>(null);
-  const onFocusTask = useCallback(
-    (name: string | null) => {
-      if (name) lastTask.current = name;
-      focus.setFocused(name);
-    },
-    [focus.setFocused],
-  );
   const pickers = useTaskPickers(writes);
   const display = displayOf(usePref(TASKS_DISPLAY));
   const setDisplay = useCallback((next: TaskDisplay) => writePref(TASKS_DISPLAY, displayText(next)), []);
@@ -367,53 +303,17 @@ export function TasksView({
       else out.add(groupId(key));
       return out;
     });
-  /* The board's columns: each state's tasks, in the Order under Display as the list's groups are.
-     Worked out only on the board: a long list pays nothing for it. */
-  const columns = useMemo(
-    () =>
-      layout === "board"
-        ? boardColumns(rows.map(placed), compareRows(order, then), now).map((c) => ({ ...c, rows: c.rows.map((p) => p.row) }))
-        : [],
-    [layout, rows, order, then, now],
-  );
-  /* The rows the keys walk: the open groups', in the order they are drawn. */
-  const listWalk = useMemo(
-    () => groups.filter((g) => flat || isOpen(g.key)).flatMap((g) => g.rows.map((p) => p.row.name)),
-    [groups, flat, flipped, display.group],
-  );
-  /* And on the board its open columns', which only it knows when a key is pressed. */
-  const walkNow = useCallback(() => (layout === "board" ? (board.current?.walk() ?? []) : listWalk), [layout, listWalk]);
-  const selection = useRowSelection(rows, walkNow, byName, locked);
-  const { selected, pick } = selection;
   const openMenu = useCallback(
     (row: Row, at: Spot, of: "status" | "priority" = "status") => {
       if (!locked) setMenu({ of, rows: [row], at });
     },
     [locked],
   );
-  /* A menu opened by a key gives the focus back to its task on Escape, and on the board follows the
-     card to wherever the pick moved it, so the keys go on from there. */
-  const menuFor = (of: PropertyMenu["of"], targets: Row[], el: Element | null, key?: string) => {
-    const from = key ? (document.activeElement as HTMLElement) : undefined;
-    propertyMenus(locked, (m) => setMenu({ ...m, from, follow: key }))(of, targets, el);
-  };
-  const follow = (name: string | undefined) => {
-    if (name && layout === "board") board.current?.focus(name);
-  };
-
   const counted = useMemo(() => {
     const shown = rows;
     return { all: allRows.length, shown: shown.length, late: shown.filter((r) => overdue(r.task)).length };
   }, [rows, allRows]);
   const total = Object.keys(list.tasks).length;
-  /* The order the rows are drawn in, which a task's page steps through ("2 of 13"). */
-  useEffect(() => {
-    const drawn =
-      layout === "board"
-        ? columns.flatMap((c) => c.rows.map((r) => r.name))
-        : groups.flatMap((g) => g.rows.map((p) => p.row.name));
-    rememberOrder(drawn);
-  }, [columns, groups, layout]);
   const into = intoOf(scopedProject, list, shownTag ?? undefined);
   /* A row names its project, unless the page is already showing only that project's. */
   const chip = (r: Row) => (r.project && scopedProject !== r.project.name ? r.project : undefined);
@@ -443,63 +343,64 @@ export function TasksView({
     flat
       ? [{ key: "all", names: groups.flatMap((g) => g.rows.map((p) => p.row.name)) }]
       : groups.map((g) => ({ key: g.key || "none", names: g.rows.map((p) => p.row.name) }));
-  const focusRow = (name: string | undefined) => {
-    if (layout !== "board") focus.focusRow(name, lists());
-    else if (name) board.current?.focus(name);
+  /* Escape with nothing selected: the filter and the words. */
+  const letGoOfFilter = (): boolean => {
+    if (!filtered) return false;
+    setWords("");
+    changeFilters(NO_FILTERS);
+    return true;
   };
-  /* Escape: the selection first, then the filter and the words. */
-  const letGo = (): boolean => {
-    if (selected.size) {
-      selection.clear();
+  /* The rows the keys walk: the open groups', in the order they are drawn. */
+  const listWalk = useMemo(
+    () => groups.filter((g) => flat || isOpen(g.key)).flatMap((g) => g.rows.map((p) => p.row.name)),
+    [groups, flat, flipped, display.group],
+  );
+  const listOrder = useMemo(() => groups.flatMap((g) => g.rows.map((p) => p.row.name)), [groups]);
+  /* The list and the board, which share the selection, the keys and the focus (`useTaskBoard.ts`). */
+  const board = useTaskBoard({
+    layout,
+    onLayout,
+    folds,
+    onFolds,
+    locked,
+    rows,
+    listRows: rows,
+    listWalk,
+    listOrder,
+    byName,
+    order,
+    tie: then,
+    writes,
+    focus,
+    lists,
+    unfold: (name) => {
+      const group = groups.find((g) => g.rows.some((p) => p.row.name === name));
+      if (!group || flat || isOpen(group.key)) return false;
+      toggleGroup(group.key);
       return true;
-    }
-    if (filtered) {
-      setWords("");
-      changeFilters(NO_FILTERS);
-      return true;
-    }
-    return false;
-  };
-  const across = layout === "board" ? (at: string, by: 1 | -1) => board.current?.across(at, by) : undefined;
-  const onListKey = useListKeys({ walk: walkNow, across, locked, selection, writes, focus: focusRow, letGo, menuFor });
-  /* `N` on the board types into the column the keys are in, else where a new task lands (T4.0). */
-  const addInColumn = (loose: boolean) => {
-    const here = lastTask.current && !loose ? byName.get(lastTask.current)?.place.state : undefined;
-    board.current?.add(here ?? landingOf(scopedProject ? { project: scopedProject } : {}).state);
-  };
+    },
+    letGoOf: letGoOfFilter,
+    project: scopedProject,
+    into,
+    fresh,
+    onOpen,
+    openMenu,
+    showMenu: setMenu,
+    shutMenu: () => setMenu(null),
+  });
+  const { selection, menuFor } = board;
+  const { selected, pick } = selection;
   usePageKeys({
     field: newRow ? field : undefined,
     ask,
-    add: layout === "board" && !locked ? addInColumn : undefined,
-    first: () => focusRow(walkNow()[0]),
-    letGo,
+    add: board.add,
+    first: () => board.focusRow(board.walk()[0]),
+    letGo: board.letGo,
   });
   /* A vault with no task yet: the caret is where the first one is typed. */
   useEffect(() => {
     if (total === 0 && newRow && !locked) field.current?.focus();
   }, [total === 0, newRow, locked]);
-
-  /* Display's List or Board: the menu shuts, and the task that had the focus has it again in the
-     other layout, the Filter as it was. With no such task the focus goes back to Display. */
-  const switchLayout = (next: TasksLayout, opener: HTMLElement | undefined) => {
-    const had = lastTask.current;
-    returnTo.current = had && rows.some((r) => r.name === had) ? had : null;
-    setMenu(null);
-    onLayout(next);
-    if (!returnTo.current) requestAnimationFrame(() => opener?.focus());
-  };
-  /* One step a draw until the task can be focused: on the list its folded group is opened first. */
-  useLayoutEffect(() => {
-    const name = returnTo.current;
-    if (!name) return;
-    const row = byName.get(name);
-    if (row && layout === "list") {
-      const group = groups.find((g) => g.rows.some((p) => p.row.name === name));
-      if (group && !flat && !isOpen(group.key)) return toggleGroup(group.key);
-    }
-    returnTo.current = null;
-    if (row) focusRow(name);
-  });
 
   const at = (el: HTMLElement): Spot => under(el);
   const menuRows = (m: MenuFor): MenuRow[] => {
@@ -519,7 +420,7 @@ export function TasksView({
       case "display":
         return displayMenuRows(
           layout,
-          (next) => switchLayout(next, m.from),
+          (next) => board.switchLayout(next, m.from),
           order,
           () => setMenu({ of: "order", at: { ...m.at }, from: m.from }),
           display,
@@ -531,7 +432,7 @@ export function TasksView({
           projects,
           relate: pickers.relate,
           pickDate: pickers.pickDate,
-          picked: () => follow(m.follow),
+          picked: () => board.follow(m.follow),
         });
     }
   };
@@ -671,24 +572,7 @@ export function TasksView({
           ) : null}
           <TasksEmpty loaded={list.loaded} total={total} layout={layout} />
           {layout === "board" ? (
-            <TaskBoard
-              ref={board}
-              columns={columns}
-              folds={folds}
-              onFolds={onFolds}
-              selected={selected}
-              fresh={fresh}
-              focused={focus.focused}
-              onFocusTask={onFocusTask}
-              onKeyDown={onListKey}
-              onOpen={onOpen}
-              onMove={locked ? undefined : (row, to) => writes.onCheck(row, to, true)}
-              onMenu={locked ? undefined : openMenu}
-              onPick={locked ? undefined : pick}
-              chip={chip}
-              into={into}
-              locked={locked}
-            />
+            <TaskBoard {...board.boardProps} chip={chip} />
           ) : total > 0 && rows.length === 0 && allRows.length > 0 ? (
             <NoMatch
               words={words_}
@@ -698,12 +582,7 @@ export function TasksView({
               }}
             />
           ) : (
-            <div
-              className="dag-tasks__groups"
-              onKeyDown={onListKey}
-              onFocus={(e) => onFocusTask(taskAt(e.target))}
-              onBlur={focus.within.onBlur}
-            >
+            <div className="dag-tasks__groups" {...board.listProps}>
               {flat
                 ? rowsOf(
                     "all",

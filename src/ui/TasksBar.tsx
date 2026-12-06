@@ -13,10 +13,10 @@ import {
   CircleSlash,
   Folder,
   History,
+  List,
   ListChecks,
-  ListFilter,
   Rows3,
-  SlidersHorizontal,
+  SquareKanban,
   Trash2,
   X,
 } from "lucide-react";
@@ -27,6 +27,7 @@ import { STATE_LABEL, STATES, PRIORITY_LABEL, type Priority, type TaskState } fr
 import { Button, IconButton } from "./controls";
 import { ProjectGlyph } from "./ProjectBar";
 import { PriorityMark, TaskGlyph } from "./TaskGlyph";
+import type { TasksLayout } from "./taskLayout";
 import type { ProjectChoice } from "./taskMenus";
 import type { MenuRow } from "./TasksMenu";
 import {
@@ -50,6 +51,28 @@ import {
   type TaskDisplay,
   type TaskFilters,
 } from "./taskView";
+
+/**
+ * List or Board, at the top of the Display menu (#668): one choice of two, so two radio rows. It was a
+ * switch at the end of the header, which is the place of the page's views (Open, Done, All).
+ */
+export const layoutRows = (layout: TasksLayout, onLayout: (next: TasksLayout) => void): MenuRow[] => [
+  { kind: "heading", key: "h-layout", label: "Layout" },
+  ...[
+    { value: "list" as const, label: "List", Icon: List },
+    { value: "board" as const, label: "Board", Icon: SquareKanban },
+  ].map(
+    ({ value, label, Icon }): MenuRow => ({
+      key: `layout-${value}`,
+      label,
+      icon: <Icon size={14} strokeWidth={2} aria-hidden="true" />,
+      checked: layout === value,
+      data: { "data-dag-tasks-layout": value },
+      onPick: () => onLayout(value),
+      stay: true,
+    }),
+  ),
+];
 
 /**
  * The Tasks page's filter and display controls and their menus (#311): the Filter card's chips and its
@@ -288,41 +311,6 @@ export const displayRows = (display: TaskDisplay, group: (g: GroupKey) => void, 
   { kind: "rule", key: "r" },
   ...columnRows(display, column),
 ];
-
-/** A quiet 24px button of the filter line: Filter, Order, Display. */
-export function LineButton({
-  kind,
-  label,
-  onOpen,
-  pressed,
-  expanded,
-}: {
-  kind: "filter" | "order" | "display";
-  label: string;
-  onOpen(el: HTMLElement): void;
-  pressed?: boolean;
-  /** Whether the menu it opens is open: said to a screen reader, as every header toggle says it. */
-  expanded?: boolean;
-}) {
-  const Icon = kind === "filter" ? ListFilter : kind === "order" ? ArrowUpDown : SlidersHorizontal;
-  return (
-    <Button
-      variant="quiet"
-      size="sm"
-      className="dag-tasks__line-button"
-      aria-haspopup="menu"
-      aria-expanded={expanded ?? false}
-      aria-label={label}
-      data-on={pressed ? "" : undefined}
-      {...{ [`data-dag-tasks-${kind}-button`]: "" }}
-      data-dag-display={kind === "display" ? "" : undefined}
-      onClick={(e) => onOpen(e.currentTarget)}
-    >
-      <Icon size={14} strokeWidth={2} aria-hidden="true" />
-      <span className="dag-tasks__line-word">{label}</span>
-    </Button>
-  );
-}
 
 /** A field in use: its mark, its name and values, the menu of its values, and its own clear. */
 export function FilterChip({
