@@ -1353,7 +1353,8 @@ The rules, held by `test/calendar-range.test.ts` (a fixed today, every rule belo
   `calendarDays` over the listing it already holds live — with what it moved and has not heard back
   about (`pending`) — and `itemsOfDays` draws it exactly as `itemsOf` drew the listing
   (`test/calendar-range.test.ts` holds the two equal over a week, a run of days and a month): a
-  deadline is its bar from start to due, a pick gone back to the side is still on its day, and each
+  deadline is its bar from start to due, a pick gone back to the side is still among its day's items (no view draws it there: a list reads the
+  answer, where it is on the side, as the strip of Hours does), and each
   note made on a day is still a row. Hours draws those items; a month leaves out the picks
   and the notes and adds the projects' marks (*The month*). The side and next week are the frame's
   (#741).

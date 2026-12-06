@@ -11,7 +11,8 @@
  *
  * - a deadline is one bar from the task's `start:` to its `due:`, as it was;
  * - a task picked for a day already past and not finished, which the answer moves to its week's side,
- *   is still drawn on that day (in a week and a day: a month draws no pick, `month.ts`);
+ *   is still among that day's items, though no view draws it there: a week's and a day's lists read
+ *   the answer, where it is on the side, and a month draws no pick (`month.ts`);
  * - each note made on a day is still a row on it, from the day's list behind its count.
  *
  * No browser, no React: plain arithmetic, held by `test/calendar-range.test.ts`.
@@ -110,7 +111,7 @@ export function itemsOfDays(
     if (show.has(item.kind) && !out.has(key) && keep(item.name)) out.set(key, item);
   };
   for (const d of answer.days) for (const one of dayItems(d)) put(one);
-  /* A pick gone back to its week's side — its day past, not finished — is still drawn on that day. */
+  /* A pick gone back to its week's side — its day past, not finished — is still among its day's items. */
   for (const w of answer.weeks)
     for (const t of w.noDay)
       if (t.task.day && t.task.day >= first && t.task.day <= last) put([`task\u0000${t.name}\u0000day`, dayItem(t, t.task.day)]);

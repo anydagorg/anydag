@@ -856,6 +856,8 @@ html[data-dag-cal-pulling] * { cursor: ew-resize !important; }
 .dag-cal-list__day[data-today] .dag-cal-row:hover,
 .dag-cal-list__day[data-today] .dag-cal-list__open:hover,
 .dag-cal-list__day[data-today] .dag-cal-list__count:hover { background: var(--dag-color-paper200); }
+/* An empty day's words stand on its heading's line, where its first row would. */
+[data-dag-cal-list="bands"] .dag-cal-list__empty { display: flex; align-items: center; min-height: var(--chrome-row-list); padding-block: 0; }
 [data-dag-cal-list="day"] .dag-cal-list__days { min-height: 100%; }
 [data-dag-cal-list="day"] .dag-cal-list__day { flex: 1; align-items: center; }
 [data-dag-cal-list="day"] .dag-cal-list__day[data-today] { background: transparent; }

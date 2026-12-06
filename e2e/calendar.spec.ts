@@ -603,19 +603,18 @@ test("a task is drawn on the day it is picked for in a week, and in a month only
   const deadline = page.locator(`[data-dag-cal-item="${ship}"][data-dag-cal-as="deadline"]`);
   await expect(onDay).toHaveAttribute("title", /Picked for 2031-03-12/);
   await expect(deadline).toHaveAttribute("title", /Due 2031-03-14/);
-  /* The day sits in Wednesday's column, the deadline in Friday's: two columns apart. */
-  const cell = async (d: string) => (await page.locator(`.dag-cal-allday [data-dag-cal-day="${d}"]`).boundingBox())!;
-  const a = (await onDay.boundingBox())!;
-  const b = (await deadline.boundingBox())!;
-  expect(Math.round(b.x - a.x)).toBe(Math.round((await cell("2031-03-14")).x - (await cell("2031-03-12")).x));
-  /* A pick is set where the week is planned, not dragged; the deadline moves as a task's dates do. */
-  await expect(onDay).not.toHaveAttribute("data-movable", "");
-  await expect(deadline).toHaveAttribute("data-movable", "");
+  /* The pick is a row of Wednesday, the deadline one of Friday. */
+  await expect(dayOfList(page, "2031-03-12").locator(`[data-dag-cal-item="${ship}"]`)).toHaveAttribute("data-dag-cal-as", "day");
+  await expect(dayOfList(page, "2031-03-14").locator(`[data-dag-cal-item="${ship}"]`)).toHaveAttribute(
+    "data-dag-cal-as",
+    "deadline",
+  );
 
   /* A month holds what is fixed (#744, C3.3): the deadline, and no pick. */
   await page.locator('[data-dag-calendar-view="month"]').click();
   await expect(items).toHaveCount(1);
   await expect(deadline).toHaveCount(1);
+  /* There the deadline moves as a task's dates do; nothing in a list is moved by a drag (#747). */
   await expect(deadline).toHaveAttribute("data-movable", "");
 });
 
