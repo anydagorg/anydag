@@ -384,6 +384,18 @@ none of them is about. `sidebar.spec.ts` clears the key and checks what a person
 inside pages; titles instead of names (`/list` carries names alone); and Recent, which is Home's
 (`src/ui/recents.ts`) rather than a second list in the column.
 
+**What gives way when the column is short** (#854). The column is a flex column with a fixed order of
+giving way, so that Settings is always inside the window and the files always show rows. The head, the
+section labels, the tools and the foot keep their height. `.dag-sidebar__places` is `flex: 0 1 auto`
+with `overflow-y: auto` and a floor of two rows, so it is what shrinks, and scrolls on its own, when
+Tasks is folded open and the window is short (1024 × 700). `.dag-sidebar__tree` is `flex: 1 1 0` with a
+floor of `--sidebar-tree-rows` rows (four; three on the sheet, whose rows are 44px), read from
+`--sidebar-row`, so the Text size moves it. Where even those floors do not fit (a phone on its side)
+the sheet itself scrolls and its foot is `position: sticky` at the glass. A place's `⋯` menu hangs
+inside the places' scroll box, so the last row's menu can scroll that box a little: it is the same
+reach the tree's own menus have. `sidebar-room.spec.ts` measures Settings, the foot and the rows of
+the tree in view at 390 × 844, 1024 × 700 and 1440 × 900.
+
 ## Choosing a board
 
 **Find and run is the picker** (#676, decision 2.2): the sidebar's *Search* row and `space O` open
@@ -414,6 +426,12 @@ a page without a canvas, for the Tasks page's reason, with the page header sayin
 listing page does; `?snapshot=1` with no board stays the board page's empty paper, since a picture
 of nothing is no picture. **The app used to open a board nobody asked for** (`boardName` was
 `?board=` *or `boards[0]`*); no `?board=` is honestly no board, and Home is what stands there.
+
+**Home is current only while it is what is open.** The Search page (`?search=`, #858) and the Assistant
+page (`?chat=`) are pages and not places, and have no row, so under either no place row is current:
+`App` passes `searchOpen` and `assistantOpen` down and `homeOpen` in `Sidebar` is false under both
+(`e2e/sidebar-current.spec.ts`). The attachment page and a failed file's page name a `?file=` /
+`?board=` and keep Home away the same way.
 
 **One reading column**, `--chrome-column` (650px), centred and the same at 1440, 1024 and 390px,
 **headed by the date** — the day in the vault's time zone (`dayOf`, *The time zone* in
