@@ -645,6 +645,46 @@
       "mcp": ["tag_color"]
     },
     {
+      "id": "view.list",
+      "area": "Tasks",
+      "what": "The vault's kept views of its tasks, each a Filter, an Order and a Display under a name",
+      "rest": ["GET /__board/views"],
+      "cli": {"admin": false},
+      "mcp": ["view_list"]
+    },
+    {
+      "id": "view.read",
+      "area": "Tasks",
+      "what": "The tasks of a kept view, as it draws them today",
+      "rest": ["GET /__board/views/tasks"],
+      "cli": {"admin": false},
+      "mcp": ["view_read"]
+    },
+    {
+      "id": "view.keep",
+      "area": "Tasks",
+      "what": "Keep a view of the tasks under a name, or write a kept one again, under the `base` the views were read with",
+      "rest": ["POST /__board/views/keep"],
+      "cli": {"admin": false},
+      "mcp": ["view_keep"]
+    },
+    {
+      "id": "view.rename",
+      "area": "Tasks",
+      "what": "Rename a kept view",
+      "rest": ["POST /__board/views/rename"],
+      "cli": {"admin": false},
+      "mcp": ["view_rename"]
+    },
+    {
+      "id": "view.remove",
+      "area": "Tasks",
+      "what": "Remove a kept view; no task is touched",
+      "rest": ["POST /__board/views/remove"],
+      "cli": {"admin": false},
+      "mcp": ["view_remove"]
+    },
+    {
       "id": "quiz.list",
       "area": "Quizzes",
       "what": "Every quiz, with how many questions each asks",

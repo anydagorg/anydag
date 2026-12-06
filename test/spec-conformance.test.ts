@@ -37,6 +37,15 @@ import { type JoinChange, joinOf, nameKey, type ProjectChange, projectOf, withJo
 import { type SeriesChange, withSeries } from "../src/note/repeat";
 import { occurrences } from "../src/note/series";
 import { withRemind } from "../src/note/remind";
+import {
+  keptViewsOf,
+  putView,
+  renameViewIn,
+  retagViews,
+  retitleViewProjects,
+  viewFields,
+  viewSpecOf,
+} from "../src/note/keptview";
 import { type Kept, withKept } from "../src/note/kept";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
@@ -463,6 +472,18 @@ function jsonCases(file: string, key: string, answer: (c: Obj) => Json): void {
   for (const c of cases) expect({ ...c, expected: answer(c) }).toEqual(c);
 }
 
+/** A kept views file's object after one change, as `vault/views.json`'s `write` cases say it. */
+function viewsAfter(before: Obj, change: Obj): Json {
+  const raw = structuredClone(before) as Record<string, unknown>;
+  const [kind, to] = Object.entries(change)[0] as [string, Record<string, string> & { view: unknown }];
+  if (kind === "keep") putView(raw, to.id!, to.name!, viewSpecOf(to.view));
+  else if (kind === "rename") renameViewIn(raw, to.id!, to.name!);
+  else if (kind === "project") retitleViewProjects(raw, to.from!, to.to!);
+  else if (kind === "tag") retagViews(raw, to.from!, to.to!);
+  else throw new Error(`no change called ${kind}`);
+  return raw as Json;
+}
+
 describe("spec conformance: vault", () => {
   /* The attachment extensions are the file's own, so a runner in another language needs no list but
      the cases'; that they are the app's default set is this side's check. */
@@ -476,6 +497,12 @@ describe("spec conformance: vault", () => {
   it("refuses names", () => jsonCases("vault/names.json", "cases", (c) => refusal(c.name as string) !== null));
   it("reads document ids", () => jsonCases("vault/ids.json", "front", (c) => frontId(c.text as string)));
   it("checks id shapes", () => jsonCases("vault/ids.json", "valid", (c) => validId(c.value)));
+  it("reads kept views (#731)", () =>
+    jsonCases("vault/views.json", "read", (c) =>
+      keptViewsOf(c.text as string).map(({ id, name, view }) => ({ id, name, view: viewFields(view) as Json })),
+    ));
+  it("writes kept views (#731)", () =>
+    jsonCases("vault/views.json", "write", (c) => viewsAfter(c.before as Obj, c.change as Obj)));
 });
 
 describe("spec conformance: a task's week (#720)", () => {

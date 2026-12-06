@@ -122,18 +122,29 @@ export const FILE_LIST = "dag:file-list";
  */
 export const RECENT_FILES = "dag:recent-files";
 /**
- * Whether the Tasks page is a list or a board — this browser's for `SIDEBAR_FOLDERS`'s
- * reason: which way somebody looks at their tasks is view state, and not something to write to the
- * settings that travel every time they switch.
+ * Whether the Tasks page was a list or a board, before each place remembered its own
+ * (`TASKS_PLACES`, #731): this browser's for `SIDEBAR_FOLDERS`'s reason. Read as what All tasks
+ * opens as until it has a memory; nothing writes it.
  */
 export const TASKS_VIEW = "dag:tasks-view";
 /**
  * How the Tasks page's list is ordered, grouped and drawn — the Order and Display menus (#311), one
  * JSON object read by `displayOf` in `src/ui/taskView.ts`. **The person's, in every vault**, for
  * `CALENDAR_HIDE`'s reason: how somebody likes their tasks laid out is theirs, not one folder's, and
- * it is never written to a vault file. Absent is the default: grouped by status, by due date.
+ * it is never written to a vault file. Absent is the default: grouped by status, by due date. Each
+ * place remembers its own now (`TASKS_PLACES`, #731); this is what one opens as until it does.
  */
 export const TASKS_DISPLAY = "dag:tasks-display";
+/**
+ * What each place of the Tasks module remembers of its Filter, Order and Display (#731, decision
+ * T4.3): All tasks, This week and each kept view that was changed here, one JSON object read by
+ * `src/ui/viewMemory.ts`. **This browser's and this vault's, and deliberately not in `PREF_KEYS`**:
+ * how a place was left is view state of this device, it names this vault's notes by id, and
+ * remembering it writes nothing to the vault — only *Keep view* does. A place with nothing here
+ * opens as `TASKS_VIEW` and `TASKS_DISPLAY`, which held one view for all of them, said.
+ */
+export const TASKS_PLACES = "dag:tasks-places";
+
 /**
  * Whether a project's page folds the milestones whose every task is finished (#728, decision T5.3):
  * `"0"` once somebody turns Display's *Fold finished milestones* off, absent while it is on. **The
@@ -311,6 +322,7 @@ const PER_VAULT = new Set<string>([
   "dag:settings",
   SIDEBAR_FOLDERS,
   SIDEBAR_HIDDEN,
+  TASKS_PLACES,
   VAULT_STAMP,
   FILE_LIST,
   RECENT_FILES,

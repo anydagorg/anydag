@@ -67,7 +67,8 @@ Seventeen things are load-bearing:
   one. Text merges with `merge3` first; a merged board, quiz or table that would not parse is not a
   merge; `.anydag/settings.json` and `.anydag/tags.json` — the vault's tag list and their colours,
   *Tags* in [`tasks-projects-calendar.md`](tasks-projects-calendar.md) — merge by key
-  (`src/settings/merge.ts`), so two devices recolouring two tags both keep their change; and
+  (`src/settings/merge.ts`), so two devices recolouring two tags both keep their change, as
+  `.anydag/views.json`, the kept views of the tasks (#731), merges view by view; and
   `.anydag/tasks.json`, the vault's task count (#716), keeps the larger `last` of the two, so the
   count never goes back. Two devices that each made a task while apart can still give it the same
   number: the spec's open question 13.

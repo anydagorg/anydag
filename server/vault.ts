@@ -179,6 +179,8 @@ export type Change =
   | { type: "tree" }
   /** `.anydag/tags.json` changed — by sync, by hand or through a tag route: the feed's `dag:tags`. */
   | { type: "tags" }
+  /** `.anydag/views.json` changed — a kept view (#731): the feed's `dag:views`. */
+  | { type: "views" }
   | { type: "trash" }
   | { type: "gone" }
   /** A linked vault's sync status moved (`server/sync/loop.ts`): the feed's `dag:vault-sync`. */
@@ -224,6 +226,9 @@ function intoTree(t: Tree, name: string, front: Front): void {
 
 /** The vault's tag list and their colours (`server/tags.ts`): the watcher's `dag:tags`. */
 export const TAGS_FILE = ".anydag/tags.json";
+
+/** The vault's kept views of its tasks (#731, `server/views.ts`): the watcher's `dag:views`. */
+export const VIEWS_FILE = ".anydag/views.json";
 
 export interface VaultOptions {
   /** The extensions this vault lists as attachments. */
@@ -2550,11 +2555,16 @@ export class Vault {
         }
         let tree = false;
         let tags = false;
+        let views = false;
         const seen = new Set<string>();
         for (const ev of events) {
           const rel = this.rel(ev.path);
           if (rel === TAGS_FILE) {
             tags = true;
+            continue;
+          }
+          if (rel === VIEWS_FILE) {
+            views = true;
             continue;
           }
           if (rel.startsWith(`${COMPONENTS}/`)) {
@@ -2623,6 +2633,7 @@ export class Vault {
         }
         if (tree) this.emit({ type: "tree" });
         if (tags) this.emit({ type: "tags" });
+        if (views) this.emit({ type: "views" });
       }),
     );
     let sub: Awaited<typeof subscribing>;

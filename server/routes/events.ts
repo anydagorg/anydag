@@ -23,6 +23,10 @@ const noteSays = (ch: Extract<Change, { type: "doc" }>) => ({
   event: ch.event ?? null,
 });
 
+/** The changes that say only that something moved: the page asks again. */
+const BARE = { trash: "dag:trash", tags: "dag:tags", views: "dag:views", tree: "dag:boards" } as const;
+const isBare = (ch: Change): ch is Extract<Change, { type: keyof typeof BARE }> => ch.type in BARE;
+
 const EVENT = { board: "dag:board", note: "dag:note", quiz: "dag:quiz", table: "dag:table", file: "dag:file" } as const;
 
 export function eventRoutes(app: Hono, s: Session): void {
@@ -57,20 +61,12 @@ export function eventRoutes(app: Hono, s: Session): void {
           off();
           return;
         }
-        if (ch.type === "trash") {
-          await stream.writeSSE({ event: "dag:trash", data: "null" });
-          continue;
-        }
         if (ch.type === "sync") {
           await stream.writeSSE({ event: "dag:vault-sync", data: JSON.stringify(ch.status) });
           continue;
         }
-        if (ch.type === "tags") {
-          await stream.writeSSE({ event: "dag:tags", data: "null" });
-          continue;
-        }
-        if (ch.type === "tree") {
-          await stream.writeSSE({ event: "dag:boards", data: "null" });
+        if (isBare(ch)) {
+          await stream.writeSSE({ event: BARE[ch.type], data: "null" });
           continue;
         }
         // A file with no `title:` is called by its name (decision 14) — what the listing says too.

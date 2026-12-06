@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
 
-import type { TaskState } from "@/note/task";
+import { STATE_LABEL, type TaskState } from "@/note/task";
 import { weekHolding } from "@/note/week";
 import { refuseLocked } from "@/settings/lock";
 
@@ -8,7 +8,6 @@ import { Button } from "./controls";
 import { blankDraft, NewTaskRow, type NewTaskDraft } from "./NewTask";
 import { PageLoading, StateForm } from "./StateForm";
 import {
-  isTyping,
   openRowMenu,
   propertyLabel,
   propertyMenus,
@@ -25,8 +24,10 @@ import {
   type PropertyMenu,
   type Row,
 } from "./taskList";
+import { withKey } from "./taskKeys";
 import { compareRecent } from "./taskModel";
 import { newTaskAction } from "./taskHeader";
+import type { Verdict } from "./taskMoves";
 import { placeProps, TaskSplit, type TaskPlaceProps } from "./TaskBeside";
 import type { PageHeader } from "./Toolbar";
 import { TaskRow, useTaskLists } from "./Tasks";
@@ -117,26 +118,16 @@ export function InboxView(props: InboxProps) {
   /* A state from the row's menu: the three that unplan take the week off; the others keep it. */
   const setState = useCallback(
     (targets: Row[], state: TaskState) => {
+      const unplans = state === "todo" || state === "backlog" || state === "cancelled";
+      /* Several answered at once are one Undo (#729). */
+      if (unplans && targets.length > 1) return void writes.move(allAnswered(targets, state), targets);
       for (const row of targets) {
-        if (state === "todo" || state === "backlog" || state === "cancelled") void writes.answer(row, state, null);
+        if (unplans) void writes.answer(row, state, null);
         else writes.onCheck(row, state);
       }
     },
     [writes],
   );
-  const onListKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const at = (e.target as Element).closest?.("[data-dag-task-row]")?.getAttribute("data-dag-task-row") ?? null;
-    const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (key === "w" && at && !locked && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !isTyping(e.target)) {
-      const row = byName.get(at);
-      if (row) {
-        e.preventDefault();
-        answer(row, "this-week");
-        return;
-      }
-    }
-    listKeys(e);
-  };
   const openMenu = openRowMenu(locked, setMenu);
   const menuRows = (m: PropertyMenu) =>
     propertyRows(m, { writes, projects, relate: pickers.relate, pickDate: pickers.pickDate, setState, hand: pickers.handing });
@@ -181,31 +172,33 @@ export function InboxView(props: InboxProps) {
           />
           <InboxEmpty loaded={list.loaded} empty={rows.length === 0} locked={locked} onNew={ask} />
           {rows.length ? (
-            <div className="dag-tasks__groups" onKeyDown={onListKey} {...focus.within}>
+            <div className="dag-tasks__groups" onKeyDown={listKeys} {...focus.within}>
               {taskRows("inbox", rows, drawRow, page, { "aria-label": "Inbox" })}
             </div>
           ) : null}
           <TaskLayers
-            list={list}
-            writes={writes}
-            byName={byName}
-            projects={projects}
-            selection={selection}
-            bulk={false}
+            {...{ list, writes, byName, projects, selection, pickers, menuFor }}
+            bulk={!locked}
             menu={menu}
             menuRows={menuRows}
             menuLabel={propertyLabel}
             onMenuClose={() => setMenu(null)}
-            pickers={pickers}
-            menuFor={menuFor}
             dialog={asking ? { draft: { ...draft, folder: list.taskFolder }, onClose: () => onAsk?.(false) } : null}
             onMade={onMade}
+            split={split}
           />
         </main>
       </TaskSplit>
     </>
   );
 }
+
+/** One of the three unplanning states picked for several tasks: each one's plan write, and what is said. */
+const allAnswered = (targets: readonly Row[], state: TaskState): Verdict => ({
+  writes: targets.map((r) => ({ kind: "plan", name: r.name, change: { state, week: null } })),
+  hint: STATE_LABEL[state],
+  said: `${targets.length} tasks: ${STATE_LABEL[state]}`,
+});
 
 /** The row in hand's four answers: one click each, and the keyboard reaches the same four. */
 function InboxAnswers({ row, onAnswer }: { row: Row; onAnswer(row: Row, which: InboxAnswer): void }) {
@@ -219,6 +212,7 @@ function InboxAnswers({ row, onAnswer }: { row: Row; onAnswer(row: Row, which: I
           className="dag-tasks__answer"
           data-dag-task-answer={a.key}
           aria-label={`${row.title}: ${a.label.toLowerCase()}`}
+          title={a.key === "this-week" ? withKey("This week", "week") : undefined}
           onClick={() => onAnswer(row, a.key)}
         >
           {a.label}

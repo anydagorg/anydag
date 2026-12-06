@@ -7,8 +7,6 @@ import { planOf, type PlanNow } from "@/note/plan";
 import { finished, type TaskState } from "@/note/task";
 import { weekHolding } from "@/note/week";
 import { refuseLocked } from "@/settings/lock";
-import { TASKS_DISPLAY, writePref } from "@/settings/prefs";
-import { usePref } from "@/settings/usePref";
 
 import { Button, IconButton } from "./controls";
 import { ListRow } from "./ListRow";
@@ -34,6 +32,7 @@ import {
   type Row,
   type TaskWrites,
 } from "./taskList";
+import { TASK_KEYS, withKey } from "./taskKeys";
 import { rememberOrder } from "./taskModel";
 import { placeProps, TaskSplit, type TaskPlaceProps } from "./TaskBeside";
 import type { PageHeader } from "./Toolbar";
@@ -42,7 +41,8 @@ import { displayPart, newTaskAction } from "./taskHeader";
 import { TaskRow, TasksEmpty, useTaskLists } from "./Tasks";
 import { columnRows, orderRow, orderRows } from "./TasksBar";
 import { under, type MenuRow } from "./TasksMenu";
-import { compareRows, displayOf, displayText, type TaskColumn, type TaskDisplay } from "./taskView";
+import { compareRows, type TaskColumn, type TaskDisplay } from "./taskView";
+import { useRememberedDisplay } from "./viewMemory";
 import { BAND_LABEL, BANDS, finishedWords, goingWords, todoWaiting, weekBands, weekDone, type Band } from "./weekModel";
 
 /**
@@ -103,6 +103,8 @@ function planRows(row: Row, week: string, now: PlanNow, plan: TaskWrites["plan"]
   const item = (key: string, label: string, Icon: typeof CalendarCheck, change: Parameters<TaskWrites["plan"]>[1]): MenuRow => ({
     key: `week-${key}`,
     label,
+    /* The row's key does the same (`TASK_KEYS`), and picks it here too. */
+    hint: key === "today" || key === "putback" ? TASK_KEYS.today.cap : TASK_KEYS.week.cap,
     icon: <Icon size={14} strokeWidth={2} aria-hidden="true" />,
     data: { "data-dag-week-menu": key },
     onPick: () => void plan(row, change),
@@ -132,6 +134,7 @@ function Answers({ row, onAnswer }: { row: Row; onAnswer(row: Row, answer: Answe
           key={answer}
           size="sm"
           aria-label={`${label}: ${row.title}`}
+          title={answer === "keep" ? withKey(label, "week") : undefined}
           data-dag-week-answer={answer}
           onClick={() => onAnswer(row, answer)}
         >
@@ -303,11 +306,12 @@ function useAnswers(writes: TaskWrites, week: string, then: (row: Row) => void) 
   };
 }
 
-/** Display on *This week*: the order and the columns. The week has no other layout and no other grouping. */
+/**
+ * Display on *This week*: the order and the columns, which the place remembers for itself (#731). The
+ * week has no other layout and no other grouping.
+ */
 function useWeekDisplay() {
-  const raw = usePref(TASKS_DISPLAY);
-  const display = useMemo(() => displayOf(raw), [raw]);
-  const set = useCallback((next: TaskDisplay) => writePref(TASKS_DISPLAY, displayText(next)), []);
+  const [display, set] = useRememberedDisplay("week");
   const column = (c: TaskColumn) =>
     set({ ...display, hidden: display.hidden.includes(c) ? display.hidden.filter((h) => h !== c) : [...display.hidden, c] });
   const rows = (openOrder: () => void): MenuRow[] => [
@@ -502,6 +506,7 @@ export function ThisWeekView(props: ThisWeekProps) {
             menuFor={menuFor}
             dialog={asking ? { draft: making, onClose: () => onAsk?.(false) } : null}
             onMade={onMade}
+            split={split}
           />
         </main>
       </TaskSplit>
