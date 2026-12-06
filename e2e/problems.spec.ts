@@ -76,6 +76,32 @@ test("a link to nothing is a notification, never a card on the canvas", { tag: "
   await expect(pill(page)).toBeVisible();
 });
 
+test("a fence written by hand is drawn, its mistake is told by code and line, and the fix is drawn, with the file only ever the writer's", {
+  tag: ["@smoke", "@J-DIAGRAM"],
+}, async ({ page }) => {
+  /* Written as an agent or an editor writes it: a link to a card that is not there. */
+  await open(page, GHOST);
+  await expect(page.locator('[data-dag-item="stack"] [data-dag-node="api"]')).toBeVisible();
+  await expect(pill(page)).toHaveText(/1 error/);
+
+  /* The mistake is a stable code on a line of the file, the way an agent reads it. */
+  const told = (await (await page.request.get("/__board/diagnostics", { params: { name, kind: "board" } })).json()) as {
+    items: { diagnostics: { code: string; line: number }[] }[];
+  };
+  const found = told.items.flatMap((i) => i.diagnostics);
+  expect(found.map((d) => d.code)).toEqual(["E_UNKNOWN_ID"]);
+  expect(GHOST.split("\n")[found[0]!.line - 1]).toBe("api --> ghost");
+
+  /* Drawn, flagged and left alone: nothing the page did is in the file. */
+  expect(fs.readFileSync(file, "utf8")).toBe(GHOST);
+
+  /* The writer fixes it; the page redraws with no count, and the file is the fix. */
+  fs.writeFileSync(file, GOOD);
+  await expect(pill(page)).toHaveCount(0);
+  await expect(page.locator('[data-dag-item="stack"] [data-dag-node="db"]')).toBeVisible();
+  expect(fs.readFileSync(file, "utf8")).toBe(GOOD);
+});
+
 test("the notification goes away on its own", async ({ page }) => {
   await open(page, GHOST);
   await expect(toast(page)).toBeVisible();

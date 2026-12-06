@@ -115,7 +115,8 @@ queue now does (#560):
   - **The map is held**: `test/journeys.test.ts` (in `npm run checks`) fails when a journey of
     `qa/workflows.md`, an `e2e/*.spec.ts` or a `qa/**/*.test.ts` belongs to no journey, or the map
     names a file or a path that is not there. A new spec or `qa/` test is a line in the map in the
-    same pull request.
+    same pull request. And **each phase-1 journey has its `@smoke` test**, named by its own tag
+    (*The `@smoke` tag* below).
 
 The queue works one pull request at a time, so a burst lands in sequence, one CI run on the updated
 branch apart; it buys a green `develop`, not speed. One runner at a time: a lock in the git directory.
@@ -411,7 +412,24 @@ run is bisected among the merges since the last green one; the nightly runs the 
 
 **The `@smoke` tag** (`test("…", { tag: "@smoke" }, …)`) is a promise about *breadth*: a new surface gets
 one fast test in it. Tag a test that touches a surface nothing tagged touches; do not tag a second test
-for a surface that has one — the tier is under a minute on purpose.
+for a surface that has one — the tier is about two minutes on three workers, and every pull request
+runs it.
+
+**And its depth is the journeys'** (#839, B1 of *The bar* in `qa/README.md`). Every phase-1 journey of
+`qa/workflows.md` has a `@smoke` test that does the job a person comes to do, start to finish, and
+reads the file on disk at the end — not only the DOM — and the test says which journey it walks in its
+own tag: `{ tag: ["@smoke", "@J-NOTES"] }`. One test may walk a journey and another journey too, and a
+journey may have several. **A test that already walked a journey is tagged, not rewritten.** The tag
+is read statically (`smokeCoverage` in `scripts/journeys.mjs`, held by `test/journeys.test.ts`, so by
+`npm run checks`): a phase-1 journey with no `@smoke` test tagged with its id, a tag in a spec the
+journey does not list in the map, and a `bar` that says `B1: true` without one (or one without the
+other) each fail. **The depth stays out of the tier**: a journey whose walk is slow — seconds of
+waiting on a server or a timer — keeps its fast test in `@smoke` and the rest in the spec's other
+tests, which run with the journey's selection and in full on a push. A journey's test that fails on a
+bug that is not fixed is a `test.fail` naming the issue, never a missing tag. What no test can reach
+is a line in `docs/RELEASING.md` (J-DESKTOP: *The desktop app, by hand*); J-AGENT goes through MCP
+(`e2e/agent.spec.ts` spawns `anydag mcp` and speaks to it with the MCP client), J-ASSIST runs on the
+scripted harness `ANYDAG_CHAT_FAKE=1` (`server/chat/fake.ts`) rather than a model login.
 
 **What runs where** (#258 measured it; the numbers are on the issue):
 

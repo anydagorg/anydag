@@ -26,7 +26,7 @@ future feature is held to the same six.
 
 | | Check | What it means | Held by |
 |---|---|---|---|
-| **B1** | **Happy path** | the journey runs end to end in the `@smoke` tier | the e2e suite (#839) |
+| **B1** | **Happy path** | the journey runs end to end in the `@smoke` tier: one test that does the job and reads the file on disk at the end, tagged with the journey's id (`{ tag: ["@smoke", "@J-NOTES"] }`) | the e2e suite (#839), `smokeCoverage` in `scripts/journeys.mjs`, `test/journeys.test.ts` |
 | **B2** | **Its state machine** | written as states × events with every empty cell decided, and driven by a model or property test. Each finding is an `it.fails` test until it is fixed | [`state-machines.md`](state-machines.md), `qa/` (#832, #834, #835) |
 | **B3** | **Failure states** | a failed first read, a refused write, a 409, deleted elsewhere, server gone and locked each show the one form (#665), keep what was typed, and offer a next step | the failure-state matrix and `check:states` (#833) |
 | **B4** | **Its files** | what it writes round-trips and passes `spec/` conformance, including on generated files | `qa/props/`, `spec/`, `test/spec-conformance.test.ts` (#836) |
@@ -89,7 +89,7 @@ the same workers, which have already imported what it imports — the server, th
 
 | File | What it holds | Journey |
 |---|---|---|
-| `props/turn.test.ts` | *Turn into*, P1–P4 over generated files (BOM, CRLF, key order, comments, block lists, unicode, `---` in the body); F-01, F-02 (fixed) | J-CONVERT |
+| `props/turn.test.ts` | *Turn into*, P1–P4 and P2b over generated files (BOM, CRLF, key order, comments, block lists, unicode, `---` in the body); F-01, F-02 (fixed) | J-CONVERT |
 | `server/turn.test.ts` | *Turn into* through the route; F-03, fixed | J-CONVERT |
 | `props/front.test.ts` | where frontmatter ends; F-05, fixed | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
@@ -106,6 +106,13 @@ the same workers, which have already imported what it imports — the server, th
 | `server/refuse.test.ts` | PR18: every write route's body generated from its OpenAPI schema and bent off it, R1–R5; F-43 to F-47 | — |
 | `server/mcp.test.ts` | PR19: the same op sequences through the routes and through the MCP tools, the same refusals and files ; F-48 | — |
 | `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-18–F-22 | J-BOARDS, J-SHELL |
+| `props/files.test.ts` | PR12 every kind reads the same in its canonical form, reads back the same, and a no-op writer leaves every byte; PR13 a board edit touches only its span (CRLF, mixed endings, a mark); F-32 | J-FILES, J-CANVAS |
+| `props/vault-gen.ts` · `props/ops.ts` | not tests: the generated vault (notes with a mark, CRLF or emptied properties, boards with a fence of every type, quizzes, tables, attachments, links, ids) and the ops the properties apply | — |
+| `server/opening.test.ts` | PR11 opening adds nothing but `.anydag/vault.json`; no GET route changes a byte; F-31 | J-VAULT |
+| `server/files.test.ts` | PR12 through the store: what `/get` says, `/put` writes in canonical form; attachment bytes | J-FILES |
+| `server/history.test.ts` | PR17 N ops then N undos give the original; trash then restore gives path, bytes, id and number; F-30 | J-FILES |
+| `server/renames.test.ts` | PR20 a rename, a move, a case change, a retitle or a folder move keeps links, embeds and backlinks | J-FILES |
+| `server/index.test.ts` | PR21 the app's index thrown away and rebuilt: search, backlinks, the task list and the calendar answer the same | J-FILES |
 | `phase2/sync.test.ts` | the convergence harness on the seeds that broke it; F-09. **Not in the gate** — see *Phase 2* | J-SYNC |
 
 ```sh
@@ -182,11 +189,20 @@ Shrunk 14 time(s)
 A fixed seed is never moved to make a gate green. If the gate's own 100 cases find a bug, the pull
 request that found it files it and commits it as above.
 
+## The ledger
+
+UI flags start as a bullet under *New* in `boards/local/QA ledger.md` (local, untracked: the maintainer's
+own file) and end up as GitHub issues (#829). Ask an agent to **file the QA ledger**: the `qa-ledger`
+skill (`.claude/skills/qa-ledger/`, `scripts/qa-ledger.mjs`) merges duplicates, comments on an open issue
+that already covers a flag, matches the rest to a journey and to the rule they break, files them as
+`type: bug`, `qa: baseline` in the *QA baseline* milestone, and moves each bullet to *Filed* with its
+issue number. It never writes a secret or a path outside the vault into an issue.
+
 ## The findings
 
 | Finding | Issue | Test | State |
 |---|---|---|---|
-| F-01 | #824 | `props/turn.test.ts` | `it.fails` |
+| F-01 | #824 | `props/turn.test.ts` | fixed (#919): F-01 and F-01b plain tests, and P2b holds every kind in any line order and spelling |
 | F-02 | #822 | `props/turn.test.ts` | fixed (#871): F-02 and F-02b plain tests, and P1 and P4 no longer skip a body that opens with a rule |
 | F-03 | #815 | `server/turn.test.ts` | fixed (#845): a plain test |
 | F-04 | #820 | `server/tasks-model.test.ts` | fixed (#869): a plain test, and the model's two-writer step runs in every sequence |
@@ -214,6 +230,9 @@ request that found it files it and commits it as above.
 | F-25 | #896 | `props/layout.test.ts` | `it.fails` |
 | F-26 | #897 | `props/layout.test.ts` | `it.fails` |
 | F-27 | #902 | `props/layout.test.ts` | `it.fails` |
+| F-30 | #899 | `server/history.test.ts` | `it.fails` |
+| F-31 | #900 | `server/opening.test.ts` | `it.fails` |
+| F-32 | #901 | `props/files.test.ts` | `it.fails` |
 | F-40 | #907 | `server/stale.test.ts` | `it.fails` |
 | F-41 | #908 | `server/stale.test.ts` | `it.fails` |
 | F-42 | #909 | `server/stale.test.ts` | `it.fails` |

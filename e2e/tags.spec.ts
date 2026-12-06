@@ -116,7 +116,9 @@ test("a note's tags suggest the vault's tags, and Enter takes the one highlighte
   expect((await listed(page, research))?.registered).toBe(false);
 });
 
-test("a new name is made where it is typed: a space is a -, and Enter creates it in its default colour", async ({ page }) => {
+test("a new name is made where it is typed: a space is a -, and Enter creates it in its default colour", {
+  tag: ["@smoke", "@J-TAGS"],
+}, async ({ page }) => {
   const name = note("plan");
   await page.goto(`/?note=${name}`);
   await ready(page);

@@ -248,7 +248,9 @@ test("an image from elsewhere in a reply is a link, and nothing is fetched until
   expect(asked).toEqual([]);
 });
 
-test("a turn makes a note and a block card; Undo takes it away and Redo brings it back", { tag: "@smoke" }, async ({ page }) => {
+test("a turn makes a note and a block card; Undo takes it away and Redo brings it back", {
+  tag: ["@smoke", "@J-ASSIST"],
+}, async ({ page }) => {
   const name = stem("make");
   await page.goto("/?chat=new");
   await say(page, `note ${name} hi there`);
@@ -276,7 +278,7 @@ test("a turn makes a note and a block card; Undo takes it away and Redo brings i
   expect(fs.existsSync(noteFile(name))).toBe(false);
 });
 
-test("a delete waits on an approval card, and Deny keeps the note", async ({ page }) => {
+test("a delete waits on an approval card, and Deny keeps the note", { tag: ["@smoke", "@J-ASSIST"] }, async ({ page }) => {
   const name = stem("keep");
   fs.writeFileSync(noteFile(name), "---\ntitle: Keep\n---\nkeep me\n");
   await page.goto("/?chat=new");

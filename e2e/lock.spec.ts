@@ -218,9 +218,9 @@ test("the refusal shakes nothing under prefers-reduced-motion", async ({ page })
   await expect(page.locator(".dag-readonly__said")).toHaveText("Read only: unlock to change this.");
 });
 
-test("a locked board is selected and panned, never moved, deleted, pasted onto or typed into", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("a locked board is selected and panned, never moved, deleted, pasted onto or typed into", {
+  tag: ["@smoke", "@J-LOCK"],
+}, async ({ page }) => {
   const { name, file } = board();
   const before = fs.readFileSync(file, "utf8");
   await lockFirst(page);

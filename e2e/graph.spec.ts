@@ -117,10 +117,19 @@ async function atRest(page: Page): Promise<void> {
   await expect(page.locator('[data-dag-graph="rest"]')).toBeVisible({ timeout: 30_000 });
 }
 
-test("settles and then draws nothing; a file found by name opens on a press, and Back returns", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("settles and then draws nothing; a file found by name opens on a press, and Back returns", {
+  tag: ["@smoke", "@J-GRAPH"],
+}, async ({ page }) => {
   const ws = await vault(page);
+  /* The graph is a reading of the vault: every file in it is what it was when the page is done. */
+  const folderOf = path.join(parents[0]!, `graph${id}`);
+  const filesOf = () =>
+    fs
+      .readdirSync(folderOf)
+      .filter((f) => f.endsWith(".md"))
+      .sort()
+      .map((f) => [f, fs.readFileSync(path.join(folderOf, f), "utf8")]);
+  const before = filesOf();
   await probe(page);
   await page.goto(`/?graph=1&vault=${ws}`);
   await opened(page, "9 of 9 files");
@@ -154,6 +163,7 @@ test("settles and then draws nothing; a file found by name opens on a press, and
   await opened(page, "9 of 9 files");
   await atRest(page);
   expect(await counts(page)).toEqual({ workers: 1, contexts: 1 });
+  expect(filesOf()).toEqual(before);
 });
 
 test("Display marks by a field, filters by its legend, and a chip takes a filter off", async ({ page }) => {

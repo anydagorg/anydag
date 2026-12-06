@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 // @ts-expect-error — a plain `.mjs` with no types, as every script beside it
-import { baseline, coverage, globRe, JOURNEYS, reachOf, select, workflowIds } from "../scripts/journeys.mjs";
+import { baseline, coverage, globRe, JOURNEYS, reachOf, select, smokeCoverage, workflowIds } from "../scripts/journeys.mjs";
 
 /**
  * **The journey map** (#828, `scripts/journeys.mjs`): what a change reaches decides which specs and
@@ -75,6 +75,59 @@ describe("the coverage check", () => {
         "J-ONE's bar names B7, which is not a check of The bar",
         'J-ONE\'s B5 is "yes": true, or the issue that holds its exception',
       ]);
+    });
+  });
+
+  it("finds every phase-1 journey with a @smoke test tagged with its id (B1 of the bar)", () => {
+    expect(smokeCoverage()).toEqual([]);
+  });
+
+  describe("the @smoke check, on a tree of its own", () => {
+    let root = "";
+    afterEach(() => {
+      if (root) fs.rmSync(root, { recursive: true, force: true });
+      root = "";
+    });
+    const specs = (files: Record<string, string>) => {
+      root = fs.mkdtempSync(path.join(os.tmpdir(), "journeys-smoke-"));
+      fs.mkdirSync(path.join(root, "e2e"));
+      for (const [f, text] of Object.entries(files)) fs.writeFileSync(path.join(root, "e2e", f), text);
+      return root;
+    };
+    const map = {
+      "J-ONE": { specs: ["one.spec.ts"], bar: { B1: true } },
+      "J-TWO": { specs: ["two.spec.ts"], bar: {} },
+      "J-SYNC": { phase: 2, specs: ["sync.spec.ts"], bar: {} },
+    };
+
+    it("passes a journey whose spec tags a smoke test with its id, and ignores phase 2", () => {
+      specs({
+        "one.spec.ts": 'test("a", { tag: ["@smoke", "@J-ONE"] }, async () => {});',
+        "two.spec.ts": 'test("b", { tag: ["@smoke", "@J-TWO"] }, async () => {});',
+      });
+      expect(smokeCoverage(root, { ...map, "J-TWO": { ...map["J-TWO"], bar: { B1: true } } })).toEqual([]);
+    });
+
+    it("fails on a tag without @smoke, a tag in a spec the journey does not name, an unknown journey and a stale bar", () => {
+      specs({
+        "one.spec.ts": 'test("a", { tag: ["@J-ONE"] }, async () => {});',
+        "two.spec.ts": 'test("b", { tag: ["@smoke", "@J-ONE", "@J-NOPE"] }, async () => {});',
+      });
+      expect(smokeCoverage(root, map)).toEqual([
+        "e2e/two.spec.ts tags @J-ONE, and J-ONE does not name that spec",
+        "e2e/two.spec.ts tags @J-NOPE, which is not a journey in the map",
+        "J-ONE has no @smoke test tagged @J-ONE",
+        "J-ONE's bar says B1: true and no @smoke test is tagged @J-ONE",
+        "J-TWO has no @smoke test tagged @J-TWO",
+      ]);
+    });
+
+    it("wants B1 in the bar of a journey that has its test", () => {
+      specs({
+        "one.spec.ts": 'test("a", { tag: ["@smoke", "@J-ONE"] }, async () => {});',
+        "two.spec.ts": 'test("b", { tag: ["@smoke", "@J-TWO"] }, async () => {});',
+      });
+      expect(smokeCoverage(root, map)).toEqual(["J-TWO has a @smoke test, so its bar says B1: true"]);
     });
   });
 

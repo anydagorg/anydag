@@ -76,7 +76,7 @@ async function saved(page: Page, act: () => Promise<void>): Promise<{ name: stri
   return { name: dl.suggestedFilename(), bytes: fs.readFileSync(p!) };
 }
 
-test("the board exports as one SVG with every item and the fonts once", { tag: "@smoke" }, async ({ page }) => {
+test("the board exports as one SVG with every item and the fonts once", { tag: ["@smoke", "@J-EXPORT"] }, async ({ page }) => {
   await open(page);
   const { name: fname, bytes } = await saved(page, () => exportAs(page, "svg"));
   expect(fname).toBe(`${name}.svg`);
@@ -161,7 +161,9 @@ async function fileBytes(page: Page, id: string): Promise<Buffer> {
   return Buffer.from(await got.body());
 }
 
-test("importing text puts items on the board, and an image lands at its own size", async ({ page }) => {
+test("importing text puts items on the board, and an image lands at its own size", { tag: ["@smoke", "@J-EXPORT"] }, async ({
+  page,
+}) => {
   await open(page);
   await openMore(page);
   await page.locator("[data-dag-import]").setInputFiles([

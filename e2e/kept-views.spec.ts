@@ -122,7 +122,7 @@ test("a place is left as it was found again, and remembering it writes nothing t
 });
 
 test("Keep view gives the current one a name: a place of its own, pinned, and found in find and run", {
-  tag: "@smoke",
+  tag: ["@smoke", "@J-VIEWS"],
 }, async ({ page }) => {
   await tasksPage(page);
   await openSidebar(page);

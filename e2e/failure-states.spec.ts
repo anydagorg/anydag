@@ -86,6 +86,12 @@ interface Column {
   look?(cell: Cell): Promise<void>;
   /** A write this column makes. */
   isWrite(request: Request): boolean;
+  /**
+   * `deleted`: the column's target is a row of the sidebar's listing, which the trash lists again. The listing is
+   * held until the column's write has left the page, so the row, and the menu or box open on it, is still there to
+   * commit (#942).
+   */
+  holdsListing?: boolean;
   /** Types `text`, or chooses it. */
   enter(cell: Cell, text: string): Promise<void>;
   /** Makes what was entered go to the server. */
@@ -372,6 +378,7 @@ const rename: Column = {
   look: ({ page }) => openSidebar(page),
   place: (page) => page.locator("[data-dag-sidebar-failed]"),
   isWrite: (r) => post(r, "/__board/retitle", "/__board/rename"),
+  holdsListing: true,
   async enter({ page, folder }, text) {
     await page.locator(`[data-dag-sidebar-file="${folder}/page"]`).focus();
     await page.keyboard.press("F2");
@@ -380,14 +387,17 @@ const rename: Column = {
     await box.fill(text);
   },
   commit: ({ page }) => page.locator("[data-dag-sidebar-name]").press("Enter"),
-  /* The title typed, on the row or still in its box. */
+  /* The title typed, on the row, still in its box, or named by the notice whose *Try again* asks for it (#852). */
   async kept({ page }, text) {
     const box = page.locator("[data-dag-sidebar-name]");
     const row = page.locator("[data-dag-sidebar-row]", { hasText: text });
+    const retry = page.locator("[data-dag-rename-refused]", { hasText: text }).locator("[data-dag-rename-retry]");
     await expect
-      .poll(async () => (await row.count()) > 0 || ((await box.count()) > 0 && (await box.inputValue()) === text), {
-        timeout: 2_000,
-      })
+      .poll(
+        async () =>
+          (await row.count()) > 0 || (await retry.count()) > 0 || ((await box.count()) > 0 && (await box.inputValue()) === text),
+        { timeout: 2_000 },
+      )
       .toBe(true);
   },
   file: ({ dir, folder }) => ({ path: path.join(dir, "page.note.md"), name: `${folder}/page`, kind: "note" }),
@@ -449,9 +459,6 @@ const KNOWN: Record<string, string> = {
   "J-EVENTS · event card · server gone": "#611: a new event the server refuses closes the card and loses what was typed",
   "J-SETTINGS · Settings · refused": "#616: a refused preferences save is treated as saved",
   "J-SETTINGS · Settings · server gone": "#616: a refused preferences save is treated as saved",
-  "J-FILES · rename · refused": "#852: a rename in the sidebar that fails is silent",
-  "J-FILES · rename · deleted": "#852: a rename in the sidebar that fails is silent",
-  "J-FILES · rename · server gone": "#852: a rename in the sidebar that fails is silent",
   "J-FILES · move · refused": "#631: a refused single-file move says nothing",
 };
 
@@ -579,9 +586,32 @@ async function run(column: Column, row: Row, cell: Cell, text: string): Promise<
         () => true,
         () => false,
       ));
-  if (between) await inject(column, row, cell);
-  /* A commit the failed page no longer offers is not a failure of the check: what matters is what it says. */
-  await column.commit(cell).catch(() => undefined);
+  /* The file going to the trash makes the sidebar list the vault again, and the row it had open goes with the answer:
+     the Move-to select under it, before `commit` has picked the folder. A loaded runner lets the listing win (#942).
+     So the listing waits, and is let go once the write this column makes has been sent. */
+  let release = () => {};
+  const held = row === "deleted" && column.holdsListing;
+  if (held) {
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === "/__board/list",
+      async (route) => {
+        await hold;
+        await route.fallback();
+      },
+    );
+  }
+  const sent = held ? page.waitForRequest((r) => column.isWrite(r), { timeout: 3_000 }).catch(() => undefined) : undefined;
+  try {
+    if (between) await inject(column, row, cell);
+    /* A commit the failed page no longer offers is not a failure of the check: what matters is what it says. */
+    await column.commit(cell).catch(() => undefined);
+    await sent;
+  } finally {
+    release();
+  }
 
   const shown = await told(page, row);
   /* The way on is read first: a conflict's Keep mine, pressed to see what it keeps, closes the form. */

@@ -100,6 +100,11 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
    release's visual review of the whole app — check B5 of *The bar* for every journey at once, which no
    pull request runs (#828) — so a release is not tagged without it; a "must fix" it reports is fixed
    on the branch first (*Stable means* in `qa/README.md`).
+   **Then walk the desktop app by hand**, on each of the three systems the release ships for, with the
+   installer the release branch built (`release/` from `npm run desktop:dist`, or the artifacts of the
+   run): the journey J-DESKTOP of `qa/workflows.md`, whose last mile no test reaches (*The desktop
+   app, by hand* below). A step that fails is an issue, and a release is not tagged over one that
+   loses a person's work.
 6. **Open the pull request** `release/0.2.0` → `main`, titled `chore(release): 0.2.0`, with the
    required checks green — the desktop app was built on all three systems for it. **Merge it with a
    merge commit** (never squash: `main` keeps the release branch's history).
@@ -147,6 +152,43 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
     Open it into `develop`, titled `chore: merge 0.2.0 into develop and begin 0.3.0`, and merge it with
     a **merge commit**. Do it the same day: until `develop` says `0.3.0`, the nightly would be stamped
     `0.2.0-nightly.…`, a version that sorts *before* the release that has already shipped.
+
+## The desktop app, by hand
+
+**J-DESKTOP** (*install, update and restart, the server child, `anydag://` links*) runs in the gate as far
+as there is a harness, and the rest is this list, run before every stable release (#839):
+
+- **What the gate runs.** `e2e/update.spec.ts`, in the `@smoke` tier, drives the page against a stub of
+  the preload's `updates` bridge, member for member: no Update button in a browser, the button shown
+  only when an update is ready and beside Settings, and a click reaching `install()`. `npm run
+  desktop:smoke` (`desktop-build.yml`, three systems) starts the packaged app on a fresh vault and
+  waits for the page to draw a board. `test/desktop-updates.test.ts`, `desktop-launch.test.ts`,
+  `desktop-forward.test.ts` and `desktop-feed.test.ts` hold the main process's half against fakes: the
+  update states, the arguments a launch is given, the forward over `node:http` and the feed.
+- **What nothing reaches, so a person checks it.** On each system, with a build one version behind the
+  release:
+  1. **Install.** Run the installer (the AppImage, the `.dmg`, `AnyDag-Setup.exe`). The app starts, asks
+     for no account, and opens the folder it is given or the picker. Nothing is written to the vault
+     but its `.anydag/` marker.
+  2. **Update and restart.** On the `latest` channel, wait for *Update* beside Settings (or Settings →
+     About → *Check for updates*), press it: the app quits, installs and comes back on the new version
+     (About says so) with the same vault, tabs and a note typed before the restart intact. On a build
+     that cannot install (an unsigned one, an AppImage run from a read-only place) the button says
+     *Download update* and opens the release page.
+  3. **The server child.** The app runs one `anydag` server process on `127.0.0.1`, started with a
+     token in its environment. Quit the app: the process is gone (none in the process list) and the
+     port is free. Start it again and kill the child from the process list: the app leaves with it
+     (`the server went`), and no file of the vault has changed. Save a provider key in Settings →
+     Providers: the server is restarted, the page keeps its tabs and reconnects, and the vaults that
+     were open are open again.
+  4. **`anydag://` links.** With the app running, `anydag://open?vault=<id>&note=<name>` opened from a
+     terminal or a browser (`xdg-open`, `open`, `start`) brings the window of that vault forward on
+     that note; with a vault that has no window it opens one; with the app not running it starts the
+     app on the link. The registration is the installed build's own: an AppImage registers none, a
+     packaged build does (`setAsDefaultProtocolClient`), so run it on the installer's build.
+  5. **A second launch.** Starting the app again, with a folder or a link, hands it to the running
+     instance (the single-instance lock) rather than starting a second server: a folder becomes a vault
+     window, and on macOS a link arrives as an event while the app is cold.
 
 ## A hotfix
 
