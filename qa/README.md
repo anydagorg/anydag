@@ -106,7 +106,7 @@ request that found it files it and commits it as above.
 | F-03 | #815 | `server/turn.test.ts` | fixed (#845): a plain test |
 | F-04 | #820 | `server/tasks-model.test.ts` | fixed (#869): a plain test, and the model's two-writer step runs in every sequence |
 | F-05 | #816 | `props/front.test.ts` | `it.fails` |
-| F-06 | #823 | `props/table-model.test.ts` | `it.fails` |
+| F-06 | #823 | `props/table-model.test.ts` | fixed (#872): a plain test, and T1 types `<br>` and `\|` |
 | F-07 | #817 | `props/table-model.test.ts` | fixed (#844): a plain test, and T1–T4 expect the refusal |
 | F-08 | #818 | `server/events.test.ts` | fixed (#864): a plain test |
 | F-09 | #819 | `phase2/sync.test.ts` | `it.fails`, phase 2, out of the gate |

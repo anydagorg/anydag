@@ -71,7 +71,7 @@ States: `single`, `series` (`repeat:`), `series with skips`, `ended` (`until:`),
 | two writers on different lines | `merge3` | both changes kept | held (N3) |
 | open a note whose properties Obsidian emptied (`---\n---`) | — | an empty block, the body shown | **broken F-05** (text up to the next `---` rule hidden) |
 | table: any op list naming what is not there | — | refused, no byte changed | held (T3) |
-| table: add / move / remove rows and columns, type cells | — | ids kept, values read back, no diagnostics | held (T1, T2, T4) — except cells typed `<br>` or `\|` (**F-06**) |
+| table: add / move / remove rows and columns, type cells | — | ids kept, values read back, no diagnostics | held (T1, T2, T4); cells typed `<br>` or `\|` too (F-06, fixed #872) |
 | table: delete the last column | — | refused, or the rows kept | **broken F-07** (every row deleted) |
 
 ## SM-SYNC — devices converging (J-SYNC)
