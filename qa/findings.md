@@ -32,7 +32,7 @@ test names its issue.
 | F-08 | J-EVENTS | An `until:` before the series starts is accepted, and the event then is on no day at all | input coerced instead of refused | medium | #818, fixed (#864) (#313 is the feature) |
 | F-09 | J-SYNC | After renames on two devices, a document's id can be on no file: its `dag:` links dangle | data loss (references) | medium | #819 (#18 closed, a flake) |
 | F-04 | J-TASKS | Two parent / blocked-by writes at once can make a loop the app refuses one at a time | illegal transition allowed | low | #820, fixed (#869) |
-| F-11 | J-BOARDS | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821 (#437, #442 are other cascades) |
+| F-11 | J-BOARDS | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821, fixed (#870) (#437, #442 are other cascades) |
 | F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | #822 |
 | F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | #823 |
 | F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824 |
@@ -149,7 +149,7 @@ test names its issue.
 - **Test:** `qa/props/grammar.test.ts` › *F-11*.
 - **Where:** `src/dsl/tokenizer.ts` (the backtick run): it stops at `\n`, then `i++` steps over the
   newline without counting the line or emitting the statement's end.
-- **Issue:** #821 (#437 and #442 are other cascades).
+- **Issue:** #821, fixed by #870 (an unclosed backtick ends at its line and reports `E_UNTERMINATED_STRING`); its test is now a plain one. #437 and #442 are other cascades.
 
 ### F-02 — *Turn into a note* that empties the block changes what the rest means
 

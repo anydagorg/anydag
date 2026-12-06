@@ -20,7 +20,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
-| `props/grammar.test.ts` | 12 grammars on generated sources, G1–G3; F-11 | J-BOARDS |
+| `props/grammar.test.ts` | 12 grammars on generated sources, G1–G3; F-11, fixed | J-BOARDS |
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04, fixed | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
@@ -111,7 +111,7 @@ request that found it files it and commits it as above.
 | F-08 | #818 | `server/events.test.ts` | fixed (#864): a plain test |
 | F-09 | #819 | `phase2/sync.test.ts` | `it.fails`, phase 2, out of the gate |
 | F-10 | #825 | `ui/window-row.test.ts` | fixed (#865): a plain test |
-| F-11 | #821 | `props/grammar.test.ts` | `it.fails` |
+| F-11 | #821 | `props/grammar.test.ts` | fixed (#870): a plain test, and G1–G3 take unclosed backticks |
 
 ## Phase 2
 
