@@ -815,6 +815,34 @@ const besideProblems = [];
   if (/\bwithLogEntry\b/.test(view)) besideProblems.push("a task's page writes the log itself");
 }
 
+/* ---- Kept views: remembered on the device, kept in the vault, said in words (#731) ---- */
+
+/*
+ * DESIGN.md's *Kept views*: what a place remembers is in neither list of preferences that travels and
+ * its store sends no request, find and run lists kept views with the places, and a changed view says
+ * so in words.
+ */
+const keptProblems = [];
+{
+  const read = (file) => (fs.existsSync(at(file)) ? fs.readFileSync(at(file), "utf8") : "");
+  const prefs = read("src/settings/prefs.ts");
+  const list = (name) => new RegExp(`export const ${name} = \\[([\\s\\S]*?)\\] as const`).exec(prefs)?.[1] ?? "";
+  for (const name of ["PREF_KEYS", "VAULT_PREF_KEYS"]) {
+    if (!list(name)) keptProblems.push(`${name} was not found in src/settings/prefs.ts`);
+    else if (/\bTASKS_PLACES\b/.test(list(name))) keptProblems.push(`what a place remembers travels: TASKS_PLACES is in ${name}`);
+  }
+  const memory = read("src/ui/viewMemory.ts");
+  if (!/\bwriteLocal\(TASKS_PLACES\b/.test(memory) || /\bwritePref\b|\bfetch\(/.test(memory))
+    keptProblems.push("src/ui/viewMemory.ts does not remember a place with writeLocal alone");
+  const find = read("src/ui/FindRun.tsx");
+  const files = find.slice(find.indexOf('section("files"'), find.indexOf('section("commands"'));
+  if (!files.includes("found.views.map(viewRow)") || !find.includes('"data-dag-find-view"'))
+    keptProblems.push("find and run does not list kept views with the places");
+  const page = read("src/ui/PlaceTasks.tsx");
+  for (const words of ["a kept view of All tasks", "Changed from the kept view", "Keep changes"])
+    if (!page.includes(words)) keptProblems.push(`a kept view's page does not say “${words}”`);
+}
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
@@ -868,6 +896,11 @@ if (weekProblems.length) {
 if (besideProblems.length) {
   console.error(`a task beside the list is not as DESIGN.md says (*A task beside the list, and its page*):\n`);
   for (const p of besideProblems) console.error(`  ${p}`);
+  process.exit(1);
+}
+if (keptProblems.length) {
+  console.error(`kept views are not as DESIGN.md says (*Kept views*):\n`);
+  for (const p of keptProblems) console.error(`  ${p}`);
   process.exit(1);
 }
 if (columnProblems.length) {
@@ -995,5 +1028,5 @@ if (monthProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it`,
 );

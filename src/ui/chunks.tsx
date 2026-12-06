@@ -33,7 +33,7 @@ const feedback = chunk(() => import("@/feedback/FeedbackCard"));
 const find = chunk(() => import("./FindRun"));
 const search = chunk(() => import("./SearchPage"));
 const calendar = chunk(() => import("./Calendar"));
-const tasks = chunk(() => import("./Tasks"));
+const tasks = chunk(() => import("./PlaceTasks"));
 const thisWeek = chunk(() => import("./ThisWeek"));
 const inbox = chunk(() => import("./Inbox"));
 const graph = chunk(() => import("./graph/GraphPage"));
@@ -49,7 +49,7 @@ export const FeedbackCard = part(feedback, (m) => m.FeedbackCard, "FeedbackCard"
 export const FindRun = part(find, (m) => m.FindRun, "FindRun");
 export const SearchPage = part(search, (m) => m.SearchPage, "SearchPage");
 export const CalendarView = part(calendar, (m) => m.CalendarView, "CalendarView");
-export const TasksView = part(tasks, (m) => m.TasksView, "TasksView");
+export const PlaceTasks = part(tasks, (m) => m.PlaceTasks, "PlaceTasks");
 export const ThisWeekView = part(thisWeek, (m) => m.ThisWeekView, "ThisWeekView");
 export const InboxView = part(inbox, (m) => m.InboxView, "InboxView");
 export const GraphPage = part(graph, (m) => m.GraphPage, "GraphPage");

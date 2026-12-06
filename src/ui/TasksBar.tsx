@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { missingProject } from "@/note/keptview";
 import { STATE_LABEL, STATES, PRIORITY_LABEL, type Priority, type TaskState } from "@/note/task";
 
 import { Button, IconButton } from "./controls";
@@ -98,6 +99,9 @@ export function filterValue(
         : { label: PRIORITY_LABEL[value as Priority], mark: <PriorityMark priority={value as Priority} size={14} /> };
     case "project": {
       const p = projects.find((c) => c.name === value);
+      /* A kept view's project that no note is called any more (#731): said, and it matches nothing. */
+      const gone = missingProject(value);
+      if (gone !== undefined) return { label: `${gone} (no such project)`, mark: icon(CircleSlash) };
       return p
         ? { label: p.title, mark: <ProjectGlyph project={p.project} /> }
         : { label: "No project", mark: icon(CircleSlash) };
@@ -142,7 +146,10 @@ export const filterValueRows = (
   toggle: (value: string) => void,
 ): MenuRow[] => [
   { kind: "heading", key: "head", label: FILTER_LABEL[field] },
-  ...valuesOf(field, projects)
+  ...[
+    ...valuesOf(field, projects),
+    ...(field === "project" ? filters.project.filter((v) => missingProject(v) !== undefined) : []),
+  ]
     /* A due-date group nothing is in, and a done task's *Earlier*, are only offered when they hold something. */
     .filter((v) => field !== "due" || (counts.get(v) ?? 0) > 0 || (filters.due as string[]).includes(v))
     .map((v): MenuRow => {

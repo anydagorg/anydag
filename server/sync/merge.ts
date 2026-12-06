@@ -27,6 +27,8 @@ import { classify } from "../names";
 const SETTINGS = ".anydag/settings.json";
 /** The vault's tag list: one key per tag, so two devices recolouring two tags both keep theirs. */
 const TAGS = ".anydag/tags.json";
+/** The vault's kept views: one key per view, so two devices keeping two views both keep theirs. */
+const VIEWS = ".anydag/views.json";
 /**
  * The vault's task count (`server/tasknumber.ts`): the highest number handed out. Two devices that
  * each minted merge to the higher, so neither hands out a number the other has already given; the
@@ -46,9 +48,9 @@ export function isText(rel: string): boolean {
   return isDocument(rel);
 }
 
-/** Whether `rel` is JSON merged by key: the vault's settings or tag list, or an attachment's id file. */
+/** Whether `rel` is JSON merged by key: the vault's settings, tag list or kept views, or an attachment's id file. */
 export function isJson(rel: string): boolean {
-  if (rel === SETTINGS || rel === TAGS || rel === TASKS) return true;
+  if (rel === SETTINGS || rel === TAGS || rel === VIEWS || rel === TASKS) return true;
   const parts = rel.split("/");
   // An Assistant chat's `chat.json`: a rename here and a grant there both land.
   if (parts.length === 4 && parts[0] === ".anydag" && parts[1] === "chats" && parts[3] === "chat.json") return true;

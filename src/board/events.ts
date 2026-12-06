@@ -105,6 +105,7 @@ const treeListeners = new Set<TreeListener>();
 const trashListeners = new Set<TreeListener>();
 /* The vault's tag list changed — a tag created, recoloured or deleted, here or by sync. */
 const tagListeners = new Set<TreeListener>();
+const viewListeners = new Set<TreeListener>();
 /* A linked vault's sync status changed: `dag:vault-sync`, with a `SyncStatus`. Not
    `dag:sync`, which is the old preference sync's key. */
 const vaultSyncListeners = new Set<(status: SyncStatusPayload) => void>();
@@ -177,6 +178,9 @@ function open(): void {
   source.addEventListener("dag:tags", () => {
     for (const listen of [...tagListeners]) listen();
   });
+  source.addEventListener("dag:views", () => {
+    for (const listen of [...viewListeners]) listen();
+  });
   source.addEventListener("dag:vault-sync", (e) => {
     let status: SyncStatusPayload;
     try {
@@ -244,6 +248,7 @@ function idle(): boolean {
     treeListeners.size === 0 &&
     trashListeners.size === 0 &&
     tagListeners.size === 0 &&
+    viewListeners.size === 0 &&
     vaultSyncListeners.size === 0
   );
 }
@@ -400,6 +405,19 @@ export function onTags(listen: TreeListener): () => void {
   return () => {
     tagListeners.delete(listen);
     removeEventListener("dag:tags", viaWindow);
+    closeIfIdle();
+  };
+}
+
+/** Listen for the vault's kept views changing: `onTags`' rule, for `.anydag/views.json` (#731). */
+export function onViews(listen: TreeListener): () => void {
+  viewListeners.add(listen);
+  open();
+  const viaWindow = () => listen();
+  addEventListener("dag:views", viaWindow);
+  return () => {
+    viewListeners.delete(listen);
+    removeEventListener("dag:views", viaWindow);
     closeIfIdle();
   };
 }

@@ -7,8 +7,6 @@ import { planOf, type PlanNow } from "@/note/plan";
 import { finished, type TaskState } from "@/note/task";
 import { weekHolding } from "@/note/week";
 import { refuseLocked } from "@/settings/lock";
-import { TASKS_DISPLAY, writePref } from "@/settings/prefs";
-import { usePref } from "@/settings/usePref";
 
 import { Button, IconButton } from "./controls";
 import { ListRow } from "./ListRow";
@@ -38,7 +36,8 @@ import { usePlanNow, weekSpan } from "./TaskPlan";
 import { displayPart, newTaskAction, TaskRow, TasksEmpty, useTaskLists } from "./Tasks";
 import { columnRows, orderRow, orderRows } from "./TasksBar";
 import { under, type MenuRow } from "./TasksMenu";
-import { compareRows, displayOf, displayText, type TaskColumn, type TaskDisplay } from "./taskView";
+import { compareRows, type TaskColumn, type TaskDisplay } from "./taskView";
+import { useRememberedDisplay } from "./viewMemory";
 import { BAND_LABEL, BANDS, finishedWords, goingWords, todoWaiting, weekBands, weekDone, type Band } from "./weekModel";
 
 /**
@@ -302,11 +301,12 @@ function useAnswers(writes: TaskWrites, week: string, then: (row: Row) => void) 
   };
 }
 
-/** Display on *This week*: the order and the columns. The week has no other layout and no other grouping. */
+/**
+ * Display on *This week*: the order and the columns, which the place remembers for itself (#731). The
+ * week has no other layout and no other grouping.
+ */
 function useWeekDisplay() {
-  const raw = usePref(TASKS_DISPLAY);
-  const display = useMemo(() => displayOf(raw), [raw]);
-  const set = useCallback((next: TaskDisplay) => writePref(TASKS_DISPLAY, displayText(next)), []);
+  const [display, set] = useRememberedDisplay("week");
   const column = (c: TaskColumn) =>
     set({ ...display, hidden: display.hidden.includes(c) ? display.hidden.filter((h) => h !== c) : [...display.hidden, c] });
   const rows = (openOrder: () => void): MenuRow[] => [

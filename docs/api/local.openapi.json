@@ -36,6 +36,10 @@
       "description": "Tags across the vault, and their colours."
     },
     {
+      "name": "views",
+      "description": "Kept views of the tasks: a Filter, an Order and a Display under a name."
+    },
+    {
       "name": "templates",
       "description": "Note templates."
     },
@@ -10100,6 +10104,635 @@
         }
       }
     },
+    "/__board/views": {
+      "get": {
+        "operationId": "views",
+        "summary": "The vault's kept views",
+        "tags": [
+          "views"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The kept views and the `base` a change sends back. `problem` says why a file that does not read holds none.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "views": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KeptView"
+                      },
+                      "description": "Every kept view, by name."
+                    },
+                    "base": {
+                      "type": "string",
+                      "description": "The sha1 of the text, which a write sends back as `base`."
+                    },
+                    "problem": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "views",
+                    "base"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/views/tasks": {
+      "get": {
+        "operationId": "viewTasks",
+        "summary": "The tasks of a kept view",
+        "description": "As the view draws them today, in the vault's time zone: in its order, under its groups, empty groups left out.",
+        "tags": [
+          "views"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "view",
+            "in": "query",
+            "description": "The view's id, or its name.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The view, the day it was read on, its tasks in the order it draws them, and the projects it names that no note is.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "view": {
+                      "$ref": "#/components/schemas/KeptView"
+                    },
+                    "today": {
+                      "type": "string"
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label"
+                            ]
+                          },
+                          "task": {
+                            "$ref": "#/components/schemas/Task"
+                          },
+                          "project": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "name": {
+                                    "type": "string"
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "name",
+                                  "title"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "tags": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "title",
+                          "group",
+                          "task",
+                          "project",
+                          "tags"
+                        ]
+                      }
+                    },
+                    "missingProjects": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "view",
+                    "today",
+                    "tasks",
+                    "missingProjects"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `view`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No kept view has that id or name. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/views/keep": {
+      "post": {
+        "operationId": "keepView",
+        "summary": "Keep a view",
+        "tags": [
+          "views"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepViewBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The view, every view now, and the file's new `base`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "view": {
+                      "$ref": "#/components/schemas/KeptView"
+                    },
+                    "views": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KeptView"
+                      },
+                      "description": "Every kept view, by name."
+                    },
+                    "base": {
+                      "type": "string",
+                      "description": "The sha1 of the text, which a write sends back as `base`."
+                    }
+                  },
+                  "required": [
+                    "view",
+                    "views",
+                    "base"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `base`, no name, a name too long, or a view that does not read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No kept view has that id. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`base` is not the views file's any more, so nothing was written; or the file does not read. Or another view has the name: `{code: \"view-name-taken\"}`. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/views/rename": {
+      "post": {
+        "operationId": "renameView",
+        "summary": "Rename a kept view",
+        "tags": [
+          "views"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameViewBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The view, every view now, and the file's new `base`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "view": {
+                      "$ref": "#/components/schemas/KeptView"
+                    },
+                    "views": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KeptView"
+                      },
+                      "description": "Every kept view, by name."
+                    },
+                    "base": {
+                      "type": "string",
+                      "description": "The sha1 of the text, which a write sends back as `base`."
+                    }
+                  },
+                  "required": [
+                    "view",
+                    "views",
+                    "base"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `base`, `id` or name, or a name too long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No kept view has that id. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`base` is not the views file's any more, so nothing was written; or the file does not read. Or another view has the name: `{code: \"view-name-taken\"}`. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
+    "/__board/views/remove": {
+      "post": {
+        "operationId": "removeView",
+        "summary": "Remove a kept view",
+        "description": "The view it was is answered, so *Undo* can keep it again under its id with `restore`.",
+        "tags": [
+          "views"
+        ],
+        "security": [
+          {
+            "token": []
+          },
+          {
+            "cookie": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveViewBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The view, every view now, and the file's new `base`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "view": {
+                      "$ref": "#/components/schemas/KeptView"
+                    },
+                    "views": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/KeptView"
+                      },
+                      "description": "Every kept view, by name."
+                    },
+                    "base": {
+                      "type": "string",
+                      "description": "The sha1 of the text, which a write sends back as `base`."
+                    }
+                  },
+                  "required": [
+                    "view",
+                    "views",
+                    "base"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No `base` or `id`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No kept view has that id. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`base` is not the views file's any more, so nothing was written; or the file does not read. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: \"no-turn\"}`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictOrRefusal"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "A defect in the server: its error is logged here, never sent.",
+            "content": {
+              "text/plain": {}
+            }
+          }
+        }
+      }
+    },
     "/api/calendars": {
       "get": {
         "operationId": "calendars",
@@ -17999,6 +18632,381 @@
         "required": [
           "tag",
           "hue"
+        ]
+      },
+      "KeptView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "view": {
+            "$ref": "#/components/schemas/ViewFields"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "view"
+        ],
+        "description": "A kept view: its id, its name and what it shows."
+      },
+      "ViewFields": {
+        "type": "object",
+        "properties": {
+          "layout": {
+            "type": "string",
+            "enum": [
+              "list",
+              "board"
+            ]
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "status",
+              "priority",
+              "due",
+              "project",
+              "none"
+            ]
+          },
+          "order": {
+            "$ref": "#/components/schemas/ViewOrder"
+          },
+          "tie": {
+            "$ref": "#/components/schemas/ViewOrder"
+          },
+          "text": {
+            "type": "string"
+          },
+          "status": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "inbox",
+                "backlog",
+                "todo",
+                "in-progress",
+                "in-review",
+                "done",
+                "cancelled"
+              ]
+            }
+          },
+          "priority": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "urgent",
+                "high",
+                "medium",
+                "low",
+                "none"
+              ]
+            }
+          },
+          "project": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "due": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "overdue",
+                "today",
+                "week",
+                "later",
+                "earlier",
+                "none"
+              ]
+            }
+          },
+          "tag": {
+            "type": "string"
+          },
+          "hide": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "priority",
+                "items",
+                "project"
+              ]
+            }
+          }
+        },
+        "required": [
+          "layout",
+          "group",
+          "order"
+        ],
+        "description": "A kept view's Filter, Order and Display, as `.anydag/views.json` holds them: a field it does not narrow by is left out."
+      },
+      "ViewOrder": {
+        "type": "object",
+        "properties": {
+          "by": {
+            "type": "string",
+            "enum": [
+              "priority",
+              "due",
+              "start",
+              "project",
+              "changed",
+              "title"
+            ]
+          },
+          "dir": {
+            "type": "string",
+            "enum": [
+              "first",
+              "last"
+            ]
+          }
+        },
+        "required": [
+          "by",
+          "dir"
+        ],
+        "additionalProperties": false,
+        "description": "What a view is ordered by, and which way: `first` is the highest priority, the soonest date, A, the newest change."
+      },
+      "KeepViewBody": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "description": "The `base` the views were read with."
+          },
+          "id": {
+            "type": "string",
+            "description": "A kept view's id: it is written again. Left out, a new one is made."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "What it is called; left out with an `id`, as it is."
+          },
+          "view": {
+            "type": "object",
+            "properties": {
+              "layout": {
+                "type": "string",
+                "enum": [
+                  "list",
+                  "board"
+                ]
+              },
+              "group": {
+                "type": "string",
+                "enum": [
+                  "status",
+                  "priority",
+                  "due",
+                  "project",
+                  "none"
+                ]
+              },
+              "order": {
+                "type": "object",
+                "properties": {
+                  "by": {
+                    "type": "string",
+                    "enum": [
+                      "priority",
+                      "due",
+                      "start",
+                      "project",
+                      "changed",
+                      "title"
+                    ]
+                  },
+                  "dir": {
+                    "type": "string",
+                    "enum": [
+                      "first",
+                      "last"
+                    ]
+                  }
+                },
+                "required": [
+                  "by",
+                  "dir"
+                ],
+                "additionalProperties": false
+              },
+              "tie": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "by": {
+                        "type": "string",
+                        "enum": [
+                          "priority",
+                          "due",
+                          "start",
+                          "project",
+                          "changed",
+                          "title"
+                        ]
+                      },
+                      "dir": {
+                        "type": "string",
+                        "enum": [
+                          "first",
+                          "last"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "by",
+                      "dir"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "text": {
+                "type": "string"
+              },
+              "status": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "inbox",
+                    "backlog",
+                    "todo",
+                    "in-progress",
+                    "in-review",
+                    "done",
+                    "cancelled"
+                  ]
+                }
+              },
+              "priority": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "urgent",
+                    "high",
+                    "medium",
+                    "low",
+                    "none"
+                  ]
+                }
+              },
+              "project": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "due": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "overdue",
+                    "today",
+                    "week",
+                    "later",
+                    "earlier",
+                    "none"
+                  ]
+                }
+              },
+              "tag": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hide": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "priority",
+                    "items",
+                    "project"
+                  ]
+                }
+              }
+            },
+            "additionalProperties": false,
+            "description": "Its Filter, Order and Display. A part left out is the plain view's: a list by status, by due date, narrowed by nothing. `project` names projects by title, `\"\"` the tasks in none; `tag` is `\"\"` for the tasks with no tag, `null` or left out for every tag."
+          },
+          "restore": {
+            "type": "boolean",
+            "description": "With an `id` no view has: keep it under that id again, which is what *Undo* sends."
+          }
+        },
+        "additionalProperties": {},
+        "description": "A view kept: a new one under `name`, or, with `id`, one that is kept already written again.",
+        "required": [
+          "base",
+          "view"
+        ]
+      },
+      "RenameViewBody": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "description": "The `base` the views were read with."
+          },
+          "id": {
+            "type": "string",
+            "description": "The view's id."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Its new name."
+          }
+        },
+        "additionalProperties": {},
+        "description": "A kept view called something else.",
+        "required": [
+          "base",
+          "id",
+          "name"
+        ]
+      },
+      "RemoveViewBody": {
+        "type": "object",
+        "properties": {
+          "base": {
+            "type": "string",
+            "description": "The `base` the views were read with."
+          },
+          "id": {
+            "type": "string",
+            "description": "The view's id."
+          }
+        },
+        "additionalProperties": {},
+        "description": "A kept view removed.",
+        "required": [
+          "base",
+          "id"
         ]
       },
       "Calendar": {

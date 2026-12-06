@@ -1,3 +1,4 @@
+import { isViewId, type KeptView } from "@/note/keptview";
 import { finished, type Task } from "@/note/task";
 import { weekTasks, type PlanNow } from "@/note/plan";
 import { weekHolding } from "@/note/week";
@@ -19,17 +20,30 @@ import { weekHolding } from "@/note/week";
  */
 export type TaskPlaceId = "inbox" | "week" | "all" | "projects";
 
-/** The places the address can name today, which are the ones with a page. */
-export type TasksPlace = "inbox" | "week" | "all";
+/** A kept view's place (#731): `kept-` and its id, which is the `tasks=` value that opens it. */
+export type KeptPlace = `kept-${string}`;
+
+const KEPT = "kept-";
+
+export const keptPlace = (id: string): KeptPlace => `${KEPT}${id}`;
+
+/** The kept view a `tasks=` value or a place names, or `null` for a place that is none. */
+export function keptIdOf(place: string | null): string | null {
+  const id = place?.startsWith(KEPT) ? place.slice(KEPT.length) : null;
+  return isViewId(id) ? id : null;
+}
+
+/** The places the address can name: the ones of the module with a page, and each kept view. */
+export type TasksPlace = "inbox" | "week" | "all" | KeptPlace;
 
 /** The value of `tasks=` that names each place with a page. */
-export const TASKS_QUERY: Readonly<Record<TasksPlace, string>> = { inbox: "inbox", week: "week", all: "1" };
+export const TASKS_QUERY: Readonly<Record<Exclude<TasksPlace, KeptPlace>, string>> = { inbox: "inbox", week: "week", all: "1" };
 
 export interface TaskPlace {
   id: TaskPlaceId;
   label: string;
   /** The `tasks=` value of its own page, or `null` while the page does not exist yet. */
-  page: TasksPlace | null;
+  page: Exclude<TasksPlace, KeptPlace> | null;
   /** What the number beside the row counts, said after it; absent for a place that says none. */
   count?: string;
 }
@@ -50,23 +64,29 @@ export const TASK_PLACES_SHOWN: readonly TaskPlace[] = TASK_PLACES.filter((p) =>
 
 /**
  * The place an address draws, or `null` when it names no Tasks page. `tasks=1` is All tasks,
- * `tasks=week` is This week and `tasks=inbox` is Inbox; anything else names no place of the module.
+ * `tasks=week` is This week, `tasks=inbox` is Inbox and `tasks=kept-<id>` a kept view; anything else
+ * names no place of the module.
  */
 export function tasksPlaceOf(query: string | URLSearchParams): TasksPlace | null {
   const q = typeof query === "string" ? new URLSearchParams(query) : query;
   const asked = q.get("tasks");
   if (asked === TASKS_QUERY.inbox) return "inbox";
+  const kept = keptIdOf(asked);
+  if (kept) return keptPlace(kept);
   return asked === TASKS_QUERY.week ? "week" : asked === TASKS_QUERY.all ? "all" : null;
 }
 
 /** The `tasks=` value that opens a place with a page; This week if the place has none yet. */
-export function taskPageOf(place: TaskPlaceId = TASK_HOME): string {
+export function taskPageOf(place: TaskPlaceId | KeptPlace = TASK_HOME): string {
+  if (keptIdOf(place)) return place;
   const found = TASK_PLACES.find((p) => p.id === place && p.page !== null);
   return found ? TASKS_QUERY[found.page!] : TASKS_QUERY.week;
 }
 
-/** What a place is called, for its row and its tab; All tasks for anything else. */
-export function taskPlaceLabel(place: TaskPlaceId | null): string {
+/** What a place is called, for its row and its tab — a kept view by its name, once the views are read; All tasks for anything else. */
+export function taskPlaceLabel(place: TaskPlaceId | KeptPlace | null, views: readonly KeptView[] = []): string {
+  const kept = keptIdOf(place);
+  if (kept) return views.find((v) => v.id === kept)?.name ?? "Kept view";
   return TASK_PLACES.find((p) => p.id === place)?.label ?? "All tasks";
 }
 

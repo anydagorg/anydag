@@ -1395,3 +1395,32 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
   .dag-tasksec__field { min-height: var(--dag-ui-control-touch); }
   .dag-tasksec__input { font-size: var(--chrome-text-lg); }
 }
+
+/*
+ * Kept views (#731). Names grepped first: `dag-keptview*`, `dag-tasks__place*`, `dag-tasks__changed`
+ * and `data-dag-kept-*` were nobody's (`data-dag-keep` is the dock's).
+ */
+.dag-keptview__body { display: flex; flex-direction: column; gap: var(--dag-ui-space-3); margin-top: var(--dag-ui-space-3); }
+.dag-keptview__body .dag-textfield { width: 100%; }
+.dag-keptview__body .dag-purge__what { margin: 0; }
+.dag-keptview__pin { display: flex; align-items: center; gap: var(--dag-ui-space-2); font-size: var(--chrome-text-md); color: var(--dag-color-ink); cursor: pointer; }
+/* A kept view's header: its name, and quietly what it is. The quiet words give up their room first. */
+.dag-tasks__place { display: flex; align-items: center; gap: var(--dag-ui-space-2); min-width: 0; }
+.dag-tasks__place .dag-toolbar__board { flex: 0 1 auto; min-width: 0; }
+.dag-tasks__place-kind { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
+@media (max-width: 719px) {
+  .dag-tasks__place-kind { display: none; }
+}
+/* A kept view changed on the page: said in words over the list, with the two ways out of it. */
+.dag-tasks__changed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dag-ui-space-2);
+  padding: var(--dag-ui-space-2) var(--dag-ui-space-4);
+  font-size: var(--chrome-text-sm);
+  color: var(--dag-color-slate);
+  background: var(--dag-color-paper100);
+  border-bottom: 1px solid var(--dag-color-outlineSoft);
+}
+.dag-tasks__changed > span { margin-inline-end: auto; }

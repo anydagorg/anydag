@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 
+import { PLAIN_VIEW } from "@/note/keptview";
 import type { Task } from "@/note/task";
 import type { PlanNow } from "@/note/plan";
 import {
   TASK_HOME,
+  keptIdOf,
+  keptPlace,
   TASK_PLACES,
   TASK_PLACES_SHOWN,
   TASKS_QUERY,
@@ -48,6 +51,17 @@ describe("an address", () => {
     expect(tasksPlaceOf("tasks=projects")).toBeNull();
     expect(tasksPlaceOf("note=ideas")).toBeNull();
     expect(tasksPlaceOf("")).toBeNull();
+  });
+
+  it("names a kept view by its id, and nothing for one no id could be", () => {
+    expect(tasksPlaceOf("tasks=kept-ab12")).toBe("kept-ab12");
+    expect(tasksPlaceOf("tasks=kept-")).toBeNull();
+    expect(tasksPlaceOf("tasks=kept-a/b")).toBeNull();
+    expect(taskPageOf("kept-ab12")).toBe("kept-ab12");
+    expect(keptIdOf(keptPlace("ab12"))).toBe("ab12");
+    expect(keptIdOf("all")).toBeNull();
+    expect(taskPlaceLabel("kept-ab12", [{ id: "ab12", name: "Launch, high", view: PLAIN_VIEW }])).toBe("Launch, high");
+    expect(taskPlaceLabel("kept-ab12")).toBe("Kept view");
   });
 
   it("is called by its name, and All tasks for anything unknown", () => {
