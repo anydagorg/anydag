@@ -81,6 +81,7 @@ import { useAppKeys } from "./useAppKeys";
 import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
+import { useCapture } from "./capture";
 import type { TaskPlaceId } from "./taskPlaces";
 import { TrashNotice, type Gone } from "./TrashNotice";
 import { TurnNotice } from "./turn";
@@ -91,7 +92,7 @@ import { TelemetryPrompt } from "@/telemetry/Prompt";
 import { leaveGoneVault } from "@/sync/work";
 import { SyncWorkNotice } from "@/sync/WorkNotice";
 import type { NewTab } from "./tabs/intent";
-import { ancestors, follow, keyOf, leaf, parentOf, rebase, type Change } from "./tree";
+import { ancestors, follow, freeName, keyOf, leaf, parentOf, rebase, type Change } from "./tree";
 
 /**
  * What the sidebar is doing, for the one other place that has to know: the toolbar, which keeps
@@ -112,6 +113,11 @@ export interface SidebarControl {
    * opens already called what somebody typed and no second question is asked.
    */
   create(kind: TextKind | "task" | "event", folder?: string, title?: string): void;
+  /**
+   * A task made in Inbox out of `title`, **opening nothing** (#730, T6.1): find and run's *New task*
+   * and `Ctrl/⌘+Enter`. A notice says its number, with *Open* (`capture.tsx`).
+   */
+  capture(title: string): void;
   /**
    * A page renamed the file it has open — a note's own title, written where it is drawn.
    * What the sidebar remembers by name follows it, as it follows a rename made in a row.
@@ -152,7 +158,7 @@ export interface SidebarControl {
   editTags(kind: TextKind, name: string, anchor: HTMLElement | null): void;
 }
 
-const SidebarContext = createContext<SidebarControl | null>(null);
+export const SidebarContext = createContext<SidebarControl | null>(null);
 
 const NO_TAGS: readonly string[] = [];
 
@@ -301,9 +307,6 @@ function usePersisted<T>(value: T, write: (value: T) => void): void {
 const homeOf = (kind: string, folder: string | null | undefined, taskFolder: string): string | null | undefined =>
   kind === "task" && !folder ? taskFolder : folder;
 
-/** `stem` in `folder`, or at the top for none. */
-const inFolder = (folder: string | null | undefined, stem: string): string => (folder ? `${folder}/${stem}` : stem);
-
 export function Shell({
   boards,
   notes,
@@ -358,7 +361,7 @@ export function Shell({
   tasks: Readonly<Record<string, Task>>;
   /** The folder a new task is made in, when it is made in no folder of its own (#716). */
   taskFolder?: string;
-  /** Which notes are projects, and their status and colour — what marks a folder as one. */
+  /** Which notes are projects, and their state — what marks a folder as one. */
   projects: Readonly<Record<string, Project>>;
   /** Which notes are events, and when — what a row's glyph and its menu say. */
   events: Readonly<Record<string, NoteEvent>>;
@@ -723,14 +726,13 @@ export function Shell({
            search passes the words somebody typed, and those are the file's name as well as its title. */
         const named = title?.trim() || undefined;
         /* The free name is found here, as a new folder's is, so the row can be drawn before the server
-           answers; the server still numbers it if somebody took it meanwhile. One namespace
-           for every kind, and names are titles: `Untitled`, `Untitled 2`, case aside. A `/` is a
-           character of a title and never a folder, which is the rule the server files by too. */
-        const known = new Set(everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name.toLowerCase()));
-        const stem = named?.replace(/[\\/]+/g, "-") ?? UNTITLED;
-        const base = inFolder(homeOf(kind, folder, taskFolder), stem);
-        let ask = base;
-        for (let i = 2; known.has(ask.toLowerCase()); i++) ask = `${base} ${i}`;
+           answers. Names are titles: `Untitled`, `Untitled 2`, which is the rule the server files by
+           too (`freeName`). */
+        const ask = freeName(
+          homeOf(kind, folder, taskFolder),
+          named ?? UNTITLED,
+          everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name),
+        );
         /* A task is a note that starts with a status, and an event one that starts at the next whole
            hour; every other kind starts as its own blank. */
         const as: TextKind = kind === "task" || kind === "event" ? "note" : kind;
@@ -1021,6 +1023,13 @@ export function Shell({
     [files],
   );
 
+  /* A task caught from find and run (#730): made in the vault's tasks folder, and left unopened. */
+  const caught = useCapture({
+    folder: taskFolder,
+    taken: () => everyFile({ boards, notes, quizzes, tables, files: attachments }).map((f) => f.name),
+    open: (name) => onOpen("note", name),
+  });
+
   const renamed = useCallback(
     (kind: FileKind, from: string, to: string) => moved({ kind: "file", file: kind, from, to }),
     [moved],
@@ -1060,6 +1069,7 @@ export function Shell({
       docked: mode === "docked",
       reveal,
       create,
+      capture: caught.capture,
       renamed,
       retitle,
       idOf,
@@ -1084,7 +1094,22 @@ export function Shell({
       },
       editTags,
     }),
-    [mode, reveal, create, renamed, retitle, idOf, files, openHome, openTasks, openCalendar, openQuizzes, openGraph, editTags],
+    [
+      mode,
+      reveal,
+      create,
+      caught.capture,
+      renamed,
+      retitle,
+      idOf,
+      files,
+      openHome,
+      openTasks,
+      openCalendar,
+      openQuizzes,
+      openGraph,
+      editTags,
+    ],
   );
 
   /* Find and run lists what works on every page (#676): the controls' own callbacks. */
@@ -1282,6 +1307,8 @@ export function Shell({
           ) : null}
           {/* *Turn into*'s notice and its Undo (#721), from any place that turns a file. */}
           <TurnNotice titles={titles} />
+          {/* What find and run's *New task* made (#730). */}
+          {caught.notices}
           {tagging ? <TagPopover what={tagging} tags={tags[tagging.name] ?? NO_TAGS} onClose={stopTagging} /> : null}
           {/* How a link that outlived Settings ended (#678). */}
           {cloud ? <SyncWorkNotice /> : null}

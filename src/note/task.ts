@@ -467,8 +467,8 @@ export function keyEnd(lines: readonly string[], at: number): number {
 
 /**
  * `text` with the frontmatter lines `keys` names set as `change` asks — `withTask`'s rule for any
- * set of keys, and the one place it is written. A project's `project:` and `hue:` are the second
- * caller, and both fixtures hold it. A key that is added goes at the end of the block, or — when
+ * set of keys, and the one place it is written. A project's lines are the second caller, and both
+ * fixtures hold it. A key that is added goes at the end of the block, or — when
  * `under` names a key for it and that key's line is there — right after that key's lines.
  */
 export function withKeys(

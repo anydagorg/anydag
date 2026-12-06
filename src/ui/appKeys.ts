@@ -14,7 +14,7 @@ import { desktop } from "@/vault/desktop";
  * Pure: a key is matched from its fields, so the table is tested without a window
  * (`test/app-keys.test.ts`).
  */
-export type AppChord = "find" | "details" | "assistant" | "sidebar" | "settings" | "nextRegion" | "previousRegion";
+export type AppChord = "find" | "newTask" | "details" | "assistant" | "sidebar" | "settings" | "nextRegion" | "previousRegion";
 
 interface Chord {
   /** The modifier: Ctrl, or ⌘ on macOS (either is heard on every system). `false` for a bare key. */
@@ -32,6 +32,14 @@ interface Chord {
 
 export const APP_CHORDS: Readonly<Record<AppChord, Chord>> = {
   find: { mod: true, shift: false, keys: ["k"], code: "KeyK", cap: "K", label: "Find and run: a file, a place or a command" },
+  newTask: {
+    mod: true,
+    shift: false,
+    keys: ["enter"],
+    code: "Enter",
+    cap: "Enter",
+    label: "In find and run: make a task in Inbox from what is typed",
+  },
   details: {
     mod: true,
     shift: true,
@@ -55,7 +63,11 @@ export const APP_CHORDS: Readonly<Record<AppChord, Chord>> = {
   previousRegion: { mod: false, shift: true, keys: ["f6"], code: "F6", cap: "F6", label: "The region before" },
 };
 
-/** The chords the window's handler answers itself; the sidebar's and Settings' have their own. */
+/**
+ * The chords the window's handler answers itself. The sidebar's and Settings' have their own, and
+ * `newTask` is find and run's: it is heard inside the field alone (`isAppChord`), since on a page
+ * `Ctrl/⌘+Enter` means other things — finishing a task's row, leaving a board's source.
+ */
 const HEARD: readonly AppChord[] = ["find", "details", "assistant", "nextRegion", "previousRegion"];
 
 export interface KeyLike {
@@ -74,6 +86,9 @@ function isChord(e: KeyLike, c: Chord): boolean {
   if (c.keys.includes(key)) return true;
   return e.code === c.code && !/^[a-z0-9]$/.test(key);
 }
+
+/** Whether a press is the chord of that name: for the surface a chord belongs to, to ask of its own keys. */
+export const isAppChord = (e: KeyLike, name: AppChord): boolean => isChord(e, APP_CHORDS[name]);
 
 /** The shared chord a press is, or `null`. */
 export function appChordOf(e: KeyLike): AppChord | null {

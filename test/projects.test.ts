@@ -160,3 +160,15 @@ describe("the index", () => {
     expect(projectProblems("not-a-project", names, projects, titles, joins)).toEqual([]);
   });
 });
+
+describe("a project file written when a project had a colour (T7.2, #734)", () => {
+  const old = ["---", "kind: project", "state: active", "hue: coral", "---", "Ship it.", ""].join("\n");
+
+  it("reads as any other project, with no colour in what it says", () => {
+    expect(projectOf(old)).toEqual({ state: "active" });
+  });
+
+  it("keeps the line, byte for byte, when something else of the project is written", () => {
+    expect(withProject(old, { state: "paused" })).toBe(old.replace("state: active", "state: paused"));
+  });
+});

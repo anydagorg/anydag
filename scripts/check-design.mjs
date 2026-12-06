@@ -279,9 +279,9 @@ if (!hasDeclaration((s) => s.includes(".dag-listrow__tick"), "color: var(--dag-c
 /*
  * DESIGN.md's *A task's row*: project, priority and date each sit in a slot of a fixed width, so the
  * dates line up down a list and an empty slot keeps its room; and in a task's row only what needs the
- * person — *Overdue*, *Waiting for you* — is heavy. Both are closed enough to hold: each slot's own
+ * person — *Overdue*, *Waiting for you*, *Blocked by* — is heavy. Both are closed enough to hold: each slot's own
  * rule sets a fixed `width` (a length, not `auto`), and no rule for a part of a task's row sets the strong weight unless its
- * selector is a needs-you one (`data-needs`, `data-overdue`).
+ * selector is a needs-you one (`data-needs`, `data-overdue`, the *Blocked by* words' own).
  */
 const TASK_SLOTS = ["project", "priority", "date"];
 for (const slot of TASK_SLOTS) {
@@ -289,14 +289,87 @@ for (const slot of TASK_SLOTS) {
   if (!own.some((r) => /(^|[;\s])width\s*:\s*\d/.test(r.decls)))
     rowNote("a task row's slot has no width of its own, so the slots do not keep their place", slot);
 }
-const TASK_ROW_PARTS = /\.dag-tasks__(?:row|title|num|sub|slot|pri|waiting|items|page)\b|\.dag-task-due\b/;
+const TASK_ROW_PARTS = /\.dag-tasks__(?:row|title|num|sub|slot|pri|waiting|blocked|items|page)\b|\.dag-task-due\b/;
+const NEEDS_YOU = /\[data-(?:needs|overdue)\]|^\.dag-tasks__blocked$/;
 for (const r of rules)
   if (
     TASK_ROW_PARTS.test(r.selector) &&
     /font-weight\s*:\s*var\(--dag-ui-weight-strong\)/.test(r.decls) &&
-    !/\[data-(?:needs|overdue)\]/.test(r.selector)
+    !NEEDS_YOU.test(r.selector)
   )
     rowNote(`a part of a task's row is heavy and does not need the person (${r.file})`, r.selector);
+
+/* ---- The task screens: only what is overdue has a hue beside the accent (#734) ---- */
+
+/*
+ * DESIGN.md's *The task screens* (decisions T7.0 to T7.2). Three closed rules over every chrome rule
+ * for a part of a task screen: the only hues it reads are the accent and `dangerText`, and never a
+ * tag's or a project's `--dag-h`; the accent is on a focus ring, a drop target or a menu's tick (a
+ * selected row's and a link's are the shared row's and the primary button's, held above); and
+ * `dangerText` is on an overdue date, or on the words of a write that failed. Then the table's
+ * surfaces each read their role. The calendar's own task parts are #748's.
+ */
+const TASK_SCREEN = /\.dag-(?:task|week|project|facts|embed--task)|\[data-dag-(?:task|week|fileline-due)/;
+const TASK_NEUTRALS = new Set([
+  "ink",
+  "slate",
+  "paper",
+  "paper100",
+  "paper200",
+  "card",
+  "outline",
+  "outlineSoft",
+  "mutedBorder",
+  "shadow",
+]);
+const TASK_ACCENT_ON = /:focus|\[data-dag-tasks-over\]|\.dag-tasks-menu__(?:tick|box\[data-on\])/;
+const TASK_DANGER_ON = /\[data-(?:overdue|late|dag-fileline-due)\]|(?:-|__)(?:problem|refused)/;
+const TASK_ROLES = [
+  [".dag-tasks", "background", "paper"],
+  [".dag-tasks__card", "background", "card"],
+  [".dag-tasks__column", "background", "paper100"],
+  [".dag-tasks__groups .dag-tasks__head", "background", "paper100"],
+  [".dag-week__todo-head", "background", "paper100"],
+  [".dag-sidebar", "background", "paper100"],
+  [".dag-tasks__column[data-dag-tasks-over]", "background", "accentSoft"],
+  [".dag-tasks__column[data-dag-tasks-over]", "border-color", "accent"],
+  [".dag-button--primary", "background", "accent"],
+  [".dag-button--primary", "color", "card"],
+  [".dag-task-glyph", "color", "slate"],
+  [".dag-task-priority", "color", "slate"],
+  [".dag-tasks__bar-fill", "background", "slate"],
+  [".dag-tasks__num", "color", "slate"],
+  [".dag-task-due", "color", "slate"],
+  [".dag-task-due[data-overdue]", "color", "dangerText"],
+  [".dag-fileline__word[data-needs][data-dag-fileline-due]", "color", "dangerText"],
+  [".dag-tasks__waiting", "color", "ink"],
+  [".dag-tasks__blocked", "color", "ink"],
+  [".dag-tasks__row[data-done], .dag-tasks__row[data-done] .dag-tag", "color", "slate"],
+];
+const taskColourProblems = [];
+for (const r of rules) {
+  if (!TASK_SCREEN.test(r.selector)) continue;
+  const where = `${r.selector} (${r.file})`;
+  if (/var\(--dag-(?:h\b|tint-)/.test(r.decls))
+    taskColourProblems.push(`a tag's or a project's hue is on a task screen: ${where}`);
+  for (const [, token] of r.decls.matchAll(/--dag-color-([A-Za-z0-9-]+)/g)) {
+    if (TASK_NEUTRALS.has(token)) continue;
+    if (token === "accent" || token === "accentSoft") {
+      if (!TASK_ACCENT_ON.test(r.selector))
+        taskColourProblems.push(`the accent is not on a focus ring, a drop target or a menu's tick: ${where}`);
+    } else if (token === "dangerText") {
+      if (!TASK_DANGER_ON.test(r.selector)) taskColourProblems.push(`dangerText is not on *Overdue* or a failure: ${where}`);
+    } else taskColourProblems.push(`--dag-color-${token} is a hue a task screen does not have: ${where}`);
+  }
+}
+for (const [selector, property, token] of TASK_ROLES) {
+  const declared = new RegExp(`(?:^|;)\\s*${property}\\s*:[^;]*var\\(--dag-color-${token}\\)`);
+  if (!rules.some((r) => r.selector === selector && declared.test(r.decls)))
+    taskColourProblems.push(`${selector} does not read --dag-color-${token} as its ${property}`);
+}
+for (const selector of [".dag-task-due[data-overdue]", ".dag-tasks__blocked"])
+  if (!rules.some((r) => r.selector === selector && /font-weight\s*:\s*var\(--dag-ui-weight-strong\)/.test(r.decls)))
+    taskColourProblems.push(`${selector} is not heavy; it needs the person`);
 
 /* ---- One reading column (#675, decision 4.0) ---- */
 
@@ -599,6 +672,17 @@ const findProblems = [];
     for (const other of ["dag-board", "dag-hit", "dag-board-row"])
       if (new RegExp(`className=["{][^>]*\\b${other}\\b(?![-_])`).test(src))
         findProblems.push(`the field draws a row of its own: ${other}`);
+    /* A task made from the field (#730): its row, the key that makes it, and where it lands. */
+    const lastGroup = src.slice(src.indexOf("dag-find__last"));
+    const row = lastGroup.indexOf("taskRow");
+    if (!src.includes('"data-dag-find-new-task"') || row < 0 || row > lastGroup.indexOf('"data-dag-find-search"'))
+      findProblems.push("New task (data-dag-find-new-task) is not drawn in the last group, above Search");
+    const first = src.match(/function firstOf\([^]*?\n}/)?.[0] ?? "";
+    if (!first || first.includes('"task"')) findProblems.push("Enter in the field (firstOf) may take New task");
+    if (!/isAppChord\(\w+, "newTask"\)/.test(src)) findProblems.push("the field's chord for a task is not APP_CHORDS' newTask");
+    const capture = at("src", "ui", "capture.tsx");
+    if (!fs.existsSync(capture) || !fs.readFileSync(capture, "utf8").includes("landingOf({})"))
+      findProblems.push("a task made from the field does not land by landingOf (src/ui/capture.tsx)");
   }
 }
 
@@ -647,8 +731,8 @@ const keyProblems = [];
       written: `${m[2] === "true" ? "Ctrl/⌘+" : ""}${m[3] === "true" ? "Shift+" : ""}${JSON.parse(m[4])}`,
     }),
   );
-  if (chords.length < 7)
-    keyProblems.push(`src/ui/appKeys.ts: APP_CHORDS has ${chords.length} chord(s), not the seven the table lists`);
+  if (chords.length < 8)
+    keyProblems.push(`src/ui/appKeys.ts: APP_CHORDS has ${chords.length} chord(s), not the eight the table lists`);
   for (const { name, written } of chords)
     if (!section.includes(`\`${written}\``)) keyProblems.push(`the table does not name ${name}'s chord, ${written}`);
   const order = (file, name) => {
@@ -766,6 +850,14 @@ if (rowProblems.length) {
   for (const p of rowProblems) console.error(`  ${p}`);
   console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*), and a");
   console.error("task's row keeps three fixed slots with only what needs the person heavy (*A task's row*).");
+  process.exit(1);
+}
+if (taskColourProblems.length) {
+  console.error(`${taskColourProblems.length} task screen colour problem(s):\n`);
+  for (const p of taskColourProblems) console.error(`  ${p}`);
+  console.error(
+    "\nOnly what is overdue has a hue beside the accent, and a project has no colour (DESIGN.md, *The task screens*).",
+  );
   process.exit(1);
 }
 if (weekProblems.length) {
@@ -903,5 +995,5 @@ if (monthProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it`,
 );

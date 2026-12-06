@@ -202,6 +202,28 @@ Names claimed, grepped first: `dag-task-plan`, `data-dag-task-plan`, `data-dag-t
 `data-carried`, `data-dag-taskbar-week`, `data-dag-taskbar-day`, `data-dag-task-menu-week`,
 `data-dag-task-menu-day`, `data-dag-cal-as`.
 
+### Colour on the task screens (#734)
+
+The task screens were agreed in grey (T1 to T6) and take the theme's roles in T7; the table, surface
+by surface, is *The task screens* in `DESIGN.md`, and `npm run check:design` holds it.
+
+- **Only what is overdue has a hue** beside the accent (T7.1). The seven state marks, the priority's
+  bars, the week's bar and the check items' are `slate`, told by shape, count and length, so Done is
+  not green and Urgent is not red, and the page reads the same in the two Neutrals. *Overdue* is
+  `dangerText` and heavy wherever a task's date says it: a row, a card, an embed, the property line
+  (`data-dag-fileline-due`), Details. *Waiting for you* and *Blocked by* are ink and heavy; a
+  finished row is slate words with its mark filled, and so is a finished card's title.
+- **A project is its name and has no colour** (T7.2). In a row and on a card it is a slate word with
+  no chip. No reader takes a project's `hue:`: a file that still has one reads as any other, the line
+  is kept byte for byte by every write, and only the conversion command takes it out (*Converting the
+  old lines*). A tag keeps its own colour, which says nothing of a state or a project.
+- **The accent is for what acts**: *New task*, a focus ring, a selected row and a menu's tick, a
+  column a task is dragged onto (`accentSoft` and the outline), a link. A field in use in the Filter
+  card and the fading mark on a task just made are `paper200`, since neither is a selection. A
+  board's card is `card` on its column's `paper100`.
+- `e2e/task-colours.spec.ts` reads these from the computed styles in all four themes, tells the
+  states apart with the colour taken out, and measures the text of the task screens against 4.5:1.
+
 ### Inbox (#725)
 
 **Inbox is a place of its own** (T4.0, T5.0), not a band inside the Tasks page: the tasks in state
@@ -247,11 +269,40 @@ Names claimed, grepped first: `dag-tasks__answers`, `dag-tasks__answer`, `data-d
 `data-dag-task-answer`, `data-dag-inbox-empty`, `data-dag-inbox-new`, `data-dag-tasks="inbox"`, and
 the query key `inbox`.
 
+### A task from anywhere (#730)
+
+**`Ctrl/⌘+K`, the task's title, `Ctrl/⌘+Enter`** (decision T6.1): the task is made, in Inbox, and
+find and run closes — from a note, a board, the calendar and every other page the field opens on.
+*New task: …* is also a row in the field's list, drawn once something is typed, and choosing it does
+the same. There is no field and no dialog of its own, and no project, week or priority is said while
+catching: those are decided in Inbox. In a place, `N` still makes a row to type in.
+
+- **Two jobs, told apart by the key that ends it.** `Enter` opens what is listed and never makes
+  anything: *New task* is not among what it takes (`firstOf` in `FindRun.tsx`). The chord is
+  `APP_CHORDS.newTask` (`ui/appKeys.ts`), heard by the field alone, in the capture phase, so neither
+  the input nor a focused row takes it as an Enter; the window's handler never hears it, since on a
+  page `Ctrl/⌘+Enter` finishes a task's row. With nothing typed it does nothing, a key held down
+  makes one task, and locked it makes none: the row says *Read only* and the lock's notice answers.
+- **Where it lands is `landingOf({})`**: Inbox, from wherever the person is, in the vault's tasks
+  folder — never the folder of the file that is open, which is the sidebar's *New task*'s rule.
+- **One write, the route every new task goes through**: `Shell`'s `useCapture` (`ui/capture.tsx`)
+  sends one `POST /__board/create` with the sidebar's blank task text titled with the words
+  (`blankTaskText`), and the server mints the number in it. A create is a new file, so there is no
+  `base` to send. `createTask` (`board/useBoard.ts`) reads the number off the text it answers with.
+- **The count beside Inbox moves at once**: the file is guessed onto the list with its state
+  (`guess`'s `add` takes a `task`), and taken off if the server refuses.
+- **Nothing is opened and the focus goes back** to where the chord was pressed (`openFind` in
+  `useAppKeys.ts`). A toast says *Task #12 in Inbox: …* with *Open* for eight seconds; one that was
+  refused says why and keeps the title, with *Try again*, until it is dismissed.
+
+Names claimed, grepped first: `data-dag-find-new-task`, `data-dag-caught`, `data-dag-caught-open`,
+`data-dag-caught-refused`, `data-dag-caught-retry`.
+
 | Where | What it does with one |
 |---|---|
 | the sidebar | **Tasks** opens the module on *This week* (#726), and its twisty unfolds the places under it (#724): *Inbox* (with how many wait), *This week*, *All tasks*, then Projects as its page lands, then the projects pinned under it; the row of the place that is open is the current one; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: inbox` and names it in its title; a task's row wears its state; a row's menu marks it done or reopens it, *Turn into* a note, an event or a project, or pins a project under Tasks |
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
-| find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it |
+| find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it. Words typed also offer *New task*, and `Ctrl/⌘+Enter` makes it: a task in Inbox, nothing opened (*A task from anywhere*) |
 | *This week*, `?tasks=week` | where the module opens: the week in four bands, its count on the header, a carried row's three answers and Todo pulled beside it (*This week* below) |
 | the All tasks page, `?tasks=1` | one page header (#668): *All tasks*, then the count (*13 tasks, 2 overdue*), **Filter**, **Display**, **New task** and More — there is no *Week*, *Open*, *Done*, *All* switch since #724 — over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; **where it is made is where it lands** — Inbox from anywhere, a project's Backlog with a project filter on (T4.0); the board keeps a box at the foot of each column |
 | Inbox, `?tasks=inbox` | the place of its own (T4.0, T5.0): the page header says *Inbox* with how many there are (*2 to decide*) and *New task*, and draws no tabs, Filter or Display; the list is the tasks in state Inbox, the one changed last first; the row in hand offers *This week*, *Todo*, *Backlog* and *Cancel* — one click each, or `W` and `S` with `2`/`3`/`7` — each one `POST /__board/task/plan` of the state and the week, leaving the row where it was until the toast's *Undo* (one plan write too); empty, it is the one form for an empty state — *Inbox is empty*, one sentence, *New task* |
@@ -301,7 +352,8 @@ Twelve things are load-bearing:
   word for it in the file. **Any other value is read as none and left as it is**: a note saying
   `priority: P1` is not refused or rewritten, only drawn with none until someone picks a level, and
   picking one replaces that line where it is. It is drawn as four bars, as many filled as it matters
-  (four for urgent, one for low), in the danger hue, the darker amber, the accent and slate; a row
+  (four for urgent, one for low), all in slate: how many says the level, and no level has a hue
+  (#734); a row
   with none shows a blank cell, and the empty bars under the pointer or the focus, which is where
   to press. A menu row's key picks it while the menu is open — `1`–`4`, and `0` for none.
   `POST /__board/task` takes `priority` (`null` takes it out), `task_create` and `task_set` take it
@@ -422,8 +474,8 @@ tasks as* (the List/Board switch at the header's end) and the Order button are g
   the name quiet, and so is cancelled, whose mark is struck. **Heavy means needs you, and nothing
   else in the list is heavy**: a task past its date says *Overdue, Tue 1 Dec*, and a task In review
   says *Waiting for you* where its date goes (the work came back to the person, T6.2) — those words
-  heavy, the title regular (`needs` weighs the row's end, not its name), and a date that is today ink
-  but regular. `TaskRow` keeps every hook and handler it had on the row's root (`data-dag-task-row`,
+  heavy, the title regular (`needs` weighs the row's end, not its name), and a date that is today a
+  plain slate fact. *Blocked by #29* is ink and heavy too (#734): it needs the person. `TaskRow` keeps every hook and handler it had on the row's root (`data-dag-task-row`,
   the Ctrl/Shift-click capture, the context menu), and the priority keeps `data-dag-task-priority`
   on its slot's button, so the keys, the selection and the virtual list's measured height are
   unchanged.
@@ -926,7 +978,7 @@ Ten things are load-bearing:
   is kept byte for byte; nothing a write was not asked to remove is dropped. Taking the last tag off
   removes the line, and a block that leaves empty goes. A board that gains a frontmatter keeps the
   blank line after it (`withTitle`'s board rule).
-- **A colour is one of the ten theme hues**, the palette of a project's `hue:`, drawn as
+- **A colour is one of the ten theme hues** (`HUE_ORDER`), drawn as
   `var(--dag-color-hues-<hue>)`, so a theme restyles tags and no literal is added. **A tag nobody
   registered gets a default derived from its name** — a stable hash over `HUE_ORDER`
   (`defaultHue`), the same on every device, in the CLI and over MCP — and nothing is written for it.
@@ -985,8 +1037,7 @@ Ten things are load-bearing:
   unregistered. **A chip's dot recolours the tag**, through the same swatches and *Use the default
   colour*. The suggestion list and every picker are on the popover layer, anchored to their field.
 - **Every swatch is one component**, `Palette` (`src/ui/Palette.tsx`), a 16px dot in a 24px hit box, 44px under 720px where a strip
-  wraps to two rows of five — and `dag-projectbar__hue` moved onto it, so the project picker has the
-  same targets. A chip's 8px dot has a 24px hit area, and under 720px a tap anywhere on an editable
+  wraps to two rows of five. Only a tag is given a colour: a project has none (#734). A chip's 8px dot has a 24px hit area, and under 720px a tap anywhere on an editable
   chip but its × opens the picker. *+n* on a Tasks row is a focusable chip named *2 more tags:
   meeting, design* whose names are in the drawn `Tooltip`, never a `title`; under 720px it is a 44px
   target that opens a popover listing them.
@@ -1614,5 +1665,5 @@ an event's reminder (C2.2), and any while the app is closed; the calendar standa
 they say *the third Thursday* and nobody writes them by hand; an outside calendar's own rules are read,
 above, and drawn as its occurrences, never written or turned into a `repeat:`), and repeating tasks
 (T2.0); attendees (the description holds them; C2.0 left guests out);
-a colour per event (a project's is the colour); and quizzes and boards on the calendar
+a colour per event (and a project has none, T7.2); and quizzes and boards on the calendar
 (a board's created date is already in the listing).
