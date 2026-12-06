@@ -194,14 +194,16 @@ test("each place remembers whether it was a board", async ({ page }) => {
 test("an empty column is its mark and its count; a column folds and opens by hand and by key, and stays so", async ({ page }) => {
   const a = write("a", "Alpha");
   write("b", "Bravo");
-  write("idea", "An idea", ["kind: task", "state: inbox"]);
+  /* Cancelled, not Inbox, holds the folded task: Inbox's own spec counts every task in that state in
+     the shared vault. `test/task-board.test.ts` holds that Inbox starts folded with tasks in it. */
+  write("dropped", "A dropped idea", ["kind: task", "state: cancelled"]);
   await boardPage(page, a);
-  /* Seven columns, in the order of the marks; the empty ones folded, and Inbox as drawn. */
+  /* Seven columns, in the order of the marks; the empty ones folded, and Cancelled as drawn. */
   await expect(page.locator("[data-dag-tasks-column]")).toHaveCount(7);
   await expect.poll(() => folded(page)).toEqual(["inbox", "backlog", "in-progress", "in-review", "done", "cancelled"]);
-  const inbox = page.locator('[data-dag-tasks-fold="inbox"]');
-  await expect(inbox).toHaveAccessibleName("Inbox, 1 task");
-  await expect(inbox).toHaveAttribute("aria-expanded", "false");
+  const cancelled = page.locator('[data-dag-tasks-fold="cancelled"]');
+  await expect(cancelled).toHaveAccessibleName("Cancelled, 1 task");
+  await expect(cancelled).toHaveAttribute("aria-expanded", "false");
 
   const done = page.locator('[data-dag-tasks-fold="done"]');
   await done.focus();
