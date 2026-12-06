@@ -7988,7 +7988,7 @@
             }
           },
           "400": {
-            "description": "No `to`; a `week` that does not read, or sent with another `to`; a project's name another project has (`{code: \"project-name-taken\"}`).",
+            "description": "No `to`; a `week` that does not read, or sent with another `to`; a project's name another project has (`{code: \"project-name-taken\"}`); a note whose frontmatter YAML cannot read, which a `kind:` line would not make that kind — the sentence says where YAML stops reading and how to fix it, and nothing is written (`{code: \"properties-unreadable\"}`).",
             "content": {
               "application/json": {
                 "schema": {
