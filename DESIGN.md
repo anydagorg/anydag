@@ -336,6 +336,15 @@ border between sections and no rule under the tools. The label is heavy because 
 inside a list, heavy still means current or needs you. **Housekeeping carries no visible label**:
 it is the foot, and its own words name what it holds.
 
+**A short window shrinks the places, never the foot or the tree** (#854, decisions 3.4 and 5.2). The column
+is a flex column and its parts give way in one order: `dag-sidebar__places` is `flex: 0 1 auto` with its
+own scroll (the label above it stays; never under two rows), the tools and the foot keep their height,
+and `dag-sidebar__tree` takes what is left but never less than four rows (`--sidebar-tree-rows`, three
+of the sheet's 44px rows on a phone). Settings is therefore always inside the window and the files always
+show their rows; with Tasks folded open at 1024 × 700 the places scroll. A window too short even for those
+minimums (a phone on its side) makes the sheet scroll as one column with the foot sticky at the glass.
+`e2e/sidebar-room.spec.ts` measures it at 390 × 844, 1024 × 700 and 1440 × 900.
+
 **A place can be put away from its own menu**, the `⋯` on its row (`data-dag-sidebar-place-more`,
 also `shift+F10` and a right-click), whose one entry is *Put away*. It is remembered as the
 preference `dag:sidebar-places` in `PREF_KEYS`, the person's and the same in every vault, as a comma
