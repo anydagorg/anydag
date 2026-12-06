@@ -81,17 +81,19 @@ presses it.
 | Chord | Does |
 |---|---|
 | `Ctrl/⌘+K` | find and run; in a note **with text selected** it makes the selection a link, as it always did |
+| `Ctrl/⌘+Enter` | **inside find and run only**: a task in Inbox from what is typed (#730) |
 | `Ctrl/⌘+Shift+\` | shows or hides Details |
 | `Ctrl/⌘+J` | shows or hides the Assistant (nothing while it is switched off, and nothing on its own page) |
 | `Ctrl/⌘+\` · `Ctrl/⌘+,` | the sidebar · Settings, with the handlers they already had |
 | `F6` · `Shift+F6` | the next region of the window · the one before |
 
 **One table, `APP_CHORDS` in `src/ui/appKeys.ts`.** `useAppKeys` (`src/ui/useAppKeys.ts`, called by
-`Shell`, so on every page but a snapshot) matches it, and every place that prints a chord reads it:
-the sidebar's *Search* row, find and run's shell commands (`shellCommands.ts`), the window row's
-tooltips, the sidebar toggle's title and the shortcut list's *Anywhere*. `chordName` writes `Ctrl+K`,
-or `⌘K` on macOS; the list writes every key with `⌃`, as it always has. `check:design` holds
-`DESIGN.md`'s table to it.
+`Shell`, so on every page but a snapshot) matches it — all but `newTask`, which find and run asks for
+by name (`isAppChord`), since elsewhere the same keys finish a task's row or leave a source — and
+every place that prints a chord reads it: the sidebar's *Search* row, find and run's shell commands
+(`shellCommands.ts`) and its *New task* row, the window row's tooltips, the sidebar toggle's title and
+the shortcut list's *Anywhere*. `chordName` writes `Ctrl+K`, or `⌘K` on macOS; the list writes every
+key with `⌃`, as it always has. `check:design` holds `DESIGN.md`'s table to it.
 
 - **The handler is on the window, in the capture phase**, so it hears a chord before a note's
   editor, a board or a field does, and `preventDefault`s what the browser would otherwise do with it.

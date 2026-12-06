@@ -60,6 +60,12 @@ describe("a guess on the list", () => {
     expect(t.folders).toEqual(["empty", "new"]);
   });
 
+  it("adds a task with what the list will say of it, so a count of a state moves at once", () => {
+    const stamp = tick();
+    guess({ op: "add", kind: "note", name: "Tasks/call", title: "call", task: { state: "inbox" } });
+    expect(guessed(TREE, stamp).tasks).toEqual({ todo: { state: "todo" }, "Tasks/call": { state: "inbox" } });
+  });
+
   it("moves a folder's files and folders with it", () => {
     const stamp = tick();
     guess({ op: "folder-move", from: "work", to: "archive/work" });
