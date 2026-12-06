@@ -469,6 +469,7 @@ export function Sidebar({
   onQuizzes,
   onPracticeFolder,
   assistantOpen = false,
+  searchOpen = false,
   trashOpen = false,
   onTrash,
   onHome,
@@ -555,6 +556,8 @@ export function Sidebar({
       Assistant has no row here (#669, decision 2.4): it is a tool beside the page, opened from the
       window row's *Assistant*, and its full page from a control inside that panel. */
   assistantOpen?: boolean;
+  /** The same for the Search page (#858): it is no place and has no row, so Home is not current. */
+  searchOpen?: boolean;
   /** Whether the Trash page is what is open, and the way there. */
   trashOpen?: boolean;
   onTrash?(): void;
@@ -1410,7 +1413,8 @@ export function Sidebar({
     !graphOpen &&
     !quizzesOpen &&
     !trashOpen &&
-    !assistantOpen;
+    !assistantOpen &&
+    !searchOpen;
   /* The place row is current; the Tasks row is too only while its places are not drawn. */
   const taskPlaceDrawn =
     TASK_PLACES_SHOWN.some((p) => p.id === taskPlace) ||
