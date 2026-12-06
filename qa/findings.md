@@ -33,7 +33,7 @@ test names its issue.
 | F-09 | J-SYNC | After renames on two devices, a document's id can be on no file: its `dag:` links dangle | data loss (references) | medium | #819 (#18 closed, a flake) |
 | F-04 | J-TASKS | Two parent / blocked-by writes at once can make a loop the app refuses one at a time | illegal transition allowed | low | #820, fixed (#869) |
 | F-11 | J-BOARDS | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821, fixed (#870) (#437, #442 are other cascades) |
-| F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | #822 |
+| F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | #822, fixed (#871) |
 | F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | #823 |
 | F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824 |
 | F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825, fixed (#865) |
@@ -162,7 +162,10 @@ test names its issue.
   removed and the body's own `---` pair becomes the frontmatter: `key: value` disappears from view.
 - **Class / severity:** file corruption / low (needs a comment or a rule in that place).
 - **Test:** `qa/props/turn.test.ts` › *F-02*, *F-02b* (found by P1/P4 on generated files).
-- **Issue:** #822.
+- **Where:** `toNote` in `src/note/turn.ts` took the kind line out whatever the rest then read as.
+- **Issue:** #822, fixed by #871: where taking the line out would change the body, it is rewritten
+  `kind: note` and the block stays one. Its tests are now plain ones; F-02b holds that `key` is not
+  read and the body is the same bytes, since the block now reads `{kind: "note"}`.
 
 ### F-06 — A cell typed with `<br>` or `\|` reads back changed
 

@@ -16,9 +16,8 @@ import { bodyOf, noteText as anyText } from "./gen";
 import { projectText } from "../../src/note/project";
 import { LIMIT, runs } from "../runs";
 
-/* F-02 (a block left holding only a comment stops being frontmatter) is held below; the properties skip it. */
 /* F-05 (an empty block `---\n---` is not read as one) is held in front.test.ts; the properties skip it. */
-const noteText = anyText.filter(([t]) => !/^# a comment$|^# kind: task$/m.test(t) && !/^\uFEFF?---\r?\n---/.test(t));
+const noteText = anyText.filter(([t]) => !/^\uFEFF?---\r?\n---/.test(t));
 
 const ctx: TurnContext = { now: Date.UTC(2026, 11, 5, 10, 20), zone: "UTC", weekStart: 1, number: 77 };
 const kindArb = fc.constantFrom(...TURN_KINDS);
@@ -29,8 +28,7 @@ describe("turn into", () => {
     "P1 never changes a byte behind the frontmatter, and keeps the mark first",
     () => {
       fc.assert(
-        fc.property(noteText, kindArb, ([text, spec], to) => {
-          fc.pre(spec.body[0] !== "---"); // F-02b
+        fc.property(noteText, kindArb, ([text], to) => {
           const out = turnInto(text, to, ctx);
           expect(out.startsWith("﻿")).toBe(text.startsWith("﻿"));
           expect(bodyOf(out, frontBlock(out))).toBe(bodyOf(text, frontBlock(text)));
@@ -85,8 +83,7 @@ describe("turn into", () => {
     "P4 keeps every frontmatter line the conversion does not own, in order",
     () => {
       fc.assert(
-        fc.property(noteText, kindArb, ([text, spec], to) => {
-          fc.pre(spec.body[0] !== "---"); // F-02b: a body that opens with a rule — held below
+        fc.property(noteText, kindArb, ([text], to) => {
           const linesOf = (t: string) => {
             const m = frontBlock(t);
             return m ? m[1]!.split(/\r?\n/).filter((l) => !OWNED.test(l) && /^\S/.test(l)) : [];
@@ -112,17 +109,24 @@ describe("findings", () => {
     expect(turnInto(turnInto(task, "note", ctx), "task", ctx)).toBe(task);
   });
 
-  finding("F-02", 822, "a task whose block also holds a comment, turned into a note, keeps its frontmatter", () => {
+  it("F-02 (#822) a task whose block also holds a comment, turned into a note, keeps its frontmatter", () => {
     const task = "---\nkind: task\n# from my template\n---\nBody\n";
-    /* Actual: `---\n# from my template\n---\nBody` — no longer a block, so the comment is a heading in the note. */
-    expect(frontBlock(turnInto(task, "note", ctx))).not.toBeNull();
+    /* Fixed by #822: the line says `kind: note`, so the block is still one; before, `---\n# from my template\n---`
+       was no block, and the comment was a heading in the note. */
+    const out = turnInto(task, "note", ctx);
+    expect(frontBlock(out)).not.toBeNull();
+    expect(bodyOf(out, frontBlock(out))).toBe("Body\n");
   });
 });
 
 describe("more findings", () => {
-  finding("F-02b", 822, "a task whose body opens with a rule, turned into a note, keeps its body as body", () => {
+  it("F-02b (#822) a task whose body opens with a rule, turned into a note, keeps its body as body", () => {
     const task = "---\nkind: task\n---\n---\nkey: value\n---\nText\n";
-    /* Actual: the emptied block goes, and the body's `---` pair is read as frontmatter: `key: value` is hidden. */
-    expect(readFront(turnInto(task, "note", ctx)).data).toBeUndefined();
+    /* Fixed by #822: the line says `kind: note` and the block stays, so the body's `---` pair stays the body's;
+       before, the emptied block went and the pair was read as the frontmatter, `key: value` hidden. The block
+       now reads `{kind: "note"}`, so what is held is that `key` is not read and the body is the same bytes. */
+    const out = turnInto(task, "note", ctx);
+    expect(readFront(out).data).not.toHaveProperty("key");
+    expect(bodyOf(out, frontBlock(out))).toBe(bodyOf(task, frontBlock(task)));
   });
 });
