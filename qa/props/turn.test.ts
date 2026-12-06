@@ -70,7 +70,7 @@ describe("turn into", () => {
     () => {
       fc.assert(
         fc.property(noteText, kindArb, ([text], to) => {
-          fc.pre(!frontBlock(text) || readFront(text).data !== undefined); // F-03: YAML that does not read
+          fc.pre(!frontBlock(text) || readFront(text).data !== undefined); // YAML that does not read: the route refuses it (#815, qa/server/turn.test.ts)
           const out = turnInto(text, to, ctx);
           expect(kindNow(out)).toBe(to);
           expect(turnInto(out, to, ctx)).toBe(out);
@@ -85,7 +85,8 @@ describe("turn into", () => {
     "P4 keeps every frontmatter line the conversion does not own, in order",
     () => {
       fc.assert(
-        fc.property(noteText, kindArb, ([text], to) => {
+        fc.property(noteText, kindArb, ([text, spec], to) => {
+          fc.pre(spec.body[0] !== "---"); // F-02b: a body that opens with a rule — held below
           const linesOf = (t: string) => {
             const m = frontBlock(t);
             return m ? m[1]!.split(/\r?\n/).filter((l) => !OWNED.test(l) && /^\S/.test(l)) : [];
@@ -123,11 +124,5 @@ describe("more findings", () => {
     const task = "---\nkind: task\n---\n---\nkey: value\n---\nText\n";
     /* Actual: the emptied block goes, and the body's `---` pair is read as frontmatter: `key: value` is hidden. */
     expect(readFront(turnInto(task, "note", ctx)).data).toBeUndefined();
-  });
-
-  finding("F-03", 815, "Turn into a task on a note whose frontmatter YAML does not read makes a task, or refuses", () => {
-    const note = "---\ntitle: Budget: Q1\n---\nNumbers.\n";
-    /* Actual: the kind lines are written, and the file still reads as a note. */
-    expect(kindNow(turnInto(note, "task", ctx))).toBe("task");
   });
 });

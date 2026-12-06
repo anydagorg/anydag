@@ -95,9 +95,11 @@ function cell(m: Model, a: Of<"cell">): Step {
 function addRow(m: Model, a: Of<"addRow">): Step {
   const id = `q${++minted}`;
   const first = m.columns[0];
+  /* A tab whose last column went with no rows in it has nowhere to put a row: refused. */
+  if (!first) return { wire: { op: "addRow", tab: "deals", id } };
   return {
-    wire: { op: "addRow", tab: "deals", id, ...(first ? { values: { [first]: a.value } } : {}) },
-    apply: () => m.rows.push({ id, cells: first ? { [first]: a.value } : {} }),
+    wire: { op: "addRow", tab: "deals", id, values: { [first]: a.value } },
+    apply: () => m.rows.push({ id, cells: { [first]: a.value } }),
   };
 }
 
@@ -130,12 +132,13 @@ function addColumn(m: Model, a: Of<"addColumn">): Step {
 }
 
 function removeColumn(m: Model, a: Of<"removeColumn">): Step {
-  /* F-07: the last column takes every row with it — held below. */
-  if (m.columns.length === 1) return GHOST;
   const col = nth(m.columns, a.column);
   if (!col) return { wire: { op: "removeColumn", tab: "deals", column: "nope" } };
+  const wire = { op: "removeColumn", tab: "deals", column: col };
+  /* The last column of a tab with rows is refused: the rows' ids live in it (#817). */
+  if (m.columns.length === 1 && m.rows.length > 0) return { wire };
   return {
-    wire: { op: "removeColumn", tab: "deals", column: col },
+    wire,
     apply: () => {
       m.columns.splice(m.columns.indexOf(col), 1);
       for (const r of m.rows) delete r.cells[col];
@@ -242,12 +245,12 @@ describe("findings", () => {
     });
   }
 
-  finding("F-07", 817, "removing the last column keeps the rows, or is refused", () => {
+  it("F-07 (#817) removing the last column keeps the rows, or is refused", () => {
     const got = applyTableOps(ONE, [
       { op: "removeColumn", tab: "deals", column: "name" },
       { op: "removeColumn", tab: "deals", column: "stage" },
     ]);
-    /* Actual: ok, and the grid is gone with both rows and their ids. */
+    /* Refused, since #817: the rows' ids live in the last column. */
     expect(got.ok ? parseTable(got.text).tabs[0]!.rows.map((r) => r.id) : ["r1", "r2"]).toEqual(["r1", "r2"]);
   });
 });

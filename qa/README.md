@@ -14,10 +14,11 @@ the same workers, which have already imported what it imports — the server, th
 
 | File | What it holds | Journey |
 |---|---|---|
-| `props/turn.test.ts` | *Turn into*, P1–P4 over generated files (BOM, CRLF, key order, comments, block lists, unicode, `---` in the body); F-01, F-02, F-03 | J-CONVERT |
+| `props/turn.test.ts` | *Turn into*, P1–P4 over generated files (BOM, CRLF, key order, comments, block lists, unicode, `---` in the body); F-01, F-02 | J-CONVERT |
+| `server/turn.test.ts` | *Turn into* through the route; F-03, fixed | J-CONVERT |
 | `props/front.test.ts` | where frontmatter ends; F-05 | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
-| `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 | J-TABLES |
+| `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
 | `props/grammar.test.ts` | 12 grammars on generated sources, G1–G3; F-11 | J-BOARDS |
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04 | J-TASKS, J-PLAN |
@@ -98,19 +99,19 @@ request that found it files it and commits it as above.
 
 ## The findings
 
-| Finding | Issue | Test |
-|---|---|---|
-| F-01 | #824 | `props/turn.test.ts` |
-| F-02 | #822 | `props/turn.test.ts` |
-| F-03 | #815 | `props/turn.test.ts` |
-| F-04 | #820 | `server/tasks-model.test.ts` |
-| F-05 | #816 | `props/front.test.ts` |
-| F-06 | #823 | `props/table-model.test.ts` |
-| F-07 | #817 | `props/table-model.test.ts` |
-| F-08 | #818 | `server/events.test.ts` |
-| F-09 | #819 | `phase2/sync.test.ts`, out of the gate |
-| F-10 | #825 | `ui/window-row.test.ts` |
-| F-11 | #821 | `props/grammar.test.ts` |
+| Finding | Issue | Test | State |
+|---|---|---|---|
+| F-01 | #824 | `props/turn.test.ts` | `it.fails` |
+| F-02 | #822 | `props/turn.test.ts` | `it.fails` |
+| F-03 | #815 | `server/turn.test.ts` | fixed (#845): a plain test |
+| F-04 | #820 | `server/tasks-model.test.ts` | `it.fails` |
+| F-05 | #816 | `props/front.test.ts` | `it.fails` |
+| F-06 | #823 | `props/table-model.test.ts` | `it.fails` |
+| F-07 | #817 | `props/table-model.test.ts` | fixed (#844): a plain test, and T1–T4 expect the refusal |
+| F-08 | #818 | `server/events.test.ts` | `it.fails` |
+| F-09 | #819 | `phase2/sync.test.ts` | `it.fails`, phase 2, out of the gate |
+| F-10 | #825 | `ui/window-row.test.ts` | `it.fails` |
+| F-11 | #821 | `props/grammar.test.ts` | `it.fails` |
 
 ## Phase 2
 

@@ -26,9 +26,9 @@ test names its issue.
 
 | ID | Journey | Finding | Class | Severity | Issue |
 |---|---|---|---|---|---|
-| F-03 | J-CONVERT | *Turn into* a note whose frontmatter YAML does not read says "Turned into a task" and leaves a note | swallowed failure | medium | #815 |
+| F-03 | J-CONVERT | *Turn into* a note whose frontmatter YAML does not read says "Turned into a task" and leaves a note | swallowed failure | medium | #815, fixed (#845) |
 | F-05 | J-NOTES | A note whose properties Obsidian emptied (`---\n---`) hides its text up to the first `---` rule | data hidden (file corruption on read) | medium | #816 (#394, #460 are the BOM half) |
-| F-07 | J-TABLES | Deleting a table's last column deletes every row; the confirm says only "and 2 values" | data loss | medium | #817 |
+| F-07 | J-TABLES | Deleting a table's last column deletes every row; the confirm says only "and 2 values" | data loss | medium | #817, fixed (#844) |
 | F-08 | J-EVENTS | An `until:` before the series starts is accepted, and the event then is on no day at all | input coerced instead of refused | medium | #818 (#313 is the feature) |
 | F-09 | J-SYNC | After renames on two devices, a document's id can be on no file: its `dag:` links dangle | data loss (references) | medium | #819 (#18 closed, a flake) |
 | F-04 | J-TASKS | Two parent / blocked-by writes at once can make a loop the app refuses one at a time | illegal transition allowed | low | #820 |
@@ -52,11 +52,11 @@ test names its issue.
   number is given, it is in no task list. The same for *an event* and *a project*.
 - **Class / severity:** swallowed failure / medium — the app reports success for a change that did
   not happen, on a kind of file Obsidian users have.
-- **Test:** `qa/props/turn.test.ts` › *F-03*; browser: `qa/browser/journeys.mjs` (screenshots
+- **Test:** `qa/server/turn.test.ts` › *F-03*, through the route (it was `qa/props/turn.test.ts`); browser: `qa/browser/journeys.mjs` (screenshots
   `j-f03-menu.png`, `j-f03-after.png`). Smallest: `turnInto("---\ntitle: Budget: Q1\n---\n", "task", ctx)` reads as `note`.
 - **Where:** `server/routes/turn.ts` `turn()` writes whatever `turnInto` gives and never checks
   `kindNow(out) === to`; the page also does not say the frontmatter is unreadable.
-- **Issue:** #815.
+- **Issue:** #815, fixed by #845; its test is now a plain one.
 
 ### F-05 — An emptied Obsidian properties block hides the text under it
 
@@ -87,7 +87,7 @@ test names its issue.
 - **Test:** `qa/props/table-model.test.ts` › *F-07*; screenshots `j-f07-before.png`,
   `j-f07-confirm-last.png`, `j-f07-after.png`.
 - **Where:** `removeColumn` in `src/table/write.ts` rewrites the grid with no columns, which writes no rows.
-- **Issue:** #817.
+- **Issue:** #817, fixed by #844; its test is now a plain one.
 
 ### F-08 — An `until` before the start is accepted and the series vanishes
 
