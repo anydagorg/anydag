@@ -198,7 +198,12 @@ test("the note offer makes a note with the words as its title", async ({ page })
   expect(fs.existsSync(path.join(BOARDS, `${madeName}.md`))).toBe(true);
 });
 
-test("a board result opens the board centred on the matching item, selected", { tag: "@smoke" }, async ({ page }) => {
+test("a board result opens the board centred on the matching item, selected", { tag: ["@smoke", "@J-SEARCH"] }, async ({
+  page,
+}) => {
+  /* Finding is reading: the file the search lands on is what it was. */
+  const planFile = path.join(BOARDS, `${board()}.board.md`);
+  const planBefore = fs.readFileSync(planFile, "utf8");
   await page.goto(`/?board=${board()}`);
   await ready(page);
   await searchFor(page, word);
@@ -215,6 +220,7 @@ test("a board result opens the board centred on the matching item, selected", { 
   expect(Math.abs(box.y + box.height / 2 - (view.y + view.height / 2))).toBeLessThan(4);
   /* And the part is let go once shown, or the next board opened would go looking for `far` too. */
   await expect(page).not.toHaveURL(/#/);
+  expect(fs.readFileSync(planFile, "utf8")).toBe(planBefore);
 });
 
 test("a result on another board opens that board on the item", async ({ page }) => {

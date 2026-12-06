@@ -115,3 +115,38 @@ no test of the baseline's kind reached the journey; every journey has e2e specs.
 | J-GRAPH | browser survey (opens, axe) | passes (shallow) |
 | J-EXPORT, J-DESKTOP | not tested | not tested |
 | J-SYNC | `phase2/sync.test.ts`; the convergence harness | F-09 (phase 2) |
+
+**B1, the happy path, since #839.** Every phase-1 journey has a `@smoke` test that walks it and reads the
+file on disk at the end, tagged with its id in the test itself — `{ tag: ["@smoke", "@J-NOTES"] }` — and
+`bar: { B1: true }` in `scripts/journeys.mjs` says so; `test/journeys.test.ts` holds the two together.
+The *Result* column above is about the other checks, which are not B1's: a journey `not tested` there has
+a happy path in the smoke tier and nothing deeper yet. Where the test is, by journey:
+
+| Journey | Its `@smoke` test | Through |
+|---|---|---|
+| J-VAULT | `vaults.spec.ts` · a vault is made, a folder is opened, one is closed and opened again | the page; the folder on disk |
+| J-SHELL | `history.spec.ts` · Back and Forward; `doctabs-restore.spec.ts` · a window opens on the tabs it had | the page; the vault's bytes |
+| J-NOTES | `notes.spec.ts` · typing rewrites the block it is in and no other byte | the editor; the note |
+| J-DIAGRAM | `problems.spec.ts` · a fence written by hand, its mistake by code and line, and the fix | the file; the diagnostics route |
+| J-CANVAS | `build.spec.ts` · retype where it is drawn; `edit.spec.ts` · a drag pins; `groups.spec.ts` · a group | the pointer; the board |
+| J-FILES | `trash.spec.ts` · delete, the trash, Restore | the page; the folder |
+| J-AGENT | `agent.spec.ts` · diagnose, create, patch, a task, through `anydag mcp` | **MCP**, not the CLI; the page and the files |
+| J-TASKS | `tasks.spec.ts` · a task is checked off, with its log line | the page; the note |
+| J-LINK | `refs.spec.ts` · a link follows its target through a rename and a move | the note; the board |
+| J-CONVERT | `turn.spec.ts` · note, task and event and back, byte for byte, and Undo | the menu; the note |
+| J-PLAN | `this-week.spec.ts` · carry over, Keep, the log line | the page; the task's note |
+| J-PROJECTS | `projects.spec.ts` · made, its tasks, progress, renamed | the page; every `project:` line |
+| J-VIEWS | `kept-views.spec.ts` · Keep view, pinned, found in find and run | the page; `.anydag/views.json` |
+| J-EVENTS | `calendar.spec.ts` · `N`, `16:30 Dentist`, Enter | the calendar; the event's note |
+| J-CALENDARS | `calendars.spec.ts` · add and remove one; `kept-event.spec.ts` · keep one event, follow its move | Settings and the calendar; the kept file |
+| J-TAGS | `tags.spec.ts` · a tag made where it is typed; `tag-manager.spec.ts` · rename and merge | the page; every document's `tags:` |
+| J-SEARCH | `search.spec.ts` · a board result opens on its item | the page; the file, unchanged |
+| J-TABLES | `tables.spec.ts` · typing into a cell | the grid; the table file |
+| J-QUIZZES | `quizzes.spec.ts` · a run records a miss into Mistakes | the run; the quiz file and its pool |
+| J-ASSIST | `assistant.spec.ts` · a turn makes a note, Undo and Redo; a delete waits on approval | the **scripted harness** (`ANYDAG_CHAT_FAKE=1`), no model login; the note |
+| J-SETTINGS | `settings.spec.ts`, `telemetry.spec.ts` · the logs question, `feedback.spec.ts` · send | the page; the board, unchanged |
+| J-GRAPH | `graph.spec.ts` · settles, a file found by name opens | the page; the vault's files, unchanged |
+| J-LOCK | `lock.spec.ts` · a locked board is never written | the page; the board's bytes |
+| J-HOME | `home.spec.ts` · an empty vault, the first note, the first board | the page; the folder |
+| J-EXPORT | `export-menu.spec.ts`, `io.spec.ts` · a note and a board out, text in | the download; the file |
+| J-DESKTOP | `update.spec.ts` · the Update button and `install()` | the page, with the preload's bridge stubbed; the rest is *The desktop app, by hand* in `docs/RELEASING.md` |

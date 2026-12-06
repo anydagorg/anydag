@@ -129,7 +129,9 @@ test("a PDF from Neutral Dark prints in the light Neutral", async ({ page }) => 
   expect(got!.sheet).toBe("neutral");
 });
 
-test("a note saves as its own file, and as a PDF in the light theme, under its title", { tag: "@smoke" }, async ({ page }) => {
+test("a note saves as its own file, and as a PDF in the light theme, under its title", { tag: ["@smoke", "@J-EXPORT"] }, async ({
+  page,
+}) => {
   const name = `${stem}-note`;
   const file = write(name, "note", NOTE);
   await ready(page, `note=${name}&theme=paper-dark`);

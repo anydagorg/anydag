@@ -53,9 +53,9 @@ async function openCard(page: Page) {
   await expect(page.locator("[data-dag-feedback]")).toBeVisible();
 }
 
-test("says what leaves, keeps the draft when a send fails, and shows the issue when one goes", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("says what leaves, keeps the draft when a send fails, and shows the issue when one goes", {
+  tag: ["@smoke", "@J-SETTINGS"],
+}, async ({ page }) => {
   const posts = await standIn(page, recorded.get, [recorded.failed, { status: 201, body: recorded.post }]);
   await openCard(page);
   const card = page.locator("[data-dag-feedback]");

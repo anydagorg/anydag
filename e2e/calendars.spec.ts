@@ -77,7 +77,9 @@ async function march(page: Page): Promise<void> {
   await expect(page.locator("[data-dag-calendar]")).toBeVisible({ timeout: 15_000 });
 }
 
-test("a calendar added in Settings draws its events on the calendar, and removing it takes them away", async ({ page }) => {
+test("a calendar added in Settings draws its events on the calendar, and removing it takes them away", {
+  tag: ["@smoke", "@J-CALENDARS"],
+}, async ({ page }) => {
   await page.goto("/");
   await openSettings(page, "calendars");
   const pane = page.locator('[data-dag-settings-pane="calendars"]');
