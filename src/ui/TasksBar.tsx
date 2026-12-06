@@ -29,6 +29,7 @@ import { Button, IconButton } from "./controls";
 import { ProjectGlyph } from "./ProjectBar";
 import { PriorityMark, TaskGlyph } from "./TaskGlyph";
 import type { TasksLayout } from "./taskLayout";
+import { withKey, type TaskKey } from "./taskKeys";
 import type { ProjectChoice } from "./taskMenus";
 import type { MenuRow } from "./TasksMenu";
 import {
@@ -378,11 +379,12 @@ export function BulkBar({
   onAction(a: BulkAction, el: HTMLElement): void;
   onClear(): void;
 }) {
-  const act = (a: Exclude<BulkAction, "trash">, label: string, mark: ReactNode) => (
+  const act = (a: Exclude<BulkAction, "trash">, label: string, mark: ReactNode, key: TaskKey) => (
     <Button
       variant="quiet"
       size="sm"
       aria-haspopup="menu"
+      title={withKey(label, key)}
       data-dag-tasks-bulk-action={a}
       onClick={(e) => onAction(a, e.currentTarget)}
     >
@@ -395,10 +397,10 @@ export function BulkBar({
       <span className="dag-tasks__bulk-n" aria-live="polite" data-dag-tasks-bulk-count={count}>
         {count} selected
       </span>
-      {act("status", "Status", <TaskGlyph state="in-progress" />)}
-      {act("priority", "Priority", <PriorityMark priority="high" size={14} />)}
-      {act("due", "Due date", icon(Calendar))}
-      {act("project", "Project", icon(Folder))}
+      {act("status", "Status", <TaskGlyph state="in-progress" />, "state")}
+      {act("priority", "Priority", <PriorityMark priority="high" size={14} />, "priority")}
+      {act("due", "Due date", icon(Calendar), "due")}
+      {act("project", "Project", icon(Folder), "project")}
       <Button variant="quiet" size="sm" data-dag-tasks-bulk-action="trash" onClick={(e) => onAction("trash", e.currentTarget)}>
         {icon(Trash2)}
         Move to trash

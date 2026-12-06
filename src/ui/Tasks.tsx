@@ -71,6 +71,7 @@ import {
   type Placed,
   type Row,
 } from "./taskList";
+import { withKey } from "./taskKeys";
 import {
   compareRows,
   FILTER_LABEL,
@@ -595,6 +596,8 @@ export function TasksView({
             menuLabel={menuLabel}
             onMenuClose={() => setMenu(null)}
             dialog={asking ? { draft, onClose: () => onAsk?.(false) } : null}
+            onMade={onMade}
+            split={split}
           />
         </main>
       </TaskSplit>
@@ -679,7 +682,7 @@ function PrioritySlot({ row: r, onMenu }: { row: Row; onMenu?(row: Row, at: Spot
           data-dag-task-priority={priority ?? "none"}
           aria-label={`${r.title}: priority, ${words ? words.toLowerCase() : "none"}`}
           aria-haspopup="menu"
-          title={words ? `Priority: ${words}` : "Set a priority"}
+          title={withKey(words ? `Priority: ${words}` : "Set a priority", "priority")}
           onClick={(e) => onMenu(r, under(e.currentTarget), "priority")}
         >
           <PriorityMark priority={priority} size={14} />

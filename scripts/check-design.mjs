@@ -348,7 +348,7 @@ const TASK_NEUTRALS = new Set([
   "shadow",
 ]);
 const TASK_ACCENT_ON =
-  /:focus|\[data-dag-tasks-over\]|\.dag-tasks-menu__(?:tick|box\[data-on\])|\.dag-tasks__card(?:\[data-selected\]|-tick)/;
+  /:focus|\[data-dag-tasks-over\]|\[data-dag-taskdrop="yes"\]|\.dag-tasks-menu__(?:tick|box\[data-on\])|\.dag-tasks__card(?:\[data-selected\]|-tick)/;
 const TASK_DANGER_ON = /\[data-(?:overdue|late|dag-fileline-due)\]|(?:-|__)(?:problem|refused)/;
 const TASK_ROLES = [
   [".dag-tasks", "background", "paper"],
@@ -396,6 +396,39 @@ for (const [selector, property, token] of TASK_ROLES) {
 for (const selector of [".dag-task-due[data-overdue]", ".dag-tasks__blocked"])
   if (!rules.some((r) => r.selector === selector && /font-weight\s*:\s*var\(--dag-ui-weight-strong\)/.test(r.decls)))
     taskColourProblems.push(`${selector} is not heavy; it needs the person`);
+
+/* ---- The keys and the drags (#729) ---- */
+
+/*
+ * DESIGN.md's *The keys and the drags* (decision T6.0): the section names every key of `TASK_KEYS`,
+ * which is the one table; no task page answers `W`, `T` or `L` for itself, so a key means the same on
+ * every list; a drop target that takes a drag is the accent's wash inside a solid ring and one that
+ * refuses it a dashed ring, told apart by line; and a task's drag is pointer events, never the
+ * browser's drag and drop.
+ */
+const moveProblems = [];
+const keysSection = /^### The keys and the drags$([\s\S]*?)^## /m.exec(design)?.[1] ?? "";
+if (!keysSection) moveProblems.push("DESIGN.md has no section *The keys and the drags*");
+const taskKeys = [...fs.readFileSync(at("src", "ui", "taskKeys.ts"), "utf8").matchAll(/\bcap: "([^"]+)"/g)].flatMap((m) =>
+  m[1].split(" "),
+);
+if (!taskKeys.length) moveProblems.push("no key was read out of src/ui/taskKeys.ts");
+for (const key of taskKeys)
+  if (!keysSection.includes(`\`${key}\``)) moveProblems.push(`*The keys and the drags* does not name \`${key}\` (TASK_KEYS)`);
+for (const page of ["Tasks.tsx", "Inbox.tsx", "ThisWeek.tsx"])
+  if (/\bkey\s*===?\s*"[wtlWTL]"/.test(fs.readFileSync(at("src", "ui", page), "utf8")))
+    moveProblems.push(`src/ui/${page} answers W, T or L itself; the list's keys are useListKeys'`);
+for (const [state, wanted] of [
+  ["yes", [/background\s*:\s*var\(--dag-color-accentSoft\)/, /outline\s*:\s*2px solid var\(--dag-color-accent\)/]],
+  ["no", [/outline\s*:\s*2px dashed var\(--dag-color-slate\)/]],
+]) {
+  const rule = rules.find((r) => r.selector.endsWith(`[data-dag-taskdrop="${state}"]`));
+  if (!rule || !wanted.every((w) => w.test(rule.decls)))
+    moveProblems.push(`a drop target marked "${state}" does not read the mark DESIGN.md gives it`);
+}
+for (const file of ["useTaskDrag.ts", "taskDropDom.ts", "TaskFileDrop.tsx"])
+  if (/\bdraggable\b|\bonDrag(?:Start|Over)?\b|\bdataTransfer\b/.test(fs.readFileSync(at("src", "ui", file), "utf8")))
+    moveProblems.push(`src/ui/${file} uses the browser's drag and drop; a task's drag is pointer events (pointerDrag.ts)`);
 
 /* ---- One reading column (#675, decision 4.0) ---- */
 
@@ -1073,6 +1106,12 @@ if (settingsProblems.length) {
   console.error("\nSettings is one door, and long work lets go of it (DESIGN.md, *Settings*).");
   process.exit(1);
 }
+if (moveProblems.length) {
+  console.error(`${moveProblems.length} problem(s) with the keys and the drags of a task:\n`);
+  for (const p of moveProblems) console.error(`  ${p}`);
+  console.error("\nOne table of keys, and every drag told by line and words (DESIGN.md, *The keys and the drags*).");
+  process.exit(1);
+}
 if (headerProblems.length) {
   console.error(`${headerProblems.length} page(s) not on the one page header, or a view option not called Display:\n`);
   for (const p of headerProblems) console.error(`  ${p}`);
@@ -1122,5 +1161,5 @@ if (monthProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
 );

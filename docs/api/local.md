@@ -1052,7 +1052,7 @@ Body (`application/json`): [`TurnIntoBody`](#schema-turnintobody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; from: [`NoteKind`](#schema-notekind); to: [`NoteKind`](#schema-notekind); task: [`Task`](#schema-task), or `null`; event: [`Event`](#schema-event), or `null`; project: [`Project`](#schema-project), or `null`; joins: [`Joined`](#schema-joined), or `null`; files: list of [`TurnedFile`](#schema-turnedfile); missed: list of string } | What the note is now, and every file the conversion wrote — the note first, then each sub-task a task made a project took with it. `files` is empty when the note was that kind already. `missed` names a sub-task that kept changing and still names its parent. |
-| 400 | [`Refusal`](#schema-refusal) | No `to`; a project's name another project has (`{code: "project-name-taken"}`). |
+| 400 | [`Refusal`](#schema-refusal) | No `to`; a `week` that does not read, or sent with another `to`; a project's name another project has (`{code: "project-name-taken"}`). |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -4010,6 +4010,7 @@ Turn a note into another kind: its `kind:` line is rewritten, or taken out, and 
 | `name` | string | yes | The note's name: its path in the vault without the suffix. |
 | `to` | `"note"` or `"task"` or `"event"` or `"project"` | yes | The kind it becomes. |
 | `base` | string, or `null` | no | The sha1 the note was read at. Left out or `null`, the conversion is made over whatever is there; a sha1 that is not the note's now is a 409 with the text that won. |
+| `week` | string | no | Sent with `to: task` only: the week the task is planned for, an ISO week label (`2026-W49`), written in the same write — and a task that would be in Inbox or Backlog is put in Todo. What a note dropped on *This week* sends. |
 
 <a id="schema-notekind"></a>
 

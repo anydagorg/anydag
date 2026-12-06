@@ -129,7 +129,8 @@ colour**, so the page reads the same in the two Neutrals, state for state.
 | A band, a board's column, the sidebar | `paper100` | `dag-tasks__head`, `dag-week__todo-head`, `dag-tasks__column`, `dag-sidebar` |
 | The row open beside the list | `paper200`, and heavy | a current `dag-listrow` |
 | A row under the pointer | `paper100` | `dag-listrow` |
-| A selected row or card; a column a task is dragged onto | `accentSoft` with an `accent` outline, and on the row and the card the tick | a selected `dag-listrow`, a `dag-tasks__card` with `data-selected`, `data-dag-tasks-over` |
+| A selected row or card; a column or a target a task is dragged onto | `accentSoft` with an `accent` outline, and on the row and the card the tick | a selected `dag-listrow`, a `dag-tasks__card` with `data-selected`, `data-dag-tasks-over`, `data-dag-taskdrop` |
+| A target that would refuse a drag | a dashed `slate` outline, and the reason in words | `data-dag-taskdrop`, `dag-taskghost` |
 | The row the keys are on | the `accent` ring | `dag-listrow__main` |
 | *New task* | `accent` with `card` text, the one strong shape | `dag-button--primary` |
 | The seven state marks, the priority's bars, the week's bar and the check items' | `slate`: shape and length only | `dag-task-glyph`, `dag-task-priority`, `dag-tasks__bar-fill` |
@@ -460,7 +461,7 @@ decide*) and *New task* — and no views switch, Filter or Display.
   keyboard (`dag-tasks__answers`, `data-dag-task-answers`, each a quiet `Button` with
   `data-dag-task-answer`). Under 720px of page they show always, on a second line and a finger's
   height, since a finger has no hover. No hue, no weight, and the keyboard's ring is the control's.
-- **An answer is one click, or the row's own key**: `W` is *This week*; `S` opens the state menu,
+- **An answer is one click, or the row's own key**: `W` is *This week* (*The keys and the drags*); `S` opens the state menu,
   whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*. Inbox adds no keys of its own
   (T6.0). A state picked there that is not one of the four (*In progress*, *In review*, *Done*) keeps
   the week.
@@ -494,7 +495,8 @@ strip of days.
   how many wait. It opens Todo beside the week (`data-dag-week-todo`), under 720px of page in the
   week's place; Escape or its close button shuts it, and the focus goes back to the row.
 - **Planning is in place, with no mode**: no sheet and no step. A row's menu picks it for today and
-  puts it back, and brings a row of Todo into the week.
+  puts it back, and brings a row of Todo into the week; `T` and `W` do the same, and a row dragged
+  between *Today* and *Left this week* does `T` (*The keys and the drags*).
 - **A week with nothing in it says so** in the one state form (*States*), with *Pull from Todo* as
   its action.
 - `npm run check:design` holds three parts of this: the four bands and their order, the three answers
@@ -536,6 +538,52 @@ panel stays Details or the Assistant.
   narrow list hides its facts and its end; the width is one number, the one named here; and
   the task's page hands the editor the cut and adds a log line through the route, never by writing
   the log itself.
+
+### The keys and the drags
+
+A task is moved by keys and by drags that mean the same (#729, decision T6.0 of the design refresh).
+**The keys are bare, while a task's row or card holds the focus, and answered only when nothing is
+typed into**: not in a field, not in the editor, not in find and run, a dialog or a menu, and not
+after `space`, which is the board's leader. **With a selection every key acts on all of it.** They are
+one table, `TASK_KEYS` (`src/ui/taskKeys.ts`), which the shortcuts sheet, the tooltips, the menus'
+hints and find and run print.
+
+| Key | What it does |
+|---|---|
+| `J` `K` | The task after or before, as the arrows do; with `Shift`, selecting as they go |
+| `Enter` | Opens it beside the list; pressed again, as a page in its own tab |
+| `Ctrl+Enter` | Finishes it, or reopens it (`⌘` on macOS) |
+| `S` | Its state, then `1` to `7` |
+| `W` | Into this week; when every one in hand is in it, out of it |
+| `T` | Picked for today; when every one in hand is, put back |
+| `P`, `D` | Its priority, its due date |
+| `M` | Its project: a line in the file, which stays where it is |
+| `L` | A line for its log, typed over the list (`dag-logline`) |
+| `X` | Selects it |
+| `N`, `C` | A new task in this place; a new task with a description |
+| `Esc` | Lets go of the selection, then of the filter; then closes the task beside the list |
+
+- **The bar at the foot says how many are selected**, on every list.
+- **A move of several tasks is one Undo**: `W` on five rows brings five into the week, one toast says
+  so and its *Undo* puts all five back. A task that cannot go says why — *is done: reopen it first* —
+  and when none can, nothing is written.
+- **Every key that does something is a row in find and run**, for the selection, else the task that last had the focus,
+  else the one beside the list; a row that cannot run says why.
+- **A drag, with a mouse or a pen** (a finger scrolls): a row onto *This week* in the sidebar, onto a
+  project pinned under Tasks, onto another task to be its sub-task, and on *This week* between
+  *Today* and *Left this week*; a card of the board of columns onto the sidebar; a note of the files
+  onto *Inbox* or *This week*, which makes it a task, and a task note onto a project. A selected row
+  carries the selection. A list keeps the order its Order says: nothing is ordered by hand.
+- **While it is held, the chip by the pointer says what letting go would do** (`dag-taskghost`), and
+  the target is marked (`data-dag-taskdrop`): a target that would take it, `accentSoft` inside a solid
+  `accent` outline; one that would not, a dashed `slate` outline, and the chip says why in words.
+  Nothing is told by hue alone. `Escape` puts it down.
+- **Every drag has a key or a menu that does the same**: `W` for *This week*, `M` for a project, `T`
+  for *Today* and back, find and run's *Make … a sub-task of…* (or the state menu's) for a sub-task,
+  and *Turn into* in a note's menu, then `W`, for a note of the files.
+- `npm run check:design` holds this: the section names every key of `TASK_KEYS`; no task page answers
+  `W`, `T` or `L` for itself; the two drop marks read their roles, told apart by line; and no task
+  drag is the browser's own drag and drop.
 
 ### Kept views
 
