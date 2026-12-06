@@ -196,8 +196,9 @@ test("under 720px the tabs fold into the title and a count, and the count lists 
   const fold = row(page).locator("[data-dag-doctabs-fold]");
   await expect(row(page).locator("[data-dag-doctabs]")).toBeHidden();
   await expect(fold).toBeVisible();
-  await expect(fold).toContainText("2 open");
-  await expect(fold).toHaveAttribute("aria-label", `${LONG}: 2 open tabs`);
+  await expect(fold).toContainText("2 tabs");
+  await expect(fold).not.toContainText("open");
+  await expect(fold).toHaveAttribute("aria-label", `${LONG}: 2 tabs`);
   /* Still two rows above the page: the window row and the header, a finger's height each. */
   await expect
     .poll(() => rowsAbove(page))
@@ -214,7 +215,7 @@ test("under 720px the tabs fold into the title and a count, and the count lists 
   await expect(menu.getByRole("menuitemradio", { name: LONG })).toHaveAttribute("aria-checked", "true");
   await menu.getByRole("menuitemradio", { name: "Home" }).click();
   await expect(page.locator("[data-dag-welcome]")).toBeVisible();
-  await expect(fold).toHaveAttribute("aria-label", "Home: 2 open tabs");
+  await expect(fold).toHaveAttribute("aria-label", "Home: 2 tabs");
 });
 
 /**
@@ -365,3 +366,36 @@ test("a quiz's controls are in the page header and reached by the keyboard, ring
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-dag-quiz-question]")).toBeVisible();
 });
+
+/**
+ * The folded tabs' count says what it counts (#825). At 390px, with three tabs open, All tasks read
+ * *All tasks 3 open*: the window row's count sat beside the page's title and read as a count of
+ * the page. It says *3 tabs* on every page that draws the window row, never a bare "open".
+ */
+const PHONE_PAGES = [
+  { what: "All tasks", url: "/?tasks=1" },
+  { what: "the calendar", url: "/?calendar=month&date=2031-03-15" },
+  { what: "the Graph", url: "/?graph=1" },
+  { what: "a board", url: () => `/?board=${name("a")}` },
+  { what: "a note", url: () => `/?board=${name("idea")}` },
+  { what: "Settings", url: "/?settings=1" },
+];
+for (const p of PHONE_PAGES) {
+  test(`at 390px the folded tabs say "3 tabs" on ${p.what}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(typeof p.url === "string" ? p.url : p.url());
+    const fold = row(page).locator("[data-dag-doctabs-fold]");
+    await expect(fold).toBeVisible({ timeout: 10_000 });
+    await expect(fold).toContainText("1 tab");
+    for (const n of [2, 3]) {
+      await fold.click();
+      await page.locator('[data-dag-doctabs-fold-item="new"]').click();
+      await expect(fold).toContainText(`${n} tabs`);
+    }
+    await fold.click();
+    await page.locator("[data-dag-doctabs-fold-item]").first().click();
+    await expect(fold).toHaveText(/3 tabs$/);
+    await expect(fold).toHaveAttribute("aria-label", /: 3 tabs$/);
+    await expect(row(page)).not.toContainText(/\bopen\b/);
+  });
+}
