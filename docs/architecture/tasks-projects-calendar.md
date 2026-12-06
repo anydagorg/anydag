@@ -130,12 +130,14 @@ server, the page and the CLI share; the spec is *Turning into another kind* in
     becomes `kind: Note` and comes back `kind: Task` — its quotes, spaces and comment kept
     (`spelledLike`). Any other kind line (a block scalar, a quoted word with spaces) is rewritten
     `kind: <kind>`.
-  - **A kind line that comes back goes right above `number:`** (where every writer here puts it,
-    since a new `number:` goes under `kind:`), and at the end of the block with no number.
+  - **A kind line that comes back goes right above `number:`** (where every task writer here puts
+    it, since a new `number:` goes under `kind:`), else right above `state:` (where `projectText`
+    puts a project's), and at the end of the block with neither.
   - **Into a note, the line is taken out only when putting it back gives the same bytes** — `toNote`
-    puts it back with `withKind` and compares. A project the app made (`kind: project` above its
-    `state:`), a task written `kind`, `state`, `number`, a `kind: Task`, or a CRLF block the line
-    emptied, keep the line, saying `kind: note` where it was, and the way back rewrites it there. An
+    puts it back with `withKind` and compares. Tasks and projects the app made lose the line, as
+    they always did (`e2e/projects.spec.ts` holds a project's). A task written `kind`, `state`,
+    `number`, a project written `state`, `kind`, a `kind: Task`, or a CRLF block the line emptied,
+    keep the line, saying `kind: note` where it was, and the way back rewrites it there. An
     event written before #735, with no kind, is the one file that does not come back the same: it
     gains `kind: note`, which turns back into `kind: event`.
 - **`kind: note`** — where taking the line out would leave a `start:` moment, which a note with no

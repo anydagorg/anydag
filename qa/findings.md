@@ -198,8 +198,9 @@ test names its issue.
 - **Class / severity:** file bytes changed on save / low.
 - **Test:** `qa/props/turn.test.ts` › *F-01*, *F-01b*.
 - **Where:** `withKind` in `src/note/turn.ts` puts a returning kind line above `number:` or at the end.
-- **Issue:** #824, fixed by #919: into a note, the kind line is taken out only when `withKind` would put
-  it back as the same bytes, and otherwise says `kind: note` where it was; a one-word kind line changes
+- **Issue:** #824, fixed by #919: a kind line that comes back goes above `number:`, else above `state:`
+  (where `projectText` puts it), else at the end; into a note, it is taken out only when `withKind` would
+  put it back as the same bytes, and otherwise says `kind: note` where it was; a one-word kind line changes
   only its word, in the case it was written in (`kind: Task` ↔ `kind: Note`). F-01 and F-01b are plain
   tests, and P2b holds the round trip for every kind, its lines in any order, its kind spelled `task`,
   `Task` or `TASK`. An event written before #735, with no kind line, still comes back with `kind: event`.

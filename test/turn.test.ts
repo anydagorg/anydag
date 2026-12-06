@@ -132,6 +132,7 @@ describe("turn into: a note and a task", () => {
     const moved = "---\nnumber: 7\ntitle: A\nstate: todo\n---\n";
     expect(withKind(moved, "task")).toBe("---\nkind: task\nnumber: 7\ntitle: A\nstate: todo\n---\n");
     expect(withKind("---\ntitle: A\n---\n", "task")).toBe("---\ntitle: A\nkind: task\n---\n");
+    expect(withKind("---\ntitle: A\nstate: active\n---\n", "project")).toBe("---\ntitle: A\nkind: project\nstate: active\n---\n");
   });
 
   it("keeps a CRLF file's line ends and its mark", () => {
@@ -201,11 +202,18 @@ describe("turn into a note and back: the same bytes, any order, any spelling (#8
   /** A project as the app makes one (`projectText`): its kind line above its state, and no number. */
   const MADE = '---\ntitle: "Launch"\nkind: project\nstate: planned\ntarget: 2027-01-01\n---\nGoal\n';
 
-  it("a project the app made says `kind: note` where its kind was, and comes back the same", () => {
+  it("a project the app made loses its kind line, and it comes back above `state:`, the same file", () => {
     const note = turnInto(MADE, "note", ctx);
-    expect(note).toBe(MADE.replace("kind: project", "kind: note"));
+    expect(note).toBe(MADE.replace("kind: project\n", ""));
     expect(kindNow(note)).toBe("note");
     expect(turnInto(note, "project", ctx)).toBe(MADE);
+  });
+
+  it("a project whose kind line is not right above its state says `kind: note` there, and comes back the same", () => {
+    const after = "---\nstate: planned\nkind: project\ntarget: 2027-01-01\n---\nGoal\n";
+    const note = turnInto(after, "note", ctx);
+    expect(note).toBe(after.replace("kind: project", "kind: note"));
+    expect(turnInto(note, "project", ctx)).toBe(after);
   });
 
   it("a task whose kind line is not right above its number comes back where it was", () => {

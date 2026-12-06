@@ -12,12 +12,13 @@
  *   case it was written in (`task`, `Task`, `TASK`), its quotes, spaces and comment kept — so
  *   `kind: Task` made a note says `kind: Note`, and comes back `kind: Task`.
  * - **A kind line that comes back goes where it was**: right above the `number:` line when the note
- *   has one, which is where every writer here puts it (a new `number:` goes under `kind:`), and at
- *   the end of the block otherwise.
+ *   has one, which is where every task writer here puts it (a new `number:` goes under `kind:`), else
+ *   right above the `state:` line, where a project's writer puts it (`projectText`), and at the end
+ *   of the block otherwise.
  * - **Turned into a note, the line goes only when putting it back puts it back where it was** (#824),
- *   the same bytes: `kind: <kind>` in lower case, right above `number:` or last in the block. Else — a
- *   project the app made says `kind: project` above its `state:`, a task written `kind`, `state`,
- *   `number` — the line stays, saying `kind: note`, so the way back rewrites it where it is. The line
+ *   the same bytes: `kind: <kind>` in lower case, right above `number:`, else above `state:`, else last
+ *   in the block. Else — a task written `kind`, `state`, `number`, a `kind: Task` — the line stays,
+ *   saying `kind: note`, so the way back rewrites it where it is. The line
  *   goes, too, only where the note is then not read as something else. A note
  *   with a `start:` moment and no kind is read as an event (every event written before #735 is one,
  *   and whether that reading stays is the maintainer's, #722). There the line is rewritten
@@ -153,7 +154,8 @@ function spelledLike(kind: TurnKind, like: string): string {
 /**
  * `text` saying `kind: <kind>`: the line rewritten where it is — only its word, spelled as the word
  * it replaces, when it is one line of a word (#824) — or, with none, put right above the `number:`
- * line, where a kind line taken out stood, and otherwise at the end of the block.
+ * line, else right above the `state:` line, where a kind line taken out stood, and otherwise at the
+ * end of the block.
  */
 export function withKind(text: string, kind: TurnKind): string {
   const lines = blockLines(text);
@@ -164,12 +166,10 @@ export function withKind(text: string, kind: TurnKind): string {
     lines[at] = `${key!}${quote!}${spelledLike(kind, was!)}${quote!}${rest!}`;
     return underMark(text, (body) => withLines(body, frontBlock(body), lines, false));
   }
-  if (at >= 0 || !hasKey(text, "number")) return withKeys(text, { kind }, ["kind"]);
-  lines.splice(
-    lines.findIndex((l) => keyLine("number").test(l)),
-    0,
-    `kind: ${kind}`,
-  );
+  /* Where the writers put it: above a task's `number:`, else above a project's `state:` (`projectText`). */
+  const over = at >= 0 ? -1 : ["number", "state"].map((key) => lines.findIndex((l) => keyLine(key).test(l))).find((i) => i >= 0);
+  if (over === undefined || over < 0) return withKeys(text, { kind }, ["kind"]);
+  lines.splice(over, 0, `kind: ${kind}`);
   return underMark(text, (body) => withLines(body, frontBlock(body), lines, false));
 }
 

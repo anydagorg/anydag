@@ -628,10 +628,11 @@ every other line stays, read again if the kind comes back:
   maybe with a comment after it, only the word changes, and it is written in the case the old one was:
   all capitals for `TASK`, a capital first for `Task`, else lower case (v0.2, #824). Any other kind
   line is rewritten `kind: <kind>`. A note that has none gains it right before its `number:` line when
-  it has one, and at the end of the block otherwise.
+  it has one, else right before its `state:` line when it has one (v0.2, #824), and at the end of the
+  block otherwise.
 - **Into a note**, the `kind:` line is taken out only when putting it back, by the rule above, would
   give the same bytes: it is `kind: <kind>` in lower case and stands right before `number:`, or with
-  no `number:` last in the block (v0.2, #824). Otherwise it is rewritten `kind: note` where it is, so
+  no `number:` right before `state:`, or with neither last in the block (v0.2, #824). Otherwise it is rewritten `kind: note` where it is, so
   **a task, an event or a project turned into a note and back is the same file, byte for byte**,
   whatever order its lines are in. It is rewritten `kind: note` too where what is left would read as
   an event (a `start:` moment and no kind, *Event*); an event written with no `kind` gains `kind: note`,
