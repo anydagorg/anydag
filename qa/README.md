@@ -89,7 +89,7 @@ the same workers, which have already imported what it imports — the server, th
 
 | File | What it holds | Journey |
 |---|---|---|
-| `props/turn.test.ts` | *Turn into*, P1–P4 over generated files (BOM, CRLF, key order, comments, block lists, unicode, `---` in the body); F-01, F-02 (fixed) | J-CONVERT |
+| `props/turn.test.ts` | *Turn into*, P1–P4 and P2b over generated files (BOM, CRLF, key order, comments, block lists, unicode, `---` in the body); F-01, F-02 (fixed) | J-CONVERT |
 | `server/turn.test.ts` | *Turn into* through the route; F-03, fixed | J-CONVERT |
 | `props/front.test.ts` | where frontmatter ends; F-05, fixed | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
@@ -177,11 +177,20 @@ Shrunk 14 time(s)
 A fixed seed is never moved to make a gate green. If the gate's own 100 cases find a bug, the pull
 request that found it files it and commits it as above.
 
+## The ledger
+
+UI flags start as a bullet under *New* in `boards/local/QA ledger.md` (local, untracked: the maintainer's
+own file) and end up as GitHub issues (#829). Ask an agent to **file the QA ledger**: the `qa-ledger`
+skill (`.claude/skills/qa-ledger/`, `scripts/qa-ledger.mjs`) merges duplicates, comments on an open issue
+that already covers a flag, matches the rest to a journey and to the rule they break, files them as
+`type: bug`, `qa: baseline` in the *QA baseline* milestone, and moves each bullet to *Filed* with its
+issue number. It never writes a secret or a path outside the vault into an issue.
+
 ## The findings
 
 | Finding | Issue | Test | State |
 |---|---|---|---|
-| F-01 | #824 | `props/turn.test.ts` | `it.fails` |
+| F-01 | #824 | `props/turn.test.ts` | fixed (#919): F-01 and F-01b plain tests, and P2b holds every kind in any line order and spelling |
 | F-02 | #822 | `props/turn.test.ts` | fixed (#871): F-02 and F-02b plain tests, and P1 and P4 no longer skip a body that opens with a rule |
 | F-03 | #815 | `server/turn.test.ts` | fixed (#845): a plain test |
 | F-04 | #820 | `server/tasks-model.test.ts` | fixed (#869): a plain test, and the model's two-writer step runs in every sequence |

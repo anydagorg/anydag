@@ -109,6 +109,7 @@ export const JOURNEYS = {
       "type.spec.ts",
       "window-row.spec.ts",
       "phone-controls.spec.ts",
+      "toast-phone.spec.ts",
     ],
     qa: ["qa/ui/window-row.test.ts"],
     bar: { B1: true },

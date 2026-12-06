@@ -380,14 +380,17 @@ const rename: Column = {
     await box.fill(text);
   },
   commit: ({ page }) => page.locator("[data-dag-sidebar-name]").press("Enter"),
-  /* The title typed, on the row or still in its box. */
+  /* The title typed, on the row, still in its box, or named by the notice whose *Try again* asks for it (#852). */
   async kept({ page }, text) {
     const box = page.locator("[data-dag-sidebar-name]");
     const row = page.locator("[data-dag-sidebar-row]", { hasText: text });
+    const retry = page.locator("[data-dag-rename-refused]", { hasText: text }).locator("[data-dag-rename-retry]");
     await expect
-      .poll(async () => (await row.count()) > 0 || ((await box.count()) > 0 && (await box.inputValue()) === text), {
-        timeout: 2_000,
-      })
+      .poll(
+        async () =>
+          (await row.count()) > 0 || (await retry.count()) > 0 || ((await box.count()) > 0 && (await box.inputValue()) === text),
+        { timeout: 2_000 },
+      )
       .toBe(true);
   },
   file: ({ dir, folder }) => ({ path: path.join(dir, "page.note.md"), name: `${folder}/page`, kind: "note" }),
@@ -449,9 +452,6 @@ const KNOWN: Record<string, string> = {
   "J-EVENTS · event card · server gone": "#611: a new event the server refuses closes the card and loses what was typed",
   "J-SETTINGS · Settings · refused": "#616: a refused preferences save is treated as saved",
   "J-SETTINGS · Settings · server gone": "#616: a refused preferences save is treated as saved",
-  "J-FILES · rename · refused": "#852: a rename in the sidebar that fails is silent",
-  "J-FILES · rename · deleted": "#852: a rename in the sidebar that fails is silent",
-  "J-FILES · rename · server gone": "#852: a rename in the sidebar that fails is silent",
   "J-FILES · move · refused": "#631: a refused single-file move says nothing",
 };
 

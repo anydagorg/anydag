@@ -170,3 +170,21 @@ test("Turn into a note on a task whose body opens with a `---` pair says `kind: 
   await expect(editor).toContainText("key: value");
   await expect(editor).toContainText("Text under the rules.");
 });
+
+test("a project the app made, turned into a note and back from the More menu, is the same file byte for byte (#824)", async ({
+  page,
+}) => {
+  /* As `projectText` writes one: its kind line above its state, where a kind line with no number to go above comes back. */
+  const MADE = '---\ntitle: "Launch 9060"\nkind: project\nstate: planned\ntarget: 2031-01-01\n---\nGoal\n';
+  const name = write("made", MADE);
+  await page.goto(`/?note=${name}`);
+  await ready(page);
+
+  await pageMore(page, 'data-dag-page-more-item="turn-note"');
+  await expect.poll(() => read("made")).toBe(MADE.replace("kind: project\n", ""));
+  await expect(page.locator('[data-dag-turn-notice="note"]')).toContainText("Turned into a note");
+
+  await pageMore(page, 'data-dag-page-more-item="turn-project"');
+  await expect.poll(() => read("made")).toBe(MADE);
+  await expect(page.locator('[data-dag-turn-notice="project"]')).toContainText("Turned into a project");
+});
