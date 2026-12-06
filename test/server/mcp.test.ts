@@ -277,6 +277,16 @@ describe("documents", () => {
     expect((await call(c, "turn_into", { name: t.name, to: "chore" })).error).toBeDefined();
   });
 
+  it("turn_into refuses a note whose properties do not read, in words, and writes nothing (#815)", async () => {
+    const c = await connect();
+    const broken = "---\ntitle: Budget: Q1\n---\nNumbers.\n";
+    write(env.root, "Budget Q1.md", broken);
+    const got = await call(c, "turn_into", { name: "Budget Q1", to: "task" });
+    expect(got.error).toContain('its properties do not read at line 2. Write it “title: "Budget: Q1"”.');
+    expect(got.error).toContain("(code: properties-unreadable)");
+    expect(fs.readFileSync(path.join(env.root, "Budget Q1.md"), "utf8")).toBe(broken);
+  });
+
   it("makes a plain note a task with the next number, and never gives one twice", async () => {
     const c = await connect();
     await call(c, "task_create", { title: "First" });
