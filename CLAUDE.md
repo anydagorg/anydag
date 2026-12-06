@@ -188,6 +188,7 @@ One line each; the full account with the defect that found it is in
 | the Assistant (chat) | [`assistant.md`](docs/architecture/assistant.md) |
 | anonymous logs | [`logs.md`](docs/architecture/logs.md) |
 | Send feedback, the feedback relay | [`feedback.md`](docs/architecture/feedback.md) |
+| the QA baseline: the promises, journeys, state machines and properties, and the bar a feature is held to | [`qa/README.md`](qa/README.md), then [`promises.md`](qa/promises.md), [`workflows.md`](qa/workflows.md), [`state-machines.md`](qa/state-machines.md), [`properties.md`](qa/properties.md) |
 | the gate, CI, releases | [`gate-and-releases.md`](docs/architecture/gate-and-releases.md), [`CONTRIBUTING.md`](CONTRIBUTING.md), `docs/RELEASING.md` |
 | the development health report per release | [`docs/metrics/README.md`](docs/metrics/README.md), `scripts/release-report.mjs` |
 | resource use, limits, `scripts/bench.mjs` and its nightly guards | [`limits.md`](docs/architecture/limits.md) |

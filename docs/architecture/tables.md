@@ -43,6 +43,17 @@ Ten things are load-bearing:
   link column; a value it cannot read stays, drawn red and wavy and warned `WT_CELL`, and sorts after
   every value that reads. Retyping a column never touches a cell — a column made a number shows its
   words as words.
+- **A cell's text reads back exactly as it was typed (#823).** The file has two characters it cannot
+  hold in a cell, `|` and a line break, and writes them `\|` and `<br>`; so a text that holds a
+  `<br>` itself, or a backslash before one of those, needs an escape of its own. `cellSource` and
+  `cellText` in `src/table/parse.ts` are one pair: a backslash run before a `|` loses one, before a
+  `<br>` it is halved (odd keeps the tag as text, even is a break), as CommonMark does a `\\`. A file
+  that held `<br>`, `<br/>`, `\|` or a lone backslash before today reads as it did; only a backslash
+  directly before a `<br>` changed. Both writers (`setCell`, `rowLine`) go through `cellSource`, and
+  a row's cell is **already text** once `parseTable` has read it, so never run `cellText` over a
+  `Row.cells` entry again — a second decode eats a backslash. What a cell does not keep is the white
+  space at either end of a line (the writer trims it), and `test/table-format.test.ts` holds the rest
+  over every short string of the awkward characters.
 - **A write touches the smallest span that means it, and never re-pads.** A cell is its segment of
   its row's line; a row added, moved, removed or resized is that one line; a column renamed or
   retyped is the header line (and the delimiter, where GFM says a number is right-aligned); a column
