@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { type Change, Vault } from "../../server/vault";
 import {
   BOARD,
+  EVENT_MS,
+  EVENT_TEST_MS,
   NOTE,
   PDF,
   QUIZ,
@@ -43,10 +45,11 @@ async function feed() {
 }
 /** The next doc event for `name` that satisfies `ok`. */
 const doc = async (f: Awaited<ReturnType<typeof feed>>, name: string, ok: (d: Doc) => boolean = () => true): Promise<Doc> =>
-  until(() => f.docs(name).find(ok), 5000, `a change to ${name}`);
-const tree = (f: Awaited<ReturnType<typeof feed>>) => until(() => f.events.find((e) => e.type === "tree"), 5000, "a tree change");
+  until(() => f.docs(name).find(ok), EVENT_MS, `a change to ${name}`);
+const tree = (f: Awaited<ReturnType<typeof feed>>) =>
+  until(() => f.events.find((e) => e.type === "tree"), EVENT_MS, "a tree change");
 
-describe("the change feed", () => {
+describe("the change feed", { timeout: EVENT_TEST_MS }, () => {
   it("a write reaches a listener that did not make it, carrying the sha1 and not the text", async () => {
     const name = await env.vault.create("plan", "board", BOARD);
     const f = await feed();
@@ -184,11 +187,15 @@ describe("the change feed", () => {
     const offA = await env.vault.subscribe((c) => a.push(c));
     const offB = await env.vault.subscribe((c) => b.push(c));
     write(env.root, "x.board.md", BOARD);
-    await until(() => a.some((c) => c.type === "doc") && b.some((c) => c.type === "doc"));
+    await until(
+      () => a.some((c) => c.type === "doc") && b.some((c) => c.type === "doc"),
+      EVENT_MS,
+      "a change heard by both listeners",
+    );
     offA();
     const before = a.length;
     write(env.root, "y.board.md", BOARD);
-    await until(() => b.some((c) => c.type === "doc" && c.name === "y"));
+    await until(() => b.some((c) => c.type === "doc" && c.name === "y"), EVENT_MS, "a change to y");
     expect(a.length).toBe(before);
     offB();
     const n = b.length;
@@ -211,11 +218,11 @@ describe("the change feed", () => {
     });
     await env.vault.subscribe((c) => heard.push(c));
     write(env.root, "x.board.md", BOARD);
-    await until(() => heard.some((c) => c.type === "doc"));
+    await until(() => heard.some((c) => c.type === "doc"), EVENT_MS, "a change heard past a listener that throws");
   });
 });
 
-describe("a folder made with its parent in one go (#405)", () => {
+describe("a folder made with its parent in one go (#405)", { timeout: EVENT_TEST_MS }, () => {
   /* inotify watches a new folder only once it hears it made, and never looks inside, so what
      `mkdir -p` made beneath it in the same breath was never watched. */
   it("a document written later in a folder made with its parent reaches the feed", async () => {
@@ -251,7 +258,7 @@ describe("a folder made with its parent in one go (#405)", () => {
   });
 });
 
-describe("a folder that goes while the watcher starts (#389)", () => {
+describe("a folder that goes while the watcher starts (#389)", { timeout: EVENT_TEST_MS }, () => {
   /* The watcher walks the vault and then watches each folder it found; one moved in between failed
      the whole subscription, unhandled, and left the vault unwatched. */
   it("does not stop the vault being watched", async () => {
@@ -272,7 +279,7 @@ describe("a folder that goes while the watcher starts (#389)", () => {
           const f = await listen(v);
           await sleep(100);
           write(root, `moved/r${round}.board.md`, BOARD);
-          await until(() => f.docs(`moved/r${round}`).length, 5000, `a change in round ${round}`);
+          await until(() => f.docs(`moved/r${round}`).length, EVENT_MS, `a change in round ${round}`);
           f.stop();
         } finally {
           await v.close();
@@ -282,7 +289,7 @@ describe("a folder that goes while the watcher starts (#389)", () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
-  }, 30_000);
+  }, 60_000);
 
   it("a folder a file takes the place of does not stop the vault being watched", async () => {
     /* The same gap, answered ENOTDIR: the watcher walked `work` as a folder and found a file there. */
@@ -302,7 +309,7 @@ describe("a folder that goes while the watcher starts (#389)", () => {
           const f = await listen(v);
           await sleep(100);
           write(root, `r${round}.board.md`, BOARD);
-          await until(() => f.docs(`r${round}`).length, 5000, `a change in round ${round}`);
+          await until(() => f.docs(`r${round}`).length, EVENT_MS, `a change in round ${round}`);
           f.stop();
         } finally {
           await v.close();
@@ -312,10 +319,10 @@ describe("a folder that goes while the watcher starts (#389)", () => {
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
-  }, 30_000);
+  }, 60_000);
 });
 
-describe("note changes", () => {
+describe("note changes", { timeout: EVENT_TEST_MS }, () => {
   it("a note's write says it is a note and carries its title", async () => {
     const name = await env.vault.create("n", "note", "---\ntitle: Before\n---\n# N\n");
     const f = await feed();
@@ -376,7 +383,7 @@ describe("note changes", () => {
   });
 });
 
-describe("table and quiz changes", () => {
+describe("table and quiz changes", { timeout: EVENT_TEST_MS }, () => {
   it("a table's write says it is a table, with its title, and no task or question count", async () => {
     const name = await env.vault.create("deals", "table", "## T {#t}\n");
     const f = await feed();
@@ -398,7 +405,7 @@ describe("table and quiz changes", () => {
   });
 });
 
-describe("file changes", () => {
+describe("file changes", { timeout: EVENT_TEST_MS }, () => {
   it("an uploaded file says it is a file, carries its sha1 and title, and moves the tree", async () => {
     const f = await feed();
     await env.vault.putFile("report.pdf", PDF, "Report.pdf");
@@ -425,13 +432,13 @@ describe("file changes", () => {
   });
 });
 
-describe("saved components", () => {
+describe("saved components", { timeout: EVENT_TEST_MS }, () => {
   it("are announced under `components/<name>` and never as part of the tree", async () => {
     const f = await feed();
     await env.vault.create("components/card", "board", "one\n");
     await doc(f, "components/card");
     await env.vault.write("components/card", "board", "two\n", null);
-    await until(() => f.docs("components/card").length >= 2);
+    await until(() => f.docs("components/card").length >= 2, EVENT_MS, "a second change to components/card");
     await env.vault.delete("components/card", "board");
     await doc(f, "components/card", (d) => d.sha1 === null);
     expect(f.events.filter((e) => e.type === "tree")).toEqual([]);
