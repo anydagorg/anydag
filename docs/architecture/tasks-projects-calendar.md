@@ -638,13 +638,14 @@ line for each entry, a local date and time with no zone in the vault's time zone
   line is never in the editor's way.
 - **`POST /__board/task/log {name, text}`** is a person's or an agent's line, stamped by the server;
   `task_log` is the MCP tool, and its line is the file's last exactly as a typed one is. A blank text,
-  or a note that is not a task, is a 400. The person also types lines in the editor.
+  or a note that is not a task, is a 400. On a task's page the person types a line in the log's
+  *Add a line* field, which is this route (*A task beside the list, and its page* below).
 - **Two lines added at the same moment both land.** Every one is an append at the end. A route that
   meets a moved file recomputes from the text that beat it (`recompute`), so its line goes under the
   other; the note's own save that meets an append merges two appends — theirs, then ours — instead of
   asking (`bothAppended` in `src/note/merge.ts`), where a line merge would see both changing the end.
-- **An old entry is changed or taken out by editing the text**, and nothing else does it. How the log
-  is drawn on the task's page, and its *Add a line* field, are #727's.
+- **An old entry is changed or taken out by editing the file's text** (an agent, another editor), and
+  nothing else does it: the task's page draws the log as rows, outside the note's editor (#727).
 
 Names claimed, grepped first: `POST /__board/task/log`, the MCP tool `task_log`, and the `## Log` heading.
 
@@ -693,14 +694,77 @@ items stay for steps too small to track; *related* stays a link in the text (T2.
   as the template picker is): a field that finds a task by its number (`31`, `#31`) or the words of
   its title, the list in the page's order, a *No parent* / *Not blocked* row once one is set, and the
   server's refusal under the list. The task's own page names its parent in the panel and the line
-  (`data-dag-taskbar-parent`). Sub-tasks drawn as rows on a task's page are #727's; the drag that
-  makes one is #729's.
+  (`data-dag-taskbar-parent`), and draws its sub-tasks as rows under its description, with a field
+  to add one (#727, below); the drag that makes one is #729's.
 - **Over MCP:** `task_parent {name, parent}` and `task_blocked_by {name, by}`, a number or `"none"`;
   `task_list` says `parent`, `blocked_by`, `subtasks` (`{done, total}` or null) and `blocked`.
 
 Names claimed, grepped first: `dag-tasks__subtasks`, `dag-tasks__blocked`, `dag-taskpick*`,
 `data-dag-taskpick*`, `data-dag-task-menu-relation`, `data-dag-task-subtasks`,
 `data-dag-task-blocked`, `data-dag-taskbar-parent`.
+
+### A task beside the list, and its page (#727)
+
+**A task opens beside the list, and the page splits** (decisions T4.2, T5.0 and T5.2; the drawings
+are `places.html` and `screens.html` under [`../design-refresh/tasks/`](../design-refresh/tasks/)). The
+split is inside the page, never the side panel, so the side panel stays Details or the Assistant.
+
+- **Where.** Every page that lists tasks — Tasks (`TasksView`), This week (`ThisWeekView`) and
+  Inbox (`InboxView`, whose four answers go with the narrowed row's facts) — draws its list inside `TaskSplit` (`src/ui/TaskBeside.tsx`), open or not, so opening it never
+  remounts the list and the row with the focus keeps it. `useTaskSplit` (`src/App.tsx`, under
+  `TasksApp`) holds which task is beside the list: in the page's state, not the address, so a
+  reload opens the list whole. A board of tasks (Display's *Board*) opens a task as its page, as
+  before: its columns are the page.
+- **When.** A press on a row's title, or Enter on it, opens the task beside the list while the page
+  is at least `TASK_BESIDE_MIN` wide (760px, measured on the page with a `ResizeObserver`, not the
+  window: at a 1024px window the docked sidebar leaves the page 768px). Under it the task opens as
+  its page, and a split already open hides until the page is wide again. Ctrl or a middle press
+  opens it in a tab, as anywhere (`newTabWanted`).
+- **The keys are the list's own** (`useListKeys`, #681's one key system — nothing new is
+  registered): J and K move the focus from row to row, and the split hears the focus land on a row
+  (`onFocus`) and shows that task, the focus staying in the list. With a task beside the list,
+  Enter on a row opens it as its page in a tab of its own (`open("note", name, {tab: "front"})`),
+  and Escape — after a selection, in `escapeFor`'s order — closes it, the focus back on the row. The
+  task's corner has the same two as buttons (`data-dag-taskbeside-page`, `data-dag-taskbeside-close`).
+- **The narrow list** is CSS on `[data-dag-tasks-split]`: a row keeps its mark, its number and its
+  title, and the task open is its `current` row. Details opens on the task beside the list, folded
+  until the person opens it.
+- **The task is its page** (`NoteView`, the same component as `?note=`), so the column is one, beside
+  the list and as a page: the title with its number after it (`data-dag-note-number`), the property
+  line (#679) — status, priority, project, milestone (when the project has milestones), week, day
+  (once there is a week), due, who (a fact until *Hand to*, #733), tags — then the description in the
+  note's editor, the sub-tasks (`SubtaskSection`, `src/ui/TaskSections.tsx`) and the log
+  (`TaskLogSection`).
+
+**The log is never the editor's.** `NoteView` cuts a task's file in three with `logParts`
+(`src/note/log.ts`, pure): the frontmatter, the description, and the log — the last `## Log`
+section, with the blank lines above its heading. The editor is handed the description alone; a save
+joins the three back with `joinLog`, which writes the log's bytes as they were (a blank line is put
+above the heading only when the person typed at the very end of a description that had none). So
+typing in the description can rewrite neither the frontmatter nor the log, and the sha1 `base`, the
+409 and `merge3` are the note's as before. `test/task-log-split.test.ts` holds the cut on CRLF, a
+BOM, an empty log, a file with no heading and a `## Log` inside a fence.
+
+- **A line is added by the route**: the log's field (`data-dag-tasklog-add`) flushes the editor's
+  save, then sends `POST /__board/task/log`, the server's one append; the line lands as the file's
+  last and the page adopts it as any outside write, typing in the description not lost. What the
+  server refused is said under the field and the words stay.
+- **A line the app wrote is quiet** (`slate`), one a person or an agent wrote in `ink`: `byApp`
+  (`src/note/tasklog.ts`) knows the words `taskLogWords` and the move lines write. The day is
+  *30 Nov*, with the year when it is not this one; the stamp's minute is the `<time>`'s title.
+- **A sub-task is a list row** (`ListRow`): its mark finishes or reopens that file through
+  `POST /__board/task`, its title opens it (beside the list, in this one's place; as a page from a
+  page), and *Blocked by #37* while it waits. The field under them (`data-dag-subtask-add`) makes a
+  task in the vault's tasks folder, with `parent:` naming this one (giving this one its number
+  first, when it had none) and this one's project; it lands as any task made does (`landingOf`,
+  T4.0): in that project's Backlog, or in Inbox when there is none.
+- **Read only** (`?view=1`, a snapshot, the lock) draws the same sections without their fields, and
+  none at all where there is nothing to show.
+
+Names claimed, grepped first: `dag-tasks-split*`, `data-dag-tasks-split`, `data-dag-taskbeside*`,
+`dag-note-view__titled`, `dag-note-view__number`, `data-dag-note-number`, `dag-note-view__sections`,
+`dag-note-view__more`, `data-dag-task-sections`, `dag-tasksec*`, `data-dag-tasksec-refused`,
+`dag-tasklog*`, `data-dag-tasklog*`, `data-dag-subtask*`, `data-by` on a log line.
 
 ## Projects
 
