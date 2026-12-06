@@ -640,10 +640,15 @@ project's task — its `parent:` line goes, and its `project:` is set to the pro
 else its file's name) by *A note's project*, a `milestone:` of another project going with it. No file
 moves. An edit of one such task is `{"adopt": {"project"}}`.
 
+**A turn whose result would not read as the kind asked for is refused, and nothing is written**
+(#815). The one way there is a frontmatter YAML cannot read — `title: Budget: Q1`, a colon in a value —
+which is still carried as one (*Frontmatter*) but whose `kind:` line reads as nothing: the note would
+stay a plain note. A writer says so, and where YAML stops reading, rather than write the line.
+
 A writer writes each file under its own check that nothing changed since it was read ([`vault.md`](vault.md),
 *Writing*), and writes no log entry: a kind changing is none of the log's.
 
-Cases: `turn-task-note`, `turn-task-note-back`, `turn-note-task`, `turn-note-task-number-kept`,
+Cases: `turn-unreadable`, `turn-task-note`, `turn-task-note-back`, `turn-note-task`, `turn-note-task-number-kept`,
 `turn-start-note`, `turn-task-event`, `turn-task-event-due`, `turn-event-task`, `turn-event-note`,
 `turn-task-project`, `turn-note-project`, `turn-same`, `turn-crlf-bom`, `adopt-subtask`.
 

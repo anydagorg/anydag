@@ -120,3 +120,34 @@ test("a Tasks row's menu turns a task with a day into an event on that day", asy
   /* It leaves the Tasks page: it is an event now. */
   await expect(row).toHaveCount(0);
 });
+
+test("a note whose properties do not read is not turned, from the More menu or a sidebar row, and the notice says how to fix it (#815)", async ({
+  page,
+}) => {
+  const BROKEN = "---\ntitle: Budget: Q1\n---\nNumbers for the first quarter.\n";
+  const name = write("budget", BROKEN);
+  await page.goto(`/?note=${name}`);
+  await ready(page);
+
+  /* The More menu: refused in words, no Undo, and not a byte written. */
+  await pageMore(page, 'data-dag-page-more-item="turn-task"');
+  const refused = page.locator('[data-dag-turn-notice="refused"]');
+  await expect(refused).toContainText(
+    'Not turned into a task: its properties do not read at line 2. Write it “title: "Budget: Q1"”.',
+  );
+  await expect(page.locator("[data-dag-turn-undo]")).toHaveCount(0);
+  await expect(page.locator('[data-dag-turn-notice="task"]')).toHaveCount(0);
+  expect(read("budget")).toBe(BROKEN);
+
+  /* A sidebar row's menu reaches the same refusal. */
+  await openSidebar(page);
+  const row = page.locator(`[data-dag-sidebar-file="${name}"]`);
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await row.click({ button: "right" });
+  await page.locator('[data-dag-sidebar-menu-item="turn-project"]').click();
+  await expect(refused).toContainText("Not turned into a project: its properties do not read at line 2.");
+  await expect(page.locator('[data-dag-turn-notice="project"]')).toHaveCount(0);
+  expect(read("budget")).toBe(BROKEN);
+  /* The refused requests are the browser's own console lines; nothing else is. */
+  problems = problems.filter((p) => !/status of 400/.test(p));
+});

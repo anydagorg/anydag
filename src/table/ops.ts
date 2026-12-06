@@ -257,7 +257,7 @@ export function applyTableOps(text: string, ops: readonly unknown[]): Applied {
       }
     }
   } catch (e) {
-    if (e instanceof TableError) return { ok: false, status: 404, error: e.message };
+    if (e instanceof TableError) return { ok: false, status: e.status, error: e.message };
     throw e;
   }
   return { ok: true, text: out, minted };

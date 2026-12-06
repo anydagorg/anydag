@@ -112,7 +112,12 @@ as its type reads it; `POST /__board/table {name, base?, ops}` applies ops addre
 `addRow`, `removeRow`, `moveRow`, `rowHeight`, `addColumn`, `setColumn`, `removeColumn`,
 `moveColumn`, `addTab`, `setTab`, `removeTab`, `moveTab`, `importCsv` — through the grammar's
 `/table` (`handle()`, called in-process), recomputing on a conflict when no `base` was sent. `anydag table` and the `table_*` MCP
-tools are that route. `check:skill`'s tenth set holds the skill's code table to `TABLE_CODES`.
+tools are that route. `check:skill`'s tenth set holds the skill's code table to `TABLE_CODES`. A
+writer refuses with a `TableError`: 404 for an id that names nothing, 400 for a write the table will
+not make. **The one such write is a tab's last column while it has rows** (#817): a row is a line of
+the grid and its id is in its first cell, so a grid with no columns would write no rows, and every row
+and its id would go. `removeColumn` refuses it in words, so the page (which asks no confirm for it and
+says the refusal above the grid), the CLI and MCP refuse alike; a tab with no rows can lose it.
 
 Names claimed, grepped first: `dag-grid*`, `dag-tablepage*`, `dag-tablecard*`, `data-dag-grid*`,
 `data-dag-tablepage*`, `data-dag-tablecard`, `data-dag-table` (a search row),
