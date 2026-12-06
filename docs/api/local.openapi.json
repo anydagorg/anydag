@@ -17343,6 +17343,13 @@
             ],
             "description": "Its own place; `null` or blank for none."
           },
+          "remind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its own reminder, as `/__board/event` takes one; `null` or blank for none. Left out, the series'."
+          },
           "base": {
             "type": [
               "string",
@@ -17352,7 +17359,7 @@
           }
         },
         "additionalProperties": {},
-        "description": "One occurrence of an event that repeats, moved or changed alone — the answer *this one*. The occurrence on `date` becomes a file of its own, the series' file without its `repeat`, `until` and `skip`, at the times and place given (a field left out is the occurrence's own; an `end` left out keeps its length), and the series is given `date` in its `skip`. Two writes; when the second is refused the first is taken back, and nothing is left written. A time with no offset is read in the vault's time zone.",
+        "description": "One occurrence of an event that repeats, moved or changed alone — the answer *this one*. The occurrence on `date` becomes a file of its own, the series' file without its `repeat`, `until` and `skip`, at the times, place and reminder given (a field left out is the occurrence's own; an `end` left out keeps its length), and the series is given `date` in its `skip`. Two writes; when the second is refused the first is taken back, and nothing is left written. A time with no offset is read in the vault's time zone.",
         "required": [
           "name",
           "date"

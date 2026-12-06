@@ -1,0 +1,134 @@
+/*
+ * ---- The card a thing on the calendar opens as (#745; decisions C4.0, C5.1 and C6.0) ----------
+ *
+ * A press on an event, a task or a mark opens a card **beside it, never over it** (`placeCard`), so a
+ * week keeps its seven columns. `src/ui/CalendarCard.tsx` draws it; this is its look, and the look of
+ * the two controls that replaced the browser's date and time fields — a date is a word that opens the
+ * app's date menu and a month (`dag-datepick`), a time is typed (`dag-timefield`) — which an event's
+ * line and its Details share (`src/ui/DateTime.tsx`).
+ *
+ * - `dag-calcard`: the card — `card` with an `outline` border and the menu's shadow, on the popover
+ *   layer, a column of its title, its line of words, the start of its text and *Open*.
+ * - **The thing whose card is open is `paper200` and heavy** (C6.0): `data-dag-card-open`, set on the
+ *   row, block or mark the card hangs from, so the page says which one it is about in two ways that
+ *   are no hue.
+ * - `dag-datepick`: the month *Pick a date…* opens, fixed under its word like a menu, its days
+ *   `dag-cal-jump__day` (the jump card's).
+ *
+ * Names grepped first: `dag-calcard*`, `dag-datepick*`, `dag-timefield*` and `data-dag-card-*` were
+ * nobody's. No colour and no length that a token names: the card's own widths are the only numbers.
+ */
+.dag-calcard {
+  position: fixed;
+  z-index: var(--dag-ui-layer-popover);
+  display: flex;
+  flex-direction: column;
+  gap: var(--dag-ui-space-2);
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 16px));
+  padding: var(--dag-ui-space-3) var(--dag-ui-space-4);
+  overflow-y: auto;
+  color: var(--dag-color-ink);
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-surface);
+  box-shadow: var(--dag-ui-elevation-overlay);
+}
+.dag-calcard__title {
+  margin: 0;
+  font-size: var(--chrome-text-lg);
+  line-height: var(--dag-ui-leading-lg);
+  font-weight: var(--dag-ui-weight-strong);
+  color: var(--dag-color-ink);
+  overflow-wrap: anywhere;
+}
+.dag-calcard__fact { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dag-ui-space-2); margin: 0; }
+.dag-calcard__text {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--chrome-text-md);
+  line-height: var(--dag-ui-leading-md);
+  color: var(--dag-color-ink);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+}
+.dag-calcard__acts { display: flex; justify-content: flex-end; gap: var(--dag-ui-space-2); }
+/* The line is the page's own; here it has no margin of its own, and a card a word opens flows inside this one. */
+.dag-calcard .dag-fileline { margin: 0 -4px; }
+.dag-calcard .dag-fileline__card {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  margin-top: var(--dag-ui-space-1);
+  box-shadow: none;
+  border-color: var(--dag-color-outlineSoft);
+}
+.dag-calcard .dag-fileline__item:has(> .dag-fileline__card) { flex: 1 0 100%; flex-direction: column; align-items: stretch; }
+.dag-calcard .dag-fileline__item:has(> .dag-fileline__card)::after { content: none; }
+
+/* The thing a card is about: the card's own quiet fill, and its words heavy (C6.0). */
+.dag-calendar [data-dag-card-open],
+.dag-calside [data-dag-card-open] { font-weight: var(--dag-ui-weight-strong); background: var(--dag-color-paper200); }
+
+/* A date as a word, in the property line's way: text until it is pressed. */
+.dag-datepick__word {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  min-height: var(--dag-ui-control-sm);
+  padding: 0 6px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--dag-ui-radius-control);
+}
+.dag-datepick__word:hover:not(:disabled),
+.dag-datepick__word[aria-expanded="true"] { background: var(--dag-color-paper100); }
+.dag-datepick__word:focus-visible { outline: none; background: var(--dag-color-paper100); box-shadow: var(--focus-ring); }
+.dag-datepick__word:disabled { cursor: default; }
+/* In a line the pair, a day and a time, sits at the right and wraps like words. */
+.dag-propline__value:has(.dag-datepick__word) { flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--dag-ui-space-1); }
+
+/* A time typed: the field says what a time looks like when it was not one. */
+.dag-timefield { font-variant-numeric: tabular-nums; }
+.dag-timefield__refused {
+  flex-basis: 100%;
+  grid-column: 1 / -1;
+  font-size: var(--chrome-text-sm);
+  font-weight: var(--dag-ui-weight-strong);
+  color: var(--dag-color-dangerText);
+  text-align: right;
+}
+
+/* The month a date is picked from: the jump card's, fixed under its word. */
+.dag-datepick {
+  position: fixed;
+  z-index: var(--dag-ui-layer-popover);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 264px;
+  max-width: calc(100vw - 16px);
+  padding: 12px;
+  color: var(--dag-color-ink);
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-surface);
+  box-shadow: var(--dag-ui-elevation-overlay);
+  user-select: none;
+}
+.dag-dialog ~ .dag-datepick { z-index: var(--dag-ui-layer-modal); }
+@media (max-width: 719px) {
+  .dag-datepick .dag-cal-jump__head .dag-icon { width: 44px; height: 44px; }
+  .dag-datepick .dag-cal-jump__day { height: 44px; }
+  .dag-datepick__word { min-height: var(--dag-ui-control-touch); }
+  .dag-calcard .dag-fileline__word { min-height: var(--dag-ui-control-touch); }
+}

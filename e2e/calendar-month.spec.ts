@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
+import { card } from "./card";
 import { expect, test, type Locator, type Page } from "./fixture";
 
 /**
@@ -248,6 +249,9 @@ test("a project's milestone and target are marks on their days, and a press open
   await expect(milestone).toHaveCSS("border-top-style", "solid");
   await expect(page.locator('[data-dag-cal-project-mark="target"]')).toHaveText(`Target, ${called}`);
   await milestone.focus();
+  /* Enter opens the mark's card, beside it; Enter again opens the project. */
+  await page.keyboard.press("Enter");
+  await expect(card(page)).toHaveAttribute("data-dag-calcard", "project");
   await page.keyboard.press("Enter");
   await expect.poll(() => new URL(page.url()).searchParams.get("note")).toBe(`${folder}/project`);
 });

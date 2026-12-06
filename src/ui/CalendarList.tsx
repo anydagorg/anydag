@@ -25,7 +25,8 @@ import type { DayHolds } from "@/calendar/range";
 import { STATE_LABEL } from "@/note/task";
 
 import { itemHand, projectHand } from "./calendarHand";
-import { hrefOf, itemWords, menuAsked, openingClick, outsideWords, useDayRange, type AskMenu } from "./calendarItem";
+import { cardButton, hrefOf, itemWords, menuAsked, openingClick, outsideWords, useDayRange, type AskMenu } from "./calendarItem";
+import { useCardOpener, type CardTarget } from "./cardPress";
 import { EventRow, useEventRows } from "./EventRow";
 import { TaskGlyph } from "./TaskGlyph";
 
@@ -39,7 +40,8 @@ import { TaskGlyph } from "./TaskGlyph";
  *   opening at today with the earlier days above;
  * - **day** — one day in a reading column: time, name, and one fact at the right.
  *
- * A row is a link to what it names; an event from another calendar is no link. A press on the empty
+ * A row is a link to what it names, pressed for its card (#745) — a note's for the note; an event
+ * from another calendar is no link, only its card. A press on the empty
  * part of a day opens the event's row in it (#746, `EventRow.tsx`), and a drag across days one over
  * them, as over a month's cells; a finger scrolls, and a tap opens it.
  */
@@ -103,6 +105,18 @@ function RowWords({ entry }: { entry: Entry }) {
   );
 }
 
+/** What a row's card is for (#745): its thing, or a project's mark. */
+const targetOf = (entry: Entry): CardTarget =>
+  entry.kind === "project"
+    ? {
+        kind: "project",
+        name: entry.item.name,
+        mark: entry.milestone === undefined ? "target" : "milestone",
+        ...(entry.milestone === undefined ? {} : { milestone: entry.milestone }),
+        day: entry.item.first,
+      }
+    : { kind: "item", item: entry.item };
+
 /** What a row is on the page (#747): the word a drag and a key find it by. */
 const handOf = (entry: Entry): string =>
   entry.kind === "project" ? projectHand(entry.item.name, entry.milestone) : itemHand(entry.item);
@@ -125,6 +139,7 @@ const rowHooks = (entry: Entry) => ({
 
 function Row({ entry, onOpen, onMenu }: RowProps) {
   const { item } = entry;
+  const card = useCardOpener(targetOf(entry));
   if (item.outside) {
     /* Another calendar's event is no file: its words say which calendar and when that was read. */
     const words = outsideWords(item, item.outside);
@@ -132,31 +147,33 @@ function Row({ entry, onOpen, onMenu }: RowProps) {
       <li>
         <span
           {...rowHooks(entry)}
+          {...card.hooks}
           data-outside=""
-          role="note"
+          role="button"
           tabIndex={0}
           title={words}
           aria-label={words}
           {...own}
-          {...menuAsked(item, onMenu)}
+          {...cardButton(card.open, menuAsked(item, onMenu))}
         >
           <RowWords entry={entry} />
         </span>
       </li>
     );
   }
-  /* A project's date opens the project, and offers no menu: its rows would trash the whole project. */
+  /* A project's date opens a card for the project, and offers no menu: its rows would trash the whole project. */
   const said = entry.kind === "project" ? `${entry.word} ${item.first}` : itemWords(item);
   const asked = entry.menu ? menuAsked(item, onMenu) : {};
   return (
     <li>
       <a
         {...rowHooks(entry)}
+        {...card.hooks}
         href={hrefOf(item.name)}
         title={`${entry.name} — ${said}`}
         draggable={false}
         {...own}
-        {...openingClick(item.name, onOpen)}
+        {...openingClick(item.name, onOpen, card.open)}
         {...asked}
       >
         <RowWords entry={entry} />
@@ -376,7 +393,7 @@ export function CalendarList({
     if (!finger.current) draw(e);
   };
   const tap = (day: string, e: ReactMouseEvent) => {
-    const empty = !(e.target as Element).closest("a, button, [role=note]");
+    const empty = !(e.target as Element).closest("a, button, [role=button], [role=note]");
     if (finger.current && empty) onAsk(day, null);
     finger.current = false;
   };

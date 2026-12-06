@@ -18,11 +18,10 @@ import {
   LAYOUTS,
   LAYOUT_LABEL,
   VIEWS,
-  addMonths,
   calendarDate,
   dayWords,
   momentWords,
-  monthDays,
+  type CalItem,
   rangeWords,
   startOfMonth,
   step,
@@ -33,7 +32,6 @@ import {
 } from "@/calendar/model";
 import { MARK_WORD, type Picked } from "@/calendar/hours";
 import type { PlanTask, RangeAnswer } from "@/calendar/range";
-import type { CalItem } from "@/calendar/model";
 import type { OutsideCalendar } from "@/calendar/outside";
 import type { PlanNow } from "@/note/plan";
 import type { Project } from "@/note/project";
@@ -41,7 +39,9 @@ import { finished } from "@/note/task";
 import { withVault } from "@/vault/current";
 
 import { askPage } from "./chrome";
+import { CardPress, useCardOpener } from "./cardPress";
 import { Button, IconButton } from "./controls";
+import { MonthPick } from "./DateTime";
 import { Dialog } from "./Dialog";
 import { NO_PROJECT, type ProjectFilter } from "./projectFilter";
 import type { TagFilter } from "./tagFilter";
@@ -88,7 +88,6 @@ const VIEW_LABEL: Readonly<Record<CalView, string>> = { day: "Day", week: "Week"
 
 /* Days are calendar squares (`calendarDate`), read in UTC whatever zone the page shows times in. */
 const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" });
-const MONTH = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** Where the arrows go: the model's `step`, with a month landing on its first rather than on a 31st that is not there. */
 const stepTo = (view: CalView, day: string, by: number): string => step(view, view === "month" ? startOfMonth(day) : day, by);
@@ -230,9 +229,7 @@ function JumpTitle({
 
 /**
  * The month a date is jumped to from: the month the page is on, today marked, the days the range
- * shows marked, its own arrows that move it and nothing else, and a day that takes the page there.
- * The arrow keys move between its days. The weeks are `monthDays`, the month range's own, so *Weeks
- * start on* reaches it as it reaches the month.
+ * shows marked, and a day that takes the page there (`MonthPick`, the app's month).
  */
 function JumpMonth({
   id,
@@ -251,72 +248,19 @@ function JumpMonth({
   weekStart: number;
   onPick(day: string): void;
 }) {
-  const [month, setMonth] = useState(() => startOfMonth(day));
-  const grid = useRef<HTMLDivElement>(null);
-  const days = monthDays(month, weekStart);
-  const focusDay = (d: string) => grid.current?.querySelector<HTMLElement>(`[data-dag-cal-jump-day="${d}"]`)?.focus();
-  /* The focus starts on the day the page is on: once, when the card opens. */
-  const opened = useRef(day);
-  useEffect(() => {
-    grid.current?.querySelector<HTMLElement>(`[data-dag-cal-jump-day="${opened.current}"]`)?.focus();
-  }, []);
-  const onKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
-    const at = (e.target as HTMLElement).dataset.dagCalJumpDay;
-    if (!by || !at) return;
-    e.preventDefault();
-    const i = days.indexOf(at) + by;
-    if (i >= 0 && i < days.length) focusDay(days[i]!);
-  };
   return (
-    <div id={id} className="dag-cal-jump__card" role="dialog" aria-label="Jump to a date" data-dag-cal-jump={month.slice(0, 7)}>
-      <div className="dag-cal-jump__head">
-        <h2 className="dag-cal-jump__title" data-dag-cal-jump-title="">
-          {MONTH.format(calendarDate(month))}
-        </h2>
-        <IconButton
-          size="sm"
-          aria-label="Previous month"
-          title="Previous month"
-          data-dag-cal-jump-prev=""
-          onClick={() => setMonth(addMonths(month, -1))}
-        >
-          <ChevronLeft size={16} strokeWidth={2} aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          size="sm"
-          aria-label="Next month"
-          title="Next month"
-          data-dag-cal-jump-next=""
-          onClick={() => setMonth(addMonths(month, 1))}
-        >
-          <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
-        </IconButton>
-      </div>
-      <div className="dag-cal-jump__grid" ref={grid} onKeyDown={onKey}>
-        {days.slice(0, 7).map((d) => (
-          <span key={`name-${d}`} className="dag-cal-jump__name" aria-hidden="true">
-            {WEEKDAY.format(calendarDate(d)).slice(0, 2)}
-          </span>
-        ))}
-        {days.map((d) => (
-          <button
-            key={d}
-            type="button"
-            className="dag-cal-jump__day"
-            data-dag-cal-jump-day={d}
-            data-out={d.slice(0, 7) === month.slice(0, 7) ? undefined : ""}
-            data-today={d === today ? "" : undefined}
-            data-in-view={d >= first && d <= last ? "" : undefined}
-            aria-current={d === today ? "date" : undefined}
-            aria-label={d === today ? `${dayWords(d)}, today` : dayWords(d)}
-            onClick={() => onPick(d)}
-          >
-            {Number(d.slice(8, 10))}
-          </button>
-        ))}
-      </div>
-    </div>
+    <MonthPick
+      day={day}
+      today={today}
+      weekStart={weekStart}
+      inView={(d) => d >= first && d <= last}
+      onPick={onPick}
+      frame={(month, grid) => (
+        <div id={id} className="dag-cal-jump__card" role="dialog" aria-label="Jump to a date" data-dag-cal-jump={month}>
+          {grid}
+        </div>
+      )}
+    />
   );
 }
 
@@ -436,7 +380,7 @@ function PlanParts({ side, next, now, inScope, onOpen, onMenu, onGo, onTasks, pi
   };
   return (
     <>
-      {picked ? <PickedPart picked={picked} now={now} open={open} onMenu={onMenu} /> : null}
+      {picked ? <PickedPart picked={picked} now={now} open={open} onOpen={onOpen} onMenu={onMenu} /> : null}
       <section className="dag-calside__part" data-dag-cal-side-noday={rows.length} aria-labelledby={`${side.week}-noday`}>
         <h2 id={`${side.week}-noday`} className="dag-calside__head dag-voice-label">
           {thisWeek}, no day yet
@@ -446,20 +390,21 @@ function PlanParts({ side, next, now, inScope, onOpen, onMenu, onGo, onTasks, pi
           <ul className="dag-calside__list">
             {rows.map((t) => (
               <li key={t.name}>
-                <a
-                  className="dag-calside__task"
-                  href={noteHref(t.name)}
-                  data-dag-cal-side-task={t.name}
-                  data-dag-cal-hand={sideHand(t.name)}
-                  data-done={finished(t.task.state) ? "" : undefined}
-                  draggable={false}
-                  onClick={open(t.name)}
-                  {...menuAsked(taskItem(t, side.first, side.last), onMenu)}
+                <SideLink
+                  name={t.name}
+                  card={taskItem(t, side.first, side.last)}
+                  onOpen={onOpen}
+                  onMenu={onMenu}
+                  data={{
+                    "data-dag-cal-side-task": t.name,
+                    "data-dag-cal-hand": sideHand(t.name),
+                    "data-done": finished(t.task.state) ? "" : undefined,
+                  }}
                 >
                   <Finish state={t.task.state} />
                   <span className="dag-calside__name">{t.title}</span>
                   <PlanMark task={t.task} now={now} hook="data-dag-cal-side-plan" />
-                </a>
+                </SideLink>
               </li>
             ))}
           </ul>
@@ -497,6 +442,47 @@ function PlanParts({ side, next, now, inScope, onOpen, onMenu, onGo, onTasks, pi
   );
 }
 
+/**
+ * A task of the plan's side: a link to its note that, pressed, opens the task's card beside it (#745,
+ * C5.1); a modifier or the middle button is the browser's own. In the phone's sheet there is no card:
+ * the sheet is a dialog over the page, and a press opens the note. Its menu and its hand are #747's.
+ */
+function SideLink({
+  name,
+  card,
+  onOpen,
+  onMenu,
+  data,
+  children,
+}: {
+  name: string;
+  card: CalItem;
+  onOpen(name: string): void;
+  onMenu?: AskMenu;
+  data: Record<`data-${string}`, string | undefined>;
+  children: ReactNode;
+}) {
+  const opener = useCardOpener({ kind: "item", item: card });
+  return (
+    <a
+      className="dag-calside__task"
+      href={noteHref(name)}
+      draggable={false}
+      {...data}
+      {...opener.hooks}
+      {...menuAsked(card, onMenu)}
+      onClick={(e) => {
+        if (forBrowser(e)) return;
+        e.preventDefault();
+        if (opener.open) return opener.open(e.currentTarget, e.detail === 0);
+        onOpen(name);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 /** A task of the side as an item of the calendar, for its menu: the file and what it is called. */
 const taskItem = (t: PlanTask, first: string, last: string, as?: "day"): CalItem => ({
   kind: "task",
@@ -527,7 +513,19 @@ const noteHref = (name: string) => withVault(`?note=${encodeURIComponent(name)}`
  * A day's side in Hours (#743; C4.0): the tasks picked for the day, a finished one keeping its row and
  * losing its weight (T5.0), and how many notes were made on it, a press that lists them (C2.3).
  */
-function PickedPart({ picked, now, open, onMenu }: { picked: Picked; now: PlanNow; open: OpenOf; onMenu?: AskMenu }) {
+function PickedPart({
+  picked,
+  now,
+  open,
+  onOpen,
+  onMenu,
+}: {
+  picked: Picked;
+  now: PlanNow;
+  open: OpenOf;
+  onOpen(name: string): void;
+  onMenu?: AskMenu;
+}) {
   const [listed, setListed] = useState(false);
   const id = useId();
   const title = picked.day === now.today ? "Picked for today" : `Picked for ${dayWords(picked.day, now.today.slice(0, 4))}`;
@@ -542,19 +540,20 @@ function PickedPart({ picked, now, open, onMenu }: { picked: Picked; now: PlanNo
         <ul className="dag-calside__list">
           {picked.tasks.map((t) => (
             <li key={t.name}>
-              <a
-                className="dag-calside__task"
-                href={noteHref(t.name)}
-                data-dag-cal-side-picked={t.name}
-                data-dag-cal-hand={pickHand(t.name)}
-                data-done={finished(t.task.state) ? "" : undefined}
-                draggable={false}
-                onClick={open(t.name)}
-                {...menuAsked(taskItem(t, picked.day, picked.day, "day"), onMenu)}
+              <SideLink
+                name={t.name}
+                card={taskItem(t, picked.day, picked.day, "day")}
+                onOpen={onOpen}
+                onMenu={onMenu}
+                data={{
+                  "data-dag-cal-side-picked": t.name,
+                  "data-dag-cal-hand": pickHand(t.name),
+                  "data-done": finished(t.task.state) ? "" : undefined,
+                }}
               >
                 <Finish state={t.task.state} />
                 <span className="dag-calside__name">{t.title}</span>
-              </a>
+              </SideLink>
             </li>
           ))}
         </ul>
@@ -652,18 +651,21 @@ export function PlanSheet(props: PlanProps) {
               <X size={16} strokeWidth={2} aria-hidden="true" />
             </IconButton>
           </div>
-          <PlanParts
-            {...props}
-            onGo={go}
-            onOpen={(name) => {
-              setOpen(false);
-              props.onOpen(name);
-            }}
-            onTasks={() => {
-              setOpen(false);
-              props.onTasks();
-            }}
-          />
+          {/* No card over a sheet: a press opens the note. */}
+          <CardPress.Provider value={null}>
+            <PlanParts
+              {...props}
+              onGo={go}
+              onOpen={(name) => {
+                setOpen(false);
+                props.onOpen(name);
+              }}
+              onTasks={() => {
+                setOpen(false);
+                props.onTasks();
+              }}
+            />
+          </CardPress.Provider>
         </Dialog>
       ) : null}
     </>

@@ -692,6 +692,51 @@ const listProblems = [];
   }
 }
 
+/* ---- The card where a thing was pressed, and one clock (#745) ---- */
+
+/*
+ * DESIGN.md's *The card where a thing was pressed*: the Calendar draws the card, the card is a popover
+ * on `card` with an `outline` border, the thing it is about is `paper200` and heavy, it is placed by
+ * `placeCard` and no other way, and no event or calendar surface draws a browser date or time field.
+ */
+const cardProblems = [];
+{
+  if (!fs.readFileSync(at("src", "ui", "Calendar.tsx"), "utf8").includes("useCalendarCard"))
+    cardProblems.push("the Calendar does not open the card (useCalendarCard)");
+  const cardSource = fs.readFileSync(at("src", "ui", "CalendarCard.tsx"), "utf8");
+  if (!/placeCard\(/.test(cardSource)) cardProblems.push("the card is not placed by placeCard");
+  const sheet = rules.filter((r) => r.file.endsWith("24-calendar-card.css"));
+  const has = (selector, decl) =>
+    sheet.some((r) => r.selector.split(",").some((s) => s.trim() === selector) && decl.test(r.decls));
+  if (
+    !has(
+      ".dag-calcard",
+      /z-index\s*:\s*var\(--dag-ui-layer-popover\)[^]*background\s*:\s*var\(--dag-color-card\)[^]*border\s*:\s*1px solid var\(--dag-color-outline\)/,
+    )
+  )
+    cardProblems.push("the card is not a popover on card with an outline border");
+  if (
+    !sheet.some(
+      (r) =>
+        /\[data-dag-card-open\]/.test(r.selector) &&
+        /--dag-ui-weight-strong/.test(r.decls) &&
+        /--dag-color-paper200/.test(r.decls),
+    )
+  )
+    cardProblems.push("the thing a card is about is not paper200 and heavy");
+  for (const f of [
+    ["src", "ui", "CalendarCard.tsx"],
+    ["src", "ui", "Calendar.tsx"],
+    ["src", "ui", "EventBar.tsx"],
+    ["src", "ui", "DateTime.tsx"],
+    ["src", "ui", "NoteView.tsx"],
+  ]) {
+    const text = fs.readFileSync(at(...f), "utf8");
+    if (/type=["'{]+\s*["']?(?:date|time|datetime-local)\b/.test(text))
+      cardProblems.push(`${f.join("/")} draws a browser date or time field; a date is a word, a time is typed (DateTime.tsx)`);
+  }
+}
+
 /* ---- The month (#744) ---- */
 
 /*
@@ -1238,6 +1283,14 @@ if (listProblems.length) {
   console.error("\nA day is a list and a week is seven of them (DESIGN.md, *A week and a day, as lists*).");
   process.exit(1);
 }
+if (cardProblems.length) {
+  console.error(`${cardProblems.length} problem(s) with the card, or the clock:\n`);
+  for (const p of cardProblems) console.error(`  ${p}`);
+  console.error(
+    "\nA press opens a card beside the thing, and one clock draws a date and a time (DESIGN.md, *The card where a thing was pressed*).",
+  );
+  process.exit(1);
+}
 if (monthProblems.length) {
   console.error(`${monthProblems.length} calendar month problem(s):\n`);
   for (const p of monthProblems) console.error(`  ${p}`);
@@ -1251,5 +1304,5 @@ if (makingProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field`,
 );
