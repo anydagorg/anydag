@@ -78,6 +78,12 @@ interface Column {
   settle(cell: Cell): Promise<void>;
   /** The read that opens the page. */
   isRead(url: URL): boolean;
+  /** `first read`: what the page needs before it is visited for its read to be made at all. */
+  arrange?(cell: Cell): Promise<void>;
+  /** `first read`: where the column's page says its read failed, when that is not the page's own form. */
+  place?(page: Page): Locator;
+  /** `first read`: what a person does to see the part of the page that reads, when it is not in front (the sidebar's column). */
+  look?(cell: Cell): Promise<void>;
   /** A write this column makes. */
   isWrite(request: Request): boolean;
   /** Types `text`, or chooses it. */
@@ -101,12 +107,17 @@ interface Column {
  */
 const form = (page: Page): Locator =>
   page.locator(
-    '.dag-file-problem section.dag-state:visible, section.dag-state[role="alert"]:visible, .dag-toast[role="alert"]:visible',
+    '.dag-file-problem section.dag-state:visible, section.dag-state[role="alert"]:not([data-dag-sidebar-failed]):visible, .dag-toast[role="alert"]:visible',
   );
 
-/** Asserts the problem was told in the one form, and returns it. */
-async function told(page: Page, row: Row): Promise<Locator> {
-  const shown = row === "locked" ? page.locator("[data-dag-readonly]") : form(page).first();
+/**
+ * Asserts the problem was told in the one form, and returns it. **The sidebar's own notice that its
+ * listing failed is not a write's problem** and is not looked for here (a Settings check with the
+ * sidebar docked would otherwise pass on it when the server goes); a column whose first read is the
+ * listing says where to look, in `place`.
+ */
+async function told(page: Page, row: Row, place?: Locator): Promise<Locator> {
+  const shown = row === "locked" ? page.locator("[data-dag-readonly]") : (place ?? form(page)).first();
   await expect(shown, "the one form for the problem").toBeVisible({ timeout: 10_000 });
   return shown;
 }
@@ -313,7 +324,9 @@ const event: Column = {
   setup: () => undefined,
   visit: ({ page }) => page.goto("/?calendar=week&date=2031-03-12").then(() => undefined),
   settle: ({ page }) => expect(page.locator("[data-dag-calendar]")).toBeVisible({ timeout: 15_000 }),
-  isRead: (url) => url.pathname === "/__board/calendar",
+  /* The page draws its days from the listing (`src/calendar/range.ts` works the answer out over it);
+     `GET /__board/calendar` is the API's and the MCP tool's, and this page never asks it (#851). */
+  isRead: (url) => url.pathname === "/__board/list",
   isWrite: (r) => post(r, "/__board/create"),
   async enter({ page }, text) {
     await page.locator("[data-dag-pageheader] [data-dag-calendar-make]").click();
@@ -333,6 +346,9 @@ const settings: Column = {
   visit: ({ page }) => page.goto("/?tasks=1").then(() => undefined),
   settle: ({ page }) => openSettings(page, "export"),
   isRead: (url) => url.pathname === "/api/settings",
+  /* The suite starts every page with the settings' sync switched off (`dag:sync=off`, `global-setup.ts`), so
+     the page never reads the saved copy at all; a person's browser has it on. */
+  arrange: ({ page }) => page.addInitScript(() => localStorage.removeItem("dag:sync")),
   isWrite: (r) => r.method() === "PUT" && new URL(r.url()).pathname === "/api/settings",
   enter: ({ page }) => page.locator("[data-dag-setting-export-margin]").fill("37"),
   /* The saved copy is written 800 ms after the last change (`src/settings/sync.ts`). */
@@ -352,6 +368,9 @@ const rename: Column = {
     await expect(page.locator(`[data-dag-sidebar-file="${folder}/page"]`)).toBeVisible();
   },
   isRead: (url) => url.pathname === "/__board/list",
+  /* The suite starts with the sidebar put away: the listing it reads is what is looked at once it is docked. */
+  look: ({ page }) => openSidebar(page),
+  place: (page) => page.locator("[data-dag-sidebar-failed]"),
   isWrite: (r) => post(r, "/__board/retitle", "/__board/rename"),
   async enter({ page, folder }, text) {
     await page.locator(`[data-dag-sidebar-file="${folder}/page"]`).focus();
@@ -361,14 +380,17 @@ const rename: Column = {
     await box.fill(text);
   },
   commit: ({ page }) => page.locator("[data-dag-sidebar-name]").press("Enter"),
-  /* The title typed, on the row or still in its box. */
+  /* The title typed, on the row, still in its box, or named by the notice whose *Try again* asks for it (#852). */
   async kept({ page }, text) {
     const box = page.locator("[data-dag-sidebar-name]");
     const row = page.locator("[data-dag-sidebar-row]", { hasText: text });
+    const retry = page.locator("[data-dag-rename-refused]", { hasText: text }).locator("[data-dag-rename-retry]");
     await expect
-      .poll(async () => (await row.count()) > 0 || ((await box.count()) > 0 && (await box.inputValue()) === text), {
-        timeout: 2_000,
-      })
+      .poll(
+        async () =>
+          (await row.count()) > 0 || (await retry.count()) > 0 || ((await box.count()) > 0 && (await box.inputValue()) === text),
+        { timeout: 2_000 },
+      )
       .toBe(true);
   },
   file: ({ dir, folder }) => ({ path: path.join(dir, "page.note.md"), name: `${folder}/page`, kind: "note" }),
@@ -415,9 +437,6 @@ const COLUMNS: readonly Column[] = [note, boardInPlace, boardPanel, table, quiz,
 const KNOWN: Record<string, string> = {
   "J-CANVAS · board, in place · refused": "#430: a board write refused with anything but a 409 is silent",
   "J-CANVAS · board, the panel · refused": "#430: a board write refused with anything but a 409 is silent",
-  "J-CANVAS · board, in place · stale": "#846: a board's not-saved toast offers no next step and takes the text back",
-  "J-CANVAS · board, in place · server gone": "#846: a board's not-saved toast offers no next step and takes the text back",
-  "J-CANVAS · board, the panel · server gone": "#846: a board's not-saved toast offers no next step and takes the text back",
   "J-CANVAS · board, the panel · stale": "#847: a field of the panel overwrites the other writer's change without a word",
   "J-CANVAS · board, in place · locked": "#848: what was being typed when another tab locks is dropped",
   "J-CANVAS · board, the panel · locked": "#848: what was being typed when another tab locks is dropped",
@@ -427,24 +446,10 @@ const KNOWN: Record<string, string> = {
   "J-TABLES · table · refused": "#583: a save the server refuses leaves a table or quiz stuck saving",
   "J-TABLES · table · deleted": "#583: a save the server refuses leaves a table or quiz stuck saving",
   "J-QUIZZES · quiz · refused": "#583: a save the server refuses leaves a table or quiz stuck saving",
-  "J-TABLES · table · stale": "#849: a table or quiz says a failed save in a line of its own",
-  "J-TABLES · table · server gone": "#849: a table or quiz says a failed save in a line of its own",
-  "J-QUIZZES · quiz · stale": "#849: a table or quiz says a failed save in a line of its own",
-  "J-QUIZZES · quiz · server gone": "#849: a table or quiz says a failed save in a line of its own",
-  "J-TASKS · task card · refused": "#850: the New task row says its problem in a line of its own",
-  "J-TASKS · task card · server gone": "#850: the New task row says its problem in a line of its own",
-  "J-TASKS · task card · first read": "#851: a failed first read of the listing, the calendar or the settings is never said",
-  "J-EVENTS · event card · first read": "#851: a failed first read of the listing, the calendar or the settings is never said",
-  "J-SETTINGS · Settings · first read": "#851: a failed first read of the listing, the calendar or the settings is never said",
-  "J-FILES · rename · first read": "#851: a failed first read of the listing, the calendar or the settings is never said",
-  "J-FILES · move · first read": "#851: a failed first read of the listing, the calendar or the settings is never said",
   "J-EVENTS · event card · refused": "#611: a new event the server refuses closes the card and loses what was typed",
   "J-EVENTS · event card · server gone": "#611: a new event the server refuses closes the card and loses what was typed",
   "J-SETTINGS · Settings · refused": "#616: a refused preferences save is treated as saved",
   "J-SETTINGS · Settings · server gone": "#616: a refused preferences save is treated as saved",
-  "J-FILES · rename · refused": "#852: a rename in the sidebar that fails is silent",
-  "J-FILES · rename · deleted": "#852: a rename in the sidebar that fails is silent",
-  "J-FILES · rename · server gone": "#852: a rename in the sidebar that fails is silent",
   "J-FILES · move · refused": "#631: a refused single-file move says nothing",
 };
 
@@ -551,8 +556,10 @@ async function run(column: Column, row: Row, cell: Cell, text: string): Promise<
   const { page } = cell;
   if (row === "first read") {
     await inject(column, row, cell);
+    await column.arrange?.(cell);
     await column.visit(cell);
-    await next(page, row, await told(page, row));
+    await column.look?.(cell);
+    await next(page, row, await told(page, row, column.place?.(page)));
     return;
   }
   await column.visit(cell);

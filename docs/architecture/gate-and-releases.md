@@ -87,21 +87,38 @@ queue now does (#560):
   and comments on the pull request — the one force-push it makes. A conflict stops it with the rebase
   half done in the worktree (exit 3, `kind: "rebase"`); a fork, or nothing left of the branch's own,
   takes the pull request out.
-- **What lands ran the whole browser suite.** A pull request's selection is the `@smoke` tier plus
-  the specs `scripts/e2e-plan.mjs` traces to the change, and misses what a change reaches through the
-  page: #540 broke `e2e/touch-targets.spec.ts` and #545 shipped an undersized switch, found only by the
-  whole suite after they landed. `e2e.yml` now runs everything for a pull request labelled `queue`
-  when the run starts (the label is read from the API, so a re-run reads it too); the front pull
-  request's *update branch* starts that run, and one already up to date when it reached the front has
-  its last run started again, whole, before auto-merge goes on (auto-merge stays off while the latest
-  `e2e` run is a selection). Measured before it landed: the `e2e` check took a median 5.3 min (p90
-  6.2) for the whole suite in four shards, against 2.2 (p90 3.3) for a selection in three — about
-  three minutes more a landing, and a push to a queued pull request that is not at the front pays it
-  too.
+- **What lands ran the checks its change reaches, and a release runs them all** (#828, decided on
+  6 December for the QA baseline, #814). From #560 the queue landed only on the whole browser suite:
+  a selection of the `@smoke` tier plus the specs `scripts/e2e-plan.mjs` traced to the change missed
+  what a change reaches through the page (#540 broke `e2e/touch-targets.spec.ts`, #545 shipped an
+  undersized switch), so `e2e.yml` ran everything for a pull request labelled `queue`, and the queue
+  kept auto-merge off until a whole run was green — about three minutes more a landing (a median 5.3
+  min, p90 6.2, against 2.2, p90 3.3). Now **the selection is by journey**, and the queue lands on
+  it:
+  - **One map from paths to journeys**, `scripts/journeys.mjs`: each journey of `qa/workflows.md`
+    names the code that reaches it, its e2e specs and its `qa/` tests (properties and model tests). A
+    change to `src/quiz/` reaches J-QUIZZES — the five quiz specs and the failure-state matrix, and
+    the SM-SAVE model test once it lands. **A path the map does not know reaches every journey** —
+    the whole browser suite and every `qa/` test — and so does what everything stands on
+    (`package.json`, the lockfile, `vite.config.ts`, `src/App.tsx`); prose, unit tests, CI config
+    and the tooling under `scripts/` reach none.
+  - **In a pull request and in the queue, the selection only.** `e2e.yml` runs the `@smoke` tier
+    (always, for a change the browser can see), the specs the change's kinds ask for (screenshots,
+    surfaces, sync) and the reached journeys' specs, sharded three ways — four when it is the whole
+    suite. CI's `unit` job runs the unit suite with only the reached `qa/` tests (`QA_SELECT`, from
+    `e2e-plan.mjs --field qa`; `vitest.config.ts` reads it). The `queue` label no longer changes
+    either: the queue arms auto-merge on the front pull request's own green, run on the `develop` it
+    lands on. The commit hook still runs every `qa/` test, and the push to `develop` the whole
+    browser suite, so a gap in the map shows on `develop` the same day.
+  - **At a release, everything at release counts**: every e2e spec, every property 10,000 times on a
+    random seed, and the visual review of the whole app (*A stable release* in `docs/RELEASING.md`).
+  - **The map is held**: `test/journeys.test.ts` (in `npm run checks`) fails when a journey of
+    `qa/workflows.md`, an `e2e/*.spec.ts` or a `qa/**/*.test.ts` belongs to no journey, or the map
+    names a file or a path that is not there. A new spec or `qa/` test is a line in the map in the
+    same pull request.
 
 The queue works one pull request at a time, so a burst lands in sequence, one CI run on the updated
-branch apart (about five minutes at the median with the whole suite, fourteen at worst); it buys a
-green `develop`, not speed. One runner at a time: a lock in the git directory.
+branch apart; it buys a green `develop`, not speed. One runner at a time: a lock in the git directory.
 
 **The visual review** (#528) is the merge queue's pattern applied to how the app looks: a script
 on the maintainer's machine, `scripts/visual-review.mjs`, driven by the `visual-review` skill
@@ -146,9 +163,9 @@ after a few weeks of seeing how often it is right.
 
 **A release is a tag, and the workflow checks where it stands.** `release.yml` runs on `v*` tags that
 are not nightlies: a stable tag must be on `main` and a beta on `release/<core>` or `hotfix/<core>`.
-It runs the whole tier — `checks.yml` with the QA suite at 10,000 runs a property, the api's harness
-and its Postgres suites, `e2e.yml` with
-`scope: full`, the desktop app packaged and opened on Linux, Windows and macOS (signing where the
+It runs the whole tier — `checks.yml` with the QA suite at 10,000 runs a property on a random seed
+(every `qa/` test, whatever a pull request's selection was), the api's harness and its Postgres suites,
+`e2e.yml` with `scope: full` (every spec), the desktop app packaged and opened on Linux, Windows and macOS (signing where the
 secrets allow — see *The desktop app*) — and publishes only when `scripts/check-release-assets.mjs`
 finds every installer and the update feeds for the version's channel.
 
@@ -283,7 +300,8 @@ baseline (#814): fast-check generating files, op sequences, grammar sources and 
 holding each promise over them (`qa/README.md`). It runs twice over, decisions QP1–QP3 of #814:
 
 - **In the fast tier, every property about 100 times on a fixed seed.** `vitest.config.ts` includes
-  `qa/**/*.test.ts`, so the commit hook, CI's `unit` job and `gate.sh` run it with the unit suite, in
+  `qa/**/*.test.ts`, so the commit hook, CI's `unit` job (on a pull request, the tests its change
+  reaches — below) and `gate.sh` run it with the unit suite, in
   the same workers — which have already imported what it imports (the server, the grammars, BlockNote),
   so it costs its tests and not a second start. Measured on eight cores against the unit suite without
   it, run alternately: 48 s and 48 s with it, 51 s and 47 s without, 200 s and 201 s of CPU with,
@@ -306,8 +324,15 @@ holding each promise over them (`qa/README.md`). It runs twice over, decisions Q
 
 Sync is phase 2 (#840): `qa/phase2/` (F-09 on the convergence harness) is out of every run unless
 `QA_PHASE2=1`, and `api/test/converge.test.ts` keeps its own counts — ten seeds in the unit suite, a
-hundred in the nightly's `api server` job. Which properties a pull request runs, by what it changed,
-is #828.
+hundred in the nightly's `api server` job.
+
+**A pull request runs the `qa/` tests its change reaches** (#828). On a pull request — in the merge
+queue too — CI's `unit` job sets `QA_SELECT` to the `qa/` tests of the journeys the change reaches
+(*The merge queue*, above): `scripts/e2e-plan.mjs --field qa` answers `all`, `none` or the list, and
+`vitest.config.ts` includes only those. A changed `qa/` test runs itself; a change to what `qa/` runs
+(a generator, the harness, `vitest.config.ts`) runs all of them. Unset — the commit hook, a push, the
+nightly, a release — is all of them, so the fixed seed's hundred cases still run on every commit
+somewhere before it lands.
 
 **Secrets are refused before anything else** (`scripts/secrets.sh`, gitleaks with `.gitleaks.toml`).
 The repository is public — the API server too — so a pushed secret is a published one, and no later
@@ -358,7 +383,7 @@ beside its title and gets no pin. See *A page that names no vault lands in the s
 | Workflow | Runs | On |
 |---|---|---|
 | `ci.yml` → `CI passed` | the fast tier (`checks.yml`: `fast tier` — `checks.sh static` —, `unit` and the watched store contracts, as three jobs side by side) and `promises`; the desktop app (`desktop-build.yml`) on Linux when something it is built from changed, on all three systems for `main`, `release/**` and `hotfix/**`; actionlint when a workflow changed | pull requests into and pushes to `develop`, `main`, `release/**`, `hotfix/**` |
-| `e2e.yml` → `e2e` | on a pull request, what the change can reach (`scope: changed`: the `@smoke` tier plus the specs `scripts/e2e-plan.mjs` names), sharded three ways — the whole suite when it is labelled `queue` as the run starts, so what the merge queue lands ran everything; the whole suite sharded four ways on a push, one run at a time per branch with only the newest push waiting; the shards' reports merged into one, off the path to `e2e` | the same branches; `workflow_call` with `scope: smoke \| full` |
+| `e2e.yml` → `e2e` | on a pull request, the merge queue's included, what the change can reach (`scope: changed`: the `@smoke` tier plus the specs `scripts/e2e-plan.mjs` names, those of the journeys it reaches among them, #828), sharded three ways — four when that is the whole suite, as for a path the journey map does not know; the whole suite sharded four ways on a push, one run at a time per branch with only the newest push waiting; the shards' reports merged into one, off the path to `e2e` | the same branches; `workflow_call` with `scope: smoke \| full` |
 | `ci.yml` → `secrets` (in `CI passed`) | gitleaks over the commits the pull request or push adds; the selftest first | the same events as `ci.yml` |
 | `pr-policy.yml` → `PR title`, `PR target`, `Linked issue` | a Conventional Commit title; `main` only from `release/*` or `hotfix/*`; a pull request into develop closes a `status: ready` issue (the owner, bots and a PR labelled `no-issue` exempt) | every pull request event, including an edit or a label |
 | `nightly.yml`, `release.yml`, `cut-release.yml` | see *Versions and releases* | a schedule, a tag, a button |
@@ -394,9 +419,9 @@ for a surface that has one — the tier is under a minute on purpose.
 |---|---|---|
 | pre-commit | the secret scan, then `npm run checks` (`checks.sh`: static half, then the unit suite) | 28 s on twelve cores |
 | pre-push | `npm run lint:promises`, the store's contracts over a watched vault and the two waste checks, side by side; the browser selection only with `ANYDAG_PREPUSH_E2E=1` | 30 s |
-| pull request | all of the above again (CI is the authority: hooks can be skipped and machines are dirty), the desktop app on Linux, and the browser selection below, sharded three ways | the required checks green in about a minute and a half |
+| pull request, the merge queue's too | all of the above again (CI is the authority: hooks can be skipped and machines are dirty) — the unit suite with the `qa/` tests the change reaches —, the desktop app on Linux, and the browser selection below, sharded three ways | the required checks green in about a minute and a half |
 | push to `develop` | the fast tier and the whole browser suite, once for the newest push of a burst | |
-| nightly, release | everything, with the api's Postgres suites and the desktop app on three systems | |
+| nightly, release | everything — every e2e spec, every `qa/` test 10,000 times on a random seed — with the api's Postgres suites and the desktop app on three systems | |
 
 **`pre-push` runs the two cheap checks that only CI used to run, the two waste checks, and the
 browser suite only when asked.** Those two were what went red on pull requests; together they are
@@ -409,10 +434,13 @@ checks, one line saying so; only prose changed (a `.md` outside `boards/`, or `d
 
 **The browser selection** is `scripts/e2e-plan.mjs`'s answer for the diff against `origin/develop` (else
 `origin/main`, else the whole suite), one `--grep`: docs, CI config and unit tests run nothing;
-application code the `@smoke` tier; what can move pixels (`boards/`, `icons/`, `themes/`, the drawing
-layers of `src/`) also `reference.spec.ts` and `surfaces.spec.ts`; the chrome (`src/ui/`, `src/settings/`)
-also `surfaces.spec.ts`, every top-level surface in light and dark (#528); `api/` and `server/sync/` also `sync.spec.ts`; and a change under
-`e2e/` the specs Playwright's `--only-changed` traces it to. A pull request's shards run it; so does
+application code the `@smoke` tier, and the specs of the journeys it reaches (`scripts/journeys.mjs`,
+#828: `src/quiz/` runs J-QUIZZES' specs; a path the map does not know is the whole suite); what can move
+pixels (`boards/`, `icons/`, `themes/`, the drawing layers of `src/`) also `reference.spec.ts` and
+`surfaces.spec.ts`; the chrome (`src/ui/`, `src/settings/`) also `surfaces.spec.ts`, every top-level
+surface in light and dark (#528); `api/` and `server/sync/` also `sync.spec.ts`; and a change under
+`e2e/` the specs Playwright's `--only-changed` traces it to. The same answer's `qa` field is the `qa/`
+tests a pull request's `unit` job runs. A pull request's shards run it; so does
 `ANYDAG_PREPUSH_E2E=1 git push`, in the image when Docker answers, else on the host with no screenshots,
 and it says which. The number of browsers comes from the machine (`scripts/e2e-lib.sh`: cores − 2 and
 free memory at 600 MB a worker, clamped to 1..6) and the run prints why; `ANYDAG_E2E_WORKERS` overrides.
