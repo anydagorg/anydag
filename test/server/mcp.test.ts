@@ -568,6 +568,22 @@ describe("the rest of the table", () => {
     expect(me.vaults[0].id).toBe(env.vault.id);
     expect(me.read_only).toBe(false);
   });
+
+  it("refuses the last column of a tab with rows, as the page does, and the file keeps every row (#817)", async () => {
+    const file = path.join(env.root, "deals.table.md");
+    const before =
+      "## Deals {#deals}\n\n| Name {#name} | Stage {#stage} |\n| --- | --- |\n| Acme {#r1} | Lead |\n| Globex {#r2} | Won |\n";
+    fs.writeFileSync(file, before);
+    const c = await connect();
+    const ops = [
+      { op: "removeColumn", tab: "deals", column: "name" },
+      { op: "removeColumn", tab: "deals", column: "stage" },
+    ];
+    const got = await call(c, "table_edit", { name: "deals", ops });
+    expect(got.error).toContain("`stage` is the last column of the tab `deals`, and its 2 rows would go with it");
+    expect(fs.readFileSync(file, "utf8")).toBe(before);
+    expect((await call(c, "table_get", { name: "deals" })).data.tabs[0].rows.map((r: any) => r.id)).toEqual(["r1", "r2"]);
+  });
 });
 
 describe("tags (#327)", () => {
