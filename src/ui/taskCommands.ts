@@ -172,11 +172,12 @@ function otherRows(c: Context): RunCommand[] {
   return rows;
 }
 
-export function useTaskCommands({
-  byName,
-  ...on
-}: Omit<Context, "targets" | "now"> & { byName: ReadonlyMap<string, Row> }): void {
-  const live = useTabActive();
+export function useTaskCommands(
+  { byName, ...on }: Omit<Context, "targets" | "now"> & { byName: ReadonlyMap<string, Row> },
+  /** A page that publishes its own rows for a task's keys: the calendar (#747). */
+  quiet = false,
+): void {
+  const live = useTabActive() && !quiet;
   const now = usePlanNow();
   const hand = useHand(live);
   const { selection, locked, writes, menuFor, relate, split } = on;
