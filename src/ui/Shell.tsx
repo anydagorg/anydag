@@ -31,7 +31,7 @@ import {
   everyFile,
   moveBoard,
   moveFolder,
-  retitleFile,
+  retitleFileSaying,
   setEvent,
   projectCall,
   setTask,
@@ -88,6 +88,7 @@ import { TrashNotice, type Gone } from "./TrashNotice";
 import { TurnNotice } from "./turn";
 import { useShellCommands } from "./shellCommands";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
+import { NotRenamedNotices, type NotRenamed } from "./NotRenamed";
 import { ToastHost } from "./Toast";
 import { TelemetryPrompt } from "@/telemetry/Prompt";
 import { leaveGoneVault } from "@/sync/work";
@@ -528,6 +529,9 @@ export function Shell({
   /* What the last delete moved to the trash, which the notice offers to put back. A counter
      beside it, so a second delete is a second notice with its own time to read it. */
   const [trashed, setTrashed] = useState<{ gone: Gone[]; n: number } | null>(null);
+  /* Renames that did not land, each with the title that was typed and the reason (#852). */
+  const [notRenamed, setNotRenamed] = useState<readonly NotRenamed[]>([]);
+  const renamedN = useRef(0);
 
   /* What the server says this build may show of itself — sync, the logs question, Send feedback.
      One answer at boot (`src/features.ts`); a build without it draws nothing of those, and here is
@@ -826,11 +830,14 @@ export function Shell({
         /* The title is written, and the name follows it where the store settles it — so what is
            open follows too, and a favourite, exactly as a rename always has. */
         const done = guess({ op: "title", kind, name, title });
-        void retitleFile(name, title, kind).then((made) => {
-          done(made !== null);
-          if (!made || made === name) return;
-          moved({ kind: "file", file: kind, from: name, to: made });
-          if (isOpen(kind, name)) open(kind, made, { replace: true });
+        void retitleFileSaying(name, title, kind).then((made) => {
+          done("name" in made);
+          /* A rename that did not land says so, and keeps the title typed for *Try again* (#852). */
+          if ("error" in made)
+            return setNotRenamed((had) => [...had, { n: ++renamedN.current, kind, name, title, error: made.error }]);
+          if (made.name === name) return;
+          moved({ kind: "file", file: kind, from: name, to: made.name });
+          if (isOpen(kind, name)) open(kind, made.name, { replace: true });
         });
       },
       duplicate(kind, name) {
@@ -1327,6 +1334,12 @@ export function Shell({
           <TurnNotice titles={titles} />
           {/* What find and run's *New task* made (#730). */}
           {caught.notices}
+          {/* A rename that did not land, with the title typed and *Try again* (#852). */}
+          <NotRenamedNotices
+            said={notRenamed}
+            onRetry={(s) => retitle(s.kind, s.name, s.title)}
+            onDrop={(n) => setNotRenamed((had) => had.filter((s) => s.n !== n))}
+          />
           <KeptViewLayers
             onRemoved={(id) => {
               if (taskPlace === keptPlace(id)) openTasks("all");
