@@ -1,0 +1,10 @@
+{
+  "about": "A note whose frontmatter YAML cannot read is not turned: a kind line in it would read as nothing, so the writer refuses and writes nothing (#815).",
+  "turn": {
+    "to": "task",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1,
+    "number": 99
+  }
+}

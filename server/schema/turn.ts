@@ -86,7 +86,7 @@ export const TURN_ROUTES = [
     body: { schema: TurnBody },
     answers: { 200: ANSWER },
     refuses: {
-      400: 'No `to`; a `week` that does not read, or sent with another `to`; a project\'s name another project has (`{code: "project-name-taken"}`).',
+      400: 'No `to`; a `week` that does not read, or sent with another `to`; a project\'s name another project has (`{code: "project-name-taken"}`); a note whose frontmatter YAML cannot read, which a `kind:` line would not make that kind — the sentence says where YAML stops reading and how to fix it, and nothing is written (`{code: "properties-unreadable"}`).',
       404: "No such note.",
       409: "The note changed since `base`, or kept changing underneath the conversion, or the vault's count did.",
     },
