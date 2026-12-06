@@ -201,7 +201,16 @@ export function tokenize(src: string, errors: LexError[] = []): Token[] {
         value += src[i];
         i++;
       }
-      i++;
+      /* A run left open ends at its line: the newline is not ours to step over, or it would swallow
+         the statement break and the next line would read as part of this one (and `line` fall behind). */
+      if (src[i] === "`") i++;
+      else
+        errors.push({
+          line,
+          col: startCol,
+          code: CODES.E_UNTERMINATED_STRING,
+          message: "unterminated backtick — close the run on the same line",
+        });
       out.push({ kind: "string", value, mono: true, line, col: startCol });
       continue;
     }
