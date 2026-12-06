@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import type { BoardTree } from "@/board/useBoard";
 import type { TaskState } from "@/note/task";
 import { weekHolding } from "@/note/week";
 import { refuseLocked } from "@/settings/lock";
@@ -28,9 +27,10 @@ import {
 } from "./taskList";
 import { compareRecent } from "./taskModel";
 import { newTaskAction } from "./taskHeader";
+import { placeProps, TaskSplit, type TaskPlaceProps } from "./TaskBeside";
+import type { PageHeader } from "./Toolbar";
 import { TaskRow, useTaskLists } from "./Tasks";
 import { usePlanNow } from "./TaskPlan";
-import type { PageHeader } from "./Toolbar";
 
 /**
  * **Inbox** (#725, decisions T4.0 and T5.0): the Tasks module's captured tasks, the place that is
@@ -50,21 +50,13 @@ const INBOX_ANSWERS: readonly { key: InboxAnswer; label: string }[] = [
   { key: "cancel", label: "Cancel" },
 ];
 
-export function InboxView({
-  header,
-  list,
-  onOpen,
-  locked = false,
-  asking = false,
-  onAsk,
-}: {
+interface InboxProps extends TaskPlaceProps {
+  /** The page header, which this page hands its count, its Display and New task. */
   header: PageHeader;
-  list: BoardTree;
-  onOpen(name: string): void;
-  locked?: boolean;
-  asking?: boolean;
-  onAsk?(open: boolean): void;
-}) {
+}
+
+export function InboxView(props: InboxProps) {
+  const { header, list, onOpen, locked, asking, onAsk, split } = placeProps(props);
   const writes = useTaskWrites(list);
   const { allRows, byName, projects } = useTaskRows(list, writes, ALL_TAGS);
   const rows = useMemo(() => allRows.filter((r) => r.place.state === "inbox").sort(compareRecent), [allRows]);
@@ -159,6 +151,7 @@ export function InboxView({
       onMenu={openMenu}
       onPick={selection.pick}
       selected={selection.selected.has(r.name)}
+      current={split.beside === r.name}
       fresh={fresh === r.name}
       facts={locked ? undefined : <InboxAnswers row={r} onAnswer={answer} />}
     />
@@ -176,38 +169,40 @@ export function InboxView({
   return (
     <>
       {header({ children: count, action: newTaskAction(locked, onAsk) })}
-      <main ref={page} className="dag-tasks" data-dag-tasks="inbox" data-dag-tasks-scroller="">
-        <NewTaskRow
-          draft={{ ...draft, folder: list.taskFolder }}
-          onDraft={setDraft}
-          projects={projects}
-          locked={locked}
-          field={field}
-          onMade={onMade}
-        />
-        <InboxEmpty loaded={list.loaded} empty={rows.length === 0} locked={locked} onNew={ask} />
-        {rows.length ? (
-          <div className="dag-tasks__groups" onKeyDown={onListKey} {...focus.within}>
-            {taskRows("inbox", rows, drawRow, page, { "aria-label": "Inbox" })}
-          </div>
-        ) : null}
-        <TaskLayers
-          list={list}
-          writes={writes}
-          byName={byName}
-          projects={projects}
-          selection={selection}
-          bulk={false}
-          menu={menu}
-          menuRows={menuRows}
-          menuLabel={propertyLabel}
-          onMenuClose={() => setMenu(null)}
-          pickers={pickers}
-          menuFor={menuFor}
-          dialog={asking ? { draft: { ...draft, folder: list.taskFolder }, onClose: () => onAsk?.(false) } : null}
-          onMade={onMade}
-        />
-      </main>
+      <TaskSplit {...split}>
+        <main ref={page} className="dag-tasks" data-dag-tasks="inbox" data-dag-tasks-scroller="">
+          <NewTaskRow
+            draft={{ ...draft, folder: list.taskFolder }}
+            onDraft={setDraft}
+            projects={projects}
+            locked={locked}
+            field={field}
+            onMade={onMade}
+          />
+          <InboxEmpty loaded={list.loaded} empty={rows.length === 0} locked={locked} onNew={ask} />
+          {rows.length ? (
+            <div className="dag-tasks__groups" onKeyDown={onListKey} {...focus.within}>
+              {taskRows("inbox", rows, drawRow, page, { "aria-label": "Inbox" })}
+            </div>
+          ) : null}
+          <TaskLayers
+            list={list}
+            writes={writes}
+            byName={byName}
+            projects={projects}
+            selection={selection}
+            bulk={false}
+            menu={menu}
+            menuRows={menuRows}
+            menuLabel={propertyLabel}
+            onMenuClose={() => setMenu(null)}
+            pickers={pickers}
+            menuFor={menuFor}
+            dialog={asking ? { draft: { ...draft, folder: list.taskFolder }, onClose: () => onAsk?.(false) } : null}
+            onMade={onMade}
+          />
+        </main>
+      </TaskSplit>
     </>
   );
 }

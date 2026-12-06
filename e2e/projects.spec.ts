@@ -478,3 +478,19 @@ test("forty tasks are one page with one scroll, and the page fits a phone", asyn
   await expect(page.locator(`[data-dag-project-row="${project}"] [data-dag-project-progress]`)).toHaveText("0 of 40 done");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("a task open beside All tasks is not carried onto Projects", async ({ page }) => {
+  const task = write("alone", `Water the plants ${folder}`, ["kind: task", "state: todo"]);
+  await page.goto("/?tasks=1");
+  await openSidebar(page);
+  /* The list settles as the files are listed, and a row can move under a press (`task-beside.spec.ts`). */
+  await expect(async () => {
+    await page.locator(`[data-dag-task-open="${task}"]`).click();
+    await expect(page.locator("[data-dag-taskbeside]")).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+  await expect(detailsToggle(page)).toBeEnabled();
+  await page.locator('[data-dag-sidebar-task-place="projects"]').click();
+  await expect(page.locator('[data-dag-tasks-place="projects"]')).toBeVisible();
+  await expect(page.locator("[data-dag-taskbeside]")).toHaveCount(0);
+  await expect(detailsToggle(page)).toBeDisabled();
+});

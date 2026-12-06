@@ -65,6 +65,7 @@ import { displayRows, filterFieldRows, filterValueRows, FilterChip, orderRow, or
 import { DueLabel, PriorityMark, StatusButton, TaskGlyph } from "./TaskGlyph";
 import { PlanMark, usePlanNow } from "./TaskPlan";
 import { displayPart, LineButton, newTaskAction } from "./taskHeader";
+import { NO_SPLIT, TaskSplit, type Split } from "./TaskBeside";
 import { countLine, needsYou, rememberOrder, waitingOn, type Counted } from "./taskModel";
 import {
   leaf,
@@ -232,9 +233,12 @@ export function TasksView({
   locked = false,
   asking = false,
   onAsk,
+  split = NO_SPLIT,
 }: {
   /** The page header, which this page hands its Filter, its Display and New task (#668). */
   header: PageHeader;
+  /** The task open beside the list (#727), and what the split does with the list's keys. */
+  split?: Split;
   list: BoardTree;
   layout: TasksLayout;
   onLayout(next: TasksLayout): void;
@@ -492,6 +496,7 @@ export function TasksView({
       onMenu={openMenu}
       onPick={locked ? undefined : pick}
       selected={selected.has(r.name)}
+      current={split.beside === r.name}
       fresh={fresh === r.name}
     />
   );
@@ -571,92 +576,94 @@ export function TasksView({
         display: displayPart(menu, (el) => setMenu({ of: "display", at: at(el), from: el })),
         action: newTaskAction(locked, onAsk),
       })}
-      <main
-        ref={page}
-        className="dag-tasks"
-        data-dag-tasks={layout}
-        data-dag-tasks-grouped={layout === "list" ? display.group : undefined}
-        data-dag-tasks-scroller=""
-        {...hidden}
-      >
-        {newRow ? (
-          <NewTaskRow draft={draft} onDraft={setDraft} projects={projects} locked={locked} field={field} onMade={onMade} />
-        ) : null}
-        <TasksEmpty loaded={list.loaded} total={total} />
-        {layout === "board" ? (
-          <Columns
-            by={by}
-            onOpen={onOpen}
-            onChange={locked ? undefined : writes.onChange}
-            onCheck={live}
-            chip={chip}
-            into={into}
-            locked={locked}
+      <TaskSplit {...split}>
+        <main
+          ref={page}
+          className="dag-tasks"
+          data-dag-tasks={layout}
+          data-dag-tasks-grouped={layout === "list" ? display.group : undefined}
+          data-dag-tasks-scroller=""
+          {...hidden}
+        >
+          {newRow ? (
+            <NewTaskRow draft={draft} onDraft={setDraft} projects={projects} locked={locked} field={field} onMade={onMade} />
+          ) : null}
+          <TasksEmpty loaded={list.loaded} total={total} />
+          {layout === "board" ? (
+            <Columns
+              by={by}
+              onOpen={onOpen}
+              onChange={locked ? undefined : writes.onChange}
+              onCheck={live}
+              chip={chip}
+              into={into}
+              locked={locked}
+            />
+          ) : total > 0 && rows.length === 0 && allRows.length > 0 ? (
+            <NoMatch
+              words={words_}
+              onClear={() => {
+                setWords("");
+                changeFilters(NO_FILTERS);
+              }}
+            />
+          ) : (
+            <div className="dag-tasks__groups" onKeyDown={onListKey} {...focus.within}>
+              {flat
+                ? rowsOf(
+                    "all",
+                    groups.flatMap((g) => g.rows.map((p) => p.row)),
+                    { "aria-label": groups[0]?.label ?? "Tasks", "data-dag-tasks-group": groups[0]?.key || "none" },
+                  )
+                : groups.map((g) => {
+                    const p = locked ? null : preset(g);
+                    const { mark } = g.by === "none" ? { mark: null } : filterValue(g.by, g.key, projects);
+                    return (
+                      <Group
+                        key={g.key || "none"}
+                        id={g.key || "none"}
+                        label={g.label}
+                        mark={mark}
+                        count={g.rows.length}
+                        open={isOpen(g.key)}
+                        onToggle={() =>
+                          setFlipped((had) => {
+                            const out = new Set(had);
+                            if (out.has(groupId(g.key))) out.delete(groupId(g.key));
+                            else out.add(groupId(g.key));
+                            return out;
+                          })
+                        }
+                        onAdd={p ? () => addTo(p) : undefined}
+                      >
+                        {rowsOf(
+                          g.key || "none",
+                          g.rows.map((x) => x.row),
+                          {},
+                        )}
+                      </Group>
+                    );
+                  })}
+            </div>
+          )}
+          <TaskLayers
+            list={list}
+            writes={writes}
+            byName={byName}
+            projects={projects}
+            selection={selection}
+            bulk={layout === "list" && !locked}
+            menu={menu}
+            menuRows={menuRows}
+            menuLabel={menuLabel}
+            onMenuClose={() => setMenu(null)}
+            pickers={pickers}
+            menuFor={menuFor}
+            dialog={asking ? { draft, onClose: () => onAsk?.(false) } : null}
+            onMade={onMade}
           />
-        ) : total > 0 && rows.length === 0 && allRows.length > 0 ? (
-          <NoMatch
-            words={words_}
-            onClear={() => {
-              setWords("");
-              changeFilters(NO_FILTERS);
-            }}
-          />
-        ) : (
-          <div className="dag-tasks__groups" onKeyDown={onListKey} {...focus.within}>
-            {flat
-              ? rowsOf(
-                  "all",
-                  groups.flatMap((g) => g.rows.map((p) => p.row)),
-                  { "aria-label": groups[0]?.label ?? "Tasks", "data-dag-tasks-group": groups[0]?.key || "none" },
-                )
-              : groups.map((g) => {
-                  const p = locked ? null : preset(g);
-                  const { mark } = g.by === "none" ? { mark: null } : filterValue(g.by, g.key, projects);
-                  return (
-                    <Group
-                      key={g.key || "none"}
-                      id={g.key || "none"}
-                      label={g.label}
-                      mark={mark}
-                      count={g.rows.length}
-                      open={isOpen(g.key)}
-                      onToggle={() =>
-                        setFlipped((had) => {
-                          const out = new Set(had);
-                          if (out.has(groupId(g.key))) out.delete(groupId(g.key));
-                          else out.add(groupId(g.key));
-                          return out;
-                        })
-                      }
-                      onAdd={p ? () => addTo(p) : undefined}
-                    >
-                      {rowsOf(
-                        g.key || "none",
-                        g.rows.map((x) => x.row),
-                        {},
-                      )}
-                    </Group>
-                  );
-                })}
-          </div>
-        )}
-        <TaskLayers
-          list={list}
-          writes={writes}
-          byName={byName}
-          projects={projects}
-          selection={selection}
-          bulk={layout === "list" && !locked}
-          menu={menu}
-          menuRows={menuRows}
-          menuLabel={menuLabel}
-          onMenuClose={() => setMenu(null)}
-          pickers={pickers}
-          menuFor={menuFor}
-          dialog={asking ? { draft, onClose: () => onAsk?.(false) } : null}
-          onMade={onMade}
-        />
-      </main>
+        </main>
+      </TaskSplit>
     </>
   );
 }
@@ -770,6 +777,7 @@ export function TaskRow({
   onMenu,
   onPick,
   selected = false,
+  current = false,
   fresh = false,
   planMark = true,
   facts,
@@ -787,6 +795,8 @@ export function TaskRow({
   /** Ctrl/Cmd- or Shift-click: into the selection or out of it. Absent while the app is locked. */
   onPick?(name: string, range: boolean): void;
   selected?: boolean;
+  /** The task open beside the list (#727): the row says so, with `aria-current`. */
+  current?: boolean;
   /** Just made here: tinted for a moment, and brought into view. */
   fresh?: boolean;
   /** Whether the row says what its week and day say (#720); not where its band says it (#726). */
@@ -813,6 +823,7 @@ export function TaskRow({
       data-dag-task-row={r.name}
       data-fresh={fresh ? "" : undefined}
       selected={selected}
+      current={current}
       needs={needsYou(r.task)}
       done={finished(r.task.state)}
       onClickCapture={(e: ReactMouseEvent) => {
