@@ -1240,6 +1240,10 @@ const renameBoard = (name: string, to: string, kind: FileKind = "board"): Promis
 export const retitleFile = (name: string, title: string, kind: FileKind = "board", follow = true): Promise<string | null> =>
   nameFrom("retitle", { name, title, kind, follow });
 
+/** `retitleFile`, but it says why when the title did not land: what the sidebar's Rename tells the person (#852). */
+export const retitleFileSaying = (name: string, title: string, kind: FileKind = "board", follow = true): Promise<Made> =>
+  made("retitle", { name, title, kind, follow });
+
 /**
  * Change a task's state, priority, dates or who, make a note a task (`kind: "task"`, given the
  * vault's next number), or make it a plain note again (`kind: null`, the kind line alone): those
