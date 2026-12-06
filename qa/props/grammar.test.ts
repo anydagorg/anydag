@@ -9,8 +9,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { finding } from "../finding";
-
 import { parseDiagram } from "../../src/dsl/parse";
 import { LIMIT, runs } from "../runs";
 
@@ -79,8 +77,10 @@ describe("grammars", () => {
     () => {
       fc.assert(
         fc.property(fc.constantFrom(...TYPES), fc.array(line, { maxLength: 14 }), (type, lines) => {
-          /* F-11: an unclosed backtick or quote runs the line into the next — held below; skipped here. */
-          fc.pre(!lines.some((l) => odd(l, "`") || odd(l, '"')));
+          /* An unclosed `"` string runs to the end of the source on purpose (a string may span lines), and
+             a diagnostic then lands past the end of the last line it read: skipped here, not a finding.
+             (An unclosed backtick was F-11, fixed by #821: it ends at its line.) */
+          fc.pre(!lines.some((l) => odd(l, '"')));
           const src = lines.join("\n");
           const g = parseDiagram(type, src);
           if (!g) return;
@@ -95,9 +95,10 @@ describe("grammars", () => {
 });
 
 describe("findings", () => {
-  finding("F-11", 821, "a stray backtick does not swallow the next line's declaration", () => {
+  it("F-11 (#821) a stray backtick does not swallow the next line's declaration", () => {
     const g = parseDiagram("flow", 'step a "A"\n`\nstep b "B"\na --> b')!;
-    /* Actual: `step b` is never declared, and the edge's E_UNKNOWN_ID is reported on line 3, not 4. */
+    /* Fixed: the run ends at its line (E_UNTERMINATED_STRING on line 2), `step b` is declared and the edge drawn. */
     expect(g.nodes.map((n) => n.id)).toEqual(["a", "b"]);
+    expect(g.diagnostics.map((d) => [d.line, d.code])).toEqual([[2, "E_UNTERMINATED_STRING"]]);
   });
 });
