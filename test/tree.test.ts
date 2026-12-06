@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  freeName,
   ancestors,
   between,
   cardLines,
@@ -269,6 +270,15 @@ describe("cardLines", () => {
     const t = tree([...B("b", "x/a"), ...N("x/n", "c")], []);
     const files = cardLines(t).flatMap((l) => (l.type === "file" ? [l.entry] : []));
     expect(files).toEqual(flatten(t));
+  });
+});
+
+describe("freeName", () => {
+  it("files a title in its folder, a slash a character of it, numbered while taken, case aside", () => {
+    expect(freeName("Tasks", "Call the printer", [])).toBe("Tasks/Call the printer");
+    expect(freeName("", "a/b\\c", [])).toBe("a-b-c");
+    expect(freeName("Tasks", "Call", ["tasks/CALL", "Tasks/Call 2"])).toBe("Tasks/Call 3");
+    expect(freeName(null, "Call", ["Tasks/Call"])).toBe("Call");
   });
 });
 
