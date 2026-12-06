@@ -20,8 +20,8 @@ the same workers, which have already imported what it imports — the server, th
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
-| `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11, F-12 | J-BOARDS |
-| `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-13, F-14, F-15, F-16 | J-DIAGRAM |
+| `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11, F-23 | J-BOARDS |
+| `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27 | J-DIAGRAM |
 | `props/core-listing.test.ts` | the Rust core's walk, scans and listing equal to the TypeScript's, to the byte, on random file trees, C1–C2; **only where `core/dist` is built** | J-BOARDS · J-SYNC |
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04 | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
@@ -117,11 +117,11 @@ request that found it files it and commits it as above.
 | F-09 | #819 | `phase2/sync.test.ts` | `it.fails`, phase 2, out of the gate |
 | F-10 | #825 | `ui/window-row.test.ts` | fixed (#865): a plain test |
 | F-11 | #821 | `props/grammar.test.ts` | `it.fails` |
-| F-12 | #893 | `props/grammar.test.ts` | `it.fails` |
-| F-13 | #895 | `props/layout.test.ts` | `it.fails` |
-| F-14 | #896 | `props/layout.test.ts` | `it.fails` |
-| F-15 | #897 | `props/layout.test.ts` | `it.fails` |
-| F-16 | #902 | `props/layout.test.ts` | `it.fails` |
+| F-23 | #893 | `props/grammar.test.ts` | `it.fails` |
+| F-24 | #895 | `props/layout.test.ts` | `it.fails` |
+| F-25 | #896 | `props/layout.test.ts` | `it.fails` |
+| F-26 | #897 | `props/layout.test.ts` | `it.fails` |
+| F-27 | #902 | `props/layout.test.ts` | `it.fails` |
 
 ## Phase 2
 

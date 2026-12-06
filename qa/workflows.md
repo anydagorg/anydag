@@ -22,8 +22,8 @@ journey is something a person does end to end; the parity IDs say which features
 | J-SEARCH | Find and run, Search | `Ctrl K`, `#31`, search text | `files.search` `files.resolve` | browser survey (page opens, axe) | passes (shallow) |
 | J-TABLES | Tables | add and move rows and columns, type cells, delete a column | `table.*` | model-based op sequences (T1–T4), browser journey | **F-06 F-07** |
 | J-QUIZZES | Quizzes | write, practise, mistakes | `quiz.*` | not tested | not tested |
-| J-BOARDS | Diagrams on boards | write a fence by hand or by an agent, read its diagnostics | `board.*` `grammar.*` `item.*` `picture.*` | grammar fuzzing G1–G3 over all 14 types | **F-11 F-12** |
-| J-DIAGRAM | A diagram is laid out | a source that reads is drawn, the same each time, with nothing on top of anything | `layout` (the page's own service) | layout properties L1–L3 over all 14 types, in Node | **F-13 F-14 F-15 F-16** |
+| J-BOARDS | Diagrams on boards | write a fence by hand or by an agent, read its diagnostics | `board.*` `grammar.*` `item.*` `picture.*` | grammar fuzzing G1–G3 over all 14 types | **F-11 F-23** |
+| J-DIAGRAM | A diagram is laid out | a source that reads is drawn, the same each time, with nothing on top of anything | `layout` (the page's own service) | layout properties L1–L3 over all 14 types, in Node | **F-24 F-25 F-26 F-27** |
 | J-FILES | Files, folders, trash | attachments, folders, trash and restore | `file.*` `folder.*` `trash.*` | trash and restore inside the task sequences; browser survey of Trash | passes (in what ran) |
 | J-SYNC | Sync between devices | pair, sync, edit offline, rename, conflict copies | `sync.*` | the existing seeded convergence harness, 1,150 fresh seeds | **F-09** |
 | J-ASSIST | The Assistant and models | chat, approve, undo, prompt cards | `chat.*` `models.*` | not tested (needs a model login) | not tested |

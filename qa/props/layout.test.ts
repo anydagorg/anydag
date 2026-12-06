@@ -92,17 +92,17 @@ function apart(boxes: [string, { x: number; y: number; w: number; h: number }][]
  * (`qa/README.md`, *A counterexample*, step 4): the name of the finding, or `null`.
  */
 function held(type: Type, c: Case): string | null {
-  /* F-14: a timeline title that wraps past three lines is taller than its row. */
-  if (type === "timeline" && c.src.includes(LONG)) return "F-14";
-  /* F-16: a chart too narrow for its bars, which are then 1 px wide. */
+  /* F-25: a timeline title that wraps past three lines is taller than its row. */
+  if (type === "timeline" && c.src.includes(LONG)) return "F-25";
+  /* F-27: a chart too narrow for its bars, which are then 1 px wide. */
   if (type === "chart") {
     const l = layoutChart(parseChart(c.src), c.box, THEMES.paper!, getMeasurer());
-    return l.bars.some((b) => b.w <= 1) ? "F-16" : null;
+    return l.bars.some((b) => b.w <= 1) ? "F-27" : null;
   }
   if (type === "sequence") return null;
   const g = parseDiagram(type, c.src, c.dir);
   if (!g) return null;
-  /* F-15: an edge between a card or a group and a group that holds it. */
+  /* F-26: an edge between a card or a group and a group that holds it. */
   const up = (id: string): string[] => {
     const out: string[] = [];
     for (
@@ -113,9 +113,9 @@ function held(type: Type, c: Case): string | null {
       out.push(at);
     return out;
   };
-  if (g.edges.some((e) => up(e.from.node).includes(e.to.node) || up(e.to.node).includes(e.from.node))) return "F-15";
-  /* F-13: a fork or a join bar is drawn through any card between its branches. */
-  if (g.nodes.some((n) => n.kind === "fork" || n.kind === "join")) return "F-13";
+  if (g.edges.some((e) => up(e.from.node).includes(e.to.node) || up(e.to.node).includes(e.from.node))) return "F-26";
+  /* F-24: a fork or a join bar is drawn through any card between its branches. */
+  if (g.nodes.some((n) => n.kind === "fork" || n.kind === "join")) return "F-24";
   return null;
 }
 
@@ -180,7 +180,7 @@ describe("findings", () => {
     );
   };
 
-  finding("F-13", 895, "a fork or join bar is drawn through no card", async () => {
+  finding("F-24", 895, "a fork or join bar is drawn through no card", async () => {
     const one = 'action n0 "Upload"\naction n1 "Upload"\nfork n2\naction n3 "Upload"\nn2 --> n0\nn2 --> n3';
     const two =
       'lane l0 "Lane 0" {\n  action n0 "Upload"\n  action n1 "Upload"\n  action n3 "Upload"\n  join n5\n}\nn3 --> n5\nn0 --> n1\nn0 --> n5';
@@ -191,13 +191,13 @@ describe("findings", () => {
       );
   });
 
-  finding("F-14", 896, "a timeline card with a long title does not run into the row below", async () => {
+  finding("F-25", 896, "a timeline card with a long title does not run into the row below", async () => {
     const src = `2025-01-01 "${LONG}"\n2025-01-01 "Upload"`;
     /* Actual: t0 is 169 px tall from y 0, and t1 starts at y 128. */
     expect(touching((await lay("timeline", { src, dir: undefined, box: { w: 480, h: 320 } }, paperTheme)).layout)).toEqual([]);
   });
 
-  finding("F-16", 902, "the bars of a narrow chart do not overlap", async () => {
+  finding("F-27", 902, "the bars of a narrow chart do not overlap", async () => {
     const src =
       'bar\nx Q1 Q2 Q3 Q4 Q5 Q6 Q7\nseries s0 "Upload" - 0 1 - - - -\nseries s1 "pdf · docx · 20 MB Upload" - 0 0 - - - -\nseries s2 "Upload" - 1 0 - - - -';
     const { layout } = await lay("chart", { src, dir: undefined, box: { w: 244, h: 160 } }, paperTheme);
@@ -213,7 +213,7 @@ describe("findings", () => {
     ).toEqual([]);
   });
 
-  finding("F-15", 897, "an edge from a card to its own group does not throw in the layout", async () => {
+  finding("F-26", 897, "an edge from a card to its own group does not throw in the layout", async () => {
     const src = 'group g0 "Group" {\n  service n0 "A"\n  service n1 "B"\n}\nn0 --> g0';
     /* Actual: ELK says UnsupportedGraphException — the edge's target "could not be found". */
     await expect(lay("arch", { src, dir: undefined, box: { w: 480, h: 320 } }, paperTheme)).resolves.toBeDefined();

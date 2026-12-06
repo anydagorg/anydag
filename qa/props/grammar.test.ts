@@ -236,7 +236,7 @@ describe("grammars", () => {
           ([type, lines]) => {
             /* F-11: an unclosed backtick or quote runs the line into the next — held below; skipped here. */
             fc.pre(!lines.some((l) => odd(l, "`") || odd(l, '"')));
-            /* F-12: a stray `}` never ends in a chart or a sequence — held below; skipped here. */
+            /* F-23: a stray `}` never ends in a chart or a sequence — held below; skipped here. */
             fc.pre(!((type === "chart" || type === "sequence") && lines.some((l) => l.includes("}"))));
             const src = lines.join("\n");
             if (type === "sequence") {
@@ -276,7 +276,7 @@ describe("findings", () => {
     expect(g.nodes.map((n) => n.id)).toEqual(["a", "b"]);
   });
 
-  finding("F-12", 893, "a stray } in a chart or a sequence is diagnosed, not looped on", async () => {
+  finding("F-23", 893, "a stray } in a chart or a sequence is diagnosed, not looped on", async () => {
     /* Actual: the parser meets the `}`, says `unexpected`, skips the statement without taking the brace, and meets it again. */
     expect(await parsing("chart", "}")).toBe("done");
     expect(await parsing("sequence", 'participant a "A"\n}')).toBe("done");
