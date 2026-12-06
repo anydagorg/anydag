@@ -12,7 +12,7 @@ Four lists, agreed on 6 December 2026, one layer at a time. Each layer cites the
 |---|---|---|
 | [`promises.md`](promises.md) | what a person can rely on | P1–P15 (P12 is phase 2) |
 | [`workflows.md`](workflows.md) | the journeys: what a person comes to do | 27: 26 in phase 1, J-SYNC in phase 2 |
-| [`state-machines.md`](state-machines.md) | the machines behind the journeys, as states × events | 16 (six are stubs, #832; SM-SYNC is phase 2) |
+| [`state-machines.md`](state-machines.md) | the machines behind the journeys, as states × events | 16, every cell decided (#832); SM-SYNC is phase 2. Its own findings: F-60–F-71 |
 | [`properties.md`](properties.md) | the rules a generated input must keep | PR1–PR24 (PR24 is phase 2) |
 | [`findings.md`](findings.md) | the defects the workflow testing found | F-01–F-11 |
 
