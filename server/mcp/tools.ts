@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { HUE_ORDER, type Hue } from "../../src/dsl/ir";
 import { eventOf, isDay } from "../../src/note/event";
+import { findView } from "../../src/note/keptview";
 import { cleanTitle } from "../../src/note/format";
 import {
   PROJECT_STATES,
@@ -56,6 +57,8 @@ import { matchKept, tieKey, tiesAsked, type KeptRow, type Tie } from "../../src/
 import type { Plan } from "../../src/note/plan";
 import { plusWeeks } from "../../src/note/week";
 import { joinOf, withJoin } from "../../src/note/project";
+import { ORDER_KEYS } from "../../src/note/taskview";
+import { viewShape } from "../schema/views";
 import { TURN_KINDS } from "../../src/note/turn";
 import { FetchRefused, fetchFile, type Fetched } from "../fetch";
 import { endsBeforeItStarts, placed, withTitle } from "../frontmatter";
@@ -2034,6 +2037,95 @@ const tagTools: Tool[] = [
   }),
 ];
 
+/** A kept view as `GET /__board/views` says it. */
+interface SentView {
+  id: string;
+  name: string;
+  view: Record<string, unknown>;
+}
+
+/** The kept views and the `base` a change is made under, and the one `ref` names. */
+async function keptView(kit: Kit, ref: string, v: string | undefined): Promise<{ view: SentView; base: string }> {
+  const got = await kit.api("GET", "/__board/views", { vault: v });
+  const view = findView(got.views as SentView[], ref);
+  if (!view) throw new ToolError(`no kept view \`${ref}\` — \`view_list\` says which there are`);
+  return { view, base: got.base as string };
+}
+
+/** What a view shows, as `view_keep` takes it: the fields `.anydag/views.json` holds. */
+const VIEW_INPUT = viewShape(z.object({ by: z.enum(ORDER_KEYS), dir: z.enum(["first", "last"]) }));
+
+const viewTools: Tool[] = [
+  tool({
+    name: "view_list",
+    description: withNote(
+      'The vault\'s kept views: each a Filter, an Order and a Display of its tasks under a name, which the app shows as a place of its Tasks module. Each has an `id`, a `name` and its `view`: `layout` (list or board), `group`, `order` and `tie` (what it is ordered by, and what breaks ties), and what it narrows by — `text`, `status`, `priority`, `project` (titles, `""` for the tasks in none), `due`, `tag` (`""` for the tasks with no tag). A field it does not narrow by is left out.\n\n' +
+        "`view_read` answers the tasks of one.",
+    ),
+    write: false,
+    input: { vault },
+    run: ({ vault: v }, kit) => kit.api("GET", "/__board/views", { vault: v }),
+  }),
+  tool({
+    name: "view_read",
+    description: withNote(
+      "The tasks of a kept view, named by its `id` or its name, as the app draws it today: in its order, each with the `group` it stands under, empty groups left out. `missingProjects` are the projects it narrows to that no note is called, which therefore match nothing.",
+    ),
+    write: false,
+    input: { view: z.string(), vault },
+    run: ({ view, vault: v }, kit) => kit.api("GET", "/__board/views/tasks", { vault: v, query: { view } }),
+  }),
+  tool({
+    name: "view_keep",
+    description: withNote(
+      "Keep a view of the tasks under a name, or write a kept one again. Without `id`, a new view: `name` is required, and a part left out is the plain view's — a list grouped by status, by due date, narrowed by nothing. With `id` (or a kept view's name there), the parts sent replace that view's and the rest stay; `name` renames it too.\n\n" +
+        "Only the vault's list of views changes: no task is touched. Two views cannot have one name.",
+    ),
+    write: true,
+    input: { name: z.string().optional(), id: z.string().optional(), ...VIEW_INPUT, vault },
+    run: async ({ name, id, vault: v, ...parts }, kit) => {
+      kit.needWrite("keep a view");
+      const sent = Object.fromEntries(Object.entries(parts).filter(([, x]) => x !== undefined));
+      let body: Record<string, unknown>;
+      if (id === undefined) {
+        if (!name) throw new ToolError("pass `name`: what the view is called");
+        const { base } = await kit.api("GET", "/__board/views", { vault: v });
+        body = { base, name, view: sent };
+      } else {
+        const { view, base } = await keptView(kit, id, v);
+        body = { base, id: view.id, ...(name ? { name } : {}), view: { ...view.view, ...sent } };
+      }
+      return kit.api("POST", "/__board/views/keep", { vault: v, body });
+    },
+  }),
+  tool({
+    name: "view_rename",
+    description: withNote("Rename a kept view, named by its `id` or its name. What it shows stays."),
+    write: true,
+    input: { view: z.string(), to: z.string(), vault },
+    run: async ({ view: ref, to, vault: v }, kit) => {
+      kit.needWrite("rename a view");
+      const { view, base } = await keptView(kit, ref, v);
+      return kit.api("POST", "/__board/views/rename", { vault: v, body: { base, id: view.id, name: to } });
+    },
+  }),
+  tool({
+    name: "view_remove",
+    description: withNote(
+      "Remove a kept view, named by its `id` or its name: no task is touched. **Only when the person asked, and pass `confirm` as the view's name.** The answer's `view` is what it was, for `view_keep` to make again.",
+    ),
+    write: true,
+    input: { view: z.string(), confirm: z.string().default(""), vault },
+    run: async ({ view: ref, confirm, vault: v }, kit) => {
+      kit.needWrite("remove a view");
+      const { view, base } = await keptView(kit, ref, v);
+      if (confirm.toLowerCase() !== view.name.toLowerCase())
+        throw new ToolError(`to remove \`${view.name}\`, ask the person, and pass \`confirm\` as its name`);
+      return kit.api("POST", "/__board/views/remove", { vault: v, body: { base, id: view.id } });
+    },
+  }),
+];
+
 const findTools: Tool[] = [
   tool({
     name: "search",
@@ -2663,6 +2755,7 @@ export const TOOLS: Tool[] = [
   ...rangeTools,
   ...projectTools,
   ...tagTools,
+  ...viewTools,
   ...findTools,
   ...imageTools,
   ...fileTools,

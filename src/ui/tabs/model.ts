@@ -1,4 +1,5 @@
 import { assertNever, FILE_KINDS, type FileKind } from "@/board/useBoard";
+import type { KeptView } from "@/note/keptview";
 import { taskPlaceLabel, tasksPlaceOf } from "@/ui/taskPlaces";
 import { leaf } from "@/ui/tree";
 
@@ -113,8 +114,8 @@ export function kindOf(place: string): TabKind {
   return "home";
 }
 
-/** What a tab is called: a file by its title, or the last part of its name; a page by its name. */
-export function tabLabel(place: string, titles: Readonly<Record<string, string>>): string {
+/** What a tab is called: a file by its title, or the last part of its name; a page by its name, a kept view by its own (#731). */
+export function tabLabel(place: string, titles: Readonly<Record<string, string>>, views: readonly KeptView[] = []): string {
   const kind = kindOf(place);
   switch (kind) {
     case "board":
@@ -126,7 +127,7 @@ export function tabLabel(place: string, titles: Readonly<Record<string, string>>
       return titles[name] ?? leaf(name);
     }
     case "tasks":
-      return taskPlaceLabel(tasksPlaceOf(place));
+      return taskPlaceLabel(tasksPlaceOf(place), views);
     case "calendar":
       return "Calendar";
     case "graph":

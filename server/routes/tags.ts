@@ -13,6 +13,7 @@
 
 import type { Hono } from "hono";
 
+import { retagViews } from "../../src/note/keptview";
 import { defaultHue, tagKey, tagsOf, withTags } from "../../src/note/tags";
 import { inTemplates } from "../../src/note/template";
 import type { Session } from "../context";
@@ -31,6 +32,7 @@ import {
   unregister,
 } from "../tags";
 import { byKind, type Tree } from "../vault";
+import { followViews } from "../views";
 import { ApplyTagsBody, ColorTagBody, DeleteTagBody, RenameTagBody, tagArg } from "../schema/tags";
 
 /** Change the tag list, its refusals as a route's. */
@@ -152,6 +154,8 @@ export function tagRoutes(app: Hono, s: Session): void {
     }
     const { files, missed } = await across(s, from, to);
     if (!missed.length && !same) tagsChanged(s, (raw) => unregister(raw, from));
+    /* So do the kept views that narrow to it (#731), once nothing was missed. */
+    if (!missed.length && followViews(s.vault, (raw) => retagViews(raw, from, to))) s.vault.emit({ type: "views" });
     return c.json({ from, to, merged: merge, files, missed });
   });
 

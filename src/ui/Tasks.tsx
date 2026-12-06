@@ -48,18 +48,15 @@ import {
 } from "@/note/task";
 import type { RelationFacts } from "@/note/relations";
 import { withTags } from "@/note/tags";
+import { hasWords, missingProject, wordsOf } from "@/note/keptview";
 import { LOCK_HINT, refuseLocked } from "@/settings/lock";
-import { TASKS_DISPLAY, writePref } from "@/settings/prefs";
-import { usePref } from "@/settings/usePref";
 
 import { Button, IconButton } from "./controls";
 import { FilterPopover } from "./HeaderPopover";
 import { ListRow } from "./ListRow";
 import { startDrag } from "./pointerDrag";
 import { PageLoading, StateForm } from "./StateForm";
-import type { ProjectFilter } from "./projectFilter";
 import { ProjectChip } from "./ProjectBar";
-import type { TagFilter } from "./tagFilter";
 import { TagChips, TagSelect } from "./tags/TagFilter";
 import { displayRows, filterFieldRows, filterValueRows, FilterChip, orderRow, orderRows, filterValue } from "./TasksBar";
 import { DueLabel, PriorityMark, StatusButton, TaskGlyph } from "./TaskGlyph";
@@ -87,8 +84,6 @@ import {
 } from "./taskList";
 import {
   compareRows,
-  displayOf,
-  displayText,
   FILTER_LABEL,
   FOLDED_STATES,
   filtersInUse,
@@ -108,6 +103,7 @@ import { under, type MenuRow } from "./TasksMenu";
 import type { PageHeader } from "./Toolbar";
 import { blankDraft, NewTaskRow, type NewTaskDraft } from "./NewTask";
 import { middle } from "./tabs/intent";
+import type { PlaceView } from "./viewMemory";
 import { drawn, offsetsOf, windowFor, type Window } from "./virtual";
 
 /**
@@ -125,12 +121,16 @@ import { drawn, offsetsOf, windowFor, type Window } from "./virtual";
  * mis-click is undone where it happened. The three statuses are in the row's menu.
  */
 
-export type TasksLayout = "list" | "board";
+type TasksLayout = "list" | "board";
 
 /** How long a task just made is tinted where it landed. */
 const FRESH_MS = 1600;
 
-const ALL_TAGS: TagFilter = { kind: "all" };
+/** The one project a filter shows, which is where a new task goes; not one a kept view names and no note is (#731). */
+function oneProject({ project }: TaskFilters): string | null {
+  const [one, ...more] = project;
+  return one && !more.length && missingProject(one) === undefined ? one : null;
+}
 
 /** Where a task typed into the page goes: the vault's tasks folder, with the project and the tag shown. */
 interface Into {
@@ -212,80 +212,52 @@ type MenuFor =
   | { of: "filter-values"; field: FilterField; at: Spot }
   | { of: "order" | "display"; at: Spot; from?: HTMLElement };
 
-/** The project filter a URL's `project=` asks for, and the URL a project filter is. */
-const projectsOf = (scope: ProjectFilter): string[] =>
-  scope.kind === "project" ? [scope.name] : scope.kind === "none" ? [""] : [];
-const scopeOf = (projects: readonly string[]): ProjectFilter =>
-  projects.length !== 1 ? { kind: "all" } : projects[0] ? { kind: "project", name: projects[0] } : { kind: "none" };
-const sameScope = (a: ProjectFilter, b: ProjectFilter) =>
-  a.kind === b.kind && (a.kind !== "project" || (b.kind === "project" && a.name === b.name));
-
 export function TasksView({
   header,
   list,
-  layout,
-  onLayout,
+  view,
   onOpen,
-  scope = { kind: "all" },
-  onScope,
-  tagFilter = ALL_TAGS,
-  onTagFilter,
   locked = false,
   asking = false,
   onAsk,
   split = NO_SPLIT,
+  filterAct,
+  notice,
 }: {
   /** The page header, which this page hands its Filter, its Display and New task (#668). */
   header: PageHeader;
   /** The task open beside the list (#727), and what the split does with the list's keys. */
   split?: Split;
   list: BoardTree;
-  layout: TasksLayout;
-  onLayout(next: TasksLayout): void;
+  /** What the place shows and how (`viewMemory.ts`): its own, remembered, or a kept view's (#731). */
+  view: PlaceView;
   onOpen(name: string): void;
   /** Read only: a status is shown and not pressed, a card is opened and not dragged, and no task is made here. */
   locked?: boolean;
-  /** Which project's tasks to show — the URL's `project=`, resolved to a name by the page. */
-  scope?: ProjectFilter;
-  onScope?(next: ProjectFilter): void;
   /** Whether the New task dialog is up — the top bar's button opens it, and `C` here. */
   asking?: boolean;
   onAsk?(open: boolean): void;
-  /** Which tag's tasks to show — the URL's `tag=`. */
-  tagFilter?: TagFilter;
-  onTagFilter?(next: TagFilter): void;
+  /** One more button in the Filter card: *Keep view…* (#731). */
+  filterAct?: ReactNode;
+  /** A line over the list: what a kept view says once it is changed. */
+  notice?: ReactNode;
 }) {
   const writes = useTaskWrites(list);
-  const [words_, setWords] = useState("");
-  const [filters, setFilters] = useState<TaskFilters>(() => ({ ...NO_FILTERS, project: projectsOf(scope) }));
+  const { words: words_, setWords, filters, setFilters: changeFilters, display, setDisplay } = view;
+  const { layout, setLayout: onLayout, tag: tagFilter, setTag: onTagFilter } = view;
   const [menu, setMenu] = useState<MenuFor | null>(null);
   /* Which groups are folded against their default: Done and Cancelled start shut, the rest open. */
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(() => new Set());
   /* The task the New task row is making, and the one just made, tinted where it landed. */
-  const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft(scope.kind === "project" ? scope.name : null));
+  const [draft, setDraft] = useState<NewTaskDraft>(() => blankDraft(oneProject(filters)));
   const [fresh, setFresh] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   /* The page's scroller, which a long list draws the rows in view of (`TaskRows`). */
   const page = useRef<HTMLElement>(null);
   const focus = useRowFocus();
   const pickers = useTaskPickers(writes);
-  const display = displayOf(usePref(TASKS_DISPLAY));
-  const setDisplay = useCallback((next: TaskDisplay) => writePref(TASKS_DISPLAY, displayText(next)), []);
-
-  /* A link to one project's tasks is a project filter; a filter on one project is a link to it. */
-  useEffect(() => {
-    setFilters((f) => (scope.kind === "all" || sameScope(scopeOf(f.project), scope) ? f : { ...f, project: projectsOf(scope) }));
-  }, [scope]);
-  const changeFilters = useCallback(
-    (next: TaskFilters) => {
-      setFilters(next);
-      const s = scopeOf(next.project);
-      if (!sameScope(s, scope)) onScope?.(s);
-    },
-    [scope, onScope],
-  );
   /* A project filter on one project is where a new task goes, until the person picks another. */
-  const scopedProject = filters.project.length === 1 && filters.project[0] ? filters.project[0] : null;
+  const scopedProject = oneProject(filters);
   useEffect(
     () =>
       setDraft((d) => ({
@@ -310,11 +282,8 @@ export function TasksView({
   const { allRows, byName, projects } = useTaskRows(list, writes, tagFilter);
   const taskNames = useMemo(() => Object.keys(list.tasks), [list.tasks]);
 
-  const words = useMemo(() => words_.trim().toLowerCase().split(/\s+/).filter(Boolean), [words_]);
-  const matches = useCallback(
-    (r: Row) => words.every((w) => `${r.title} ${r.folder} ${r.project?.title ?? ""}`.toLowerCase().includes(w)),
-    [words],
-  );
+  const words = useMemo(() => wordsOf(words_), [words_]);
+  const matches = useCallback((r: Row) => hasWords(words, r), [words]);
   const now = today();
   const rows = useMemo(
     () => allRows.filter((r) => matches(r) && passes(filters, placed(r), now)),
@@ -409,7 +378,8 @@ export function TasksView({
       selection.clear();
       return true;
     }
-    if (filtered) {
+    /* A task beside the list is let go next, by the split: a filter — a kept view's, say — outlives it. */
+    if (filtered && !split.beside) {
       setWords("");
       changeFilters(NO_FILTERS);
       return true;
@@ -561,12 +531,13 @@ export function TasksView({
                     Clear all
                   </Button>
                 ) : null}
+                {filterAct}
               </div>
               <TagSelect
                 list={list}
                 names={taskNames}
                 filter={tagFilter}
-                onFilter={(next) => onTagFilter?.(next)}
+                onFilter={onTagFilter}
                 label="Show the tasks tagged"
                 hook={{ "data-dag-tasks-tag": "" }}
               />
@@ -585,6 +556,7 @@ export function TasksView({
           data-dag-tasks-scroller=""
           {...hidden}
         >
+          {notice}
           {newRow ? (
             <NewTaskRow draft={draft} onDraft={setDraft} projects={projects} locked={locked} field={field} onMade={onMade} />
           ) : null}

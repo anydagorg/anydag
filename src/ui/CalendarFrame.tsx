@@ -411,7 +411,7 @@ function PlanParts({ side, next, now, inScope, onOpen, onGo, onTasks, picked }: 
           <p className="dag-calside__none dag-voice-fact">Every task planned for it has a day.</p>
         )}
       </section>
-      <button type="button" className="dag-calside__row" data-dag-cal-side-pull={side.waiting} onClick={onTasks}>
+      <button type="button" className="dag-calside__row" data-dag-cal-side-pull={side.waiting} onClick={() => onTasks()}>
         <ListTodo size={14} strokeWidth={2} aria-hidden="true" />
         <span className="dag-calside__name">Pull from Todo</span>
         <span className="dag-voice-fact">{side.waiting} waiting</span>

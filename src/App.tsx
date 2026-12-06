@@ -105,7 +105,17 @@ import {
   type Tab,
   type Tabs,
 } from "@/ui/tabs/model";
-import { TASK_HOME, taskPageOf, taskPlaceLabel, tasksPlaceOf, type TaskPlaceId, type TasksPlace } from "@/ui/taskPlaces";
+import { useKeptList } from "@/ui/keptStore";
+import {
+  TASK_HOME,
+  keptIdOf,
+  taskPageOf,
+  taskPlaceLabel,
+  tasksPlaceOf,
+  type KeptPlace,
+  type TaskPlaceId,
+  type TasksPlace,
+} from "@/ui/taskPlaces";
 import { changeTabs, tabsNow, useTabs } from "@/ui/tabs/store";
 import { useSettings } from "@/settings/useSettings";
 import { typing, useEditor, type Editor, type EditorKeep } from "@/edit/useEditor";
@@ -131,7 +141,7 @@ import {
   Settings,
   TablePage,
   InboxView,
-  TasksView,
+  PlaceTasks,
   ProjectsView,
   ProjectTasks,
   ThisWeekView,
@@ -148,7 +158,6 @@ import { displayPart, newTaskAction } from "@/ui/taskHeader";
 import { under } from "@/ui/TasksMenu";
 import type { Spot } from "@/calendar/menu";
 import { nameWhenOpened } from "@/ui/NoteTitle";
-import type { TasksLayout } from "@/ui/Tasks";
 import { useParentLine, useSubtasks } from "@/ui/TaskSections";
 import { TaskBeside, useBesideRoom } from "@/ui/TaskBeside";
 import { NO_PROJECT, type ProjectFilter } from "@/ui/projectFilter";
@@ -156,7 +165,7 @@ import { tagFilterOf, tagParam, type TagFilter } from "@/ui/tagFilter";
 import { EmptyBoard } from "@/ui/Welcome";
 import { Home, type StartKind } from "@/ui/Home";
 import { rememberOpened } from "@/ui/recents";
-import { CALENDAR_VIEW, LIBRARY, TASK_PANEL, TASKS_VIEW, readFlag, readPref, writeFlag, writeLocal } from "@/settings/prefs";
+import { CALENDAR_VIEW, LIBRARY, TASK_PANEL, readFlag, readPref, writeFlag, writeLocal } from "@/settings/prefs";
 import { type CalView, viewOf } from "@/calendar/model";
 import { useCalendarHidden, useWeekStart } from "@/calendar/usePrefs";
 import { dayOf, eventOf, momentOf, type NoteEvent } from "@/note/event";
@@ -661,7 +670,7 @@ export function App() {
   );
   /* The Tasks module opens on This week (#726, T4.0). */
   const openTasks = useCallback(
-    (place: TaskPlaceId = TASK_HOME) => visit({ ...pageQuery("board", null), tasks: taskPageOf(place) }),
+    (place: TaskPlaceId | KeptPlace = TASK_HOME) => visit({ ...pageQuery("board", null), tasks: taskPageOf(place) }),
     [visit],
   );
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
@@ -1141,7 +1150,7 @@ type TabPageProps = {
   list: BoardTree;
   open: OpenFile;
   openQuizzes(run?: QuizzesRun): void;
-  openTasks(place?: TaskPlaceId): void;
+  openTasks(place?: TaskPlaceId | KeptPlace): void;
   openTrash(): void;
   goHome(): void;
 };
@@ -1172,7 +1181,7 @@ function PageInFront({
   openTrash,
   goHome,
 }: TabPageProps): ReactNode {
-  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} />;
+  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />;
   if (shown.calendar) return <CalendarApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />;
   if (shown.graph) return <GraphApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.quizzes) return <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />;
@@ -1359,10 +1368,6 @@ function usePageKeys(snapshot: boolean, on: { settings(): void; search(): void }
   }, [snapshot, active]);
 }
 
-function readLayout(): TasksLayout {
-  return readPref(TASKS_VIEW) === "board" ? "board" : "list";
-}
-
 /**
  * The one way a page opens Search (#677): `App`'s own visit, so the page is the front tab's, a new
  * history entry, and Back returns to it with the words in its box. A context rather than a prop on
@@ -1511,8 +1516,8 @@ function useHeaderPage(props: PageProps, title: string) {
 }
 
 /**
- * The Tasks module: *This week* (`?tasks=week`, where it opens, #726) and every note that is a task,
- * as a list or a board (`?tasks=1`).
+ * The Tasks module: *This week* (`?tasks=week`, where it opens, #726), *Inbox*, every note that is a
+ * task as a list or a board (`?tasks=1`), and each kept view (`?tasks=kept-<id>`, #731).
  *
  * A third page beside the note and the board, for the note page's reason: nothing on it is a
  * canvas, so `useEditor` is not mounted and owns no key here. It carries the cards the sidebar asks
@@ -1524,31 +1529,28 @@ function TasksApp({
   setQuery,
   list,
   open,
+  openTasks,
 }: {
   query: URLSearchParams;
   setQuery: SetQuery;
   list: BoardTree;
   open: OpenFile;
+  openTasks(place: "all" | KeptPlace): void;
 }) {
   const place: TasksPlace = tasksPlaceOf(query) ?? "all";
   const snapshot = query.get("snapshot") === "1";
   const locked = useLocked() && !snapshot;
-  const [layout, setLayout] = useState<TasksLayout>(readLayout);
   const { openBrowser, cards, scheme } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, taskPlaceLabel(place), openBrowser);
-
-  const chooseLayout = useCallback((next: TasksLayout) => {
-    setLayout(next);
-    writeLocal(TASKS_VIEW, next);
-  }, []);
+  /* A kept view's page is named by the view. */
+  const views = useKeptList(keptIdOf(place) !== null)?.views;
+  const header = usePageHeader(snapshot, taskPlaceLabel(place, views), openBrowser);
   /* The New task dialog: the top bar's button, and `C` on the page. */
   const [asking, setAsking] = useState(false);
+  /* Whether All tasks or a kept view is drawn as a board, which nothing opens beside. */
+  const [board, setBoard] = useState(false);
 
-  const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list);
-
-  /* Projects lists no tasks and the board's columns are the page, so neither has a split. */
-  const whole = place === "projects" || (place === "all" && layout === "board");
-  const split = useTaskSplit(list, locked, scheme, open, whole);
+  /* Projects lists no tasks and a board's columns are the page, so neither has a split. */
+  const split = useTaskSplit(list, locked, scheme, open, place === "projects" || board);
   const both = { header, list, locked, asking, onAsk: setAsking, ...split.props };
 
   return (
@@ -1565,14 +1567,15 @@ function TasksApp({
       ) : place === "inbox" ? (
         <InboxView {...both} />
       ) : (
-        <TasksView
+        <PlaceTasks
+          key={place}
           {...both}
-          layout={layout}
-          onLayout={chooseLayout}
-          scope={scope}
-          onScope={chooseScope}
-          tagFilter={tagFilter}
-          onTagFilter={chooseTag}
+          place={place}
+          query={query}
+          setQuery={setQuery}
+          onOpenPlace={openTasks}
+          onSearch={openBrowser}
+          onBoard={setBoard}
         />
       )}
       {cards}
