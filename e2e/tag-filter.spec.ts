@@ -134,7 +134,8 @@ test("a row shows two chips, then a +n that names the rest and opens them", asyn
   await tasksLayout(page, "board");
   const cardMore = page.locator(`[data-dag-task-card="${a}"] [data-dag-tags-more]`);
   await cardMore.click();
-  await expect(card.locator("[data-dag-tag]")).toHaveText([tags[2]!, tags[3]!]);
+  /* A card draws one tag, a row two: one line of facts (#732). */
+  await expect(card.locator("[data-dag-tag]")).toHaveText([tags[1]!, tags[2]!, tags[3]!]);
   await expect(page).toHaveURL(/tasks=1/);
   await tasksLayout(page, "list");
 });

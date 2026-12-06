@@ -172,7 +172,7 @@ const LIST_ROW_STATES = [
   { name: "refused", selector: /\.dag-listrow\[data-refused\]/ },
 ];
 /** The rows that are list rows: `ListRow` itself and the lists that draw one. */
-const LIST_ROWS = /\.dag-(?:listrow|tasks__row|trash__row|quizzes__row)\b/;
+const LIST_ROWS = /\.dag-(?:listrow|tasks__row|tasks__card|trash__row|quizzes__row)\b/;
 
 /** Every rule in the chrome's stylesheets, as a selector and its declarations, `@media` blocks opened. */
 function chromeRules() {
@@ -289,7 +289,7 @@ for (const slot of TASK_SLOTS) {
   if (!own.some((r) => /(^|[;\s])width\s*:\s*\d/.test(r.decls)))
     rowNote("a task row's slot has no width of its own, so the slots do not keep their place", slot);
 }
-const TASK_ROW_PARTS = /\.dag-tasks__(?:row|title|num|sub|slot|pri|waiting|blocked|items|page)\b|\.dag-task-due\b/;
+const TASK_ROW_PARTS = /\.dag-tasks__(?:row|card|title|num|sub|slot|pri|waiting|blocked|items|page)\b|\.dag-task-due\b/;
 const NEEDS_YOU = /\[data-(?:needs|overdue)\]|^\.dag-tasks__blocked$/;
 for (const r of rules)
   if (
@@ -299,13 +299,38 @@ for (const r of rules)
   )
     rowNote(`a part of a task's row is heavy and does not need the person (${r.file})`, r.selector);
 
+/* ---- A list drawn as a board: a card's states, and the column that takes it (#732) ---- */
+
+/*
+ * DESIGN.md's *A list drawn as a board*: a card keeps a row's states by its own means, and a column
+ * that would take a card, or is folded, says so with more than a tint. The heavy weight and the line
+ * through a title are held above, with a row's: a card is one of a task's parts. Done is not here: a
+ * card has no mark, and its column says it.
+ */
+const CARD_STATES = [
+  { name: "a card under the pointer", selector: /\.dag-tasks__card:hover/ },
+  { name: "a selected card", selector: /\.dag-tasks__card\[data-selected\]/ },
+  { name: "a card with the focus", selector: /\.dag-tasks__card:has\(> \.dag-tasks__card-title:focus-visible\)/ },
+  { name: "a card that needs you", selector: /\.dag-tasks__card\[data-needs\]/ },
+  { name: "a column taking a card", selector: /\.dag-tasks__column\[data-dag-tasks-over\]/ },
+  { name: "a folded column", selector: /\.dag-tasks__column\[data-folded\]/ },
+];
+for (const state of CARD_STATES) {
+  const props = new Set(
+    rules.filter((r) => state.selector.test(r.selector)).flatMap((r) => [...r.decls.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1])),
+  );
+  if (!props.size) rowNote("a state of the board is drawn by no rule in src/styles/chrome/", state.name);
+  else if ([...props].every((p) => p === "background" || /(?:^|-)color$/.test(p)))
+    rowNote("a state of the board is told by a colour alone, which greyscale loses", state.name);
+}
+
 /* ---- The task screens: only what is overdue has a hue beside the accent (#734) ---- */
 
 /*
  * DESIGN.md's *The task screens* (decisions T7.0 to T7.2). Three closed rules over every chrome rule
  * for a part of a task screen: the only hues it reads are the accent and `dangerText`, and never a
- * tag's or a project's `--dag-h`; the accent is on a focus ring, a drop target or a menu's tick (a
- * selected row's and a link's are the shared row's and the primary button's, held above); and
+ * tag's or a project's `--dag-h`; the accent is on a focus ring, a drop target, a menu's tick or a
+ * selected card (a selected row's and a link's are the shared row's and the primary button's, held above); and
  * `dangerText` is on an overdue date, or on the words of a write that failed. Then the table's
  * surfaces each read their role. The calendar's own task parts are held with the calendar, below.
  */
@@ -322,7 +347,8 @@ const TASK_NEUTRALS = new Set([
   "mutedBorder",
   "shadow",
 ]);
-const TASK_ACCENT_ON = /:focus|\[data-dag-tasks-over\]|\[data-dag-taskdrop="yes"\]|\.dag-tasks-menu__(?:tick|box\[data-on\])/;
+const TASK_ACCENT_ON =
+  /:focus|\[data-dag-tasks-over\]|\[data-dag-taskdrop="yes"\]|\.dag-tasks-menu__(?:tick|box\[data-on\])|\.dag-tasks__card(?:\[data-selected\]|-tick)/;
 const TASK_DANGER_ON = /\[data-(?:overdue|late|dag-fileline-due)\]|(?:-|__)(?:problem|refused)/;
 const TASK_ROLES = [
   [".dag-tasks", "background", "paper"],
@@ -356,7 +382,7 @@ for (const r of rules) {
     if (TASK_NEUTRALS.has(token)) continue;
     if (token === "accent" || token === "accentSoft") {
       if (!TASK_ACCENT_ON.test(r.selector))
-        taskColourProblems.push(`the accent is not on a focus ring, a drop target or a menu's tick: ${where}`);
+        taskColourProblems.push(`the accent is not on a focus ring, a drop target, a menu's tick or a selected card: ${where}`);
     } else if (token === "dangerText") {
       if (!TASK_DANGER_ON.test(r.selector)) taskColourProblems.push(`dangerText is not on *Overdue* or a failure: ${where}`);
     } else taskColourProblems.push(`--dag-color-${token} is a hue a task screen does not have: ${where}`);
@@ -1147,7 +1173,7 @@ const besideProblems = [];
  * stopped by reduced motion, and with no colour of its own; the property line's *who* is the hand-over's
  * word; and the page hands a task over through the server's routes, never by writing the file itself.
  */
-const TURNING_PAGES = ["src/ui/Tasks.tsx", "src/ui/TaskPanel.tsx"];
+const TURNING_PAGES = ["src/ui/Tasks.tsx", "src/ui/TaskBoard.tsx", "src/ui/TaskPanel.tsx"];
 const handProblems = [];
 {
   const read = (file) => (fs.existsSync(at(file)) ? fs.readFileSync(at(file), "utf8") : "");
@@ -1232,7 +1258,8 @@ if (rowProblems.length) {
   console.error(`${rowProblems.length} list row problem(s): a state told by hue, a name struck through, a slot or a weight:\n`);
   for (const p of rowProblems) console.error(`  ${p}`);
   console.error("\nEach of a list row's states has its own means besides a colour (DESIGN.md, *A list row*), and a");
-  console.error("task's row keeps three fixed slots with only what needs the person heavy (*A task's row*).");
+  console.error("task's row keeps three fixed slots with only what needs the person heavy (*A task's row*), as a");
+  console.error("board's card does (*A list drawn as a board*).");
   process.exit(1);
 }
 if (projectProblems.length) {
@@ -1428,5 +1455,5 @@ if (makingProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field; on the calendar only *Overdue* has a hue beside the accent, and ${CALENDAR_ROLES.length} surfaces read their roles`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field; on the calendar only *Overdue* has a hue beside the accent, and ${CALENDAR_ROLES.length} surfaces read their roles; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
 );

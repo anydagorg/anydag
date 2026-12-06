@@ -1158,8 +1158,14 @@ export const retitleFile = (name: string, title: string, kind: FileKind = "board
  * is and `null` takes it out. Resolves to the task the note is now — `null` for a plain note — or
  * `undefined` when the write was refused.
  */
-export const setTask = async (name: string, change: TaskChange & JoinChange): Promise<Task | null | undefined> => {
+export const setTask = async (
+  name: string,
+  change: TaskChange & JoinChange,
+  /** Told the reason, in the server's own words, when the write is refused. */
+  refused?: (said: string) => void,
+): Promise<Task | null | undefined> => {
   const done = await boardCall<{ task?: Task | null }>("task", { name, ...change });
+  if (!done.ok) refused?.(done.error);
   return done.ok ? (done.data.task ?? null) : undefined;
 };
 

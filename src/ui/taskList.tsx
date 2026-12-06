@@ -140,12 +140,14 @@ export function changedTask(was: Task, change: TaskChange, day: string): Task {
   return out as unknown as Task;
 }
 
-/** A row that was just checked: where it was, until its toast goes. */
+/** A task whose state was just changed by one gesture, until its toast goes. */
 interface Settling {
   name: string;
   title: string;
   was: Task;
   to: TaskState;
+  /** Dropped on a column (#732): it is already where it went. A row just checked stays where it was. */
+  moved?: boolean;
   /** What the toast says it became: *This week* for a task sent there, else the state's name. */
   said?: string;
   /** The answer wrote the state and the week in one plan write, so its Undo puts both back in one. */
@@ -202,7 +204,8 @@ export function useTaskWrites(list: BoardTree) {
     return got;
   }, []);
   const change = useCallback(
-    (row: Row, next: TaskChange) => send(row.name, changedTask(row.task, next, today()), () => setTask(row.name, next)),
+    (row: Row, next: TaskChange, refused?: (said: string) => void) =>
+      send(row.name, changedTask(row.task, next, today()), () => setTask(row.name, next, refused)),
     [send],
   );
   /* The columns and the groups take a handler that returns nothing; the answer arrives through `pending`. */
@@ -254,12 +257,23 @@ export function useTaskWrites(list: BoardTree) {
     },
     [send],
   );
-  /* A click on the mark: done, or to do again — and the row stays put until the toast goes. */
+  /* A change of state with an Undo: a click on the mark, where the row stays put until the toast
+     goes, or a card dropped on a board's column (#732), which is `moved` there at once. */
   const onCheck = useCallback(
-    (row: Row, to: TaskState) => {
-      setSettling((had) => ({ name: row.name, title: row.title, was: had?.name === row.name ? had.was : row.task, to }));
-      void change(row, { state: to }).then((got) => {
-        /* Refused: there is nothing to undo, and the row goes back by itself. */
+    (row: Row, to: TaskState, moved?: boolean) => {
+      setSettling((had) => ({
+        name: row.name,
+        title: row.title,
+        was: !moved && had?.name === row.name ? had.was : row.task,
+        to,
+        moved,
+      }));
+      /* A card that had moved at once goes back, and says why in the words of what refused it. */
+      const said = moved
+        ? (why: string) => setNotice({ text: `${row.title} did not move to ${STATE_LABEL[to]}. ${why}` })
+        : undefined;
+      void change(row, { state: to }, said).then((got) => {
+        /* Refused: there is nothing to undo, and the task goes back by itself. */
         if (got === undefined) setSettling((had) => (had?.name === row.name ? null : had));
       });
     },
@@ -387,7 +401,7 @@ export function useTaskRows(list: BoardTree, writes: TaskWrites, tagFilter: TagF
           owner && list.projects[owner]
             ? { name: owner, project: list.projects[owner]!, title: list.titles[owner] ?? leaf(owner) }
             : undefined;
-        const place = settling?.name === name ? settling.was : task;
+        const place = settling?.name === name && !settling.moved ? settling.was : task;
         const tags = list.tags[name] ?? NO_TAGS;
         const title = list.titles[name] ?? leaf(name);
         return { name, task, place, title, folder: folderOf(name), project, tags, related: related.get(name) ?? NO_RELATIONS };
@@ -399,13 +413,12 @@ export function useTaskRows(list: BoardTree, writes: TaskWrites, tagFilter: TagF
 
 /* ---- the selection ---- */
 
+/** The order the tasks are drawn in; a board's is only known when it is asked for (#732). */
+type Walk = readonly string[] | (() => readonly string[]);
+const namesIn = (walk: Walk): readonly string[] => (typeof walk === "function" ? walk() : walk);
+
 /** The selected tasks among `rows`, and what a key or the bar acts on. `walk` is the order the rows are drawn in. */
-export function useRowSelection(
-  rows: readonly Row[],
-  walk: readonly string[],
-  byName: ReadonlyMap<string, Row>,
-  locked: boolean,
-) {
+export function useRowSelection(rows: readonly Row[], walk: Walk, byName: ReadonlyMap<string, Row>, locked: boolean) {
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   /* The one a Shift-click runs from. */
   const anchor = useRef<string | null>(null);
@@ -428,12 +441,13 @@ export function useRowSelection(
   const pick = useCallback(
     (name: string, range: boolean) => {
       if (locked) return;
+      const names = namesIn(walk);
       setSelected((had) => {
         const next = new Set(had);
-        const from = anchor.current ? walk.indexOf(anchor.current) : -1;
-        const to = walk.indexOf(name);
+        const from = anchor.current ? names.indexOf(anchor.current) : -1;
+        const to = names.indexOf(name);
         if (range && from >= 0 && to >= 0) {
-          for (const n of walk.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(n);
+          for (const n of names.slice(Math.min(from, to), Math.max(from, to) + 1)) next.add(n);
         } else if (next.has(name)) next.delete(name);
         else next.add(name);
         return next;
@@ -449,6 +463,15 @@ export function useRowSelection(
 export type RowSelection = ReturnType<typeof useRowSelection>;
 
 /* ---- the focus ---- */
+
+/** A row of the list, or a card of the board (#732). */
+const TASK = "[data-dag-task-row], [data-dag-task-card]";
+
+/** The task a row or a card is about, from anything inside it. */
+export const taskAt = (target: EventTarget): string | null => {
+  const el = (target as Element).closest?.(TASK);
+  return el?.getAttribute("data-dag-task-row") ?? el?.getAttribute("data-dag-task-card") ?? null;
+};
 
 /** A drawn list of rows: its `data-dag-tasks-rows` key and its rows' names, in order. */
 export interface RowList {
@@ -466,7 +489,7 @@ export function useRowFocus() {
   const want = useRef<string | null>(null);
   const [height, setHeight] = useState(36);
   const within = {
-    onFocus: (e: FocusEvent) => setFocused(e.target.closest("[data-dag-task-row]")?.getAttribute("data-dag-task-row") ?? null),
+    onFocus: (e: FocusEvent) => setFocused(taskAt(e.target)),
     onBlur: () => setFocused(null),
   };
   /** Focus a row, drawn or not: one a long list has not drawn is scrolled to, and focused once it is. */
@@ -482,21 +505,24 @@ export function useRowFocus() {
     const row = box.getBoundingClientRect().top - scroller.getBoundingClientRect().top + list.names.indexOf(name) * height;
     scroller.scrollTop += row - scroller.clientHeight / 2;
   };
-  return { focused, want, height, setHeight, within, focusRow };
+  return { focused, setFocused, want, height, setHeight, within, focusRow };
 }
 
 /* ---- the keys ---- */
 
 export interface ListKeys {
-  /** The rows the keys walk, in the order they are drawn. */
-  walk: readonly string[];
+  /** The tasks the keys walk, in the order they are drawn. */
+  walk: Walk;
+  /** On a board (#732), the card Left or Right goes to; absent on a list. */
+  across?(at: string, by: 1 | -1): string | undefined;
   locked: boolean;
   selection: RowSelection;
   writes: TaskWrites;
   focus(name: string | undefined): void;
   /** Escape: lets go of what is held; says whether there was anything. */
   letGo(): boolean;
-  menuFor(of: PropertyMenu["of"], targets: Row[], el: Element | null): void;
+  /** `at` is the task whose key asked for the menu; absent for the selection's bar. */
+  menuFor(of: PropertyMenu["of"], targets: Row[], el: Element | null, at?: string): void;
 }
 
 /** Space is the leader's: nothing here hears it or the key after it. */
@@ -511,14 +537,24 @@ export function leaderTakes(key: string, leader: { current: boolean }): boolean 
 }
 
 const STEP: Readonly<Record<string, 1 | -1>> = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 };
+const SIDE: Readonly<Record<string, 1 | -1>> = { ArrowRight: 1, ArrowLeft: -1 };
 /** `W` and `T` (#729): the two moves a key makes, which its drag makes too (`taskMoves.ts`). */
 const MOVE_KEY: Readonly<Record<string, typeof weekToggle>> = { w: weekToggle, t: dayToggle };
 const MENU_KEY: Readonly<Record<string, PropertyMenu["of"]>> = { s: "status", p: "priority", d: "due", m: "project" };
 
-/** J, K and the arrows walk the rows; with Shift they select as they go. */
-function walkBy(k: ListKeys, at: string | null, step: 1 | -1, extend: boolean) {
-  const i = at ? k.walk.indexOf(at) : -1;
-  const next = k.walk[i < 0 ? (step > 0 ? 0 : k.walk.length - 1) : Math.max(0, Math.min(k.walk.length - 1, i + step))];
+/** Where an arrow, J or K goes from `at`: along the walk, or on a board across its columns. `null` for another key. */
+function arrowTo(k: ListKeys, key: string, at: string | null): { to: string | undefined } | null {
+  const side = SIDE[key];
+  if (side) return k.across && at ? { to: k.across(at, side) } : null;
+  const step = STEP[key];
+  if (!step) return null;
+  const walk = namesIn(k.walk);
+  const i = at ? walk.indexOf(at) : -1;
+  return { to: walk[i < 0 ? (step > 0 ? 0 : walk.length - 1) : Math.max(0, Math.min(walk.length - 1, i + step))] };
+}
+
+/** J, K and the arrows walk the tasks; with Shift they select as they go. */
+function moveTo(k: ListKeys, at: string | null, next: string | undefined, extend: boolean) {
   if (extend && next && !k.locked)
     k.selection.setSelected((had) => {
       const out = new Set(had);
@@ -534,6 +570,13 @@ function walkBy(k: ListKeys, at: string | null, step: 1 | -1, extend: boolean) {
 function check(k: ListKeys, at: string | null) {
   if (k.locked) return void refuseLocked();
   finishOrReopen(k.writes, k.selection.targetsFor(at));
+}
+
+/** Where a menu opened by a key goes: under the row's priority for `P`, its title otherwise, or the whole card. */
+function anchorOf(target: EventTarget, of: PropertyMenu["of"]): Element | null {
+  const task = (target as Element).closest(TASK);
+  if (!task?.matches("[data-dag-task-row]")) return task;
+  return task.querySelector(of === "priority" ? "[data-dag-task-priority]" : "[data-dag-task-open]") ?? task;
 }
 
 export function finishOrReopen(writes: TaskWrites, targets: Row[]): void {
@@ -563,7 +606,7 @@ function moveKey(k: ListKeys, toggle: typeof weekToggle, at: string | null, now:
   const targets = k.selection.targetsFor(at);
   if (!targets.length) return;
   void k.writes.move(toggle(targets, now), targets);
-  if (at) keepFocus(k.walk, at);
+  if (at) keepFocus(namesIn(k.walk), at);
 }
 
 /** `L`: the log's line, typed for the selection or the row in hand (#729). */
@@ -590,9 +633,7 @@ function bareKey(k: ListKeys, e: KeyboardEvent, key: string, at: string | null, 
     askLog(k.writes, k.locked, k.selection.targetsFor(at));
   } else if (of) {
     e.preventDefault();
-    const row = at ? document.querySelector(`[data-dag-task-row="${CSS.escape(at)}"]`) : null;
-    const el = row?.querySelector(of === "priority" ? "[data-dag-task-priority]" : "[data-dag-task-open]") ?? row;
-    k.menuFor(of, k.selection.targetsFor(at), el);
+    k.menuFor(of, k.selection.targetsFor(at), anchorOf(e.target, of), at ?? undefined);
   } else if (key === "x" && at) {
     e.preventDefault();
     k.selection.pick(at, false);
@@ -600,11 +641,12 @@ function bareKey(k: ListKeys, e: KeyboardEvent, key: string, at: string | null, 
 }
 
 /**
- * The list's keys, while one of its rows holds the focus (`TASK_KEYS`): J/K or the arrows walk it
- * (with Shift, selecting as they go), X selects, Ctrl+Enter checks, S, P, D and M open the row's
- * status, priority, date and project menus — whose own keys (`1`–`7`, `1`–`4` and `0`) pick — W
- * puts it into the week or out, T picks it for today or puts it back, L adds a line to its log, and
- * Escape lets go. With a selection each acts on all of it. Enter is the title's own: it opens.
+ * The keys, while a row of a list or a card of a board holds the focus (`TASK_KEYS`): J/K or the
+ * arrows walk them (with Shift, selecting as they go), and on a board Left and Right cross to the
+ * next column; X selects, Ctrl+Enter checks, S, P, D and M open the status, priority, date and
+ * project menus — whose own keys (`1`–`7`, `1`–`4` and `0`) pick — W puts a task into the week or
+ * out, T picks it for today or puts it back, L adds a line to its log, and Escape lets go. With a
+ * selection each acts on all of it. Enter is the title's own: it opens.
  * Space is the leader's.
  */
 export function useListKeys(k: ListKeys) {
@@ -612,12 +654,12 @@ export function useListKeys(k: ListKeys) {
   const now = usePlanNow();
   return (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.metaKey || isTyping(e.target) || leaderTakes(e.key, leader)) return;
-    const at = (e.target as Element).closest?.("[data-dag-task-row]")?.getAttribute("data-dag-task-row") ?? null;
+    const at = taskAt(e.target);
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    const step = STEP[key];
-    if (step && !e.ctrlKey) {
+    const arrow = e.ctrlKey ? null : arrowTo(k, key, at);
+    if (arrow) {
       e.preventDefault();
-      walkBy(k, at, step, e.shiftKey);
+      moveTo(k, at, arrow.to, e.shiftKey);
     } else if (key === "Enter" && e.ctrlKey) {
       e.preventDefault();
       check(k, at);
@@ -628,8 +670,10 @@ export function useListKeys(k: ListKeys) {
 interface PageKeys {
   /** The New task row's field, where there is one to type into: `N` goes there. */
   field?: RefObject<HTMLInputElement | null>;
-  /** `C`, and `N` with no row: the New task dialog. */
+  /** `C`, and `N` with nowhere to type: the New task dialog. */
   ask(): void;
+  /** `N` on a board, which types into a column (#732); `loose` is from nowhere in particular. */
+  add?(loose: boolean): void;
   /** What `ask` makes where it is not a task: find and run offers no *New task in this place* there. */
   makes?: "project";
   /** J or K from nowhere in particular. Absent on a page with no list to walk. */
@@ -643,15 +687,20 @@ interface PageKeys {
 const elsewhere = (e: globalThis.KeyboardEvent): boolean =>
   e.defaultPrevented || isTyping(e.target) || !!(e.target as Element | null)?.closest?.("[role=menu], [data-dag-dialog]");
 
+/** `N` makes a place to type in: the New task row, else a board's column, else the dialog. */
+function typeNew(p: PageKeys, loose: boolean) {
+  if (p.field) p.field.current?.focus();
+  else if (p.add) p.add(loose);
+  else p.ask();
+}
+
 function pageKey(p: PageKeys, e: globalThis.KeyboardEvent) {
   const key = e.key.toLowerCase();
   const loose = e.target === document.body || e.target === document.documentElement;
-  if (key === "n" && p.field) {
+  if (key === "c" || key === "n") {
     e.preventDefault();
-    p.field.current?.focus();
-  } else if (key === "c" || key === "n") {
-    e.preventDefault();
-    p.ask();
+    if (key === "n") typeNew(p, loose);
+    else p.ask();
   } else if (loose && (key === "j" || key === "k") && p.first) {
     e.preventDefault();
     p.first();
@@ -661,7 +710,8 @@ function pageKey(p: PageKeys, e: globalThis.KeyboardEvent) {
 }
 
 /**
- * The page's keys, from anywhere on it: `N` puts the caret in the New task row, `C` opens the dialog,
+ * The page's keys, from anywhere on it: `N` puts the caret in the New task row (on a board, in a
+ * column's box), `C` opens the dialog,
  * J or K goes to the first row and Escape lets go — bare keys, never one typed into a field, aimed at
  * a menu or a dialog, or after the leader.
  */
@@ -745,6 +795,8 @@ interface PropertyContext {
   pickDate(rows: Row[]): void;
   /** What a state picked does, where the place has more to say than the write. */
   setState?(rows: Row[], state: TaskState): void;
+  /** After a pick has been written: a board follows the card it moved (#732). */
+  picked?(): void;
   /** *Hand to*, *Take back*, *Send back…* for one task (#733), `useTaskPickers`' `handing`. */
   hand?(row: Row): MenuRow[];
 }
@@ -753,9 +805,11 @@ function stateRows(rows: Row[], c: PropertyContext): MenuRow[] {
   const one = rows.length === 1 ? rows[0]! : null;
   const states = statusRows(one?.task.state ?? null, (state) => {
     const targets = rows.filter((r) => r.task.state !== state);
-    if (!targets.length) return;
-    if (c.setState) c.setState(targets, state);
-    else void c.writes.changeAll(targets, { state });
+    if (targets.length) {
+      if (c.setState) c.setState(targets, state);
+      else void c.writes.changeAll(targets, { state });
+    }
+    c.picked?.();
   });
   /* One task's menu also says how it stands to the others (#718). */
   if (!one) return states;
@@ -777,15 +831,22 @@ export function propertyRows(m: PropertyMenu, c: PropertyContext): MenuRow[] {
       return priorityRows(one ? (one.task.priority ?? null) : ("\u0000" as Priority), (priority) => {
         const targets = m.rows.filter((r) => (r.task.priority ?? null) !== priority);
         if (targets.length) void c.writes.changeAll(targets, { priority });
+        c.picked?.();
       });
     case "due":
       return dueRows(
         one?.task.due ?? null,
-        (due) => void c.writes.changeAll(m.rows, { due }),
+        (due) => {
+          void c.writes.changeAll(m.rows, { due });
+          c.picked?.();
+        },
         () => c.pickDate(m.rows),
       );
     case "project":
-      return projectRows(c.projects, one ? (one.project?.name ?? null) : "\u0000", (name) => void c.writes.moveAll(m.rows, name));
+      return projectRows(c.projects, one ? (one.project?.name ?? null) : "\u0000", (name) => {
+        void c.writes.moveAll(m.rows, name);
+        c.picked?.();
+      });
   }
 }
 

@@ -243,8 +243,8 @@ async function answerQuestionTwo(page) {
 
 /**
  * The tasks as a board, with the sidebar put away: the picture is the page, not the window. On a
- * phone the columns are one under another, and the crop starts at *Todo*, as the drawing's board
- * does: Inbox and Backlog above it hold one task each.
+ * phone the columns stand side by side and the board scrolls to them, so the crop starts at *Todo*:
+ * Inbox and Backlog are before it.
  */
 async function tasksAsBoard(page, crop) {
   await page.locator('[data-dag-tasks-layout="board"]').click();
@@ -252,15 +252,8 @@ async function tasksAsBoard(page, crop) {
   await alone(page);
   if (crop === "phone") {
     await page.locator('[data-dag-tasks-column="todo"]').evaluate((el) => {
-      let box = el.parentElement;
-      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY)))
-        box = box.parentElement;
-      if (!box) return;
-      /* Below the filter bar, which sticks to the top of what scrolls. */
-      const under = [...box.querySelectorAll("*")]
-        .filter((e) => getComputedStyle(e).position === "sticky")
-        .reduce((y, e) => Math.max(y, e.getBoundingClientRect().bottom), box.getBoundingClientRect().top);
-      box.scrollTop += el.getBoundingClientRect().top - under - 12;
+      const board = el.parentElement;
+      board.scrollLeft += el.getBoundingClientRect().left - board.getBoundingClientRect().left - 12;
     });
     await page.waitForTimeout(200);
   }

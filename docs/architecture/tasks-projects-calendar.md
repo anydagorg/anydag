@@ -56,7 +56,7 @@ removed it, because the places are in the sidebar now.
   *Done* group in All tasks, never overdue, and on the page a quiet name and a filled mark with no line through it (#664). A missing state, or one that names none of the seven,
   reads as Inbox and its line is left as it is, as an unknown priority is. The order on the page is
   in progress, in review, todo, inbox, backlog, then done and cancelled (`compareTasks`); the board's
-  columns run the way work moves, the seven in `STATES`' order.
+  columns are the seven in `STATES`' order, the order the marks fill (#732).
 - **A number is given, never chosen** (T2.1, `server/tasknumber.ts`). One count for the vault, kept
   in `.anydag/tasks.json` as `{"last": 31}` so it travels with the folder and syncs (merged by the
   larger `last`, `server/sync/merge.ts`). Every mint reads the file, adds one — above the highest
@@ -219,7 +219,7 @@ by surface, is *The task screens* in `DESIGN.md`, and `npm run check:design` hol
   no chip. No reader takes a project's `hue:`: a file that still has one reads as any other, the line
   is kept byte for byte by every write, and only the conversion command takes it out (*Converting the
   old lines*). A tag keeps its own colour, which says nothing of a state or a project.
-- **The accent is for what acts**: *New task*, a focus ring, a selected row and a menu's tick, a
+- **The accent is for what acts**: *New task*, a focus ring, a selected row or card and a menu's tick, a
   column a task is dragged onto (`accentSoft` and the outline), a link. A field in use in the Filter
   card and the fading mark on a task just made are `paper200`, since neither is a selection. A
   board's card is `card` on its column's `paper100`.
@@ -307,7 +307,7 @@ Names claimed, grepped first: `data-dag-find-new-task`, `data-dag-caught`, `data
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it. Words typed also offer *New event* (*Making an event*) and *New task*, and `Ctrl/⌘+Enter` makes it: a task in Inbox, nothing opened (*A task from anywhere*) |
 | *This week*, `?tasks=week` | where the module opens: the week in four bands, its count on the header, a carried row's three answers and Todo pulled beside it (*This week* below) |
-| the All tasks page, `?tasks=1` | one page header (#668): *All tasks*, then the count (*13 tasks, 2 overdue*), **Filter**, **Display**, **New task** and More — there is no *Week*, *Open*, *Done*, *All* switch since #724 — over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between — a card carries its priority, tags, project, check items and due date, and each column is in Display's order; **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; **where it is made is where it lands** — Inbox from anywhere, a project's Backlog with a project filter on (T4.0); the board keeps a box at the foot of each column |
+| the All tasks page, `?tasks=1` | one page header (#668): *All tasks*, then the count (*13 tasks, 2 overdue*), **Filter**, **Display**, **New task** and More — there is no *Week*, *Open*, *Done*, *All* switch since #724 — over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between (*A list drawn as a board*, below); **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; **where it is made is where it lands** — Inbox from anywhere, a project's Backlog with a project filter on (T4.0); on the board a column's `+`, or `N`, opens the New task box in that column |
 | Inbox, `?tasks=inbox` | the place of its own (T4.0, T5.0): the page header says *Inbox* with how many there are (*2 to decide*) and *New task*, and draws no tabs, Filter or Display; the list is the tasks in state Inbox, the one changed last first; the row in hand offers *This week*, *Todo*, *Backlog* and *Cancel* — one click each, or `W` and `S` with `2`/`3`/`7` — each one `POST /__board/task/plan` of the state and the week, leaving the row where it was until the toast's *Undo* (one plan write too); empty, it is the one form for an empty state — *Inbox is empty*, one sentence, *New task* |
 | the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then the file's *Tags* and *Backlinks* — all of it its **Details** in the side panel, one property line each (#670, *Details* below), opened and folded by the window row's *Details*; and under the title, whether Details is open or not, **the property line** (#679, *The property line* below): its state mark and status, priority, project and due date, then its tags, as words that open the same menus; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Turn into a note*, *an event* and *a project*, and a plain note's *Turn into a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
@@ -406,9 +406,10 @@ Twelve things are load-bearing:
 
 Which place of the module is shown is the address's (`tasks=week` or `tasks=1`, `tasksPlaceOf` in
 `src/ui/taskPlaces.ts`). Which layout, Order, Display and Filter a place shows is what that place
-remembers (*Kept views* below). The list reads what is
-being worked on first and the board's columns run the way work moves, so the seven states come in
-two orders. The board shows every state, and on the list Done and Cancelled fold to their heading.
+remembers (*Kept views* below); the board's own folded columns are `dag:tasks-boards` (*A list drawn
+as a board*, below). The list reads what needs the person first and the board's columns run in the
+marks' order, so the seven states come in two orders. The board shows every state, and on the list
+Done and Cancelled fold to their heading.
 Under 720px of page a row keeps its mark, number, title and date (and its tags, folded to their
 *+n*), and the project and priority slots go (a container query on `.dag-tasks`, so a docked sidebar
 narrows it too). A filter that matches nothing says what it searched and offers *Clear the filter*.
@@ -420,7 +421,7 @@ narrows it too). A filter that matches nothing says what it searched and offers 
 with no drawing in them (`test/task-view.test.ts`); the menus and the bar are `TasksBar.tsx`. **They live
 in the page header** (#668, decisions 3.2 and 4.0): there is no filter line under it. `TasksView` is
 handed a `PageHeader` and calls it with its count, Filter (`FilterPopover`, a card: the
-field, the chips, the tag), Display (`TasksMenu`: *List* or *Board* as two radio rows, then *Order:
+field, the chips, the tag), Display (`TasksMenu`: *List* or *Board* as two radio rows, a pick shutting the menu, then *Order:
 …*, a row that opens the Order menu in its place as a filter field opens its values, then on the list
 the groups and the columns) and *New task*, which shortens to *New* when the header is short of room.
 Filter says how many filters are on as a number after its word, since its chips are inside it. *Show
@@ -506,6 +507,50 @@ tasks as* (the List/Board switch at the header's end) and the Order button are g
   is. The focused row and the one just made stay drawn wherever the list is scrolled, so a menu has
   its row and *scrolled into view* has its target. Up to 100 rows, every row is drawn, as before.
 
+**A list drawn as a board** (#732, decisions T4.3, T4.4 and T5.0; *A list drawn as a board* in
+`DESIGN.md`). It is the tasks' own, in `src/ui/TaskBoard.tsx`, and knows nothing of the diagram
+canvas: no `.board.md`, no `src/edit/`. The rules with no drawing in them are
+`src/ui/taskColumns.ts` (`test/task-board.test.ts`); what a row and a card both say of a task is
+`src/ui/taskFacts.tsx`. All tasks and a project's page share the rest, `useTaskBoard`
+(`src/ui/useTaskBoard.ts`): the columns, the selection and the keys across whichever layout is
+drawn, the focus that follows a card, and the one given back when the layout changes.
+
+- **A place remembers its layout.** All tasks and a kept view keep *List* or *Board* in their view
+  (`layout`, `src/ui/viewMemory.ts`, *Kept views*), so a kept view can be kept as a board and a
+  link to a project's or a tag's tasks is drawn as the place was left. A project's page is no
+  filter of All tasks and keeps its own, and every place keeps the columns folded by hand
+  (`ListPlace` in `src/ui/taskLayout.ts`): JSON in `dag:tasks-boards`, per browser and per vault
+  (`PER_VAULT`), written with `writeLocal` and read with `readPref`, so a snapshot reads none and
+  draws the list. Inbox and This week are only lists: one is a single state, the other's bands are
+  days. Every holder of that JSON hears a choice, so a page kept behind another tab does not write
+  an old one back over it.
+- **Columns** are `boardColumns`: the groups by state, put in `STATES`' order, each in Display's
+  Order with the overdue task first. `isFolded` folds an empty one, and Inbox and
+  Cancelled (`FOLDED_FIRST`) whatever they hold; only a choice that differs from that is kept
+  (`withFold`), so a column opened and shut again follows its count once more. A column draws
+  `COLUMN_CAP` (50) cards and *N more*, which draws the next fifty; a card past the cap that has the
+  focus, is asked for or was just made stays drawn. That cap, with each column scrolling on its own,
+  is why two hundred cards scroll as fifty do.
+- **A card moves by one write, the row's.** A drop, and `S` and a number on one card, both go
+  through the page's `onCheck` and `change`, so `POST /__board/task`, which re-reads and retries on
+  the server (`recompute`), with its one log line. A refusal comes back with the server's words
+  (`setTask`'s `refused`), which the page says at the foot (`setNotice`) while the card goes back to
+  its column. A drag (a pointer
+  press through `startDrag`; a finger holds first, as in the sidebar) moves the one card, and its
+  toast's *Undo* writes the old state back. The card in the hand is a copy on `document.body` with
+  its `data-dag-*` taken off, so a selector for a task still finds one card.
+- **The keys are the row's**, plus Left and Right to the card beside, and `N` for a New task box in
+  the focused card's column (with none, where a new task lands: Inbox, or a project's Backlog). `S`, `P`, `D` or `M` and a pick leaves the focus on the
+  card wherever it went (`TaskBoardHandle.focus`): its column is opened if folded, drawn far enough,
+  and scrolled to. A folded column opened for the focus folds again when the focus leaves it. A card
+  that changes column is a new element, and the focus lost with the old one is put back — a list
+  read late can send a card to its old column and on again.
+- **Changing layout** keeps the Filter, which is the page's and not the layout's, and gives the focus
+  back to the task that had it last: on the list it opens the folded group first when that is what
+  hides it.
+- **Under 720px of page** the columns stay side by side with scroll snapping, one 82% of the width;
+  a drag near an edge scrolls them.
+
 **A template is not a task.** A note in the vault's templates folder (*Note templates*, [`notes.md`](notes.md))
 that carries `kind: task`, `kind: project`, a `project:` or a `start:` is a note to copy, not work to do, and is left out of
 `tasks`, `projects`, `joins` and `events` in `/__board/list`, the feed and the index — so the Tasks page, the
@@ -522,13 +567,16 @@ Names claimed, grepped first: `dag-task-*`, `dag-tasks*`, `dag-taskbar*`, `dag-e
 `dag-tasks-kbd`, `data-dag-task-menu*`,
 `data-dag-task-toast`, `data-dag-task-undo`, `data-dag-task-items`, `data-dag-task-page`,
 `data-dag-task-changed`, `data-dag-task-more`, `dag-tasks-new*`, `dag-tasks-pill*`, `dag-task-dialog*`,
-`dag-tasks__new`, `dag-tasks__head-add`, `data-dag-task-new*`, `data-dag-task-dialog*`, `data-dag-tasks-new`,
+`dag-tasks__new`, `dag-tasks__head-add`, `dag-tasks__columns`, `dag-tasks__column`, `dag-tasks__fold*`,
+`dag-tasks__strip*`, `dag-tasks__over-tick`, `dag-tasks__cards`, `dag-tasks__card*`, `dag-tasks__more-cards`,
+`data-dag-tasks-column*`, `data-dag-tasks-fold`, `data-dag-tasks-over`, `data-dag-tasks-carrying`,
+`data-dag-task-card`, `data-dag-task-lifted`, `data-dag-task-held`, `data-dag-task-dragging`, `data-dag-task-new*`, `data-dag-task-dialog*`, `data-dag-tasks-new`,
 `data-dag-tasks-group-add`, `data-fresh` on a row, the keyframes `dag-tasks-fresh`, `dag-taskpanel*`,
 `dag-taskline-pills`, `dag-taskstep*`, `dag-linked-from*`, `dag-note-view__mark`, `data-task-panel`,
 `data-dag-taskstep*`, `data-dag-taskpanel-toggle`, `data-dag-linked-from*`, the storage key `dag:task-panel`, `data-dag-task-priority`, `data-dag-taskbar-priority`,
 `data-dag-taskbar-priority-menu`, `data-dag-taskline-priority`, `data-dag-embed-priority`, `data-priority`
 on `.dag-task-priority`, `data-dag-tasks-none`, `data-dag-tasks-clear-filter`,
-`data-today` on a due date, the storage key `dag:tasks-view`,
+`data-today` on a due date, the storage keys `dag:tasks-view` and `dag:tasks-boards`,
 the preference `dag:tasks-display`, `data-dag-tasks-grouped`, `data-hide-*` on `.dag-tasks`, `data-selected` on a row, `data-dag-tasks-chip*`, `data-dag-tasks-clear-all`, `data-dag-tasks-filter-button`, `data-dag-tasks-filter-field`, `data-dag-tasks-filter-value`, `data-dag-tasks-order*`, `data-dag-tasks-then*`, `data-dag-tasks-display-button`, `data-dag-tasks-group-by`, `data-dag-tasks-column-toggle`, `data-dag-tasks-twisty`, `data-dag-tasks-folded`, `data-dag-task-slot`, `data-dag-task-number`, `data-dag-task-waiting`, `data-dag-task-glyph-*`, `dag-tasks__num`, `dag-tasks__sub`, `dag-tasks__slot*`, `dag-tasks__waiting` (#723), `data-dag-tasks-bulk*`, `data-dag-tasks-notice*`, `dag-tasks__chip*`, `dag-tasks__line-button`, `dag-tasks__card-due`, `dag-tasks__bulk*`, the event `dag:place-file` (in `test/prefs.test.ts`'s list), and the query key
 `tasks`. The places under Tasks (#724) claim `dag:tasks-open`, `dag:tasks-pins`,
 `data-dag-tasks-place`, `data-dag-sidebar-task-place`, `data-dag-sidebar-task-count`,
@@ -1027,8 +1075,13 @@ under the editor once the editor is up. What is load-bearing:
   no new MCP tool: `project_set` and `task_set` already do all of it.
 - A hidden tab's page answers no key (`off` on `usePageKeys`).
 
-Out of this: a board of the project's tasks in its page (#732), a timeline, Overview and Tasks tabs,
-and the goal in Details.
+- **Display offers *List* or *Board*** (#732; *A list drawn as a board*, above). The board takes the
+  place of the milestone groups, the *New task* row and *Add milestone* — `N` types into a column,
+  and a card with no project in hand goes to Backlog — and stands in the reading column, scrolling
+  sideways, as tall as its tallest column up to most of the window
+  (`.dag-projectpage > .dag-tasks__columns`). *Fold finished milestones* is offered on the list only.
+
+Out of this: a timeline, Overview and Tasks tabs, and the goal in Details.
 
 Names claimed, grepped first: `dag-projectpage*`, `dag-projects*`, `dag-project-bar`,
 `dag-projectbar__milestones`, `dag-milestone-dialog*`, `dag-note-view__page--project`,

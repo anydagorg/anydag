@@ -24,6 +24,7 @@ import {
   TASKS_PLACES,
   TASK_PANEL,
   TASKS_VIEW,
+  TASKS_BOARDS,
   TELEMETRY_PENDING,
   WEEK_START,
   VAULT_PREF_KEYS,
@@ -173,6 +174,8 @@ describe("the preference list", () => {
       TASKS_VIEW,
       /* What each Tasks place remembers (#731): view state of this device, naming this vault's notes by id. */
       TASKS_PLACES,
+      /* How each board was left (#732): its folded columns, and a project's page as a list or a board. */
+      TASKS_BOARDS,
       TASK_PANEL,
       QUIZ_ABOUT,
       SETTINGS_TAB,
@@ -228,6 +231,9 @@ describe("the preference list", () => {
        account nor the vault's settings get it. */
     expect(PREF_KEYS as readonly string[]).not.toContain(TASKS_PLACES);
     expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_PLACES);
+    /* Nor how each board was left (#732), for the same reason. */
+    expect(PREF_KEYS as readonly string[]).not.toContain(TASKS_BOARDS);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_BOARDS);
     /* Nor whether a run's About panel is folded away. */
     expect(PREF_KEYS as readonly string[]).not.toContain(QUIZ_ABOUT);
     /* Nor which tab of the Settings modal was open last. */

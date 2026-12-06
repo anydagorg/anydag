@@ -129,7 +129,7 @@ colour**, so the page reads the same in the two Neutrals, state for state.
 | A band, a board's column, the sidebar | `paper100` | `dag-tasks__head`, `dag-week__todo-head`, `dag-tasks__column`, `dag-sidebar` |
 | The row open beside the list | `paper200`, and heavy | a current `dag-listrow` |
 | A row under the pointer | `paper100` | `dag-listrow` |
-| A selected row; a column or a target a task is dragged onto | `accentSoft` with an `accent` outline, and on the row the tick | a selected `dag-listrow`, `data-dag-tasks-over`, `data-dag-taskdrop` |
+| A selected row or card; a column or a target a task is dragged onto | `accentSoft` with an `accent` outline, and on the row and the card the tick | a selected `dag-listrow`, a `dag-tasks__card` with `data-selected`, `data-dag-tasks-over`, `data-dag-taskdrop` |
 | A target that would refuse a drag | a dashed `slate` outline, and the reason in words | `data-dag-taskdrop`, `dag-taskghost` |
 | The row the keys are on | the `accent` ring | `dag-listrow__main` |
 | *New task* | `accent` with `card` text, the one strong shape | `dag-button--primary` |
@@ -138,12 +138,12 @@ colour**, so the page reads the same in the two Neutrals, state for state.
 | A fact, a number, a date, a project's name, the app's lines in a log | `slate` | `dag-voice-fact`, `dag-tasks__num`, `dag-task-due`, `dag-project-chip` |
 | *Overdue* | `dangerText`, heavy, first in its band | `data-overdue`, `data-late`, `data-dag-fileline-due` |
 | *Waiting for you*, *Blocked by* | `ink`, heavy: it needs you, and nothing failed | `dag-tasks__waiting`, `dag-tasks__blocked` |
-| A finished row | `slate` words, the mark filled | `dag-tasks__row`, `data-done` |
+| A finished row or card | `slate` words, a row's mark filled | `dag-tasks__row`, `dag-tasks__card`, `data-done` |
 
 - **No state, priority, project or bar has a hue**: done is not green and urgent is not red. Each is
   told by a mark's shape, a count of bars, a word or a length.
-- **The accent appears on a task screen only** on *New task*, a focus ring, a selection (a row, a
-  menu's tick), a drop target and a link. A filter's field in use (`dag-tasks__chip`) is a choice,
+- **The accent appears on a task screen only** on *New task*, a focus ring, a selection (a row, a card,
+  a menu's tick), a drop target and a link. A filter's field in use (`dag-tasks__chip`) is a choice,
   not a selection, so it is `paper200`; a task just made is marked in `paper200` too, and fades.
 - **`dangerText` is *Overdue***, and besides it only the words of a write that failed
   (`dag-tasks__add-problem`, `dag-taskpick__problem`), which is danger's own job above.
@@ -151,7 +151,7 @@ colour**, so the page reads the same in the two Neutrals, state for state.
   nothing about a state or a project.
 - `npm run check:design` holds this: no rule for a part of a task screen reads a theme colour with a
   hue other than the accent and `dangerText`, nor a tag's own hue or a tint; the accent is on
-  a focus ring, a drop target or a menu's tick; `dangerText` is on an overdue date or a failure; and
+  a focus ring, a drop target, a menu's tick or a selected card; `dangerText` is on an overdue date or a failure; and
   each surface above reads its role. The calendar's task marks are slate by the same rules; the rest
   of its colour is in [The calendar's surfaces](#the-calendars-surfaces), below.
 
@@ -454,6 +454,46 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
   (`data-needs`, `data-overdue`, `dag-tasks__blocked`). What each part wears is *The task screens*,
   under *Colour roles*.
 
+### A list drawn as a board
+
+A list of tasks is a list or a board, by *List* and *Board* at the top of Display (#732, decisions
+T4.3, T4.4 and T5.0 of the design refresh), in `TaskBoard` (`src/ui/TaskBoard.tsx`). All tasks, a
+project's tasks — on its page — and a kept view offer both, and each remembers which it was (All tasks
+and a kept view in their view, a project's page in its own); Inbox and This week are only lists.
+Changing from one to the other keeps the Filter, and the task that had the focus has it again.
+
+- **The columns are the seven states**, in the order the marks fill and the keys `1` to `7` pick
+  them: Inbox, Backlog, Todo, In progress, In review, Done, Cancelled. A column is a band
+  (`dag-tasks__column`) under its mark, its name, how many it holds and a `+`, as tall as the page
+  and scrolling on its own, so its heading stays where a card is dropped. Inside a column the tasks
+  are in Display's Order, the overdue one first.
+- **A column with nothing in it folds** to its mark, its count and its name written down a strip
+  (`data-folded`), the whole strip one button; **Inbox and Cancelled start folded** whatever they
+  hold. A heading folds its column by hand, a strip opens it, and the place remembers the choice.
+- **A long column ends with how many more it holds**: it draws `COLUMN_CAP` cards, then *150 more*,
+  which draws the next of them.
+- **A card is a task** (`dag-tasks__card`): its number, its title and **one line of facts**
+  (`dag-tasks__card-facts`) — what needs the person first (*Overdue, Tue 1 Dec*, *Waiting for you*),
+  then the project, the priority, the date (*Due Sat 12 Dec*, said in full where no column says what
+  it is), the sub-tasks, *Blocked by #29*, the check items and a tag. A fact with no room is left out
+  whole, and the project's name gives way first. **No state mark**: the column says the state.
+- **A card is moved by dragging it to a column, or by `S` and a number** with no drag; the arrows
+  walk the cards and cross the columns, and the focus goes with a card the keys moved. A drop offers
+  Undo, and so does `S` and a number on one card. **A drop the server refuses says why**, at the
+  foot and in the server's own words, and the card is back in its column. A column that would take the card says so with the accent's tint, a heavier outline and a
+  tick (`data-dag-tasks-over`), never a tint alone.
+- **A card keeps a row's states by its own means**: selected is a fill, an outline and a tick; the
+  focus is the one ring around the whole card; and, as in a row, **only *Overdue*, *Waiting for you*
+  and *Blocked by* are heavy**.
+- **Under 720px of page the columns stay side by side** and the board scrolls sideways, a column
+  nearly filling the page with the next one's edge in sight; every target grows to 44px.
+- **On a project's page the board stands where the rows stood**, under the goal and in the reading
+  column, scrolling sideways, no taller than most of the window; its cards name no project, and
+  milestones, their *Add milestone* and the *New task* row are the list's.
+- `npm run check:design` holds three parts of this: each of a card's states and a column taking a
+  card is drawn by a rule that sets more than a `color`, no part of a card is heavy unless it needs
+  the person, and a card's title is never struck through.
+
 ### Inbox
 
 Inbox is a place of its own (#725, decisions T4.0 and T5.0), not a band on the Tasks page: the tasks
@@ -555,7 +595,8 @@ over is a task with a `who:`, and every page that draws it reads that.
   task an agent holds, *Open the chat* (the Assistant's) and *Take back from …*. The word opens a
   `TasksMenu` (`data-dag-hand-menu`).
 - **While an agent works a task, its mark turns** (`data-dag-task-glyph-turning`): In progress and
-  a `who:`, the one rule (`worked`, `src/note/handoff.ts`) on the row, the card and the task's page.
+  a `who:`, the one rule (`worked`, `src/note/handoff.ts`) on the row, the board's card (which has no
+  other state mark: its column says the state) and the task's page.
   It is the one thing on a task screen that loops, slower than a spinner (`--motion-turn`, 2.4s),
   because that work takes minutes; it has no colour of its own, and reduced motion stops it, which
   leaves the half-filled mark and the words *With the Assistant* to say it.
@@ -589,6 +630,7 @@ hints and find and run print.
 | Key | What it does |
 |---|---|
 | `J` `K` | The task after or before, as the arrows do; with `Shift`, selecting as they go |
+| `←` `→` | On a board, the card in the next column that has one |
 | `Enter` | Opens it beside the list; pressed again, as a page in its own tab |
 | `Ctrl+Enter` | Finishes it, or reopens it (`⌘` on macOS) |
 | `S` | Its state, then `1` to `7` |
@@ -598,7 +640,7 @@ hints and find and run print.
 | `M` | Its project: a line in the file, which stays where it is |
 | `L` | A line for its log, typed over the list (`dag-logline`) |
 | `X` | Selects it |
-| `N`, `C` | A new task in this place; a new task with a description |
+| `N`, `C` | A new task in this place — on a board, typed into the column the keys are in; a new task with a description |
 | `Esc` | Lets go of the selection, then of the filter; then closes the task beside the list |
 
 - **The bar at the foot says how many are selected**, on every list.
@@ -1356,7 +1398,8 @@ decisions T4.0 and T5.3 of the design refresh).
 - **A milestone's heading is its twisty**: its name, its date, and *1 of 3*; its `⋯` renames it, sets
   its date or removes it. One whose every task is finished **folds and says how many it holds**
   (*2 tasks*), unless Display's *Fold finished milestones* is off.
-- **A title typed under the rows lands in the project's Backlog.**
+- **A title typed under the rows lands in the project's Backlog.** *Display* draws the same tasks as
+  a board instead (*A list drawn as a board*), where `N` types a task into a column.
 - `npm run check:design` holds the colour: no rule for a part of a project reads a theme colour that
   is not ink, slate, paper, card or an outline.
 
@@ -1625,7 +1668,7 @@ sheet. A chord is never typed into a label.
 - **Nothing loops except work in flight.** The three spinners, a task's mark while an agent works
   it (`--motion-turn`, *A task handed to an agent*) and the *Saved* tick's fade have a period rather
   than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a new task row's
-  highlight (`dag-tasks__row`) are one answer each. Those six values are the chrome-local
+  highlight (`dag-tasks__row`, and a card's on the board) are one answer each. Those six values are the chrome-local
   `--motion-*` names in `24-motion.css`, so **every transition and animation reads a name and no
   rule types a time**; `check:literals` fails a seventh.
 - **Reduced motion turns movement off.** One `prefers-reduced-motion` block, the last rule in

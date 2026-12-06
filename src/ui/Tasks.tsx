@@ -1,14 +1,4 @@
-import {
-  ChevronDown,
-  CornerDownRight,
-  FileText,
-  List,
-  ListChecks,
-  MoreHorizontal,
-  Plus,
-  Search,
-  SquareKanban,
-} from "lucide-react";
+import { ChevronDown, FileText, MoreHorizontal, Plus, Search } from "lucide-react";
 import { worked } from "@/note/handoff";
 import {
   useCallback,
@@ -19,68 +9,67 @@ import {
   useState,
   type CSSProperties,
   type HTMLAttributes,
-  type KeyboardEvent,
   type MutableRefObject,
   type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 
-import { createNote, type BoardTree } from "@/board/useBoard";
+import type { BoardTree } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
-import { withJoin } from "@/note/project";
 import {
   numberText,
   overdue,
   PRIORITY_LABEL,
-  STATE_LABEL,
-  STATES,
   TASKS_FOLDER_DEFAULT,
-  withTask,
-  titleStem,
   today,
   finished,
   landingOf,
   type Priority,
   type Task,
-  type TaskChange,
   type TaskState,
 } from "@/note/task";
-import type { RelationFacts } from "@/note/relations";
-import { withTags } from "@/note/tags";
 import { hasWords, missingProject, wordsOf } from "@/note/keptview";
-import { LOCK_HINT, refuseLocked } from "@/settings/lock";
+import { refuseLocked } from "@/settings/lock";
 
 import { Button, IconButton } from "./controls";
 import { FilterPopover } from "./HeaderPopover";
 import { ListRow } from "./ListRow";
-import { startDrag } from "./pointerDrag";
 import { PageLoading, StateForm } from "./StateForm";
 import { ProjectChip } from "./ProjectBar";
 import { TagChips, TagSelect } from "./tags/TagFilter";
-import { displayRows, filterFieldRows, filterValueRows, FilterChip, orderRow, orderRows, filterValue } from "./TasksBar";
-import { DueLabel, PriorityMark, StatusButton, TaskGlyph } from "./TaskGlyph";
+import {
+  displayRows,
+  filterFieldRows,
+  filterValueRows,
+  FilterChip,
+  layoutRows,
+  orderRow,
+  orderRows,
+  filterValue,
+} from "./TasksBar";
+import { TaskBoard, type Into } from "./TaskBoard";
+import type { ColumnFolds } from "./taskColumns";
+import { pickOnClick, RelationWords } from "./taskFacts";
+import { DueLabel, PriorityMark, StatusButton } from "./TaskGlyph";
 import { PlanMark, usePlanNow } from "./TaskPlan";
 import { displayPart, LineButton, newTaskAction } from "./taskHeader";
 import { NO_SPLIT, TaskSplit, type Split } from "./TaskBeside";
-import { countLine, needsYou, rememberOrder, waitingOn, type Counted } from "./taskModel";
+import { countLine, needsYou, waitingOn, type Counted } from "./taskModel";
+import type { TasksLayout } from "./taskLayout";
+import { useTaskBoard, type FollowedMenu } from "./useTaskBoard";
 import {
   leaf,
   placed,
   propertyLabel,
-  propertyMenus,
   propertyRows,
   TaskLayers,
-  useListKeys,
   usePageKeys,
   useRowFocus,
-  useRowSelection,
   useTaskPickers,
   useTaskRows,
   useTaskWrites,
   type Placed,
-  type PropertyMenu,
   type Row,
 } from "./taskList";
 import { withKey } from "./taskKeys";
@@ -112,6 +101,10 @@ import { drawn, offsetsOf, windowFor, type Window } from "./virtual";
  * The Tasks page's whole list: every note that is a task, as a list or as a board. *This week*, the
  * module's first place, is `ThisWeek.tsx` (#726); what the two share is `taskList.tsx`.
  *
+ * **The board is the same tasks in the other layout** (#732, `TaskBoard.tsx`): the same Filter, the
+ * same writes, the same keys on a card as on a row, and a card dropped on a column is the state
+ * change the menu makes, with an Undo.
+ *
  * A task is a note whose frontmatter has a `status:`, so nothing here is a copy of anything: the
  * rows are `/__board/list`'s `tasks` and `titles`, kept current by the change feed, and every change
  * made here is one `POST /__board/task` — the status and due lines of that file and nothing else.
@@ -123,46 +116,16 @@ import { drawn, offsetsOf, windowFor, type Window } from "./virtual";
  * mis-click is undone where it happened. The three statuses are in the row's menu.
  */
 
-type TasksLayout = "list" | "board";
-
 /** How long a task just made is tinted where it landed. */
 const FRESH_MS = 1600;
+
+const NO_FOLDS: ColumnFolds = {};
 
 /** The one project a filter shows, which is where a new task goes; not one a kept view names and no note is (#731). */
 function oneProject({ project }: TaskFilters): string | null {
   const [one, ...more] = project;
   return one && !more.length && missingProject(one) === undefined ? one : null;
 }
-
-/** Where a task typed into the page goes: the vault's tasks folder, with the project and the tag shown. */
-interface Into {
-  folder: string;
-  tag?: string;
-  /** What the project the page is showing is called: the task's `project:` line. */
-  project?: string;
-}
-
-/**
- * List or Board, at the top of the Display menu (#668): one choice of two, so two radio rows. It was a
- * switch at the end of the header, which is the place of the page's views (Open, Done, All).
- */
-const layoutRows = (layout: TasksLayout, onLayout: (next: TasksLayout) => void): MenuRow[] => [
-  { kind: "heading", key: "h-layout", label: "Layout" },
-  ...[
-    { value: "list" as const, label: "List", Icon: List },
-    { value: "board" as const, label: "Board", Icon: SquareKanban },
-  ].map(
-    ({ value, label, Icon }): MenuRow => ({
-      key: `layout-${value}`,
-      label,
-      icon: <Icon size={14} strokeWidth={2} aria-hidden="true" />,
-      checked: layout === value,
-      data: { "data-dag-tasks-layout": value },
-      onPick: () => onLayout(value),
-      stay: true,
-    }),
-  ),
-];
 
 /**
  * The Display menu (#668): List or Board, the order, and on the list the groups and the columns. The
@@ -191,25 +154,15 @@ function displayMenuRows(
 }
 
 /**
- * A task's text when it is typed into the Tasks page: its title, the column it was typed into, and
- * the tag the page is showing, if it shows one — a task typed in there stays in view.
- */
 /** Where a task typed in goes (#719): the vault's tasks folder, with the tag and the project the page shows. */
 function intoOf(project: string | null | undefined, list: BoardTree, tag: string | undefined): Into {
   const called = project ? (list.titles[project] ?? leaf(project)) : undefined;
   return { folder: list.taskFolder ?? TASKS_FOLDER_DEFAULT, tag, project: called };
 }
 
-const taskText = (title: string, state: TaskState, tag?: string, project?: string): string => {
-  let text = withTask(`---\ntitle: ${JSON.stringify(title)}\n---\n`, { kind: "task", state });
-  /* In the project the page is showing, by its name: a line, the file in the tasks folder (#719). */
-  if (project) text = withJoin(text, { project });
-  return tag ? withTags(text, { add: [tag] }) : text;
-};
-
 /** What a menu on the page is for: one property of some tasks, the filter, or how the list is drawn. */
 type MenuFor =
-  | PropertyMenu
+  | FollowedMenu
   | { of: "filter"; at: Spot }
   | { of: "filter-values"; field: FilterField; at: Spot }
   | { of: "order" | "display"; at: Spot; from?: HTMLElement };
@@ -218,6 +171,8 @@ export function TasksView({
   header,
   list,
   view,
+  folds = NO_FOLDS,
+  onFolds = () => {},
   onOpen,
   locked = false,
   asking = false,
@@ -233,6 +188,9 @@ export function TasksView({
   list: BoardTree;
   /** What the place shows and how (`viewMemory.ts`): its own, remembered, or a kept view's (#731). */
   view: PlaceView;
+  /** The board's columns folded or opened by hand in this place (#732). */
+  folds?: ColumnFolds;
+  onFolds?(next: ColumnFolds): void;
   onOpen(name: string): void;
   /** Read only: a status is shown and not pressed, a card is opened and not dragged, and no task is made here. */
   locked?: boolean;
@@ -310,40 +268,24 @@ export function TasksView({
   /* All tasks folds the finished two to a heading that says how many they hold (#723, T5.0). */
   const foldsFirst = (key: string) => display.group === "status" && !flat && FOLDED_STATES.includes(key as TaskState);
   const isOpen = (key: string) => foldsFirst(key) === flipped.has(groupId(key));
-  /* The rows the keys walk: the open groups', in the order they are drawn. */
-  const walk = useMemo(
-    () => groups.filter((g) => flat || isOpen(g.key)).flatMap((g) => g.rows.map((p) => p.row.name)),
-    [groups, flat, flipped, display.group],
-  );
-  const selection = useRowSelection(rows, walk, byName, locked);
-  const { selected, pick } = selection;
+  const toggleGroup = (key: string) =>
+    setFlipped((had) => {
+      const out = new Set(had);
+      if (out.has(groupId(key))) out.delete(groupId(key));
+      else out.add(groupId(key));
+      return out;
+    });
   const openMenu = useCallback(
     (row: Row, at: Spot, of: "status" | "priority" = "status") => {
       if (!locked) setMenu({ of, rows: [row], at });
     },
     [locked],
   );
-  const menuFor = propertyMenus(locked, setMenu);
-
   const counted = useMemo(() => {
     const shown = rows;
     return { all: allRows.length, shown: shown.length, late: shown.filter((r) => overdue(r.task)).length };
   }, [rows, allRows]);
   const total = Object.keys(list.tasks).length;
-  /* A board column is in the Order button's order, as a group of the list is (#311). */
-  const boardOrder = compareRows(order, then);
-  const by = (state: TaskState) =>
-    rows
-      .filter((r) => r.place.state === state)
-      .map(placed)
-      .sort(boardOrder)
-      .map((p) => p.row);
-  /* The order the rows are drawn in, which a task's page steps through ("2 of 13"). */
-  useEffect(() => {
-    const drawn =
-      layout === "board" ? STATES.flatMap((s) => by(s).map((r) => r.name)) : groups.flatMap((g) => g.rows.map((p) => p.row.name));
-    rememberOrder(drawn);
-  }, [rows, groups, layout]);
   const into = intoOf(scopedProject, list, shownTag ?? undefined);
   /* A row names its project, unless the page is already showing only that project's. */
   const chip = (r: Row) => (r.project && scopedProject !== r.project.name ? r.project : undefined);
@@ -373,27 +315,60 @@ export function TasksView({
     flat
       ? [{ key: "all", names: groups.flatMap((g) => g.rows.map((p) => p.row.name)) }]
       : groups.map((g) => ({ key: g.key || "none", names: g.rows.map((p) => p.row.name) }));
-  const focusRow = (name: string | undefined) => focus.focusRow(name, lists());
-  /* Escape: the selection first, then the filter and the words. */
-  const letGo = (): boolean => {
-    if (selected.size) {
-      selection.clear();
-      return true;
-    }
-    /* A task beside the list is let go next, by the split: a filter — a kept view's, say — outlives it. */
-    if (filtered && !split.beside) {
-      setWords("");
-      changeFilters(NO_FILTERS);
-      return true;
-    }
-    return false;
+  /* Escape with nothing selected: the filter and the words. A task beside the list is let go next,
+     by the split: a filter — a kept view's, say — outlives it. */
+  const letGoOfFilter = (): boolean => {
+    if (!filtered || split.beside) return false;
+    setWords("");
+    changeFilters(NO_FILTERS);
+    return true;
   };
-  const onListKey = useListKeys({ walk, locked, selection, writes, focus: focusRow, letGo, menuFor });
+  /* The rows the keys walk: the open groups', in the order they are drawn. */
+  const listWalk = useMemo(
+    () => groups.filter((g) => flat || isOpen(g.key)).flatMap((g) => g.rows.map((p) => p.row.name)),
+    [groups, flat, flipped, display.group],
+  );
+  const listOrder = useMemo(() => groups.flatMap((g) => g.rows.map((p) => p.row.name)), [groups]);
+  /* The list and the board, which share the selection, the keys and the focus (`useTaskBoard.ts`). */
+  const board = useTaskBoard({
+    layout,
+    onLayout,
+    folds,
+    onFolds,
+    locked,
+    rows,
+    listRows: rows,
+    listWalk,
+    listOrder,
+    byName,
+    order,
+    tie: then,
+    writes,
+    focus,
+    lists,
+    unfold: (name) => {
+      const group = groups.find((g) => g.rows.some((p) => p.row.name === name));
+      if (!group || flat || isOpen(group.key)) return false;
+      toggleGroup(group.key);
+      return true;
+    },
+    letGoOf: letGoOfFilter,
+    project: scopedProject,
+    into,
+    fresh,
+    onOpen,
+    openMenu,
+    showMenu: setMenu,
+    shutMenu: () => setMenu(null),
+  });
+  const { selection, menuFor } = board;
+  const { selected, pick } = selection;
   usePageKeys({
     field: newRow ? field : undefined,
     ask,
-    first: layout === "list" ? () => focusRow(walk[0]) : undefined,
-    letGo,
+    add: board.add,
+    first: () => board.focusRow(board.walk()[0]),
+    letGo: board.letGo,
   });
   /* A vault with no task yet: the caret is where the first one is typed. */
   useEffect(() => {
@@ -418,14 +393,22 @@ export function TasksView({
       case "display":
         return displayMenuRows(
           layout,
-          onLayout,
+          (next) => board.switchLayout(next, m.from),
           order,
           () => setMenu({ of: "order", at: { ...m.at }, from: m.from }),
           display,
           setDisplay,
         );
       default:
-        return propertyRows(m, { writes, projects, relate: pickers.relate, pickDate: pickers.pickDate, hand: pickers.handing });
+        return propertyRows(m, {
+          writes,
+          projects,
+          relate: pickers.relate,
+          pickDate: pickers.pickDate,
+          hand: pickers.handing,
+          setState: board.setState,
+          picked: () => board.follow(m.follow),
+        });
     }
   };
   const menuLabel = (m: MenuFor): string => {
@@ -476,8 +459,10 @@ export function TasksView({
   const taskRows = useTaskLists(focus, fresh);
   const rowsOf = (key: string, rows: readonly Row[], attrs: ListAttrs) => taskRows(key, rows, drawRow, page, attrs);
 
+  /* What stands over the page acts on the same tasks in either layout. */
+  const held = { list, writes, byName, projects, selection, pickers, menuFor, onMade };
   /* Filters in force, said on the Filter button: the field, the chips and the tag are inside it. */
-  const held = inUse.length + (words.length ? 1 : 0) + (tagFilter.kind === "all" ? 0 : 1);
+  const narrowing = inUse.length + (words.length ? 1 : 0) + (tagFilter.kind === "all" ? 0 : 1);
   return (
     <>
       {header({
@@ -486,7 +471,7 @@ export function TasksView({
             <span className="dag-tasks__count" data-dag-tasks-count="" aria-live="polite">
               {tasksCount(list.loaded, total, counted, filtered)}
             </span>
-            <FilterPopover held={held} hook={{ button: "data-dag-tasks-filters", card: "data-dag-tasks-filters-card" }}>
+            <FilterPopover held={narrowing} hook={{ button: "data-dag-tasks-filters", card: "data-dag-tasks-filters-card" }}>
               <label className="dag-tasks__find">
                 <Search size={14} strokeWidth={2} aria-hidden="true" />
                 <input
@@ -562,17 +547,9 @@ export function TasksView({
           {newRow ? (
             <NewTaskRow draft={draft} onDraft={setDraft} projects={projects} locked={locked} field={field} onMade={onMade} />
           ) : null}
-          <TasksEmpty loaded={list.loaded} total={total} />
+          <TasksEmpty loaded={list.loaded} total={total} layout={layout} />
           {layout === "board" ? (
-            <Columns
-              by={by}
-              onOpen={onOpen}
-              onChange={locked ? undefined : writes.onChange}
-              onCheck={live}
-              chip={chip}
-              into={into}
-              locked={locked}
-            />
+            <TaskBoard {...board.boardProps} chip={chip} />
           ) : total > 0 && rows.length === 0 && allRows.length > 0 ? (
             <NoMatch
               words={words_}
@@ -582,7 +559,7 @@ export function TasksView({
               }}
             />
           ) : (
-            <div className="dag-tasks__groups" onKeyDown={onListKey} {...focus.within}>
+            <div className="dag-tasks__groups" {...board.listProps}>
               {flat
                 ? rowsOf(
                     "all",
@@ -600,14 +577,7 @@ export function TasksView({
                         mark={mark}
                         count={g.rows.length}
                         open={isOpen(g.key)}
-                        onToggle={() =>
-                          setFlipped((had) => {
-                            const out = new Set(had);
-                            if (out.has(groupId(g.key))) out.delete(groupId(g.key));
-                            else out.add(groupId(g.key));
-                            return out;
-                          })
-                        }
+                        onToggle={() => toggleGroup(g.key)}
                         onAdd={p ? () => addTo(p) : undefined}
                       >
                         {rowsOf(
@@ -621,18 +591,13 @@ export function TasksView({
             </div>
           )}
           <TaskLayers
-            list={list}
-            writes={writes}
-            byName={byName}
-            projects={projects}
-            selection={selection}
-            bulk={layout === "list" && !locked}
+            {...held}
+            /* The selection's bar is the board's too (#732). */
+            bulk={!locked}
             menu={menu}
             menuRows={menuRows}
             menuLabel={menuLabel}
             onMenuClose={() => setMenu(null)}
-            pickers={pickers}
-            menuFor={menuFor}
             dialog={asking ? { draft, onClose: () => onAsk?.(false) } : null}
             onMade={onMade}
             split={split}
@@ -651,7 +616,7 @@ function tasksCount(loaded: boolean, total: number, counted: Counted, filtered: 
 }
 
 /** A vault with no task yet, or a list still being read (#665). */
-export function TasksEmpty({ loaded, total }: { loaded: boolean; total: number }) {
+export function TasksEmpty({ loaded, total, layout = "list" }: { loaded: boolean; total: number; layout?: TasksLayout }) {
   if (!loaded) return <PageLoading label="Reading the tasks…" className="dag-tasks__loading" />;
   if (total !== 0) return null;
   return (
@@ -659,8 +624,16 @@ export function TasksEmpty({ loaded, total }: { loaded: boolean; total: number }
       title="No tasks yet"
       sentence={
         <>
-          A task is a note with a status: type a title above and press Enter, or press <kbd className="dag-tasks-kbd">C</kbd> for
-          one with a description; any note becomes one with Turn into a task on its own page.
+          A task is a note with a status:{" "}
+          {layout === "board" ? (
+            <>
+              press <kbd className="dag-tasks-kbd">N</kbd> to type a title
+            </>
+          ) : (
+            "type a title above and press Enter"
+          )}
+          , or press <kbd className="dag-tasks-kbd">C</kbd> for one with a description; any note becomes one with Turn into a task
+          on its own page.
         </>
       }
       data={{ "data-dag-tasks-empty": "" }}
@@ -801,12 +774,7 @@ export function TaskRow({
       current={current}
       needs={needsYou(r.task)}
       done={finished(r.task.state)}
-      onClickCapture={(e: ReactMouseEvent) => {
-        if (!onPick || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        onPick(r.name, e.shiftKey);
-      }}
+      onClickCapture={pickOnClick(r.name, onPick)}
       onContextMenu={(e: ReactMouseEvent) => {
         if (!onCheck) return;
         e.preventDefault();
@@ -888,34 +856,6 @@ export function TaskRow({
         </>
       }
     />
-  );
-}
-
-/**
- * What the other tasks say of a row (#718), in words: a parent's count of its sub-tasks — done of
- * all, a cancelled one counted in neither — and *Blocked by #29* while #29 is not finished. Both
- * worked out from the listing (`relationFacts`), never written to this task's file.
- */
-function RelationWords({ related }: { related: RelationFacts }) {
-  const { subtasks, blockedBy } = related;
-  return (
-    <>
-      {subtasks ? (
-        <span
-          className="dag-tasks__subtasks dag-voice-fact"
-          data-dag-task-subtasks={`${subtasks.done}/${subtasks.total}`}
-          title={`${subtasks.done} of ${subtasks.total} sub-tasks done`}
-        >
-          <CornerDownRight size={12} strokeWidth={2} aria-hidden="true" />
-          {subtasks.done} of {subtasks.total}
-        </span>
-      ) : null}
-      {blockedBy !== undefined ? (
-        <span className="dag-tasks__blocked dag-voice-fact" data-dag-task-blocked={blockedBy}>
-          Blocked by {numberText(blockedBy)}
-        </span>
-      ) : null}
-    </>
   );
 }
 
@@ -1089,233 +1029,5 @@ function Group({
       </h2>
       {open ? children : null}
     </section>
-  );
-}
-
-/** What the New task box asks for, in the placeholder and to a screen reader. */
-const NEW_TASK_HINT = "New task — type a title and press Enter";
-
-/** What the New task box holds after one Enter, and what it has to say about it. */
-export interface QuickAddState {
-  title: string;
-  problem: string | null;
-}
-
-/** How one Enter ended: made, refused with a reason, or refused because the app is read only. */
-export type QuickAddAnswer = { name: string } | { error: string } | { locked: true };
-
-/**
- * One attempt's effect on the box: a success empties it, and a refusal keeps what was typed so it
- * can be tried again. The lock's refusal is answered by the top bar's *Read only* pill shaking, so
- * nothing is repeated here; a server's refusal is said in the box.
- */
-export function afterQuickAdd(state: QuickAddState, answer: QuickAddAnswer): QuickAddState {
-  if ("name" in answer) return { title: "", problem: null };
-  if ("locked" in answer) return { title: state.title, problem: null };
-  return { title: state.title, problem: answer.error };
-}
-
-/**
- * A title typed where the task belongs, and Enter makes it: a note named after the title, in that
- * status, in the vault's tasks folder — and in the project the page is showing, by its `project:`
- * line (#719). The page
- * stays where it is — typing five tasks in a row is the point.
- *
- * The whole row is a `<label>`, so the `+` and the space around the box focus it; the placeholder
- * says what Enter does. A create that did not land keeps the title and says why — the server's own
- * words, or the top bar's *Read only* pill shaking when the app is locked.
- */
-export function QuickAdd({ status, into, locked }: { status: TaskState; into: Into; locked: boolean }) {
-  const [state, setState] = useState<QuickAddState>({ title: "", problem: null });
-  const [busy, setBusy] = useState(false);
-  const make = async () => {
-    const t = state.title.trim();
-    if (!t || busy) return;
-    if (locked) {
-      refuseLocked();
-      setState((had) => afterQuickAdd(had, { locked: true }));
-      return;
-    }
-    setBusy(true);
-    setState((had) => ({ ...had, problem: null }));
-    const stem = titleStem(t) || "untitled";
-    const made = await createNote(into.folder ? `${into.folder}/${stem}` : stem, taskText(t, status, into.tag, into.project));
-    setBusy(false);
-    setState((had) => afterQuickAdd(had, made));
-  };
-  return (
-    <div className="dag-tasks__add">
-      <label
-        className="dag-tasks__add-row"
-        data-dag-task-add-row={status}
-        /* Read only: the row looks unavailable and says why on hover, but the box still takes a
-           title, and Enter shakes the top bar's pill rather than doing nothing. */
-        data-dag-readonly-blocked={locked ? "" : undefined}
-        title={locked ? LOCK_HINT : undefined}
-      >
-        <Plus size={14} strokeWidth={2} aria-hidden="true" />
-        <input
-          type="text"
-          placeholder={NEW_TASK_HINT}
-          aria-label={`New task in ${STATE_LABEL[status]} — type a title and press Enter`}
-          value={state.title}
-          disabled={busy}
-          data-dag-task-add={status}
-          onChange={(e) => setState((had) => ({ ...had, title: e.target.value }))}
-          onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void make();
-            } else if (e.key === "Escape") {
-              e.preventDefault();
-              setState({ title: "", problem: null });
-            }
-          }}
-        />
-      </label>
-      {state.problem ? (
-        <p className="dag-tasks__add-problem" role="alert" data-dag-task-add-problem={status}>
-          {state.problem}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * The board: a column per status, and a card dragged into another column takes that status.
- *
- * The card is the ghost, moved by `translate` and made `pointer-events: none` for the length of the
- * drag, so `elementFromPoint` finds the column under it rather than the card in the hand — the rule
- * `docs/architecture/things-that-will-bite.md` records for the page foot. A press that never moves far enough is a click, and opens.
- */
-function Columns({
-  by,
-  onOpen,
-  onChange,
-  onCheck,
-  chip,
-  into,
-  locked,
-}: {
-  by(status: TaskState): Row[];
-  onOpen(name: string): void;
-  /** Absent while the app is locked. */
-  onChange?(row: Row, next: TaskChange): void;
-  onCheck?(row: Row, to: TaskState): void;
-  chip(row: Row): Row["project"];
-  into: Into;
-  locked: boolean;
-}) {
-  const board = useRef<HTMLDivElement>(null);
-  const now = usePlanNow();
-
-  const onPress = (row: Row) => (e: ReactPointerEvent<HTMLDivElement>) => {
-    const card = e.currentTarget;
-    const sx = e.clientX;
-    const sy = e.clientY;
-    let to: TaskState | null = null;
-    const clear = () => {
-      for (const el of board.current?.querySelectorAll<HTMLElement>("[data-dag-tasks-over]") ?? [])
-        delete el.dataset.dagTasksOver;
-    };
-    startDrag(e, {
-      onMove(ev, first) {
-        if (first) card.dataset.dagTaskDragging = "";
-        card.style.translate = `${ev.clientX - sx}px ${ev.clientY - sy}px`;
-        clear();
-        const col = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>("[data-dag-tasks-column]");
-        const state = col?.dataset.dagTasksColumn as TaskState | undefined;
-        to = state && state !== row.task.state ? state : null;
-        if (to && col) col.dataset.dagTasksOver = "";
-      },
-      onDrop() {
-        if (to) onChange?.(row, { state: to });
-      },
-      onClick() {
-        onOpen(row.name);
-      },
-      onEnd() {
-        clear();
-        card.style.translate = "";
-        delete card.dataset.dagTaskDragging;
-      },
-    });
-  };
-
-  return (
-    <div className="dag-tasks__columns" ref={board}>
-      {STATES.map((status) => {
-        const rows = by(status);
-        return (
-          <section key={status} className="dag-tasks__column" data-dag-tasks-column={status} aria-label={STATE_LABEL[status]}>
-            <h2 className="dag-tasks__head">
-              <TaskGlyph state={status} />
-              <span>{STATE_LABEL[status]}</span>
-              <span className="dag-tasks__n">{rows.length}</span>
-            </h2>
-            <div className="dag-tasks__cards" role="list">
-              {rows.map((r) => (
-                <div
-                  key={r.name}
-                  className="dag-tasks__card"
-                  role="listitem"
-                  tabIndex={0}
-                  data-dag-task-card={r.name}
-                  onPointerDown={onChange ? onPress(r) : undefined}
-                  onClick={onChange ? undefined : () => onOpen(r.name)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      onOpen(r.name);
-                    }
-                  }}
-                >
-                  <div className="dag-tasks__card-top">
-                    <StatusButton
-                      state={r.task.state}
-                      label={r.title}
-                      turning={worked(r.task)}
-                      onState={onCheck ? (next) => onCheck(r, next) : undefined}
-                    />
-                    <span className="dag-tasks__card-title">{r.title}</span>
-                  </div>
-                  {r.task.due || r.task.priority || r.task.items || chip(r) || r.tags.length ? (
-                    <div className="dag-tasks__card-meta">
-                      {r.task.priority ? (
-                        <span
-                          className="dag-task-pri"
-                          data-dag-task-priority={r.task.priority}
-                          title={`Priority: ${PRIORITY_LABEL[r.task.priority]}`}
-                        >
-                          <PriorityMark priority={r.task.priority} />
-                        </span>
-                      ) : null}
-                      <TagChips tags={r.tags} />
-                      {chip(r) ? <ProjectChip project={chip(r)!.project} title={chip(r)!.title} /> : null}
-                      {r.task.items ? (
-                        <span
-                          className="dag-tasks__items dag-voice-fact"
-                          data-dag-task-items={`${r.task.items.done}/${r.task.items.total}`}
-                          title={`${r.task.items.done} of ${r.task.items.total} check items ticked`}
-                        >
-                          <ListChecks size={12} strokeWidth={2} aria-hidden="true" />
-                          {r.task.items.done}/{r.task.items.total}
-                        </span>
-                      ) : null}
-                      <PlanMark task={r.task} now={now} />
-                      <span className="dag-tasks__card-due">
-                        <DueLabel task={r.task} />
-                      </span>
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-              <QuickAdd status={status} into={into} locked={locked} />
-            </div>
-          </section>
-        );
-      })}
-    </div>
   );
 }

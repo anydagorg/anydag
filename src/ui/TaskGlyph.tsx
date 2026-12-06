@@ -244,9 +244,10 @@ export function dueText(due: string, now: string = today()): string {
  *
  * `said` makes a date that has passed **say so in words** (*Overdue, Tue 1 Dec*), so it is not told
  * by its hue alone (#664): a list row, where the date stands by itself at the row's end. A line that
- * already says *due* before the date (`TaskLine`) leaves it off.
+ * already says *due* before the date (`TaskLine`) leaves it off. `lead` puts *Due* before one that
+ * has not passed: a board card's line of facts (#732).
  */
-export function DueLabel({ task, said = false }: { task: Task; said?: boolean }) {
+export function DueLabel({ task, said = false, lead = false }: { task: Task; said?: boolean; lead?: boolean }) {
   if (!task.due) return null;
   const now = today();
   const late = overdue(task, now);
@@ -259,9 +260,15 @@ export function DueLabel({ task, said = false }: { task: Task; said?: boolean })
       data-today={soon ? "" : undefined}
       title={late ? `Overdue: due ${task.due}` : `Due ${task.due}`}
     >
-      {late && said ? overdueText(task.due, now) : dueText(task.due, now)}
+      {late && said ? overdueText(task.due, now) : lead ? dueSentence(task.due, now) : dueText(task.due, now)}
     </span>
   );
+}
+
+/** A date with the word before it, where no column says what it is: *Due Sat 12 Dec*, *Due today*. */
+export function dueSentence(due: string, now: string = today()): string {
+  const when = dueText(due, now);
+  return `Due ${["Today", "Tomorrow", "Yesterday"].includes(when) ? when.toLowerCase() : when}`;
 }
 
 /** A date that has passed, in words: *Overdue, Tue 1 Dec*, *Overdue, yesterday*. */

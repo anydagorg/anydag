@@ -144,6 +144,15 @@ export const TASKS_DISPLAY = "dag:tasks-display";
  * opens as `TASKS_VIEW` and `TASKS_DISPLAY`, which held one view for all of them, said.
  */
 export const TASKS_PLACES = "dag:tasks-places";
+/**
+ * How each board of tasks was left (#732): the columns folded or opened by hand, by place, and
+ * whether a project's page is a list or a board — the layout of All tasks and of a kept view is
+ * their view's own (`TASKS_PLACES`). One JSON object read by `placeViewsOf` in
+ * `src/ui/taskLayout.ts`. **This browser's and this vault's, and not in `PREF_KEYS`**, for
+ * `TASKS_PLACES`'s reason: it is view state of this device, a project is named by its note's id, and
+ * a snapshot reads none of it.
+ */
+export const TASKS_BOARDS = "dag:tasks-boards";
 
 /**
  * Whether a project's page folds the milestones whose every task is finished (#728, decision T5.3):
@@ -323,6 +332,7 @@ const PER_VAULT = new Set<string>([
   SIDEBAR_FOLDERS,
   SIDEBAR_HIDDEN,
   TASKS_PLACES,
+  TASKS_BOARDS,
   VAULT_STAMP,
   FILE_LIST,
   RECENT_FILES,

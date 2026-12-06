@@ -18,6 +18,7 @@ import { askRename, keepView, removeKeptView, settleViewAsk, useKeptList } from 
 import type { MoreItem } from "./PageMore";
 import { PageLoading, StateForm } from "./StateForm";
 import type { Split } from "./TaskBeside";
+import { useListPlace, type ListPlace } from "./taskLayout";
 import { isPinned, useTaskPins, type TaskPin } from "./taskPins";
 import { keptIdOf, keptPlace, type KeptPlace } from "./taskPlaces";
 import { TasksView } from "./Tasks";
@@ -72,6 +73,9 @@ export function PlaceTasks({ place, ...props }: Props & { place: "all" | KeptPla
   );
 }
 
+/** Where a place keeps its board's folded columns. */
+const boardsOf = (kept: KeptView | null): ListPlace => (kept ? { kind: "view", id: kept.id } : { kind: "all" });
+
 /** One place's list. Keyed by the place above it, so what one remembers is never drawn as another's. */
 function Place({
   kept,
@@ -89,6 +93,8 @@ function Place({
   onSearch,
 }: Props & { kept: KeptView | null }) {
   const view = usePlaceView(kept ? keptPlace(kept.id) : "all", kept, list, query, setQuery);
+  /* The board's columns folded by hand are this place's too (#732); its layout is the view's. */
+  const { folds, chooseFolds } = useListPlace(boardsOf(kept));
   const [pins, setPin] = useTaskPins();
   const [keeping, setKeeping] = useState(false);
   /* Told before the paint, so a task is never drawn beside a board. */
@@ -189,6 +195,8 @@ function Place({
         header={(parts) => header({ ...parts, where, more: [...(parts.more ?? []), ...rows] })}
         list={list}
         view={view}
+        folds={folds}
+        onFolds={chooseFolds}
         onOpen={onOpen}
         split={split}
         locked={locked}

@@ -4,13 +4,15 @@ import { describe, expect, it } from "vitest";
 
 import type { BoardTree } from "@/board/useBoard";
 import { DEFAULT_DISPLAY, NO_FILTERS } from "@/note/taskview";
-import { afterQuickAdd, QuickAdd, TasksView, type QuickAddState } from "@/ui/Tasks";
+import { afterQuickAdd, QuickAdd, type QuickAddState } from "@/ui/TaskBoard";
+import { TasksView } from "@/ui/Tasks";
 import type { PlaceView } from "@/ui/viewMemory";
 
 /**
  * The Tasks page's quick add. What was silent or looked like a button is the whole of issue 80:
  * one labelled control, a title that survives a refusal, and an empty state that points at it. The
- * board's columns keep `QuickAdd`; the list has the New task row (`NewTask.tsx`, #311).
+ * board opens `QuickAdd` in a column (`TaskBoard.tsx`, #732); the list has the New task row
+ * (`NewTask.tsx`, #311).
  */
 
 const EMPTY: BoardTree = {

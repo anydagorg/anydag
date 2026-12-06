@@ -13,7 +13,7 @@ import {
 import { setTask, type BoardTree } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
 import { nameKey, type Milestone, type Project, type ProjectChange } from "@/note/project";
-import { today } from "@/note/task";
+import { TASKS_FOLDER_DEFAULT, today } from "@/note/task";
 import { refuseLocked } from "@/settings/lock";
 import { PROJECT_FOLD, writePref } from "@/settings/prefs";
 import { usePref } from "@/settings/usePref";
@@ -38,33 +38,34 @@ import {
   pageRow,
   placed,
   propertyLabel,
-  propertyMenus,
   propertyRows,
   rowMenu,
   TaskLayers,
-  useListKeys,
   useMadeTask,
   usePageKeys,
   useRowFocus,
-  useRowSelection,
   useTaskPickers,
   useTaskRows,
   useTaskWrites,
-  type PropertyMenu,
   type Row,
   type TaskWrites,
 } from "./taskList";
-import { rememberOrder } from "./taskModel";
+import { TaskBoard } from "./TaskBoard";
+import { useListPlace, type TasksLayout } from "./taskLayout";
 import { TaskRow, useTaskLists } from "./Tasks";
 import { useTabActive } from "./tabs/keep";
 import { dueText, overdueText } from "./TaskGlyph";
+import { layoutRows } from "./TasksBar";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
+import { DEFAULT_DISPLAY } from "./taskView";
+import { useTaskBoard, type FollowedMenu } from "./useTaskBoard";
 
 /**
  * A project's tasks on its page (#728, decision T5.3 of the design refresh): under the goal — the
  * note's own text in its editor, which these rows are no part of — the tasks that name the project,
  * under its milestones and then those that name none, each the shared list row (`TaskRow`), and a
- * *New task* row that makes one in the project's Backlog.
+ * *New task* row that makes one in the project's Backlog. *Display* draws them as a board instead
+ * (#732): the same board All tasks has, with no project on its cards.
  *
  * **The rows are drawn from the listing and never written into the project's file.** Every change is a
  * write to a task's own file (`/__board/task`), and a change to the milestones is a line of the
@@ -80,6 +81,8 @@ export interface ProjectTasksHandle {
 }
 
 const ALL_TAGS = { kind: "all" } as const;
+/* No card names its project on that project's own page. */
+const noChip = () => undefined;
 
 const rowsKey = (key: string) => `milestone-${key}`;
 
@@ -147,12 +150,14 @@ export function ProjectTasks({
   const shown = useMemo(() => groups.filter((g) => !isFolded(g)).flatMap((g) => g.rows.map((r) => r.row)), [groups, isFolded]);
   const walk = useMemo(() => shown.map((r) => r.name), [shown]);
 
-  const selection = useRowSelection(shown, walk, byName, locked);
   const focus = useRowFocus();
   const pickers = useTaskPickers(writes);
-  const [menu, setMenu] = useState<PropertyMenu | null>(null);
+  const [menu, setMenu] = useState<FollowedMenu | null>(null);
   const [heading, setHeading] = useState<{ milestone: string; at: Spot; opener: HTMLElement } | null>(null);
   const [editing, setEditing] = useState<{ was: string | null } | null>(null);
+  /* List or Board (#732), this project's own: All tasks narrowed to a project keeps the layout of All tasks. */
+  const { layout, folds, chooseLayout, chooseFolds } = useListPlace({ kind: "project", id: list.ids[name] ?? name });
+  const onList = layout === "list";
 
   /* The page's one scroll, which a long group draws only the rows in view of, and J and K scroll. */
   const scroller = useRef<HTMLElement | null>(null);
@@ -166,21 +171,49 @@ export function ProjectTasks({
   const field = useRef<HTMLInputElement>(null);
   const { fresh, onMade } = useMadeTask(onOpen);
 
-  const lists = () => groups.map((g) => ({ key: rowsKey(g.key), names: isFolded(g) ? [] : g.rows.map((r) => r.name) }));
-  const focusRow = (target: string | undefined) => focus.focusRow(target, lists());
-  const letGo = (): boolean => {
-    if (!selection.selected.size) return false;
-    selection.clear();
-    return true;
-  };
-  const menuFor = propertyMenus(locked, setMenu);
-  const onListKey = useListKeys({ walk, locked, selection, writes, focus: focusRow, letGo, menuFor });
+  const openMenu = rowMenu(locked, setMenu);
+  const cards = useMemo(() => members.map((m) => m.row), [members]);
+  const board = useTaskBoard({
+    layout,
+    onLayout: chooseLayout,
+    folds,
+    onFolds: chooseFolds,
+    locked,
+    rows: cards,
+    listRows: shown,
+    listWalk: walk,
+    listOrder: walk,
+    byName,
+    order: DEFAULT_DISPLAY.order,
+    tie: DEFAULT_DISPLAY.tie,
+    writes,
+    focus,
+    lists: () => groups.map((g) => ({ key: rowsKey(g.key), names: isFolded(g) ? [] : g.rows.map((r) => r.name) })),
+    unfold: (task) => {
+      const group = groups.find((g) => g.rows.some((r) => r.name === task));
+      if (!group || !isFolded(group)) return false;
+      setChosen((had) => ({ ...had, [group.key]: false }));
+      return true;
+    },
+    project: name,
+    into: { folder: list.taskFolder ?? TASKS_FOLDER_DEFAULT, project: title },
+    fresh,
+    onOpen,
+    openMenu,
+    showMenu: setMenu,
+    shutMenu: onDisplayClose,
+    hidden: !active,
+  });
+  const { selection, menuFor } = board;
   const ask = () => (locked ? refuseLocked() : onAsk(true));
-  usePageKeys({ field, ask, first: () => focusRow(walk[0]), letGo, off: !active });
-  /* The order the rows are drawn in, which a task's page steps through ("2 of 13"). */
-  useEffect(() => {
-    if (active) rememberOrder(walk);
-  }, [active, walk]);
+  usePageKeys({
+    field: onList ? field : undefined,
+    ask,
+    add: board.add,
+    first: () => board.focusRow(board.walk()[0]),
+    letGo: board.letGo,
+    off: !active,
+  });
 
   const edits = useMilestoneWrites(project, members, writes, locked, onWrite);
   useImperativeHandle(
@@ -192,9 +225,16 @@ export function ProjectTasks({
     [locked, edits],
   );
 
-  const openMenu = rowMenu(locked, setMenu);
-  const menuRows = (m: PropertyMenu): MenuRow[] => {
-    const own = propertyRows(m, { writes, projects, relate: pickers.relate, pickDate: pickers.pickDate });
+  const menuRows = (m: FollowedMenu): MenuRow[] => {
+    const picked = () => board.follow(m.follow);
+    const own = propertyRows(m, {
+      writes,
+      projects,
+      relate: pickers.relate,
+      pickDate: pickers.pickDate,
+      setState: board.setState,
+      picked,
+    });
     const one = m.of === "status" && m.rows.length === 1 ? m.rows[0]! : null;
     return one ? [...own, ...assignRows(milestones, list.joins[one.name]?.milestone, (to) => void edits.assign(one, to))] : own;
   };
@@ -227,8 +267,7 @@ export function ProjectTasks({
       className="dag-projectpage"
       data-dag-projectpage={name}
       aria-label="Tasks"
-      onKeyDown={onListKey}
-      {...focus.within}
+      {...(onList ? board.listProps : {})}
     >
       {problems.map((p) => (
         <p key={p} className="dag-projectpage__said dag-voice-fact" data-dag-projectpage-problem="" role="note">
@@ -237,47 +276,54 @@ export function ProjectTasks({
       ))}
       {empty ? (
         <p className="dag-projectpage__none dag-voice-fact" data-dag-projectpage-empty="">
-          No tasks yet. Type a title below to add one to the Backlog.
+          No tasks yet. {onList ? "Type a title below" : "Press N to type a title and"} to add one to the Backlog.
         </p>
+      ) : null}
+      {onList ? (
+        <>
+          {empty
+            ? null
+            : groups.map((g) => (
+                <Group
+                  key={g.key}
+                  group={g}
+                  label={headingOf(g, milestones.length)}
+                  folded={isFolded(g)}
+                  onToggle={() => setChosen((had) => ({ ...had, [g.key]: !isFolded(g) }))}
+                  onMore={
+                    g.milestone && !locked
+                      ? (opener) => setHeading({ milestone: g.milestone!.name, at: under(opener), opener })
+                      : undefined
+                  }
+                >
+                  {g.rows.length ? rowsOf(g) : null}
+                </Group>
+              ))}
+          <NewTaskRow
+            draft={making}
+            onDraft={setDraft}
+            projects={projects}
+            locked={locked}
+            field={field}
+            onMade={onMade}
+            placeholder={`New task in ${title}`}
+            fixedProject
+          />
+          {locked ? null : (
+            <Button
+              variant="quiet"
+              size="sm"
+              className="dag-projectpage__add"
+              data-dag-milestone-add=""
+              onClick={() => setEditing({ was: null })}
+            >
+              <Plus size={14} strokeWidth={2} aria-hidden="true" />
+              Add milestone
+            </Button>
+          )}
+        </>
       ) : (
-        groups.map((g) => (
-          <Group
-            key={g.key}
-            group={g}
-            label={headingOf(g, milestones.length)}
-            folded={isFolded(g)}
-            onToggle={() => setChosen((had) => ({ ...had, [g.key]: !isFolded(g) }))}
-            onMore={
-              g.milestone && !locked
-                ? (opener) => setHeading({ milestone: g.milestone!.name, at: under(opener), opener })
-                : undefined
-            }
-          >
-            {g.rows.length ? rowsOf(g) : null}
-          </Group>
-        ))
-      )}
-      <NewTaskRow
-        draft={making}
-        onDraft={setDraft}
-        projects={projects}
-        locked={locked}
-        field={field}
-        onMade={onMade}
-        placeholder={`New task in ${title}`}
-        fixedProject
-      />
-      {locked ? null : (
-        <Button
-          variant="quiet"
-          size="sm"
-          className="dag-projectpage__add"
-          data-dag-milestone-add=""
-          onClick={() => setEditing({ was: null })}
-        >
-          <Plus size={14} strokeWidth={2} aria-hidden="true" />
-          Add milestone
-        </Button>
+        <TaskBoard {...board.boardProps} chip={noChip} />
       )}
       <TaskLayers
         list={list}
@@ -302,17 +348,7 @@ export function ProjectTasks({
           label="Display"
           data={{ "data-dag-project-display": "" }}
           onClose={onDisplayClose}
-          rows={[
-            {
-              key: "fold",
-              label: "Fold finished milestones",
-              box: true,
-              checked: foldFinished,
-              stay: true,
-              data: { "data-dag-project-fold": "" },
-              onPick: () => writePref(PROJECT_FOLD, foldFinished ? "0" : null),
-            },
-          ]}
+          rows={displayRows(layout, (next) => board.switchLayout(next, display.opener), foldFinished)}
         />
       ) : null}
       {heading ? (
@@ -341,6 +377,26 @@ export function ProjectTasks({
       ) : null}
     </section>
   );
+}
+
+/** The page's Display: *List* or *Board*, and on the list whether a finished milestone folds. */
+function displayRows(layout: TasksLayout, onLayout: (next: TasksLayout) => void, foldFinished: boolean): MenuRow[] {
+  const rows = layoutRows(layout, onLayout);
+  /* Milestones are the list's groups: a board has none to fold. */
+  if (layout !== "list") return rows;
+  return [
+    ...rows,
+    { kind: "rule", key: "fold-rule" },
+    {
+      key: "fold",
+      label: "Fold finished milestones",
+      box: true,
+      checked: foldFinished,
+      stay: true,
+      data: { "data-dag-project-fold": "" },
+      onPick: () => writePref(PROJECT_FOLD, foldFinished ? "0" : null),
+    },
+  ];
 }
 
 /** A task's milestone, in its menu on the project's page: the project's, ticked, and *No milestone*. */

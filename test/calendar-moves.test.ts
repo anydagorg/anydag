@@ -260,7 +260,8 @@ describe("the keys that move", () => {
   it("takes no key a task already answers for something else", () => {
     const caps = (cap: string) => cap.split(" ").filter((c) => c.length === 1);
     const mine = Object.values(CAL_KEYS).flatMap((k) => caps(k.cap));
-    const tasks = Object.entries(TASK_KEYS).flatMap(([id, k]) => (id === "walk" ? [] : caps(k.cap)));
+    /* The walk is the same key in both; a board's arrows (#732) are the cards', where no calendar is. */
+    const tasks = Object.entries(TASK_KEYS).flatMap(([id, k]) => (id === "walk" || id === "across" ? [] : caps(k.cap)));
     expect(mine.filter((c) => tasks.includes(c))).toEqual([]);
   });
 });
