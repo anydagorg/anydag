@@ -336,6 +336,15 @@ border between sections and no rule under the tools. The label is heavy because 
 inside a list, heavy still means current or needs you. **Housekeeping carries no visible label**:
 it is the foot, and its own words name what it holds.
 
+**A short window shrinks the places, never the foot or the tree** (#854, decisions 3.4 and 5.2). The column
+is a flex column and its parts give way in one order: `dag-sidebar__places` is `flex: 0 1 auto` with its
+own scroll (the label above it stays; never under two rows), the tools and the foot keep their height,
+and `dag-sidebar__tree` takes what is left but never less than four rows (`--sidebar-tree-rows`, three
+of the sheet's 44px rows on a phone). Settings is therefore always inside the window and the files always
+show their rows; with Tasks folded open at 1024 × 700 the places scroll. A window too short even for those
+minimums (a phone on its side) makes the sheet scroll as one column with the foot sticky at the glass.
+`e2e/sidebar-room.spec.ts` measures it at 390 × 844, 1024 × 700 and 1440 × 900.
+
 **A place can be put away from its own menu**, the `⋯` on its row (`data-dag-sidebar-place-more`,
 also `shift+F10` and a right-click), whose one entry is *Put away*. It is remembered as the
 preference `dag:sidebar-places` in `PREF_KEYS`, the person's and the same in every vault, as a comma
@@ -710,6 +719,15 @@ finds controls by those attributes.
   finger-sized on a phone.
 - `sm` is a choice and stays small: use it inside a row or a dense bar. A row's own tools are
   `IconButton size="sm"` (`.dag-sidebar__tool`).
+- **Two things are `sm` on a desktop and a finger's on a phone, by their place and not by the
+  page** (#857): the page header's main action (`dag-toolbar__action`: *New*, *New row*,
+  *Practice*, *New chat*) and the capture row's pills (`dag-tasks-pill`: *Status*, *Priority*,
+  *Project*, *Due date*). Under 720px each is `touch` (44px) whatever size its page drew it in, so a
+  new page's action has the size without remembering it. Search's kind switches
+  (`dag-search__kind`) and a table with no column's *Add a column* (`dag-grid__add`) follow. A
+  keycap on one of them (*C* on New, *N* on the capture row) is not drawn under 720px or where
+  there is no hover (`(hover: none)`): a phone has no keyboard to tell. `e2e/phone-controls.spec.ts`
+  measures each at 390 and 1440px.
 - `touch` is for a control that is always under a finger.
 
 ### `Button`
@@ -1187,7 +1205,11 @@ has no tab for one file (the board's *Layout* left it for here).
   its chevron), a typed one is a field that is quiet until hovered or focused
   (`dag-propline__field`), and a value that is not set says so (`dag-propline__none`). Why a value
   was refused, or what it needs, is said under the line (`dag-propline__said`), pointed at by the
-  field's `aria-describedby`.
+  field's `aria-describedby`. **What does not fit the line goes under it, never wraps a control
+  onto a second line** (#856): a task's *Due* line is the date and the way to take it off, with
+  *1 day left* said under it on the value's side; a date's picker mark is the field's right edge, so
+  the × sits beside it, not over it. `e2e/details.spec.ts` measures the task's and the event's
+  date lines at 360px and at the panel's 320px floor.
 - **The same parts everywhere**: the column is `DetailsColumn` (`dag-details`), each part a
   `PropSection` (`dag-details__section`) under its label (`dag-details__label`, in
   `dag-voice-label`). A part of Details does not draw a grid of labels of its own.
@@ -1324,8 +1346,16 @@ sentence, and at most two actions, at the top of the page's reading column where
 begin. No picture and no centred card. It is `StateForm` in `src/ui/StateForm.tsx`: `dag-state`,
 `dag-state__title` (the `dag-voice-title` voice), `dag-state__sentence` (body text in `slate`) and
 `dag-state__acts` (the chrome's `Button`s, the first filled). A failed file is a page that keeps its
-tab; a lost server takes the page; a list with nothing in it says so where its rows would begin. A
+tab; a lost server takes the page; a list with nothing in it says so where its rows would begin; a listing that
+could not be read says so in the same place in the alert role, with *Try again* (#851), and the sidebar's column says it
+the same way at its own width. A read that fails before the app mounts — the saved settings — is one toast, told once. A
 state's own `h1` is the page's one title; a state inside a page that already has one is an `h2`.
+
+**A failed file's header says what was asked for** (#860, decision 3.2: *a header holds where you
+are*). A board, note, quiz or table that could not be opened keeps the page header, and the header
+names the file as it was asked for — its path as the page's query gave it — and carries the `⋯`.
+Because the file is not there, the header is not a file's: no folders, no *Rename*, *Copy link* or
+*Tags…*. It is never a blank 40px bar. Each page passes the name as `title` with `boardName` `null`.
 
 **Loading is quiet, then a line.** The page's frame draws at once and its body stays blank for
 `LOADING_BEAT_MS` (400 ms, beside `TOOLTIP_DELAY_MS` in `src/ui/tooltipPlace.ts`), then one quiet
@@ -1353,7 +1383,10 @@ for a narrow window and no second column for a wide one.
   Start.
 - **A row's name is its one control and covers the row** (`dag-home__open`, which is also the row's
   `dag-listrow__main`), so a press anywhere opens it and the keyboard's focus draws the row's ring.
-  An overdue task is the *needs you* state, said in words (*Overdue, Tue 1 Dec*).
+  An overdue task is the *needs you* state, said in words (*Overdue, Tue 1 Dec*) **as a task list says it**:
+  the words at the row's end are heavy and `dangerText` (`dag-task-due[data-overdue]`), not the fact
+  voice, whose regular slate would take the row's heavy end back (#855); *Due today* beside it stays the
+  quiet fact.
 - **Start is buttons**, the chrome's `Button` (`dag-home__starts`), and *From a template* when the
   vault has templates. **In an empty vault Start grows**: under the state form's heading (*This vault
   is empty*), every kind of file is a row with one line on what it is for, then the two ways a vault
@@ -1382,7 +1415,8 @@ decisions T4.0 and T5.3 of the design refresh).
 - **No project wears a colour** (T7.2). A project is told by its name; its state by a mark's shape and
   a word (`ProjectStateMark`); how far along it is by words, *3 of 8 done*, beside a bar told by its
   length (`dag-project-bar`, `slate` on paper). A target date or a milestone's date that has passed
-  says *Overdue* and is heavy.
+  says *Overdue* and is heavy and `dangerText`, as a task list says it: the same `dag-task-due`
+  with `data-overdue`, not a rule of Projects' own (#859).
 - **Projects** (`dag-projects`, `src/ui/Projects.tsx`) is the last of the places inside *Tasks* in
   the sidebar (*The sidebar's four kinds*). Its rows are the list row: the state's mark, the name,
   then the state, the target date and the progress, each at a width of its own so they start together.
@@ -1698,6 +1732,11 @@ sheet. A chord is never typed into a label.
   greyscale, in one ink). All seven are `slate` (#734, T7.1): no state is told by a colour. Never a
   word in its place where a row has room only for the mark: the state's name is its tooltip and its
   label. The mark is the task's checkbox; a finished task's row is quiet, never struck through.
+- **A file wears one mark in a row and in a tab** (#862). The sidebar's tree and the window row's
+  tabs, and the folded tabs' menu under 720px, draw a file's mark with one function (`FileMark`,
+  `src/ui/FileMark.tsx`): a task's tab wears its state's ring and follows it when the state changes,
+  a project's a briefcase, an event's a calendar clock, a note's a document. Never a second
+  `kind → icon` table for files (`e2e/doctab-marks.spec.ts`).
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 

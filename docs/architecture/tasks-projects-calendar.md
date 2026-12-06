@@ -22,6 +22,21 @@ the task's file, and a sidebar row dropped on the canvas places it.
     ---
     The copy is in [Pricing draft](dag:7q2m9xk4tb).
 
+### A listing that could not be read (#851)
+
+**All tasks, its Inbox and the Calendar are drawn from the listing**, `/__board/list`, and a first
+read that fails with no kept copy to draw is said in **the one state form** (`ListNotRead` in
+`src/ui/ListProblem.tsx`: *Can't read your tasks* or *Can't read your calendar*, one sentence saying
+the server isn't answering and nothing saved is lost, and **Try again**, in the alert role at the top of the reading
+column) — never *Reading the tasks…* for good, and never days that say *Nothing yet* as though the vault
+were empty. `useBoardList` holds the answer for the window (`failed`, `retry`); `App` provides it through
+`ListProblemProvider`, so a page reads it with `useListProblem()` without the flag being passed through
+every page between. A kept list that is on screen is not replaced: only the sidebar says a later failure,
+over the dimmed rows (*The list is drawn from what this browser kept* in [`sidebar.md`](sidebar.md)). The
+Calendar asks nothing of `GET /__board/calendar` — that route is the API's and the MCP tool's; the page
+works the same answer out over the listing — so its first read is the listing's.
+`e2e/first-read.spec.ts` presses *Try again* on each; `e2e/failure-states.spec.ts` holds the cells.
+
 ### The places under Tasks (#724, decision T4.1)
 
 Tasks is one row in the sidebar, and the places inside it are pages of their own: **Inbox**, **This
@@ -115,7 +130,13 @@ server, the page and the CLI share; the spec is *Turning into another kind* in
   kind reads as an event (every event written before #735 is one), the line says `note` instead, and
   `eventOf` reads no event in it. A task with a `start:` date and every event turned into a note keep
   their lines this way, and turn back exactly. Whether that reading of a `start:` with no kind stays is
-  the maintainer's (#722, the spec's open question 14); if it goes, `kind: note` is never needed.
+  the maintainer's (#722, the spec's open question 14); if it goes, `kind: note` is never needed for it.
+- **`kind: note`, too, where taking the line out would change the body** (#822): a block left holding
+  only a YAML comment is no frontmatter (`front.ts`), so the comment would be a heading in the note;
+  and an emptied block is taken out, so a body that opens with its own `---` pair around a mapping
+  would have that pair read as the frontmatter, its lines hidden. `toNote` compares the body behind
+  the block before and after and keeps the kind line, saying `note`, whenever they differ — so it holds
+  whichever way an empty `---` pair is read (#816).
 - **What each conversion fills in, only when the file lacks it**: a task gains the vault's next
   number if it never had one (minted once, outside the retries, as `/__board/task` does) and a state
   if it has no `state:` line — Inbox, or Todo from an event (the drawing's rule: an event made a task
@@ -304,6 +325,13 @@ catching: those are decided in Inbox. In a place, `N` still makes a row to type 
 - **Nothing is opened and the focus goes back** to where the chord was pressed (`openFind` in
   `useAppKeys.ts`). A toast says *Task #12 in Inbox: …* with *Open* for eight seconds; one that was
   refused says why and keeps the title, with *Try again*, until it is dismissed.
+- **The toast is one component, `NotMadeToast` (`ui/NotMade.tsx`)**, and the *New task* row of All
+  tasks, Inbox, This week and a project's page (`NewTaskRow`) draws the same one (#850): a refused or
+  unreachable create is *Not made: <title>. <why>* with *Try again*, in the alert role
+  (`data-dag-caught-refused`), and the title stays in the row. *Try again* makes the row's task as it
+  is now; Enter, Escape or the × also put the toast away. The *why* is `boardCall`'s sentence: the
+  server's own for a refusal, the app's for a 5xx or a server that did not answer. The board's column
+  box (`TaskBoard.tsx`) still says it in a line of its own (`data-dag-task-add-problem`).
 
 Names claimed, grepped first: `data-dag-find-new-task`, `data-dag-caught`, `data-dag-caught-open`,
 `data-dag-caught-refused`, `data-dag-caught-retry`.
@@ -314,9 +342,9 @@ Names claimed, grepped first: `data-dag-find-new-task`, `data-dag-caught`, `data
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
 | find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it. Words typed also offer *New event* (*Making an event*) and *New task*, and `Ctrl/⌘+Enter` makes it: a task in Inbox, nothing opened (*A task from anywhere*) |
 | *This week*, `?tasks=week` | where the module opens: the week in four bands, its count on the header, a carried row's three answers and Todo pulled beside it (*This week* below) |
-| the All tasks page, `?tasks=1` | one page header (#668): *All tasks*, then the count (*13 tasks, 2 overdue*), **Filter**, **Display**, **New task** and More — there is no *Week*, *Open*, *Done*, *All* switch since #724 — over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between (*A list drawn as a board*, below); **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; **where it is made is where it lands** — Inbox from anywhere, a project's Backlog with a project filter on (T4.0); on the board a column's `+`, or `N`, opens the New task box in that column |
+| the All tasks page, `?tasks=1` | one page header (#668): *All tasks*, then the count (*13 tasks, 2 overdue*), **Filter**, **Display**, **New task** and More — there is no *Week*, *Open*, *Done*, *All* switch since #724 — over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between (*A list drawn as a board*, below); **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why in the capture's toast, *Not made: …* with *Try again*, and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; **where it is made is where it lands** — Inbox from anywhere, a project's Backlog with a project filter on (T4.0); on the board a column's `+`, or `N`, opens the New task box in that column |
 | Inbox, `?tasks=inbox` | the place of its own (T4.0, T5.0): the page header says *Inbox* with how many there are (*2 to decide*) and *New task*, and draws no tabs, Filter or Display; the list is the tasks in state Inbox, the one changed last first; the row in hand offers *This week*, *Todo*, *Backlog* and *Cancel* — one click each, or `W` and `S` with `2`/`3`/`7` — each one `POST /__board/task/plan` of the state and the week, leaving the row where it was until the toast's *Undo* (one plan write too); empty, it is the one form for an empty state — *Inbox is empty*, one sentence, *New task* |
-| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late*), then *Check items* ticked of all and when it *Changed*, then the file's *Tags* and *Backlinks* — all of it its **Details** in the side panel, one property line each (#670, *Details* below), opened and folded by the window row's *Details*; and under the title, whether Details is open or not, **the property line** (#679, *The property line* below): its state mark and status, priority, project and due date, then its tags, as words that open the same menus; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Turn into a note*, *an event* and *a project*, and a plain note's *Turn into a task* |
+| the task's own page | its state mark beside the title (the row's checkbox); its properties in a panel at the right — *Number* (`#31`), *Status* (the seven states), *Priority* and *Project* as the row's menus, *Who*, *Starts* and *Due* (with *7 days left* or *2 days late* said under the line, `dag-propline__said`, so the date and its × stay on one 32px line, #856), then *Check items* ticked of all and when it *Changed*, then the file's *Tags* and *Backlinks* — all of it its **Details** in the side panel, one property line each (#670, *Details* below), opened and folded by the window row's *Details*; and under the title, whether Details is open or not, **the property line** (#679, *The property line* below): its state mark and status, priority, project and due date, then its tags, as words that open the same menus; *2 of 13* and the arrows beside it step through the Tasks page's order; the top bar's `⋯` has *Turn into a note*, *an event* and *a project*, and a plain note's *Turn into a task* |
 | a board, or a note, embedding one | a card — state as a button, title, priority, due date — that writes the task's file; on a board, the one fixed-size card every placed document is, with a button that opens the task; read-only under `?view=1` and a snapshot |
 | `?view=1`, a snapshot, the PDF | the number, state, priority and date on a line above the text |
 
@@ -789,12 +817,19 @@ items stay for steps too small to track; *related* stays a link in the text (T2.
   a `#31` in text does: the shortest name of two that carry it, then the lesser (`tasksByNumber`).
 - **A loop is refused, in words.** `POST /__board/task/parent {name, parent}` and
   `POST /__board/task/blocked-by {name, by}` (`server/routes/relations.ts`; `null` takes the line
-  out) walk the chain from the other task through the listing (`cycleThrough`, one pure function) and
+  out) walk the chain from the other task (`cycleThrough`, one pure function, over each task's file) and
   refuse, `{code: "cycle"}`, when it comes back to the task — itself, two steps, or any length — with
   a sentence naming it: *#31 cannot be a sub-task of #33: #33 is a sub-task of #32, which is a
   sub-task of #31.* A number no task carries is `{code: "no-task"}`. A task with no number is given
   one in the same write, since only a numbered task can be named back. A loop already written by hand
   is read as written and refuses only a write that passes through it.
+- **Two relation writes at once cannot close a loop between them** (#820). #1 under #2 and #2 under
+  #1 are each no loop alone, so the walk and the write are one step: a vault's relation writes run
+  one after the other (`inTurn`, a promise chain per vault — nothing is held that a failed request
+  could leave behind), and the walk reads each task on the chain from its file, not the listing a
+  watched vault brings up to date only once the watcher hears the write before. The page, an agent
+  through MCP and a second tab all come through these two routes, so all are held; a `parent:` line
+  written into the file by hand is not, and is read as written.
 - **A parent or blocker that is trashed leaves the line where it is.** The sub-task stays a task,
   and its page says so in a sentence in the *Parent* property (*Its parent, #31, is gone: it was
   moved to the trash or is not in this vault*) — not an error; the blocked row just stops saying
