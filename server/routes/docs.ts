@@ -18,7 +18,7 @@ import { isDay, eventOf, whereOf, withEvent, type EventChange, type NoteEvent } 
 import { logStamp, withLogEntry } from "../../src/note/log";
 import { remindOf, remindProblem, withRemind } from "../../src/note/remind";
 import { repeatOf, untilOf, withSeries, withSkipped, type SeriesChange } from "../../src/note/repeat";
-import { detachedText, endKept, occurrences } from "../../src/note/series";
+import { detachedText, endKept, occurrences, untilProblem } from "../../src/note/series";
 import { joinOf, projectNames, projectOf, withJoin, type JoinChange } from "../../src/note/project";
 import { tagKey, tagOf } from "../../src/note/tags";
 import { dueOf, indexedTask, taskChangeFor, taskOf, withTask, type Task, type TaskChange } from "../../src/note/task";
@@ -373,8 +373,11 @@ function timesOf(body: { start?: unknown; end?: unknown }, zone: string): EventC
   return change;
 }
 
-/** What an event write must leave true of the file it wrote: refused with the reason when it does not. */
-function eventCheck(name: string, event: NoteEvent | undefined, asked: EventChange, series: SeriesChange): void {
+/**
+ * What an event write must leave true of the file it wrote: refused with the reason when it does not.
+ * `zone` is the vault's, where a timed start's day is read for a series' `until` (#818).
+ */
+function eventCheck(name: string, event: NoteEvent | undefined, asked: EventChange, series: SeriesChange, zone: string): void {
   if ((asked.start || asked.end || asked.where || series.repeat) && !event)
     throw err(400, `\`${name}\` is not an event: give it a start as well`);
   /* `until:` and `skip:` belong to a series: on an event that does not repeat they would be lines nobody reads. */
@@ -385,6 +388,13 @@ function eventCheck(name: string, event: NoteEvent | undefined, asked: EventChan
     throw err(400, "an all-day event ends on a date, and a timed one at a time: send `end` in `start`'s form");
   if ((asked.start || asked.end) && endsBeforeItStarts(event))
     throw err(400, `\`${event.end}\` is before \`${event.start}\`: an event ends after it starts — send \`end\` too`);
+  /* A series stops on its first day or after, or it is on no day at all (#818). Refused only where the
+     write can make one: it sets the rule, sets the stop, or moves the start. A file already written
+     that way by hand is still editable in every other line, and still reads as a series on no day. */
+  if (asked.start !== undefined || series.until !== undefined || series.repeat !== undefined) {
+    const problem = untilProblem(event, zone);
+    if (problem) throw err(400, problem);
+  }
 }
 
 /**
@@ -907,7 +917,8 @@ export function docRoutes(app: Hono, s: Session): void {
   app.post("/__board/event", async (c) => {
     const body = await bodyAs(c, EventBody);
     const name = str(body.name);
-    const change = timesOf(body, zoneOf(s));
+    const zone = zoneOf(s);
+    const change = timesOf(body, zone);
     /* A place is a line, as written: an address, or a link the page opens (#735). A blank one is none. */
     if ("where" in body) change.where = whereOf(body.where) ?? null;
     const series = seriesChangeOf(body);
@@ -934,7 +945,7 @@ export function docRoutes(app: Hono, s: Session): void {
            event made a plain note again loses that line with its times — its place stays, unread. */
         const lines = withSeries(withEvent(t, asked), series);
         const next = remind === undefined ? lines : withRemind(lines, remind);
-        eventCheck(name, eventOf(next), asked, series);
+        eventCheck(name, eventOf(next), asked, series, zone);
         if (remind && !eventOf(next)) throw err(400, `\`${name}\` is not an event: give it a start as well`);
         return next;
       },

@@ -90,7 +90,8 @@ function History() {
 }
 
 /**
- * The tabs folded, under 720px: the tab in front's mark and title, and how many are open. A press
+ * The tabs folded, under 720px: the tab in front's mark and title, and how many tabs there are ("3 tabs", never a bare "3 open", which beside
+ * a page's title reads as a count of that page, #825). A press
  * lists them, the one in front ticked, with *New tab* under them. Above 720px it is not drawn
  * (`display: none`), and the strip is.
  */
@@ -101,6 +102,8 @@ function TabsFold({ tabs, active, titles, onSwitch, onNew }: Pick<Props, "tabs" 
   if (!front) return null;
   const label = tabLabel(front.place, titles, views);
   const count = tabs.list.length;
+  /* What it counts, said: beside a page's title a bare "3 open" reads as a count of that page (#825). */
+  const counted = `${count} ${count === 1 ? "tab" : "tabs"}`;
   const rows: MenuRow[] = [
     ...tabs.list.map(
       (t): MenuRow => ({
@@ -129,7 +132,7 @@ function TabsFold({ tabs, active, titles, onSwitch, onNew }: Pick<Props, "tabs" 
         data-dag-doctabs-fold=""
         aria-haspopup="menu"
         aria-expanded={at !== null}
-        aria-label={`${label}: ${count} open ${count === 1 ? "tab" : "tabs"}`}
+        aria-label={`${label}: ${counted}`}
         onClick={(e) => {
           const from = e.currentTarget;
           setAt(at ? null : { ...under(from), from });
@@ -137,7 +140,7 @@ function TabsFold({ tabs, active, titles, onSwitch, onNew }: Pick<Props, "tabs" 
       >
         <TabMark place={front.place} />
         <span className="dag-windowrow__fold-title">{label}</span>
-        <span className="dag-windowrow__fold-count dag-voice-fact">{count} open</span>
+        <span className="dag-windowrow__fold-count dag-voice-fact">{counted}</span>
       </button>
       {at ? (
         <TasksMenu

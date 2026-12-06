@@ -339,7 +339,10 @@ is no rule for *the third Thursday*, and no `rrule:`.
 `until` is the last day a series can fall on, **included**: a calendar date, as for a task.
 `skip` is the days it does not happen: a YAML list of dates, or one date. Each entry that is not a
 date is dropped, and the rest are reported earliest first, each once; a list with none is no skip.
-Both are read only on a series. On an event that does not repeat they are the author's lines.
+Both are read only on a series. On an event that does not repeat they are the author's lines. An
+`until` before the series' first day names a last day before any occurrence: such a file written
+by hand is read as a series with no occurrence at all, and an app that writes events refuses to
+make one, saying which day is before which (#818).
 
 **One file is the series.** Its occurrences are worked out for the days somebody asks about and
 are never written anywhere. They are, in order:
