@@ -37,7 +37,10 @@ future feature is held to the same six.
   that stays open for it — the journey, the check, why, and what ends it. A pull request that relies on
   one links that issue. Without a written exception the journey is not baselined.
 - **The merge queue runs the checks a change reaches.** A pull request runs only the QA checks for the
-  journeys its change reaches; a release runs all of them (#828).
+  journeys its change reaches; a release runs all of them (#828). The map from paths to journeys, and
+  from each journey to its e2e specs and `qa/` tests, is `scripts/journeys.mjs`: a new spec or `qa/`
+  test is a line in it, and `test/journeys.test.ts` fails on one that belongs to no journey. Its `bar`
+  records the checks each journey clears, which the release health report counts.
 - **A feature meets the bar before it merges.** *Definition of Ready* and *Definition of Done* in
   [`CONTRIBUTING.md`](../CONTRIBUTING.md): the issue names its journey and the promises it touches; the
   pull request shows its checks pass, or writes the exception.
