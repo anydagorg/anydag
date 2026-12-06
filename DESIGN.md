@@ -1478,13 +1478,16 @@ its actions (`Button`s) and a × (`IconButton`, `data-dag-toast-dismiss`). The s
 board's dock. It draws at most three toasts; a fourth waits under them.
 
 - `tone`: plain (`slate` mark), `accent` (a question), `danger` (a failure: `role="alert"`).
-- The line never wraps. A name in it is a `ToastName`, which shortens in its **middle** so the
-  extension stays visible, with the whole name as its title.
+- The line never wraps, **except under 720px**. A name in it is a `ToastName`, which shortens in its
+  **middle** so the extension stays visible, with the whole name as its title.
 - With a `timeout`, a toast leaves on its own, but **never while the pointer or the focus is on
   it**. Without one it stays for as long as what it says is still true: a failure, a question.
 - A toast is told, not asked: it never takes the focus. Settings' reset toast is drawn `inline`
   inside the modal, where the focus trap can reach it.
-- Under 720px it spans the window, and its actions take their own row.
+- Under 720px it spans the window, its actions take their own row, and **the line wraps** (#906): words
+  and name run inline, so the sentence is whole and a name gives way in its middle only when it is
+  wider than a line of its own. Never make a toast's words `flex: none` in a line that cannot wrap:
+  they take all the room and the name is drawn as nothing.
 
 ### Dialog
 
