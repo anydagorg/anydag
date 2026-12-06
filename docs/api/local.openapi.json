@@ -7631,7 +7631,7 @@
             }
           },
           "400": {
-            "description": "No `to`; a project's name another project has (`{code: \"project-name-taken\"}`).",
+            "description": "No `to`; a `week` that does not read, or sent with another `to`; a project's name another project has (`{code: \"project-name-taken\"}`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -17609,6 +17609,10 @@
               "null"
             ],
             "description": "The sha1 the note was read at. Left out or `null`, the conversion is made over whatever is there; a sha1 that is not the note's now is a 409 with the text that won."
+          },
+          "week": {
+            "type": "string",
+            "description": "Sent with `to: task` only: the week the task is planned for, an ISO week label (`2026-W49`), written in the same write — and a task that would be in Inbox or Backlog is put in Todo. What a note dropped on *This week* sends."
           }
         },
         "additionalProperties": {},

@@ -128,7 +128,8 @@ server, the page and the CLI share; the spec is *Turning into another kind* in
   the project's task — its `parent:` line goes and its `project:` names the project (`adoptedBy`;
   a milestone of another project goes with it) — and no file moves. A sub-task's own sub-tasks stay
   under it. A project made a task again leaves its tasks naming it, said under their *Project* row.
-- **`POST /__board/turn {name, to, base?}`** (`server/routes/turn.ts`) and the MCP tool
+- **`POST /__board/turn {name, to, base?, week?}`** (`server/routes/turn.ts`; `week` is a note
+  dropped on *This week*, *The keys and the drags*) and the MCP tool
   `turn_into {name, to}`. The note's first read is held to `base` when one is sent — a stale one is a
   409 with the text that won — and a conflict after it is recomputed, `/__board/task`'s way; each
   sub-task is written under its own sha1, and one that kept changing is answered in `missed`, the
@@ -252,7 +253,8 @@ by surface, is *The task screens* in `DESIGN.md`, and `npm run check:design` hol
   was until the toast goes**, and the toast's *Undo* puts the state and the week back in one plan
   write too. A refused write puts the row back by itself.
 - **The keys are the row's, not the place's** (T6.0): `W` is *This week*, and `S` is the state menu,
-  whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*. Inbox adds no page key of its own;
+  whose `2`, `3` and `7` are *Backlog*, *Todo* and *Cancelled*; several selected answered at once
+  are one Undo (#729). Inbox adds no page key of its own;
   `J`, `K`, `Enter`, `Ctrl/Cmd+Enter`, `N`, `C` and the rest are the page's, as everywhere.
   Picking any state that is not Inbox from that menu leaves the same way, with the same Undo.
 - **Empty**, it is the one form for an empty state (#665): *Inbox is empty*, one sentence — *A task
@@ -449,15 +451,15 @@ tasks as* (the List/Board switch at the header's end) and the Order button are g
   fields and the words, so the counts are the tagged tasks', and a task made while it is on
   carries the tag.
 - **Selection**: `X`, Shift with the arrows or `J`/`K`, Ctrl/Cmd-click or Shift-click (a run from
-  the last). While anything is selected a bar floats over the foot of the list — *Status*,
+  the last); on every list, Inbox too. While anything is selected a bar floats over the foot of the list — *Status*,
   *Priority*, *Due date*, *Project*, *Move to trash* — and every change in it is one write per task,
   each with its own `base`; *Project* writes each task's `project:` line, and *Move to trash* answers with an Undo that
   restores each entry.
 - **The keys, while a row has the focus**: `J`/`K` or the arrows walk the open groups, `Enter` (the
   title's own) opens, `Ctrl+Enter` checks off (or back), `S`, `P`, `D`, `M` open the state,
   priority, date and project menus for the selection or the row — whose own keys pick, `1`–`7` and
-  `1`–`4` with `0` for none — `X` selects, and `Escape` lets go of the selection and then of the
-  filter. `J` from nowhere goes to the first row. Space is the leader's: nothing here hears it or
+  `1`–`4` with `0` for none — `W`, `T` and `L` move it and log it (*The keys and the drags*), `X`
+  selects, and `Escape` lets go of the selection and then of the filter. `J` from nowhere goes to the first row. Space is the leader's: nothing here hears it or
   the key after it.
 - **A row is the one list row** (#664, `ListRow` in `src/ui/ListRow.tsx`, and *A list row* and *A
   task's row* in `DESIGN.md`), its slots set out by #723 (decisions T5.0 and T5.1): the state mark and
@@ -764,6 +766,49 @@ Names claimed, grepped first: `dag-tasks-split*`, `data-dag-tasks-split`, `data-
 `dag-note-view__titled`, `dag-note-view__number`, `data-dag-note-number`, `dag-note-view__sections`,
 `dag-note-view__more`, `data-dag-task-sections`, `dag-tasksec*`, `data-dag-tasksec-refused`,
 `dag-tasklog*`, `data-dag-tasklog*`, `data-dag-subtask*`, `data-by` on a log line.
+
+### The keys and the drags (#729)
+
+Decision T6.0 of the design refresh. DESIGN.md's *The keys and the drags* says what the person sees;
+this is where it lives.
+
+- **One table of keys**, `TASK_KEYS` (`src/ui/taskKeys.ts`), read by the shortcuts sheet, the
+  tooltips, find and run's rows and `check:design`. The handler is the list's own, `useListKeys`
+  (`taskList.tsx`): a row or a card in hand, never anything typed into, never after the leader.
+  `W` (into this week, or out), `T` (picked for today, or put back) and `L` (a line for the log,
+  `TaskLogLine.tsx`) are the new ones. Inbox's own `W` handler went: the list's does the same, and
+  one Inbox row brought in is still Inbox's answer, which keeps the row until its toast goes.
+- **What a key and a drag mean is one pure file**, `taskMoves.ts`: the tasks in hand and, for a
+  drag, the target, in; the writes and the words, or why it is refused, out. A move into a week or a
+  day puts a task of Inbox or Backlog in Todo in the same write; a finished task is refused; a
+  sub-task that would close a loop is refused in the words the server uses.
+- **`taskMove.ts` makes the writes and their one Undo.** Each write is a route's —
+  `/__board/task/plan`, `/__board/task` (a `project:` line), `/__board/task/parent`,
+  `/__board/turn` — under the sha1 the server reads. The Undo is the same kind of write, made only
+  for a task that still says what the move wrote; one changed since is left, and counted. A plan is
+  put back by `planBack`, which sends `day: null` where the move gave a day.
+- **`POST /__board/turn` takes `week`** with `to: task`: the note is a task planned for that week, in
+  Todo, in one write, so a note dropped on *This week* has one thing to undo. The MCP twin stays
+  `turn_into` then `task_plan`.
+- **Find and run**: `taskCommands.ts` publishes the keys as commands for the selection, else the task
+  that last had the focus, else the one beside the list — the field takes the focus when it opens, so
+  *the task in hand* is remembered, not read off the document.
+- **A drag of a row or a card** (`useTaskDrag.ts`) is pointer events heard on the document by the task
+  page in front (`startDrag`), a mouse or a pen only. Its targets are found by the attributes already
+  there (`taskDropDom.ts`): the sidebar's places and pins, the Projects page's rows, a project's file
+  in the tree, another task's row, and This week's bands. On This week a row over another band is a
+  move between bands; over a row of its own band, a sub-task. A card of the board of columns is only
+  heard off its board: a column is the board's own drag.
+- **A note dragged from the files** is the sidebar's own drag: while it is over a place of Tasks or a
+  pin, `taskAim` (`TaskFileDrop.tsx`, mounted by the shell, which holds the listing) says what a drop
+  would do and does it. A project's file in the tree stays a folder's row there.
+- **A calendar day is not a target yet**: a task's row dragged onto a day lands with #747, which
+  reuses `dropOf` and `taskMove.ts`.
+
+Names claimed, grepped first: `dag-taskghost*`, `data-dag-taskghost`, `data-dag-taskhint`,
+`data-dag-taskdrop`, `data-dag-taskheld`, `dag-logline`, `data-dag-tasklog-dialog`,
+`data-dag-tasklog-field`, `data-dag-tasklog-problem`, `data-dag-filedrop-notice`,
+`data-dag-filedrop-undo`, the command ids `task:*`, and `22-task-moves.css`.
 
 ## Projects
 

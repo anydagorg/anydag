@@ -1,0 +1,65 @@
+/* ---------------------------------------------------------------------------------------------------
+ * A task moved (#729): the chip that follows a drag of tasks, the mark of what it is over, the rows
+ * it holds, and the log line's dialog. A target that would take the drop is filled in the accent's
+ * wash inside an accent ring; one that would refuse it wears a dashed slate ring and the chip says
+ * why, so the two are told apart by line and by words, never by hue alone. DESIGN.md's *The keys and
+ * the drags*; `check:design` holds it.
+ *
+ * Names claimed, grepped first: `dag-taskghost*`, `data-dag-taskghost`, `data-dag-taskhint`,
+ * `data-dag-taskdrop`, `data-dag-taskheld`, `dag-logline`, `data-dag-tasklog-dialog`,
+ * `data-dag-tasklog-field`, `data-dag-tasklog-problem`, `data-dag-filedrop-notice`,
+ * `data-dag-filedrop-undo`.
+ * ------------------------------------------------------------------------------------------------- */
+.dag-taskghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: var(--dag-ui-layer-tooltip);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: min(320px, 100% - 16px);
+  padding: 6px 10px;
+  font-family: var(--dag-font-sans);
+  font-size: var(--chrome-text-md);
+  color: var(--dag-color-ink);
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-control);
+  box-shadow: var(--dag-ui-elevation-overlay);
+  pointer-events: none;
+  will-change: transform;
+}
+.dag-taskghost__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dag-taskghost__hint { font-size: var(--chrome-text-sm); white-space: normal; color: var(--dag-color-slate); }
+.dag-taskghost__hint[data-dag-taskhint="no"] { color: var(--dag-color-ink); font-weight: var(--dag-ui-weight-strong); }
+
+/* The sidebar's own chip, over a place of Tasks: the same line, hung under it. */
+.dag-sidebar-ghost > .dag-taskghost__hint {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max-content;
+  max-width: 320px;
+  overflow: visible;
+  padding: 4px 10px;
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-control);
+  box-shadow: var(--dag-ui-elevation-overlay);
+}
+
+/* The target under the pointer: a row, a band of This week, a place of Tasks, a project. */
+:root [data-dag-taskdrop][data-dag-taskdrop="yes"] {
+  background: var(--dag-color-accentSoft);
+  outline: 2px solid var(--dag-color-accent);
+  outline-offset: -2px;
+}
+:root [data-dag-taskdrop][data-dag-taskdrop="no"] { outline: 2px dashed var(--dag-color-slate); outline-offset: -2px; }
+
+/* What is held fades where it is, as a file lifted from the tree does. */
+[data-dag-taskheld] { opacity: 0.45; }
+
+/* The log line's dialog: a field and a line under it, as tall as the two. */
+.dag-browser.dag-logline { height: auto; }
