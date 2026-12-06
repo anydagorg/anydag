@@ -32,9 +32,10 @@ cancelled one does not count).
 A note with a start time is an **event**: a lecture, a meeting, a trip. A date alone makes it an
 all-day event.
 
-The **Calendar** shows events and the tasks that are due by month, by week or as a few days. Drag an
-event to move it. **Show** chooses what is drawn. Settings → Calendar sets your time zone and the
-day a week starts on.
+The **Calendar** shows events and tasks as a day, a week or a month. A day and a week are lists of
+what each day holds, or, chosen in **Display**, the hours; **Display** also chooses what is shown.
+In a month, drag an event to move it. Settings → Calendar sets your time zone and the day a week
+starts on.
 
 ## Turning one into another
 

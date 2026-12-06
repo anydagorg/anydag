@@ -79,13 +79,13 @@ test("the calendar draws the range answer, and the route says the same", async (
   const id = await idOf(page, note("project", called, ["kind: project", "state: active"], false));
 
   await page.goto(`/?project=${id}&calendar=week&date=2026-10-07`);
-  /* A pick behind today stays on its day in a week, finished or not. */
-  await expect(page.locator(`[data-dag-cal-item="${left}"][data-dag-cal-as="day"]`)).toHaveAttribute(
-    "title",
-    /Picked for 2026-10-06/,
-    { timeout: 15_000 },
-  );
-  await expect(page.locator(`[data-dag-cal-item="${done}"][data-dag-cal-as="day"]`)).toHaveAttribute("data-done", "");
+  /* A week's lists hold what the answer holds (#742): a finished pick stays on its day, and one left
+     behind unfinished has gone back to the week's side. */
+  const kept = page.locator(`[data-dag-cal-day="2026-10-07"] [data-dag-cal-item="${done}"][data-dag-cal-as="day"]`);
+  await expect(kept).toHaveAttribute("title", /Picked for 2026-10-07/, { timeout: 15_000 });
+  await expect(kept).toHaveAttribute("data-done", "");
+  await expect(page.locator(`[data-dag-cal-side-task="${left}"]`)).toBeVisible();
+  await expect(page.locator(`[data-dag-cal-list] [data-dag-cal-item="${left}"]`)).toHaveCount(0);
 
   await page.goto(`/?project=${id}&calendar=month&date=2026-10-15`);
   await expect(page.locator(`[data-dag-cal-item="${trip}"]`)).toBeVisible({ timeout: 15_000 });

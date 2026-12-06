@@ -496,6 +496,41 @@ const PAGES: PageSurface[] = [
     },
   },
   {
+    /* The week of the pinned *now* as lists (#742), too narrow here for seven columns: the days down
+       the page, opened at today. */
+    name: "calendar-week",
+    open: async (page, theme) => {
+      await go(page, theme, "calendar=week&date=2031-03-11");
+      await withSidebar(page);
+      await expect(page.locator('[data-dag-cal-list="bands"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('[data-dag-cal-item="launch/Launch review"]')).toBeVisible();
+      await blur(page);
+    },
+  },
+  {
+    /* The same week on a window wide enough for its seven columns. */
+    name: "calendar-week-columns",
+    open: async (page, theme) => {
+      await page.setViewportSize({ width: 1600, height: 800 });
+      await go(page, theme, "calendar=week&date=2031-03-11");
+      await expect(page.locator('[data-dag-cal-list="columns"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('[data-dag-cal-item="launch/Launch review"]')).toBeVisible();
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
+    /* A day as a list: the reading column, with a time, a name and one fact. */
+    name: "calendar-day",
+    open: async (page, theme) => {
+      await go(page, theme, "calendar=day&date=2031-03-11");
+      await expect(page.locator('[data-dag-cal-list="day"]')).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator('[data-dag-cal-item="launch/Interview customers"]')).toBeVisible();
+      await withSidebar(page);
+      await blur(page);
+    },
+  },
+  {
     /* The week of the pinned *now* in hours (#743): the headings, the strip, an event and the line of now. */
     name: "calendar-hours",
     open: async (page, theme) => {

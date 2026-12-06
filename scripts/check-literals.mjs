@@ -372,6 +372,8 @@ const CHROME_ROWS = [
   ".dag-find__row",
   /* A property line in Details (#670): `--chrome-row-prop`. */
   ".dag-propline",
+  /* A day's rows on the Calendar (#742): a sidebar row in a week's column, a list row in a line. */
+  ".dag-cal-row",
 ];
 /** A selector with its attribute and pseudo-class parts taken off, which do not change which box it is. */
 const bare = (selector) =>

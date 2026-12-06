@@ -129,3 +129,23 @@ test("an outside event kept in the vault is one file and one row, and follows it
   await expect(row).toBeVisible();
   await expect(row).not.toHaveAttribute("data-dag-cal-kept", /.+/);
 });
+
+test("in a week's list another calendar's event is told from the vault's own by its shape", async ({ page }) => {
+  await calendar(page, ics(`shape-${title.replace(/\W+/g, "-")}@e2e`, "20340509T090000"));
+  fs.writeFileSync(file(), `---\nkind: event\nstart: 2034-05-09T11:00Z\n---\n`);
+  const outside = page.locator("[data-dag-cal-list] [data-outside]", { hasText: title });
+  const own = page.locator(`[data-dag-cal-item="${title}"]`);
+
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await week(page);
+    await expect(outside).toHaveCount(1);
+    await expect(own).toBeVisible();
+    /* A line style, which is there with the colours off: dashed down the side, and no link. */
+    await expect(outside).toHaveCSS("border-left-style", "dashed");
+    await expect(outside).toHaveCSS("border-left-width", "2px");
+    await expect(own).not.toHaveCSS("border-left-style", "dashed");
+    expect(await outside.getAttribute("href")).toBeNull();
+    expect(await own.getAttribute("href")).toContain("note=");
+  }
+});
