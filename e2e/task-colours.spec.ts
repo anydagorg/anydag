@@ -4,9 +4,10 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { auditContrast } from "./contrast";
-import { expect, test, type Locator, type Page } from "./fixture";
+import { expect, test, type Page } from "./fixture";
 import { tasksLayout } from "./header";
 import { lineWord } from "./fileline";
+import { css, heavy, huesUnder, THEMES, token, wears } from "./roles";
 import { openSidebar } from "./sidebar";
 import { plusDays, weekDays, weekHolding } from "../src/note/week";
 
@@ -21,8 +22,6 @@ import { plusDays, weekDays, weekHolding } from "../src/note/week";
  * **Every test is in a vault of its own** (`this-week.spec.ts`'s way): This week counts the whole
  * vault, and a `blocked-by:` names a number only a vault of its own can keep to itself.
  */
-
-const THEMES = ["paper", "paper-dark", "neutral", "neutral-dark"] as const;
 
 const now = new Date();
 const REAL = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -98,66 +97,6 @@ async function go(page: Page, ws: string, theme: string, query: string): Promise
   await page.goto(`/?vault=${ws}&theme=${theme}&${query}`);
   await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
   await page.evaluate(() => document.fonts.ready);
-}
-
-/** A theme token as the page computes it, so a surface is compared with the role and not a value. */
-async function token(page: Page, name: string): Promise<string> {
-  return page.evaluate((variable) => {
-    const probe = document.createElement("span");
-    probe.style.color = `var(--dag-color-${variable})`;
-    document.body.append(probe);
-    const value = getComputedStyle(probe).color;
-    probe.remove();
-    return value;
-  }, name);
-}
-
-const css = (at: Locator, property: string): Promise<string> =>
-  at.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property);
-
-/** Every element the locator finds reads `role` for `property`. */
-async function wears(page: Page, at: Locator, property: string, role: string): Promise<void> {
-  await expect(at.first()).toBeVisible();
-  const want = await token(page, role);
-  for (const el of await at.all()) await expect.poll(() => css(el, property), { message: `${property} is ${role}` }).toBe(want);
-}
-
-const heavy = async (at: Locator) => expect(Number(await css(at, "font-weight"))).toBeGreaterThanOrEqual(600);
-
-/**
- * Which hued roles are drawn anywhere under `root`: a word's colour, a fill, a border that has a
- * width, a mark's paint. A tag's dot is the tag's own colour and is left out (DESIGN.md).
- */
-async function huesUnder(page: Page, root: string): Promise<string[]> {
-  return page.evaluate((selector) => {
-    const roles = ["accent", "accentSoft", "danger", "dangerText", "warning", "warningText", "success", "successText"];
-    const probe = document.createElement("span");
-    document.body.append(probe);
-    const value = new Map<string, string>();
-    for (const role of roles) {
-      probe.style.color = `var(--dag-color-${role})`;
-      value.set(getComputedStyle(probe).color, role);
-    }
-    probe.remove();
-    const drawn = (el: Element) =>
-      !el.closest(".dag-tag__dot, .dag-button--primary") &&
-      el.getClientRects().length > 0 &&
-      getComputedStyle(el).visibility !== "hidden";
-    const paintsOf = (el: Element): string[] => {
-      const s = getComputedStyle(el);
-      const paints = [s.backgroundColor];
-      if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())) paints.push(s.color);
-      if (parseFloat(s.borderTopWidth) || parseFloat(s.borderBottomWidth)) paints.push(s.borderTopColor, s.borderBottomColor);
-      if (el instanceof SVGGraphicsElement) paints.push(s.fill, s.stroke);
-      return paints;
-    };
-    const named = (el: Element) =>
-      `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""} ${el.textContent?.trim().slice(0, 30)}`;
-    const found = [...document.querySelectorAll(`${selector}, ${selector} *`)]
-      .filter(drawn)
-      .flatMap((el) => paintsOf(el).flatMap((paint) => (value.has(paint) ? [`${value.get(paint)}: ${named(el)}`] : [])));
-    return [...new Set(found)];
-  }, root);
 }
 
 const row = (page: Page, name: string) => page.locator(`[data-dag-task-row="${name}"]`);

@@ -153,7 +153,50 @@ colour**, so the page reads the same in the two Neutrals, state for state.
   hue other than the accent and `dangerText`, nor a tag's own hue or a tint; the accent is on
   a focus ring, a drop target, a menu's tick or a selected card; `dangerText` is on an overdue date or a failure; and
   each surface above reads its role. The calendar's task marks are slate by the same rules; the rest
-  of its colour is #748's.
+  of its colour is in [The calendar's surfaces](#the-calendars-surfaces), below.
+
+### The calendar's surfaces
+
+What each surface of the calendar wears (#748, decisions C6.0 and C6.1 of the design refresh; drawn
+in `docs/design-refresh/calendar/06-colour/colour.html`). No role is added and no theme value
+changed. **Only what is overdue has a hue** beside the accent: today, now, an event and the calendar
+it came from are ink, slate and shape, so the page reads the same in the two Neutrals, state for
+state.
+
+| On the calendar | Role | Drawn by |
+|---|---|---|
+| The page | `paper` | `dag-calendar` |
+| The plan's side, a week's cell in a month, today's column in a week | `paper100`; on them, a row under the pointer is `paper200` | `dag-calside`, `dag-cal-week__cell`, `dag-cal-list__day` |
+| An event of the vault, in Hours | `paper200` with a `slate` edge, `ink` words | `dag-cal-hrs__column` |
+| An event that is over | `paper100` where it has a fill, and `slate` words | `dag-calendar__item`, `dag-cal-row` |
+| An event from another calendar | `paper` with a dashed `outline`, `slate` words | `dag-calendar__item`, `dag-cal-row` |
+| A mark: a deadline, a milestone, a target | an `outline` border and `ink` | `dag-calendar__item`, `data-dag-cal-mark`, `dag-cal-row__word` |
+| An event of a day or more, in a month and in Hours | a `paper200` band; over, `paper100` | `dag-calendar__item` |
+| *Overdue* | `dangerText`, heavy | `dag-cal-row__fact`, `dag-cal-hrs__word`, `dag-cal-month__word` |
+| Today's disc, and the line of now | `ink` with `paper` figures: where you are is grey and weight (7.1) | `dag-cal-day__num`, `dag-cal-list__n`, `dag-cal-hrs__n`, `dag-cal-dots__num`, `dag-cal-hrs__now` |
+| The month to jump to: today, and the days of the range | a ring of `ink`; `paper200` | `dag-cal-jump__day` |
+| The thing whose card is open | `paper200` and heavy | nothing yet: the card is #745's |
+| A menu, and the jump month's card | `card` with an `outline` border and a menu's shadow (`ui.elevation.overlay`) | `dag-cal-menu`, `dag-cal-jump__card` |
+| The row the keys are on | the `accent` ring | `--focus-ring-inset` |
+| A row being typed: an event made as a row | its field on `card` with an `accent` border and the ring; in Hours the row is the drop target's `accentSoft`, and the hours a drag draws are `accentSoft` with an `accent` outline; what it reads back is `slate`, and a problem in it `dangerText` (#746) | `dag-cal-add__words`, `dag-cal-add__reads`, `dag-cal-hrs__drawing` |
+| A day a thing is dragged onto, or a range drawn over days | `accentSoft` with an `accent` outline (T7.0) | `data-dag-cal-picked`; a week's cell takes no drop until #747 |
+| The block a drag in Hours would land as | `accentSoft` with a dashed `accent` outline: a drop target drawn where it would land (#811) | `dag-cal-hrs__ghost` |
+| *New event* | `accent` with `card` text: the one strong shape | `dag-calendar__make` |
+| A task's state mark, the week's bar | `slate`: shape and length only (T7.0) | `dag-task-glyph`, `dag-cal-going__fill` |
+| A kind ticked in Display | `ink` with a `card` tick | `dag-calendar__tick` |
+
+- **No event, calendar, state mark or bar has a hue.** A kind is told by its mark, a mark by its
+  outline and its word, an event from another calendar by its dashed edge, one that is over by its
+  quieter fill and words.
+- **The accent appears on the calendar only** on *New event*, a focus ring,
+  a row being typed, a drop target and a link.
+- **`dangerText` is *Overdue***, and besides it only danger's own job: a menu's *Move to trash*
+  under the pointer, and the notice of a write that was refused, which is what a row being typed says
+  when its words cannot be made an event.
+- `npm run check:design` holds this: no rule for a part of the calendar reads a theme colour with a
+  hue other than the accent and `dangerText`, nor a tag's own hue or a tint; the accent is on a
+  focus ring, a day a drag marks, the block a drag in Hours would land as, a row being typed, the one strong button and a link; `dangerText` is on *Overdue* or a destructive
+  row; and each surface above that is drawn reads its role.
 
 ### Contrast, measured
 
@@ -814,15 +857,16 @@ month draws inside it is each range's own.
   title, and the words are the range (*Fri 4 Dec*, *30 Nov to 6 Dec*, *December 2026*, the year said
   only when it is not this one), then its two arrows and Today (`RangePlace` in
   `src/ui/CalendarFrame.tsx`). The words open **a month to jump to** (`dag-cal-jump`), a non-modal
-  dialog like a popover: the range's days marked, today ringed, the arrow keys walk the days and Enter
-  takes the page there. There is no small month anywhere else.
+  dialog like a popover: the range's days marked in `paper200`, today ringed in `ink`, the arrow keys
+  walk the days and Enter takes the page there. There is no small month anywhere else.
 - **How the week is going** comes after the switch (`dag-cal-going`): *5 of 9 done* in words, and a
   bar that only repeats them. The count is `weekPlan`'s, the one *This week* in Tasks counts, so the
   two never disagree. It is the header's `others` part, so it folds into Display before New event goes.
 - **The plan's side** (`dag-calside`, 240px, at the left of a day or a week, none beside a month): this
   week's tasks with a week and no day yet, then *Pull from Todo* with how many wait, then **next week**
-  at its foot, with its count of tasks and what is fixed in it, which opens next week. Its rows are
-  `paper` and take the focus ring inside their edge.
+  at its foot, with its count of tasks and what is fixed in it, which opens next week. It is a
+  `paper100` strip, a row under the pointer on it `paper200`, and its rows take the focus ring inside
+  their edge.
 - **Display holds each range's layout and what is shown**: for a week and for a day a switch, *List*
   or *Hours* (`data-dag-calendar-layout-choice`, the segmented control the range switch is), each range
   remembering its own in this browser; then the kinds, **each other calendar by name with when it was
@@ -850,11 +894,11 @@ Calendar hands the header `where` and draws the side and its sheet, and no small
 - **A day's order is fixed**: its marks, its events by time, a hairline, its tasks, and last the
   notes' count (*3 notes made*), which unfolds them. A day with nothing says *Nothing yet*, or
   *Nothing* once it has gone.
-- **A row is told by its shape, never by a hue.** It leads with its time or its state mark. **A mark
+- **A row is told by its shape, never by a hue** but *Overdue*'s. It leads with its time or its state mark. **A mark
   is outlined** — the whole row in a column, its word (*Due*, *Starts*, *Milestone*, *Target*,
   *All day*) in a line. **Another calendar's event is dashed and quiet**, a rule down its side, a
   mark of its own in a dashed outline; it is no link. **A task carries its state mark.** **Overdue is
-  the only heavy word.** These borders are `muted`, which the paper shows where `outline` does not.
+  the only heavy word**, in `dangerText`. These borders are `outline` (C6.0).
 - **Today is a filled disc on its number**, `paper` on `ink`, its day on a `paper100` tint.
 - **The past goes quiet**: an event over at its end moment, a finished task, a mark whose day is
   gone, and a past day's heading, in `slate`. A past day keeps its column and its width. **Nothing is
@@ -932,10 +976,11 @@ The other layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2)
   when — and the hour is still read to a screen reader and said in the tooltip.
 - **The line of now is on today only** (`dag-cal-hrs__now`), in `ink`, and only while the clock is
   inside the hours drawn.
-- **Told by shape and weight, never a hue** (C6.0's colours are the calendar's colour issue): a mark
-  is outlined and says its kind in a word, *Overdue* the one heavy word; a task keeps its state mark;
-  an event of the vault is a grey block with a `slate` edge, **one that is over is quiet** (a lighter
-  block, an outline edge, `slate` words), and **one from another calendar is dashed and quiet**.
+- **Told by shape and weight, never a hue** but *Overdue*'s: a mark is outlined and says its kind in
+  a word, *Overdue* the one heavy word, in `dangerText`; a task keeps its state mark; an event of the
+  vault is a `paper200` block with a `slate` edge, **one that is over is quiet** (`paper100`, an
+  outline edge, `slate` words), **one of a day or more is a `paper200` band** in the strip, and **one
+  from another calendar is dashed and quiet**.
 - **Today is a filled disc** on its number, a past day's heading is quiet, and **a heading opens its
   day**.
 - **In a day, the side adds what was picked for it** above the week's: the tasks, a finished one
@@ -962,11 +1007,11 @@ C4.0). Drawn by `src/ui/CalendarMonth.tsx` and placed by `src/calendar/month.ts`
   one button, which opens the week; its background is `paper100`.
 - **A thing that covers more than one day is one band**, and one that crosses a week's end goes on in
   the next row, square where it is cut.
-- **Told by shape and weight, never by a hue**: a timed event is its time and its title; an event that
+- **Told by shape and weight, never by a hue** but *Overdue*'s: a timed event is its time and its title; an event that
   is all day is a `paper200` band; a **mark** — a deadline, a start, a milestone, a target — is
   outlined (`data-mark`), a task's date saying *Due*, *Overdue* or *Starts* before its title
   (`dag-cal-month__word`), a project's saying the project; another calendar's is dashed and quiet. *Overdue*
-  is the only heavy word. An event that is over is quiet (`data-over`).
+  is the only heavy word, and the one hue (`dangerText`). An event that is over is quiet (`data-over`).
 - **Today is a filled disc on its number** (`dag-cal-day__num`): `ink` with `paper` figures.
 - **Under 720px a day is its number and a sign for each thing it holds, three at most: a dot an event,
   a square a mark** (`data-sign`). Under the grid is the chosen day: its heading, which opens it; its

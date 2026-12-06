@@ -332,7 +332,7 @@ for (const state of CARD_STATES) {
  * tag's or a project's `--dag-h`; the accent is on a focus ring, a drop target, a menu's tick or a
  * selected card (a selected row's and a link's are the shared row's and the primary button's, held above); and
  * `dangerText` is on an overdue date, or on the words of a write that failed. Then the table's
- * surfaces each read their role. The calendar's own task parts are #748's.
+ * surfaces each read their role. The calendar's own task parts are held with the calendar, below.
  */
 const TASK_SCREEN = /\.dag-(?:task|week|project|facts|embed--task)|\[data-dag-(?:task|week|fileline-due)/;
 const TASK_NEUTRALS = new Set([
@@ -792,6 +792,124 @@ const monthProblems = [];
     if (!rule.test(css)) monthProblems.push(what);
   if (/i\[data-sign="mark"\] \{[^}]*border-radius/.test(css)) monthProblems.push("a phone's mark is not a square");
 }
+
+/* ---- The calendar's surfaces: only what is overdue has a hue beside the accent (#748) ---- */
+
+/*
+ * DESIGN.md's *The calendar's surfaces* (decisions C6.0 and C6.1). Over every chrome rule for a part
+ * of the calendar: the only hues it reads are the accent and `dangerText`, and never a tag's or a
+ * project's `--dag-h`; the accent is on a focus ring, a day a drag marks, the block a drag would
+ * land as (Hours' ghost), the one strong button and a link; `dangerText` is on *Overdue*, or on a destructive row of a menu. Then each surface of the
+ * table reads its role. The card a thing opens as (#745) and a row being typed (#746) join the list
+ * when they are drawn.
+ */
+const CALENDAR_PART = /\.dag-(?:calendar|calside|cal-|eventbar)|\[data-dag-(?:calendar|cal-|eventbar)/;
+const CALENDAR_NEUTRALS = new Set(["ink", "slate", "paper", "paper100", "paper200", "card", "outline", "outlineSoft", "shadow"]);
+const CALENDAR_ACCENT_ON =
+  /:focus|\[data-dag-cal-picked\]|^\.dag-cal-hrs__ghost$|^\.dag-cal-add__words$|^\.dag-cal-hrs__column > \.dag-cal-add$|^\.dag-cal-hrs__drawing$|^a\.dag-eventbar__place$/;
+const CALENDAR_DANGER_ON = /overdue\]|="overdue"\]|\.dag-cal-menu__danger|\[data-dag-cal-add-problem\]/;
+const CALENDAR_TODAY = [
+  ".dag-cal-day[data-today] .dag-cal-day__num",
+  ".dag-cal-list__day[data-today] .dag-cal-list__n",
+  ".dag-cal-hrs__day[data-today] .dag-cal-hrs__n",
+  ".dag-cal-dots__day[data-today] .dag-cal-dots__num",
+];
+const CALENDAR_OVERDUE = [
+  ".dag-cal-row__fact[data-overdue]",
+  ".dag-cal-hrs__word[data-overdue]",
+  '.dag-cal-month__word[data-dag-cal-word="overdue"]',
+];
+const CALENDAR_PICKED = [
+  ".dag-cal-day[data-dag-cal-picked]",
+  ".dag-cal-list[data-dag-cal-list] .dag-cal-list__day[data-dag-cal-picked]",
+];
+const CALENDAR_ROLES = [
+  [".dag-calendar", "background", "paper"],
+  [".dag-calside", "background", "paper100"],
+  [".dag-calside--sheet", "background", "paper100"],
+  [".dag-cal-week__cell", "background", "paper100"],
+  ['[data-dag-cal-list="columns"] .dag-cal-list__day[data-today]', "background", "paper100"],
+  ['[data-dag-cal-list="bands"] .dag-cal-list__day[data-today]', "background", "paper100"],
+  [".dag-calendar__item", "color", "ink"],
+  [".dag-cal-hrs__column > .dag-calendar__item", "background", "paper200"],
+  [".dag-cal-hrs__column > .dag-calendar__item", "border-left", "slate"],
+  [".dag-calendar__item[data-over]", "color", "slate"],
+  [".dag-cal-hrs__column > .dag-calendar__item[data-over]:not([data-outside])", "background", "paper100"],
+  [".dag-calendar__item[data-outside]", "background", "paper"],
+  [".dag-calendar__item[data-outside]", "color", "slate"],
+  [".dag-calendar__item[data-outside]", "border", "outline"],
+  [".dag-cal-row[data-outside]", "color", "slate"],
+  [".dag-cal-row[data-outside]", "border-left", "outline"],
+  [".dag-cal-week > .dag-calendar__item[data-mark]", "border", "outline"],
+  [".dag-cal-hrs .dag-calendar__item[data-mark]:not([data-outside])", "border", "outline"],
+  ['[data-dag-cal-list="columns"] .dag-cal-row[data-dag-cal-mark]', "border", "outline"],
+  ['[data-dag-cal-list="bands"] .dag-cal-row__word', "border", "outline"],
+  [".dag-cal-week > .dag-calendar__item[data-all-day]:not([data-outside])", "background", "paper200"],
+  [".dag-cal-hrs .dag-calendar__item[data-all-day]:not([data-outside])", "background", "paper200"],
+  ...CALENDAR_OVERDUE.map((s) => [s, "color", "dangerText"]),
+  ...CALENDAR_TODAY.flatMap((s) => [
+    [s, "background", "ink"],
+    [s, "color", "paper"],
+  ]),
+  [".dag-cal-jump__day[data-today]", "box-shadow", "ink"],
+  [".dag-cal-hrs__now", "background", "ink"],
+  [".dag-cal-hrs__now::before", "background", "ink"],
+  [".dag-cal-menu", "background", "card"],
+  [".dag-cal-menu", "border", "outline"],
+  ...CALENDAR_PICKED.flatMap((s) => [
+    [s, "background", "accentSoft"],
+    [s, "box-shadow", "accent"],
+  ]),
+  [".dag-cal-hrs__ghost", "background", "accentSoft"],
+  [".dag-cal-hrs__ghost", "border", "accent"],
+  [".dag-cal-add__words", "background", "card"],
+  [".dag-cal-add__words", "border", "accent"],
+  [".dag-cal-hrs__column > .dag-cal-add", "background", "accentSoft"],
+  [".dag-cal-hrs__drawing", "background", "accentSoft"],
+  [".dag-cal-hrs__drawing", "border", "accent"],
+  [".dag-task-glyph", "color", "slate"],
+  [".dag-cal-going__fill", "background", "slate"],
+];
+const calendarColourProblems = [];
+/** Whether a rule for exactly `selector`, alone or in a list, sets `property` to something `value` matches. */
+const sets = (selector, property, value) => {
+  const declared = new RegExp(`(?:^|;)\\s*${property}\\s*:[^;]*${value}`);
+  return rules.some((r) => r.selector.split(",").some((s) => s.trim() === selector) && declared.test(r.decls));
+};
+/** What is wrong with a calendar rule reading the theme colour `token`, or nothing. */
+const calendarHue = (token, selector) => {
+  if (CALENDAR_NEUTRALS.has(token)) return null;
+  if (token === "accent" || token === "accentSoft")
+    return selector.split(",").every((s) => CALENDAR_ACCENT_ON.test(s.trim()))
+      ? null
+      : "the accent is not on a focus ring, a drop target, the one strong button or a link";
+  if (token === "dangerText")
+    return CALENDAR_DANGER_ON.test(selector) ? null : "dangerText is not on *Overdue* or a menu's destructive row";
+  return `--dag-color-${token} is a hue the calendar does not have`;
+};
+for (const r of rules) {
+  if (!CALENDAR_PART.test(r.selector)) continue;
+  const where = `${r.selector} (${r.file})`;
+  if (/var\(--dag-(?:h\b|tint-)/.test(r.decls))
+    calendarColourProblems.push(`a tag's or a project's hue is on the calendar: ${where}`);
+  for (const [, token] of r.decls.matchAll(/--dag-color-([A-Za-z0-9-]+)/g)) {
+    const wrong = calendarHue(token, r.selector);
+    if (wrong) calendarColourProblems.push(`${wrong}: ${where}`);
+  }
+}
+for (const [selector, property, token] of CALENDAR_ROLES)
+  if (!sets(selector, property, `var\\(--dag-color-${token}\\)`))
+    calendarColourProblems.push(`${selector} does not read --dag-color-${token} as its ${property}`);
+for (const selector of CALENDAR_OVERDUE)
+  if (!sets(selector, "font-weight", "var\\(--dag-ui-weight-strong\\)")) calendarColourProblems.push(`${selector} is not heavy`);
+for (const selector of [".dag-calendar__item[data-outside]", ".dag-cal-row[data-outside]"])
+  if (!sets(selector, "border(?:-left)?", "dashed"))
+    calendarColourProblems.push(`${selector} is not dashed; it is told by its shape`);
+for (const selector of [".dag-cal-menu"])
+  if (!sets(selector, "box-shadow", "var\\(--dag-ui-elevation-overlay\\)"))
+    calendarColourProblems.push(`${selector} does not wear a menu's shadow`);
+if (!/variant="primary"[^<>]*?className="dag-calendar__make"/.test(fs.readFileSync(at("src", "ui", "Calendar.tsx"), "utf8")))
+  calendarColourProblems.push("New event is not the primary button, the one strong shape");
 
 /* ---- An event is made as a row to type in (#746, decision C5.2) ---- */
 
@@ -1324,6 +1442,12 @@ if (monthProblems.length) {
   console.error("\nIn a month, days hold what is fixed and a week says what it holds (DESIGN.md, *The month*).");
   process.exit(1);
 }
+if (calendarColourProblems.length) {
+  console.error(`${calendarColourProblems.length} calendar colour problem(s):\n`);
+  for (const p of calendarColourProblems) console.error(`  ${p}`);
+  console.error("\nOn the calendar only *Overdue* has a hue beside the accent (DESIGN.md, *The calendar's surfaces*).");
+  process.exit(1);
+}
 if (makingProblems.length) {
   console.error(`${makingProblems.length} problem(s) with how an event is made:\n`);
   for (const p of makingProblems) console.error(`  ${p}`);
@@ -1331,5 +1455,5 @@ if (makingProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; an event is made as a row to type in, its time read by its colon; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field; on the calendar only *Overdue* has a hue beside the accent, and ${CALENDAR_ROLES.length} surfaces read their roles; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
 );
