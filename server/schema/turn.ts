@@ -6,10 +6,18 @@
 import { z } from "zod";
 
 import { TURN_KINDS, turnKindOf } from "../../src/note/turn";
+import { weekOf } from "../../src/note/week";
 import { baseFrom, err } from "../http";
+import { str } from "./docs";
 import { body, field, json, kept, named } from "./fields";
 import { route } from "./row";
 import { Joined, NoteEvent, Project, Sha1, Task } from "./shapes";
+
+function weekAsked(raw: unknown): string {
+  const week = weekOf(raw);
+  if (!week) throw err(400, `\`${str(raw)}\` is not a week: write it like 2026-W49`);
+  return week;
+}
 
 const TurnKind = named("NoteKind", "What a note is: a plain note, a task, an event or a project.", z.enum(TURN_KINDS));
 
@@ -33,6 +41,12 @@ export const TurnBody = body(
       "The sha1 the note was read at. Left out or `null`, the conversion is made over whatever is there; a sha1 that is not the note's now is a 409 with the text that won.",
       baseFrom,
       "read",
+    ),
+    week: field(
+      z.string(),
+      "Sent with `to: task` only: the week the task is planned for, an ISO week label (`2026-W49`), written in the same write — and a task that would be in Inbox or Backlog is put in Todo. What a note dropped on *This week* sends.",
+      weekAsked,
+      "skip",
     ),
   },
   ["name", "to"],
@@ -72,7 +86,7 @@ export const TURN_ROUTES = [
     body: { schema: TurnBody },
     answers: { 200: ANSWER },
     refuses: {
-      400: 'No `to`; a project\'s name another project has (`{code: "project-name-taken"}`).',
+      400: 'No `to`; a `week` that does not read, or sent with another `to`; a project\'s name another project has (`{code: "project-name-taken"}`).',
       404: "No such note.",
       409: "The note changed since `base`, or kept changing underneath the conversion, or the vault's count did.",
     },

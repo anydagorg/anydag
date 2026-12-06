@@ -80,6 +80,7 @@ import {
 } from "@/ui/tabs/keep";
 import { useTabKeys } from "@/ui/tabs/keys";
 import { flushTabs, noteFiles, reconcile, restoredTabs, saveTabs, tabFiles } from "@/ui/tabs/saved";
+import { TaskFileDrop } from "@/ui/TaskFileDrop";
 import { Toast, ToastWords } from "@/ui/Toast";
 import { focusEvent, useReminderFocus, useReminders } from "@/ui/useReminders";
 import { readTrash } from "@/ui/trashApi";
@@ -919,6 +920,7 @@ export function App() {
         }
       >
         {frames}
+        <TaskFileDrop list={list} />
         {closedTabs.note ? (
           <Toast
             icon={closedTabs.note.trashed ? Trash2 : X}

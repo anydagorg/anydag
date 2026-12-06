@@ -360,6 +360,8 @@ folder. Six things about it:
   have no card, and the open board is not placed on itself. `dag:place-file` carries the list of
   files it places.
   Onto a folder it refuses one of its own, or one everything picked is already in.
+  Over *Inbox*, *This week* or a project pinned under Tasks the drag is Tasks': the chip says what
+  a drop would do, or why not (*The keys and the drags*, `tasks-projects-calendar.md`).
 - **The bar is under the tree**: appearing above it would move every
   row under a pointer in the middle of picking them. A selection is kept by whether its rows exist,
   not by whether they are drawn, so a picked row in a folder somebody shut stays picked; one deleted

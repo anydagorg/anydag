@@ -55,7 +55,7 @@ export function ProjectsView({
     const all = names();
     all[Math.max(0, Math.min(all.length - 1, at))]?.focus();
   };
-  usePageKeys({ ask, first: () => focusAt(0), letGo: () => false, off: !active });
+  usePageKeys({ ask, makes: "project", first: () => focusAt(0), letGo: () => false, off: !active });
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     const step = e.key === "j" || e.key === "ArrowDown" ? 1 : e.key === "k" || e.key === "ArrowUp" ? -1 : 0;
