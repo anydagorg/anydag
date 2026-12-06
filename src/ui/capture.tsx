@@ -1,12 +1,16 @@
-import { SquareCheckBig } from "lucide-react";
+import { CalendarPlus, SquareCheckBig, type LucideIcon } from "lucide-react";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 
 import { guess } from "@/board/guess";
-import { blankTaskText, createTask, type MadeTask } from "@/board/useBoard";
+import { blankTaskText, createTask } from "@/board/useBoard";
+import { whenWords } from "@/calendar/model";
+import { typedEvent } from "@/calendar/typed";
+import { dayOf } from "@/note/event";
 import { landingOf, numberText } from "@/note/task";
 import { isLocked, refuseLocked } from "@/settings/lock";
 import { Button } from "@/ui/controls";
 
+import { calendarHand, makeEvent } from "./eventMake";
 import { Toast, ToastName, ToastWords } from "./Toast";
 import { freeName } from "./tree";
 
@@ -22,6 +26,8 @@ import { freeName } from "./tree";
  *   with the state it will have, and taken off if the server refuses it.
  * - **A create that did not land keeps the words**: the notice says why and stays until it is read,
  *   with *Try again*.
+ * - **An event too** (#746), from find and run's *New event*: the words are read as the Calendar's
+ *   row reads them (`calendar/typed.ts`) and made on the day in hand there, or today anywhere else.
  *
  * `Shell`'s, above every page: the field that asks is a dialog that has gone by the time the server
  * answers.
@@ -30,32 +36,64 @@ import { freeName } from "./tree";
 /** How long the notice of a task made stays when nobody is near it: the trash notice's. */
 const SHOWN = 8000;
 
-type Said = { n: number; title: string } & MadeTask;
+/** What a notice says: the file made, with what leads its title, or why it was not. */
+type Made = { name: string; lead: string } | { error: string };
+
+type Said = { n: number; kind: "task" | "event"; title: string; retry(): void } & Made;
+
+const MARKS: Record<Said["kind"], LucideIcon> = { task: SquareCheckBig, event: CalendarPlus };
 
 export function useCapture(on: {
   /** The vault's tasks folder, where a task made in no project goes. */
   folder: string;
   /** Every file's name now, so the one asked for is free. */
   taken(): string[];
-  /** Open the task that was made: the notice's *Open*. */
+  /** Open the file that was made: the notice's *Open*. */
   open(name: string): void;
-}): { capture(title: string): void; notices: ReactNode } {
+}): { capture(title: string): void; captureEvent(words: string): void; notices: ReactNode } {
   const at = useRef(on);
   at.current = on;
   const [said, setSaid] = useState<readonly Said[]>([]);
   const count = useRef(0);
-
-  const capture = useCallback((title: string) => {
-    if (isLocked()) return void refuseLocked();
-    const name = freeName(at.current.folder, title, at.current.taken());
-    const { state } = landingOf({});
-    const done = guess({ op: "add", kind: "note", name, title, task: { state, changed: Date.now() } });
+  const say = useCallback((what: Omit<Said, "n"> & Made) => {
     const n = ++count.current;
-    void createTask(name, blankTaskText(state, title)).then((made) => {
-      done(!("error" in made));
-      setSaid((had) => [...had, { n, title, ...made }]);
-    });
+    setSaid((had) => [...had, { ...what, n } as Said]);
   }, []);
+
+  const capture = useCallback(
+    (title: string) => {
+      if (isLocked()) return void refuseLocked();
+      const name = freeName(at.current.folder, title, at.current.taken());
+      const { state } = landingOf({});
+      const done = guess({ op: "add", kind: "note", name, title, task: { state, changed: Date.now() } });
+      void createTask(name, blankTaskText(state, title)).then((made) => {
+        done(!("error" in made));
+        const what = { kind: "task" as const, title, retry: () => capture(title) };
+        if ("error" in made) return say({ ...what, error: made.error });
+        const number = made.number === undefined ? "" : ` ${numberText(made.number)}`;
+        say({ ...what, name: made.name, lead: `Task${number} in Inbox: ` });
+      });
+    },
+    [say],
+  );
+
+  const captureEvent = useCallback(
+    (words: string) => {
+      if (isLocked()) return void refuseLocked();
+      const hand = calendarHand();
+      const day = hand?.day() ?? dayOf(new Date());
+      const event = typedEvent(words, day);
+      if (!event) return;
+      void makeEvent(event, hand?.home).then((made) => {
+        const what = { kind: "event" as const, title: event.title, retry: () => captureEvent(words) };
+        if ("error" in made) return say({ ...what, error: made.error });
+        hand?.made(made.name, day);
+        const when = whenWords({ start: event.start, ...(event.end ? { end: event.end } : {}) }, dayOf(new Date()).slice(0, 4));
+        say({ ...what, name: made.name, lead: `Event, ${when}: ` });
+      });
+    },
+    [say],
+  );
 
   const drop = (n: number) => setSaid((had) => had.filter((s) => s.n !== n));
 
@@ -64,7 +102,7 @@ export function useCapture(on: {
       return (
         <Toast
           key={s.n}
-          icon={SquareCheckBig}
+          icon={MARKS[s.kind]}
           tone="danger"
           role="alert"
           data-dag-caught-refused=""
@@ -76,7 +114,7 @@ export function useCapture(on: {
               data-dag-caught-retry=""
               onClick={() => {
                 drop(s.n);
-                capture(s.title);
+                s.retry();
               }}
             >
               Try again
@@ -88,13 +126,12 @@ export function useCapture(on: {
           <ToastWords>{`. ${s.error}`}</ToastWords>
         </Toast>
       );
-    const lead = s.number === undefined ? "Task in Inbox: " : `Task ${numberText(s.number)} in Inbox: `;
     return (
       <Toast
         key={s.n}
-        icon={SquareCheckBig}
-        data-dag-caught={s.name}
-        title={`${lead}${s.title}`}
+        icon={MARKS[s.kind]}
+        {...{ [s.kind === "task" ? "data-dag-caught" : "data-dag-caught-event"]: s.name }}
+        title={`${s.lead}${s.title}`}
         timeout={SHOWN}
         onTimeout={() => drop(s.n)}
         onDismiss={() => drop(s.n)}
@@ -111,11 +148,11 @@ export function useCapture(on: {
           </Button>
         }
       >
-        <ToastWords>{lead}</ToastWords>
+        <ToastWords>{s.lead}</ToastWords>
         <ToastName text={s.title} />
       </Toast>
     );
   });
 
-  return { capture, notices };
+  return { capture, captureEvent, notices };
 }

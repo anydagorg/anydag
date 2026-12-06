@@ -41,8 +41,9 @@ function field() {
   /* The passages are the server's: the search never answers here. */
   vi.stubGlobal("fetch", () => new Promise(() => undefined));
   const capture = vi.fn();
+  const captureEvent = vi.fn();
   const on = { onOpen: vi.fn(), onSearch: vi.fn(), onClose: vi.fn() };
-  const sidebar = { capture, openPlace: vi.fn() } as unknown as SidebarControl;
+  const sidebar = { capture, captureEvent, openPlace: vi.fn() } as unknown as SidebarControl;
   act(() =>
     root.render(
       createElement(SidebarContext.Provider, { value: sidebar }, createElement(FindRun, { boards: [], board: null, ...on })),
@@ -60,7 +61,8 @@ function field() {
     return e;
   };
   const row = () => document.querySelector<HTMLButtonElement>("[data-dag-find-new-task]");
-  return { capture, ...on, input, type, press, row };
+  const eventRow = () => document.querySelector<HTMLButtonElement>("[data-dag-find-new-event]");
+  return { capture, captureEvent, ...on, input, type, press, row, eventRow };
 }
 
 describe("find and run's New task", () => {
@@ -117,6 +119,29 @@ describe("find and run's New task", () => {
   });
 });
 
+describe("find and run's New event (#746)", () => {
+  it("is a row above New task once a name is typed: a time alone is no event", () => {
+    const f = field();
+    expect(f.eventRow()).toBeNull();
+    f.type("16:30");
+    expect(f.eventRow()).toBeNull();
+    expect(f.row()).not.toBeNull();
+    f.type("16:30 Dentist");
+    expect(f.eventRow()?.textContent).toBe("New event: 16:30 Dentist");
+    expect([...document.querySelectorAll("[data-dag-find-row]")].at(-3)).toBe(f.eventRow());
+  });
+
+  it("chosen, makes the event from what was typed and closes the field", () => {
+    const f = field();
+    f.type("16:30 Dentist");
+    act(() => f.eventRow()!.click());
+    expect(f.captureEvent.mock.calls).toEqual([["16:30 Dentist"]]);
+    expect(f.capture).not.toHaveBeenCalled();
+    expect(f.onClose).toHaveBeenCalledTimes(1);
+    expect(f.onSearch).not.toHaveBeenCalled();
+  });
+});
+
 /* ---- what making it says ---- */
 
 function shell(answer: () => Response) {
@@ -126,17 +151,19 @@ function shell(answer: () => Response) {
     return answer();
   });
   const open = vi.fn();
-  let capture = (_title: string) => {};
+  let held: ReturnType<typeof useCapture>;
   function Holder() {
-    const caught = useCapture({ folder: "Tasks", taken: () => ["Tasks/Call the printer"], open });
-    capture = caught.capture;
-    return caught.notices;
+    held = useCapture({ folder: "Tasks", taken: () => ["Tasks/Call the printer"], open });
+    return held.notices;
   }
   act(() => root.render(createElement(Holder)));
   const make = async (title: string) => {
-    await act(async () => capture(title));
+    await act(async () => held.capture(title));
   };
-  return { sent, open, make };
+  const makeEvent = async (words: string) => {
+    await act(async () => held.captureEvent(words));
+  };
+  return { sent, open, make, makeEvent };
 }
 
 const json = (body: object, status = 200) => new Response(JSON.stringify(body), { status });
@@ -171,5 +198,36 @@ describe("a task made from the field", () => {
     await act(async () => toast.querySelector<HTMLButtonElement>("[data-dag-caught-retry]")!.click());
     expect(s.sent.map((r) => r.body.name)).toEqual(["Tasks/Ship it", "Tasks/Ship it"]);
     expect(document.querySelectorAll("[data-dag-caught-refused]")).toHaveLength(1);
+  });
+});
+
+describe("an event made from the field", () => {
+  it("is one create, today anywhere but the Calendar, timed by the words, and says when with Open", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2031, 2, 12, 8, 0) });
+    try {
+      const s = shell(() => json({ name: "dentist" }));
+      await s.makeEvent("16:30 Dentist");
+      expect(s.sent).toHaveLength(1);
+      expect(s.sent[0]!.url).toBe("/__board/create");
+      expect(s.sent[0]!.body.kind).toBe("note");
+      expect(s.sent[0]!.body.text).toMatch(/\nstart: 2031-03-12T16:30[+-]\d\d:\d\d\n/);
+      expect(s.sent[0]!.body.text).toMatch(/\nend: 2031-03-12T17:30[+-]\d\d:\d\d\n/);
+      const toast = document.querySelector('[data-dag-caught-event="dentist"]')!;
+      expect(toast.textContent).toContain("Event, Wed, Mar 12, 16:30 – 17:30: Dentist");
+      act(() => toast.querySelector<HTMLButtonElement>("[data-dag-caught-open]")!.click());
+      expect(s.open.mock.calls).toEqual([["dentist"]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refused, says why and tries the same words again", async () => {
+    const s = shell(() => json({ error: "The disk is full." }, 400));
+    await s.makeEvent("3 things to buy");
+    const toast = document.querySelector("[data-dag-caught-refused]")!;
+    expect(toast.textContent).toContain("Not made: 3 things to buy. The disk is full.");
+    await act(async () => toast.querySelector<HTMLButtonElement>("[data-dag-caught-retry]")!.click());
+    expect(s.sent).toHaveLength(2);
+    expect(s.sent[1]!.body.text).toBe(s.sent[0]!.body.text);
   });
 });
