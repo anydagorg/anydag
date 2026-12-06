@@ -71,7 +71,7 @@ States: `single`, `series` (`repeat:`), `series with skips`, `ended` (`until:`),
 | two writers on different lines | `merge3` | both changes kept | held (N3) |
 | open a note whose properties Obsidian emptied (`---\n---`) | — | an empty block, the body shown | **broken F-05** (text up to the next `---` rule hidden) |
 | table: any op list naming what is not there | — | refused, no byte changed | held (T3) |
-| table: add / move / remove rows and columns, type cells | — | ids kept, values read back, no diagnostics | held (T1, T2, T4) — except cells typed `<br>` or `\|` (**F-06**) |
+| table: add / move / remove rows and columns, type cells | — | ids kept, values read back, no diagnostics | held (T1, T2, T4); cells typed `<br>` or `\|` too (F-06, fixed #872) |
 | table: delete the last column | — | refused, or the rows kept | **broken F-07** (every row deleted) |
 
 ## SM-SYNC — devices converging (J-SYNC)
@@ -94,4 +94,4 @@ Not a state machine of the app, but the tokenizer's: `line`, `string`, `mono` (b
 |---|---|---|
 | any generated source, 12 types | no throw; every diagnostic on a line of the source | held (G1, G2; 3,000 runs) |
 | an edge to an id nothing declares | an error, not an invented card | held (G3) |
-| an unclosed backtick at the end of a line | the line ends there | **broken F-11** (the next line is swallowed; errors land a line early) |
+| an unclosed backtick at the end of a line | the line ends there | held since #870 (`E_UNTERMINATED_STRING` on its line; F-11 was the next line swallowed) |
