@@ -151,3 +151,22 @@ test("a note whose properties do not read is not turned, from the More menu or a
   /* The refused requests are the browser's own console lines; nothing else is. */
   problems = problems.filter((p) => !/status of 400/.test(p));
 });
+
+test("Turn into a note on a task whose body opens with a `---` pair says `kind: note`, and the page still draws the pair's lines (#822)", async ({
+  page,
+}) => {
+  /* The kind is the block's only line: taken out, the block would go and the body's pair would be the frontmatter. */
+  const RULED = "---\nkind: task\n---\n---\nkey: value\n---\nText under the rules.\n";
+  const name = write("ruled", RULED);
+  await page.goto(`/?note=${name}`);
+  await ready(page);
+  const editor = page.locator(".bn-editor");
+  await expect(editor).toContainText("key: value");
+
+  await pageMore(page, 'data-dag-page-more-item="turn-note"');
+  await expect.poll(() => read("ruled")).toBe(RULED.replace("kind: task", "kind: note"));
+  await expect(page.locator("[data-dag-taskbar]")).toHaveCount(0);
+  await expect(page.locator('[data-dag-turn-notice="note"]')).toContainText("Turned into a note");
+  await expect(editor).toContainText("key: value");
+  await expect(editor).toContainText("Text under the rules.");
+});

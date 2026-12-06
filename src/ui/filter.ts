@@ -63,7 +63,7 @@ export interface Kinds {
 }
 
 /** What kind of file a row would show this as — the mark it wears, which is what a filter row hides. */
-export function shownKind(e: Entry, kinds: Kinds): ShownKind {
+export function shownKind(e: Pick<Entry, "kind" | "name">, kinds: Kinds): ShownKind {
   switch (e.kind) {
     case "board":
       return "board";
