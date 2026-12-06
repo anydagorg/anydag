@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { APP_CHORDS, appChordOf, chordCaps, chordName, sheetKey, type KeyLike } from "@/ui/appKeys";
+import { APP_CHORDS, appChordOf, chordCaps, chordName, isAppChord, sheetKey, type KeyLike } from "@/ui/appKeys";
 import { ESCAPE_LAYERS, ESCAPE_ORDER, escapeStep, type EscapeLayer } from "@/ui/escape";
 import { REGIONS, nextRegion, type Region } from "@/ui/regions";
 
@@ -40,6 +40,18 @@ describe("the chords every page shares", () => {
     expect(appChordOf(press(" "))).toBeNull();
     expect(appChordOf(ctrl("k", { altKey: true }))).toBeNull();
     expect(appChordOf(ctrl("F6", { code: "F6" }))).toBeNull();
+  });
+
+  it("leave Ctrl/⌘+Enter to find and run, which asks for it by name", () => {
+    expect(appChordOf(ctrl("Enter", { code: "Enter" }))).toBeNull();
+    expect(isAppChord(ctrl("Enter", { code: "Enter" }), "newTask")).toBe(true);
+    expect(isAppChord(press("Enter", { code: "Enter", metaKey: true }), "newTask")).toBe(true);
+    expect(isAppChord(ctrl("Enter", { code: "NumpadEnter" }), "newTask")).toBe(true);
+    expect(isAppChord(press("Enter", { code: "Enter" }), "newTask")).toBe(false);
+    expect(isAppChord(ctrl("Enter", { code: "Enter", shiftKey: true }), "newTask")).toBe(false);
+    expect(chordName("newTask", false)).toBe("Ctrl+Enter");
+    expect(chordName("newTask", true)).toBe("⌘Enter");
+    expect(sheetKey("newTask")).toBe("⌃Enter");
   });
 
   it("are found by the key where a layout writes no Latin letter on it", () => {

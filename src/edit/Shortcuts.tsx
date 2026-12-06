@@ -116,6 +116,7 @@ const SECTIONS: { title: string; rows: [string, string[]][] }[] = [
     title: "Anywhere",
     rows: [
       [APP_CHORDS.find.label, [sheetKey("find")]],
+      [APP_CHORDS.newTask.label, [sheetKey("newTask")]],
       [APP_CHORDS.details.label, [sheetKey("details")]],
       [APP_CHORDS.assistant.label, [sheetKey("assistant")]],
       [APP_CHORDS.sidebar.label, [sheetKey("sidebar")]],
