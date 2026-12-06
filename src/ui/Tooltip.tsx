@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
+import { setTooltipClose } from "@/ui/escape";
 import { TOOLTIP_DELAY_MS, placeTooltip, type TooltipPlacement } from "@/ui/tooltipPlace";
 
 /**
@@ -10,7 +11,7 @@ import { TOOLTIP_DELAY_MS, placeTooltip, type TooltipPlacement } from "@/ui/tool
  * were written down — and in the desktop app on macOS the native tooltip does not appear within
  * the time a person waits. The labels cannot come back without taking board width, so the tooltip
  * is drawn instead: a small portal at the body, opened by hover or keyboard focus after
- * `TOOLTIP_DELAY_MS`, dismissed on leave, blur, Escape and press, and placed by `placeTooltip` so
+ * `TOOLTIP_DELAY_MS`, dismissed on leave, blur, Escape (wherever the focus is) and press, and placed by `placeTooltip` so
  * it opens upward from the dock and stays inside the window.
  *
  * **The bubble is a sibling of nothing it lives in.** It is `position: fixed` in a portal, because
@@ -56,6 +57,14 @@ export function Tooltip({ name, shortcut, children }: { name: string; shortcut?:
       if (timer.current !== null) clearTimeout(timer.current);
     };
   }, []);
+
+  /* Escape puts a tooltip away wherever the focus is, and does nothing else with that press: it is
+     the innermost thing there is (`ui/escape.ts`), and the window's first Escape handler is the one
+     that hears it. */
+  useEffect(() => {
+    if (!open) return;
+    return setTooltipClose(() => setOpen(false));
+  }, [open]);
 
   return (
     <span

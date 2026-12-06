@@ -1,19 +1,13 @@
 import { CornerDownRight } from "lucide-react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 
-import { numberText, overdue, type Task } from "@/note/task";
+import { numberText } from "@/note/task";
 import type { RelationFacts } from "@/note/relations";
 
 /**
  * The facts a row of the list and a card of the board both say about a task (#723, #732): one task,
  * two layouts, the same words.
  */
-
-/** The work came back and waits for the person (T6.2): said in words, where the date goes. */
-export const waitingOn = (task: Task): boolean => task.state === "in-review" && !overdue(task);
-
-/** What makes a task need the person (#723): a date that has passed, or work that came back. */
-export const needsYou = (task: Task): boolean => overdue(task) || waitingOn(task);
 
 /** Ctrl or Cmd-click adds a task to the selection or takes it out, Shift-click the run to it: a row's and a card's. */
 export const pickOnClick =

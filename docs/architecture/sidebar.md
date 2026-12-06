@@ -31,6 +31,23 @@ it back; find and run still lists it. The vault switcher moved to the foot with 
 housekeeping, and its menu opens upward there. **Opening the vault is still a read**: the
 preference is the browser's and the app's home's, never a file in the folder.
 
+**Tasks has places inside it (#724, decision T4.1).** Its row opens the module, and its twisty
+(`data-dag-sidebar-tasks-twisty`) folds the places under it: Inbox, This week, All tasks and
+Projects, then the projects the person pinned — and, when #731 lands, kept views. The order and what
+each is called are `src/ui/taskPlaces.ts`'s; **the list is typed, so a place that has no page yet is
+not drawn** (Inbox, This week and All tasks have theirs; #728 sets Projects'), and the row of the
+place that is open is the
+current one (`data-dag-sidebar-task-place`), while the Tasks row is current only once its places are
+folded. Whether they are folded is `dag:tasks-open` in `PREF_KEYS`, the person's and open when
+absent; the write is `writePref` so a snapshot writes none of it. The counts beside Inbox and This
+week (`data-dag-sidebar-task-count`) are read off the listing the column already holds — the Inbox
+state's tasks and the week's open work (`taskPlaceCount`) — so a task caught or made updates them without a
+reload. **A project is pinned from its own row's menu** (*Pin under Tasks*,
+`data-dag-sidebar-menu-item="pin-tasks"`) and stored by the project note's id in `dag:tasks-pins`
+(`PREF_KEYS`, the person's), so a rename or a move keeps the row; the pinned row
+(`data-dag-sidebar-task-pin`) opens the note in one press and its `⋯` unpins it. A pin whose project
+is gone is left undrawn rather than drawn broken, as a favourite is.
+
 **It reverses the earlier call on its own terms.** The board list's permanent 232px column had been
 taken away because a list consulted for two seconds had no business costing canvas on every board.
 This is the app's navigation, and it costs
@@ -39,7 +56,8 @@ and `dag:sidebar` remembers, with the person's preferences; while it is away a h
 the page; and a window under 720px never docks it — a phone, where it is a sheet over the whole
 window, which a tap on the toggle brings up. The sheet carries a **Home** row at the top,
 because the page header has no logo and the sheet's head has no mark:
-without it, a file open on a phone had no way back to Home. From 720px it docks, and its
+without it, a file open on a phone had no way back to Home. From 720px it docks when the page
+keeps its floor of 560px beside it (*What gives way*, below), and its
 default width of 272px gives way to a quarter of the window, never under 232px, which is what a
 929px laptop window had room for and could not keep. A width somebody dragged is theirs up to half
 the window and 640px: under the quarter rule the grip on that same window moved nothing at all, and
@@ -279,9 +297,13 @@ every width nothing in the shell, the search, a quiz's answer ticks or a table's
 
 Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, `data-dag-crumb`,
 `dag-toolbar__crumb*`, `data-dag-sidebar-sheet-home`, the storage keys
-`dag:sidebar`, `dag:sidebar-w`, `dag:sidebar-open`, `dag:sidebar-hidden`, `dag:sidebar-places` and
-`dag:favourites`, the find-and-run and Settings hooks `data-dag-search-place` and
-`data-dag-setting-place`, and the event `dag:chrome` — and for the folder-delete modal `dag-purge*`, `data-dag-purge*`
+`dag:sidebar`, `dag:sidebar-w`, `dag:sidebar-open`, `dag:sidebar-hidden`, `dag:sidebar-places`,
+`dag:tasks-open`, `dag:tasks-pins` and `dag:favourites`, the find-and-run and Settings hooks
+`data-dag-search-place` and `data-dag-setting-place`, and the event `dag:chrome` — and for Tasks'
+places `data-dag-sidebar-task-place`, `data-dag-sidebar-task-count`, `data-dag-sidebar-task-pin`,
+`data-dag-sidebar-task-pin-more`, `data-dag-sidebar-task-pin-menu`, `data-dag-sidebar-task-unpin`,
+`data-dag-sidebar-tasks-twisty`, `dag-sidebar__taskplaces`, `dag-sidebar__act--sub` and
+`dag-sidebar__twisty` — and for the folder-delete modal `dag-purge*`, `data-dag-purge*`
 and `data-dag-sidebar-dialog` — and for the drag ghost and the cached list `dag-sidebar-ghost`, `data-dag-sidebar-ghost`,
 `data-dag-sidebar-lifted`, `data-dag-sidebar-loading`, `dag-sidebar__failed*`, `dag-sidebar__retry`,
 `data-dag-sidebar-failed`, `data-dag-sidebar-stale`, the storage keys `dag:file-list` and
@@ -622,11 +644,65 @@ each a column of their own, added side by side: with all of them open a 1440px w
 - **One width** (`dag:side-panel-w`, `src/ui/sidePanelWidth.ts`): 360px by default, dragged at the
   frame's left edge or moved by the arrow keys on it, for both tenants. It replaced the inspector's
   and the Assistant's own widths (`dag:inspector-w`, `dag:assistant-w`, read by nothing now).
+- **It arrives at the base duration and takes its width at once** (#682): the panel enters from the
+  window's right edge (from the foot when it is the phone's sheet) on `--dag-ui-motion-base`, and
+  only its `transform` and opacity move. The page under it is redrawn once at its new width, never
+  frame by frame; `e2e/side-panel.spec.ts` counts the canvas's published width. Switching tenants
+  moves nothing: the frame stays where it is. **A page arriving is not a press**: a tab brought
+  forward with its Details open un-hides the frame without the entrance; `Shell` sets
+  `data-dag-arriving` only when the tenant is opened on the page already in front.
 - **A task's room** for its properties beside the text is measured on `.dag-docs__under` (the page and
   the panel together), never on the page alone, which narrows when the panel opens and would fold the
   panel it had just made room for.
-- **Under 720px** the panel is a sheet over the window, as the Assistant's was. How it gives way
-  between 720px and a laptop is its own issue.
+- **Under 720px** the panel is a sheet over the window, as the Assistant's was, and Escape closes it;
+  between there and the width that docks it, it is a drawer over the page (*What gives way*, below).
+  **Docked, Escape never closes it** (#681): its button, `Ctrl/⌘+Shift+\` (Details) or `Ctrl/⌘+J`
+  (the Assistant) does (*The keys every page shares* in `getting-around.md`).
+
+### What gives way
+
+**The page has a floor of 560px** (#671, decision 3.4). Before it, the shell had one breakpoint at
+720px, and between there and a laptop the page took what was left: two panels on a 1024px window
+left the canvas 96px. Now the regions give way in a fixed order and come back in the reverse order:
+
+1. **The sidebar steps aside** (under 1192px with the panel open at the working sizes, under 792px
+   alone). It is drawn as a column put away is: the toggle and a hover show it over the page, and the
+   window row keeps the toggle's slot. A press on the toggle pins it there or puts it back; it never
+   docks it, which would take the page under its floor.
+2. **The side panel becomes a drawer** (under 920px): the same frame, `data-dag-sidepanel-at="drawer"`,
+   positioned over the right of `.dag-docs__under`, so the page keeps the whole width. Escape from
+   inside it, or a press on the page (a `click` in `.dag-docs__pages`, captured), gives the panel up the way its tenant's button would — `closeAssistant()`, or Details'
+   `close` (its `toggle` on a task, which has none) — and Escape hands the focus to that button.
+   The press is the `click` and not the `pointerdown` because the drawer going moves the floating
+   bars: shut on the way down, the dock's control moved from under the pointer and the press never
+   landed (`dock.spec.ts` found it). `App` takes the drawer's overlap off `--canvas-w`, so the dock,
+   the zoom cluster and the rest stand in the part of the canvas the drawer leaves in view; the
+   canvas and the board's layout keep the whole width.
+3. **Under 720px both are sheets**, as before.
+
+Load-bearing:
+
+- **The rule is one pure function**, `giveWay` in `src/ui/giveWay.ts`: from the window's width, whether
+  the sidebar is wanted docked and how wide it is, and whether the panel is open and how wide it is,
+  to where each is and how wide the page is. `test/give-way.test.ts` sweeps every width from 320 to
+  1920px with every combination and asserts the floor, the order and that nothing closes. The widths
+  are the regions' **as drawn** — `sidebarDrawn` mirrors `.dag-sidebar`'s `--sidebar-cap`, `panelDrawn`
+  the panel's `max-width: 50vw` — so a dragged width moves the steps. Change one, change the other.
+- **`Shell` reads the answer and nothing else asks the width.** `useRoom` subscribes to `resize` with
+  the answer's steps as the store's value, so dragging a window re-renders the shell once per step, not
+  once per frame; the page follows the window through the flex row as it always did, and a board's
+  `--canvas-w` moves once when a region steps aside or comes back. `check:design` refuses a
+  `matchMedia` in the shell and a width media query other than the phone's.
+- **Stepping aside writes nothing.** `dag:sidebar` stays as the person left it, and the panel's
+  tenant is not touched: a column that stepped aside docks again by itself when the window widens or
+  the panel shuts. A float pinned while it was aside is dropped when it docks.
+- **The panel's width moved up into `Shell`** (`storedWidth` at mount, `rememberWidth` on settle),
+  because the rule is measured with it; `SidePanel` draws the width it is handed.
+- **A grip stops at the floor.** The sidebar's drag, and the docked panel's drag and arrow keys, stop
+  where the page keeps 560px beside the other docked region (`dragRoom`), so letting go never makes
+  something step aside. A drawer's edge is over the page and keeps only the half-window cap.
+
+Names claimed, grepped first: `data-dag-sidepanel-at`.
 
 Names claimed, grepped first: `dag-windowrow*`, `data-dag-windowrow*`, `data-dag-details-toggle`,
 `data-dag-doctabs-fold*`, `data-dag-doctabs-alone`, `data-dag-pageheader`, `data-dag-fold`,
@@ -711,7 +787,7 @@ nothing to close, and the chord does nothing there; the window closes from its t
 app menu. The letter is read off the key a person typed, as a browser reads it — Ctrl+Y on a Dvorak
 board is redo, though its key is where T is on QWERTY — and off the key's place only when it typed no
 Latin letter. Nothing else in the app binds these: the editors' chords with a digit carry Alt or
-Shift. The shortcut sheet lists them under *Document tabs*.
+Shift. The list of keyboard shortcuts has them under *Document tabs*.
 
 **Reordering** is the page strip's: a drag along the strip (`startDrag`, the tab under the pointer,
 a bar where it would land, no click after the drop) or Shift and an arrow on the focused tab, which

@@ -19,7 +19,8 @@ import {
   SIDEBAR_HIDDEN,
   STAMP,
   SYNC,
-  TASKS_TAB,
+  TASKS_OPEN,
+  TASKS_PINS,
   TASK_PANEL,
   TASKS_VIEW,
   TELEMETRY_PENDING,
@@ -36,6 +37,7 @@ import { SAVED_VIEW } from "@/ui/graph/saved";
 import { SAVED_TABS, WINDOW_SEEN } from "@/ui/tabs/saved";
 import { SECRET } from "@/vault/secret";
 import { LAST } from "@/vault/current";
+import { SYNC_WORK } from "@/sync/work";
 
 /**
  * The preference list, held closed.
@@ -166,7 +168,6 @@ describe("the preference list", () => {
       SIDEBAR_FOLDERS,
       SIDEBAR_HIDDEN,
       TASKS_VIEW,
-      TASKS_TAB,
       TASK_PANEL,
       QUIZ_ABOUT,
       SETTINGS_TAB,
@@ -198,6 +199,8 @@ describe("the preference list", () => {
       /* The other calendars turned off in the calendar's Display (#741): which calendars this machine
          reads is already this machine's, so hiding one is too. */
       CALENDAR_OUTSIDE_OFF,
+      /* A link on its way, written down for the page load a download causes (#678): this tab's alone. */
+      SYNC_WORK,
     ]);
     const loose = stored.filter((k) => !accounted.has(k));
     expect(loose, "a `dag:` key nothing accounts for — add it to PREF_KEYS, or to the note above").toEqual([]);
@@ -271,6 +274,14 @@ describe("the preference list", () => {
     expect(PREF_KEYS as readonly string[]).toContain(PLACES_AWAY);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(PLACES_AWAY);
     expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(PLACES_AWAY);
+    /* Whether Tasks' places are unfolded, and which projects are pinned under it, are how this
+       person's sidebar is arranged too (#724): the person's, in every vault. */
+    expect(PREF_KEYS as readonly string[]).toContain(TASKS_OPEN);
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(TASKS_OPEN);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_OPEN);
+    expect(PREF_KEYS as readonly string[]).toContain(TASKS_PINS);
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(TASKS_PINS);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_PINS);
   });
 
   it("has no duplicates, because a key adopted twice is a key written twice", () => {

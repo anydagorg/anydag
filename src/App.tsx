@@ -44,7 +44,6 @@ import { Rename } from "@/edit/Rename";
 import { RewriteDialog } from "@/edit/RewriteDialog";
 import { proposedItem } from "@/edit/rewrite";
 import { SelectionBar, type RewriteRun } from "@/edit/SelectionBar";
-import { Shortcuts } from "@/edit/Shortcuts";
 import { WhichKey } from "@/edit/WhichKey";
 import { useSettingsOpen } from "@/settings/open";
 import type { LlmReason } from "@/settings/llmReason";
@@ -103,12 +102,10 @@ import {
   setPlace,
   tabById,
   kindOf,
-  TASKS_QUERY,
-  tasksPlaceOf,
   type Tab,
   type Tabs,
-  type TasksPlace,
 } from "@/ui/tabs/model";
+import { TASK_HOME, taskPageOf, taskPlaceLabel, tasksPlaceOf, type TaskPlaceId, type TasksPlace } from "@/ui/taskPlaces";
 import { changeTabs, tabsNow, useTabs } from "@/ui/tabs/store";
 import { useSettings } from "@/settings/useSettings";
 import { typing, useEditor, type Editor, type EditorKeep } from "@/edit/useEditor";
@@ -133,6 +130,7 @@ import {
   SearchPage,
   Settings,
   TablePage,
+  InboxView,
   TasksView,
   ThisWeekView,
   TrashView,
@@ -144,14 +142,13 @@ import type { PlaceFile } from "@/ui/Sidebar";
 import { NoteView, type NoteHandle } from "@/ui/NoteView";
 import type { ProjectMembers } from "@/ui/ProjectBar";
 import { nameWhenOpened } from "@/ui/NoteTitle";
-import { useListPlace, type ListPlace } from "@/ui/taskPlaces";
-import { tabOf, type TaskTab } from "@/ui/taskModel";
+import { useListPlace, type ListPlace } from "@/ui/taskLayout";
 import { NO_PROJECT, type ProjectFilter } from "@/ui/projectFilter";
 import { tagFilterOf, tagParam, type TagFilter } from "@/ui/tagFilter";
 import { EmptyBoard } from "@/ui/Welcome";
 import { Home, type StartKind } from "@/ui/Home";
 import { rememberOpened } from "@/ui/recents";
-import { CALENDAR_VIEW, LIBRARY, TASK_PANEL, TASKS_TAB, readFlag, readPref, writeFlag, writeLocal } from "@/settings/prefs";
+import { CALENDAR_VIEW, LIBRARY, TASK_PANEL, readFlag, readPref, writeFlag, writeLocal } from "@/settings/prefs";
 import { type CalView, viewOf } from "@/calendar/model";
 import { useCalendarHidden, useWeekStart } from "@/calendar/usePrefs";
 import { dayOf, eventOf, momentOf, type NoteEvent } from "@/note/event";
@@ -500,7 +497,7 @@ function pageQuery(kind: FileKind, target: string | null): Record<string, string
 
 /** Which page an address draws: a listing page first, then a file, by the order the app always read it. */
 function pagesOf(query: URLSearchParams, assistantOn: boolean) {
-  /* `?tasks=` is the Tasks module — This week or All tasks (`tasksPlaceOf`) — the third page, and
+  /* `?tasks=` is the Tasks module — Inbox, This week or All tasks (`tasksPlaceOf`) — the third page, and
      `?quizzes=1` and `?quiz=` the fourth and fifth: each exclusive with the others, as the first two
      are with each other. */
   const tasks = tasksPlaceOf(query) !== null;
@@ -647,7 +644,10 @@ export function App() {
     [setQuery, visit, query],
   );
   /* The Tasks module opens on This week (#726, T4.0). */
-  const openTasks = useCallback(() => visit({ ...pageQuery("board", null), tasks: TASKS_QUERY.week }), [visit]);
+  const openTasks = useCallback(
+    (place: TaskPlaceId = TASK_HOME) => visit({ ...pageQuery("board", null), tasks: taskPageOf(place) }),
+    [visit],
+  );
   const openCalendar = useCallback(() => visit({ ...pageQuery("board", null), calendar: "1" }), [visit]);
   /* An event's reminder, while the app is open (#737): its notification opens the calendar on the
      occurrence's day, and the event there takes the focus. */
@@ -865,6 +865,7 @@ export function App() {
         table={table}
         file={file}
         tasksOpen={tasks}
+        taskPlace={tasksPlaceOf(query)}
         openTasks={openTasks}
         calendarOpen={calendar}
         openCalendar={openCalendar}
@@ -1124,7 +1125,7 @@ type TabPageProps = {
   list: BoardTree;
   open: OpenFile;
   openQuizzes(run?: QuizzesRun): void;
-  openTasks(): void;
+  openTasks(place?: TaskPlaceId): void;
   openTrash(): void;
   goHome(): void;
 };
@@ -1155,7 +1156,7 @@ function PageInFront({
   openTrash,
   goHome,
 }: TabPageProps): ReactNode {
-  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} goSet={goSet} list={list} open={open} />;
+  if (shown.tasks) return <TasksApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.calendar) return <CalendarApp query={query} setQuery={setQuery} list={list} open={open} openTasks={openTasks} />;
   if (shown.graph) return <GraphApp query={query} setQuery={setQuery} list={list} open={open} />;
   if (shown.quizzes) return <QuizzesApp query={query} setQuery={setQuery} list={list} open={open} openQuizzes={openQuizzes} />;
@@ -1502,41 +1503,30 @@ function useHeaderPage(props: PageProps, title: string) {
  * a page for — the search, Settings, Send feedback — as the note page does, and opening a task from
  * it is opening that note.
  */
-function TasksApp({ query, setQuery, goSet, list, open }: PageProps & { goSet: GoPage }) {
+function TasksApp({ query, setQuery, list, open }: PageProps) {
   const place: TasksPlace = tasksPlaceOf(query) ?? "all";
   const snapshot = query.get("snapshot") === "1";
   const locked = useLocked() && !snapshot;
   /* List or Board, and the columns folded by hand, are each place's own (#732). */
   const { layout, folds, chooseLayout, chooseFolds, carry } = useListPlace(listPlaceOf(query.get("project")));
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
-  const header = usePageHeader(snapshot, place === "week" ? "This week" : "Tasks", openBrowser);
-  const [tab, setTab] = useState<TaskTab>(() => tabOf(readPref(TASKS_TAB)));
+  const header = usePageHeader(snapshot, taskPlaceLabel(place), openBrowser);
   /* The New task dialog: the top bar's button, and `C` on the page. */
   const [asking, setAsking] = useState(false);
-  const goPlace = useCallback((to: TasksPlace) => goSet({ ...pageQuery("board", null), tasks: TASKS_QUERY[to] }), [goSet]);
-  /* A tab is the list's: pressed on the board or on This week, it goes to the list on that tab. */
-  const chooseTab = useCallback(
-    (next: TaskTab) => {
-      setTab(next);
-      writeLocal(TASKS_TAB, next);
-      /* A tab asks for the list; *All* pressed on This week asks for All tasks, as it was left (#732). */
-      if (layout === "board" && !(place === "week" && next === "all")) chooseLayout("list");
-      if (place === "week") goPlace("all");
-    },
-    [layout, chooseLayout, place, goPlace],
-  );
 
   /* The page's own Filter changing the place: the board stays a board. */
   const keepLayout = useCallback((id: string | null) => carry(listPlaceOf(id)), [carry]);
   const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list, keepLayout);
 
-  const both = { header, list, locked, asking, onAsk: setAsking, onTab: chooseTab };
+  const both = { header, list, locked, asking, onAsk: setAsking };
   const openTask = (name: string) => open("note", name);
 
   return (
-    <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined}>
+    <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined} data-dag-tasks-place={place}>
       {place === "week" ? (
         <ThisWeekView {...both} onOpen={openTask} />
+      ) : place === "inbox" ? (
+        <InboxView {...both} onOpen={openTask} />
       ) : (
         <TasksView
           {...both}
@@ -1549,8 +1539,6 @@ function TasksApp({ query, setQuery, goSet, list, open }: PageProps & { goSet: G
           onScope={chooseScope}
           tagFilter={tagFilter}
           onTagFilter={chooseTag}
-          tab={tab}
-          onWeek={() => goPlace("week")}
         />
       )}
       {cards}
@@ -3026,16 +3014,18 @@ function BoardApp({
     },
     [showLibrary],
   );
-  const closeLibrary = useCallback(() => showLibrary(false), [showLibrary]);
+  const closeLibrary = useCallback(() => {
+    libraryAsked.current = false;
+    showLibrary(false);
+  }, [showLibrary]);
   const toggleLibrary = useCallback(() => setLibrary((v) => ((libraryAsked.current = !v), writeFlag(LIBRARY, !v), !v)), []);
-
-  const [help, setHelp] = useState(false);
-  const toggleHelp = useCallback(() => setHelp((v) => !v), []);
-  const closeHelp = useCallback(() => setHelp(false), []);
 
   /* What the app does, as opposed to what a board says. Not in the query string: a preference is
      not part of what a shared `?board=…` link means, which is the same argument the theme makes. */
   const settings = useSettingsOpen();
+  /* The keys have one home (#678): `space ?` and the dock's *Shortcuts* are a way to it. */
+  const showSettings = settings.show;
+  const showShortcuts = useCallback(() => showSettings("shortcuts"), [showSettings]);
 
   /* Sending feedback. Plain state beside Settings, for the same reason. The draft is not a
      preference and not part of a board: the card holds it in memory, past a close or a failed send. */
@@ -3086,7 +3076,7 @@ function BoardApp({
     onLibrary: toggleLibrary,
     onLibraryOpen: () => showLibrary(true),
     onTrayEscape: () => trayEscape.current?.() ?? false,
-    onHelp: toggleHelp,
+    onHelp: showShortcuts,
     onBoards: toggleField,
     onSettings: settings.toggle,
     onOpenBoard: openImported,
@@ -3441,19 +3431,29 @@ function BoardApp({
    * does not happen. The names carry no `--dag-` prefix on purpose: that prefix is a *theme token*
    * and `check-theme.mjs` reads it literally, so this would demand a key in every theme for
    * something no theme has an opinion about. `--sidepanel-w` is the same argument, already made.
+   *
+   * **The width is the part in view** (#671): where the side panel is a drawer over the page, it
+   * covers the canvas's right edge without narrowing it, so the drawer's overlap is taken off and the
+   * five rules stand clear of it. The drawer is watched with the rest: it appearing, going and being
+   * dragged are each a resize of its frame. The canvas itself, and the board's layout, keep the whole
+   * width — a drawer moves the floating bars, never the drawing.
    */
   useEffect(() => {
     const el = body.current;
     const canvas = el?.querySelector<HTMLElement>(".dag-viewport");
     if (!el || !canvas) return;
+    const panel = document.querySelector<HTMLElement>(".dag-sidepanel");
     const paint = () => {
+      const drawer = panel?.getAttribute("data-dag-sidepanel-at") === "drawer" && !panel.hidden;
+      const over = drawer ? Math.max(0, canvas.getBoundingClientRect().right - panel.getBoundingClientRect().left) : 0;
       el.style.setProperty("--canvas-x", `${canvas.offsetLeft}px`);
-      el.style.setProperty("--canvas-w", `${canvas.offsetWidth}px`);
+      el.style.setProperty("--canvas-w", `${Math.max(0, canvas.offsetWidth - over)}px`);
     };
     paint();
     const ro = new ResizeObserver(paint);
     ro.observe(canvas);
     ro.observe(el);
+    if (panel) ro.observe(panel);
     return () => ro.disconnect();
   }, [snapshot]);
 
@@ -3949,7 +3949,7 @@ function BoardApp({
                     },
                     onTidy,
                     onKeep,
-                    onHelp: toggleHelp,
+                    onHelp: showShortcuts,
                     onImport: (files) => {
                       focusBoard();
                       void editor.importFiles(files);
@@ -3981,7 +3981,6 @@ function BoardApp({
             onRepair={locked || !editor.enabled ? undefined : editor.repair}
           />
         ) : null}
-        {help && !snapshot ? <Shortcuts onClose={closeHelp} /> : null}
         {editor.chord && !snapshot ? <WhichKey /> : null}
         {field && !snapshot ? (
           <FindRun

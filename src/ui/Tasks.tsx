@@ -23,6 +23,7 @@ import {
   TASKS_FOLDER_DEFAULT,
   today,
   finished,
+  landingOf,
   type Priority,
   type Task,
   type TaskState,
@@ -51,11 +52,11 @@ import {
 } from "./TasksBar";
 import { TaskBoard, type Into, type TaskBoardHandle } from "./TaskBoard";
 import { boardColumns, type ColumnFolds } from "./taskColumns";
-import { needsYou, pickOnClick, RelationWords, waitingOn } from "./taskFacts";
+import { pickOnClick, RelationWords } from "./taskFacts";
 import { DueLabel, PriorityMark, StatusButton } from "./TaskGlyph";
 import { PlanMark, usePlanNow } from "./TaskPlan";
-import { countLine, onTab, rememberOrder, TAB_LABEL, TABS, type Counted, type TaskTab } from "./taskModel";
-import type { TasksLayout } from "./taskPlaces";
+import { countLine, needsYou, rememberOrder, waitingOn, type Counted } from "./taskModel";
+import type { TasksLayout } from "./taskLayout";
 import {
   leaf,
   placed,
@@ -173,21 +174,6 @@ function displayMenuRows(
   ];
 }
 
-/**
- * How many tasks each tab holds, off every task the vault lists — the tabs say how many there are,
- * whatever the filter line narrows the list to, so a filter never makes the tabs look emptier.
- */
-function tabCounts(list: BoardTree): Record<TaskTab, number> {
-  const listed = new Set(list.notes);
-  const out: Record<TaskTab, number> = { open: 0, done: 0, all: 0 };
-  for (const [name, task] of Object.entries(list.tasks)) {
-    if (!listed.has(name)) continue;
-    out.all++;
-    out[finished(task.state) ? "done" : "open"]++;
-  }
-  return out;
-}
-
 /** *New task* on the header of both places: the dialog, or — read only — the lock's word. */
 export const newTaskAction = (locked: boolean, onAsk?: (open: boolean) => void) => ({
   label: "New task",
@@ -216,56 +202,6 @@ export const displayPart = (menu: { of: string } | null, open: (el: HTMLElement)
 );
 
 /**
- * Week, Open, Done and All, in the top bar after the page's title, on both places of the module:
- * *Week* is This week (#726) and the others the whole list on that tab, each with how many it holds.
- * The board shows every status in its columns, so there none is pressed and a press goes back to the
- * list on that tab.
- */
-export function TaskTabs({
-  tab,
-  list,
-  board = false,
-  onTab: choose,
-  onWeek,
-}: {
-  /** The list's tab in force; `null` on This week, where *Week* is the one pressed. */
-  tab: TaskTab | null;
-  list: BoardTree;
-  board?: boolean;
-  onTab(next: TaskTab): void;
-  onWeek?(): void;
-}) {
-  const counts = useMemo(() => tabCounts(list), [list]);
-  return (
-    <div className="dag-tasks__tabs" role="tablist" aria-label="Which tasks">
-      <button
-        type="button"
-        role="tab"
-        aria-selected={tab === null}
-        className="dag-tasks__tab"
-        data-dag-tasks-tab="week"
-        onClick={onWeek}
-      >
-        Week
-      </button>
-      {TABS.map((t) => (
-        <button
-          key={t}
-          type="button"
-          role="tab"
-          aria-selected={!board && tab === t}
-          className="dag-tasks__tab"
-          data-dag-tasks-tab={t}
-          onClick={() => choose(t)}
-        >
-          <span>{TAB_LABEL[t]}</span>
-          {t === "all" ? null : <span className="dag-tasks__tab-n">{counts[t]}</span>}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Where a task typed in goes (#719): the vault's tasks folder, with the tag and the project the page shows. */
 function intoOf(project: string | null | undefined, list: BoardTree, tag: string | undefined): Into {
   const called = project ? (list.titles[project] ?? leaf(project)) : undefined;
@@ -299,14 +235,11 @@ export function TasksView({
   onScope,
   tagFilter = ALL_TAGS,
   onTagFilter,
-  onWeek,
   locked = false,
-  tab = "open",
-  onTab: chooseTab,
   asking = false,
   onAsk,
 }: {
-  /** The page header, which this page hands its tabs, its Filter, its Display and New task (#668). */
+  /** The page header, which this page hands its Filter, its Display and New task (#668). */
   header: PageHeader;
   list: BoardTree;
   layout: TasksLayout;
@@ -320,17 +253,12 @@ export function TasksView({
   /** Which project's tasks to show — the URL's `project=`, resolved to a name by the page. */
   scope?: ProjectFilter;
   onScope?(next: ProjectFilter): void;
-  /** Which tab of the top bar is pressed: the list's statuses. */
-  tab?: TaskTab;
-  onTab?(next: TaskTab): void;
   /** Whether the New task dialog is up — the top bar's button opens it, and `C` here. */
   asking?: boolean;
   onAsk?(open: boolean): void;
   /** Which tag's tasks to show — the URL's `tag=`. */
   tagFilter?: TagFilter;
   onTagFilter?(next: TagFilter): void;
-  /** To *This week*, the module's first place (#726). */
-  onWeek?(): void;
 }) {
   const writes = useTaskWrites(list);
   const [words_, setWords] = useState("");
@@ -375,7 +303,15 @@ export function TasksView({
   );
   /* A project filter on one project is where a new task goes, until the person picks another. */
   const scopedProject = filters.project.length === 1 && filters.project[0] ? filters.project[0] : null;
-  useEffect(() => setDraft((d) => ({ ...d, project: scopedProject })), [scopedProject]);
+  useEffect(
+    () =>
+      setDraft((d) => ({
+        ...d,
+        project: scopedProject,
+        state: landingOf(scopedProject ? { project: scopedProject } : {}).state,
+      })),
+    [scopedProject],
+  );
   /* So is a tag filter: a task made while one tag is showing carries it, and stays in view. */
   const shownTag = tagFilter.kind === "tag" ? tagFilter.name : null;
   useEffect(() => setDraft((d) => ({ ...d, tags: shownTag ? [shownTag] : undefined })), [shownTag]);
@@ -387,7 +323,7 @@ export function TasksView({
     return () => clearTimeout(t);
   }, [fresh]);
 
-  /* Every task the tag filter keeps, before the tab, the filter and the words: what the counts count from. */
+  /* Every task the tag filter keeps, before the filter and the words: what the count counts from. */
   const { allRows, byName, projects } = useTaskRows(list, writes, tagFilter);
   const taskNames = useMemo(() => Object.keys(list.tasks), [list.tasks]);
 
@@ -396,33 +332,26 @@ export function TasksView({
     (r: Row) => words.every((w) => `${r.title} ${r.folder} ${r.project?.title ?? ""}`.toLowerCase().includes(w)),
     [words],
   );
-  /* The board shows every status; the list, the tab's. A row just checked keeps the tab it was on. */
-  const tabbed = useMemo(
-    () => (layout === "board" ? allRows : allRows.filter((r) => onTab(r.place.state, tab))),
-    [allRows, layout, tab],
-  );
   const now = today();
   const rows = useMemo(
-    () => tabbed.filter((r) => matches(r) && passes(filters, placed(r), now)),
-    [tabbed, matches, filters, now],
+    () => allRows.filter((r) => matches(r) && passes(filters, placed(r), now)),
+    [allRows, matches, filters, now],
   );
   const inUse = filtersInUse(filters);
   const filtered = words.length > 0 || inUse.length > 0;
 
-  /* The list's order and its headings: the Done tab keeps its own order, most recently finished first. */
-  const doneOrder = layout === "list" && tab === "done";
-  const order = doneOrder ? display.done : display.order;
-  const then = doneOrder ? display.doneTie : display.tie;
+  /* All tasks' order and its headings: Done and Cancelled fold under a heading that says their count. */
+  const order = display.order;
+  const then = display.tie;
   const groups = useMemo(() => {
     const all = groupRows(rows.map(placed), display.group, compareRows(order, then), now);
-    const onIt = display.group === "status" ? all.filter((g) => onTab(g.key as TaskState, tab)) : all;
     /* An empty group is where its `+` is, so it stays — unless the filter on the same field leaves it out. */
     const field = display.group === "status" || display.group === "priority" ? display.group : null;
     const kept = field ? (filters[field] as string[]) : [];
-    return kept.length ? onIt.filter((g) => kept.includes(g.key)) : onIt;
-  }, [rows, display.group, order, then, now, tab, filters]);
-  /* One group with nothing to tell it from another — no grouping, or the Done tab by status — has no heading. */
-  const flat = display.group === "none" || (display.group === "status" && tab === "done");
+    return kept.length ? all.filter((g) => kept.includes(g.key)) : all;
+  }, [rows, display.group, order, then, now, filters]);
+  /* One group with nothing to tell it from another — no grouping — has no heading. */
+  const flat = display.group === "none";
   const groupId = (key: string) => `${display.group}:${key}`;
   /* All tasks folds the finished two to a heading that says how many they hold (#723, T5.0). */
   const foldsFirst = (key: string) => display.group === "status" && !flat && FOLDED_STATES.includes(key as TaskState);
@@ -470,8 +399,8 @@ export function TasksView({
 
   const counted = useMemo(() => {
     const shown = rows;
-    return { all: tabbed.length, shown: shown.length, late: shown.filter((r) => overdue(r.task)).length };
-  }, [rows, tabbed]);
+    return { all: allRows.length, shown: shown.length, late: shown.filter((r) => overdue(r.task)).length };
+  }, [rows, allRows]);
   const total = Object.keys(list.tasks).length;
   /* The order the rows are drawn in, which a task's page steps through ("2 of 13"). */
   useEffect(() => {
@@ -494,7 +423,7 @@ export function TasksView({
     [onOpen],
   );
   /* The New task row is the list's, on the tabs a new task lands on. */
-  const newRow = layout === "list" && tab !== "done";
+  const newRow = layout === "list";
   /* A group's `+`: the New task row, with that group's value already chosen. */
   const addTo = useCallback((preset: Partial<NewTaskDraft>) => {
     setDraft((d) => ({ ...d, ...preset }));
@@ -529,10 +458,10 @@ export function TasksView({
   };
   const across = layout === "board" ? (at: string, by: 1 | -1) => board.current?.across(at, by) : undefined;
   const onListKey = useListKeys({ walk: walkNow, across, locked, selection, writes, focus: focusRow, letGo, menuFor });
-  /* `N` on the board types into the column the keys are in, else Todo. */
+  /* `N` on the board types into the column the keys are in, else where a new task lands (T4.0). */
   const addInColumn = (loose: boolean) => {
     const here = lastTask.current && !loose ? byName.get(lastTask.current)?.place.state : undefined;
-    board.current?.add(here ?? "todo");
+    board.current?.add(here ?? landingOf(scopedProject ? { project: scopedProject } : {}).state);
   };
   usePageKeys({
     field: newRow ? field : undefined,
@@ -555,13 +484,12 @@ export function TasksView({
     onLayout(next);
     if (!returnTo.current) requestAnimationFrame(() => opener?.focus());
   };
-  /* One step a draw until the task can be focused: on the list its tab and its group first. */
+  /* One step a draw until the task can be focused: on the list its folded group is opened first. */
   useLayoutEffect(() => {
     const name = returnTo.current;
     if (!name) return;
     const row = byName.get(name);
     if (row && layout === "list") {
-      if (!onTab(row.place.state, tab)) return chooseTab?.("all");
       const group = groups.find((g) => g.rows.some((p) => p.row.name === name));
       if (group && !flat && !isOpen(group.key)) return toggleGroup(group.key);
     }
@@ -578,14 +506,12 @@ export function TasksView({
         return filterValueRows(
           m.field,
           filters,
-          valueCounts(tabbed.filter(matches).map(placed), filters, m.field, now),
+          valueCounts(allRows.filter(matches).map(placed), filters, m.field, now),
           projects,
           (v) => changeFilters(toggleFilter(filters, m.field, v)),
         );
       case "order":
-        return orderRows(order, then, (o, t) =>
-          setDisplay(doneOrder ? { ...display, done: o, doneTie: t } : { ...display, order: o, tie: t }),
-        );
+        return orderRows(order, then, (o, t) => setDisplay({ ...display, order: o, tie: t }));
       case "display":
         return displayMenuRows(
           layout,
@@ -659,11 +585,10 @@ export function TasksView({
   return (
     <>
       {header({
-        views: <TaskTabs tab={tab} list={list} board={layout === "board"} onTab={(t) => chooseTab?.(t)} onWeek={onWeek} />,
         children: (
           <>
             <span className="dag-tasks__count" data-dag-tasks-count="" aria-live="polite">
-              {tasksCount(list.loaded, total, layout, tab, counted, filtered)}
+              {tasksCount(list.loaded, total, counted, filtered)}
             </span>
             <FilterPopover held={narrowing} hook={{ button: "data-dag-tasks-filters", card: "data-dag-tasks-filters-card" }}>
               <label className="dag-tasks__find">
@@ -731,7 +656,6 @@ export function TasksView({
         ref={page}
         className="dag-tasks"
         data-dag-tasks={layout}
-        data-dag-tasks-showing={layout === "list" ? tab : undefined}
         data-dag-tasks-grouped={layout === "list" ? display.group : undefined}
         data-dag-tasks-scroller=""
         {...hidden}
@@ -759,15 +683,13 @@ export function TasksView({
             into={into}
             locked={locked}
           />
-        ) : total > 0 && rows.length === 0 && tabbed.length > 0 ? (
+        ) : total > 0 && rows.length === 0 && allRows.length > 0 ? (
           <NoMatch
             words={words_}
-            tab={tab}
             onClear={() => {
               setWords("");
               changeFilters(NO_FILTERS);
             }}
-            onAll={tab === "open" ? () => chooseTab?.("all") : undefined}
           />
         ) : (
           <div
@@ -821,19 +743,11 @@ export function TasksView({
   );
 }
 
-/** A filter that matches nothing: what it searched, and the two ways out. */
-/** The bar's count: nothing while the list is read, then the line the tabs and filters make. */
-function tasksCount(
-  loaded: boolean,
-  total: number,
-  layout: TasksLayout,
-  tab: TaskTab,
-  counted: Counted,
-  filtered: boolean,
-): string | null {
+/** The bar's count: nothing while the list is read, then the line the filter makes. */
+function tasksCount(loaded: boolean, total: number, counted: Counted, filtered: boolean): string | null {
   if (!loaded) return null;
   if (total === 0) return "0 tasks";
-  return countLine(layout === "board" ? "all" : tab, counted, filtered);
+  return countLine(counted, filtered);
 }
 
 /** A vault with no task yet, or a list still being read (#665). */
@@ -862,18 +776,13 @@ export function TasksEmpty({ loaded, total, layout = "list" }: { loaded: boolean
   );
 }
 
-function NoMatch({ words, tab, onClear, onAll }: { words: string; tab: TaskTab; onClear(): void; onAll?(): void }) {
-  const what = tab === "open" ? "open task" : tab === "done" ? "done task" : "task";
-  const actions = [
-    { label: "Clear the filter", onClick: onClear, data: { "data-dag-tasks-clear-filter": "" } },
-    ...(onAll ? [{ label: "Look in Done too", onClick: onAll, data: { "data-dag-tasks-look-done": "" } }] : []),
-  ];
+function NoMatch({ words, onClear }: { words: string; onClear(): void }) {
   return (
     <StateForm
       heading="h2"
-      title={words.trim() ? `No ${what} matches “${words.trim()}”` : `No ${what} matches the filter`}
-      sentence={<>The filter reads titles, folders and projects.{tab === "open" ? " Done tasks are on their own tab." : ""}</>}
-      actions={actions}
+      title={words.trim() ? `No task matches “${words.trim()}”` : "No task matches the filter"}
+      sentence={<>The filter reads titles, folders and projects. Done and cancelled tasks are folded under their headings.</>}
+      actions={[{ label: "Clear the filter", onClick: onClear, data: { "data-dag-tasks-clear-filter": "" } }]}
       data={{ "data-dag-tasks-none": "" }}
       className="dag-tasks__none"
     />

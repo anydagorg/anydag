@@ -33,6 +33,7 @@ import type { Tool, ViewportHandle } from "@/canvas/Viewport";
 import { boardToSvg, itemToSvg } from "@/export/svg";
 import { svgToPng } from "@/export/png";
 import { fileStem, saveFile } from "@/export/save";
+import { escapeLayer, type EscapeLayer } from "@/ui/escape";
 import { openTemplates } from "@/ui/templates";
 import { bindingFor, CHORD_MS, LEADER_CODE, topicKeyFor, WHICHKEY_MS, type Command } from "@/edit/bindings";
 
@@ -161,16 +162,27 @@ export const typing = (t: EventTarget | null): boolean =>
 const READS: ReadonlySet<Command> = new Set(["select", "hand", "boards", "help"]);
 
 /**
- * What lies over the board gets the Escape first, one thing at a time: Settings, the shortcut sheet,
- * then the library's tray. The dock's `⋯` is a menu and closes itself, so with it open the key is
- * left alone for it. True when the board's own chain is done with this press.
+ * What lies over the board gets the Escape first, one thing at a time, in the window's one order
+ * (`ui/escape.ts`): a menu, popover or tooltip closes itself, so the key is left alone for it; a
+ * dialog — Settings is the board's to close, wherever the focus is; the library's tray; the side
+ * panel when it is a drawer, which the window closes. True when the board's own chain is done with
+ * this press: only a press for what is selected goes on.
  */
-function escapeOver(take: () => void, settings?: () => void, help?: () => void, tray?: () => boolean): boolean {
+function escapeOver(layer: EscapeLayer, take: () => void, settings?: () => void, tray?: () => boolean): boolean {
   const done = (close?: () => void): true => (take(), close?.(), true);
-  if (document.querySelector("[data-dag-settings]")) return done(settings);
-  if (document.querySelector("[data-dag-shortcuts]")) return done(help);
-  if (document.querySelector("[data-dag-more-menu]")) return true;
-  return tray?.() ? done() : false;
+  switch (layer) {
+    case "menu":
+    case "drawer":
+      return true;
+    case "dialog":
+      if (document.querySelector("[data-dag-settings]")) return done(settings);
+      return true;
+    case "tray":
+      if (tray?.()) done();
+      return true;
+    case "selection":
+      return false;
+  }
 }
 
 /** ELK snaps to the theme's grid; a hand-placed item should land on the same one. */
@@ -662,6 +674,8 @@ export interface Editor {
   selectAll(): void;
   clear(): void;
   close(): void;
+  /** Give the focus back to the board from the panel, leaving the panel open. */
+  leave(): void;
   /** The editor panel's writes: coalesced in the history under the item's key. */
   setBody(id: string, body: string): void;
   /**
@@ -724,7 +738,7 @@ interface Options {
   onLibraryOpen?(): void;
   /** Escape, offered to the library's tray before anything held on the board. True when it took it. */
   onTrayEscape?(): boolean;
-  /** The `?` key: show or hide the shortcut sheet. */
+  /** The `?` key and the dock's *Shortcuts*: Settings, at Keyboard shortcuts (#678). */
   onHelp?(): void;
   /** `space O`: find and run — which board is open is `App`'s, not the editor's. */
   onBoards?(): void;
@@ -809,7 +823,7 @@ export function useEditor({
    *
    * `chord` is whether the which-key overlay is *shown*, which happens `WHICHKEY_MS` later and only
    * if the chord is still open. That is the whole bargain: somebody who knows it never sees it, and
-   * somebody who does not gets the set without having to know the sheet exists. It is React state
+   * somebody who does not gets the set without having to know the list in Settings exists. It is React state
    * because it is drawn — once per gesture rather than once per frame, so it is no business of the
    * paint/render split.
    */
@@ -1554,6 +1568,11 @@ export function useEditor({
   const selectAll = useCallback(() => setSelected(new Set(visible().map((it) => it.id))), [visible]);
   const close = useCallback(() => {
     setEditing(null);
+    history.seal();
+    viewport.current?.focus();
+  }, [history, viewport]);
+  /* The panel's source left for the board, with the panel kept open: Escape in it (#681). */
+  const leave = useCallback(() => {
     history.seal();
     viewport.current?.focus();
   }, [history, viewport]);
@@ -4437,13 +4456,13 @@ export function useEditor({
       switch (e.key) {
         case "Escape": {
           /* A card over the board first: it sits over everything, and its Escape must not also
-             clear what is selected underneath. One handler, in one order, rather than three racing
-             on the window. */
-          if (escapeOver(take, onSettingsRef.current, onHelpRef.current, onTrayEscapeRef.current)) return;
-          /* The pick before the panel and before the selection: it is the innermost thing that is
-             held, so it is the first thing let go. A second Escape does what one always did. */
+             clear what is selected underneath. One order, the window's (`ui/escape.ts`), rather than
+             handlers racing on the window. */
+          if (escapeOver(escapeLayer(e), take, onSettingsRef.current, onTrayEscapeRef.current)) return;
+          /* The pick before the selection: it is the innermost thing that is held, so it is the
+             first thing let go. A second Escape does what one always did. The panel is not in the
+             chain (#681): docked, Escape never closes it, and as a drawer the window does. */
           if (pn || pe) return (take(), clearPick());
-          if (editingRef.current) return (take(), close());
           if (sel.size) return (take(), clear());
           if (pickedLinkRef.current) return (take(), setPickedLink(null));
           /* The pen last, because it is the outermost thing held — the tool everything else sits
@@ -4629,7 +4648,6 @@ export function useEditor({
     bringToFront,
     clear,
     clearPick,
-    close,
     duplicate,
     duplicatePickedNode,
     flushNudge,
@@ -4721,6 +4739,7 @@ export function useEditor({
     selectAll,
     clear,
     close,
+    leave,
     setBody,
     setAttrs,
     setMeta,

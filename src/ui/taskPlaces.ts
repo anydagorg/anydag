@@ -1,115 +1,90 @@
-import { useCallback, useState } from "react";
-
-import { STATES } from "@/note/task";
-import { readPref, TASKS_VIEW, writeLocal } from "@/settings/prefs";
-
-import type { ColumnFolds } from "./taskColumns";
+import { finished, type Task } from "@/note/task";
+import { weekTasks, type PlanNow } from "@/note/plan";
+import { weekHolding } from "@/note/week";
 
 /**
- * How each place of the Tasks page was left (#732, T4.3 and T4.4): whether it is a list or a board,
- * and which of the board's columns were folded or opened by hand. **A place** is All tasks, a
- * project's tasks, or a kept view (#731, which hands its id here); This week is not one of them —
- * its bands are days, so it is only ever a list.
+ * The places of the Tasks module, in the order the sidebar draws them (#724, decision T4.1): Inbox,
+ * This week, All tasks and Projects, then whatever the person pinned under them.
  *
- * It is `dag:tasks-view`, this browser's and this vault's: view state, like which folders are open,
- * never written to a vault file and never read by a snapshot (`readPref`).
+ * **A place is its own page and its own tab.** `page` is the `tasks=` value that opens it, and a
+ * place whose page has not landed yet has none, so the sidebar does not draw a row that goes
+ * nowhere — `places.ts`'s rule for a place with no page. Inbox, This week and All tasks are here
+ * today (#725, #726 and #723); Projects (#728) adds its row by setting `page`. `TASK_HOME` is where
+ * the Tasks row opens, and where the module opens: This week.
+ *
+ * **The counts are read off the task index the column already has**, so catching or making a task
+ * updates the number without a reload. Inbox counts the tasks in that state; This week counts what
+ * the week holds and is not finished — its `week:` tasks and, for this week, those carried into it
+ * (`weekTasks`).
  */
+export type TaskPlaceId = "inbox" | "week" | "all" | "projects";
 
-export type TasksLayout = "list" | "board";
+/** The places the address can name today, which are the ones with a page. */
+export type TasksPlace = "inbox" | "week" | "all";
 
-export type ListPlace = { kind: "all" } | { kind: "project"; id: string } | { kind: "view"; id: string };
+/** The value of `tasks=` that names each place with a page. */
+export const TASKS_QUERY: Readonly<Record<TasksPlace, string>> = { inbox: "inbox", week: "week", all: "1" };
 
-export const placeKey = (place: ListPlace): string => (place.kind === "all" ? "all" : `${place.kind}:${place.id}`);
-
-interface PlaceView {
-  layout?: TasksLayout;
-  folds?: ColumnFolds;
+export interface TaskPlace {
+  id: TaskPlaceId;
+  label: string;
+  /** The `tasks=` value of its own page, or `null` while the page does not exist yet. */
+  page: TasksPlace | null;
+  /** What the number beside the row counts, said after it; absent for a place that says none. */
+  count?: string;
 }
 
-type PlaceViews = Readonly<Record<string, PlaceView>>;
+export const TASK_PLACES: readonly TaskPlace[] = [
+  { id: "inbox", label: "Inbox", page: "inbox", count: "to decide" },
+  { id: "week", label: "This week", page: "week", count: "in This week" },
+  { id: "all", label: "All tasks", page: "all" },
+  /* #728 Projects: set `page: "projects"` (and add it to `TasksPlace`). */
+  { id: "projects", label: "Projects", page: null },
+];
 
-const object = (v: unknown): Record<string, unknown> =>
-  v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+/** Where the Tasks row opens, and where the module opens: This week (#726). */
+export const TASK_HOME: TaskPlaceId = "week";
 
-function foldsOf(raw: unknown): ColumnFolds | undefined {
-  const said = object(raw);
-  const out: ColumnFolds = {};
-  for (const state of STATES) if (typeof said[state] === "boolean") out[state] = said[state] as boolean;
-  return Object.keys(out).length ? out : undefined;
+/** The places with a page, which are the rows the sidebar draws. */
+export const TASK_PLACES_SHOWN: readonly TaskPlace[] = TASK_PLACES.filter((p) => p.page !== null);
+
+/**
+ * The place an address draws, or `null` when it names no Tasks page. `tasks=1` is All tasks,
+ * `tasks=week` is This week and `tasks=inbox` is Inbox; anything else names no place of the module.
+ */
+export function tasksPlaceOf(query: string | URLSearchParams): TasksPlace | null {
+  const q = typeof query === "string" ? new URLSearchParams(query) : query;
+  const asked = q.get("tasks");
+  if (asked === TASKS_QUERY.inbox) return "inbox";
+  return asked === TASKS_QUERY.week ? "week" : asked === TASKS_QUERY.all ? "all" : null;
 }
 
-/** The stored places, read leniently: a value nobody can read is a list with nothing folded by hand. */
-export function placeViewsOf(raw: string | null | undefined): PlaceViews {
-  let parsed: unknown;
-  try {
-    parsed = raw ? JSON.parse(raw) : {};
-  } catch {
-    parsed = {};
-  }
-  const out: Record<string, PlaceView> = {};
-  for (const [key, value] of Object.entries(object(parsed))) {
-    const { layout, folds } = object(value);
-    const view: PlaceView = {};
-    if (layout === "board" || layout === "list") view.layout = layout;
-    const said = foldsOf(folds);
-    if (said) view.folds = said;
-    if (view.layout || view.folds) out[key] = view;
-  }
-  return out;
+/** The `tasks=` value that opens a place with a page; This week if the place has none yet. */
+export function taskPageOf(place: TaskPlaceId = TASK_HOME): string {
+  const found = TASK_PLACES.find((p) => p.id === place && p.page !== null);
+  return found ? TASKS_QUERY[found.page!] : TASKS_QUERY.week;
 }
 
-const NO_FOLDS: ColumnFolds = {};
-
-export interface PlaceControl {
-  layout: TasksLayout;
-  folds: ColumnFolds;
-  chooseLayout(next: TasksLayout): void;
-  chooseFolds(next: ColumnFolds): void;
-  /** The place is about to change by the page's own Filter: the layout goes with it. */
-  carry(to: ListPlace): void;
+/** What a place is called, for its row and its tab; All tasks for anything else. */
+export function taskPlaceLabel(place: TaskPlaceId | null): string {
+  return TASK_PLACES.find((p) => p.id === place)?.label ?? "All tasks";
 }
 
 /**
- * The place in front: what it remembers, and the two ways to change that. **A filter does not
- * change the layout**: narrowing All tasks to one project makes the address that project's, and
- * the board stays a board until the person leaves it for another place.
+ * How many tasks a place holds, from the listing and now: Inbox's state, or the week's open work.
+ * `null` for a place that says no number. The answer is a number even at zero; the row draws no
+ * badge then, so a place is not crowded by a nought.
  */
-export function useListPlace(place: ListPlace): PlaceControl {
-  const key = placeKey(place);
-  const [views, setViews] = useState<PlaceViews>(() => placeViewsOf(readPref(TASKS_VIEW)));
-  const [carried, setCarried] = useState<{ to: string; layout: TasksLayout } | null>(null);
-  const [at, setAt] = useState(key);
-  /* Adjusted while drawing: what was carried is good for the place it was carried to, and no other. */
-  if (at !== key) {
-    setAt(key);
-    if (carried && carried.to !== key) setCarried(null);
+export function taskPlaceCount(place: TaskPlaceId, tasks: Readonly<Record<string, Task>>, now: PlanNow): number | null {
+  switch (place) {
+    case "inbox":
+      return Object.values(tasks).filter((task) => task.state === "inbox").length;
+    case "week": {
+      const week = weekHolding(now.today, now.weekStart);
+      return weekTasks(tasks, week, now).filter(({ task }) => !finished(task.state)).length;
+    }
+    case "all":
+    case "projects":
+      return null;
   }
-  const layout = carried?.to === key ? carried.layout : (views[key]?.layout ?? "list");
-
-  const remember = useCallback(
-    (patch: PlaceView) => {
-      setViews((had) => {
-        const next = { ...had, [key]: { ...had[key], ...patch } };
-        writeLocal(TASKS_VIEW, JSON.stringify(next));
-        return next;
-      });
-    },
-    [key],
-  );
-  const chooseLayout = useCallback(
-    (next: TasksLayout) => {
-      setCarried(null);
-      remember({ layout: next });
-    },
-    [remember],
-  );
-  const chooseFolds = useCallback((folds: ColumnFolds) => remember({ folds }), [remember]);
-  const carry = useCallback(
-    (to: ListPlace) => {
-      const next = placeKey(to);
-      if (next !== key) setCarried({ to: next, layout });
-    },
-    [key, layout],
-  );
-  return { layout, folds: views[key]?.folds ?? NO_FOLDS, chooseLayout, chooseFolds, carry };
 }

@@ -43,6 +43,8 @@ import {
   MoreHorizontal,
   NotebookPen,
   Pencil,
+  Pin,
+  PinOff,
   Plus,
   RefreshCw,
   Search,
@@ -70,7 +72,7 @@ import type { EventChange, NoteEvent } from "@/note/event";
 import type { TurnKind } from "@/note/turn";
 import type { Project, ProjectChange } from "@/note/project";
 import { finished, type Task, type TaskChange } from "@/note/task";
-import { chordFor } from "@/edit/bindings";
+import { chordCaps } from "@/ui/appKeys";
 import { middle, type NewTab } from "./tabs/intent";
 import type { SettingsTab } from "@/settings/tabs";
 import { loadVaults } from "@/vault/api";
@@ -79,8 +81,11 @@ import { useVaults } from "@/vault/useVaults";
 
 import { askPage, type ChromeRequest } from "./chrome";
 import { Lockup } from "./Logo";
-import { PlaceRow } from "./PlaceRow";
+import { PlaceRow, PinnedTaskRow, TaskPlaceRow } from "./PlaceRow";
 import { PLACES, useAwayPlaces, type PlaceId } from "./places";
+import { TASK_PLACES_SHOWN, taskPlaceCount, type TaskPlaceId } from "./taskPlaces";
+import { isPinned, pinnedProjects, useTaskPins, type TaskPin } from "./taskPins";
+import { usePlanNow } from "./TaskPlan";
 import { holdStill, startDrag } from "./pointerDrag";
 import { copyText } from "./clipboard";
 import { appLink } from "@/refs/link";
@@ -122,12 +127,23 @@ import {
 import { VaultSwitcher } from "./Vaults";
 import { drawn, offsetsOf, scrollFor, windowFor, type Window } from "./virtual";
 import { useTextSize } from "./textSize";
-import { statusTone, statusWords } from "@/sync/status";
+import { rowLine } from "@/sync/status";
 import { useSyncStatus } from "@/sync/useSyncStatus";
+import { useSyncWork } from "@/sync/work";
 import { installUpdate, updateWaiting, useUpdates } from "./updates";
 import { LOCK_HINT, lockedAffordance, refuseLocked, useLocked } from "@/settings/lock";
 import { useFeatures } from "@/features";
-import { ATTACHMENTS, CHANGED as PREFS_CHANGED, readPref, SIDEBAR_HIDDEN, writeLocal } from "@/settings/prefs";
+import { dragRoom } from "./giveWay";
+import {
+  ATTACHMENTS,
+  CHANGED as PREFS_CHANGED,
+  readPref,
+  SIDEBAR_HIDDEN,
+  TASKS_OPEN,
+  writeLocal,
+  writePref,
+} from "@/settings/prefs";
+import { usePref } from "@/settings/usePref";
 
 /** Lucide at one size and weight, stated once — the dock's rule. */
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -149,6 +165,7 @@ export interface PlaceFile {
 /** A row's identity — in the roving focus, in the one question asked at a time, and in a request to name it. */
 export const folderKey = (path: string): string => `folder:${path}`;
 const rowKey = (r: Row): string => (r.type === "folder" ? folderKey(r.path) : keyOf(r.entry));
+
 const whereOf = (r: Row): string => (r.type === "folder" ? r.path : r.entry.name);
 
 const EMPTY: string[] = [];
@@ -443,7 +460,9 @@ export function Sidebar({
   table = null,
   file = null,
   tasksOpen = false,
+  taskPlace = null,
   onTasks,
+  onTaskPlace,
   calendarOpen = false,
   onCalendar,
   graphOpen = false,
@@ -464,6 +483,7 @@ export function Sidebar({
   files,
   onOpen,
   onWidth,
+  beside = 0,
   onPointerEnter,
   onPointerLeave,
   onDismiss,
@@ -516,8 +536,12 @@ export function Sidebar({
   file?: string | null;
   /** Whether the Tasks page is what is open, which its entry marks as the current page. */
   tasksOpen?: boolean;
-  /** Open the Tasks page. Absent where there is none to open. */
+  /** The place inside Tasks that is open, when the page is one; `null` on every other page. */
+  taskPlace?: TaskPlaceId | null;
+  /** Open the Tasks page, on its home place. Absent where there is none to open. */
   onTasks?(): void;
+  /** Open one of the places under Tasks, from its row. */
+  onTaskPlace?(place: TaskPlaceId): void;
   /** Whether the Calendar page is what is open, and the way there. */
   calendarOpen?: boolean;
   onCalendar?(): void;
@@ -551,6 +575,8 @@ export function Sidebar({
   /** Open a file — in the tab in front, or in a new document tab behind it (`tab`). */
   onOpen(kind: FileKind, name: string, tab?: NewTab): void;
   onWidth(w: number): void;
+  /** How wide the docked side panel is, 0 with none: the grip leaves the page its floor beside it (#671). */
+  beside?: number;
   onPointerEnter?(): void;
   onPointerLeave?(): void;
   /** Close an overlay: after a row asks the page for a card, and on Escape. */
@@ -1367,6 +1393,11 @@ export function Sidebar({
      place with no page to open — a page that is not there — is not drawn, so the list can never
      offer a row that does nothing. */
   const [away, setAway] = useAwayPlaces();
+  const [taskPins, setTaskPin] = useTaskPins();
+  /* Whether the Tasks row is unfolded is the person's, and a preference: absent is open. */
+  const tasksUnfolded = usePref(TASKS_OPEN, "1") !== "0";
+  const now = usePlanNow();
+  const pinned = useMemo(() => pinnedProjects(taskPins, ids, projects), [taskPins, ids, projects]);
   const placeOpen = {
     home: onHome,
     tasks: onTasks,
@@ -1387,9 +1418,11 @@ export function Sidebar({
     !quizzesOpen &&
     !trashOpen &&
     !assistantOpen;
+  /* The place row is current; the Tasks row is too only while its places are not drawn. */
+  const taskPlaceDrawn = TASK_PLACES_SHOWN.some((p) => p.id === taskPlace);
   const currentPlace: Record<PlaceId, boolean> = {
     home: homeOpen,
-    tasks: tasksOpen,
+    tasks: tasksOpen && (!tasksUnfolded || !taskPlaceDrawn),
     calendar: calendarOpen,
     quizzes: quizzesOpen,
     graph: graphOpen,
@@ -1410,7 +1443,8 @@ export function Sidebar({
     setAway(id, true);
   };
 
-  const searchChord = chordFor("boards");
+  /* Find and run's chord beside its name (#681, decision 6.2): the one that works on every page. */
+  const searchChord = chordCaps("find");
   const hiddenSaid = hiddenWords(hiddenKinds);
   const menuLine = mode?.kind === "menu" ? lines.find((r) => rowKey(r) === mode.key) : undefined;
 
@@ -1472,34 +1506,73 @@ export function Sidebar({
           </div>
           <div className="dag-sidebar__places" role="group" aria-labelledby="dag-sidebar-places">
             {places.map((p) => (
-              <PlaceRow
-                key={p.id}
-                place={p}
-                current={currentPlace[p.id]}
-                sheet={sheet}
-                aside={
-                  p.id === "tasks" && openTasks ? (
-                    <span className="dag-sidebar__badge" data-dag-sidebar-tasks-open={openTasks} aria-label={`${openTasks} open`}>
-                      {openTasks}
-                    </span>
-                  ) : p.id === "quizzes" && mistakes ? (
-                    <span
-                      className="dag-sidebar__badge"
-                      data-dag-sidebar-quizzes-open={mistakes}
-                      aria-label={`${mistakes} in Mistakes`}
-                    >
-                      {mistakes}
-                    </span>
-                  ) : null
-                }
-                onOpen={() => {
-                  placeOpen[p.id]?.();
-                  /* A peek or a sheet is a way in, not a place to stay: the page it opens gets the
-                     window. A docked column keeps its place. */
-                  if (sheet || place === "overlay") onDismiss();
-                }}
-                onAway={awayPlace}
-              />
+              <Fragment key={p.id}>
+                <PlaceRow
+                  place={p}
+                  current={currentPlace[p.id]}
+                  sheet={sheet}
+                  twisty={
+                    p.id === "tasks" && TASK_PLACES_SHOWN.length
+                      ? {
+                          expanded: tasksUnfolded,
+                          onToggle: () => writePref(TASKS_OPEN, tasksUnfolded ? "0" : null),
+                        }
+                      : undefined
+                  }
+                  aside={
+                    p.id === "tasks" && openTasks ? (
+                      <span
+                        className="dag-sidebar__badge"
+                        data-dag-sidebar-tasks-open={openTasks}
+                        aria-label={`${openTasks} open`}
+                      >
+                        {openTasks}
+                      </span>
+                    ) : p.id === "quizzes" && mistakes ? (
+                      <span
+                        className="dag-sidebar__badge"
+                        data-dag-sidebar-quizzes-open={mistakes}
+                        aria-label={`${mistakes} in Mistakes`}
+                      >
+                        {mistakes}
+                      </span>
+                    ) : null
+                  }
+                  onOpen={() => {
+                    placeOpen[p.id]?.();
+                    /* A peek or a sheet is a way in, not a place to stay: the page it opens gets the
+                       window. A docked column keeps its place. */
+                    if (sheet || place === "overlay") onDismiss();
+                  }}
+                  onAway={awayPlace}
+                />
+                {p.id === "tasks" && tasksUnfolded && TASK_PLACES_SHOWN.length ? (
+                  <div className="dag-sidebar__taskplaces" id="dag-sidebar-task-places" role="group" aria-label="Tasks places">
+                    {TASK_PLACES_SHOWN.map((taskPlaceRow) => (
+                      <TaskPlaceRow
+                        key={taskPlaceRow.id}
+                        place={taskPlaceRow}
+                        current={taskPlace === taskPlaceRow.id}
+                        count={taskPlaceRow.count ? taskPlaceCount(taskPlaceRow.id, tasks, now) : null}
+                        onOpen={() => onTaskPlace?.(taskPlaceRow.id)}
+                      />
+                    ))}
+                    {pinned.map((name) => (
+                      <PinnedTaskRow
+                        key={name}
+                        name={name}
+                        title={titles[name] ?? leaf(name)}
+                        current={note === name}
+                        onOpen={() => onOpen("note", name)}
+                        onUnpin={() => {
+                          const id = ids[name];
+                          if (id) setTaskPin({ kind: "project", id }, false);
+                        }}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </Fragment>
             ))}
           </div>
         </>
@@ -2055,6 +2128,19 @@ export function Sidebar({
                     : "note"
               : undefined
           }
+          pin={
+            menuLine.type === "file" &&
+            menuLine.entry.kind === "note" &&
+            projects[menuLine.entry.name] &&
+            ids[menuLine.entry.name]
+              ? { kind: "project", id: ids[menuLine.entry.name]! }
+              : undefined
+          }
+          pinned={
+            menuLine.type === "file" &&
+            !!ids[menuLine.entry.name] &&
+            isPinned(taskPins, { kind: "project", id: ids[menuLine.entry.name]! })
+          }
           practise={menuLine.type === "folder" && !!onPracticeFolder && quizzes.some((q) => q.startsWith(`${menuLine.path}/`))}
           elsewhere={elsewhere.length > 0}
           locked={locked}
@@ -2119,7 +2205,10 @@ export function Sidebar({
             else if (what === "new-table") reportMake(files.newFile("table", where));
             else if (what in TASK_MENU) files.task(where, TASK_MENU[what]!);
             else if (what.startsWith("turn-")) void turnFile(where, what.slice("turn-".length) as TurnKind);
-            else if (what === "new-folder") reportMake(files.newFolder(where));
+            else if (what === "pin-tasks" || what === "unpin-tasks") {
+              const id = menuLine.type === "file" ? ids[where] : undefined;
+              if (id) setTaskPin({ kind: "project", id }, what === "pin-tasks");
+            } else if (what === "new-folder") reportMake(files.newFolder(where));
             else if (what === "practise" && menuLine.type === "folder") onPracticeFolder?.(where);
           }}
         />
@@ -2159,9 +2248,9 @@ export function Sidebar({
         <button type="button" className="dag-sidebar__act" data-dag-sidebar-search="" onClick={() => ask("search")}>
           <Search {...ICON} aria-hidden="true" />
           <span>Search</span>
-          {searchChord && !sheet ? (
+          {!sheet ? (
             <span className="dag-sidebar__keys" aria-hidden="true">
-              {searchChord.split(" ").map((k) => (
+              {searchChord.map((k) => (
                 <kbd key={k}>{k}</kbd>
               ))}
             </span>
@@ -2241,7 +2330,7 @@ export function Sidebar({
         </div>
       </div>
 
-      {place === "docked" ? <Grip onWidth={onWidth} /> : null}
+      {place === "docked" ? <Grip onWidth={onWidth} beside={beside} /> : null}
     </nav>
   );
 }
@@ -2634,6 +2723,8 @@ type Pick =
   | "mark-done"
   | "mark-todo"
   | `turn-${TurnKind}`
+  | "pin-tasks"
+  | "unpin-tasks"
   | "practise"
   | "favourite"
   | "unfavourite"
@@ -2642,6 +2733,21 @@ type Pick =
   | "download"
   | "upload"
   | "tags";
+
+/**
+ * *Pin under Tasks* / *Unpin from Tasks* for a project's menu (#724, decision T4.1): one branch,
+ * named so the row menu's own drawing stays readable.
+ */
+function pinRow(
+  pin: TaskPin | undefined,
+  pinned: boolean,
+  item: (what: Pick, label: string, icon: ReactNode, danger?: boolean) => ReactNode,
+): ReactNode {
+  if (!pin) return null;
+  return pinned
+    ? item("unpin-tasks", "Unpin from Tasks", <PinOff {...ICON} aria-hidden="true" />)
+    : item("pin-tasks", "Pin under Tasks", <Pin {...ICON} aria-hidden="true" />);
+}
 
 /**
  * A row's menu: the `⋯`, a right-click, or `shift+F10` — the same menu by all three, because a
@@ -2658,6 +2764,8 @@ function RowMenu({
   favourite,
   task,
   turn,
+  pin,
+  pinned = false,
   practise = false,
   elsewhere,
   locked = false,
@@ -2674,6 +2782,10 @@ function RowMenu({
   task?: Task | null;
   /** What a note is now, for *Turn into* (#721); `undefined` for anything that is not a note. */
   turn?: TurnKind;
+  /** The project this note is, when it can be pinned under Tasks (#724). */
+  pin?: TaskPin;
+  /** Whether this project is already pinned under Tasks. */
+  pinned?: boolean;
   /** A folder with a quiz under it: every one of them can be practised as one run. */
   practise?: boolean;
   /** Whether there is another vault to move this to. */
@@ -2786,6 +2898,7 @@ function RowMenu({
                 return <Fragment key={to}>{item(`turn-${to}`, turnLabel(to), <Icon {...ICON} aria-hidden="true" />)}</Fragment>;
               })
             : null}
+          {pinRow(pin, pinned, item)}
           {/* The app's link, on every file: it opens for whoever is signed in here. */}
           {line.type === "file" ? item("copy-link", "Copy link", <LinkMark {...ICON} aria-hidden="true" />) : null}
           {/* An attachment is saved as the file it was uploaded as, under what it is called now. */}
@@ -3118,26 +3231,29 @@ function NameBox({
  */
 /* The foot's three rows — sync, feedback, Settings — are the column's rows, as its places at the
    top are (`dag-sidebar__act`), not `Button`s. */
-/** A linked vault's sync status, one quiet row; nothing at all when it is not linked. */
+/** A linked vault's sync status, one quiet row — and a link in flight (`rowLine` in `sync/status.ts`). */
 function SyncRow({ onOpen }: { onOpen(): void }) {
   const status = useSyncStatus();
-  if (!status?.linked) return null;
-  const Mark = status.state === "syncing" ? RefreshCw : status.state === "idle" && !status.conflicts.length ? Cloud : CloudAlert;
-  const words = statusWords(status);
+  const line = rowLine(status, useSyncWork());
+  if (!line) return null;
+  const Mark = SYNC_MARK[line.mark];
   return (
     <button
       type="button"
       className="dag-sidebar__act dag-sync-row"
-      data-dag-sync-row={status.state}
-      data-tone={statusTone(status)}
-      title={`Sync: ${words}`}
+      data-dag-sync-row={line.state}
+      data-dag-sync-work={line.work}
+      data-tone={line.tone}
+      title={`Sync: ${line.words}`}
       onClick={onOpen}
     >
       <Mark {...ICON} aria-hidden="true" />
-      <span>{words}</span>
+      <span>{line.words}</span>
     </button>
   );
 }
+
+const SYNC_MARK = { busy: RefreshCw, cloud: Cloud, alert: CloudAlert } as const;
 
 /** Send feedback, above Settings: the card is the page's to draw (`feedback/FeedbackCard.tsx`). */
 function FeedbackRow({ onFeedback }: { onFeedback(): void }) {
@@ -3215,7 +3331,7 @@ function SettingsRow({ onSettings, sheet }: { onSettings(): void; sheet: boolean
  * inspector's grip, and `Viewport`'s split before it — and only the settled width reaches React and
  * the saved preference. A double-click puts it back.
  */
-function Grip({ onWidth }: { onWidth(w: number): void }) {
+function Grip({ onWidth, beside }: { onWidth(w: number): void; beside: number }) {
   const onDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
@@ -3228,7 +3344,10 @@ function Grip({ onWidth }: { onWidth(w: number): void }) {
       let w = startW;
       shell.setAttribute("data-sidebar-dragging", "");
       const onMove = (ev: PointerEvent) => {
-        w = Math.min(dragCap(innerWidth), Math.max(SIDEBAR_MIN, startW + (ev.clientX - startX)));
+        /* Never past the room the page keeps its floor in beside the docked panel (#671): letting go
+           of the grip must not be what makes the column step aside. */
+        const cap = Math.min(dragCap(innerWidth), dragRoom(innerWidth, beside, SIDEBAR_MIN));
+        w = Math.min(cap, Math.max(SIDEBAR_MIN, startW + (ev.clientX - startX)));
         shell.style.setProperty("--sidebar-w", `${Math.round(w)}px`);
       };
       const onUp = () => {
@@ -3242,7 +3361,7 @@ function Grip({ onWidth }: { onWidth(w: number): void }) {
       addEventListener("pointerup", onUp);
       addEventListener("pointercancel", onUp);
     },
-    [onWidth],
+    [onWidth, beside],
   );
   return (
     <div

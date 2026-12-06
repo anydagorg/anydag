@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { STATES, type Task } from "@/note/task";
 import { dueSentence } from "@/ui/TaskGlyph";
 import { across, boardColumns, COLUMN_CAP, drawnCards, foldsByItself, isFolded, limitFor, withFold } from "@/ui/taskColumns";
-import { placeKey, placeViewsOf } from "@/ui/taskPlaces";
+import { placeKey, placeViewsOf } from "@/ui/taskLayout";
 import { compareRows, type ViewRow } from "@/ui/taskView";
 
 /**

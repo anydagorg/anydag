@@ -62,7 +62,6 @@ import {
   withStart,
   repeatWords,
   whenWords,
-  type Bar,
   type CalItem,
   type CalKind,
   type CalLayout,
@@ -71,6 +70,7 @@ import {
   type OutsideItem,
 } from "@/calendar/model";
 import { itemsOfDays } from "@/calendar/bridge";
+import { monthThings } from "@/calendar/month";
 import { type Kept, type Picked, pickedOn } from "@/calendar/hours";
 import { calendarDays, calendarRange, type DaysAnswer } from "@/calendar/range";
 import { PROBLEM_WORDS, addCalendar, type OutsideCalendar } from "@/calendar/outside";
@@ -79,6 +79,7 @@ import { useOutside } from "@/calendar/useOutside";
 import { menuKey, menuWithin } from "@/calendar/menu";
 import { useLayouts, useOutsideOff, useZone } from "@/calendar/usePrefs";
 import { dayOf, momentOf, timeOf, type NoteEvent } from "@/note/event";
+import type { PlanNow } from "@/note/plan";
 import { seriesMoved } from "@/note/series";
 import { currentZone, wallOf, zoneName } from "@/note/zone";
 import { folderOf, memberOf, withJoin } from "@/note/project";
@@ -100,6 +101,7 @@ import {
   heldBack,
   usePhone,
 } from "./CalendarFrame";
+import { DotMonth, MonthGrid, type MonthItem } from "./CalendarMonth";
 import { CalendarHours, type HoursItem } from "./CalendarHours";
 import { DisplayPopover } from "./HeaderPopover";
 import type { PageHeader } from "./Toolbar";
@@ -135,10 +137,11 @@ import { Toast } from "./Toast";
  * **A week and a day are drawn in the layout Display says** (#743): *Hours* is `CalendarHours.tsx`'s,
  * the hours the range needs fitted to the window; *List* is, until #742 draws it, the all-day row over
  * an hour grid of the whole day below, with its drags.
+ *
+ * **The month is `CalendarMonth.tsx`'s** (#744): days hold what is fixed and each week begins with what
+ * it holds; this file hands it its links, menu and drags (`Month`).
  */
 
-/** How many lanes of bars a month's week shows before the rest are a count. */
-const MONTH_LANES = 4;
 /** How many lanes a week's all-day row shows before it says how many more. */
 const ALLDAY_LANES = 3;
 /** A drag in the hour grid lands on quarters of an hour; a click makes an hour on the half hour. */
@@ -151,8 +154,6 @@ const FIRST_HOUR = 7.5;
 
 /* Days are calendar squares (`calendarDate`), read in UTC whatever zone the page shows times in. */
 const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" });
-const SHORT = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
-const DAY_TITLE = new Intl.DateTimeFormat("en", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
 /** Where a click on an item goes: its note, in this tab's workspace, as a link a modifier can open in a tab. */
 const hrefOf = (name: string) => withVault(`?note=${encodeURIComponent(name)}`);
@@ -471,6 +472,12 @@ export function CalendarView({
     [withOutside, first, last, today, weekStart, zone],
   );
   const items = useMemo(() => itemsOfDays(answer, shown, first, last, inScope), [answer, shown, first, last, inScope]);
+  /* A project's own marks (its milestones and target) are its note's: kept while the page shows that
+     project, or every one, and the tag it is showing. */
+  const keepProject = useCallback(
+    (name: string) => (scoped === undefined || scoped === name) && tagMatches(tagFilter, list.tags[name]),
+    [scoped, tagFilter, list.tags],
+  );
   /* The plan beside a day or a week (#741): its week's side and what next week holds — the range
      answer's, from the same listing, so the header's count is `weekPlan`'s, as *This week* in Tasks is. */
   const plan = useMemo(
@@ -689,29 +696,22 @@ export function CalendarView({
       >
         <Stale calendars={outside.calendars} />
         <Dropped said={dropped.said} />
-        {view === "month" && phone ? (
-          <DotMonth
+        {view === "month" ? (
+          <MonthRange
+            phone={phone}
             first={first}
             last={last}
-            month={day.slice(0, 7)}
-            around={day}
+            day={day}
+            now={now}
+            answer={answer}
             today={today}
             items={items}
-            onOpen={open}
-            onMenu={openMenu}
-          />
-        ) : view === "month" ? (
-          <Month
-            first={first}
-            last={last}
-            month={day.slice(0, 7)}
-            today={today}
-            items={items}
+            keepProject={keepProject}
             onOpen={open}
             onMenu={openMenu}
             onAsk={ask}
             onWrite={locked ? undefined : onWrite}
-            onDay={(d) => onGo({ view: "day", day: d })}
+            onGo={onGo}
           />
         ) : (
           <WeekOrDay
@@ -982,13 +982,16 @@ interface ItemProps {
   after?: boolean;
   /** A block in the hour grid too short for its title under its time: both go on one line, and its place is left out. */
   short?: boolean;
-  /** In Hours (#743): an event that is over, drawn quiet; a mark in the strip, drawn outlined. */
+  /** An event that is over, drawn quiet: in Hours (#743) and in a month (#744). */
   over?: boolean;
+  /** A mark, drawn outlined: in Hours' strip, and a task's date in a month. */
   mark?: boolean;
-  /** The word before its title, for a mark in the strip: what kind of mark it is. */
+  /** The word before its title, for a mark: what kind of mark it is. */
   lead?: ReactNode;
   /** A block in Hours: the lines nothing covers (`--lines`), over which its words run on as one text. */
   lines?: number;
+  /** Without its kind's mark: a month tells a thing by its shape, its time and its word. */
+  bare?: boolean;
   /** Where it can be moved from: absent on a phone's list, and for a note. */
   grab?: Grab;
   /** Which way its ends run, so they can be pulled: across for a bar, down for a block in the grid. */
@@ -999,12 +1002,13 @@ interface ItemProps {
 }
 
 /** How an item is drawn, said on it for the stylesheet: a file's and another calendar's alike. */
-const drawnAs = ({ before, after, short, over, mark, lines }: ItemProps) => ({
+const drawnAs = ({ item, before, after, short, over, mark, lines }: ItemProps) => ({
   "data-before": before ? "" : undefined,
   "data-after": after ? "" : undefined,
   "data-short": short ? "" : undefined,
   "data-over": over ? "" : undefined,
   "data-mark": mark ? "" : undefined,
+  "data-all-day": item.kind === "event" && item.allDay ? "" : undefined,
   "data-one-line": lines === 1 ? "" : undefined,
 });
 
@@ -1021,7 +1025,7 @@ function ItemLink(props: ItemProps) {
  * right-click, and `shift+F10` or the context-menu key on its focus, ask the page for its menu.
  */
 function FileLink(props: ItemProps) {
-  const { item, style, before, after, short, lead, lines, grab, axis, onOpen, onMenu } = props;
+  const { item, style, before, after, short, lead, lines, bare, grab, axis, onOpen, onMenu } = props;
   /* Set when the press became a drag, and cleared when the next press starts — never in `onClick`,
      which a drop that ends somewhere else never sends (the sidebar's lesson). */
   const moved = useRef(false);
@@ -1070,7 +1074,7 @@ function FileLink(props: ItemProps) {
       {...menuAsked(item, onMenu)}
     >
       <Words lines={lines}>
-        <KindMark kind={item.kind} item={item} />
+        {bare ? null : <KindMark kind={item.kind} item={item} />}
         {lead}
         <ItemTime time={time} lines={lines} />
         <span className="dag-calendar__name">{item.title}</span>
@@ -1123,7 +1127,7 @@ function menuAsked(item: CalItem, onMenu: AskMenu | undefined) {
  * React draws them as text, nothing more.
  */
 function OutsideLink(props: ItemProps & { from: NonNullable<CalItem["outside"]> }) {
-  const { item, from, style, short, lead, lines, onMenu } = props;
+  const { item, from, style, short, lead, lines, bare, onMenu } = props;
   const time = item.at && !item.allDay ? clock(item.at.start) : null;
   const words = `${item.title} — ${itemWords(item)}. From ${from.calendar}${from.read ? `, read ${momentWords(from.read)}` : ""}`;
   return (
@@ -1144,7 +1148,7 @@ function OutsideLink(props: ItemProps & { from: NonNullable<CalItem["outside"]> 
       {...menuAsked(item, onMenu)}
     >
       <Words lines={lines}>
-        <KindMark kind="event" item={item} />
+        {bare ? null : <KindMark kind="event" item={item} />}
         {lead}
         <ItemTime time={time} lines={lines} />
         <span className="dag-calendar__name">{item.title}</span>
@@ -1359,210 +1363,62 @@ interface Grid {
 
 /* -- the month ------------------------------------------------------------------------------- */
 
+/** What the Month range is handed: its days and the answer over them, the items, and what a press does. */
+interface MonthRangeProps extends Grid {
+  first: string;
+  last: string;
+  /** The day the range is around, whose month is the one drawn. */
+  day: string;
+  now: PlanNow;
+  answer: DaysAnswer;
+  /** Whether a project's own marks are in what Display shows. */
+  keepProject(name: string): boolean;
+  onGo(next: { view: CalView; day: string }): void;
+}
+
+/**
+ * The Month range (#744): the grid, or on a phone the dots and the chosen day — `CalendarMonth.tsx`'s,
+ * drawn from the range answer's weeks and what `monthThings` places, with this page's links.
+ */
+function MonthRange({ phone, ...p }: MonthRangeProps & { phone: boolean }) {
+  const shared = {
+    days: daysFrom(p.first, p.last),
+    month: p.day.slice(0, 7),
+    things: monthThings(p.items, p.answer.days, p.keepProject),
+    weeks: p.answer.weeks,
+    now: p.now,
+    onOpen: p.onOpen,
+    onDay: (day: string) => p.onGo({ view: "day", day }),
+    onWeek: (day: string) => p.onGo({ view: "week", day }),
+  };
+  if (!phone) return <Month {...shared} onMenu={p.onMenu} onAsk={p.onAsk} onWrite={p.onWrite} />;
+  return (
+    <DotMonth
+      {...shared}
+      around={p.day}
+      notes={p.items.filter((i) => i.kind === "note")}
+      draw={(d: MonthItem) => <ItemLink {...d} bare={d.item.kind !== "note"} onOpen={p.onOpen} onMenu={p.onMenu} />}
+    />
+  );
+}
+
+/** The month's grid with the drags that make an event over its days, move a thing and pull its ends. */
 function Month({
-  first,
-  last,
-  month,
-  today,
-  items,
-  onOpen,
   onMenu,
   onAsk,
   onWrite,
-  onDay,
-}: Grid & {
-  first: string;
-  last: string;
-  month: string;
-  onDay(day: string): void;
-}) {
-  const days = daysFrom(first, last);
-  const weeks: string[][] = [];
-  for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7));
+  ...p
+}: Omit<Parameters<typeof MonthGrid>[0], "gridRef" | "onPointerDown" | "draw"> & Pick<Grid, "onMenu" | "onAsk" | "onWrite">) {
   const grid = useRef<HTMLDivElement>(null);
   const drawRange = useDayRange(grid, (from, to, x, y) => onAsk?.(from, to === from ? null : to, x, y));
   const grab = useGrab(grid, (item, next, at) => onWrite?.(item, next, at));
   return (
-    <div
-      className="dag-cal-month"
-      ref={grid}
-      role="grid"
-      aria-label="Month"
-      style={{ "--weeks": weeks.length } as CSSProperties}
+    <MonthGrid
+      {...p}
+      gridRef={grid}
       onPointerDown={onAsk ? drawRange : undefined}
-    >
-      <div className="dag-cal-names" role="row">
-        {weeks[0]!.map((d) => (
-          <div key={d} role="columnheader" className="dag-cal-names__day">
-            {WEEKDAY.format(calendarDate(d))}
-          </div>
-        ))}
-      </div>
-      {weeks.map((week) => (
-        <MonthWeek
-          key={week[0]}
-          days={week}
-          month={month}
-          today={today}
-          bars={lanes(items, week)}
-          grab={onWrite ? grab : undefined}
-          onOpen={onOpen}
-          onMenu={onMenu}
-          onDay={onDay}
-        />
-      ))}
-    </div>
-  );
-}
-
-/**
- * A month on a phone: a week is 390px, so the bars a desktop month draws are seven letters
- * wide. Each day is its number and a dot per kind it holds; a tap on a day lists what it holds under
- * the grid, where the titles have the whole width. The day starts as the one the view is around — the
- * address's `date`, which is today when it has none — or the month's first when that is another month.
- */
-function DotMonth({
-  first,
-  last,
-  month,
-  around,
-  today,
-  items,
-  onOpen,
-  onMenu,
-}: {
-  first: string;
-  last: string;
-  month: string;
-  around: string;
-  today: string;
-  items: CalItem[];
-  onOpen(name: string): void;
-  onMenu: AskMenu;
-}) {
-  const days = daysFrom(first, last);
-  const [picked, setPicked] = useState<string | null>(null);
-  const on = picked && picked >= first && picked <= last ? picked : around.startsWith(month) ? around : `${month}-01`;
-  const held = (d: string) => items.filter((it) => it.first <= d && d <= it.last);
-  const list = held(on);
-  return (
-    <div className="dag-cal-dots" data-dag-cal-dots="">
-      <div className="dag-cal-dots__grid" role="grid" aria-label="Month">
-        {days.slice(0, 7).map((d) => (
-          <div key={`n-${d}`} role="columnheader" className="dag-cal-dots__name">
-            {WEEKDAY.format(calendarDate(d)).slice(0, 1)}
-          </div>
-        ))}
-        {days.map((d) => {
-          const kinds = [...new Set(held(d).map((it) => it.kind))];
-          return (
-            <button
-              key={d}
-              type="button"
-              role="gridcell"
-              className="dag-cal-dots__day"
-              data-dag-cal-day={d}
-              data-out={d.startsWith(month) ? undefined : ""}
-              data-today={d === today ? "" : undefined}
-              aria-selected={d === on}
-              aria-label={`${d}${kinds.length ? `, ${held(d).length} things` : ""}`}
-              onClick={() => setPicked(d)}
-            >
-              <span className="dag-cal-dots__num">{Number(d.slice(8))}</span>
-              <span className="dag-cal-dots__marks" aria-hidden="true">
-                {kinds.map((k) => (
-                  <i key={k} data-kind={k} />
-                ))}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <section className="dag-cal-dots__list" aria-label={on} data-dag-cal-dots-list={on}>
-        <h2>{DAY_TITLE.format(calendarDate(on))}</h2>
-        {list.length ? (
-          list.map((it) => <ItemLink key={itemKey(it)} item={it} onOpen={onOpen} onMenu={onMenu} />)
-        ) : (
-          <p className="dag-cal-dots__none">Nothing on this day.</p>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function MonthWeek({
-  days,
-  month,
-  today,
-  bars,
-  grab,
-  onOpen,
-  onMenu,
-  onDay,
-}: {
-  days: string[];
-  month: string;
-  today: string;
-  bars: Bar[];
-  grab?: Grab;
-  onOpen(name: string): void;
-  onMenu: AskMenu;
-  onDay(day: string): void;
-}) {
-  const kept = bars.filter((b) => b.lane < MONTH_LANES);
-  /* What each day holds past the lanes shown: a count, which opens that day on its own. */
-  const more = days.map((_, i) => bars.filter((b) => b.lane >= MONTH_LANES && b.col <= i && i < b.col + b.span).length);
-  return (
-    <div className="dag-cal-week" role="row" style={{ "--lanes": MONTH_LANES } as CSSProperties}>
-      {days.map((d, i) => (
-        <div
-          key={d}
-          role="gridcell"
-          className="dag-cal-day"
-          data-dag-cal-day={d}
-          data-today={d === today ? "" : undefined}
-          data-other={d.slice(0, 7) !== month ? "" : undefined}
-          style={{ gridColumn: i + 1 }}
-        >
-          <button
-            type="button"
-            className="dag-cal-day__n"
-            data-dag-cal-day-open={d}
-            aria-label={`Open ${d} on its own`}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => onDay(d)}
-          >
-            {d.slice(8, 10) === "01" ? `${SHORT.format(calendarDate(d))}` : Number(d.slice(8, 10))}
-          </button>
-        </div>
-      ))}
-      {kept.map((b) => (
-        <ItemLink
-          key={itemKey(b.item)}
-          {...cutOf(b)}
-          style={{ gridColumn: `${b.col + 1} / span ${b.span}`, gridRow: b.lane + 2 }}
-          grab={grab}
-          axis="x"
-          onOpen={onOpen}
-          onMenu={onMenu}
-        />
-      ))}
-      {more.map((n, i) =>
-        n ? (
-          <button
-            key={days[i]}
-            type="button"
-            className="dag-cal-more"
-            data-dag-cal-more={days[i]}
-            style={{ gridColumn: i + 1, gridRow: MONTH_LANES + 2 }}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={() => onDay(days[i]!)}
-          >
-            {n} more
-          </button>
-        ) : null,
-      )}
-    </div>
+      draw={(d) => <ItemLink {...d} bare grab={onWrite ? grab : undefined} axis="x" onOpen={p.onOpen} onMenu={onMenu} />}
+    />
   );
 }
 
@@ -2051,7 +1907,7 @@ function DayColumn({
  * description. Enter still makes the event at once, so the quick path is the one it was; Escape
  * leaves nothing.
  *
- * The fields are the event bar's (`EventBar`): the same writers, so a time is shown and written in
+ * The fields are an event's own page's (`useEventControls` in `EventBar.tsx`): the same writers, so a time is shown and written in
  * the viewer's zone, a start changed keeps how long it is (`withStart`), an end that would come
  * before the start is moved an hour on (`withEnd`), and the switch takes the event to the all-day
  * row and back (`withAllDay`). The title alone keeps its own field, focused, above them.

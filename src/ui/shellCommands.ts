@@ -20,6 +20,7 @@ import { useMemo } from "react";
 import type { TextKind } from "@/board/useBoard";
 import { LOCK_KEYS, refuseLocked, toggleLock, useLocked } from "@/settings/lock";
 
+import { chordName } from "./appKeys";
 import { askPage } from "./chrome";
 import { useCommands, type RunCommand } from "./commands";
 import { openTemplates } from "./templates";
@@ -82,16 +83,16 @@ export function useShellCommands(on: ShellCommandsOn): void {
         run: making(() => openTemplates({ folder: here })),
       },
       ...(assistant
-        ? [{ id: "app:assistant", label: "The Assistant", icon: Sparkles, keys: "Space A", run: openAssistant }]
+        ? [{ id: "app:assistant", label: "The Assistant", icon: Sparkles, keys: chordName("assistant"), run: openAssistant }]
         : []),
       {
         id: "app:sidebar",
         label: shown ? "Hide the sidebar" : "Show the sidebar",
         icon: PanelLeft,
-        keys: "Ctrl+\\",
+        keys: chordName("sidebar"),
         run: toggleSidebar,
       },
-      { id: "app:settings", label: "Settings", icon: Settings, keys: "Ctrl+,", run: () => askPage("settings") },
+      { id: "app:settings", label: "Settings", icon: Settings, keys: chordName("settings"), run: () => askPage("settings") },
       { id: "app:shortcuts", label: "Keyboard shortcuts", icon: Keyboard, run: () => askPage("settings", "shortcuts") },
       { id: "app:trash", label: "Trash", icon: Trash2, run: openTrash },
       ...(feedback ? [{ id: "app:feedback", label: "Send feedback", icon: MessageSquare, run: () => askPage("feedback") }] : []),

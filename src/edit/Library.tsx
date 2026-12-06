@@ -103,6 +103,7 @@ import type { Theme } from "@/theme/contract";
 import { Icon, iconFor } from "@/render/Icon";
 import { useIndex } from "@/refs/useIndex";
 import { useAi } from "@/settings/useAi";
+import { escapeFor } from "@/ui/escape";
 
 import { bindingFor, LEADER_CODE } from "./bindings";
 import { Parallelogram, Trapezoid } from "./glyphs";
@@ -403,6 +404,8 @@ export function Library({
       if (e.key !== "Escape" || e.defaultPrevented) return;
       if (!(e.target instanceof HTMLButtonElement) || tray.current?.contains(e.target)) return;
       if (e.target.closest("[role='dialog'], [role='menu'], [data-dag-toast]")) return;
+      /* Something further in — a tooltip, a menu, a dialog — has this press (`ui/escape.ts`). */
+      if (!escapeFor(e, "tray")) return;
       e.preventDefault();
       leave();
     };
@@ -519,6 +522,7 @@ export function Library({
         ref={tray}
         className="dag-library"
         data-dag-library=""
+        data-dag-arriving={asked ? "" : undefined}
         role="dialog"
         aria-label="Component library"
         onKeyDown={(e) => {

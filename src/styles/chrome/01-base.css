@@ -233,7 +233,9 @@
  * Off is an outline and on is a fill (#666, decision 5.0): the track's shape says which, before a
  * theme gives either a hue. The knob carries the second half — a quiet dot on the left when off, a
  * filled disc at the right when on — so the state survives greyscale, colour blindness and a
- * printer. The input's own box stays 32×18; the border is inside it.
+ * printer. A toggle is a setting, not the header's segmented switch: its on track keeps the accent
+ * (#683, decision 7.1 names the segmented choice for `paper200`). The input's own box stays 32×18;
+ * the border is inside it.
  */
 .dag-switch {
   appearance: none;

@@ -213,6 +213,67 @@ for (const r of rules)
   if (LIST_ROWS.test(r.selector) && /line-through/.test(r.decls))
     rowNote(`a list row's name is struck through (${r.file}); done is a filled mark and a quiet name`, r.selector);
 
+/* ---- Colour roles: the accent means act, current is grey and weight (#683) ---- */
+
+/*
+ * DESIGN.md's *Colour roles* and *The map from each surface to its role*: the accent has one job —
+ * the primary action, the focus ring, a selection, a drop target and a link — and where you are is
+ * grey and weight. The map's surfaces are closed here: a current row and the current tab do not
+ * read the accent (a focus ring may), a row under the pointer is `paper200` on a strip and
+ * `paper100` on the page, and a selected list row draws its outline and tick in the accent. The
+ * segmented switch already reads `paper200` for its choice; the toggle keeps #666's fill.
+ */
+const colourProblems = [];
+const hasDeclaration = (match, declaration) => rules.some((r) => match(r.selector) && r.decls.includes(declaration));
+/** A rule that spends the accent on something other than its focus ring. `accentSoft` is not the accent. */
+const accentOutsideFocus = (r) => !/:focus/.test(r.selector) && /--dag-color-accent(?![\w-])/.test(r.decls);
+for (const current of [
+  {
+    name: "the current sidebar row",
+    match: (s) => /(^|[,\s])\.dag-sidebar__row--on(?![\w-])/.test(s),
+    surface: "background: var(--dag-color-card)",
+  },
+  {
+    name: "the current place in the sidebar",
+    match: (s) => s.includes('.dag-sidebar__act[aria-current="page"]'),
+    surface: "background: var(--dag-color-card)",
+  },
+  {
+    name: "the current tab",
+    match: (s) => s.includes(".dag-doctabs__wrap--on .dag-doctabs__tab"),
+    surface: "background: var(--dag-color-paper)",
+  },
+]) {
+  const own = rules.filter((r) => current.match(r.selector));
+  if (!own.some((r) => r.decls.includes(current.surface)))
+    colourProblems.push(
+      `${current.name} is not drawn on ${current.surface.slice("background: ".length)}; where you are is grey and weight`,
+    );
+  if (!own.some((r) => r.decls.includes("font-weight: var(--dag-ui-weight-strong)")))
+    colourProblems.push(`${current.name} is not heavy`);
+  if (own.some(accentOutsideFocus)) colourProblems.push(`${current.name} reads the accent; the accent means act`);
+}
+for (const hover of [
+  {
+    name: "a row under the pointer in the sidebar",
+    match: (s) => s.includes(".dag-sidebar__row:hover"),
+    fill: "--dag-color-paper200",
+  },
+  { name: "a tab under the pointer", match: (s) => s.includes(".dag-doctabs__tab:hover"), fill: "--dag-color-paper200" },
+  { name: "a list row under the pointer", match: (s) => s.includes(".dag-listrow:hover"), fill: "--dag-color-paper100" },
+])
+  if (!hasDeclaration(hover.match, `background: var(${hover.fill})`))
+    colourProblems.push(`${hover.name} is not drawn on ${hover.fill}`);
+/* The segmented switch is the map's fourth surface; the `dag-switch` toggle is a setting. */
+if (!hasDeclaration((s) => s.includes('.dag-tasks__layout-choice[aria-checked="true"]'), "background: var(--dag-color-paper200)"))
+  colourProblems.push("a segmented switch's chosen view (.dag-tasks__layout-choice) is not drawn on --dag-color-paper200");
+if (!hasDeclaration((s) => s.includes(".dag-listrow[data-current]"), "background: var(--dag-color-paper200)"))
+  colourProblems.push("a current list row is not drawn on --dag-color-paper200");
+if (!hasDeclaration((s) => s.includes(".dag-listrow[data-selected]"), "1px var(--dag-color-accent)"))
+  colourProblems.push("a selected list row's outline is not the accent, so selection and current share a means");
+if (!hasDeclaration((s) => s.includes(".dag-listrow__tick"), "color: var(--dag-color-accent)"))
+  colourProblems.push("a selected list row's tick is not the accent");
+
 /* ---- A task's row: three slots that keep their place, and heavy means needs you (#723) ---- */
 
 /*
@@ -281,6 +342,9 @@ const COLUMN_READERS = [
   /* an attachment and the Assistant's turns. */
   ".dag-file__head, .dag-file__body",
   ".dag-assistant .dag-chat-turns",
+  /* A note, a task, a project and an event (#679), which are one page, a note's, and its read-only title and lines. */
+  ".dag-note-view__page",
+  ".dag-note-view > .dag-note-title--read, .dag-note-view > .dag-taskbar--read",
 ];
 const columnProblems = [];
 for (const r of rules) {
@@ -293,6 +357,62 @@ if (!rules.some((r) => r.selector === ":root" && /--chrome-column\s*:/.test(r.de
 for (const reader of COLUMN_READERS)
   if (!rules.some((r) => r.selector === reader && /max-width\s*:\s*var\(--chrome-column\)/.test(r.decls)))
     columnProblems.push(`${reader} does not read the reading column (max-width: var(--chrome-column))`);
+
+/* ---- The property line: quiet words under a file's title (#679) ---- */
+
+/*
+ * DESIGN.md's *The property line*: a note's page draws its key properties as one `FileLine` of words
+ * under its title, whether Details is open or not, and none of the bars and the line of pills it had;
+ * a word is a control with a fill under the pointer and the focus ring, heavy only where it needs the
+ * person, never a chip (no border); the dot between two words is the style's; and under 720px a word
+ * is a finger's 44px.
+ */
+const LINE_PARTS = [
+  {
+    what: "a fill under the pointer",
+    selector: '.dag-fileline__word:hover:not(:disabled), .dag-fileline__word[aria-expanded="true"]',
+    decl: /background\s*:/,
+  },
+  { what: "the focus ring", selector: ".dag-fileline__word:focus-visible", decl: /box-shadow\s*:\s*var\(--focus-ring\)/ },
+  {
+    what: "heavy where it needs you",
+    selector: ".dag-fileline__word[data-needs]",
+    decl: /font-weight\s*:\s*var\(--dag-ui-weight-strong\)/,
+  },
+  { what: "no outline round a word (it is not a chip)", selector: ".dag-fileline__word", decl: /border\s*:\s*0/ },
+  { what: "the dot between two words", selector: ".dag-fileline__item:has(~ .dag-fileline__item)::after", decl: /content\s*:/ },
+];
+const lineProblems = [];
+for (const part of LINE_PARTS)
+  if (!rules.some((r) => r.selector === part.selector && part.decl.test(r.decls)))
+    lineProblems.push(`the property line has no rule for ${part.what} (${part.selector})`);
+for (const r of rules)
+  if (
+    /^\.dag-fileline__word/.test(r.selector) &&
+    !/data-needs/.test(r.selector) &&
+    /font-weight\s*:\s*var\(--dag-ui-weight-strong\)/.test(r.decls)
+  )
+    lineProblems.push(`${r.selector} (${r.file}) makes a word heavy that does not need the person`);
+{
+  const css = fs.readFileSync(at("src/styles/chrome/22-details.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const phone = [...css.matchAll(/@media \(max-width: 719px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("\n");
+  if (!/\.dag-fileline__word[^{]*\{[^}]*min-height\s*:\s*var\(--dag-ui-control-touch\)/.test(phone))
+    lineProblems.push("under 720px a word on the property line is not 44px tall (--dag-ui-control-touch)");
+  const note = fs.readFileSync(at("src/ui/NoteView.tsx"), "utf8");
+  if (!/<FileLine\b/.test(note)) lineProblems.push("a note's page (src/ui/NoteView.tsx) draws no property line (FileLine)");
+  if (/sidePanel \? null : \(\s*<UnderTitle/.test(note))
+    lineProblems.push(
+      "a note's property line gives way to Details (src/ui/NoteView.tsx): it is drawn whether Details is open or not",
+    );
+  for (const [file, gone] of [
+    ["src/ui/TaskPanel.tsx", /\bTaskPropsLine\b|dag-taskline-pills/],
+    ["src/ui/ProjectBar.tsx", /\bexport function ProjectBar\b/],
+    ["src/ui/EventBar.tsx", /\bexport function EventBar\b/],
+    ["src/ui/NoteView.tsx", /dag-tagbar/],
+  ])
+    if (gone.test(fs.readFileSync(at(file), "utf8")))
+      lineProblems.push(`${file} still draws a bar or a line of pills under the title; the property line replaced them`);
+}
 
 /* ---- Every place on the page header, and Display the one name for view options (#668) ---- */
 
@@ -409,6 +529,73 @@ const calendarProblems = [];
       calendarProblems.push(`the Hours grid scrolls (${selector.trim()}); it is fitted to the window`);
 }
 
+/* ---- The month (#744) ---- */
+
+/*
+ * DESIGN.md's *The month*: three lines to a day, no task on the day it is picked for, the week's cell
+ * and the phone's month drawn, today a filled disc on its number, and a phone's event a dot, a mark a
+ * square. Read off the sources that write them.
+ */
+const monthProblems = [];
+{
+  const read = (...p) => fs.readFileSync(at(...p), "utf8");
+  const month = read("src", "calendar", "month.ts");
+  if (!/export const MONTH_LINES = 3;/.test(month)) monthProblems.push("a month's day is not three lines");
+  if (!/item\.as !== "day"/.test(month)) monthProblems.push("a month draws a task on the day it is picked for");
+  const drawing = read("src", "ui", "CalendarMonth.tsx");
+  for (const part of ["dag-cal-weekof", "dag-cal-dots__week", "data-dag-cal-more", "dag-cal-day__num"])
+    if (!drawing.includes(part)) monthProblems.push(`the month does not draw ${part}`);
+  if (!read("src", "ui", "Calendar.tsx").includes("<DotMonth")) monthProblems.push("the Calendar has no month for a phone");
+  const css = read("src", "styles", "chrome", "14-calendar.css");
+  for (const [what, rule] of [
+    [
+      "today's number is not a disc filled with the ink",
+      /\.dag-cal-day\[data-today\] \.dag-cal-day__num \{[^}]*background: var\(--dag-color-ink\)/,
+    ],
+    ["a phone's event is not a dot", /i\[data-sign="event"\] \{[^}]*border-radius: 50%/],
+    ["a mark in a month is not outlined", /\.dag-cal-week > \.dag-calendar__item\[data-mark\] \{ border: 1px solid/],
+  ])
+    if (!rule.test(css)) monthProblems.push(what);
+  if (/i\[data-sign="mark"\] \{[^}]*border-radius/.test(css)) monthProblems.push("a phone's mark is not a square");
+}
+
+/* ---- What gives way when the window narrows (#671, decision 3.4) ---- */
+
+/*
+ * DESIGN.md's *What gives way*: the page's floor and the phone's width are one file's numbers
+ * (`src/ui/giveWay.ts`), DESIGN.md says the same two, and the shell reads that file's answer rather
+ * than a breakpoint of its own — the only width a stylesheet asks about is the phone's.
+ */
+const giveWayProblems = [];
+{
+  const rule = fs.readFileSync(at("src", "ui", "giveWay.ts"), "utf8");
+  const floor = /export const PAGE_FLOOR = (\d+);/.exec(rule)?.[1];
+  const phone = /export const PHONE_UNDER = (\d+);/.exec(rule)?.[1];
+  if (!floor || !phone) giveWayProblems.push("src/ui/giveWay.ts does not say PAGE_FLOOR and PHONE_UNDER");
+  const section = /## What gives way\n([\s\S]*?)\n## /.exec(design)?.[1] ?? "";
+  if (!section) giveWayProblems.push("DESIGN.md has no *What gives way* section");
+  else {
+    if (floor && !section.includes(`floor of ${floor}px`))
+      giveWayProblems.push(`DESIGN.md's *What gives way* does not say the page's floor of ${floor}px`);
+    if (phone && !section.includes(`under ${phone}px`))
+      giveWayProblems.push(`DESIGN.md's *What gives way* does not say what happens under ${phone}px`);
+  }
+  const shell = fs.readFileSync(at("src", "ui", "Shell.tsx"), "utf8");
+  if (!/\bgiveWay\(/.test(shell)) giveWayProblems.push("the shell does not read giveWay's answer");
+  if (/\bmatchMedia\(/.test(shell)) giveWayProblems.push("the shell asks a media query of its own instead of giveWay");
+  if (!fs.readFileSync(at("src", "ui", "SidePanel.tsx"), "utf8").includes("data-dag-sidepanel-at"))
+    giveWayProblems.push("the side panel does not say where it is drawn (data-dag-sidepanel-at)");
+  eachSource(
+    at("src"),
+    (name) => name.endsWith(".css"),
+    (p) => {
+      for (const [, px] of fs.readFileSync(p, "utf8").matchAll(/@media[^{]*\b(?:max|min)-width:\s*(\d+)px/g))
+        if (phone && Number(px) !== Number(phone) - 1 && Number(px) !== Number(phone))
+          giveWayProblems.push(`${path.relative(root, p)} asks about a ${px}px window; only the phone's width is a breakpoint`);
+    },
+  );
+}
+
 /* ---- Find and run is one field, in three groups (#676) ---- */
 
 /*
@@ -465,6 +652,57 @@ const searchProblems = [];
   if (!/`Search: \$\{query\}`/.test(tabSrc)) searchProblems.push("the tab does not say the query");
 }
 
+/* ---- The keys every page shares (#681) ---- */
+
+/*
+ * DESIGN.md's *The keys every page shares*: its table names each chord `APP_CHORDS` holds
+ * (`src/ui/appKeys.ts`), written as the table writes them, and its two orders — the regions `F6`
+ * walks and the layers Escape closes — are `REGIONS` and `ESCAPE_ORDER`, in the same order.
+ */
+const keyProblems = [];
+{
+  const read = (...p) => (fs.existsSync(at(...p)) ? fs.readFileSync(at(...p), "utf8") : "");
+  const flat = (text) => text.replace(/\s+/g, " ");
+  const section = flat(design.split("## The keys every page shares")[1]?.split("\n## ")[0] ?? "");
+  if (!section) keyProblems.push("DESIGN.md has no section *The keys every page shares*");
+  const keys = read("src", "ui", "appKeys.ts");
+  const chords = [...keys.matchAll(/(\w+): \{\s*mod: (true|false),\s*shift: (true|false),[^]*?cap: ("(?:[^"\\]|\\.)*")/g)].map(
+    (m) => ({
+      name: m[1],
+      written: `${m[2] === "true" ? "Ctrl/⌘+" : ""}${m[3] === "true" ? "Shift+" : ""}${JSON.parse(m[4])}`,
+    }),
+  );
+  if (chords.length < 7)
+    keyProblems.push(`src/ui/appKeys.ts: APP_CHORDS has ${chords.length} chord(s), not the seven the table lists`);
+  for (const { name, written } of chords)
+    if (!section.includes(`\`${written}\``)) keyProblems.push(`the table does not name ${name}'s chord, ${written}`);
+  const order = (file, name) => {
+    const m = read(...file).match(new RegExp(`export const ${name} = \\[([^\\]]*)\\]`));
+    return m ? [...m[1].matchAll(/"([a-z]+)"/g)].map((x) => x[1]) : [];
+  };
+  const regions = order(["src", "ui", "regions.ts"], "REGIONS");
+  const REGION_WORDS = { sidebar: "sidebar", window: "window row", header: "page header", page: "page", panel: "side panel" };
+  const saidRegions = regions.map((r) => REGION_WORDS[r] ?? r).join(", ");
+  if (regions.join() !== "sidebar,window,header,page,panel" || !section.includes(`reading order**: ${saidRegions} (`))
+    keyProblems.push(`F6's regions are not walked in the order DESIGN.md says: ${regions.join(", ")}`);
+  const layers = order(["src", "ui", "escape.ts"], "ESCAPE_ORDER");
+  const LAYER_WORDS = {
+    menu: "a menu, popover or tooltip",
+    dialog: "find and run or a dialog",
+    tray: "the dock's tray",
+    drawer: "the side panel when it is a drawer",
+    selection: "then what is selected",
+  };
+  if (
+    layers.join() !== "menu,dialog,tray,drawer,selection" ||
+    !section.includes(`: ${layers.map((l) => LAYER_WORDS[l]).join("; ")}.`)
+  )
+    keyProblems.push(`Escape does not close things in the order DESIGN.md says: ${layers.join(", ")}`);
+  if (!section.includes("A docked side panel is not closed by Escape."))
+    keyProblems.push("DESIGN.md no longer says a docked side panel is not closed by Escape");
+  if (!/appChordOf/.test(read("src", "ui", "useAppKeys.ts"))) keyProblems.push("the window's handler does not match APP_CHORDS");
+}
+
 /* ---- This week: four bands, three answers, a count told by length (#726) ---- */
 
 /*
@@ -498,6 +736,11 @@ if (problems.length) {
   console.error("scripts/check-design.mjs if DESIGN.md is proposing it.");
   process.exit(1);
 }
+if (keyProblems.length) {
+  console.error(`the keys every page shares are not as DESIGN.md says (*The keys every page shares*):\n`);
+  for (const p of keyProblems) console.error(`  ${p}`);
+  process.exit(1);
+}
 if (findProblems.length) {
   console.error(`find and run is not drawn as DESIGN.md says (*Find and run*):\n`);
   for (const p of findProblems) console.error(`  ${p}`);
@@ -506,6 +749,14 @@ if (findProblems.length) {
 if (searchProblems.length) {
   console.error(`Search is not drawn as DESIGN.md says (*Search, a page*):\n`);
   for (const p of searchProblems) console.error(`  ${p}`);
+  process.exit(1);
+}
+if (colourProblems.length) {
+  console.error(`${colourProblems.length} colour role problem(s):\n`);
+  for (const p of colourProblems) console.error(`  ${p}`);
+  console.error(
+    "\nThe accent means act; current is grey and weight (DESIGN.md, *Colour roles* and *The map from each surface to its role*).",
+  );
   process.exit(1);
 }
 if (rowProblems.length) {
@@ -558,6 +809,51 @@ for (const { what, file } of DETAILS_PARTS) {
     detailsProblems.push("Settings has a tab for one document's properties (src/settings/tabs.ts): they are in its Details");
 }
 
+/*
+ * DESIGN.md's *Settings*: one door (#678). Three groups by where a setting is kept, the vault's menu
+ * opening at This vault, the keyboard shortcuts drawn in one place, and a link started from the Sync
+ * pane belonging to the work outside it, so closing the dialog does not stop it.
+ */
+const SETTINGS_GROUPS = [
+  ["you", "appearance ai calendar quizzes shortcuts"],
+  ["computer", "providers calendars privacy about"],
+  ["vault", "vault-general vault-files tags export sync agent-access"],
+];
+const settingsProblems = [];
+{
+  const read = (file) => fs.readFileSync(at(file), "utf8");
+  const list = read("src/settings/tabs.ts").match(/export const GROUPS[^=]*=\s*\[([\s\S]*?)\n\];/)?.[1] ?? "";
+  const drawn = [...list.matchAll(/group:\s*"([^"]+)",\s*tabs:\s*\[([^\]]*)\]/g)].map((m) => [
+    m[1],
+    [...m[2].matchAll(/"([^"]+)"/g)].map((t) => t[1]).join(" "),
+  ]);
+  if (JSON.stringify(drawn) !== JSON.stringify(SETTINGS_GROUPS))
+    settingsProblems.push(
+      `the tabs are not in the three groups DESIGN.md lists (GROUPS in src/settings/tabs.ts): ${JSON.stringify(drawn)}`,
+    );
+  if (!/<VaultSwitcher onSettings=\{\(\) => ask\("settings", "vault-general"\)\}/.test(read("src/ui/Sidebar.tsx")))
+    settingsProblems.push("the vault's menu does not open Settings at This vault (src/ui/Sidebar.tsx)");
+  const lists = fs
+    .readdirSync(at("src"), { recursive: true })
+    .map(String)
+    .filter((f) => f.endsWith(".tsx") && /<ShortcutList\b/.test(read(path.join("src", f))));
+  if (lists.join() !== path.join("settings", "Settings.tsx"))
+    settingsProblems.push(`the keyboard shortcuts are drawn outside their one home, Settings: ${lists.join(", ") || "nowhere"}`);
+  if (classes.has("dag-shortcuts__scrim"))
+    settingsProblems.push("a second sheet of keyboard shortcuts is back (dag-shortcuts__scrim)");
+  const pane = read("src/settings/panes/Sync.tsx");
+  if (/\bsyncLink\b/.test(pane) || !/\bstartLink\(/.test(pane))
+    settingsProblems.push("the Sync pane links by itself: a link is long work and goes through startLink (src/sync/work.ts)");
+  if (!/<SyncWorkNotice\b/.test(read("src/ui/Shell.tsx")))
+    settingsProblems.push("nothing says how a link ended once Settings is closed (SyncWorkNotice in src/ui/Shell.tsx)");
+}
+
+if (settingsProblems.length) {
+  console.error(`${settingsProblems.length} Settings problem(s):\n`);
+  for (const p of settingsProblems) console.error(`  ${p}`);
+  console.error("\nSettings is one door, and long work lets go of it (DESIGN.md, *Settings*).");
+  process.exit(1);
+}
 if (headerProblems.length) {
   console.error(`${headerProblems.length} page(s) not on the one page header, or a view option not called Display:\n`);
   for (const p of headerProblems) console.error(`  ${p}`);
@@ -566,10 +862,24 @@ if (headerProblems.length) {
   );
   process.exit(1);
 }
+if (lineProblems.length) {
+  console.error(`${lineProblems.length} property line problem(s):\n`);
+  for (const p of lineProblems) console.error(`  ${p}`);
+  console.error("\nA file's key properties are one line of quiet words under its title (DESIGN.md, *The property line*).");
+  process.exit(1);
+}
 if (detailsProblems.length) {
   console.error(`${detailsProblems.length} Details problem(s):\n`);
   for (const p of detailsProblems) console.error(`  ${p}`);
   console.error("\nDetails is the one home for properties, each one property line (DESIGN.md, *Details*).");
+  process.exit(1);
+}
+if (giveWayProblems.length) {
+  console.error(`${giveWayProblems.length} problem(s) with what gives way:\n`);
+  for (const p of giveWayProblems) console.error(`  ${p}`);
+  console.error(
+    "\nThe page keeps its floor, and the steps are one pure function the shell reads (DESIGN.md, *What gives way*; src/ui/giveWay.ts).",
+  );
   process.exit(1);
 }
 if (calendarProblems.length) {
@@ -580,6 +890,12 @@ if (calendarProblems.length) {
   );
   process.exit(1);
 }
+if (monthProblems.length) {
+  console.error(`${monthProblems.length} calendar month problem(s):\n`);
+  for (const p of monthProblems) console.error(`  ${p}`);
+  console.error("\nIn a month, days hold what is fixed and a week says what it holds (DESIGN.md, *The month*).");
+  process.exit(1);
+}
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, and its Hours are fitted to the window and never scroll; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; find and run is three groups and a last row, in list rows; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
 );
