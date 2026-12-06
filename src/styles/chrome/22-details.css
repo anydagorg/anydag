@@ -233,6 +233,9 @@
 .dag-fileline__word:disabled { cursor: default; }
 .dag-fileline__word[data-unset] { color: var(--dag-color-slate); }
 .dag-fileline__word[data-needs] { font-weight: var(--dag-ui-weight-strong); }
+/* A task's date that has passed is the one thing on a task screen with a hue (#734, T7.1): *Overdue*
+   in `dangerText`, heavy. *Waiting for you* needs the person too, but nothing failed, so it stays ink. */
+.dag-fileline__word[data-needs][data-dag-fileline-due] { color: var(--dag-color-dangerText); }
 .dag-fileline__word > svg { flex: none; }
 .dag-fileline__fact { display: inline-flex; align-items: center; min-height: var(--dag-ui-control-sm); padding: 0 4px; color: var(--dag-color-ink); }
 .dag-fileline__card {
