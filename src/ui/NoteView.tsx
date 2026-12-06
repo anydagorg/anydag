@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { useBlockEditor, type NoteEditor } from "@/blocks";
 import { concerns, onNote } from "@/board/events";
 import { openDoc } from "@/board/prefetch";
-import { logTask, mintTaskNumber, retitleFile, type LoadProblem } from "@/board/useBoard";
+import { createNote, logTask, mintTaskNumber, retitleFile, setTask, type LoadProblem } from "@/board/useBoard";
 import { joinNote, pageTitle, splitNote } from "@/note/format";
+import { joinLog, logParts } from "@/note/log";
 import { blockAt, load, plan, saved, settle, type Loaded, type NoteBlock } from "@/note/markdown";
 import { anchorsOf } from "@/note/anchors";
 import { eventOf, withEvent, type EventChange, type NoteEvent } from "@/note/event";
@@ -24,7 +25,17 @@ import {
   type Project,
   type ProjectChange,
 } from "@/note/project";
-import { taskChangeFor, taskOf, withTask, type Task, type TaskChange, type TaskFacts } from "@/note/task";
+import {
+  numberText,
+  taskChangeFor,
+  taskOf,
+  withTask,
+  type Task,
+  type TaskChange,
+  type TaskFacts,
+  type TaskState,
+} from "@/note/task";
+import { withRelations } from "@/note/relations";
 import { placeOf, projectLogWords, taskLogWords } from "@/note/tasklog";
 import { tagsOf, withTags, type TagChange } from "@/note/tags";
 import type { Hue } from "@/dsl/ir";
@@ -35,7 +46,7 @@ import { BacklinksLine } from "@/refs/Backlinks";
 import { drawnSettled } from "@/render/settled";
 import { Said } from "@/files/Said";
 import { uploadFiles } from "@/files/upload";
-import { refuseLocked } from "@/settings/lock";
+import { LOCK_HINT, refuseLocked } from "@/settings/lock";
 import { typing } from "@/edit/useEditor";
 import { Button } from "@/ui/controls";
 
@@ -50,7 +61,9 @@ import { DetailsColumn, PropLine, PropSection } from "./PropLine";
 import { StatusButton, TaskLine } from "./TaskGlyph";
 import type { ProjectChoice } from "./taskMenus";
 import { DetailsSlot } from "./details";
+import { blankDraft, newTaskName, newTaskText } from "./NewTask";
 import { TaskPanel, TaskWords, type ParentLine, type TaskProps } from "./TaskPanel";
+import { SubtaskSection, TaskLogSection, type Subtasks } from "./TaskSections";
 import { Toast } from "./Toast";
 import { TagLine } from "./tags/TagChip";
 import { TagEditor } from "./tags/TagEditor";
@@ -68,12 +81,32 @@ let editorMountedBefore = false;
 /** A quarter of a second after the last change, as the panel and the prompt card write theirs. */
 const WRITE_AFTER_MS = 250;
 
-/** What the server holds, as far as this page knows: the whole text, its sha1, and its frontmatter. */
+/**
+ * What the server holds, as far as this page knows: the whole text, its sha1, and its frontmatter —
+ * and the body cut where the page draws it (#727): `body` is what the editor holds, and on a task
+ * `log` is its log, which the page draws as rows and never hands to the editor (`logParts`). On any
+ * other note `log` is `""` and `body` the whole body.
+ */
 interface Held {
   text: string;
   base: string;
   front: string;
+  body: string;
+  log: string;
 }
+
+/**
+ * A text the server holds, cut as the page draws it. `front` is the frontmatter the page holds when
+ * a bar was pressed while the text was out; the cut is always the text's own.
+ */
+function heldOf(text: string, base: string, front?: string): Held {
+  const f = splitNote(text);
+  const parts = taskOf(f.front) ? logParts(text) : { body: f.body, log: "" };
+  return { text, base, front: front ?? f.front, body: parts.body, log: parts.log };
+}
+
+/** The whole text for a body the editor gives back: the frontmatter, then the body, then the log as it is held. */
+const textOf = (h: Held, body: string): string => joinNote(h.front, joinLog(body, h.log, h.body));
 
 interface Opened {
   blocks: NoteBlock[];
@@ -214,6 +247,36 @@ export interface NoteHandle {
   event(change: EventChange): void;
 }
 
+/** A task's title with its number after it, mono and quiet; any other title as it is. */
+function TitleWithNumber({ number, children }: { number?: number; children: ReactNode }) {
+  if (number === undefined) return children;
+  return (
+    <div className="dag-note-view__titled">
+      {children}
+      <span className="dag-note-view__number" data-dag-note-number={number}>
+        {numberText(number)}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * **A title written on the page moves the file, and the page stays up**: the key a `NoteView` is
+ * mounted under. Opening another note is a fresh page — but a rename the page made itself is the
+ * same note under a new name, with a caret in it, so the key is kept when the name it moves to is
+ * the one `moved` was told. Any other change of name is another note, or this one renamed from
+ * somewhere else, and remounts as it always has. The note page and a task beside the list share it.
+ */
+export function useNoteKey(name: string): { key: string; moved(to: string): void } {
+  const renamedTo = useRef<string | null>(null);
+  const [mounted, setMounted] = useState({ name, key: name });
+  if (mounted.name !== name) setMounted({ name, key: renamedTo.current === name ? mounted.key : name });
+  const moved = useCallback((to: string) => {
+    renamedTo.current = to;
+  }, []);
+  return { key: mounted.key, moved };
+}
+
 /**
  * A note, full-window, in the block editor.
  *
@@ -259,6 +322,9 @@ export function NoteView({
   facts,
   parent,
   noteId,
+  subtasks,
+  onOpenTask,
+  taskFolder,
 }: {
   name: string;
   scheme: "light" | "dark";
@@ -301,6 +367,12 @@ export function NoteView({
   /** The task this one is a sub-task of, as the listing resolves its `parent:` (#718). */
   parent?: ParentLine;
   noteId?: string | null;
+  /** A task's sub-tasks, off the listing (#727): drawn as rows under its description. */
+  subtasks?: Subtasks;
+  /** Open another task — a sub-task's row: beside the list where this one is, else as its page. */
+  onOpenTask?(name: string): void;
+  /** The vault's tasks folder (#716), where a sub-task added here is made. */
+  taskFolder?: string;
 }) {
   const [status, setStatus] = useState<Status>({ kind: "loading" });
   /* Bumped by *Try again*, so the read that opens the note can be asked for again at once. */
@@ -316,6 +388,8 @@ export function NoteView({
   lockedRef.current = locked;
   const [opened, setOpened] = useState<Opened | null>(null);
   const [body, setBody] = useState<string | null>(null);
+  /* A task's log as the file holds it (#727): drawn as rows under the text, never in the editor. */
+  const [log, setLog] = useState("");
   const [ready, setReady] = useState(false);
   /* What makes this note a task, read off the frontmatter the page holds — so it is what the file
      says, and it moves the moment the bar is pressed rather than a round trip later. */
@@ -403,17 +477,9 @@ export function NoteView({
     onProblemRef.current?.(status.kind === "problem" ? status.problem : null);
   }, [status]);
 
-  /** Take a text as the one the editor opens with — a first open, or "take theirs". */
-  const openText = useCallback(
-    (text: string, base: string) => {
-      const f = splitNote(text);
-      const { blocks, loaded: l } = load(f.body);
-      held.current = { text, base, front: f.front };
-      loaded.current = l;
-      editor.current = null;
-      setReady(false);
-      setBody(f.body);
-      setOpened({ blocks, loaded: l, seq: ++seq.current });
+  /** Tell the page round the note what the frontmatter now says: its title, and what kind of file it is. */
+  const tellFront = useCallback(
+    (f: { title?: string; front: string }) => {
       named(pageTitle(nameRef.current, f.title));
       tell(taskOf(f.front));
       tellProject(projectOf(f.front));
@@ -421,6 +487,24 @@ export function NoteView({
       tellTags(f.front);
     },
     [named, tell, tellProject, tellEvent, tellTags],
+  );
+
+  /** Take a text as the one the editor opens with — a first open, or "take theirs". */
+  const openText = useCallback(
+    (text: string, base: string) => {
+      const f = splitNote(text);
+      const h = heldOf(text, base);
+      const { blocks, loaded: l } = load(h.body);
+      held.current = h;
+      setLog(h.log);
+      loaded.current = l;
+      editor.current = null;
+      setReady(false);
+      setBody(h.body);
+      setOpened({ blocks, loaded: l, seq: ++seq.current });
+      tellFront(f);
+    },
+    [tellFront],
   );
 
   useEffect(() => {
@@ -483,9 +567,11 @@ export function NoteView({
       const l = loaded.current;
       if (!ed || !l) return;
       const f = splitNote(text);
-      const next = plan(l, ed.document(), f.body);
+      const h = heldOf(text, base);
+      const next = plan(l, ed.document(), h.body);
       /* Held first, so a change event the edit itself raises finds nothing to save. */
-      held.current = { text, base, front: f.front };
+      held.current = h;
+      setLog(h.log);
       applying.current = true;
       try {
         ed.apply(next.steps);
@@ -493,14 +579,10 @@ export function NoteView({
         applying.current = false;
       }
       loaded.current = settle(next.loaded, ed.document());
-      setBody(f.body);
-      named(pageTitle(nameRef.current, f.title));
-      tell(taskOf(f.front));
-      tellProject(projectOf(f.front));
-      tellEvent(eventOf(f.front));
-      tellTags(f.front);
+      setBody(h.body);
+      tellFront(f);
     },
-    [named, tell, tellProject, tellEvent, tellTags],
+    [tellFront],
   );
 
   /* One write at a time: a second one against the base the first is about to move is a 409 by construction. */
@@ -529,7 +611,7 @@ export function NoteView({
         const name = nameRef.current;
         if (!ed || !l || !h) return;
         const next = saved(l, ed.document());
-        const text = joinNote(h.front, next.body);
+        const text = textOf(h, next.body);
         if (text === h.text) return;
         /* A save that failed with nothing wrong with it goes again on its own, on the same timer a
          keystroke sets — so typing in the meantime simply brings it forward, and the outside-write
@@ -551,7 +633,7 @@ export function NoteView({
            while the save was out rewrote `held.front` and queued a save of its own, and putting the
            old front back here made that save find nothing to write — the second of two quick changes
            to an event's time was dropped, and so was a task's. */
-          held.current = { ...h, text, base: put.base, front: held.current?.front ?? h.front };
+          held.current = heldOf(text, put.base, held.current?.front ?? h.front);
           /* What was just written is the file now, so it is what the next save and the next outside
            write are measured against — unless the person has typed since, in which case the map
            of this save still describes the blocks that were saved and the next save rewrites the
@@ -568,7 +650,7 @@ export function NoteView({
         loaded.current = next.loaded;
         const merged = merge3(h.text, text, theirs.text);
         if (merged === null) {
-          setStatus({ kind: "conflict", theirs: { ...theirs, front: splitNote(theirs.text).front }, mine: text });
+          setStatus({ kind: "conflict", theirs: heldOf(theirs.text, theirs.base), mine: text });
           return;
         }
         const second = await putNote(name, merged, theirs.base);
@@ -619,12 +701,9 @@ export function NoteView({
                meantime is written against the renamed file rather than meeting it as a 409. That
                matters most on a note that had no frontmatter — the block the rename adds sits right
                against the first line, and a line merge cannot tell that from somebody typing there. */
-            held.current = { text: got.text, base: got.base, front: f.front };
-            named(pageTitle(nameRef.current, f.title));
-            tell(taskOf(f.front));
-            tellProject(projectOf(f.front));
-            tellEvent(eventOf(f.front));
-            tellTags(f.front);
+            held.current = heldOf(got.text, got.base);
+            setLog(held.current.log);
+            tellFront(f);
           } else if (got?.ok && !timer.current && editor.current) adopt(got.text, got.base);
           else named(next);
           ok = true;
@@ -638,7 +717,7 @@ export function NoteView({
       );
       return ok;
     },
-    [flush, serial, adopt, named, tell, tellProject, tellEvent, tellTags],
+    [flush, serial, adopt, named, tellFront],
   );
 
   /*
@@ -784,6 +863,76 @@ export function NoteView({
     [flush, tellTags],
   );
 
+  /** The task's milestone in its project (#719), from the property line: `changeJoin`'s path, with no log line. */
+  const changeMilestone = useCallback(
+    (milestone: string | null) => {
+      if (lockedRef.current) return void refuseLocked();
+      const h = held.current;
+      if (!h) return;
+      const front = withJoin(h.front, { milestone });
+      if (front === h.front) return;
+      held.current = { ...h, front };
+      tellTags(front);
+      void flush(false);
+    },
+    [flush, tellTags],
+  );
+
+  /**
+   * A line typed into the log's field (#727): what is waiting to be saved goes first, then the server
+   * appends the line at the end of the file (`POST /__board/task/log`, the agent's `task_log`), and the
+   * page adopts it as it adopts any outside write. The editor never holds the log, so the line is
+   * never in its way.
+   */
+  const addLogLine = useCallback(
+    async (text: string): Promise<string | null> => {
+      if (lockedRef.current) {
+        refuseLocked();
+        return LOCK_HINT;
+      }
+      await flush(false);
+      return (await logTask(nameRef.current, text)) ? null : "The line was not added: the server refused it. Try again.";
+    },
+    [flush],
+  );
+
+  /**
+   * A sub-task typed into its row (#727): a task of its own, made in Todo in the vault's tasks folder
+   * and in this task's project, its `parent:` naming this one's number (#718) — so a task with none is
+   * given one first, in this page's own save. One `POST /__board/create`, which numbers the new one.
+   */
+  const addSubtask = useCallback(
+    async (title: string): Promise<string | null> => {
+      if (lockedRef.current) {
+        refuseLocked();
+        return LOCK_HINT;
+      }
+      const h = held.current;
+      if (!h) return "The task has not loaded yet.";
+      let number = taskOf(h.front)?.number;
+      if (number === undefined) {
+        number = await mintTaskNumber();
+        if (number === undefined) return "This task could not be given a number, so nothing can name it as a parent.";
+        changeTask({ number });
+      }
+      /* It lands where a task made here lands (T4.0, `landingOf`): in its parent's project's
+         Backlog, or in Inbox; and it is in the parent's project. */
+      const joined = joinOf(h.front);
+      const draft = { ...blankDraft(joined?.project ?? null), project: null, title, folder: taskFolder };
+      let text = withRelations(newTaskText(draft), { parent: number });
+      if (joined) text = withJoin(text, { project: joined.project });
+      const made = await createNote(newTaskName(draft), text);
+      return "error" in made ? made.error : null;
+    },
+    [changeTask, taskFolder],
+  );
+
+  /** A sub-task's mark, pressed: that task's file, through the route every other place writes another task by. */
+  const setSubtaskState = useCallback((sub: string, state: TaskState) => {
+    if (lockedRef.current) return void refuseLocked();
+    void setTask(sub, { state });
+  }, []);
+
   useEffect(() => {
     if (!handle) return;
     handle.current = {
@@ -796,7 +945,7 @@ export function NoteView({
         const ed = editor.current;
         const l = loaded.current;
         if (!h) return null;
-        return ed && l ? joinNote(h.front, saved(l, ed.document()).body) : h.text;
+        return ed && l ? textOf(h, saved(l, ed.document()).body) : h.text;
       },
     };
     return () => {
@@ -959,6 +1108,9 @@ export function NoteView({
         facts,
         id: noteId,
         parent,
+        milestone: join?.milestone,
+        milestones: projects.find((p) => p.name === current)?.project.milestones,
+        onMilestone: changeMilestone,
       }
     : null;
 
@@ -1097,6 +1249,11 @@ export function NoteView({
             {event ? <EventLine event={event} /> : null}
             <TagLine tags={tags} />
             <NoteMarkdown name={name} body={body} components={refComponents()} />
+            {task ? (
+              <div className="dag-note-view__page dag-note-view__more">
+                <TaskMore subtasks={subtasks} log={log} editable={false} locked />
+              </div>
+            ) : null}
           </>
         ) : null
       ) : opened ? (
@@ -1111,14 +1268,17 @@ export function NoteView({
               />
             </span>
           ) : null}
-          <NoteTitle
-            title={title}
-            editable={!locked && status.kind !== "conflict" && status.kind !== "deleted"}
-            locked={locked}
-            field={titleField}
-            onCommit={retitle}
-            onNext={(newLine) => editor.current?.focusStart(newLine)}
-          />
+          {/* The title, and a task's number after it (#727, T5.0): one heading, drawn once. */}
+          <TitleWithNumber number={task?.number}>
+            <NoteTitle
+              title={title}
+              editable={!locked && status.kind !== "conflict" && status.kind !== "deleted"}
+              locked={locked}
+              field={titleField}
+              onCommit={retitle}
+              onNext={(newLine) => editor.current?.focusStart(newLine)}
+            />
+          </TitleWithNumber>
           <UnderTitle
             project={project}
             event={event}
@@ -1141,7 +1301,7 @@ export function NoteView({
               <NoteMarkdown name={name} body={body} components={refComponents()} />
             </div>
           ) : null}
-          <div className="dag-note-view__editor" hidden={!ready}>
+          <div className="dag-note-view__editor" hidden={!ready} data-task={task ? "" : undefined}>
             {BlockEditor && mountEditor ? (
               <BlockEditor
                 key={opened.seq}
@@ -1165,6 +1325,7 @@ export function NoteView({
               <div
                 className="dag-note-view__tail"
                 data-dag-note-tail=""
+                data-task={task ? "" : undefined}
                 onMouseDown={(e) => {
                   if (e.button !== 0 || lockedRef.current || status.kind === "conflict") return;
                   e.preventDefault();
@@ -1173,6 +1334,20 @@ export function NoteView({
               />
             ) : null}
           </div>
+          {/* Under a task's description, in the file's order (#727, T5.2): its sub-tasks, then its log —
+              neither of them the editor's. */}
+          {task ? (
+            <TaskMore
+              subtasks={subtasks}
+              log={log}
+              editable={ableToWrite}
+              locked={locked}
+              onOpenTask={onOpenTask}
+              onSubtaskState={setSubtaskState}
+              onAddSubtask={addSubtask}
+              onAddLine={addLogLine}
+            />
+          ) : null}
         </div>
       ) : null}
       {/* The note's Details (#670): drawn in the side panel, the window's one column at the right,
@@ -1195,6 +1370,45 @@ export function NoteView({
         </DetailsSlot>
       ) : null}
     </main>
+  );
+}
+
+/**
+ * A task's column under its description (#727): the sub-tasks as rows, then the log, each with its
+ * field. Read only (`locked`, a snapshot) each is drawn only when it holds something, with no field.
+ */
+function TaskMore({
+  subtasks,
+  log,
+  editable,
+  locked,
+  onOpenTask,
+  onSubtaskState,
+  onAddSubtask,
+  onAddLine,
+}: {
+  subtasks?: Subtasks;
+  log: string;
+  editable: boolean;
+  locked: boolean;
+  onOpenTask?(name: string): void;
+  onSubtaskState?(name: string, state: TaskState): void;
+  onAddSubtask?(title: string): Promise<string | null>;
+  onAddLine?(text: string): Promise<string | null>;
+}) {
+  const nothing = async () => null;
+  return (
+    <div className="dag-note-view__sections" data-dag-task-sections="">
+      <SubtaskSection
+        subtasks={subtasks ?? { rows: [] }}
+        editable={editable && Boolean(onSubtaskState)}
+        locked={locked || !onAddSubtask}
+        onOpen={(n) => onOpenTask?.(n)}
+        onState={(n, st) => onSubtaskState?.(n, st)}
+        onAdd={onAddSubtask ?? nothing}
+      />
+      <TaskLogSection log={log} editable={editable} locked={locked || !onAddLine} onAdd={onAddLine ?? nothing} />
+    </div>
   );
 }
 

@@ -814,6 +814,33 @@ const weekProblems = [];
     weekProblems.push("the header's bar is not a progressbar that says its value");
 }
 
+/* ---- A task beside the list, and its page (#727) ---- */
+
+/*
+ * DESIGN.md's *A task beside the list, and its page*: every page that lists tasks draws its list in
+ * the split; the narrow list keeps only the mark, the number and the title; the width under which a
+ * task opens as its page is one exported number, the one DESIGN.md says; and the editor is handed the
+ * description alone, the log added by the server's append — never written by the page.
+ */
+const SPLIT_PAGES = ["src/ui/Tasks.tsx", "src/ui/ThisWeek.tsx", "src/ui/Inbox.tsx"];
+const besideProblems = [];
+{
+  const read = (file) => (fs.existsSync(at(file)) ? fs.readFileSync(at(file), "utf8") : "");
+  for (const file of SPLIT_PAGES) if (!/<TaskSplit\b/.test(read(file))) besideProblems.push(`${file} lists tasks with no split`);
+  const narrow = rules.filter((r) => r.selector.includes("[data-dag-tasks-split]") && /display:\s*none/.test(r.decls));
+  for (const part of ["dag-listrow__facts", "dag-listrow__end"])
+    if (!narrow.some((r) => r.selector.includes(part))) besideProblems.push(`the narrow list does not hide .${part}`);
+  const beside = read("src/ui/TaskBeside.tsx");
+  const min = /^const TASK_BESIDE_MIN = (\d+);/m.exec(beside)?.[1];
+  if (!min) besideProblems.push("TASK_BESIDE_MIN is not one number in src/ui/TaskBeside.tsx");
+  else if (!design.includes(`\`TASK_BESIDE_MIN\` (${min}px)`))
+    besideProblems.push(`DESIGN.md does not say TASK_BESIDE_MIN is ${min}px`);
+  const view = read("src/ui/NoteView.tsx");
+  if (!/\blogParts\(/.test(view)) besideProblems.push("a task's page does not cut the log out of what the editor holds");
+  if (!/\blogTask\(/.test(view)) besideProblems.push("a task's page does not add a log line through the route");
+  if (/\bwithLogEntry\b/.test(view)) besideProblems.push("a task's page writes the log itself");
+}
+
 if (problems.length) {
   console.error(`DESIGN.md names ${problems.length} thing(s) the code does not have:\n`);
   for (const p of problems) console.error(`  ${p}`);
@@ -863,6 +890,11 @@ if (taskColourProblems.length) {
 if (weekProblems.length) {
   console.error(`This week is not drawn as DESIGN.md says (*This week*):\n`);
   for (const p of weekProblems) console.error(`  ${p}`);
+  process.exit(1);
+}
+if (besideProblems.length) {
+  console.error(`a task beside the list is not as DESIGN.md says (*A task beside the list, and its page*):\n`);
+  for (const p of besideProblems) console.error(`  ${p}`);
   process.exit(1);
 }
 if (columnProblems.length) {
@@ -990,5 +1022,5 @@ if (monthProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a board's ${CARD_STATES.length} card and column states are each more than a colour`,
 );

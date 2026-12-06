@@ -139,10 +139,12 @@ import { preloadChunks } from "@/ui/chunk";
 import type { SettingsTab } from "@/settings/tabs";
 import type { ChromeAsk } from "@/ui/chrome";
 import type { PlaceFile } from "@/ui/Sidebar";
-import { NoteView, type NoteHandle } from "@/ui/NoteView";
+import { NoteView, useNoteKey, type NoteHandle } from "@/ui/NoteView";
 import type { ProjectMembers } from "@/ui/ProjectBar";
 import { nameWhenOpened } from "@/ui/NoteTitle";
 import { useListPlace, type ListPlace } from "@/ui/taskLayout";
+import { useParentLine, useSubtasks } from "@/ui/TaskSections";
+import { TaskBeside, useBesideRoom } from "@/ui/TaskBeside";
 import { NO_PROJECT, type ProjectFilter } from "@/ui/projectFilter";
 import { tagFilterOf, tagParam, type TagFilter } from "@/ui/tagFilter";
 import { EmptyBoard } from "@/ui/Welcome";
@@ -169,7 +171,6 @@ import { printAs } from "@/export/print";
 import { splitNote } from "@/note/format";
 import { memberOf, progressOf, projectNames, projectOf, projectProblems, type Joined, type Project } from "@/note/project";
 import { compareTasks, finished, taskOf, titleStem, type Task, type TaskState } from "@/note/task";
-import { tasksByNumber } from "@/note/relations";
 import { tagsOf } from "@/note/tags";
 import { folderLabel, folderOfRun, folderQuizzes } from "@/quiz/folder";
 import { askable, parseQuiz, type Question } from "@/quiz/parse";
@@ -1509,7 +1510,7 @@ function TasksApp({ query, setQuery, list, open }: PageProps) {
   const locked = useLocked() && !snapshot;
   /* List or Board, and the columns folded by hand, are each place's own (#732). */
   const { layout, folds, chooseLayout, chooseFolds, carry } = useListPlace(listPlaceOf(query.get("project")));
-  const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open });
+  const { openBrowser, cards, scheme } = usePageChrome({ query, setQuery, list, open });
   const header = usePageHeader(snapshot, taskPlaceLabel(place), openBrowser);
   /* The New task dialog: the top bar's button, and `C` on the page. */
   const [asking, setAsking] = useState(false);
@@ -1518,15 +1519,20 @@ function TasksApp({ query, setQuery, list, open }: PageProps) {
   const keepLayout = useCallback((id: string | null) => carry(listPlaceOf(id)), [carry]);
   const { scope, chooseScope, tagFilter, chooseTag } = useScopeAndTag(query, setQuery, list, keepLayout);
 
-  const both = { header, list, locked, asking, onAsk: setAsking };
-  const openTask = (name: string) => open("note", name);
+  const split = useTaskSplit(list, locked, scheme, open, place === "all" && layout === "board");
+  const both = { header, list, locked, asking, onAsk: setAsking, ...split.props };
 
   return (
-    <div className="dag-app dag-app--tasks" data-snapshot={snapshot ? "1" : undefined} data-dag-tasks-place={place}>
+    <div
+      ref={split.page}
+      className="dag-app dag-app--tasks"
+      data-snapshot={snapshot ? "1" : undefined}
+      data-dag-tasks-place={place}
+    >
       {place === "week" ? (
-        <ThisWeekView {...both} onOpen={openTask} />
+        <ThisWeekView {...both} />
       ) : place === "inbox" ? (
-        <InboxView {...both} onOpen={openTask} />
+        <InboxView {...both} />
       ) : (
         <TasksView
           {...both}
@@ -1534,7 +1540,6 @@ function TasksApp({ query, setQuery, list, open }: PageProps) {
           onLayout={chooseLayout}
           folds={folds}
           onFolds={chooseFolds}
-          onOpen={openTask}
           scope={scope}
           onScope={chooseScope}
           tagFilter={tagFilter}
@@ -1544,6 +1549,90 @@ function TasksApp({ query, setQuery, list, open }: PageProps) {
       {cards}
     </div>
   );
+}
+
+/**
+ * A task beside the list (#727, T4.2): which task the Tasks page has open beside its list, and what
+ * opening one does — beside the list when the page has room for both (`TASK_BESIDE_MIN`) and the list
+ * is a list, as its page otherwise, and in a tab of its own when the press asked for one. While a task
+ * is beside the list the window row's *Details* opens its properties in the side panel; the split is
+ * inside the page, so the side panel stays Details or the Assistant.
+ */
+function useTaskSplit(list: BoardTree, locked: boolean, scheme: "light" | "dark", open: OpenFile, board: boolean) {
+  const page = useRef<HTMLDivElement>(null);
+  const room = useBesideRoom(page);
+  const [beside, setBeside] = useState<string | null>(null);
+  const shown = room && !board ? beside : null;
+  /* A task gone from the vault — trashed, or turned into something else — leaves the split. Gone
+     means listed once and then not: a task just made (*Create and open*) is not listed yet. */
+  const listed = useRef<string | null>(null);
+  if (beside !== null && list.tasks[beside]) listed.current = beside;
+  const gone = beside !== null && listed.current === beside && !list.tasks[beside];
+  useEffect(() => {
+    if (gone) setBeside(null);
+  }, [gone]);
+  const onOpen = useCallback(
+    (name: string) => {
+      if (newTabWanted() || !room || board) return open("note", name);
+      setBeside(name);
+    },
+    [open, room, board],
+  );
+  const asPage = useCallback((name: string) => open("note", name, { tab: "front" }), [open]);
+  const close = useCallback(() => {
+    const was = beside;
+    setBeside(null);
+    if (was)
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-dag-task-open="${CSS.escape(was)}"]`)?.focus());
+  }, [beside]);
+  const renamed = useCallback((from: string, to: string) => setBeside((b) => (b === from ? to : b)), []);
+
+  /* The task's Details, folded until asked for: the list and the task already share the page. */
+  const [panel, setPanel] = useState<"open" | "folded">("folded");
+  const [panelRoom, setPanelRoom] = useState(true);
+  const assistantHolds = usePanel().open;
+  const showPanel = panel === "open" && panelRoom && !assistantHolds;
+  const toggle = useCallback(() => {
+    if (assistantHolds) {
+      closeAssistant();
+      return setPanel("open");
+    }
+    setPanel((was) => (was === "open" ? "folded" : "open"));
+  }, [assistantHolds]);
+  const details = useMemo<DetailsPanel | null>(
+    () =>
+      shown
+        ? {
+            open: showPanel,
+            toggle: panelRoom ? toggle : undefined,
+            why: panelRoom ? undefined : "The window is too narrow for the properties beside the text",
+          }
+        : null,
+    [shown, showPanel, panelRoom, toggle],
+  );
+  useDetailsPanel(details);
+
+  const pane = shown ? (
+    <TaskBeside
+      name={shown}
+      list={list}
+      locked={locked}
+      scheme={scheme}
+      panel={assistantHolds ? "folded" : panel}
+      onPanelRoom={setPanelRoom}
+      onPage={asPage}
+      onClose={close}
+      onOpenTask={setBeside}
+      onRenamed={renamed}
+    />
+  ) : null;
+  return {
+    page,
+    props: {
+      onOpen,
+      split: { beside: shown, pane, onFollow: setBeside, onPage: asPage, onClose: close },
+    },
+  };
 }
 
 /**
@@ -2621,12 +2710,9 @@ function NoteApp({
   }, [task, name, list.tasks, list.titles]);
   const stepAt = steps.indexOf(name);
   /* The task this one is a sub-task of (#718), resolved off the listing: gone when none carries its number. */
-  const parentNumber = task?.parent;
-  const parentLine = useMemo(() => {
-    if (parentNumber === undefined) return undefined;
-    const at = tasksByNumber(list.tasks).get(parentNumber);
-    return { number: parentNumber, title: at === undefined ? null : (list.titles[at] ?? leaf(at)) };
-  }, [parentNumber, list.tasks, list.titles]);
+  const parentLine = useParentLine(list, task?.parent);
+  /* And its own sub-tasks, drawn as rows under its description (#727). */
+  const subtasks = useSubtasks(list, name, task?.number);
   /*
    * What the project holds, off the listing: every task whose `project:` line names it, wherever its
    * file is (#719) — counted by state, its progress with a cancelled task left out, and what is wrong
@@ -2658,26 +2744,19 @@ function NoteApp({
   }, [project, name, list.projects, list.titles, list.tasks, list.joins, list.ids, goSet]);
   const sidebar = useSidebar();
 
-  /*
-   * **A title written on the page moves the file, and the page stays up**. `NoteView` is
-   * keyed so that opening another note is a fresh page — but a rename it made itself is the same
-   * note under a new name, with a caret in it, so the key it was mounted under is kept when the
-   * name it moves to is the one it said. Any other change of name is another note, or this one
-   * renamed from somewhere else, and remounts as it always has.
-   */
-  const renamedTo = useRef<string | null>(null);
-  const [mounted, setMounted] = useState({ name, key: name });
-  if (mounted.name !== name) setMounted({ name, key: renamedTo.current === name ? mounted.key : name });
+  /* A title written on the page moves the file, and the page stays up (`useNoteKey`). */
+  const mounted = useNoteKey(name);
+  const { moved } = mounted;
   const renamed = useCallback(
     (from: string, to: string) => {
       /* The favourites follow, as they do for a rename made in the sidebar. */
       sidebar?.renamed("note", from, to);
       /* Read off the address, not a closure: a note left before its rename answered is not followed. */
       if (new URLSearchParams(location.search).get("note") !== from) return;
-      renamedTo.current = to;
+      moved(to);
       setQuery({ note: to });
     },
-    [sidebar, setQuery],
+    [sidebar, setQuery, moved],
   );
   /* Find and run, Settings and Send feedback, which a note could not reach until the sidebar:
      the note page has no dock, and the dock's `⋯` was the only door to either. Search itself is a
@@ -2867,6 +2946,9 @@ function NoteApp({
         facts={list.tasks[name]}
         parent={parentLine}
         noteId={noteId}
+        subtasks={subtasks}
+        onOpenTask={(n) => open("note", n)}
+        taskFolder={list.taskFolder}
         onProblem={setProblem}
         onSearch={openBrowser}
         onTrash={openTrash}

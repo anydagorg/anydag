@@ -300,11 +300,16 @@ test("the New task dialog makes a task with a description, keeps itself open for
   await expect(page.locator("[data-dag-task-dialog-description]")).toHaveValue("");
   await expect(page.locator('[data-dag-task-dialog-priority="high"]')).toBeVisible();
 
+  /* *Create and open* opens it as a press on its row does: beside the list (#727). */
   await title.fill(second);
   await page.locator("[data-dag-task-dialog-open]").click();
   await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(/note=/);
-  await expect(page.locator("[data-dag-taskbar-priority]")).toHaveAttribute("data-dag-taskbar-priority", "high");
+  await expect(page.locator("[data-dag-taskbeside]")).toBeVisible();
+  await expect(page).toHaveURL(/tasks=1/);
+  await expect(page.locator("[data-dag-taskbeside] [data-dag-fileline-priority]")).toHaveAttribute(
+    "data-dag-fileline-priority",
+    "high",
+  );
 });
 
 test("a refused create keeps the title, and the lock's pill is what says why", async ({ page }) => {
@@ -373,8 +378,10 @@ test("a task's own page sets its state and its date through the note's save, giv
     );
   const number = /\nnumber: (\d+)\n/.exec(read("own"))![1]!;
   const log = read("own").slice(read("own").indexOf("\n## Log\n"));
-  /* The page adopts the line like any outside write: it is in the editor, under the text. */
-  await expect(page.locator(".bn-editor")).toContainText("Todo to In progress");
+  /* The page adopts the line like any outside write: a row of the log under the text, never the
+     editor's (#727). */
+  await expect(page.locator("[data-dag-tasklog-line]").last()).toContainText("Todo to In progress");
+  await expect(page.locator(".bn-editor")).not.toContainText("Todo to In progress");
   await expect(bar.locator("[data-dag-taskbar-number]")).toHaveText(`#${number}`);
   await bar.locator("[data-dag-taskbar-due]").fill(day(3));
   await expect.poll(() => read("own")).toContain(`\nstate: in-progress\ndue: ${day(3)}\n---\n`);
@@ -468,7 +475,9 @@ test("a task's page: its properties beside the text, what links here, its projec
 
   /* From the Tasks page, so the steps are the order it drew: Alpha, then Beta. */
   await tasksPage(page, b);
+  /* A press opens it beside the list (#727); its corner's *Open as a page* opens its page, in a tab. */
   await page.locator(`[data-dag-task-open="${b}"]`).click();
+  await page.locator("[data-dag-taskbeside-page]").click();
   await ready(page);
   await expect(page.locator("[data-dag-taskstep-at]")).toHaveText("2 of 2");
   const panel = page.locator("[data-dag-details]");
