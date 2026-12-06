@@ -5,6 +5,19 @@ import { configDefaults, defineConfig } from "vitest/config";
 
 import { qaEnv } from "./qa/env";
 
+/**
+ * The `qa/` tests this run includes. A pull request's `unit` job in CI runs only those its change
+ * reaches (#828): `QA_SELECT` is `all`, `none`, or the tests, comma-separated — the `qa` field of
+ * `scripts/e2e-plan.mjs`, from the journey map. Unset, as in the commit hook, a push, the nightly and
+ * a release, it is every one of them.
+ */
+function qaSelected(): string[] {
+  const chosen = process.env.QA_SELECT?.trim();
+  if (!chosen || chosen === "all") return ["qa/**/*.test.ts"];
+  if (chosen === "none") return [];
+  return chosen.split(",").filter((f) => /^qa\/.+\.test\.ts$/.test(f));
+}
+
 export default defineConfig({
   resolve: {
     alias: {
@@ -28,7 +41,7 @@ export default defineConfig({
      * what the unit suite has already imported — the server, the grammars, BlockNote — and a worker
      * imports it once. `qa/phase2/` waits for sync's phase 2 (#840): `QA_PHASE2=1` runs it.
      */
-    include: ["test/**/*.test.ts", "api/**/*.test.ts", "qa/**/*.test.ts"],
+    include: ["test/**/*.test.ts", "api/**/*.test.ts", ...qaSelected()],
     exclude: [...configDefaults.exclude, ...(process.env.QA_PHASE2 ? [] : ["qa/phase2/**"])],
     env: qaEnv(),
     /* Every answer of the local server held to its OpenAPI document (`test/server/spec.ts`), and every

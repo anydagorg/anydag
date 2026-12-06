@@ -205,6 +205,13 @@ Fifteen things are load-bearing:
   under the name the server settled on, a folder move carries the open file and the open folders
   with it (`rebase`), and a deleted one leaves nothing open. `fileActions` in `App` went with the
   dialog's file half.
+  **A rename that does not land is said (#852).** `retitle` asks `retitleFileSaying`, which keeps the
+  server's own words, and the row snaps back as before — but a toast in the alert role says
+  *Not renamed: <the title typed>. <why>* with *Try again* (`NotRenamed.tsx`, `data-dag-rename-refused`,
+  the shape of the quick capture's *Not made*). The typed title is kept in the toast and in its retry,
+  which asks for the same title again. The page header's title uses the same `retitle`, so it says it
+  too. A single-file move (#631) still says nothing: `move` answers a boolean with no reason, and the
+  bulk move says its problems under the tree.
 - **A folder moves whole, through `/mvdir`.** A name already taken, or a folder into its own
   subtree, is said in the row as it is typed and never sent; the server refuses both anyway, with a
   409 rather than a number, because merging two folders is not a rename. See *Folders* below for
@@ -239,7 +246,9 @@ Fifteen things are load-bearing:
   fresh list resolves an id to a name, because a kept one may name a file that has moved since.
   **A listing that cannot be asked for is a third state, not a longer wait.** `useBoardList` returns
   `{ tree, failed, retry }`: a 500 or a refused connection sets `failed`, the column draws
-  *Can't reach your files*, one line saying nothing saved is lost, and **Try again** — and the
+  *Can't reach your files*, one line saying nothing saved is lost, and **Try again**, as **the one
+  state form** (`StateForm`, an `h2` in the alert role at the column's width, `dag-panel__state`; #851,
+  not a card of the sidebar's own) — and the
   `refresher` under it keeps asking by itself on a growing delay (1 s doubling to 30 s). A list this
   browser already had stays below the message, dimmed (`data-dag-sidebar-stale`), so a server that
   went quiet does not take the rows away; the first answer clears `failed` and the message goes
@@ -307,8 +316,8 @@ places `data-dag-sidebar-task-place`, `data-dag-sidebar-task-count`, `data-dag-s
 `data-dag-sidebar-tasks-twisty`, `dag-sidebar__taskplaces`, `dag-sidebar__act--sub` and
 `dag-sidebar__twisty` — and for the folder-delete modal `dag-purge*`, `data-dag-purge*`
 and `data-dag-sidebar-dialog` — and for the drag ghost and the cached list `dag-sidebar-ghost`, `data-dag-sidebar-ghost`,
-`data-dag-sidebar-lifted`, `data-dag-sidebar-loading`, `dag-sidebar__failed*`, `dag-sidebar__retry`,
-`data-dag-sidebar-failed`, `data-dag-sidebar-stale`, the storage keys `dag:file-list` and
+`data-dag-sidebar-lifted`, `data-dag-sidebar-loading`, `dag-sidebar__failed`,
+`data-dag-sidebar-retry`, `data-dag-sidebar-failed`, `data-dag-sidebar-stale`, the storage keys `dag:file-list` and
 `dag:recent-files` and the event `dag:follow`. Home's own names — `dag-home*`, `data-dag-home`, `data-dag-home-section`,
 `data-dag-home-date`, `data-dag-home-recent-item`, `data-dag-home-recent-kind`, `data-dag-home-new-item`,
 `data-dag-home-new-kind`, `data-dag-home-due-item`, `data-dag-home-event-item`,
