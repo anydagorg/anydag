@@ -87,7 +87,7 @@ kind, and the line is the author's. A reader reports the kind, or none.
 - `project` makes the note a project (below).
 - `note` says it is a plain note: never a task, an event or a project, whatever its other lines say.
   *Turning into another kind* (below) writes it where taking the `kind:` line out would leave a
-  `start:` moment that reads as an event (v0.2, #721).
+  `start:` moment that reads as an event (v0.2, #721), or would change what the body is (#822).
 
 Cases: `kind-reserved`, `kind-unknown`, `kind-note`.
 
@@ -624,7 +624,14 @@ every other line stays, read again if the kind comes back:
   and back is the same file, byte for byte.
 - **Into a note**, the `kind:` line is taken out — unless what is left would read as an event (a
   `start:` moment and no kind, *Event*), and then it is rewritten `kind: note`. An event written with
-  no `kind` gains `kind: note`.
+  no `kind` gains `kind: note`. A block that taking the line out leaves blank is taken out with it.
+- **The rest of the file means what it meant** (v0.2, #822). Where taking the `kind:` line out would
+  change the body — the text after the frontmatter, by *Frontmatter* — it is rewritten `kind: note`
+  instead, and the block stays a frontmatter. Two cases come up: a block left holding only YAML
+  comments is no frontmatter, so its lines would be the body's; and when the emptied block is taken
+  out, a body that opens with its own `---` pair around a mapping would have that pair read as the
+  frontmatter. The rule compares the body before and after, so it holds however a reader reads an
+  empty `---` pair.
 - **Into a task**, a note with no `state:` line gains `state: inbox`, or `state: todo` when it was an
   event; a `state:` line it has stays, whatever it says. A note with no task number gains `number`,
   right after the `kind:` line. An event made a task gains the day its `start` falls on in `zone` as
@@ -650,7 +657,8 @@ A writer writes each file under its own check that nothing changed since it was 
 
 Cases: `turn-unreadable`, `turn-task-note`, `turn-task-note-back`, `turn-note-task`, `turn-note-task-number-kept`,
 `turn-start-note`, `turn-task-event`, `turn-task-event-due`, `turn-event-task`, `turn-event-note`,
-`turn-task-project`, `turn-note-project`, `turn-same`, `turn-crlf-bom`, `adopt-subtask`.
+`turn-task-project`, `turn-note-project`, `turn-same`, `turn-crlf-bom`, `turn-task-note-comment`,
+`turn-task-note-comment-crlf`, `turn-task-note-rule-pair`, `turn-task-note-rule-pair-crlf`, `adopt-subtask`.
 
 ### Converting the lines written before v0.2
 

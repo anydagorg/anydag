@@ -118,6 +118,17 @@ test("typing into a cell rewrites that cell and no other byte, and Escape takes 
   await expect.poll(() => read("pipeline")).toContain("| Globex {#rglob} | 450 | Lead | [x] |");
 });
 
+test("a cell typed with a <br> or a backslash is written escaped and drawn as typed after a reload (#823)", async ({ page }) => {
+  const name = write("pipeline");
+  await open(page, name);
+  await page.locator('[data-dag-grid-at="1:0"]').click();
+  await page.keyboard.type("Use <br> for C:\\dir \\| here");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => read("pipeline")).toContain("| Use \\<br> for C:\\dir \\\\| here {#rglob} | 300 |");
+  await page.reload();
+  await expect(page.locator('[data-dag-grid-at="1:0"]')).toHaveText("Use <br> for C:\\dir \\| here");
+});
+
 test("a select edits in its options, and a column's menu retypes, sorts and renames", async ({ page }) => {
   const name = write("pipeline");
   await open(page, name);

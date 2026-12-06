@@ -53,7 +53,7 @@ reads as an event.
 | any → X | Turn into X | YAML reads | only the kind line and the fills change; body bytes kept; BOM first | held (P1, P4) |
 | task → note → task | twice | task has `number:` and `state:` | byte for byte | held when `kind:` sits right above `number:`; **broken F-01b** otherwise |
 | project → note → project | twice | app-made project | byte for byte | **broken F-01** (the kind line comes back at the end) |
-| any → note | Turn into a note | the block then holds only a comment, or the body opens with `---` | the rest stays frontmatter / body | **broken F-02, F-02b** |
+| any → note | Turn into a note | the block then holds only a comment, or the body opens with `---` | the rest stays frontmatter / body | held since #871 (F-02, F-02b) |
 | note → X | Turn into X | YAML does **not** read (`title: a: b`) | refused, or a real X | held: refused (F-03, fixed in #845) |
 | task → project | Turn into a project | the task has sub-tasks | they become the project's tasks | not run |
 | X → Y while another writer saved | stale `base` | — | 409 with the winner's text | not run here (`test/server/turn.test.ts` has it) |
@@ -77,7 +77,7 @@ inbox ─┬─> backlog ─┬─> todo ─> in-progress ─> in-review ─> do
 | duplicate a task | — | the copy gets a new number | held (I1) |
 | parent / blocked-by → a number that is not a task | — | 400 `no-task` | held |
 | parent / blocked-by that closes a loop, one request | — | 400 `cycle`, in words | held (I2) |
-| two parent / blocked-by requests at once that together close a loop | — | one refused | **broken F-04** (both 200) |
+| two parent / blocked-by requests at once that together close a loop | — | one refused | held since #869 (F-04: both were 200) |
 | plan a week that does not read (`soon`) | — | 400 | held |
 | trash, then restore | — | the same number back, no number reused | held |
 | an action on a task that is not there | — | 404, nothing written | held |
@@ -138,8 +138,8 @@ Cells of the documents themselves, which the same loop writes:
 | two writers on different lines | `merge3` | both changes kept | held (N3) |
 | open a note whose properties Obsidian emptied (`---\n---`) | — | an empty block, the body shown | **broken F-05** (text up to the next `---` rule hidden) |
 | table: any op list naming what is not there | — | refused, no byte changed | held (T3) |
-| table: add, move or remove rows and columns, type cells | — | ids kept, values read back, no diagnostics | held (T1, T2, T4), except cells typed `<br>` or `\|` (**F-06**) |
 | table: delete the last column | — | refused, or the rows kept | held: refused (F-07, fixed in #844) |
+| table: add, move or remove rows and columns, type cells | — | ids kept, values read back, no diagnostics | held (T1, T2, T4); cells typed `<br>` or `\|` too (F-06, fixed #872) |
 
 ## SM-GRAMMAR — a diagram source read line by line
 
@@ -150,7 +150,7 @@ Journey: J-DIAGRAM. Not a state machine of the app but the tokenizer's: `line`, 
 |---|---|---|
 | any generated source, 12 types | no throw; every diagnostic on a line of the source | held (G1, G2) |
 | an edge to an id nothing declares | an error, not an invented card | held (G3) |
-| an unclosed backtick at the end of a line | the line ends there | **broken F-11** (the next line is swallowed; errors land a line early) |
+| an unclosed backtick at the end of a line | the line ends there | held since #870 (`E_UNTERMINATED_STRING` on its line; F-11 was the next line swallowed) |
 | `sketch` and `chart` sources | as for the other twelve | not run (PR8 adds them) |
 
 ## A — a rewrite or prompt card

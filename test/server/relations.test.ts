@@ -143,3 +143,69 @@ describe("reading", () => {
     expect(walk(env.root)).toEqual(before);
   });
 });
+
+/**
+ * Two writers at once — the page and an agent, two agents, two tabs (#820, F-04): each write alone
+ * closes no loop, so only the walk and the write as one step refuses the second. Fired together,
+ * many times, in a vault watched or not (`ANYDAG_TEST_WATCH`).
+ */
+describe("two writes at once", () => {
+  /** Wait until the listing has every one of `names` numbered, as a watched vault lists a moment later. */
+  const listed = async (...names: string[]) => {
+    for (let i = 0; i < 100; i++) {
+      const tasks = (await get("/__board/list")).tasks ?? {};
+      if (names.every((n) => tasks[n]?.number)) return;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error(`never listed: ${names.join(", ")}`);
+  };
+  const ROUNDS = 25;
+
+  for (const [path, key, line] of [
+    ["/__board/task/parent", "parent", "parent:"],
+    ["/__board/task/blocked-by", "by", "blocked-by:"],
+  ] as const) {
+    it(`${path}: of two that close a loop between them, one is written and one refused as a cycle`, async () => {
+      task("a", 1);
+      task("b", 2);
+      await listed("a", "b");
+      for (let round = 0; round < ROUNDS; round++) {
+        const answers = await Promise.all([post(path, { name: "a", [key]: 2 }), post(path, { name: "b", [key]: 1 })]);
+        expect(answers.map((r) => r.status).sort()).toEqual([200, 400]);
+        const no = answers.find((r) => r.status === 400)!;
+        expect(((await no.json()) as { code?: string }).code).toBe("cycle");
+        expect([text("a").includes(line), text("b").includes(line)].filter(Boolean)).toHaveLength(1);
+        await Promise.all([json(path, { name: "a", [key]: null }), json(path, { name: "b", [key]: null })]);
+      }
+    });
+  }
+
+  it("of three that close a loop of three, the last to land is refused", async () => {
+    task("a", 1);
+    task("b", 2);
+    task("c", 3);
+    await listed("a", "b", "c");
+    for (let round = 0; round < ROUNDS; round++) {
+      const answers = await Promise.all([
+        post("/__board/task/parent", { name: "a", parent: 2 }),
+        post("/__board/task/parent", { name: "b", parent: 3 }),
+        post("/__board/task/parent", { name: "c", parent: 1 }),
+      ]);
+      expect(answers.map((r) => r.status).sort()).toEqual([200, 200, 400]);
+      for (const n of ["a", "b", "c"]) await json("/__board/task/parent", { name: n, parent: null });
+    }
+  });
+
+  it("a refused write does not hold up the next", async () => {
+    task("a", 1);
+    task("b", 2);
+    await listed("a", "b");
+    const [no, yes] = await Promise.all([
+      post("/__board/task/parent", { name: "a", parent: 99 }),
+      post("/__board/task/parent", { name: "a", parent: 2 }),
+    ]);
+    expect(no.status).toBe(400);
+    expect(yes.status).toBe(200);
+    expect(text("a")).toContain("parent: 2");
+  });
+});

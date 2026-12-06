@@ -8,7 +8,6 @@
  *  I4 a task's description line survives every metadata action;
  *  I5 what an action answers is what the listing then says.
  */
-import { finding } from "../finding";
 import fc from "fast-check";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
@@ -48,10 +47,8 @@ const action = fc.oneof(
   }),
   fc.record({ op: fc.constant("trash" as const), name }),
   fc.record({ op: fc.constant("restore" as const) }),
-  /* F-04: two writers at once can make a loop — held in its own test below, kept out of the run here. */
-  ...(process.env.QA_PAIR
-    ? [fc.record({ op: fc.constant("pair" as const), a: name, b: name, rel: fc.constantFrom("parent", "blocked-by") })]
-    : []),
+  /* Two writers at once, each making the other its parent or blocker (F-04, fixed by #820): I2 holds. */
+  fc.record({ op: fc.constant("pair" as const), a: name, b: name, rel: fc.constantFrom("parent", "blocked-by") }),
   fc.record({ op: fc.constant("duplicate" as const), name }),
 );
 type Action = typeof action extends fc.Arbitrary<infer A> ? A : never;
@@ -202,7 +199,7 @@ describe("SM-TASK through the routes", () => {
 
 describe("findings", () => {
   for (const rel of ["parent", "blocked-by"] as const) {
-    finding("F-04", 820, `two ${rel} writes at once cannot make a loop`, async () => {
+    it(`F-04 (#820) two ${rel} writes at once cannot make a loop`, async () => {
       srv = server();
       const s = srv;
       for (const n of ["Tasks/a", "Tasks/b"])
@@ -224,7 +221,7 @@ describe("findings", () => {
         s.post(path, { name: "Tasks/a", [key]: b }),
         s.post(path, { name: "Tasks/b", [key]: a }),
       ]);
-      /* Expected: one of the two is refused as a loop. Actual: both 200, and #1 waits on #2 waits on #1. */
+      /* One of the two is refused as a loop; before #820 both were 200, and #1 waited on #2 waited on #1. */
       expect(answers.map((r) => r.status).sort()).toEqual([200, 400]);
     });
   }

@@ -157,7 +157,7 @@ export function fileOf(place: string): { kind: FileKind; name: string } | null {
   return name ? { kind, name } : null;
 }
 
-const isFileKind = (kind: TabKind): kind is FileKind => (FILE_KINDS as readonly string[]).includes(kind);
+export const isFileKind = (kind: TabKind): kind is FileKind => (FILE_KINDS as readonly string[]).includes(kind);
 
 /**
  * What makes two places one tab: the same file, or the same listing page — the Tasks module's places

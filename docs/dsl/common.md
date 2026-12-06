@@ -13,7 +13,7 @@ are shared everywhere.
 ```
 
 **Free text is always `"quoted"`; a bare word is always an id, keyword or `key=value`.**
-Backticks mark real data inside a label: `` `POST /attempt` `` renders mono.
+Backticks mark real data inside a label: `` `POST /attempt` `` renders mono. A backtick left open ends at its line (`E_UNTERMINATED_STRING`, on the backtick), so the next line stays its own statement; a `"` string, by contrast, may span lines.
 
 ## Strings
 

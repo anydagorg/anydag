@@ -268,7 +268,7 @@ mark: Notes, Tasks, Projects, Events, Boards, Quizzes, Tables and Attachments, e
 and the count in the vault, with *Show everything* last. **Events have a row of their own** rather
 than counting as notes, because a row already wears a calendar clock for one and a *Notes* row would
 then hide a file wearing a mark the row does not carry. The note-shaped kinds are read in
-`FileIcon`'s order — project, then task, then event, then a note — so the row that hides a file is
+`FileMark`'s order (`src/ui/FileMark.tsx`) — project, then task, then event, then a note — so the row that hides a file is
 the row whose mark it wears, and the same order is `shownKind` in `src/ui/filter.ts`. Any number of
 kinds may be hidden at once.
 
@@ -383,6 +383,18 @@ none of them is about. `sidebar.spec.ts` clears the key and checks what a person
 **Out, and why:** a manual order within a folder (nothing stores one); pages
 inside pages; titles instead of names (`/list` carries names alone); and Recent, which is Home's
 (`src/ui/recents.ts`) rather than a second list in the column.
+
+**What gives way when the column is short** (#854). The column is a flex column with a fixed order of
+giving way, so that Settings is always inside the window and the files always show rows. The head, the
+section labels, the tools and the foot keep their height. `.dag-sidebar__places` is `flex: 0 1 auto`
+with `overflow-y: auto` and a floor of two rows, so it is what shrinks, and scrolls on its own, when
+Tasks is folded open and the window is short (1024 × 700). `.dag-sidebar__tree` is `flex: 1 1 0` with a
+floor of `--sidebar-tree-rows` rows (four; three on the sheet, whose rows are 44px), read from
+`--sidebar-row`, so the Text size moves it. Where even those floors do not fit (a phone on its side)
+the sheet itself scrolls and its foot is `position: sticky` at the glass. A place's `⋯` menu hangs
+inside the places' scroll box, so the last row's menu can scroll that box a little: it is the same
+reach the tree's own menus have. `sidebar-room.spec.ts` measures Settings, the foot and the rows of
+the tree in view at 390 × 844, 1024 × 700 and 1440 × 900.
 
 ## Choosing a board
 
@@ -773,7 +785,7 @@ a new tab*; the calendar's item menu says the same and does the same. The strip'
 **It is drawn from one tab**, in the window row (*The window row and the page header* above). It
 used to wait for a second tab, so the whole page moved down a row the moment one opened; the window
 row is there on every page anyway, so nothing moves now. Closing the last tab is not possible, so
-the one tab has no `×` (`data-dag-doctabs-alone`). **Under 720px the strip folds** into the title of
+the one tab has no `×` (`data-dag-doctabs-alone`). **A file's tab wears the mark its sidebar row wears** (#862): both are `FileMark` (`src/ui/FileMark.tsx`), told by the listing's `tasks`, `projects` and `events` (`App` passes them to the window row as `kinds`), so a task's tab shows its state and follows it, `e2e/doctab-marks.spec.ts`. **Under 720px the strip folds** into the title of
 the tab in front and a count, *Launch plan 3 tabs* (`data-dag-doctabs-fold`): a press lists the tabs
 in a menu, the one in front ticked, with *New tab* under them (`data-dag-doctabs-fold-item`). The
 strip keeps the tab in front in view as the window row narrows, not only when it changes.
