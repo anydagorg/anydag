@@ -39,7 +39,19 @@ test.afterEach(() => {
 const card = (page: Page, reason: "missing" | "unreachable" | "unreadable") =>
   page.locator(`[data-dag-file-problem="${reason}"]`);
 
-test("a missing board says which board and offers search and trash", async ({ page }, info) => {
+/**
+ * The page header over a failed file says what was asked for (#860, decision 3.2: *a header holds
+ * where you are*), never a blank 40px bar. The file is no file to rename or tag, so the header has
+ * its title (which searches) and a ⋯, and none of a file's own rows.
+ */
+async function asksFor(page: Page, name: string): Promise<void> {
+  const header = page.locator("[data-dag-pageheader]");
+  await expect(header.locator(".dag-toolbar__title")).toHaveText(name);
+  await expect(header.locator("[data-dag-page-more]")).toBeVisible();
+  await expect(header.locator("[data-dag-toolbar-rename], [data-dag-toolbar-copy-link]")).toHaveCount(0);
+}
+
+test("a missing board says which board and offers search and trash", { tag: "@smoke" }, async ({ page }, info) => {
   const name = `e2e-file-problem-${info.testId}`;
   await page.goto(`/?board=${name}`);
 
@@ -51,8 +63,8 @@ test("a missing board says which board and offers search and trash", async ({ pa
   await expect(shown.locator(".dag-state__acts button")).toHaveCount(2);
   for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
 
-  /* The top bar does not keep naming the file as though it were open. */
-  await expect(page.locator("[data-dag-open-boards]")).toHaveCount(0);
+  /* The header says what was asked for — and offers no rename of a file that is not there. */
+  await asksFor(page, name);
 
   await page.locator('[data-dag-file-problem-act="trash"]').click();
   await expect(page.locator("[data-dag-trash]")).toBeVisible();
@@ -66,6 +78,7 @@ test("a missing note draws the same page, with the same two actions", async ({ p
   await expect(shown).toBeVisible({ timeout: 20_000 });
   await expect(shown).toContainText(`There's no note called \u201c${name}\u201d`);
   for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
+  await asksFor(page, name);
 
   await page.locator('[data-dag-file-problem-act="search"]').click();
   await expect(page.locator("[data-dag-search-page]")).toBeVisible();
@@ -76,10 +89,12 @@ test("a missing quiz and a missing table are the same card", async ({ page }, in
   await page.goto(`/?quiz=${stem}`);
   await expect(card(page, "missing")).toContainText(`There's no quiz called \u201c${stem}\u201d`, { timeout: 20_000 });
   for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
+  await asksFor(page, stem);
 
   await page.goto(`/?table=${stem}`);
   await expect(card(page, "missing")).toContainText(`There's no table called \u201c${stem}\u201d`, { timeout: 20_000 });
   for (const action of ["search", "trash"]) await expect(page.locator(`[data-dag-file-problem-act="${action}"]`)).toBeVisible();
+  await asksFor(page, stem);
 });
 
 test("a board with no server says so, keeps its code in Details, and Try again reads it", async ({ page }, info) => {
@@ -95,6 +110,8 @@ test("a board with no server says so, keeps its code in Details, and Try again r
   await expect(shown).toContainText(`Couldn't open \u201c${name}\u201d`);
   await expect(shown).toContainText("AnyDag's server isn't answering. The file is safe on disk.");
   await expect(page.locator('[data-dag-file-problem-act="retry"]')).toBeVisible();
+  /* A read that failed names the file too, so the bar over the page is not blank. */
+  await asksFor(page, name);
 
   /*
    * No code in anything a person reads. The disclosure is shut, so its rows are not on screen
@@ -131,6 +148,7 @@ test("a board the server cannot read is unreadable, not missing, and has no sear
   await expect(page.locator('[data-dag-file-problem-act="search"]')).toHaveCount(0);
   await expect(page.locator('[data-dag-file-problem-act="trash"]')).toHaveCount(0);
   await expect(page.locator("[data-dag-file-problem-code]")).toHaveText("EB_UNREADABLE");
+  await asksFor(page, name);
 });
 
 test("home from a state that offers it is the welcome page", async ({ page }, info) => {
@@ -164,6 +182,8 @@ test("a board whose folder is renamed on disk says it is gone", async ({ page },
   fs.renameSync(from, to);
   await expect(card(page, "missing")).toBeVisible({ timeout: 10_000 });
   await expect(card(page, "missing")).toContainText(`There's no board called \u201c${folder}/one\u201d`);
+  /* Its folder went: the header says which file it was, with the folder it was in. */
+  await asksFor(page, `${folder}/one`);
 });
 
 test("an edit the server answers with a 404 says the board is gone rather than snapping back", async ({ page }, info) => {
