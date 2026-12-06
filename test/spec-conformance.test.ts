@@ -49,7 +49,7 @@ import {
 import { type Kept, withKept } from "../src/note/kept";
 import { tagsOf, withTags, type TagChange } from "../src/note/tags";
 import { kindOfFront } from "../src/note/kind";
-import { adoptedBy, turnInto, type TurnKind } from "../src/note/turn";
+import { adoptedBy, kindNow, turnInto, type TurnKind } from "../src/note/turn";
 import { type RelationChange, withRelations } from "../src/note/relations";
 import { type TaskChange, taskChangeFor, taskOf, withKeys, withTask } from "../src/note/task";
 import { weekDays, weekHolding, weekOf } from "../src/note/week";
@@ -265,12 +265,17 @@ interface TurnEdit {
   weekStart?: number;
 }
 
-/** Each turn of a list in order: a list is how a round trip is one case. */
-const turned = (text: string, edits: TurnEdit | TurnEdit[]): string =>
-  (Array.isArray(edits) ? edits : [edits]).reduce(
-    (t, e) => turnInto(t, e.to, { number: e.number, now: Date.parse(e.now), zone: e.zone, weekStart: e.weekStart ?? 1 }),
-    text,
-  );
+/**
+ * Each turn of a list in order: a list is how a round trip is one case. Refused when one would not
+ * read as the kind it asked for — a frontmatter YAML cannot read (#815) — which is the check
+ * `server/routes/turn.ts` makes before it writes.
+ */
+const turned = (text: string, edits: TurnEdit | TurnEdit[]): string | null =>
+  (Array.isArray(edits) ? edits : [edits]).reduce<string | null>((t, e) => {
+    if (t === null) return null;
+    const out = turnInto(t, e.to, { number: e.number, now: Date.parse(e.now), zone: e.zone, weekStart: e.weekStart ?? 1 });
+    return kindNow(out) === e.to ? out : null;
+  }, text);
 
 /** A task handed to an agent, or back to the person (#733): refused when it cannot be. */
 function handed(text: string, { to, at, text: line }: NonNullable<NoteEdit["hand"]>): string | null {

@@ -1,7 +1,9 @@
 import { availableParallelism } from "node:os";
 import { fileURLToPath, URL } from "node:url";
 
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+
+import { qaEnv } from "./qa/env";
 
 export default defineConfig({
   resolve: {
@@ -20,9 +22,18 @@ export default defineConfig({
     __ANYDAG_CLOUD__: JSON.stringify(process.env.ANYDAG_CLOUD_BUILD === "off" ? "" : "on"),
   },
   test: {
-    include: ["test/**/*.test.ts", "api/**/*.test.ts"],
-    /* Every answer of the local server held to its OpenAPI document (`test/server/spec.ts`). */
-    setupFiles: ["test/server/answers.setup.ts"],
+    /*
+     * `qa/` is the QA suite's property and sequence tests (`qa/README.md`): here at the gate's run
+     * count on a fixed seed (`qa/env.ts`), in this run rather than one of its own because they import
+     * what the unit suite has already imported — the server, the grammars, BlockNote — and a worker
+     * imports it once. `qa/phase2/` waits for sync's phase 2 (#840): `QA_PHASE2=1` runs it.
+     */
+    include: ["test/**/*.test.ts", "api/**/*.test.ts", "qa/**/*.test.ts"],
+    exclude: [...configDefaults.exclude, ...(process.env.QA_PHASE2 ? [] : ["qa/phase2/**"])],
+    env: qaEnv(),
+    /* Every answer of the local server held to its OpenAPI document (`test/server/spec.ts`), and every
+       property of `qa/` started from the one seed. */
+    setupFiles: ["test/server/answers.setup.ts", "qa/setup.ts"],
     environment: "node",
     /*
      * **Modules are shared between the files a worker runs, and up to four workers run them.**

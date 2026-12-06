@@ -22,8 +22,9 @@
  * **A write that means nothing is not a write**: each returns the text it was given, the same
  * string, when nothing would change — which is how the page knows not to save.
  *
- * Every writer refuses by throwing `TableError`, whose message names what was not there; the ops
- * layer (`ops.ts`) turns that into the route's 404.
+ * Every writer refuses by throwing `TableError`, whose message names what was not there, or what
+ * the write would have cost; the ops layer (`ops.ts`) turns that into the route's status — 404 for
+ * something that is not there, 400 for a write the table will not make.
  */
 import { serializeAttrs, type Attrs } from "../board/attrs";
 import {
@@ -43,7 +44,15 @@ import {
   type Table,
 } from "./parse";
 
-export class TableError extends Error {}
+export class TableError extends Error {
+  constructor(
+    message: string,
+    /** The route's answer: 404 when what was named is not there, 400 when the write is refused. */
+    readonly status: 400 | 404 = 404,
+  ) {
+    super(message);
+  }
+}
 
 /** The id alphabet the store uses (`store/ids.py`): no `i`, `l`, `o` or `u` to misread. */
 const ALPHABET = "0123456789abcdefghjkmnpqrstvwxyz";
@@ -419,9 +428,22 @@ export function addColumn(
   return { text: replaceGrid(text, tab, columns, rows), id };
 }
 
+/**
+ * A column taken out of its tab's grid, with its cells. **Never the last one while the tab has rows**
+ * (#817): a row is a line of the grid and its id is in its first cell, so a grid with no columns
+ * writes no rows, and the rows and their ids would go with it. It is refused in words instead, the
+ * same for the page, the CLI and MCP; a tab with no rows can lose its last column.
+ */
 export function removeColumn(text: string, tabId: string, columnId: string): string {
   const tab = tabOf(parseTable(text), tabId);
   const { index } = columnOf(tab, columnId);
+  if (tab.columns.length === 1 && tab.rows.length > 0) {
+    const rows = tab.rows.length === 1 ? "its row" : `its ${tab.rows.length} rows`;
+    throw new TableError(
+      `\`${columnId}\` is the last column of the tab \`${tab.id}\`, and ${rows} would go with it: add another column first, or delete the rows`,
+      400,
+    );
+  }
   const columns = tab.columns.map(columnInput).filter((_, i) => i !== index);
   const rows = tab.rows.map((r) => {
     const cells = r.cells.filter((_, i) => i !== index);

@@ -142,6 +142,43 @@ describe("POST /__board/turn", () => {
     expect((await post("/__board/turn", { name: "missing", to: "task" })).status).toBe(404);
   });
 
+  it("refuses a note whose properties do not read, for a task, an event and a project, and writes nothing (#815)", async () => {
+    const BROKEN = "---\ntitle: Budget: Q1\n---\nNumbers for the first quarter.\n";
+    write(env.root, "Budget Q1.md", BROKEN);
+    for (const to of ["task", "event", "project"]) {
+      const res = await post("/__board/turn", { name: "Budget Q1", to });
+      expect(res.status, to).toBe(400);
+      const got = await res.json();
+      expect(got.code).toBe("properties-unreadable");
+      expect(got.error).toBe('its properties do not read at line 2. Write it “title: "Budget: Q1"”.');
+      expect(text("Budget Q1"), to).toBe(BROKEN);
+    }
+    /* Dropped on This week, the same refusal, and still no write. */
+    const week = await post("/__board/turn", { name: "Budget Q1", to: "task", week: "2026-W49" });
+    expect(week.status).toBe(400);
+    expect((await week.json()).code).toBe("properties-unreadable");
+    expect(text("Budget Q1")).toBe(BROKEN);
+    /* No number was minted for it. */
+    write(env.root, "n.md", "# Plain\n");
+    expect((await turn({ name: "n", to: "task" })).task.number).toBe(1);
+    /* Turned into a note it is one already: nothing to refuse, nothing written. */
+    expect(await turn({ name: "Budget Q1", to: "note" })).toMatchObject({ files: [], from: "note" });
+    /* Fixed as the words say, it turns. */
+    write(env.root, "Budget Q1.md", BROKEN.replace("Budget: Q1", '"Budget: Q1"'));
+    expect((await turn({ name: "Budget Q1", to: "task" })).task).toMatchObject({ state: "inbox", number: 2 });
+  });
+
+  it("says where YAML stops reading, and to fix it, when quoting a value would not do (#815)", async () => {
+    const BROKEN = "---\ntags: [a, b\nstate: todo\n---\n";
+    write(env.root, "n.md", BROKEN);
+    const res = await post("/__board/turn", { name: "n", to: "project" });
+    expect(res.status).toBe(400);
+    const got = await res.json();
+    expect(got.code).toBe("properties-unreadable");
+    expect(got.error).toBe("its properties do not read at line 3, “state: todo”. Fix that line in the file.");
+    expect(text("n")).toBe(BROKEN);
+  });
+
   it("writes nothing for a note that is that kind already", async () => {
     write(env.root, "t.md", TASK);
     expect(await turn({ name: "t", to: "task" })).toMatchObject({ files: [], from: "task", to: "task" });

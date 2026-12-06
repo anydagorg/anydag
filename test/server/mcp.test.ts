@@ -277,6 +277,16 @@ describe("documents", () => {
     expect((await call(c, "turn_into", { name: t.name, to: "chore" })).error).toBeDefined();
   });
 
+  it("turn_into refuses a note whose properties do not read, in words, and writes nothing (#815)", async () => {
+    const c = await connect();
+    const broken = "---\ntitle: Budget: Q1\n---\nNumbers.\n";
+    write(env.root, "Budget Q1.md", broken);
+    const got = await call(c, "turn_into", { name: "Budget Q1", to: "task" });
+    expect(got.error).toContain('its properties do not read at line 2. Write it “title: "Budget: Q1"”.');
+    expect(got.error).toContain("(code: properties-unreadable)");
+    expect(fs.readFileSync(path.join(env.root, "Budget Q1.md"), "utf8")).toBe(broken);
+  });
+
   it("makes a plain note a task with the next number, and never gives one twice", async () => {
     const c = await connect();
     await call(c, "task_create", { title: "First" });
@@ -557,6 +567,22 @@ describe("the rest of the table", () => {
     const me = (await call(c, "whoami")).data;
     expect(me.vaults[0].id).toBe(env.vault.id);
     expect(me.read_only).toBe(false);
+  });
+
+  it("refuses the last column of a tab with rows, as the page does, and the file keeps every row (#817)", async () => {
+    const file = path.join(env.root, "deals.table.md");
+    const before =
+      "## Deals {#deals}\n\n| Name {#name} | Stage {#stage} |\n| --- | --- |\n| Acme {#r1} | Lead |\n| Globex {#r2} | Won |\n";
+    fs.writeFileSync(file, before);
+    const c = await connect();
+    const ops = [
+      { op: "removeColumn", tab: "deals", column: "name" },
+      { op: "removeColumn", tab: "deals", column: "stage" },
+    ];
+    const got = await call(c, "table_edit", { name: "deals", ops });
+    expect(got.error).toContain("`stage` is the last column of the tab `deals`, and its 2 rows would go with it");
+    expect(fs.readFileSync(file, "utf8")).toBe(before);
+    expect((await call(c, "table_get", { name: "deals" })).data.tabs[0].rows.map((r: any) => r.id)).toEqual(["r1", "r2"]);
   });
 });
 

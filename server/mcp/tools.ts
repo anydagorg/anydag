@@ -47,10 +47,10 @@ import {
   whoOf,
   withTask,
 } from "../../src/note/task";
-import { eventText } from "../../src/note/event";
+import { eventText, type NoteEvent } from "../../src/note/event";
 import { logText } from "../../src/note/log";
 import { repeatOf, untilOf, withSeries } from "../../src/note/repeat";
-import { occurrences } from "../../src/note/series";
+import { occurrences, untilProblem } from "../../src/note/series";
 import type { DayHolds, Mark, RangeAnswer, RangeEvent } from "../../src/calendar/range";
 import { remindProblem, withRemind } from "../../src/note/remind";
 import { matchKept, tieKey, tiesAsked, type KeptRow, type Tie } from "../../src/calendar/kept";
@@ -258,6 +258,19 @@ function eventBody(name: string, given: Record<string, unknown>): Record<string,
     if (value !== undefined) body[key] = value === "none" ? null : value;
   if (skip !== undefined) body.skip = skip;
   return body;
+}
+
+/**
+ * The event a create's text holds, refused when its end is before its start, or its `until` before
+ * the day its series starts (#818) — before the file is made, so nothing is written.
+ */
+function createdEvent(text: string, zone: string): NoteEvent {
+  const event = eventOf(text)!;
+  if (endsBeforeItStarts(event))
+    throw new ToolError(`\`${event.end}\` is before \`${event.start}\`: an event ends after it starts`);
+  const stops = untilProblem(event, zone);
+  if (stops) throw new ToolError(stops);
+  return event;
 }
 
 /** The words a `repeat` may be, for a refusal to say. */
@@ -1482,7 +1495,7 @@ const turnTools: Tool[] = [
   tool({
     name: "turn_into",
     description: withNote(
-      'Turn a note into `"note"`, `"task"`, `"event"` or `"project"` in one step, from any of the four. Only its `kind:` line changes — rewritten where it is, or taken out — and every other line stays, unread while it means nothing, so turning it back restores it exactly: a task turned into a note and back is the same file with the same number. Beside the kind, what the new kind needs and the file lacks is filled in: a task gets the vault\'s next number if it never had one and a state if it has no `state:` line (inbox, or todo from an event); an event made a task takes the day the event starts (and that day\'s week); a task made an event starts on its `day`, else its `due` date, else today, at the next whole hour, for an hour (a start the file already has on that day is kept); a note made a project with no state is active, and its name must be no other project\'s; a task made a project takes its sub-tasks with it — each one\'s `parent:` line becomes the project\'s `project:` line, and no file moves. The answer says what it was (`from`), what it is now, and `files`, every note written.',
+      'Turn a note into `"note"`, `"task"`, `"event"` or `"project"` in one step, from any of the four. Only its `kind:` line changes — rewritten where it is, or taken out — and every other line stays, unread while it means nothing, so turning it back restores it exactly: a task turned into a note and back is the same file with the same number. Beside the kind, what the new kind needs and the file lacks is filled in: a task gets the vault\'s next number if it never had one and a state if it has no `state:` line (inbox, or todo from an event); an event made a task takes the day the event starts (and that day\'s week); a task made an event starts on its `day`, else its `due` date, else today, at the next whole hour, for an hour (a start the file already has on that day is kept); a note made a project with no state is active, and its name must be no other project\'s; a task made a project takes its sub-tasks with it — each one\'s `parent:` line becomes the project\'s `project:` line, and no file moves. A note whose frontmatter YAML cannot read (`title: Budget: Q1`, a colon in a value) is refused with the line and its fix, and nothing is written: a `kind:` line there would read as nothing. The answer says what it was (`from`), what it is now, and `files`, every note written.',
     ),
     write: true,
     input: { name: z.string(), to: z.enum(TURN_KINDS), vault },
@@ -1773,9 +1786,7 @@ const eventTools: Tool[] = [
         text = withJoin(text, { project: projectLine(project, await kit.api("GET", "/__board/list", { vault: v })) });
       /* A reminder is its own line, after the event's (`withRemind`, #737). */
       if (remind !== undefined) text = withRemind(text, remind);
-      const event = eventOf(text)!;
-      if (endsBeforeItStarts(event))
-        throw new ToolError(`\`${change.end}\` is before \`${change.start}\`: an event ends after it starts`);
+      const event = createdEvent(text, zone);
       const name = inFolder(folder, titleStem(title) || "untitled");
       const got = await kit.api("POST", "/__board/create", { vault: v, body: { name, text, kind: "note" } });
       const tagged = await tagNew(kit, got.name, "note", tags, v);
