@@ -86,6 +86,8 @@ interface Column {
   look?(cell: Cell): Promise<void>;
   /** A write this column makes. */
   isWrite(request: Request): boolean;
+  /** The column writes what is typed without a commit, a moment after the last key: `deleted` waits for that write. */
+  writesAsTyped?: boolean;
   /**
    * `deleted`: the column's target is a row of the sidebar's listing, which the trash lists again. The listing is
    * held until the column's write has left the page, so the row, and the menu or box open on it, is still there to
@@ -158,6 +160,23 @@ async function keptOrKeepMine(column: Column, cell: Cell, text: string, shown: L
 const ready = (page: Page) =>
   page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
 
+/**
+ * Has the page load the rich field's editor, and waits for it (#946). A card's double-click and a quiz's field
+ * open it, and the first time it is a chunk of BlockNote: the dev server transforms it on the request, which on a
+ * loaded runner took more than the five seconds the editor is waited for. It is the app's own `preloadFieldEditor`,
+ * so what the click finds is the editor, as it does for a person whose page has been open a while. A built app has
+ * no `/src/` to import; there the call is a no-op and the page's own load stands.
+ */
+const warmFieldEditor = (page: Page) =>
+  page.evaluate(async () => {
+    try {
+      const { preloadFieldEditor } = (await import("/src/blocks/index.ts")) as typeof import("@/blocks");
+      await preloadFieldEditor();
+    } catch {
+      /* No source to import, or no chunk: the page loads it when it is asked to. */
+    }
+  });
+
 const post = (request: Request, ...paths: string[]) =>
   request.method() === "POST" && paths.includes(new URL(request.url()).pathname);
 
@@ -180,6 +199,7 @@ function noteLike(journey: string, name: string, leaf: string, front: string, bo
     },
     isRead: (url) => getsKind(url, "note"),
     isWrite: (r) => post(r, "/__board/put"),
+    writesAsTyped: true,
     async enter({ page }, typed) {
       await paragraph(page, body).click();
       await page.keyboard.press("End");
@@ -231,7 +251,9 @@ const board = {
 const boardInPlace: Column = {
   ...board,
   name: "board, in place",
+  writesAsTyped: true,
   async enter({ page }, text) {
+    await warmFieldEditor(page);
     await page.locator('[data-dag-item="card"]').dblclick();
     await expect(page.locator('[data-dag-card-text="card"] [contenteditable="true"]')).toBeFocused();
     await page.keyboard.press("Control+End");
@@ -295,7 +317,9 @@ const quiz: Column = {
   settle: ({ page }) => expect(page.locator('[data-dag-quiz-question="qvac"]')).toBeVisible({ timeout: 20_000 }),
   isRead: (url) => getsKind(url, "quiz"),
   isWrite: (r) => post(r, "/__board/put"),
+  writesAsTyped: true,
   async enter({ page }, text) {
+    await warmFieldEditor(page);
     const card = page.locator('[data-dag-quiz-question="qvac"]');
     await card.locator("[data-dag-quiz-row]").click();
     await card.locator("[data-dag-quiz-prompt]").click();
@@ -559,6 +583,9 @@ async function inject(column: Column, row: Row, cell: Cell): Promise<void> {
   }
 }
 
+/** How long the file is left alone once the page's own write is on disk, in ms: the feed lost a delete inside 30 ms and kept one at 100 (#947). */
+const AFTER_A_WRITE = 500;
+
 async function run(column: Column, row: Row, cell: Cell, text: string): Promise<void> {
   const { page } = cell;
   if (row === "first read") {
@@ -574,16 +601,25 @@ async function run(column: Column, row: Row, cell: Cell, text: string): Promise<
   const between = row === "deleted" || row === "locked";
   if (!between) await inject(column, row, cell);
   await column.enter(cell, text);
-  /* What an editor that writes as it is typed in had saved before the file went: the trash has it. */
+  /* What an editor that writes as it is typed in had saved before the file went: the trash has it. A quiz's field
+     writes about a second after the last key, a second and a half on a loaded runner: a wait of 1.5 s was a toss-up
+     whether its write landed before the file went or right after (#946). The wait ends the moment the text is there,
+     and is only as long as that for a column that writes as it is typed in. */
   const saved =
     row === "deleted" &&
     (await expect
-      .poll(() => fs.readFileSync(column.file!(cell).path, "utf8").includes(text), { timeout: 1_500 })
+      .poll(() => fs.readFileSync(column.file!(cell).path, "utf8").includes(text), {
+        timeout: column.writesAsTyped ? 4_000 : 1_500,
+      })
       .toBe(true)
       .then(
         () => true,
         () => false,
       ));
+  /* The cell is what the page says when the file goes after the page's write, or between typing and it; not the
+     server's gap for a delete right next to a write, which the feed does not report (#947). The write was seen
+     on disk a moment ago, before the page had its answer, so the wait starts from here. */
+  if (saved) await page.waitForTimeout(AFTER_A_WRITE);
   /* The file going to the trash makes the sidebar list the vault again, and the row it had open goes with the answer:
      the Move-to select under it, before `commit` has picked the folder. A loaded runner lets the listing win (#942).
      So the listing waits, and is let go once the write this column makes has been sent. */
