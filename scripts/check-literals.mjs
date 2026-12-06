@@ -143,7 +143,7 @@ const STRUCTURAL = {
 };
 /* A transition and an animation read a movement name, never a number typed beside one: the two
    arrival durations are `--dag-ui-motion-fast`/`-base`, the one easing is `-ease`, and the periods
-   that are not arrivals are the five chrome-local names in `24-motion.css` (#682). Only those are
+   that are not arrivals are the six chrome-local names in `24-motion.css` (#682, #733). Only those are
    allowed — a `var(--motion-…)` is not a licence to add a third duration under another name — and
    the declaration itself is checked against its value. */
 const MOTION_PART = "src/styles/chrome/24-motion.css";
@@ -153,6 +153,7 @@ const PERIODS = {
   "--motion-saved": "1.5s",
   "--motion-shake": "0.32s",
   "--motion-fresh": "1.6s",
+  "--motion-turn": "2.4s",
 };
 const MOTION = new Set([
   "var(--dag-ui-motion-fast)",
@@ -166,7 +167,7 @@ const MOTION_DECL = /(--motion-[a-z0-9-]+)\s*:\s*([^;{}]+)/g;
 const MOTION_PROPS =
   /(?<![\w-])(transition|transition-duration|transition-delay|animation|animation-duration|animation-delay)\s*:\s*([^;{}]+)/g;
 
-/* A declared `--motion-*` is one of the five, in `24-motion.css`, with the value the chrome already
+/* A declared `--motion-*` is one of the six, in `24-motion.css`, with the value the chrome already
    used. Anything else is a third duration under a new name, the hole the old check left open. The
    scan covers every stylesheet under `src/styles`, not only the chrome's: the diagram surface may
    not declare one either. */
@@ -177,7 +178,7 @@ for (const file of walk("src/styles", (name) => name.endsWith(".css"))) {
     const value = m[2].trim().replace(/\s*!important$/, "");
     const line = text.slice(0, m.index).split("\n").length;
     if (!(name in PERIODS)) {
-      findings.push({ file, line, what: "a motion name", text: `${name} is not one of the five periods` });
+      findings.push({ file, line, what: "a motion name", text: `${name} is not one of the six periods` });
     } else if (file !== MOTION_PART) {
       findings.push({ file, line, what: "a motion name", text: `${name} is declared outside ${MOTION_PART}` });
     } else if (value !== PERIODS[name]) {

@@ -130,7 +130,7 @@ export function InboxView(props: InboxProps) {
   );
   const openMenu = openRowMenu(locked, setMenu);
   const menuRows = (m: PropertyMenu) =>
-    propertyRows(m, { writes, projects, relate: pickers.relate, pickDate: pickers.pickDate, setState });
+    propertyRows(m, { writes, projects, relate: pickers.relate, pickDate: pickers.pickDate, setState, hand: pickers.handing });
   const drawRow = (r: Row, style?: CSSProperties) => (
     <TaskRow
       key={r.name}

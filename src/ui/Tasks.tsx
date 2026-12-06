@@ -1,4 +1,5 @@
 import { ChevronDown, FileText, MoreHorizontal, Plus, Search } from "lucide-react";
+import { worked } from "@/note/handoff";
 import {
   useCallback,
   useEffect,
@@ -404,6 +405,7 @@ export function TasksView({
           projects,
           relate: pickers.relate,
           pickDate: pickers.pickDate,
+          hand: pickers.handing,
           picked: () => board.follow(m.follow),
         });
     }
@@ -779,7 +781,12 @@ export function TaskRow({
       }}
       mark={
         <>
-          <StatusButton state={r.task.state} label={r.title} onState={onCheck ? (next) => onCheck(r, next) : undefined} />
+          <StatusButton
+            state={r.task.state}
+            label={r.title}
+            turning={worked(r.task)}
+            onState={onCheck ? (next) => onCheck(r, next) : undefined}
+          />
           {/* The number has its own width, filled or not, so the titles start together. */}
           <span className="dag-tasks__num" data-dag-task-number={r.task.number ?? ""}>
             {r.task.number ? numberText(r.task.number) : null}

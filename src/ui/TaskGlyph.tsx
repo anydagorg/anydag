@@ -61,10 +61,23 @@ const CIRCUMFERENCE = 2 * Math.PI * RING;
 const DOTTED = `0 ${(CIRCUMFERENCE / 12).toFixed(3)}`;
 const DASHED = `${((CIRCUMFERENCE / 8) * 0.55).toFixed(3)} ${((CIRCUMFERENCE / 8) * 0.45).toFixed(3)}`;
 
-export function TaskGlyph({ state, size = 14 }: { state: TaskState; size?: number }) {
+/**
+ * `turning`: an agent is working the task (#733, `worked` in `src/note/handoff.ts`), and the mark
+ * turns — the one thing on a task screen that loops, work in flight (decision 6.0). The turn is the
+ * style's (`data-dag-task-glyph-turning`, `chrome/12-tasks.css`), stopped by `prefers-reduced-motion`.
+ */
+export function TaskGlyph({ state, size = 14, turning = false }: { state: TaskState; size?: number; turning?: boolean }) {
   const part = CORE_FILLED[state];
   return (
-    <svg width={size} height={size} viewBox="0 0 16 16" className="dag-task-glyph" data-status={state} aria-hidden="true">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      className="dag-task-glyph"
+      data-status={state}
+      data-dag-task-glyph-turning={turning ? "" : undefined}
+      aria-hidden="true"
+    >
       <circle
         cx={8}
         cy={8}
@@ -106,17 +119,20 @@ export function StatusButton({
   onState,
   size = 14,
   label,
+  turning,
 }: {
   state: TaskState;
   onState?(next: TaskState): void;
   size?: number;
   /** What the task is called, so the checkbox is named after it. */
   label?: string;
+  /** An agent is working it (#733): the mark turns. */
+  turning?: boolean;
 }) {
   if (!onState) {
     return (
       <span className="dag-task-status" data-dag-task-status={state} title={STATE_LABEL[state]}>
-        <TaskGlyph state={state} size={size} />
+        <TaskGlyph state={state} size={size} turning={turning} />
       </span>
     );
   }
@@ -140,7 +156,7 @@ export function StatusButton({
         onState(next);
       }}
     >
-      <TaskGlyph state={state} size={size} />
+      <TaskGlyph state={state} size={size} turning={turning} />
     </button>
   );
 }

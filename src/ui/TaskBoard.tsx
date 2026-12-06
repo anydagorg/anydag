@@ -12,6 +12,7 @@ import {
 
 import { createNote } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
+import { worked } from "@/note/handoff";
 import { withJoin } from "@/note/project";
 import { withTags } from "@/note/tags";
 import { finished, numberText, overdue, PRIORITY_LABEL, STATE_LABEL, titleStem, withTask, type TaskState } from "@/note/task";
@@ -576,6 +577,12 @@ function Card({
       ) : null}
       <span className="dag-tasks__card-num" data-dag-task-number={r.task.number ?? ""}>
         {r.task.number ? numberText(r.task.number) : null}
+        {worked(r.task) ? (
+          /* No state mark on a card — its column says the state — but one an agent is working turns (#733). */
+          <span className="dag-tasks__card-turn" role="img" aria-label="With an agent">
+            <TaskGlyph state={r.task.state} size={12} turning={worked(r.task)} />
+          </span>
+        ) : null}
       </span>
       <button type="button" className="dag-tasks__card-title" data-dag-task-open={r.name} onAuxClick={middle(onOpen)}>
         {r.title}

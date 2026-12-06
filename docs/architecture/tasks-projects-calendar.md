@@ -79,7 +79,8 @@ removed it, because the places are in the sidebar now.
   drawn as the text it is. Typed alone into the find-and-run card (`#31`), the card offers that task
   and Enter opens it.
 - **Who** is an agent's name, or none: the person's own. It is written as every YAML reads it back
-  (`scalarOf`, the tags writer's rule).
+  (`scalarOf`, the tags writer's rule). `assistant` is the app's own Assistant (#733, *A task handed
+  to an agent* below).
 - **Where a new task goes.** **A task lands where it was made** (T4.0, `landingOf` in
   `src/note/task.ts`): made from anywhere, in Inbox; made in This week, in Todo and in that week
   (`week:`); made in a project, in that project's Backlog. A task made in no project goes in the
@@ -835,7 +836,7 @@ split is inside the page, never the side panel, so the side panel stays Details 
 - **The task is its page** (`NoteView`, the same component as `?note=`), so the column is one, beside
   the list and as a page: the title with its number after it (`data-dag-note-number`), the property
   line (#679) — status, priority, project, milestone (when the project has milestones), week, day
-  (once there is a week), due, who (a fact until *Hand to*, #733), tags — then the description in the
+  (once there is a week), due, who (*Hand to*, *A task handed to an agent* below), tags — then the description in the
   note's editor, the sub-tasks (`SubtaskSection`, `src/ui/TaskSections.tsx`) and the log
   (`TaskLogSection`).
 
@@ -868,6 +869,54 @@ Names claimed, grepped first: `dag-tasks-split*`, `data-dag-tasks-split`, `data-
 `dag-note-view__titled`, `dag-note-view__number`, `data-dag-note-number`, `dag-note-view__sections`,
 `dag-note-view__more`, `data-dag-task-sections`, `dag-tasksec*`, `data-dag-tasksec-refused`,
 `dag-tasklog*`, `data-dag-tasklog*`, `data-dag-subtask*`, `data-by` on a log line.
+
+### A task handed to an agent (#733)
+
+**A task is handed to an agent by writing its `who:`, and the file is the whole record** (decisions
+T1.2 and T6.2). There is no queue, no screen of agents and no state of the app's own: a task an agent
+works is **In progress with a `who:`** (`worked`, `src/note/handoff.ts`), and a task back is **In
+review with no `who:`**, after a line saying what was done. Every page draws that from the file — the
+mark turns, *Waiting for you* is heavy — so a hand-over made by the Assistant, by an agent outside
+the app or by hand in an editor reads the same.
+
+- **Two writes, one module.** `handedTo` puts the task In progress, writes `who:`, and logs the
+  hander's line (a line sending it back), then `Todo to In progress` and `Handed to <who>`;
+  `handedBack` takes `who:` out, puts it In review, and logs what was done, then `In progress to In
+  review` and `Back from <who>`. A task finished meanwhile stays finished; only the `who:` goes.
+  Both are format code (`src/note/`), bundled into the server, the CLI and the conformance suite
+  (`spec/note.md`, *Handing a task over*). `server/handoff.ts` is where they meet the vault: one write
+  each, a number minted when the task has none, with the sha1 `base` the page read (a stale one is a
+  409 and nothing is written) or recomputed over whatever beat it (an agent, the Assistant's end).
+- **Refused, never forced**: a task another agent holds is a 409 `held` (*#28 is with codex: it hands
+  it back first, or the person takes it back*); handing back a task nobody holds is a 409
+  `not-handed`; a note that is no task is a 400.
+- **An agent outside the app** takes a task with `POST /__board/task/take {name, who, text?, base?}`
+  (`task_take`), reports with `POST /__board/task/log` (`task_log`) and hands it back with
+  `POST /__board/task/back {name, text?, base?}` (`task_hand_back`, whose `text` is what it did).
+  `who: assistant` is the app's own and refused there (400 `assistant`). `task_list` filters by `who`
+  (`none` is the person's own), so an agent finds its own work.
+- **The app's Assistant** is handed a task with `POST /__board/task/hand {name, text?, base?,
+  provider?, model?, effort?}`: it checks a model is set up **before it writes a byte** (409
+  `no-model`, saying what is missing), takes the task as `assistant`, and starts a turn in the chat
+  tied to the task, whose message is the task's number, title and description. The turn's end hands
+  it back. How a chat is tied to a task, and how a turn that never ends is handed back, is in
+  `assistant.md` (*A chat tied to a task*).
+- **However the work ends, the task comes back the same way**: done (its report in the log), stopped,
+  failed (*Stopped before it finished: …*), taken back by the person (`/task/back`, which also stops
+  the Assistant's turn), or the app closed under it (handed back as the server shuts, and, after a
+  crash, when the vault next opens). The person is never left with a task that says an agent has it
+  when none does.
+- **On the page** (`src/ui/TaskHand.tsx`): *Hand to* is the property line's *who* word and a row in
+  a task's menu, *Send back…* a dialog with the line that goes first in the log, *Take back* and *Open
+  the chat* while the Assistant holds it. The page writes none of it: it flushes the task's own save
+  first, then sends the route with the `base` it holds. What the person sees is in `DESIGN.md`
+  (*A task handed to an agent*).
+
+Names claimed, grepped first: `POST /__board/task/take`, `/task/back`, `/task/hand`, the MCP tools
+`task_take` and `task_hand_back`, `who: assistant`, `data-dag-task-glyph-turning`,
+`data-dag-fileline-who`, `data-dag-hand-menu`, `data-dag-hand-missing`, `data-dag-hand-notice`,
+`data-dag-task-menu-hand`, `dag-sendback*`, `data-dag-sendback*`, `--motion-turn`, and the home key
+`chat-task-hands`.
 
 ### The keys and the drags (#729)
 
