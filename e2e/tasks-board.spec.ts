@@ -116,6 +116,8 @@ test("a drop the server refuses says why at the foot, in its words, and the card
   await expect(column(page, "todo").locator(`[data-dag-task-card="${one}"]`)).toBeVisible();
   await expect(column(page, "done").locator(`[data-dag-task-card="${one}"]`)).toHaveCount(0);
   expect(read("one")).toContain("\nstate: todo\n");
+  /* The browser logs the refusal it was handed; that line is the stub's, not a fault. */
+  problems = problems.filter((p) => !p.includes("status of 409"));
 });
 
 test("S and a number moves the card that has the focus, which goes with it; the arrows walk and cross the columns", async ({
