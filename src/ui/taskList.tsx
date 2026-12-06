@@ -50,7 +50,7 @@ import { restoreFromTrash } from "./trashApi";
 const SETTLE_MS = 5000;
 
 /** A key a task page answers is bare, and never one typed into a field. */
-const isTyping = (t: EventTarget | null): boolean =>
+export const isTyping = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 /** The New task row's folder, and the moment a task just made is tinted where it landed. */
@@ -521,7 +521,7 @@ export interface ListKeys {
 }
 
 /** Space is the leader's: nothing here hears it or the key after it. */
-function leaderTakes(key: string, leader: { current: boolean }): boolean {
+export function leaderTakes(key: string, leader: { current: boolean }): boolean {
   if (key === " ") {
     leader.current = !leader.current;
     return true;
@@ -1039,6 +1039,7 @@ export function TaskLayers<M extends UpMenu>({
   dialog,
   onMade,
   split,
+  quiet = false,
 }: {
   list: BoardTree;
   writes: TaskWrites;
@@ -1059,10 +1060,12 @@ export function TaskLayers<M extends UpMenu>({
   onMade(name: string, open: boolean): void;
   /** The page's split (#727), for find and run's rows that open a task as a page or close it. */
   split?: Split;
+  /** The calendar (#747): what stands over a task, without a task page's own rows and drag. */
+  quiet?: boolean;
 }) {
   const locked = useLocked();
-  useTaskCommands({ byName, selection, writes, locked, menuFor, relate: pickers.relate, split });
-  useTaskDrag({ list, byName, selection, writes, locked });
+  useTaskCommands({ byName, selection, writes, locked, menuFor, relate: pickers.relate, split }, quiet);
+  useTaskDrag({ list, byName, selection, writes, locked }, quiet);
   return (
     <>
       {selection.selected.size && bulk ? (

@@ -1,6 +1,7 @@
 import { BINDINGS, bindingOn, LEADER_LABEL } from "@/edit/bindings";
 import { useAi } from "@/settings/useAi";
 import { APP_CHORDS, sheetKey } from "@/ui/appKeys";
+import { CAL_KEYS } from "@/ui/calendarKeys";
 import { TASK_KEYS } from "@/ui/taskKeys";
 
 /**
@@ -120,6 +121,17 @@ const SECTIONS: { title: string; rows: [string, string[]][] }[] = [
       ["Into this week, into a project, or under another task as a sub-task", ["drag a row"]],
       ["Picked for today, or back to Left this week", ["drag a row between them"]],
       ["Make a note a task in Inbox or in this week", ["drag it from the files"]],
+    ],
+  },
+  {
+    /* The calendar's (#747): written from `ui/calendarKeys.ts`, the table its handler and find and run
+       read. On a task, every key of Tasks above means what it means there. */
+    title: "Calendar",
+    rows: [
+      ...Object.values(CAL_KEYS).map((k): [string, string[]] => [k.label, k.cap.replace("Ctrl+", "⌃").split(" ")]),
+      ["An event to another day or hour, or its lower edge to change its end", ["drag it"]],
+      ["A task to a day, between days, back to the side, or onto next week", ["drag it"]],
+      ["A deadline, a milestone or a target to another day", ["drag its mark"]],
     ],
   },
   {

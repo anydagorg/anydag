@@ -95,47 +95,44 @@ function swallowClick(): void {
   setTimeout(() => removeEventListener("click", stop, { capture: true }), 0);
 }
 
-/** One press on a task, followed until it is let go. */
-function follow(e: PointerEvent, source: NonNullable<ReturnType<typeof pressed>>, state: () => Drag): void {
-  const first = state();
-  const row = first.byName.get(source.name);
-  if (!row) return;
-  const rows = first.selection.selected.has(row.name) ? first.selection.targetsFor(null) : [row];
-  const held = new Set(rows.map((r) => r.name));
-  const scroller = source.el.closest<HTMLElement>("[data-dag-tasks-scroller]");
+/** What a held thing asks of {@link holdDrag}: its words, what it paints and what letting go does. */
+export interface Hold {
+  /** The page it scrolls while the pointer is near its edge. */
+  scroller: HTMLElement | null;
+  /** What the chip by the pointer calls it. */
+  words: string;
+  /** The drag began: paint what is held. */
+  begin(): void;
+  /** The pointer is at `at`: mark what it is over, say it on the chip, and take the last marks off. */
+  aim(at: { x: number; y: number }, chip: Chip): void;
+  /** It is let go at `at`, and was not put down with Escape. */
+  drop(at: { x: number; y: number }): void;
+  /** It is over, let go or put down: take every mark off. May be called twice. */
+  end(): void;
+}
+
+/**
+ * One thing held until it is let go — Tasks' and the calendar's alike: a chip by the pointer, the page
+ * gliding at its edge, Escape putting it down, and the click the release would send swallowed. What
+ * is held, what it is over and what letting go does are the caller's (`Hold`).
+ */
+export function holdDrag(e: PointerEvent, h: Hold): void {
   let chip: Chip | null = null;
   let at = { x: e.clientX, y: e.clientY };
-  let verdict: Verdict | null = null;
-  let unmark = () => undefined as void;
   let frame = 0;
   let cancelled = false;
-
-  const aim = () => {
-    unmark();
-    const d = state();
-    const called: ProjectCalled = (name) => (d.list.projects[name] ? (d.list.titles[name] ?? name) : null);
-    const hit = document.elementFromPoint(at.x, at.y);
-    /* A card moved over its board is the board's own drag (a column is a state): only the sidebar is ours. */
-    const spot = placeUnder(hit, called, !source.card) ?? (source.card ? null : onPage(hit, source.el, held, d.byName));
-    verdict = spot ? dropOf(rows, spot.target, d.now, d.list.tasks) : null;
-    unmark = spot ? markDrop(spot.el, verdict) : () => undefined;
-    chip?.say(verdict);
-  };
   const scroll = () => {
     frame = 0;
-    if (cancelled || !glide(scroller, at.x, at.y)) return;
-    aim();
+    if (cancelled || !chip || !glide(h.scroller, at.x, at.y)) return;
+    h.aim(at, chip);
     frame = requestAnimationFrame(scroll);
   };
   const stop = () => {
     cancelled = true;
     cancelAnimationFrame(frame);
-    unmark();
-    verdict = null;
     chip?.remove();
     chip = null;
-    for (const name of held)
-      document.querySelector(`[data-dag-task-row="${CSS.escape(name)}"]`)?.removeAttribute("data-dag-taskheld");
+    h.end();
     removeEventListener("keydown", onKey, true);
   };
   /* Escape puts it down where it came from. */
@@ -145,27 +142,21 @@ function follow(e: PointerEvent, source: NonNullable<ReturnType<typeof pressed>>
     k.stopImmediatePropagation();
     stop();
   };
-
   startDrag(e, {
     onMove(ev, started) {
       if (cancelled) return;
       at = { x: ev.clientX, y: ev.clientY };
       if (started) {
-        chip = taskChip(rows.length === 1 ? row.title : `${rows.length} tasks`);
-        for (const name of held)
-          document.querySelector(`[data-dag-task-row="${CSS.escape(name)}"]`)?.setAttribute("data-dag-taskheld", "");
+        chip = taskChip(h.words);
+        h.begin();
         addEventListener("keydown", onKey, true);
       }
       chip!.at(at.x, at.y);
-      aim();
+      h.aim(at, chip!);
       if (!frame) frame = requestAnimationFrame(scroll);
     },
     onDrop() {
-      const done = verdict;
-      if (cancelled || !done) return;
-      const d = state();
-      if (d.locked) return void refuseLocked();
-      void d.writes.move(done, rows);
+      if (!cancelled) h.drop(at);
     },
     onEnd() {
       /* Dropped, or put down with Escape: the release is still the drag's. */
@@ -175,8 +166,56 @@ function follow(e: PointerEvent, source: NonNullable<ReturnType<typeof pressed>>
   });
 }
 
-export function useTaskDrag(on: Omit<Drag, "now">): void {
-  const live = useTabActive();
+/** One press on a task, followed until it is let go. */
+function follow(e: PointerEvent, source: NonNullable<ReturnType<typeof pressed>>, state: () => Drag): void {
+  const first = state();
+  const row = first.byName.get(source.name);
+  if (!row) return;
+  const rows = first.selection.selected.has(row.name) ? first.selection.targetsFor(null) : [row];
+  const held = new Set(rows.map((r) => r.name));
+  const scroller = source.el.closest<HTMLElement>("[data-dag-tasks-scroller]");
+  let verdict: Verdict | null = null;
+  let unmark = () => undefined as void;
+  const mark = (name: string, held: boolean) => {
+    const el = document.querySelector(`[data-dag-task-row="${CSS.escape(name)}"]`);
+    if (held) el?.setAttribute("data-dag-taskheld", "");
+    else el?.removeAttribute("data-dag-taskheld");
+  };
+
+  holdDrag(e, {
+    scroller,
+    words: rows.length === 1 ? row.title : `${rows.length} tasks`,
+    begin() {
+      for (const name of held) mark(name, true);
+    },
+    aim(at, chip) {
+      unmark();
+      const d = state();
+      const called: ProjectCalled = (name) => (d.list.projects[name] ? (d.list.titles[name] ?? name) : null);
+      const hit = document.elementFromPoint(at.x, at.y);
+      /* A card moved over its board is the board's own drag (a column is a state): only the sidebar is ours. */
+      const spot = placeUnder(hit, called, !source.card) ?? (source.card ? null : onPage(hit, source.el, held, d.byName));
+      verdict = spot ? dropOf(rows, spot.target, d.now, d.list.tasks) : null;
+      unmark = spot ? markDrop(spot.el, verdict) : () => undefined;
+      chip.say(verdict);
+    },
+    drop() {
+      const done = verdict;
+      if (!done) return;
+      const d = state();
+      if (d.locked) return void refuseLocked();
+      void d.writes.move(done, rows);
+    },
+    end() {
+      unmark();
+      verdict = null;
+      for (const name of held) mark(name, false);
+    },
+  });
+}
+
+export function useTaskDrag(on: Omit<Drag, "now">, quiet = false): void {
+  const live = useTabActive() && !quiet;
   const now = usePlanNow();
   const state = useRef<Drag>({ ...on, now });
   state.current = { ...on, now };
