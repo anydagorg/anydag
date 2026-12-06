@@ -32,7 +32,7 @@ test names its issue.
 | F-08 | J-EVENTS | An `until:` before the series starts is accepted, and the event then is on no day at all | input coerced instead of refused | medium | #818, fixed (#864) (#313 is the feature) |
 | F-09 | J-SYNC | After renames on two devices, a document's id can be on no file: its `dag:` links dangle | data loss (references) | medium | #819 (#18 closed, a flake) |
 | F-04 | J-TASKS | Two parent / blocked-by writes at once can make a loop the app refuses one at a time | illegal transition allowed | low | #820 |
-| F-11 | J-BOARDS | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821 (#437, #442 are other cascades) |
+| F-11 | J-DIAGRAM | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821 (#437, #442 are other cascades) |
 | F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | #822 |
 | F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | #823 |
 | F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824 |
@@ -60,7 +60,7 @@ test names its issue.
 
 ### F-05 — An emptied Obsidian properties block hides the text under it
 
-- **Journey:** J-NOTES (SM-DOC, open).
+- **Journey:** J-NOTES (SM-SAVE, open).
 - **Steps:** a note `---\n---\n# Meeting\nAgenda: budget\n\n---\n\nMore text after the rule.\n`
   (Obsidian leaves `---\n---` when every property is removed). Open it.
 - **Expected:** an empty frontmatter block; the heading, the line and the rule shown.
@@ -76,7 +76,7 @@ test names its issue.
 
 ### F-07 — Deleting a table's last column deletes every row
 
-- **Journey:** J-TABLES (SM-DOC, table ops).
+- **Journey:** J-TABLES (SM-SAVE, table ops).
 - **Steps:** a table with columns *Name*, *Stage* and two rows. Column menu → *Delete column…* →
   *Delete it and 2 values* on *Name*, then the same on *Stage*.
 - **Expected:** the last column refused, or the rows kept (their ids are what links and agents name).
@@ -138,7 +138,7 @@ test names its issue.
 
 ### F-11 — A stray backtick swallows the next line of a diagram
 
-- **Journey:** J-BOARDS.
+- **Journey:** J-DIAGRAM.
 - **Steps:** a `flow` fence `step a "A"` / `` ` `` / `step b "B"` / `a --> b`.
 - **Expected:** an error on line 2; `b` declared; the edge drawn.
 - **Actual:** `step b` is never declared, and the edge's `E_UNKNOWN_ID` is reported on line 3

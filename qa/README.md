@@ -1,8 +1,80 @@
-# `qa/` — testing AnyDag the way a person uses it
+# `qa/` — what AnyDag promises, and how it is held to it
 
-The QA baseline (#814): property and sequence tests over the product's promises, the findings they
-made, and how a new one is handled. The findings are in [`findings.md`](findings.md), the journeys in
-[`workflows.md`](workflows.md), the models in [`state-machines.md`](state-machines.md).
+The QA baseline (#814): the lists that say what AnyDag must do, the bar every journey clears, and the
+property and sequence tests that hold it. This directory is the source of truth for all of it.
+`CONTRIBUTING.md` points here for the bar a feature is held to.
+
+## The lists
+
+Four lists, agreed on 6 December 2026, one layer at a time. Each layer cites the one before it.
+
+| File | List | Count |
+|---|---|---|
+| [`promises.md`](promises.md) | what a person can rely on | P1–P15 (P12 is phase 2) |
+| [`workflows.md`](workflows.md) | the journeys: what a person comes to do | 27: 26 in phase 1, J-SYNC in phase 2 |
+| [`state-machines.md`](state-machines.md) | the machines behind the journeys, as states × events | 16 (six are stubs, #832; SM-SYNC is phase 2) |
+| [`properties.md`](properties.md) | the rules a generated input must keep | PR1–PR24 (PR24 is phase 2) |
+| [`findings.md`](findings.md) | the defects the workflow testing found | F-01–F-11 |
+
+A promise is kept by journeys; a journey runs on state machines; a property holds a promise on a
+journey. A change that adds or changes any of them changes the list in the same pull request.
+
+## The bar
+
+A journey is **baselined** when these six checks pass, or one has a written exception (below). Every
+future feature is held to the same six.
+
+| | Check | What it means | Held by |
+|---|---|---|---|
+| **B1** | **Happy path** | the journey runs end to end in the `@smoke` tier | the e2e suite (#839) |
+| **B2** | **Its state machine** | written as states × events with every empty cell decided, and driven by a model or property test. Each finding is an `it.fails` test until it is fixed | [`state-machines.md`](state-machines.md), `qa/` (#832, #834, #835) |
+| **B3** | **Failure states** | a failed first read, a refused write, a 409, deleted elsewhere, server gone and locked each show the one form (#665), keep what was typed, and offer a next step | the failure-state matrix and `check:states` (#833) |
+| **B4** | **Its files** | what it writes round-trips and passes `spec/` conformance, including on generated files | `qa/props/`, `spec/`, `test/spec-conformance.test.ts` (#836) |
+| **B5** | **Its look** | every surface it touches at 1440, 1024 and 390 px in four themes, with no "must fix" from the visual review against [`DESIGN.md`](../DESIGN.md) and [`docs/design-refresh/DECISIONS.md`](../docs/design-refresh/DECISIONS.md) | `scripts/visual-review.mjs` (#830) |
+| **B6** | **An agent can do it** | the same journey works through the routes MCP calls, and those routes, fuzzed from `docs/api/local.openapi.json`, refuse bad input with a 400 | `test/parity.test.ts`, `qa/server/` (#837) |
+
+- **An exception is written.** A check a journey does not pass, and will not yet, is named in the issue
+  that stays open for it — the journey, the check, why, and what ends it. A pull request that relies on
+  one links that issue. Without a written exception the journey is not baselined.
+- **The merge queue runs the checks a change reaches.** A pull request runs only the QA checks for the
+  journeys its change reaches; a release runs all of them (#828).
+- **A feature meets the bar before it merges.** *Definition of Ready* and *Definition of Done* in
+  [`CONTRIBUTING.md`](../CONTRIBUTING.md): the issue names its journey and the promises it touches; the
+  pull request shows its checks pass, or writes the exception.
+- **An escaped bug adds a row** to the failure checklist, and its journey stops counting as baselined
+  until it is fixed.
+
+## Stable means
+
+The baseline is done, and the feature freeze ends, when all of these hold:
+
+1. **No open data-loss or `severity: major` bug**, and every open bug names its journey.
+2. **Every journey is baselined** — the 26 of phase 1: B1–B6 pass, or an exception is written.
+3. **Three nightlies in a row are green:** the full e2e suite and the `qa/` suite at its high run
+   counts (10,000 on random seeds). The convergence harness on 10,000 seeds joins in phase 2.
+4. **No open flaky test.**
+5. **The whole-app visual review has no "must fix"** (`scripts/visual-review.mjs --all`).
+
+Then it is tagged as the baseline release, and from then on the release health report says how many
+journeys are baselined (`docs/metrics/README.md`).
+
+While it is not true, only issues in the *QA baseline* milestone are made `status: ready`: fixes, and the
+QA work. Look and reach (P14, P15) block a release only on a "must fix".
+
+## Phase 1 and phase 2
+
+| | Phase 1 — this baseline | Phase 2 — after it (#840) |
+|---|---|---|
+| **The app** | running locally only, with `ANYDAG_CLOUD=off` | sync, the logs and the feedback relay |
+| **Journeys** | the 26 of `workflows.md` | J-SYNC |
+| **Promises** | P1–P11, P13–P15; P9 on the local server (the token and `Host` gate, opening writes nothing) | P12; the rest of P9 (logs, the relay) |
+| **State machines** | fifteen | SM-SYNC |
+| **Properties** | PR1–PR23 | PR24, and the convergence harness on 10,000 seeds |
+
+`ANYDAG_CLOUD=off` is the build's feature switch (`server/features.ts`): the journeys and checks of
+phase 1 are run on the app without the features that talk to an AnyDag server. The unit suite itself
+still runs with it on (`scripts/checks.sh`), so the routes those features add stay held by parity.
+Phase 2 starts when #814 closes.
 
 ## The suite
 
@@ -20,7 +92,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
-| `props/grammar.test.ts` | 12 grammars on generated sources, G1–G3; F-11 | J-BOARDS |
+| `props/grammar.test.ts` | 12 grammars on generated sources, G1–G3; F-11 | J-DIAGRAM |
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04 | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
@@ -113,7 +185,7 @@ request that found it files it and commits it as above.
 | F-10 | #825 | `ui/window-row.test.ts` | fixed (#865): a plain test |
 | F-11 | #821 | `props/grammar.test.ts` | `it.fails` |
 
-## Phase 2
+## The phase 2 tests
 
 Sync and the server features are tested after this baseline (#840). Until then:
 
