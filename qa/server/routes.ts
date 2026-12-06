@@ -150,9 +150,10 @@ export function comparable(root: string): Record<string, string> {
     .filter((id): id is string => !!id)
     .map((id) => {
       const e = JSON.parse(bytes[`.anydag/trash/${id}/entry.json`]!) as Json;
-      return { id, label: `${e.kind}:${e.name}`, deleted: String(e.deleted) };
+      return { id, label: `${e.kind}:${e.name}`, deleted: String(e.deleted), holds: JSON.stringify(e.holds ?? null) };
     })
-    .sort((x, y) => x.deleted.localeCompare(y.deleted) || x.label.localeCompare(y.label));
+    /* Two entries of one name deleted in one second are told apart by what each holds. */
+    .sort((x, y) => x.deleted.localeCompare(y.deleted) || x.label.localeCompare(y.label) || x.holds.localeCompare(y.holds));
   const seen = new Map<string, number>();
   const named = new Map<string, string>();
   for (const e of entries) {

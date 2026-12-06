@@ -35,7 +35,7 @@ import path from "node:path";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 import fc from "fast-check";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { BOARD } from "../../test/server/helpers";
 import { finding } from "../finding";
@@ -379,13 +379,17 @@ function bends(route: string, schema: Json | null): fc.Arbitrary<Bend> {
     });
   if (dates.length)
     out.push({
-      arbitrary: fc.tuple(sent, fc.constantFrom(...dates), fc.constantFrom(...NOT_DAYS)).map(([x, field, v]) => ({
-        query: x.query,
-        body: { ...x.body, [field]: v },
-        kind: "bad-date" as const,
-        field,
-        plain: x,
-      })),
+      arbitrary: fc
+        .tuple(sent, fc.constantFrom(...dates), fc.constantFrom(...NOT_DAYS))
+        .map(([x, field, v]) => ({
+          query: x.query,
+          body: { ...x.body, [field]: v },
+          kind: "bad-date" as const,
+          field,
+          plain: x,
+        }))
+        /* An `until` sent with `repeat: null` ends a repeat the same write removes: it is not read. */
+        .filter((x) => !(x.field === "until" && x.body.repeat === null)),
       weight: 2,
     });
   if (strings.length)
@@ -543,7 +547,10 @@ const tooLong = (route: string, b: Bend): boolean =>
 
 /** F-47: a folder made where a file is, or a name that runs through one (`f.pdf/x`). */
 const throughAFile = (route: string, b: Bend): boolean => {
-  const values = Object.values(b.body).filter((v): v is string => typeof v === "string");
+  /* Read as F-43 reads them: `["f.pdf"]` is `f.pdf`. */
+  const values = Object.values(b.body).map((v) =>
+    typeof v === "string" ? v : Array.isArray(v) && v.every((x) => typeof x === "string") ? v.join(",") : "",
+  );
   if (route === "POST /__board/mkdir" && values.includes("f.pdf")) return true;
   return (
     [
@@ -682,6 +689,16 @@ describe("PR18: routes refuse, and never coerce", () => {
 /* -- findings ----------------------------------------------------------------------------------- */
 
 describe("findings", () => {
+  /** A 500 is logged with its stack: kept out of the run's output, and the log put back after. */
+  const quiet = async (fn: () => Promise<void>) => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await fn();
+    } finally {
+      log.mockRestore();
+    }
+  };
+
   const post = async (
     at: string,
     body: unknown,
@@ -740,28 +757,32 @@ describe("findings", () => {
     }
   });
 
-  finding("F-46", 913, "opening or making a vault at a path too long for the disk is refused in words, not a 500", async () => {
-    const long = path.join(OUTSIDE, "x".repeat(300));
-    for (const [at, body] of [
-      ["/api/vaults/open", { path: long }],
-      ["/api/vaults/create", { parent: long, name: "made" }],
-    ] as const) {
-      const { a } = await post(at, body);
-      expect(a.status, `${at} → ${JSON.stringify(a.body)}`).toBeLessThan(500);
-    }
-  });
+  finding("F-46", 913, "opening or making a vault at a path too long for the disk is refused in words, not a 500", () =>
+    quiet(async () => {
+      const long = path.join(OUTSIDE, "x".repeat(300));
+      for (const [at, body] of [
+        ["/api/vaults/open", { path: long }],
+        ["/api/vaults/create", { parent: long, name: "made" }],
+      ] as const) {
+        const { a } = await post(at, body);
+        expect(a.status, `${at} → ${JSON.stringify(a.body)}`).toBeLessThan(500);
+      }
+    }),
+  );
 
-  finding("F-47", 914, "a folder made where a file is, or a name through a file, is refused in words, not a 500", async () => {
-    for (const [at, body] of [
-      ["/__board/mkdir", { name: "f.pdf" }],
-      ["/__board/mkdir", { name: "f.pdf/x" }],
-      ["/__board/mvdir", { name: "Notes", to: "f.pdf/x" }],
-      ["/__board/create", { name: "f.pdf/x", kind: "note", text: "x" }],
-      ["/__board/rename", { name: "Notes/a", kind: "note", to: "f.pdf/x" }],
-    ] as const) {
-      const { a, before, bytes } = await post(at, body);
-      expect(a.status, `${at} ${JSON.stringify(body)} → ${JSON.stringify(a.body)}`).toBeLessThan(500);
-      expect(bytes, `${at} ${JSON.stringify(body)} wrote`).toEqual(before);
-    }
-  });
+  finding("F-47", 914, "a folder made where a file is, or a name through a file, is refused in words, not a 500", () =>
+    quiet(async () => {
+      for (const [at, body] of [
+        ["/__board/mkdir", { name: "f.pdf" }],
+        ["/__board/mkdir", { name: "f.pdf/x" }],
+        ["/__board/mvdir", { name: "Notes", to: "f.pdf/x" }],
+        ["/__board/create", { name: "f.pdf/x", kind: "note", text: "x" }],
+        ["/__board/rename", { name: "Notes/a", kind: "note", to: "f.pdf/x" }],
+      ] as const) {
+        const { a, before, bytes } = await post(at, body);
+        expect(a.status, `${at} ${JSON.stringify(body)} → ${JSON.stringify(a.body)}`).toBeLessThan(500);
+        expect(bytes, `${at} ${JSON.stringify(body)} wrote`).toEqual(before);
+      }
+    }),
+  );
 });

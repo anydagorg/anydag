@@ -33,6 +33,7 @@ import { newTaskName, newTaskText } from "../../src/ui/NewTask";
 import { type Backend, inProcess } from "../../server/mcp/backend";
 import { buildMcp } from "../../server/mcp/server";
 import { BOARD, QUIZ, TABLE } from "../../test/server/helpers";
+import { finding } from "../finding";
 import { LIMIT, runs } from "../runs";
 import type { Answer, Server } from "./harness";
 import { comparable, NOTE, namesEveryWrite, SEED, seeded } from "./routes";
@@ -274,7 +275,9 @@ const docOps: fc.Arbitrary<Op>[] = [
 /** The newest trash entry, as each side's own listing says it. */
 const newest = async (s: Server): Promise<Json | undefined> => {
   const entries = (((await s.get("/__board/trash")).body as Json).entries ?? []) as Json[];
-  return [...entries].sort((x, y) => String(y.deleted).localeCompare(String(x.deleted)))[0];
+  /* Two deleted in one second: told apart the same way on both sides, by what each is and holds. */
+  const key = (e: Json) => `${e.kind}:${e.name}:${JSON.stringify(e.holds ?? null)}`;
+  return [...entries].sort((x, y) => String(y.deleted).localeCompare(String(x.deleted)) || key(x).localeCompare(key(y)))[0];
 };
 
 const trashOps: fc.Arbitrary<Op>[] = [
@@ -398,7 +401,9 @@ const taskOps: fc.Arbitrary<Op>[] = [
     .map(([name, who]) =>
       same(`task_take ${name} ${JSON.stringify(who)}`, "/__board/task/take", { name, who }, "task_take", { name, who }),
     ),
-  fc.tuple(fc.constantFrom(...TASKS), fc.constantFrom("Did it.", "")).map(([name, text]) =>
+  /* Never an empty text: an agent says what it did, and `task_hand_back` refuses one that does not, by
+     design; the page's hand back with nothing said is a person's. */
+  fc.tuple(fc.constantFrom(...TASKS), fc.constantFrom("Did it.", "Done, see the log.")).map(([name, text]) =>
     same(`task_hand_back ${name} ${JSON.stringify(text)}`, "/__board/task/back", { name, text }, "task_hand_back", {
       name,
       text,
@@ -818,7 +823,17 @@ async function home(s: Server): Promise<string> {
     .replace(/"\d{4}-\d\d-\d\dT[^"]*"/g, '"<time>"');
 }
 
+/**
+ * F-48: a task set to a project no note has any more — `Launch`, after an op renamed, retitled,
+ * turned, rewrote or deleted the project — is taken by `POST /__board/task` and refused by `task_set`.
+ * Held in its finding below; kept out of the run here.
+ */
+const UNMAKES_LAUNCH = /Projects\/Launch|^project_set|^project_rename/;
+const projectGone = (ops: Op[]): boolean =>
+  ops.some((o, i) => UNMAKES_LAUNCH.test(o.label) && ops.slice(i + 1).some((x) => x.label.includes('"project":"Launch"')));
+
 async function sequence(ops: Op[]): Promise<void> {
+  fc.pre(!projectGone(ops));
   const ps = await seeded();
   const as = await seeded();
   const a = await agent(as);
@@ -863,4 +878,26 @@ describe("PR19: MCP does what the page does", () => {
     },
     LIMIT,
   );
+});
+
+describe("findings", () => {
+  finding("F-48", 918, "a task set to a project no note has: the route and `task_set` answer alike", async () => {
+    const ps = await seeded();
+    const as = await seeded();
+    const a = await agent(as);
+    const p = page(ps);
+    try {
+      for (const s of [ps, as]) await s.post("/__board/project/rename", { name: "Projects/Launch", to: "Liftoff" });
+      /* A page whose project picker was drawn before the rename sends the title it shows. */
+      const byPage = await p.call("POST", "/__board/task", { name: "Tasks/u", project: "Launch" });
+      const byAgent = await a.tool("task_set", { name: "Tasks/u", project: "Launch" });
+      /* Expected: both refuse, or both take it. Actual: the route writes `project: Launch`, a project
+         no note has, and the tool refuses "no project `Launch`". */
+      expect(byPage.ok, `page ${JSON.stringify(byPage)}, mcp ${JSON.stringify(byAgent)}`).toBe(byAgent.ok);
+    } finally {
+      await a.close();
+      await ps.close();
+      await as.close();
+    }
+  });
 });

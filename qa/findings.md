@@ -257,7 +257,7 @@ route given each field's wrong type and out-of-range value (it found F-08; #425 
 Found by PR14, PR18 and PR19 over every write route in `docs/api/local.openapi.json`
 (`qa/server/stale.test.ts`, `refuse.test.ts`, `mcp.test.ts`) on `develop` at `70e8fb5e`. Numbered from
 F-40 because other branches were taking numbers from F-12 up at the same time. PR19 (MCP does what
-the page does) found nothing.
+the page does) found F-48.
 
 | ID | Property | Finding | Class | Severity | Issue |
 |---|---|---|---|---|---|
@@ -269,6 +269,7 @@ the page does) found nothing.
 | F-45 | PR18 | Five routes answer a 400 their OpenAPI row does not list | wrong contract | low | #912 |
 | F-46 | PR18 | A vault path too long for the disk is a 500 | swallowed failure | low | #913 |
 | F-47 | PR18 | A folder made where a file is, or a name through a file, is a 500 | swallowed failure | low | #914 |
+| F-48 | PR19 | A task set to a project no note has: the route writes it, `task_set` refuses it | wrong state allowed | low | #918 |
 
 ### F-40 — Two writes to an event at once under one base both land
 
@@ -324,3 +325,10 @@ the page does) found nothing.
 - **Expected:** a 409 in words, as `mvdir {to: "f.pdf"}` already gives. **Actual:** 500 (`EEXIST`, `ENOTDIR`).
 - **Where:** `server/routes/folders.ts` and the store's writes do not catch either.
 - **Test:** `qa/server/refuse.test.ts` › *F-47*; kept out of the PR18 run (`throughAFile`). **Issue:** #914.
+
+### F-48 — A task set to a project no note has: the route writes it, `task_set` refuses it
+
+- **Steps:** rename `Projects/Launch` to `Liftoff`; then `POST /__board/task {name: "Tasks/u", project: "Launch"}`, and `task_set` with the same.
+- **Expected:** the two answer alike. **Actual:** the route writes `project: Launch`, a project no note has; the tool refuses "no project `Launch`". A page whose picker is stale writes it.
+- **Where:** `server/routes/docs.ts`, `/__board/task`, writes `project` as given; `server/mcp/tools.ts`, `projectLine`, resolves it first.
+- **Test:** `qa/server/mcp.test.ts` › *F-48*; the PR19 run keeps the sequence out (`projectGone`). **Issue:** #918.
