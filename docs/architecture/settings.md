@@ -98,10 +98,13 @@ never written into the vault: opening a vault still writes no byte of it.
 **Tasks' places and pins are the person's too (#724).** `dag:tasks-open` says whether the Tasks row
 is unfolded to its places — `"0"` is closed, and absent is open, so the week and its count are in
 view for a person who has never touched it. `dag:tasks-pins` is a JSON list of `{kind, id}`: a
-pinned project, by its note's id as the listing reports it so a rename or a move keeps the row, and a place for a
-kept view (#731) when one lands. Both are in the person's half of `PREF_KEYS`, the same in every
+pinned project, by its note's id as the listing reports it so a rename or a move keeps the row, or a
+kept view (#731), by its id in the vault's views. Both are in the person's half of `PREF_KEYS`, the same in every
 vault, and neither is ever written to the vault. `src/ui/taskPins.ts` owns the list and its reading;
-the column's twisty and a project row's *Pin under Tasks* write them.
+the column's twisty, a project row's *Pin under Tasks* and a kept view write them. What each Tasks
+place remembers of its Filter, Order and Display (`dag:tasks-places`) is neither: this device's
+alone, and never in the account or the vault (*Kept views* in
+[`tasks-projects-calendar.md`](tasks-projects-calendar.md)).
 
 The headings and the words on the tabs are the scopes: *You*, *This computer* and *This vault*.
 Each heading is ink, with one short line under it in slate saying what it means — under

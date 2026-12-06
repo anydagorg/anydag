@@ -4,7 +4,9 @@ import {
   GraduationCap,
   Home,
   Inbox,
+  ListFilter,
   ListTodo,
+  type LucideIcon,
   Plus,
   Search,
   Sparkles,
@@ -13,7 +15,6 @@ import {
   Waypoints,
   Workflow,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -25,7 +26,8 @@ import { tablistKeyDown } from "@/ui/tablistKeys";
 import { TasksMenu } from "@/ui/TasksMenu";
 
 import { middle } from "./intent";
-import { tasksPlaceOf } from "@/ui/taskPlaces";
+import { useViewsOfPlaces } from "@/ui/keptStore";
+import { keptIdOf, tasksPlaceOf } from "@/ui/taskPlaces";
 import { fileOf, kindOf, tabLabel, type Tab, type TabKind, type Tabs } from "./model";
 
 /* The chords, as the menu names them — Ctrl, or ⌘ on a Mac (`keys.ts`). */
@@ -54,6 +56,7 @@ export function TabMark({ place }: { place: string }) {
   const kind = kindOf(place);
   if (kind === "file") return <AttachmentIcon name={fileOf(place)?.name ?? ""} {...SMALL} />;
   if (kind === "tasks" && tasksPlaceOf(place) === "inbox") return <Inbox {...SMALL} aria-hidden="true" />;
+  if (kind === "tasks" && keptIdOf(tasksPlaceOf(place))) return <ListFilter {...SMALL} aria-hidden="true" />;
   const Icon = KIND_ICON[kind];
   return <Icon {...SMALL} aria-hidden="true" />;
 }
@@ -86,6 +89,7 @@ interface Props {
  * into the title of the tab in front and a count (`WindowRow`).
  */
 export function DocTabs({ tabs, active, titles, onSwitch, onClose, onCloseOthers, onReopen, onMove, onNew }: Props) {
+  const views = useViewsOfPlaces(tabs.list.map((t) => t.place));
   const scroll = useRef<HTMLDivElement>(null);
   /* The tab whose menu is open, and where. */
   const [menu, setMenu] = useState<{ id: string; at: Spot; from: HTMLElement } | null>(null);
@@ -171,7 +175,7 @@ export function DocTabs({ tabs, active, titles, onSwitch, onClose, onCloseOthers
       <div className="dag-doctabs__scroll" ref={scroll} role="tablist" aria-label="Open documents">
         {tabs.list.map((tab: Tab, at) => {
           const on = tab.id === active;
-          const label = tabLabel(tab.place, titles);
+          const label = tabLabel(tab.place, titles, views);
           return (
             <span key={tab.id} className={on ? "dag-doctabs__wrap dag-doctabs__wrap--on" : "dag-doctabs__wrap"}>
               <button

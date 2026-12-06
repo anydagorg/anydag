@@ -21,6 +21,7 @@ import {
   SYNC,
   TASKS_OPEN,
   TASKS_PINS,
+  TASKS_PLACES,
   TASK_PANEL,
   TASKS_VIEW,
   TELEMETRY_PENDING,
@@ -143,6 +144,8 @@ const EVENTS = new Set([
   /* The vault's tag list changed: the change feed's event, and this tab's own after it creates,
      recolours or deletes a tag — `onTags`, `onTrash`'s shape. */
   "dag:tags",
+  /* The vault's kept views changed: the change feed's event (#731). */
+  "dag:views",
   /* A file was turned into another kind (#721): `Shell`'s notice says so and offers its Undo. */
   "dag:turned",
   /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the page
@@ -168,6 +171,8 @@ describe("the preference list", () => {
       SIDEBAR_FOLDERS,
       SIDEBAR_HIDDEN,
       TASKS_VIEW,
+      /* What each Tasks place remembers (#731): view state of this device, naming this vault's notes by id. */
+      TASKS_PLACES,
       TASK_PANEL,
       QUIZ_ABOUT,
       SETTINGS_TAB,
@@ -219,6 +224,10 @@ describe("the preference list", () => {
     expect(PREF_KEYS as readonly string[]).not.toContain(SIDEBAR_HIDDEN);
     /* Nor is whether the Tasks page is a list or a board. */
     expect(PREF_KEYS as readonly string[]).not.toContain(TASKS_VIEW);
+    /* Nor what each Tasks place remembers of its Filter, Order and Display (#731): neither the
+       account nor the vault's settings get it. */
+    expect(PREF_KEYS as readonly string[]).not.toContain(TASKS_PLACES);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_PLACES);
     /* Nor whether a run's About panel is folded away. */
     expect(PREF_KEYS as readonly string[]).not.toContain(QUIZ_ABOUT);
     /* Nor which tab of the Settings modal was open last. */
