@@ -94,15 +94,15 @@ no test of the baseline's kind reached the journey; every journey has e2e specs.
 
 | Journey | Tested here by | Result |
 |---|---|---|
-| J-VAULT | browser survey (opened a seeded vault, checked its files' bytes after) | passes |
+| J-VAULT | `server/opening.test.ts` (PR11: opening and every read route write nothing, over generated vaults), `e2e/vault-open.spec.ts` (the pages of a generated vault), browser survey | F-31 |
 | J-SHELL | browser survey, 19 pages × 2 widths, axe; `ui/window-row.test.ts` | F-10, fixed (#865) |
 | J-NOTES | `props/note-body.test.ts` (N1–N3), `props/front.test.ts`, browser | F-05 |
 | J-DIAGRAM | `props/grammar.test.ts` (G1–G3, 12 types) | F-11 |
-| J-CANVAS | not tested | not tested |
-| J-FILES | trash and restore inside the task sequences; browser survey of Trash | passes (in what ran) |
+| J-CANVAS | `props/files.test.ts` (PR13: a board edit touches only its span) | F-32 |
+| J-FILES | `props/files.test.ts` and `server/files.test.ts` (PR12 round trips), `server/history.test.ts` (PR17 undo, trash and restore), `server/index.test.ts` (PR21 the index thrown away); trash and restore inside the task sequences; browser survey of Trash | F-30 |
 | J-AGENT | indirectly: every route test is what MCP calls | partly |
 | J-TASKS | `server/tasks-model.test.ts` (I1–I5), browser | F-04 |
-| J-LINK | not tested as one job | not tested |
+| J-LINK | `server/renames.test.ts` (PR20: a rename keeps links, embeds and backlinks) | passes (in what ran) |
 | J-CONVERT | `props/turn.test.ts` (P1–P4), `server/turn.test.ts`, browser | F-01, F-02; F-03 fixed (#845) |
 | J-PLAN | route sequences (plan actions), browser survey | passes (in what ran) |
 | J-PROJECTS | browser survey; turn-into properties (project kind) | partly (F-01 touches it) |

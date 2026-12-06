@@ -26,6 +26,9 @@ test names its issue.
 
 | ID | Journey | Finding | Class | Severity | Issue |
 |---|---|---|---|---|---|
+| F-32 | J-BOARDS | A move by position (`md-1` after `md-2`, cards with no `#id`) lands the card after the wrong one | wrong state | major | #901 |
+| F-30 | J-FILES | Redo does nothing after Undo on a file with CRLF or a byte-order mark | wrong state | minor | #899 |
+| F-31 | J-VAULT | The first listing of a vault with a duplicated id rewrites a file: opening writes | file bytes changed on open | minor | #900 |
 | F-03 | J-CONVERT | *Turn into* a note whose frontmatter YAML does not read says "Turned into a task" and leaves a note | swallowed failure | medium | #815, fixed (#845) |
 | F-05 | J-NOTES | A note whose properties Obsidian emptied (`---\n---`) hides its text up to the first `---` rule | data hidden (file corruption on read) | medium | #816, fixed (#867) (#394, #460 are the BOM half) |
 | F-07 | J-TABLES | Deleting a table's last column deletes every row; the confirm says only "and 2 values" | data loss | medium | #817, fixed (#844) |
@@ -209,6 +212,33 @@ test names its issue.
   only its word, in the case it was written in (`kind: Task` ↔ `kind: Note`). F-01 and F-01b are plain
   tests, and P2b holds the round trip for every kind, its lines in any order, its kind spelled `task`,
   `Task` or `TASK`. An event written before #735, with no kind line, still comes back with `kind: event`.
+
+### F-32 — A move by position lands after the wrong card
+
+- **Journey:** J-BOARDS (property PR13, #836).
+- **Steps:** a board of three cards with no `#id` (`md-1`, `md-2`, `md-3`); `move: { after: "md-2" }` on `md-1`.
+- **Expected:** B, A, C. **Actual:** B, C, A: the target is looked up after the card was taken out.
+- **Class / severity:** wrong state / major — agent-written boards usually have no ids.
+- **Test:** `qa/props/files.test.ts` › *F-32*; PR13's move case is held to cards with an `#id`.
+- **Issue:** #901.
+
+### F-30 — Redo does nothing after Undo on a file with CRLF or a byte-order mark
+
+- **Journey:** J-FILES (PR17a, #836).
+- **Steps:** a board written with CRLF and a BOM; edit a card; undo (the version put back is stored canonical: LF, no mark); redo.
+- **Expected:** the edit comes back. **Actual:** `History.redo` finds a version it never saw, clears both stacks and answers `null`.
+- **Class / severity:** wrong state / minor.
+- **Test:** `qa/server/history.test.ts` › *F-30*; PR17a's redo loop is held to canonical originals.
+- **Issue:** #899.
+
+### F-31 — The first listing of a vault with a duplicated id rewrites a file
+
+- **Journey:** J-VAULT (PR11, #836).
+- **Steps:** two notes with `id: 0123456789` (a copy made in a file manager); open the vault, list it.
+- **Expected:** no file of the person's changes. **Actual:** the copy gets a new id, written into it, on the first listing.
+- **Class / severity:** file bytes changed on open / minor. It also makes a listing before and after a rebuilt index differ (a task's `changed`), which PR21 would otherwise report.
+- **Test:** `qa/server/opening.test.ts` › *F-31*; the generator's `copies` option (off) makes such vaults.
+- **Issue:** #900.
 
 ### F-10 — "3 open" on a phone counts tabs, beside "All tasks"
 
