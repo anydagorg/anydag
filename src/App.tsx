@@ -908,6 +908,9 @@ export function App() {
         row={
           <WindowRow
             tabs={tabs}
+            tasks={list.tasks}
+            projects={list.projects}
+            events={list.events}
             active={active}
             titles={list.titles}
             onSwitch={switchTab}

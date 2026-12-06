@@ -268,7 +268,7 @@ mark: Notes, Tasks, Projects, Events, Boards, Quizzes, Tables and Attachments, e
 and the count in the vault, with *Show everything* last. **Events have a row of their own** rather
 than counting as notes, because a row already wears a calendar clock for one and a *Notes* row would
 then hide a file wearing a mark the row does not carry. The note-shaped kinds are read in
-`FileIcon`'s order — project, then task, then event, then a note — so the row that hides a file is
+`FileMark`'s order (`src/ui/FileMark.tsx`) — project, then task, then event, then a note — so the row that hides a file is
 the row whose mark it wears, and the same order is `shownKind` in `src/ui/filter.ts`. Any number of
 kinds may be hidden at once.
 
@@ -767,7 +767,7 @@ a new tab*; the calendar's item menu says the same and does the same. The strip'
 **It is drawn from one tab**, in the window row (*The window row and the page header* above). It
 used to wait for a second tab, so the whole page moved down a row the moment one opened; the window
 row is there on every page anyway, so nothing moves now. Closing the last tab is not possible, so
-the one tab has no `×` (`data-dag-doctabs-alone`). **Under 720px the strip folds** into the title of
+the one tab has no `×` (`data-dag-doctabs-alone`). **A file's tab wears the mark its sidebar row wears** (#862): both are `FileMark` (`src/ui/FileMark.tsx`), told by the listing's `tasks`, `projects` and `events` (`App` passes them to the window row as `kinds`), so a task's tab shows its state and follows it, `e2e/doctab-marks.spec.ts`. **Under 720px the strip folds** into the title of
 the tab in front and a count, *Launch plan 3 tabs* (`data-dag-doctabs-fold`): a press lists the tabs
 in a menu, the one in front ticked, with *New tab* under them (`data-dag-doctabs-fold-item`). The
 strip keeps the tab in front in view as the window row narrows, not only when it changes.

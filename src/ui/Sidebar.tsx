@@ -64,7 +64,6 @@ import {
 
 import { prefetchDoc } from "@/board/prefetch";
 import { assertNever, everyFile, type FileKind, type TextKind } from "@/board/useBoard";
-import { FileIcon as AttachmentIcon } from "@/files/FileIcon";
 import { downloadName, fileWhat } from "@/files/types";
 import { draggedFiles, fileUrl } from "@/files/upload";
 import { Said } from "@/files/Said";
@@ -99,6 +98,7 @@ import { taskAim } from "./TaskFileDrop";
 import { holdStill, startDrag } from "./pointerDrag";
 import { copyText } from "./clipboard";
 import { appLink } from "@/refs/link";
+import { FileMark } from "./FileMark";
 import { TaskGlyph } from "./TaskGlyph";
 import { TURN_ICON, turnFile, turnLabel, turnsFrom } from "./turn";
 import { openTemplates } from "./templates";
@@ -130,7 +130,6 @@ import {
   SHOWN_KINDS,
   SHOWN_LABEL,
   SHOWN_WORDS,
-  shownKind,
   type Kinds,
   type ShownKind,
 } from "./filter";
@@ -204,15 +203,6 @@ const NO_QUESTIONS: Readonly<Record<string, number>> = {};
 const NO_SIZES: Readonly<Record<string, number>> = {};
 
 /**
- * Each kind of file's mark. A `Record` over `FileKind`, never `kind === "note" ? … : board`: that
- * shape drew a quiz as a board, and a fourth kind left out of this is a type error.
- */
-const KIND_ICON = { board: Workflow, note: FileText, quiz: GraduationCap, table: Table2, file: FileGlyph } satisfies Record<
-  FileKind,
-  LucideIcon
->;
-
-/**
  * The mark beside each row of *Show in Files*. The same glyph the tree draws for that kind — the
  * briefcase, the calendar clock, the graduation cap — except a task, whose row wears its status and
  * whose menu row wears the box it is made with. A `Record` over `ShownKind`, so a kind added to the
@@ -230,15 +220,6 @@ const FILTER_ICON = {
 } satisfies Record<ShownKind, LucideIcon>;
 
 /**
- * A file's mark: a board's, a note's, a quiz's — or, for a note that is a task, its status
- * *, which is the one thing about a task worth seeing without opening it. A project's note
- * wears a briefcase — a project has no colour (T7.2) — and an
- * event a calendar with a clock on it.
- *
- * `group` comes from `shownKind`, which is the same rule the filter uses, so the row that hides a
- * file is always the row whose mark it wears.
- */
-/**
  * What each task item in a row's menu writes. A note's kind changes through *Turn into* (#721,
  * `src/ui/turn.tsx`): one row for each kind it is not.
  */
@@ -246,16 +227,6 @@ const TASK_MENU: Readonly<Record<string, TaskChange>> = {
   "mark-todo": { state: "todo" },
   "mark-done": { state: "done" },
 };
-
-function FileIcon({ entry, group, task, project }: { entry: Entry; group: ShownKind; task?: Task; project?: Project }) {
-  /* An attachment wears its type's — a PDF, a spreadsheet, a video. */
-  if (entry.kind === "file") return <AttachmentIcon name={entry.name} {...SMALL} />;
-  if (group === "project" && project) return <Briefcase {...SMALL} className="dag-sidebar__project" aria-hidden="true" />;
-  if (group === "task" && task) return <TaskGlyph state={task.state} />;
-  if (group === "event") return <CalendarClock {...SMALL} className="dag-sidebar__event" aria-hidden="true" />;
-  const Icon = KIND_ICON[entry.kind];
-  return <Icon {...SMALL} aria-hidden="true" />;
-}
 
 /**
  * What a row's tooltip says: the file's name, and its kind when that is not a board. A quiz says how
@@ -1676,7 +1647,7 @@ export function Sidebar({
                     onAuxClick={middle(() => onOpen(e.kind, e.name, "behind"))}
                     {...pressed(ahead(e.kind, e.name, current))}
                   >
-                    <FileIcon entry={e} group={shownKind(e, kinds)} task={tasks[e.name]} project={projects[e.name]} />
+                    <FileMark entry={e} kinds={kinds} />
                     <span className="dag-sidebar__name" title={labelOf(e)}>
                       {labelOf(e)}
                     </span>
@@ -2052,12 +2023,7 @@ export function Sidebar({
                 >
                   <span className="dag-sidebar__indent" aria-hidden="true" />
                   <span className="dag-sidebar__chev" aria-hidden="true" />
-                  <FileIcon
-                    entry={line.entry}
-                    group={shownKind(line.entry, kinds)}
-                    task={tasks[where]}
-                    project={projects[where]}
-                  />
+                  <FileMark entry={line.entry} kinds={kinds} />
                   <span className="dag-sidebar__name" title={name}>
                     {name}
                   </span>

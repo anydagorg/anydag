@@ -1698,6 +1698,11 @@ sheet. A chord is never typed into a label.
   greyscale, in one ink). All seven are `slate` (#734, T7.1): no state is told by a colour. Never a
   word in its place where a row has room only for the mark: the state's name is its tooltip and its
   label. The mark is the task's checkbox; a finished task's row is quiet, never struck through.
+- **A file wears one mark in a row and in a tab** (#862). The sidebar's tree and the window row's
+  tabs, and the folded tabs' menu under 720px, draw a file's mark with one function (`FileMark`,
+  `src/ui/FileMark.tsx`): a task's tab wears its state's ring and follows it when the state changes,
+  a project's a briefcase, an event's a calendar clock, a note's a document. Never a second
+  `kind → icon` table for files (`e2e/doctab-marks.spec.ts`).
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).
 
