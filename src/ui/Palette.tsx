@@ -7,9 +7,9 @@ import { hueVars } from "@/render/hue";
 export const hueLabel = (hue: Hue): string => hue.charAt(0).toUpperCase() + hue.slice(1);
 
 /**
- * The ten hues as swatches: **every colour choice in the chrome is this one component** — a project's
- * colour, a tag's, the swatch strip under *Create tag*. `dag-swatch` is the board panel's, so this is
- * `dag-palette` (#327).
+ * The ten hues as swatches: **every colour choice in the chrome is this one component** — a tag's,
+ * the swatch strip under *Create tag*. A project has no colour to choose (T7.2). `dag-swatch` is the
+ * board panel's, so this is `dag-palette` (#327).
  *
  * Each swatch is a 24px hit box round a 16px dot, with no overlap between two, and a 44px one under
  * 720px, where the strip wraps to two rows of five: the targets the audit asked for. The strip is a

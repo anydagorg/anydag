@@ -17847,7 +17847,7 @@
           "crimson",
           "bronze"
         ],
-        "description": "One of the ten hues a tag or a project is drawn in."
+        "description": "One of the ten hues a tag is drawn in."
       },
       "ApplyTagsBody": {
         "description": "One document's tags, added and taken off. A tag the vault has never seen is created — registered, with `hue` or its default.",

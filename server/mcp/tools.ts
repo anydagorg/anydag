@@ -892,7 +892,7 @@ const boardTools: Tool[] = [
 ];
 
 const noteTools = kindTools("note", {
-  list: "Every note in a vault, with its title and id, and every folder.\n\n`tasks` says which notes are tasks (a `status:` and maybe a `due:` and a `start:`), `projects` which are projects (a `project:` and maybe a `hue:`), `events` which are events (`kind: event`, or a `start:` on a note that is no task, and maybe an `end:`, a `where:` and a `remind:`); `created` when each was made, in UTC.",
+  list: "Every note in a vault, with its title and id, and every folder.\n\n`tasks` says which notes are tasks (a `status:` and maybe a `due:` and a `start:`), `projects` which are projects (`kind: project`, and maybe a `state:`, a `target:` and `milestones:`), `events` which are events (`kind: event`, or a `start:` on a note that is no task, and maybe an `end:`, a `where:` and a `remind:`); `created` when each was made, in UTC.",
   read: "One note's whole text — Markdown with optional frontmatter — and the `base` a write of it must carry. A reference to another document is `[Title](dag:<id>)`; an embed `![Title](dag:<id>)`. A plain `[[wikilink]]` is followed by name and never rewritten.",
   create:
     "Make a note. The name is settled by the server — numbered if taken. With a `title` the file is named after it, in the folder `name` gives (`work/` puts it in `work`); with neither text nor title it starts *Untitled*, as New note does. Plain Markdown: headings, lists, checklists, tables, quotes, code, images.",

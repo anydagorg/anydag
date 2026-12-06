@@ -361,7 +361,7 @@ export function Shell({
   tasks: Readonly<Record<string, Task>>;
   /** The folder a new task is made in, when it is made in no folder of its own (#716). */
   taskFolder?: string;
-  /** Which notes are projects, and their status and colour — what marks a folder as one. */
+  /** Which notes are projects, and their state — what marks a folder as one. */
   projects: Readonly<Record<string, Project>>;
   /** Which notes are events, and when — what a row's glyph and its menu say. */
   events: Readonly<Record<string, NoteEvent>>;
