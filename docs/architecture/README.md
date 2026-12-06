@@ -56,6 +56,7 @@ its conformance suite. A change here that makes a file read or write differently
 | [`gate-and-releases.md`](gate-and-releases.md) | Versions, how a release is cut, and what `npm run gate`, `checks` and CI run. |
 | [`graph-simulation.md`](graph-simulation.md) | The graph view's force-directed layout: the forces a person turns, groups and the rule about a group's disc, the tree, the host that paces it, the linked clusters. |
 | [`limits.md`](limits.md) | What the app costs to run and where it slows down and stops, measured; the bench and the nightly guards. |
+| [`../../qa/README.md`](../../qa/README.md) | Not an architecture file: the QA baseline. The promises, journeys, state machines and properties (`qa/`), the six-check bar a journey clears, and *Stable means*. |
 
 ## Find a section by name
 

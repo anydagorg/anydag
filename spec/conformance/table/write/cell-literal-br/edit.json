@@ -1,0 +1,19 @@
+{
+  "about": "A literal `<br>` is written `\\<br>`, a pipe after a backslash `\\\\|`, and a backslash before a break doubled: each reads back as typed.",
+  "ops": [
+    {
+      "op": "cell",
+      "tab": "deals",
+      "row": "r1",
+      "column": "name",
+      "value": "Use <br> for a break"
+    },
+    {
+      "op": "cell",
+      "tab": "deals",
+      "row": "r2",
+      "column": "name",
+      "value": "C:\\path \\| not a pipe\\\nnext"
+    }
+  ]
+}

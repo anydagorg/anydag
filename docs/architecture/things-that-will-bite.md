@@ -586,7 +586,9 @@
   `setOverrides(new Map())`: the item stayed drawn where it was dropped while the file said
   otherwise. Only the `fetch` is guarded, so a bug in `adopt` is not worded as a dead server; the
   write resolves `null` and `dag:upload-problem` tells the person. Unlike a note's save, a board
-  write is not retried: the file is the document and the person can see what it says.
+  write is not retried by itself: the file is the document and the person can see what it says —
+  but the notice has a *Try again* (#846), which sends the edit again from the version it was typed
+  over (`send`'s `origin`), never from the one the page holds now.
   `e2e/offline-write.spec.ts` fails `/__board/patch` with `page.route` and reads `pageerror`.
 - **A write retried after a 409 is the edit rebased, not the edit again.** `write` adopted the 409's
   text and re-posted the same ops, which is right for an `attrs` op and wrong for a body: the body
@@ -1125,9 +1127,12 @@
   rule further down matches too: the text between them was taken for frontmatter, so the editor, the
   read-only page, search, the index and a print showed only what came after the second rule, and a
   writer (`withTask`, `withTags`, `withTitle`) would have put its line into the person's text (#397).
-  `frontBlock` in `src/note/front.ts` is the one test — a YAML mapping, blank, or a broken block that
-  opens with a `key:` line — and every note-side reader and writer asks it; a new one must not grow
-  its own pattern. Boards (`locateItems`), quizzes and tables (`leadingFront`) ask it too since #643: each
+  `frontBlock` in `src/note/front.ts` is the one test — a YAML mapping, an empty block, blank, or a
+  broken block that opens with a `key:` line — and every note-side reader and writer asks it; a new
+  one must not grow its own pattern. **An empty block is `---\n---`, with nothing between the lines**
+  (#816): Obsidian writes it when every property of a note is removed, and a pattern that waits for
+  a line between the two ran on to the next `---` rule in the body and hid the text above it. The
+  closing line may be the line directly under the opening one, so the group between them is empty. Boards (`locateItems`), quizzes and tables (`leadingFront`) ask it too since #643: each
   had its own pattern that took any leading pair, and a quiz's and a table's did not look behind a
   byte-order mark (#460).
 - **A template's `{{…}}` is not YAML, and `yaml` says so on every parse.** `due: {{date}}` is a flow map
