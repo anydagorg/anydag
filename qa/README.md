@@ -54,3 +54,13 @@ BASE=http://127.0.0.1:3591 node qa/browser/journeys.mjs    # WRITES: drives F-03
 They write `qa/report/shots/*.png`, `qa/report/survey.json` and `qa/report/journeys.json`; the
 screenshots here are from the run the findings cite. They are not compared to baselines (that is
 `npm run e2e:docker`'s job).
+
+## The visual report
+
+`report.html` is one self-contained page (data and screenshots inline) built from `data.json` and
+`template.html`; edit those, not the output. The screenshots go in as WebP:
+
+```sh
+mkdir -p /tmp/qa-art && for f in qa/report/shots/*.png; do cwebp -quiet -q 70 -resize 1100 0 "$f" -o /tmp/qa-art/$(basename "${f%.png}").webp; done
+python3 qa/report/build.py /tmp/qa-art
+```

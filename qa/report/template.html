@@ -1,0 +1,249 @@
+<title>AnyDag QA report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a QA report for the maintainer, read and acted on
+   IDEA the app's own Paper theme: a findings board drawn like AnyDag draws a vault
+   PICTURE the journey map: 21 tiles coloured by the worst finding, then the state machines as graphs
+   COLOUR paper #FBF8F3, ink #1E2430, accent #235EDF; danger, warning, success from the theme
+   TYPE Inter + JetBrains Mono for files and commands
+   LAYOUT laptop: finding + figures left, journey map right; phone: stacked title, map, charts */
+:root{color-scheme:light dark;--bg:light-dark(#FBF8F3,#202226);--p1:light-dark(#F4F0E9,#1A1C20);--card:light-dark(#FFFFFF,#2A2D33);--ink:light-dark(#1E2430,#E9E7E2);--slate:light-dark(#5C6472,#A8ADB8);--muted:light-dark(#9AA1AC,#71767F);--line:light-dark(#DED8CE,#3D424B);--soft:light-dark(#EBE6DD,#2E323A);--acc:light-dark(#235EDF,#6B9BFF);--accS:light-dark(#E7EEFE,#1E2A45);--ok:light-dark(#12B981,#34D399);--okS:light-dark(#DEF5EC,#12322A);--okT:light-dark(#0B6B4C,#6EE7B7);--med:light-dark(#D14343,#F87171);--medS:light-dark(#FBE5E5,#3A1F1F);--medT:light-dark(#B82D2D,#FCA5A5);--low:light-dark(#F5A524,#FBBF24);--lowS:light-dark(#FDF0DA,#382B12);--lowT:light-dark(#9A6206,#FCD34D);--cos:light-dark(#B9A27A,#9C8B6C);--cosS:light-dark(#F3EEE4,#2B2924)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.2vw,46px);line-height:1.08;letter-spacing:-.02em;margin:0 0 12px;font-weight:700}
+h2{font-size:26px;line-height:1.15;letter-spacing:-.015em;margin:0 0 6px}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 10px}
+.lede{color:var(--slate);max-width:60ch}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}
+.top{display:grid;gap:28px;grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px;margin:18px 0}
+.fig1{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.fig1 b{display:block;font-size:30px;line-height:1.1;letter-spacing:-.02em}
+.fig1 span{font-size:13px;color:var(--slate)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{border-radius:9px;padding:10px 11px;border:1px solid var(--line);background:var(--card);cursor:pointer;text-align:left;font:inherit;color:inherit;min-height:74px;display:flex;flex-direction:column;gap:3px}
+.tile:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.tile .id{font:500 12px "JetBrains Mono",monospace;color:var(--slate)}
+.tile .nm{font-size:13.5px;line-height:1.3;font-weight:600}
+.tile .ct{font-size:12px;color:var(--slate);margin-top:auto}
+.tile.medium{background:var(--medS);border-color:var(--med)}
+.tile.low{background:var(--lowS);border-color:var(--low)}
+.tile.cosmetic{background:var(--cosS);border-color:var(--cos)}
+.tile.pass{background:var(--okS);border-color:color-mix(in srgb,var(--ok) 60%,transparent)}
+.tile.part{background:var(--okS);border-style:dashed;border-color:var(--ok)}
+.tile.none{background:repeating-linear-gradient(135deg,var(--p1) 0 6px,var(--bg) 6px 12px);color:var(--slate)}
+.tile.sel{box-shadow:0 0 0 2px var(--acc)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--slate);margin:10px 0 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px;border:1px solid var(--line)}
+.detail{margin-top:12px;border-top:1px solid var(--line);padding-top:12px;font-size:14px;min-height:64px}
+.charts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.bars .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;margin:0 0 9px;font-size:13.5px}
+.bars .track{grid-column:1/-1;height:9px;background:var(--soft);border-radius:5px;overflow:hidden}
+.bars .fill{height:100%;border-radius:5px;background:var(--acc)}
+.bars .v{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--slate)}
+.sm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.smc .fig{position:relative;height:300px}
+.smc .fig svg{position:absolute;inset:0;width:100%;height:100%}
+.smc ul{margin:8px 0 0;padding:0;list-style:none;font-size:13px}
+.smc li{display:flex;gap:8px;padding:3px 0;border-top:1px solid var(--soft)}
+.dot{flex:none;width:9px;height:9px;border-radius:50%;margin-top:6px}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}
+.filters label{font-size:13px;color:var(--slate);display:flex;flex-direction:column;gap:4px}
+select{font:15px Inter,sans-serif;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:40px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--slate);font-size:13px;border-bottom:1px solid var(--line);padding:8px 10px}
+td{border-bottom:1px solid var(--soft);padding:10px;vertical-align:top}
+tr.f{cursor:pointer}
+tr.f:hover td{background:var(--p1)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.pill.medium{background:var(--medS);color:var(--medT)}.pill.low{background:var(--lowS);color:var(--lowT)}.pill.cosmetic{background:var(--cosS);color:var(--slate)}
+.more td{background:var(--p1);font-size:14px}
+.more dl{display:grid;grid-template-columns:8em minmax(0,1fr);gap:6px 14px;margin:0 0 10px}
+.more dt{color:var(--slate);font-size:13px}
+.more dd{margin:0}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.shots figure{margin:0}.shots img{border:1px solid var(--line);border-radius:8px;display:block}
+.shots figcaption{font-size:12.5px;color:var(--slate);margin-top:4px}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.cols ul{padding-left:18px;margin:0}
+.cols li{margin-bottom:6px;font-size:15px}
+.note{font-size:13px;color:var(--slate)}
+@media(max-width:900px){.top{grid-template-columns:1fr}.charts{grid-template-columns:repeat(2,minmax(0,1fr))}.sm{grid-template-columns:1fr}.cols{grid-template-columns:1fr}}
+@media(max-width:600px){.map{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}table{font-size:13px}th,td{padding:6px 4px}.hide-s{display:none}.more dl{grid-template-columns:1fr}}
+</style>
+
+<div class="band"><div class="wrap top">
+  <div>
+    <h1>AnyDag on develop breaks in 11 places, 5 of them medium</h1>
+    <p class="lede">Property, sequence, sync and browser tests across the app’s journeys on <code>develop</code> at <code>cd328046</code>, after the design refresh. Nothing high: each data-loss finding needs an unusual file, a rare sequence, or a step the app warns about first. The worst are a conversion that reports success and does nothing, Obsidian notes that hide text, a table delete that takes the rows, a repeat end that hides an event, and sync renames that orphan links.</p>
+    <div class="figs" id="figs"></div>
+    <p class="note">Every finding has a test in <code>qa/</code> on branch <code>qa/app-workflow-testing</code>. No GitHub issue exists for any of them. Click a journey to see its findings.</p>
+  </div>
+  <div class="panel">
+    <h3>Journeys, coloured by their worst finding</h3>
+    <div class="map" id="map"></div>
+    <div class="legend"><span><i style="background:var(--medS);border-color:var(--med)"></i>Medium</span><span><i style="background:var(--lowS);border-color:var(--low)"></i>Low</span><span><i style="background:var(--cosS);border-color:var(--cos)"></i>Cosmetic</span><span><i style="background:var(--okS);border-color:var(--ok)"></i>Passed</span><span><i style="background:var(--okS);border:1px dashed var(--ok)"></i>Partly tested</span><span><i style="background:repeating-linear-gradient(135deg,var(--p1) 0 3px,var(--bg) 3px 6px)"></i>Not tested</span></div>
+    <div class="detail" id="detail" aria-live="polite"><span class="note">Pick a journey.</span></div>
+  </div>
+</div></div>
+
+<div class="band" style="background:var(--p1)"><div class="wrap">
+  <h2>Data loss is the biggest class; property tests found the most</h2>
+  <p class="lede">Counts of the 11 findings, and findings per hour of work for each method (hours are my estimate of the time spent).</p>
+  <div class="charts">
+    <div class="bars"><h3>By severity</h3><div id="c-sev"></div></div>
+    <div class="bars"><h3>By class</h3><div id="c-cls"></div></div>
+    <div class="bars"><h3>By journey</h3><div id="c-j"></div></div>
+    <div class="bars"><h3>Found per hour, by method</h3><div id="c-m"></div></div>
+  </div>
+</div></div>
+
+<div class="band"><div class="wrap">
+  <h2>Where the state machines held and where they broke</h2>
+  <p class="lede">Each model from the product’s docs, as the tests drove it. Green transitions held; red ones are findings; grey ones no test reached. The full tables are in <code>qa/state-machines.md</code>.</p>
+  <div class="sm" id="sm"></div>
+</div></div>
+
+<div class="band" style="background:var(--p1)"><div class="wrap">
+  <h2>Findings</h2>
+  <p class="lede">Most severe first. Click a row for the steps, what was expected, what happened, the test and the screenshots.</p>
+  <div class="filters">
+    <label for="fs">Severity<select id="fs"><option value="">All</option><option>medium</option><option>low</option><option>cosmetic</option></select></label>
+    <label for="fc">Class<select id="fc"><option value="">All</option></select></label>
+    <span class="note" id="count"></span>
+  </div>
+  <div class="scroll"><table><thead><tr><th>ID</th><th>Finding</th><th class="hide-s">Journey</th><th class="hide-s">Class</th><th>Severity</th><th class="hide-s">Issue</th></tr></thead><tbody id="rows"></tbody></table></div>
+</div></div>
+
+<div class="band"><div class="wrap">
+  <h2>Covered, not covered, and what to add next</h2>
+  <div class="cols">
+    <div><h3>Covered</h3><ul><li>16 of 21 journeys.</li><li>File formats: turn-into writers, the note editor’s span map and <code>merge3</code>, table ops, frontmatter.</li><li>Tasks through the real routes: states, numbers, relations, planning, trash.</li><li>Repeats against an independent walk, across DST; event inputs.</li><li>12 diagram grammars; sync on 1,150 new seeds; 19 pages at two widths with axe.</li></ul></div>
+    <div><h3>Not covered</h3><ul><li>Kept views, other calendars, tags, quizzes.</li><li>The Assistant and models (needs a model login).</li><li>Board canvas gestures, layout and export; the desktop shell; reminders firing; several vaults.</li><li>The Docker e2e suite (CI runs it on every merge).</li></ul></div>
+    <div><h3>Add next</h3><ul><li>Sync harness on 10,000 seeds nightly; shrink F-09.</li><li>The table model pointed at quizzes, kept views and tags.</li><li>Every kind round-tripped through the store with BOM and CRLF.</li><li>Two random route calls at once against the in-process server (found F-04 in minutes).</li><li>A refusal sweep: each field’s wrong type and out-of-range value (found F-08).</li></ul></div>
+  </div>
+  <p class="note" style="margin-top:18px">Also seen: axe found no critical or serious violation on any of 19 pages, Calendar and Tasks included, so #452 may be stale. #564 (the logs question cut off) is still visible.</p>
+</div></div>
+
+<script>
+{
+const D = __DATA__;
+const IMG = __IMAGES__;
+const CAP = {"j-f03-menu":"The ⋯ menu on Budget Q1","j-f03-after":"“Turned into a task”, still a note","note-obsidian-1280":"Only the text after the rule is shown","j-f07-before":"Before: 2 rows","j-f07-confirm-last":"The confirm on the last column","j-f07-after":"After: 0 rows","j-f08-before":"Before: Standup on Mon 7","j-f08-after":"After until 2026-11-01: on no day","tasks-all-390":"“All tasks 3 open” beside four open tasks"};
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const md = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\n/g, "↵");
+const RANK = {medium:3,low:2,cosmetic:1};
+const F = D.findings;
+const byJ = {};
+for (const f of F) (byJ[f.j] ??= []).push(f);
+
+const figs = [[F.length,"findings"],[F.filter(f=>f.sev==="medium").length,"medium"],[0,"high"],[D.journeys.filter(j=>j[2]!=="none").length+" / "+D.journeys.length,"journeys tested"]];
+document.getElementById("figs").innerHTML = figs.map(([v,l])=>`<div class="fig1"><b>${v}</b><span>${l}</span></div>`).join("");
+
+const worst = (id) => (byJ[id]||[]).reduce((w,f)=>RANK[f.sev]>RANK[w]?f.sev:w,"cosmetic");
+const map = document.getElementById("map");
+map.innerHTML = D.journeys.map(([id,name,st,how])=>{
+  const c = st==="find" ? worst(id) : st;
+  const n = (byJ[id]||[]).length;
+  const ct = st==="find" ? `${n} finding${n>1?"s":""}` : st==="pass" ? "passed" : st==="part" ? "partly tested" : "not tested";
+  return `<button class="tile ${c}" data-j="${id}" type="button"><span class="id">${id}</span><span class="nm">${esc(name)}</span><span class="ct">${ct}</span></button>`;
+}).join("");
+const detail = document.getElementById("detail");
+map.addEventListener("click",(e)=>{
+  const b = e.target.closest(".tile"); if(!b) return;
+  map.querySelectorAll(".tile").forEach(t=>t.classList.toggle("sel",t===b));
+  const j = D.journeys.find(x=>x[0]===b.dataset.j);
+  const fs = byJ[j[0]]||[];
+  detail.innerHTML = `<b>${j[0]} · ${esc(j[1])}</b><br><span class="note">${j[3]?"Tested by: "+esc(j[3]):"No test in this pass."}</span>` +
+    (fs.length ? fs.map(f=>`<div style="margin-top:6px"><span class="pill ${f.sev}">${f.sev}</span> <a href="#${f.id}" data-open="${f.id}">${f.id}</a> ${esc(f.title)}</div>`).join("") : "");
+});
+detail.addEventListener("click",(e)=>{const a=e.target.closest("[data-open]"); if(a){open(a.dataset.open);}});
+
+const bars = (el, rows, color) => {
+  const max = Math.max(...rows.map(r=>r[1]),1);
+  document.getElementById(el).innerHTML = rows.map(([k,v,c])=>`<div class="row"><span>${esc(k)}</span><span class="v">${typeof v==="number"&&v%1?v.toFixed(1):v}</span><div class="track"><div class="fill" style="width:${v/max*100}%;background:${c||color}"></div></div></div>`).join("");
+};
+const count = (key) => Object.entries(F.reduce((m,f)=>(m[f[key]]=(m[f[key]]||0)+1,m),{})).sort((a,b)=>b[1]-a[1]);
+bars("c-sev",[["High",0,"var(--med)"],["Medium",F.filter(f=>f.sev==="medium").length,"var(--med)"],["Low",F.filter(f=>f.sev==="low").length,"var(--low)"],["Cosmetic",F.filter(f=>f.sev==="cosmetic").length,"var(--cos)"]]);
+bars("c-cls",count("cls"),"var(--acc)");
+bars("c-j",count("j"),"var(--acc)");
+bars("c-m",D.methods.map(([m,h,n])=>[`${m} (${n} in ${h} h)`,n/h]).sort((a,b)=>b[1]-a[1]),"var(--acc)");
+
+/* State machines: nodes on a ring, edges as curves; [from,to,label,state] with state ok|bad|none. */
+const SM = [
+  {id:"SM-KIND",t:"What a note is — Turn into",n:["note","task","event","project"],e:[
+    ["note","task","YAML reads","ok"],["note","task","F-03 bad YAML","bad"],["task","note","P1 body kept","ok"],["task","note","F-02 block emptied","bad"],
+    ["project","note","F-01 back ≠ bytes","bad"],["note","event","P3","ok"],["event","task","P4","ok"],["task","event","P4","ok"],["note","project","P3","ok"],["task","project","sub-tasks adopted","none"]]},
+  {id:"SM-TASK",t:"A task: seven states, relations, numbers",n:["inbox","backlog","todo","in progress","in review","done","cancelled"],e:[
+    ["inbox","todo","set state","ok"],["backlog","todo","plan","ok"],["todo","in progress","take","ok"],["in progress","in review","back","ok"],["in review","done","done","ok"],["todo","cancelled","cancel","ok"],
+    ["inbox","inbox","“doing” refused","ok"],["todo","todo","F-04 two writers loop","bad"],["done","done","number never reused","ok"]]},
+  {id:"SM-EVENT",t:"An event and its series",n:["single","series","skips","until","this one"],e:[
+    ["single","series","repeat","ok"],["series","skips","skip a day","ok"],["series","this one","move one","ok"],["this one","this one","twice at once: 409","ok"],
+    ["series","until","until ≥ start","ok"],["series","until","F-08 until < start","bad"],["series","series","bad input refused","ok"],["until","series","all: series moved","none"]]},
+  {id:"SM-DOC",t:"A document open, edited, saved",n:["file","open","edited","saved","conflict"],e:[
+    ["file","open","N1 same bytes","ok"],["file","open","F-05 empty ---","bad"],["open","edited","type","ok"],["edited","saved","N2 one block","ok"],["conflict","saved","N3 merge3","ok"],
+    ["edited","saved","F-07 last column","bad"],["edited","saved","F-06 cell <br>","bad"]]},
+  {id:"SM-SYNC",t:"Devices converging",n:["device A","server","device B"],e:[
+    ["device A","server","push","ok"],["server","device B","pull","ok"],["device B","server","offline edits","ok"],["device A","device B","F-09 rename + rename","bad"],["server","device A","same bytes","ok"]]},
+  {id:"SM-GRAMMAR",t:"A diagram source, line by line",n:["line","string","backtick","newline"],e:[
+    ["line","string","quote","ok"],["string","line","close","ok"],["line","backtick","`","ok"],["backtick","newline","F-11 newline eaten","bad"],["newline","line","next line","ok"]]}
+];
+const COL = {ok:"var(--ok)",bad:"var(--med)",none:"var(--muted)"};
+const smEl = document.getElementById("sm");
+smEl.innerHTML = SM.map((m,i)=>`<div class="panel smc"><h3>${m.id} · ${esc(m.t)}</h3><div class="fig" id="smf${i}"></div><ul>${m.e.map(([a,b,l,s])=>`<li><span class="dot" style="background:${COL[s]}"></span><span>${esc(a)} → ${esc(b)}: ${esc(l)}</span></li>`).join("")}</ul></div>`).join("");
+SM.forEach((m,i)=>{
+  const box = document.getElementById("smf"+i);
+  const draw = () => {
+    const W = box.clientWidth, H = box.clientHeight;
+    if (W < 40 || H < 40) return;
+    const cx = W/2, cy = H/2, R = Math.min(W*0.28, H*0.34);
+    const pos = {}; m.n.forEach((n,k)=>{const a=-Math.PI/2+k*2*Math.PI/m.n.length; pos[n]=[cx+R*Math.cos(a), cy+R*Math.sin(a)];});
+    const seen = {}; let s = `<defs>${["ok","bad","none"].map(k=>`<marker id="m${i}${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="${COL[k]}"/></marker>`).join("")}</defs>`;
+    let labels = "";
+    for (const [a,b,l,st] of m.e) {
+      const key=[a,b].sort().join("|"); const k = seen[key]=(seen[key]??-1)+1;
+      const [x1,y1]=pos[a],[x2,y2]=pos[b];
+      if (a===b) {
+        const ang=Math.atan2(y1-cy,x1-cx), r=18+k*12, ox=x1+Math.cos(ang)*(30+k*14), oy=y1+Math.sin(ang)*(30+k*14);
+        s+=`<circle cx="${ox}" cy="${oy}" r="${r}" fill="none" stroke="${COL[st]}" stroke-width="${st==="bad"?2.5:1.6}" ${st==="none"?'stroke-dasharray="4 4"':""}/>`;
+        labels+=`<text x="${ox+Math.cos(ang)*(r+4)}" y="${oy+Math.sin(ang)*(r+4)+4}" text-anchor="${Math.cos(ang)>0.3?"start":Math.cos(ang)<-0.3?"end":"middle"}" fill="${st==="bad"?"var(--medT)":"var(--slate)"}">${esc(l)}</text>`;
+        continue;
+      }
+      const dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy), ux=dx/len, uy=dy/len, pad=26;
+      const sx=x1+ux*pad, sy=y1+uy*pad, ex=x2-ux*pad, ey=y2-uy*pad;
+      const dir = a<b?1:-1, bend=(18+k*26)*dir, mx=(sx+ex)/2-uy*bend, my=(sy+ey)/2+ux*bend;
+      s+=`<path d="M${sx} ${sy}Q${mx} ${my} ${ex} ${ey}" fill="none" stroke="${COL[st]}" stroke-width="${st==="bad"?2.5:1.6}" ${st==="none"?'stroke-dasharray="4 4"':""} marker-end="url(#m${i}${st})"/>`;
+      if (st==="bad") labels+=`<text x="${(sx+ex)/4+mx/2}" y="${(sy+ey)/4+my/2+4}" text-anchor="middle" fill="var(--medT)" font-weight="600">${esc(l.split(" ")[0])}</text>`;
+    }
+    for (const n of m.n) { const [x,y]=pos[n]; const w=Math.max(54,n.length*7.6+18);
+      s+=`<rect x="${x-w/2}" y="${y-14}" width="${w}" height="28" rx="14" fill="var(--card)" stroke="var(--line)"/><text x="${x}" y="${y+4.5}" text-anchor="middle" fill="var(--ink)" font-weight="600">${esc(n)}</text>`; }
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" font-size="12.5" font-family="Inter,sans-serif" style="paint-order:stroke">${s}<g stroke="var(--card)" stroke-width="4" paint-order="stroke">${labels}</g></svg>`;
+  };
+  new ResizeObserver(draw).observe(box);
+});
+
+/* Findings table */
+const fc = document.getElementById("fc"), fsel = document.getElementById("fs"), rows = document.getElementById("rows");
+[...new Set(F.map(f=>f.cls))].forEach(c=>{const o=document.createElement("option");o.textContent=c;fc.appendChild(o);});
+const openSet = new Set();
+const render = () => {
+  const list = F.filter(f=>(!fsel.value||f.sev===fsel.value)&&(!fc.value||f.cls===fc.value));
+  document.getElementById("count").textContent = `${list.length} of ${F.length}`;
+  rows.innerHTML = list.map(f=>`<tr class="f" id="${f.id}" data-id="${f.id}" tabindex="0" aria-expanded="${openSet.has(f.id)}"><td class="mono">${f.id}</td><td>${esc(f.title)}</td><td class="hide-s mono">${f.j}</td><td class="hide-s">${esc(f.cls)}</td><td><span class="pill ${f.sev}">${f.sev}</span></td><td class="hide-s">${f.issue?"#"+f.issue:"none"}</td></tr>` +
+    (openSet.has(f.id) ? `<tr class="more"><td colspan="6"><dl><dt>Steps</dt><dd>${md(f.steps)}</dd><dt>Expected</dt><dd>${md(f.exp)}</dd><dt>Actual</dt><dd>${md(f.act)}</dd><dt>Test</dt><dd><code>${esc(f.test)}</code></dd><dt>Verified</dt><dd>${esc(f.verified)}</dd><dt>GitHub issue</dt><dd>${f.issue?"#"+f.issue:"None found (searched open and closed)"}</dd></dl>${f.shots.length?`<div class="shots">${f.shots.map(s=>IMG[s]?`<figure><img src="${IMG[s]}" alt="${esc(CAP[s]||s)}" loading="lazy"><figcaption>${esc(CAP[s]||s)}</figcaption></figure>`:"").join("")}</div>`:`<p class="note">Not visible as a screenshot: shown by the test.</p>`}</td></tr>` : "")).join("");
+};
+const open = (id) => { fsel.value=""; fc.value=""; openSet.add(id); render(); document.getElementById(id)?.scrollIntoView({behavior:"smooth",block:"start"}); };
+rows.addEventListener("click",(e)=>{const r=e.target.closest("tr.f"); if(!r) return; const id=r.dataset.id; openSet.has(id)?openSet.delete(id):openSet.add(id); render();});
+rows.addEventListener("keydown",(e)=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("tr.f")){e.preventDefault();e.target.click();}});
+fsel.addEventListener("change",render); fc.addEventListener("change",render);
+render();
+}
+</script>

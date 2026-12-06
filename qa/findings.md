@@ -1,7 +1,7 @@
 # QA findings — app workflows on `develop` (cd328046)
 
 > **Progress (2026-12-06):** done. 11 findings (F-01…F-11), each with a test; tests, docs and
-> screenshots pushed on `qa/app-workflow-testing`. Visual report: _(link added when published)_.
+> screenshots pushed on `qa/app-workflow-testing`. Visual report: <https://claude.ai/artifact/MAA1KoHYDSwSEqSgehVrFV> (private; built from `qa/report/data.json` by `python3 qa/report/build.py <webp folder>` into `qa/report/report.html`).
 
 Built from a fresh `origin/develop` (`cd328046`, *feat(tasks): a list drawn as a board (#813)*):
 `npm ci`, `npm run checks` green (324 files, 6,224 tests). Journeys are in [`workflows.md`](workflows.md),
