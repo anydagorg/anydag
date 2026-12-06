@@ -21,7 +21,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
 | `props/grammar.test.ts` | 12 grammars on generated sources, G1–G3; F-11, fixed | J-BOARDS |
-| `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04 | J-TASKS, J-PLAN |
+| `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04, fixed | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
 | `phase2/sync.test.ts` | the convergence harness on the seeds that broke it; F-09. **Not in the gate** — see *Phase 2* | J-SYNC |
@@ -104,7 +104,7 @@ request that found it files it and commits it as above.
 | F-01 | #824 | `props/turn.test.ts` | `it.fails` |
 | F-02 | #822 | `props/turn.test.ts` | `it.fails` |
 | F-03 | #815 | `server/turn.test.ts` | fixed (#845): a plain test |
-| F-04 | #820 | `server/tasks-model.test.ts` | `it.fails` |
+| F-04 | #820 | `server/tasks-model.test.ts` | fixed (#869): a plain test, and the model's two-writer step runs in every sequence |
 | F-05 | #816 | `props/front.test.ts` | `it.fails` |
 | F-06 | #823 | `props/table-model.test.ts` | `it.fails` |
 | F-07 | #817 | `props/table-model.test.ts` | fixed (#844): a plain test, and T1–T4 expect the refusal |
