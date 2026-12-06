@@ -64,6 +64,8 @@
   color: var(--dag-color-slate);
 }
 .dag-propline__none { color: var(--dag-color-slate); }
+/* A value's own note — *1 day left* — sits under the value, on its side, not under the name. */
+.dag-propline__said:has(.dag-taskpanel__distance) { grid-column: 2; text-align: right; }
 
 .dag-propline__press {
   display: inline-flex;

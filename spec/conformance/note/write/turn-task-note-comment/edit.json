@@ -1,0 +1,9 @@
+{
+  "about": "A task whose block also holds a YAML comment turned into a note says `kind: note`: taken out, the line would leave a block of only a comment, which is no frontmatter, and the comment would be a heading in the body (#822).",
+  "turn": {
+    "to": "note",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1
+  }
+}
