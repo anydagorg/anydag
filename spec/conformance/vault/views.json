@@ -1,0 +1,341 @@
+{
+  "about": "Kept views, .anydag/views.json (vault.md, Kept views). `read`: the views a file's text holds. `write`: the file's object after one change. Compared as JSON values.",
+  "read": [
+    {
+      "about": "every field",
+      "text": "{\"3f0d9k2ab7\": {\"name\": \"Launch, high\", \"layout\": \"board\", \"group\": \"priority\", \"order\": {\"by\": \"title\", \"dir\": \"last\"}, \"tie\": {\"by\": \"due\", \"dir\": \"first\"}, \"text\": \"ship\", \"status\": [\"todo\", \"in-progress\"], \"priority\": [\"high\", \"none\"], \"project\": [\"Launch\", \"\"], \"due\": [\"overdue\", \"today\"], \"tag\": \"web\", \"hide\": [\"items\"]}}",
+      "expected": [
+        {
+          "id": "3f0d9k2ab7",
+          "name": "Launch, high",
+          "view": {
+            "layout": "board",
+            "group": "priority",
+            "order": {
+              "by": "title",
+              "dir": "last"
+            },
+            "tie": {
+              "by": "due",
+              "dir": "first"
+            },
+            "text": "ship",
+            "status": [
+              "todo",
+              "in-progress"
+            ],
+            "priority": [
+              "high",
+              "none"
+            ],
+            "project": [
+              "",
+              "Launch"
+            ],
+            "due": [
+              "overdue",
+              "today"
+            ],
+            "tag": "web",
+            "hide": [
+              "items"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "about": "a name alone is the plain view",
+      "text": "{\"abc\": {\"name\": \"  All   of\\nit \"}}",
+      "expected": [
+        {
+          "id": "abc",
+          "name": "All of it",
+          "view": {
+            "layout": "list",
+            "group": "status",
+            "order": {
+              "by": "due",
+              "dir": "first"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "about": "values nobody knows are passed over",
+      "text": "{\"abc\": {\"name\": \"Odd\", \"layout\": \"grid\", \"group\": 4, \"order\": {\"by\": \"size\"}, \"tie\": {\"by\": \"start\", \"dir\": \"up\"}, \"status\": [\"done\", \"paused\", \"inbox\"], \"priority\": \"high\", \"project\": [4, \" Launch \", \"Launch\"], \"tag\": \"2026\", \"hide\": [\"changed\"], \"colour\": \"teal\"}}",
+      "expected": [
+        {
+          "id": "abc",
+          "name": "Odd",
+          "view": {
+            "layout": "list",
+            "group": "status",
+            "order": {
+              "by": "due",
+              "dir": "first"
+            },
+            "tie": {
+              "by": "start",
+              "dir": "first"
+            },
+            "status": [
+              "inbox",
+              "done"
+            ],
+            "project": [
+              "Launch"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "about": "the tasks with no tag and in no project",
+      "text": "{\"abc\": {\"name\": \"Loose\", \"tag\": \"\", \"project\": [\"\"]}}",
+      "expected": [
+        {
+          "id": "abc",
+          "name": "Loose",
+          "view": {
+            "layout": "list",
+            "group": "status",
+            "order": {
+              "by": "due",
+              "dir": "first"
+            },
+            "project": [
+              ""
+            ],
+            "tag": ""
+          }
+        }
+      ]
+    },
+    {
+      "about": "entries that are no view, and views by name",
+      "text": "{\"b\": {\"name\": \"Zed\"}, \"a\": {\"name\": \"alpha\"}, \"c\": {\"name\": \" \"}, \"d\": [\"name\"], \"_e\": {\"name\": \"Hidden\"}, \"f g\": {\"name\": \"Spaced\"}, \"h\": {\"layout\": \"board\"}}",
+      "expected": [
+        {
+          "id": "a",
+          "name": "alpha",
+          "view": {
+            "layout": "list",
+            "group": "status",
+            "order": {
+              "by": "due",
+              "dir": "first"
+            }
+          }
+        },
+        {
+          "id": "b",
+          "name": "Zed",
+          "view": {
+            "layout": "list",
+            "group": "status",
+            "order": {
+              "by": "due",
+              "dir": "first"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "about": "not an object",
+      "text": "[{\"name\": \"One\"}]",
+      "expected": []
+    },
+    {
+      "about": "not JSON",
+      "text": "{ \"abc\": ",
+      "expected": []
+    }
+  ],
+  "write": [
+    {
+      "about": "a new view holds only what it narrows by",
+      "before": {},
+      "change": {
+        "keep": {
+          "id": "3f0d9k2ab7",
+          "name": "High",
+          "view": {
+            "layout": "list",
+            "group": "status",
+            "order": {
+              "by": "due",
+              "dir": "first"
+            },
+            "priority": [
+              "low",
+              "high"
+            ],
+            "status": [],
+            "text": "  "
+          }
+        }
+      },
+      "expected": {
+        "3f0d9k2ab7": {
+          "name": "High",
+          "layout": "list",
+          "group": "status",
+          "order": {
+            "by": "due",
+            "dir": "first"
+          },
+          "priority": [
+            "high",
+            "low"
+          ]
+        }
+      }
+    },
+    {
+      "about": "written again, a later version's key is kept",
+      "before": {
+        "abc": {
+          "name": "One",
+          "priority": [
+            "high"
+          ],
+          "colour": "teal"
+        },
+        "def": {
+          "name": "Two"
+        }
+      },
+      "change": {
+        "keep": {
+          "id": "abc",
+          "name": "One",
+          "view": {
+            "layout": "board",
+            "group": "none",
+            "order": {
+              "by": "priority",
+              "dir": "first"
+            },
+            "tag": ""
+          }
+        }
+      },
+      "expected": {
+        "abc": {
+          "name": "One",
+          "layout": "board",
+          "group": "none",
+          "order": {
+            "by": "priority",
+            "dir": "first"
+          },
+          "tag": "",
+          "colour": "teal"
+        },
+        "def": {
+          "name": "Two"
+        }
+      }
+    },
+    {
+      "about": "a rename changes the name alone",
+      "before": {
+        "abc": {
+          "name": "One",
+          "hand": true,
+          "priority": [
+            "high",
+            "bogus"
+          ]
+        }
+      },
+      "change": {
+        "rename": {
+          "id": "abc",
+          "name": "Uno"
+        }
+      },
+      "expected": {
+        "abc": {
+          "name": "Uno",
+          "hand": true,
+          "priority": [
+            "high",
+            "bogus"
+          ]
+        }
+      }
+    },
+    {
+      "about": "a renamed project, compared as a project: line is",
+      "before": {
+        "abc": {
+          "name": "One",
+          "project": [
+            "",
+            "launch"
+          ]
+        },
+        "def": {
+          "name": "Two",
+          "project": [
+            "Other"
+          ]
+        }
+      },
+      "change": {
+        "project": {
+          "from": "Launch",
+          "to": "Lift-off"
+        }
+      },
+      "expected": {
+        "abc": {
+          "name": "One",
+          "project": [
+            "",
+            "Lift-off"
+          ]
+        },
+        "def": {
+          "name": "Two",
+          "project": [
+            "Other"
+          ]
+        }
+      }
+    },
+    {
+      "about": "a renamed tag, case aside",
+      "before": {
+        "abc": {
+          "name": "One",
+          "tag": "Web"
+        },
+        "def": {
+          "name": "Two",
+          "tag": ""
+        }
+      },
+      "change": {
+        "tag": {
+          "from": "web",
+          "to": "site"
+        }
+      },
+      "expected": {
+        "abc": {
+          "name": "One",
+          "tag": "site"
+        },
+        "def": {
+          "name": "Two",
+          "tag": ""
+        }
+      }
+    }
+  ]
+}

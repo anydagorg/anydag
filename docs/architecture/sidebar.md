@@ -33,9 +33,10 @@ preference is the browser's and the app's home's, never a file in the folder.
 
 **Tasks has places inside it (#724, decision T4.1).** Its row opens the module, and its twisty
 (`data-dag-sidebar-tasks-twisty`) folds the places under it: Inbox, This week, All tasks and
-Projects, then the projects the person pinned — and, when #731 lands, kept views. The order and what
-each is called are `src/ui/taskPlaces.ts`'s; **the list is typed, so a place that has no page is
-not drawn** (all four have theirs), and the row of the place that is open is the current one (`data-dag-sidebar-task-place`), while the Tasks row is current only once its places are
+Projects, then the projects and kept views the person pinned. The order and what each is called are
+`src/ui/taskPlaces.ts`'s; **the list is typed, so a place that has no page is not drawn** (all four
+have theirs), and the row of the place that is open is the current one
+(`data-dag-sidebar-task-place`), while the Tasks row is current only once its places are
 folded. Whether they are folded is `dag:tasks-open` in `PREF_KEYS`, the person's and open when
 absent; the write is `writePref` so a snapshot writes none of it. The counts beside Inbox and This
 week (`data-dag-sidebar-task-count`) are read off the listing the column already holds — the Inbox
@@ -43,8 +44,10 @@ state's tasks and the week's open work (`taskPlaceCount`) — so a task caught o
 reload. **A project is pinned from its own row's menu** (*Pin under Tasks*,
 `data-dag-sidebar-menu-item="pin-tasks"`) and stored by the project note's id in `dag:tasks-pins`
 (`PREF_KEYS`, the person's), so a rename or a move keeps the row; the pinned row
-(`data-dag-sidebar-task-pin`) opens the note in one press and its `⋯` unpins it. A pin whose project
-is gone is left undrawn rather than drawn broken, as a favourite is.
+(`data-dag-sidebar-task-pin`) opens the note in one press and its `⋯` unpins it. A pinned kept view
+(#731, `data-dag-sidebar-view-pin`) opens the view's place and its `⋯` renames, unpins and removes
+it; the column asks for the vault's views only when a pin or the page in front needs one. A pin whose
+project or view is gone is left undrawn rather than drawn broken, as a favourite is.
 
 **It reverses the earlier call on its own terms.** The board list's permanent 232px column had been
 taken away because a list consulted for two seconds had no business costing canvas on every board.
@@ -300,6 +303,7 @@ Names claimed, grepped first: `dag-shell`, `dag-sidebar*`, `data-dag-sidebar*`, 
 `data-dag-search-place` and `data-dag-setting-place`, and the event `dag:chrome` — and for Tasks'
 places `data-dag-sidebar-task-place`, `data-dag-sidebar-task-count`, `data-dag-sidebar-task-pin`,
 `data-dag-sidebar-task-pin-more`, `data-dag-sidebar-task-pin-menu`, `data-dag-sidebar-task-unpin`,
+`data-dag-sidebar-view-*` (a pinned kept view, #731),
 `data-dag-sidebar-tasks-twisty`, `dag-sidebar__taskplaces`, `dag-sidebar__act--sub` and
 `dag-sidebar__twisty` — and for the folder-delete modal `dag-purge*`, `data-dag-purge*`
 and `data-dag-sidebar-dialog` — and for the drag ghost and the cached list `dag-sidebar-ghost`, `data-dag-sidebar-ghost`,

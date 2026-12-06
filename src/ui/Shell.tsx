@@ -63,6 +63,7 @@ import { GONE } from "@/vault/current";
 
 import { isLocked, refuseLocked } from "@/settings/lock";
 import { useAi } from "@/settings/useAi";
+import { KeptViewLayers } from "./KeptViews";
 import { useLockKey, useLockedRoot } from "./Lock";
 import { nameWhenOpened } from "./NoteTitle";
 import { nameInBar } from "./Toolbar";
@@ -82,7 +83,7 @@ import { useFeatures } from "@/features";
 import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFiles, type Thing } from "./Sidebar";
 import type { PlaceId } from "./places";
 import { useCapture } from "./capture";
-import type { TaskPlaceId } from "./taskPlaces";
+import { keptPlace, type KeptPlace, type TaskPlaceId, type TasksPlace } from "./taskPlaces";
 import { TrashNotice, type Gone } from "./TrashNotice";
 import { TurnNotice } from "./turn";
 import { useShellCommands } from "./shellCommands";
@@ -151,6 +152,8 @@ export interface SidebarControl {
    * page its sidebar row opens. A place put away has no row, and this is still the way to it.
    */
   openPlace(id: PlaceId): void;
+  /** Open a kept view of the tasks by its id (#731): find and run's row, pinned under Tasks or not. */
+  openView(id: string): void;
   /**
    * *Tags…*: a document's tags in a card under `anchor` — the top bar's `⋯` on a board, a quiz or a
    * table, and a sidebar row's menu on any text (#327). One card for the window, drawn here.
@@ -399,8 +402,8 @@ export function Shell({
   /** Whether the Tasks page is open, and the way to it — a page, not a file, so not `open`. */
   tasksOpen: boolean;
   /** The place inside Tasks that is open, when the page is one; `null` on every other page. */
-  taskPlace: TaskPlaceId | null;
-  openTasks(place?: TaskPlaceId): void;
+  taskPlace: TasksPlace | null;
+  openTasks(place?: TaskPlaceId | KeptPlace): void;
   /** The same for the Calendar page. */
   calendarOpen: boolean;
   openCalendar(): void;
@@ -1095,6 +1098,7 @@ export function Shell({
             return assertNever(id);
         }
       },
+      openView: (id) => openTasks(keptPlace(id)),
       editTags,
     }),
     [
@@ -1312,6 +1316,11 @@ export function Shell({
           <TurnNotice titles={titles} />
           {/* What find and run's *New task* made (#730). */}
           {caught.notices}
+          <KeptViewLayers
+            onRemoved={(id) => {
+              if (taskPlace === keptPlace(id)) openTasks("all");
+            }}
+          />
           {tagging ? <TagPopover what={tagging} tags={tags[tagging.name] ?? NO_TAGS} onClose={stopTagging} /> : null}
           {/* How a link that outlived Settings ended (#678). */}
           {cloud ? <SyncWorkNotice /> : null}
