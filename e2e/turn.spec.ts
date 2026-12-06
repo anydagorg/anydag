@@ -52,7 +52,7 @@ const TASK =
   '---\ntitle: "Interview customers"\nkind: task\nnumber: 9031\nstate: in-progress\npriority: high\n---\nFive calls about the export.\n';
 
 test("the page's More menu turns a task into a note and back, the same file byte for byte, and Undo puts it back", {
-  tag: "@smoke",
+  tag: ["@smoke", "@J-CONVERT"],
 }, async ({ page }) => {
   const name = write("own", TASK);
   await page.goto(`/?note=${name}`);

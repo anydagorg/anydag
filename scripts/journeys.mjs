@@ -59,7 +59,7 @@ export const JOURNEYS = {
     paths: ["server/routes/vaults.ts", "src/vault/**", "src/ui/{Vaults,NoVaultPage,Welcome}.tsx", "core/**", "server/core.ts"],
     specs: ["vaults.spec.ts", "credential.spec.ts"],
     qa: ["qa/props/core-listing.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-SHELL": {
     paths: [
@@ -111,7 +111,7 @@ export const JOURNEYS = {
       "phone-controls.spec.ts",
     ],
     qa: ["qa/ui/window-row.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-NOTES": {
     paths: [
@@ -135,7 +135,7 @@ export const JOURNEYS = {
       "failure-states.spec.ts",
     ],
     qa: ["qa/props/front.test.ts", "qa/props/note-body.test.ts", "qa/props/save-model.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-DIAGRAM": {
     paths: [
@@ -166,7 +166,7 @@ export const JOURNEYS = {
       "cli.spec.ts",
     ],
     qa: ["qa/props/grammar.test.ts", "qa/props/layout.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-CANVAS": {
     paths: [
@@ -212,7 +212,7 @@ export const JOURNEYS = {
       "board-not-saved.spec.ts",
     ],
     qa: ["qa/ui/reply.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-FILES": {
     paths: [
@@ -224,13 +224,13 @@ export const JOURNEYS = {
     ],
     specs: ["attachments.spec.ts", "folders.spec.ts", "trash.spec.ts", "file-problem.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-AGENT": {
     paths: ["server/mcp/**", "server/{connect,openapi}.ts", "server/schema/**", "cli/**"],
-    specs: ["cli.spec.ts"],
+    specs: ["cli.spec.ts", "agent.spec.ts"],
     qa: ["qa/server/mcp.test.ts", "qa/server/refuse.test.ts", "qa/server/stale.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-TASKS": {
     paths: [
@@ -257,31 +257,31 @@ export const JOURNEYS = {
       "phone-controls.spec.ts",
     ],
     qa: ["qa/server/tasks-model.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-LINK": {
     paths: ["src/refs/**", "server/{relink,ids}.ts"],
     specs: ["refs.spec.ts", "wikilinks.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-CONVERT": {
     paths: ["src/note/{turn,convert,kind}.ts", "server/routes/turn.ts", "src/ui/turn.tsx"],
     specs: ["turn.spec.ts"],
     qa: ["qa/props/turn.test.ts", "qa/server/turn.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-PLAN": {
     paths: ["src/note/{plan,week}.ts", "server/routes/week.ts", "src/ui/{ThisWeek,TaskPlan}.tsx", "src/ui/weekModel.ts"],
     specs: ["this-week.spec.ts", "task-keys.spec.ts", "calendar-keys.spec.ts"],
     qa: ["qa/server/tasks-model.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-PROJECTS": {
     paths: ["src/note/project.ts", "server/routes/projects.ts", "server/projects.ts", "src/ui/{Project,project}*"],
     specs: ["projects.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-EVENTS": {
     paths: [
@@ -304,13 +304,13 @@ export const JOURNEYS = {
       "reminders.spec.ts",
     ],
     qa: ["qa/props/series.test.ts", "qa/server/events.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-TABLES": {
     paths: ["src/table/**", "src/ui/table/**"],
     specs: ["tables.spec.ts", "failure-states.spec.ts"],
     qa: ["qa/props/table-model.test.ts", "qa/props/save-model.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-SEARCH": {
     paths: [
@@ -321,7 +321,7 @@ export const JOURNEYS = {
     ],
     specs: ["search.spec.ts", "find-run.spec.ts", "shared-keys.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-SETTINGS": {
     paths: [
@@ -343,19 +343,19 @@ export const JOURNEYS = {
       "first-read.spec.ts",
     ],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-LOCK": {
     paths: ["src/view/**", "src/ui/Lock.tsx", "src/settings/lock.ts"],
     specs: ["lock.spec.ts", "view.spec.ts", "failure-states.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-HOME": {
     paths: ["src/ui/{Welcome,Home,TemplatePicker}.tsx", "src/ui/homeLists.ts", "src/note/starters.ts"],
     specs: ["home.spec.ts", "vaults.spec.ts", "templates.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-VIEWS": {
     paths: [
@@ -367,7 +367,7 @@ export const JOURNEYS = {
     ],
     specs: ["kept-views.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-CALENDARS": {
     paths: [
@@ -378,13 +378,13 @@ export const JOURNEYS = {
     ],
     specs: ["calendars.spec.ts", "kept-event.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-TAGS": {
     paths: ["src/note/tags.ts", "src/ui/tags/**", "src/ui/tagFilter.ts", "server/routes/tags.ts", "server/tags.ts"],
     specs: ["tags.spec.ts", "tag-filter.spec.ts", "tag-manager.spec.ts", "tag-search.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-QUIZZES": {
     paths: ["src/quiz/**", "src/ui/quiz/**", "server/practice.ts"],
@@ -397,7 +397,7 @@ export const JOURNEYS = {
       "failure-states.spec.ts",
     ],
     qa: ["qa/props/save-model.test.ts"],
-    bar: {},
+    bar: { B1: true },
   },
   "J-ASSIST": {
     paths: [
@@ -421,25 +421,25 @@ export const JOURNEYS = {
       "assistant-composer.spec.ts",
     ],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-GRAPH": {
     paths: ["src/graph/**", "src/ui/graph/**", "server/graph.ts"],
     specs: ["graph.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-EXPORT": {
     paths: ["src/export/**", "src/ui/Export.tsx", "src/dsl/from-mermaid.ts", "src/files/exportBundle.ts"],
     specs: ["export.spec.ts", "export-menu.spec.ts", "io.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-DESKTOP": {
     paths: ["src/ui/updates.ts"],
     specs: ["update.spec.ts"],
     qa: [],
-    bar: {},
+    bar: { B1: true },
   },
   "J-SYNC": {
     phase: 2,
@@ -625,6 +625,49 @@ export function coverage(root = ROOT, map = JOURNEYS) {
   ];
 }
 
+/**
+ * B1 of *The bar* (#839): every phase-1 journey has a `@smoke` test that walks it, and says so in its
+ * own tag — `{ tag: ["@smoke", "@J-NOTES"] }` — in a spec the journey names. Everything wrong, as
+ * sentences; none means each journey has one, and each tag names a journey whose spec it is in. A
+ * test with a journey tag and no `@smoke` is not counted: the tier is what runs on every pull request.
+ */
+export function smokeCoverage(root = ROOT, map = JOURNEYS) {
+  const { tagged, problems } = smokeTags(root, map);
+  for (const [id, j] of Object.entries(map)) {
+    if ((j.phase ?? 1) !== 1) continue;
+    const has = tagged.has(id);
+    if (!has) problems.push(`${id} has no @smoke test tagged @${id}`);
+    if (has && j.bar?.B1 !== true) problems.push(`${id} has a @smoke test, so its bar says B1: true`);
+    if (!has && j.bar?.B1 === true) problems.push(`${id}'s bar says B1: true and no @smoke test is tagged @${id}`);
+  }
+  return problems;
+}
+
+/** The journey ids each spec tags on a `@smoke` test, and the tags that name no journey or a spec it does not list. */
+function smokeTags(root, map) {
+  const problems = [];
+  const tagged = new Map();
+  for (const spec of fs.readdirSync(path.join(root, "e2e")).filter((f) => f.endsWith(".spec.ts"))) {
+    const text = fs.readFileSync(path.join(root, "e2e", spec), "utf8");
+    for (const [, list] of text.matchAll(/\btag:\s*\[([^\]]*)\]/g)) {
+      if (!list.includes('"@smoke"')) continue;
+      for (const [, id] of list.matchAll(/"@(J-[A-Z0-9]+)"/g)) {
+        const problem = tagProblem(spec, id, map);
+        if (problem) problems.push(problem);
+        else tagged.set(id, [...(tagged.get(id) ?? []), spec]);
+      }
+    }
+  }
+  return { tagged, problems };
+}
+
+/** What is wrong with one journey tag in one spec, or `null`. */
+function tagProblem(spec, id, map) {
+  if (!(id in map)) return `e2e/${spec} tags @${id}, which is not a journey in the map`;
+  if (!map[id].specs.includes(spec)) return `e2e/${spec} tags @${id}, and ${id} does not name that spec`;
+  return null;
+}
+
 /** The files no journey names. */
 function unclaimed(files, named) {
   const claimed = new Set(named);
@@ -689,13 +732,15 @@ export function baseline(map = JOURNEYS) {
 
 function main(argv) {
   if (argv.includes("--check")) {
-    const problems = coverage();
+    const problems = [...coverage(), ...smokeCoverage()];
     for (const p of problems) console.error(`journeys: ${p}`);
     if (problems.length > 0) {
       console.error(`journeys: ${problems.length} problem${problems.length === 1 ? "" : "s"} — the map is scripts/journeys.mjs`);
       process.exit(1);
     }
-    console.log(`journeys: the map covers every journey, every e2e spec and every qa/ test`);
+    console.log(
+      `journeys: the map covers every journey, every e2e spec and every qa/ test, and each journey has its @smoke test`,
+    );
     return;
   }
   const i = argv.indexOf("--files");

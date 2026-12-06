@@ -83,7 +83,9 @@ async function week(page: Page): Promise<void> {
   await expect(page.locator("[data-dag-calendar]")).toBeVisible({ timeout: 15_000 });
 }
 
-test("an outside event kept in the vault is one file and one row, and follows its event only when asked", async ({ page }) => {
+test("an outside event kept in the vault is one file and one row, and follows its event only when asked", {
+  tag: ["@smoke", "@J-CALENDARS"],
+}, async ({ page }) => {
   const uid = `review-${title.replace(/\W+/g, "-")}@e2e`;
   await calendar(page, ics(uid, "20340509T090000"));
   await week(page);

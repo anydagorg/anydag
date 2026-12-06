@@ -102,7 +102,7 @@ async function rowMenu(page: Page, row: Locator, entry: string) {
 }
 
 test("on a Monday, two unfinished tasks of last week are first, each saying how long, and Keep moves one and logs it", {
-  tag: "@smoke",
+  tag: ["@smoke", "@J-PLAN"],
 }, async ({ page }) => {
   await weekPage(page, {
     printer: task("Order the printer", ["state: todo", `week: ${LAST}`]),

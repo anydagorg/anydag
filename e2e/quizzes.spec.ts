@@ -402,9 +402,9 @@ test("an answer and a question are moved by dragging their handles", async ({ pa
   await expect.poll(() => read("pg")).toMatch(/A short drill\.\n\n## Which isolation level is the default\?/);
 });
 
-test("a run records a miss into Mistakes, and two right in a row in the Mistakes run take it out", { tag: "@smoke" }, async ({
-  page,
-}) => {
+test("a run records a miss into Mistakes, and two right in a row in the Mistakes run take it out", {
+  tag: ["@smoke", "@J-QUIZZES"],
+}, async ({ page }) => {
   const name = write("pg");
   const id = await idOf(page, name);
   await page.goto(`/?quiz=${name}`);

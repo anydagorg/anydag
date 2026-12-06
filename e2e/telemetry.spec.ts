@@ -64,7 +64,9 @@ test("shows no question on Home before a file opens", async ({ page }) => {
   expect(server.events).toEqual([]);
 });
 
-test("asks after a file opens, sends nothing before, and a no is the end of it", { tag: "@smoke" }, async ({ page }) => {
+test("asks after a file opens, sends nothing before, and a no is the end of it", { tag: ["@smoke", "@J-SETTINGS"] }, async ({
+  page,
+}) => {
   const server = await fakeServer(page, null);
   await open(page);
   const ask = page.locator("[data-dag-telemetry-ask]");
