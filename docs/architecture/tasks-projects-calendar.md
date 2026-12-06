@@ -1159,6 +1159,32 @@ gives the focus back). The words and arrows keep the title's place; every contro
 **Rows and Days are gone**, and the small month with them: a `calendar=rows`, `calendar=days`, or a
 remembered `{"view":"rows"}` opens the week (`viewOf`), and `days=` is dropped when the range moves.
 
+### Colour on the calendar (#748)
+
+The calendar's screens were agreed in grey (C4) and take the theme's roles in C6; the table, surface
+by surface, is *The calendar's surfaces* in `DESIGN.md`, and `npm run check:design` holds it. All of
+it is declarations in `src/styles/chrome/14-calendar.css` over what the drawing files already say on
+the element, so no `.tsx` chooses a colour.
+
+- **Only what is overdue has a hue** beside the accent (C6.1): *Overdue* is `dangerText` and heavy in
+  a list's fact, the strip's word and a month's word. Today's disc and the line of now are `ink`
+  with `paper` figures; the month to jump to rings today in `ink` and tints its range `paper200`.
+- **An event has no hue**, and no calendar has one: a vault event in Hours is a `paper200` block with
+  a `slate` edge, one over `paper100` with `slate` words, one of a day or more a `paper200` band (a
+  month's, and the strip's, which drops the mark's outline for it), one from another calendar `paper`
+  with a dashed `outline`. A mark's border is `outline` in every layout, a list's too.
+- **The plan's side is a `paper100` strip**, so a row under the pointer on it is `paper200`, and so
+  are a list's rows under the pointer on today's column.
+- **The accent** is on *New event* and the make in its card, a focus ring, a day a drag marks or a
+  range is drawn over (`data-dag-cal-picked`: `accentSoft` and an inset `accent` outline, over
+  today's grey, a column's stuck heading included) and an event page's link. A kind ticked in Display
+  is `ink`. The one other accent is the new card's *All day*, the shared toggle's (#666).
+- **Not drawn yet**: the thing whose card is open (#745, `paper200` and heavy), a row being typed
+  (#746, the `accent` ring) and a drop on a week's cell (#747, `accentSoft` and the outline) get
+  their selectors, and their lines in the check, with the surface.
+- `e2e/calendar-colours.spec.ts` reads these from the computed styles in all four themes, checks no
+  other hue is anywhere on the calendar, and measures its text against 4.5:1.
+
 ### The two layouts of a week and a day (#742, #743)
 
 A week and a day are drawn as *List* or *Hours* (`CAL_LAYOUTS`, `LAYOUTS` in `model.ts`; C3.2).
