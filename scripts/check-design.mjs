@@ -390,6 +390,8 @@ const COLUMN_READERS = [
   /* an attachment and the Assistant's turns. */
   ".dag-file__head, .dag-file__body",
   ".dag-assistant .dag-chat-turns",
+  /* A day as a list (#742). */
+  '[data-dag-cal-list="day"] .dag-cal-list__rows',
   /* A note, a task, a project and an event (#679), which are one page, a note's, and its read-only title and lines. */
   ".dag-note-view__page",
   ".dag-note-view > .dag-note-title--read, .dag-note-view > .dag-taskbar--read",
@@ -592,6 +594,40 @@ const calendarProblems = [];
       /overflow(?:-[xy])?:\s*(?:auto|scroll)/.test(body)
     )
       calendarProblems.push(`the Hours grid scrolls (${selector.trim()}); it is fitted to the window`);
+}
+
+/* ---- A week and a day, as lists (#742) ---- */
+
+/*
+ * DESIGN.md's *A week and a day, as lists*: the list drawn, a week that turns where a column would be
+ * too narrow, and rows told by shape. Read off the page, the list's arithmetic and the calendar's sheet.
+ * That a range offers *List* beside *Hours* is the frame's check above.
+ */
+const listProblems = [];
+{
+  if (!fs.readFileSync(at("src", "ui", "Calendar.tsx"), "utf8").includes("<CalendarList"))
+    listProblems.push("the Calendar does not draw CalendarList");
+  const list = fs.readFileSync(at("src", "calendar", "list.ts"), "utf8");
+  if (!/export const WEEK_COLUMN_MIN = 120;/.test(list) || !/width >= 7 \* WEEK_COLUMN_MIN/.test(list))
+    listProblems.push("a week does not turn to bands where a column would be under WEEK_COLUMN_MIN, 120px");
+  const sheet = rules.filter((r) => r.file.endsWith("14-calendar.css"));
+  const has = (selector, decl) =>
+    sheet.some((r) => r.selector.split(",").some((s) => s.trim() === selector) && decl.test(r.decls));
+  if (
+    !has(".dag-cal-list__day[data-today] .dag-cal-list__n", /background\s*:\s*var\(--dag-color-ink\)[^]*border-radius\s*:\s*50%/)
+  )
+    listProblems.push("today's number is not a filled disc");
+  if (!has('[data-dag-cal-list="columns"] .dag-cal-row[data-dag-cal-mark]', /border\s*:\s*1px solid/))
+    listProblems.push("a mark is not outlined in a week's column");
+  if (!has('[data-dag-cal-list="bands"] .dag-cal-row__word', /border\s*:\s*1px solid/))
+    listProblems.push("a mark's word is not outlined in a line");
+  if (!has(".dag-cal-row[data-outside]", /border-left\s*:\s*2px dashed/))
+    listProblems.push("another calendar's row has no dashed rule");
+  for (const r of sheet) {
+    if (/line-through/.test(r.decls)) listProblems.push(`${r.selector} strikes a line through; done is said by the state mark`);
+    if (/\.dag-cal-row/.test(r.selector) && /--dag-ui-weight-strong/.test(r.decls) && !/\[data-overdue\]$/.test(r.selector))
+      listProblems.push(`${r.selector} is heavy; in a day's rows only Overdue is`);
+  }
 }
 
 /* ---- The month (#744) ---- */
@@ -1013,6 +1049,12 @@ if (calendarProblems.length) {
   );
   process.exit(1);
 }
+if (listProblems.length) {
+  console.error(`${listProblems.length} problem(s) with the calendar's lists:\n`);
+  for (const p of listProblems) console.error(`  ${p}`);
+  console.error("\nA day is a list and a week is seven of them (DESIGN.md, *A week and a day, as lists*).");
+  process.exit(1);
+}
 if (monthProblems.length) {
   console.error(`${monthProblems.length} calendar month problem(s):\n`);
   for (const p of monthProblems) console.error(`  ${p}`);
@@ -1020,5 +1062,5 @@ if (monthProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape`,
 );
