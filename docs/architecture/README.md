@@ -139,6 +139,7 @@ The text cross-refers by section name (*Picking a node*, *Wikilinks follow a ren
 | Text emphasis | [`editing.md`](editing.md) |
 | The Assistant | [`assistant.md`](assistant.md) |
 | The calendar | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
+| The calendar's keys and drags | [`tasks-projects-calendar.md`](tasks-projects-calendar.md) |
 | The command line | [`cli.md`](cli.md) |
 | The desktop app | [`desktop.md`](desktop.md) |
 | The dock's tooltip | [`getting-around.md`](getting-around.md) |

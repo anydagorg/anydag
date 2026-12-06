@@ -213,7 +213,7 @@ function follow(
       el.setAttribute(HOLD, "");
       el.dataset.dagCalMoving = edge ?? "";
       /* The file is read as it is picked up: one changed after that is refused when it is let go. */
-      read = readNote(nameOf(held));
+      if (!(held.is === "event" && held.item.outside)) read = readNote(nameOf(held));
       /* The resize cursor for as long as an end is held, wherever the pointer goes. */
       if (edge) document.documentElement.dataset.dagCalPulling = foot ? "foot" : "";
     },

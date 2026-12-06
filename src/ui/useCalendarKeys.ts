@@ -78,10 +78,14 @@ const dayOfEl = (el: Element | null): string | undefined => {
 
 const handKey = (el: Element | null): string | undefined => el?.closest<HTMLElement>(HAND)?.dataset.dagCalHand;
 
-/** Call `find` each frame until it answers, a second at most, and give what it found the focus. */
-function focusSoon(find: () => HTMLElement | null | undefined, tries = 60): void {
+/**
+ * Call `find` each frame until it answers, a second at most, and give what it found the focus. A
+ * thing that has only just moved is drawn a frame or two after the write: `last` is where the focus
+ * goes when it is not, rather than at once.
+ */
+function focusSoon(find: () => HTMLElement | null | undefined, tries = 60, last?: () => HTMLElement | null | undefined): void {
   const go = (left: number) => {
-    const el = find();
+    const el = find() ?? (left === 0 ? last?.() : undefined);
     if (el?.isConnected) return el.focus();
     if (left > 0) requestAnimationFrame(() => go(left - 1));
   };
@@ -234,16 +238,20 @@ export function useCalendarKeys(k: CalendarKeys): void {
     const to = whereAfter(verdict.change, target.day, by);
     const name = nameOf(target.held);
     if (to && to !== "side" && (to < c.first || to > c.last)) c.onGo({ day: to });
-    focusSoon(() => {
-      const { rowsOf, sideRows, anchorOf } = q();
-      const ours = (el: HTMLElement) => {
-        const h = latest.current.held.get(el.dataset.dagCalHand!);
-        return !!h && nameOf(h) === name;
-      };
-      if (to === "side") return sideRows().find(ours);
-      if (to) return rowsOf(to).find(ours) ?? anchorOf(to);
-      return q().all(HAND).find(ours);
-    });
+    focusSoon(
+      () => {
+        const { rowsOf, sideRows } = q();
+        const ours = (el: HTMLElement) => {
+          const h = latest.current.held.get(el.dataset.dagCalHand!);
+          return !!h && nameOf(h) === name;
+        };
+        if (to === "side") return sideRows().find(ours);
+        if (to) return rowsOf(to).find(ours);
+        return q().all(HAND).find(ours);
+      },
+      60,
+      () => (to && to !== "side" ? q().anchorOf(to) : undefined),
+    );
   };
 
   const moveKey = (key: MoveKey): boolean => {

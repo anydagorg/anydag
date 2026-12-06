@@ -824,6 +824,64 @@ C4.0). Drawn by `src/ui/CalendarMonth.tsx` and placed by `src/calendar/month.ts`
 day it is picked for, the Calendar draws the week's cell and the phone's month, and today's number and
 the two signs are styled as above.
 
+### The calendar's keys and drags
+
+**The calendar is walked and moved from the keyboard, and everything a drag does a key or a menu
+does** (#747, decision C5.0 of the design refresh). The keys are one table, `CAL_KEYS`
+(`src/ui/calendarKeys.ts`), which the shortcuts sheet and find and run print. **They are bare, answered
+only when nothing is typed into**: not in a field, not in find and run, a dialog or a menu, and not
+after `space`, the board's leader. A day and a row are *in hand* by holding the focus; a key acts on
+what is in hand.
+
+| Key | What it does |
+|---|---|
+| `←` `→` | The day before or after; past the edge of the range, the range follows |
+| `↑` `↓`, `J` `K` | A day's rows |
+| `Enter` | Opens what is in hand; on a day's heading, the day |
+| `Shift+←` `→` | Moves what is in hand a day earlier or later |
+| `Shift+↑` `↓` | In Hours, an event a quarter of an hour earlier or later |
+| `Alt+Shift+↑` `↓` | In Hours, its end a quarter of an hour earlier or later |
+| `1` `2` `3` | Day, Week, Month |
+| `H` | List or Hours |
+| `[` `]` | The range before or after |
+| `.` | Today |
+| `Ctrl+Z` | Takes the last move back (`⌘` on macOS) |
+| `Esc` | Closes what is open, then lets go of what is in hand |
+
+- **On a task, every key of `TASK_KEYS` means what it means in Tasks** (*The keys and the drags*): `W`
+  and `T` plan it, `S` `P` `D` `M` open its menus, `L` takes a log line, `Ctrl+Enter` finishes it. They
+  are the same functions, so they are not said again here — which is why the ranges are digits and
+  today is `.`. `Shift` with an arrow selects in Tasks and moves here, where nothing is selected, and
+  `Shift+↑` `↓` do nothing on a task, which has no hour.
+- **Every key that does something is a row of find and run** (`calendar:…`), for the thing that last
+  had the focus; a row that cannot run says why — *is from another calendar*, *is a note*, *Read only*.
+- **What is moved is told by a drag and by a key in the same words**, from one file with no pointer in
+  it (`src/ui/calendarMoves.ts`): an event to another day or hour, to the quarter, its lower edge
+  changing its end; a task from the side to a day, between days, back to the side, onto *Next week* or
+  onto a month's week cell, which plans it for that week; a deadline, which changes the due date; a
+  milestone or a target, which changes the project's file and nothing else; a task dropped on an hour
+  takes the day only. A repeating event asks *this one* or *all*. **An event from another calendar,
+  a note and a kept event whose outside event is there do not move**, by drag or by key.
+- **The twins**: `Shift+←` `→` are the drag along the days; `Shift+↑` `↓` the drag in an hour;
+  `Alt+Shift+↑` `↓` the drag of a block's lower edge; `W` and `T` the drop on this week and on today;
+  a task's menu has *Put back with no day* and *Plan for next week*, the drop on the side and on
+  *Next week*; and a task's state mark finishes it where it is drawn.
+- **A move is one Undo**: the toast says what moved and its *Undo*, or `Ctrl+Z`, puts the file back as
+  it was. Every write carries the sha1 it was read with; a file changed in between is refused with the
+  store's own sentence, and nothing is written.
+- **While it is held, the chip by the pointer says what letting go would do**, and the target wears
+  the mark of a task's drag (`data-dag-taskdrop`): `accentSoft` inside a solid `accent` outline where
+  it would land, a dashed `slate` outline where it would not, and the chip says why. In Hours the
+  block it would become is drawn dashed in `accent` (`dag-cal-hrs__ghost`). Nothing is told by hue
+  alone. A mouse or a pen only: a finger scrolls. `Escape` puts it down.
+- **No key was changed from the issue's table**: none is answered by the page, the browser or the
+  desktop, and the chords of the app (`Ctrl/⌘` with `K`, `J`, `\`, `,`, `T`, `W`, `1`–`9`, `Tab`, `F6`) all
+  carry a modifier this table never takes.
+
+`npm run check:design` holds this: the section names every key of `CAL_KEYS`; the calendar page
+answers none of Tasks' keys for itself; no calendar drag is the browser's own drag and drop; and the
+two drop marks and the block's ghost are told apart by line.
+
 ## The side panel
 
 **One side panel, one tenant at a time** (#669, decisions 3.1 and 2.4): `dag-sidepanel`
