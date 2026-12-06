@@ -573,7 +573,7 @@ export function App() {
   const snapshot = query.get("snapshot") === "1";
   const ai = useAi();
   const shown = pagesOf(query, ai.assistant);
-  const { tasks, calendar, graph, quizzes, trash, assistant, quiz, table, file, note, board } = shown;
+  const { tasks, calendar, graph, quizzes, trash, assistant, search, quiz, table, file, note, board } = shown;
 
   /* The document tabs. The first set is the address this page loaded on; the tab in front is the
      one the history entry names while the window still has it. */
@@ -902,6 +902,7 @@ export function App() {
         trashOpen={trash}
         openTrash={openTrash}
         assistantOpen={assistant}
+        searchOpen={search}
         openAssistant={openAssistantPage}
         openHome={goHome}
         open={open}

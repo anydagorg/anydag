@@ -1,4 +1,4 @@
-# The fast tier, and — for a release or a nightly — the api server's own tests.
+# The fast tier, and — for a release or a nightly — the QA suite deep and the api server's own tests.
 #
 # One definition for `ci.yml`, `nightly.yml` and `release.yml`. The fast tier is `npm run checks`
 # (`scripts/checks.sh`: typecheck, lint, the `check:*` contracts, parity and the unit suite): no
@@ -31,6 +31,10 @@ on:
         default: ""
       sync:
         description: "Also run the api server's convergence harness and its Postgres suites."
+        type: boolean
+        default: false
+      qa:
+        description: "Also run the QA suite's properties 10,000 times each, on a random seed."
         type: boolean
         default: false
 
@@ -210,6 +214,33 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint:promises
+
+  # The QA suite deep (#827, qa/README.md): every property of `qa/` 10,000 times instead of the
+  # gate's 100, on a seed drawn here rather than the gate's fixed one — so it can find a case no pull
+  # request ran, and a pull request never fails on one. The seed is in the run summary and fast-check
+  # prints it with any failure's shrunk case; `QA_RUNS=10000 QA_SEED=<seed> npm run qa` runs the
+  # same cases again. A failure is a finding: filed, and its case committed as an `it.fails` (QP3).
+  qa:
+    name: qa, 10,000 runs
+    if: inputs.qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Every property, 10,000 times, on a random seed
+        run: |
+          seed=$(node -e 'console.log(Math.floor(Math.random() * 2 ** 31))')
+          echo "QA seed \`$seed\` — the same cases again: \`QA_RUNS=10000 QA_SEED=$seed npm run qa\`" >> "$GITHUB_STEP_SUMMARY"
+          QA_SEED="$seed" npm run qa:deep
 
   # The api server is a separate process with its own wire and its own suites, and these are the
   # slow ones: a hundred seeded schedules of two or three devices editing, renaming and going offline

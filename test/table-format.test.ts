@@ -109,6 +109,51 @@ describe("parseTable", () => {
     expect(cellSource("a | b\nc")).toBe("a \\| b<br>c");
   });
 
+  it("writes a literal <br> and a backslash so they read back as typed (#823)", () => {
+    expect(cellSource("Use <br> for a break")).toBe("Use \\<br> for a break");
+    expect(cellText("Use \\<br> for a break")).toBe("Use <br> for a break");
+    expect(cellSource("C:\\path \\| not a pipe")).toBe("C:\\path \\\\| not a pipe");
+    expect(cellSource("a\\\nb")).toBe("a\\\\<br>b");
+    expect(cellText("a\\\\<br>b")).toBe("a\\\nb");
+    /* What files hold today keeps its reading: a break, an escaped pipe, a lone backslash. */
+    expect(cellText("a<BR/>b<br />c <br\t>d")).toBe("a\nb\nc \nd");
+    expect(cellText("a\\|b \\\\|c C:\\dir\\sub")).toBe("a|b \\|c C:\\dir\\sub");
+  });
+
+  it("reads any text back from the cell it was written to, for every short string over the awkward characters", () => {
+    const alphabet = ["\\", "|", "<", ">", "br", "/", " ", "\n", "x", "<br>", "<BR />"];
+    const bad: string[] = [];
+    let n = 0;
+    const walk = (s: string, depth: number): void => {
+      const lines = s.split("\n");
+      /* A line's white space at either end is not kept by a cell (it is trimmed), whatever its content. */
+      if (lines.every((l) => l === l.trim())) {
+        n++;
+        const raw = cellSource(s);
+        const one = splitRow(`| ${raw} |`);
+        if (cellText(raw) !== s || raw.includes("\n") || one.length !== 1 || one[0]!.raw !== raw) bad.push(s);
+      }
+      if (depth > 0) for (const a of alphabet) walk(s + a, depth - 1);
+    };
+    walk("", 5);
+    expect(n).toBeGreaterThan(10000);
+    expect(bad.slice(0, 5).map((t) => JSON.stringify(t))).toEqual([]);
+  });
+
+  it("holds a cell typed with <br> or a backslash through the file and a second write (#823)", () => {
+    const base = "## T {#t}\n\n| A {#a} | B {#b} |\n| --- | --- |\n| x {#r1} | y |\n";
+    for (const typed of ["Use <br> for a break", "C:\\path \\| not a pipe", "a\\\nb", "\\", "<br>|<br/>\\\\"]) {
+      for (const column of ["a", "b"]) {
+        const once = setCell(base, "t", "r1", column, typed);
+        const index = column === "a" ? 0 : 1;
+        expect(parseTable(once).tabs[0]!.rows[0]!.cells[index]).toBe(typed);
+        expect(setCell(once, "t", "r1", column, typed)).toBe(once);
+        const other = parseTable(once).tabs[0]!.rows[0]!.cells[1 - index];
+        expect(other).toBe(index === 0 ? "y" : "x");
+      }
+    }
+  });
+
   it("keeps a value with braces a value, and reads a row's attributes only when they mean a row", () => {
     const t = parseTable("## T {#t}\n\n| a {#a} |\n| - |\n| Use {braces} |\n| x {#r1 h=40} |\n");
     expect(t.tabs[0]!.rows.map((r) => [r.id, r.h, r.cells[0]])).toEqual([

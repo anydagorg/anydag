@@ -35,7 +35,12 @@ the word "kind". Four things now stand between a wrong word and that:
 - **`ctx.broken`.** An id whose declaration was rejected does not then phantom as `E_UNKNOWN_ID` on
   every correct line that names it. One wrong word costs one error, however much depends on it.
 - **`tidy()`.** Sorted by line — `resolveRefs` appends, so the list used to arrive out of order —
-  deduped, and stripped of the symptoms on any line whose cause is already named.
+  deduped, and stripped of the symptoms on any line whose cause is already named (a Mermaid habit, an
+  unescaped quote, an unterminated string or backtick).
+- **An unclosed backtick** ends at its line (#821). The tokenizer used to step over the newline that
+  stopped the run, so the statement break vanished, the next line was read as part of this one and
+  every later diagnostic was a line short. It now reports `E_UNTERMINATED_STRING` on the backtick and
+  leaves the newline to end the statement. A `"` string is different on purpose: it may span lines.
 - **`W_UNKNOWN_ATTR`.** `modifiers()` swallowed every unknown `key=value` into `extra` and said
   nothing, so `colour=red` produced no diagnostic, and an `x=` on a node the layout places was
   read, kept and ignored. It now names the keys the dialect knows — and, for a coordinate, says

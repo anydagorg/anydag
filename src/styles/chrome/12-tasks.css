@@ -125,7 +125,9 @@ button.dag-task-pri:focus-visible { box-shadow: var(--focus-ring); }
   border-radius: var(--dag-ui-radius-control);
   cursor: pointer;
 }
-.dag-taskbar__clear { margin-left: -12px; padding: 4px; }
+/* Beside the date field, never over it: the field's own picker mark is its right edge (#856). The × sits
+   flush with the column's edge, as a value's words do. */
+.dag-taskbar__clear { margin: 0 -4px 0 0; padding: 4px; }
 .dag-taskbar__untask { margin-left: auto; }
 .dag-taskbar__clear:hover,
 .dag-taskbar__untask:hover { color: var(--dag-color-ink); background: var(--dag-color-paper100); }

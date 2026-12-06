@@ -451,7 +451,11 @@ const dueWords = (due: string): string => {
 
 type PickFn = (field: Field, value: string, children: ReactNode, label: string) => ReactNode;
 
-/** The *Due* line: how far off it is, the date, and the way to take it off. */
+/**
+ * The *Due* line: the date and the way to take it off, with how far off it is under them as the
+ * line's own *said* text (#856). Beside them it did not fit the panel's 360px, and the clear button
+ * wrapped onto a second line of its own.
+ */
 function DueLine({
   task,
   editable,
@@ -464,13 +468,21 @@ function DueLine({
   onChange(change: TaskChange): void;
 }) {
   const late = overdue(task);
+  /* Under the line, not in it: the date and the way to take it off are all a 360px panel holds on one. */
+  const distance = task.due ? dueDistance(task.due, task.state) : "";
   return (
-    <PropLine name="Due" hook="due" htmlFor={id}>
-      {task.due ? (
-        <span className="dag-taskpanel__distance" data-late={late ? "" : undefined} data-dag-taskbar-distance="">
-          {dueDistance(task.due, task.state)}
-        </span>
-      ) : null}
+    <PropLine
+      name="Due"
+      hook="due"
+      htmlFor={id}
+      said={
+        distance ? (
+          <span className="dag-taskpanel__distance" data-late={late ? "" : undefined} data-dag-taskbar-distance="">
+            {distance}
+          </span>
+        ) : undefined
+      }
+    >
       <DateField
         id={id}
         value={task.due}

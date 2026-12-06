@@ -56,3 +56,7 @@ docs/showcase/*/*/.anydag/
 !**/.env.example
 *-credentials.json
 service-account*.json
+
+# What the QA suite's browser scripts write (`qa/README.md`): screenshots and JSON from a run by hand
+# against a dev server, read where they land and never compared — baselines are `e2e/`'s.
+qa/report/
