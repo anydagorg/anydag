@@ -18,6 +18,7 @@ import { monthWeek, type WeekPlan } from "@/calendar/range";
 import type { PlanNow } from "@/note/plan";
 import { withVault } from "@/vault/current";
 
+import { projectHand } from "./calendarHand";
 import { GoingBar, forBrowser } from "./CalendarFrame";
 import { useCardOpener } from "./cardPress";
 import { middle } from "./tabs/intent";
@@ -111,7 +112,8 @@ function Thing({
 
 /**
  * A project's milestone or target on its day (C2.0): a mark, saying the project's name, pressed for
- * its card (#745). It is a date in that file, so it is not dragged here and has no menu.
+ * its card (#745). It is a date in that file: it has no menu, and what a drag or a key does to it
+ * is the project's file's alone (`calendarMoves.ts`, #747) — its hand says which date it is.
  */
 function ProjectLink({ mark, style, onOpen }: { mark: ProjectMark; style?: CSSProperties; onOpen(name: string): void }) {
   const words = projectWords(mark);
@@ -131,7 +133,11 @@ function ProjectLink({ mark, style, onOpen }: { mark: ProjectMark; style?: CSSPr
       data-kind="project"
       data-mark=""
       data-dag-cal-item={mark.name}
+      data-dag-cal-hand={projectHand(mark.name, mark.kind === "milestone" ? mark.milestone : undefined)}
+      data-dag-cal-first={mark.first}
+      data-dag-cal-last={mark.last}
       data-dag-cal-project-mark={mark.kind}
+      draggable={false}
       style={style}
       title={said}
       aria-label={said}

@@ -1,4 +1,4 @@
-import { isRefused, type Target, type Verdict } from "./taskMoves";
+import type { Target } from "./taskMoves";
 
 /**
  * **What a drag of tasks is over, and what that looks like** (#729): the places a task, or a note of
@@ -37,21 +37,24 @@ export function placeUnder(hit: Element | null, called: ProjectCalled, tree: boo
   return null;
 }
 
+/** What a held thing's chip and its target say: what letting go would do, or why it will not — a verdict's own words. */
+export type Told = { hint: string } | { refused: string };
+
 /** The chip that follows the pointer: what is held, and under it the hint or the refusal. */
 export interface Chip {
   at(x: number, y: number): void;
-  say(verdict: Verdict | null): void;
+  say(verdict: Told | null): void;
   remove(): void;
 }
 
 /** The line under a chip: what letting go would do, or why it would not. */
-export function hintOn(chip: HTMLElement, verdict: Verdict | null): void {
+export function hintOn(chip: HTMLElement, verdict: Told | null): void {
   chip.querySelector(".dag-taskghost__hint")?.remove();
   if (!verdict) return;
   const line = document.createElement("span");
   line.className = "dag-taskghost__hint";
-  line.dataset.dagTaskhint = isRefused(verdict) ? "no" : "yes";
-  line.textContent = isRefused(verdict) ? verdict.refused : verdict.hint;
+  line.dataset.dagTaskhint = "refused" in verdict ? "no" : "yes";
+  line.textContent = "refused" in verdict ? verdict.refused : verdict.hint;
   chip.append(line);
 }
 
@@ -90,8 +93,8 @@ export function taskChip(words: string): Chip {
 }
 
 /** Mark a target with what a drop there would be; returns what takes the mark off. */
-export function markDrop(el: HTMLElement, verdict: Verdict | null): () => void {
+export function markDrop(el: HTMLElement, verdict: Told | null): () => void {
   if (!verdict) return () => undefined;
-  el.dataset.dagTaskdrop = isRefused(verdict) ? "no" : "yes";
+  el.dataset.dagTaskdrop = "refused" in verdict ? "no" : "yes";
   return () => void delete el.dataset.dagTaskdrop;
 }

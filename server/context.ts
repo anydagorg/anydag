@@ -85,6 +85,8 @@ export class Session {
   private logs: Telemetry | null = null;
   private cals: Calendars | null = null;
   private watches = false;
+  /** Who hears a vault being opened: the Assistant, which hands back a task its last run left handed (#733). */
+  private openers = new Set<(vault: Vault) => void>();
 
   constructor(
     readonly home: Home,
@@ -180,6 +182,12 @@ export class Session {
     return this.pick(id).vault;
   }
 
+  /** Hear every vault this session opens from now on. */
+  onOpen(fn: (vault: Vault) => void): () => void {
+    this.openers.add(fn);
+    return () => this.openers.delete(fn);
+  }
+
   /** Every vault being served. */
   served(): Vault[] {
     return [...this.open.values()].map((o) => o.vault);
@@ -202,6 +210,7 @@ export class Session {
     this.remember(vault);
     this.sync.opened(vault);
     if (this.watches) this.watchOne(at);
+    for (const fn of this.openers) fn(vault);
     return at;
   }
 

@@ -857,7 +857,7 @@ export function NoteView({
     thisOne: async (date, change) => {
       await flush(false);
       const base = held.current?.base;
-      const got = await setOccurrence(nameRef.current, date, { ...change, ...(base ? { base } : {}) });
+      const got = await setOccurrence(nameRef.current, date, change, base);
       if ("error" in got) return got.error;
       if (got.copy) onOpenNote?.(got.copy);
       return null;
@@ -904,6 +904,12 @@ export function NoteView({
     },
     [flush, tellTags],
   );
+
+  /** Before a hand-over is written (#733): the page's own save first, then the sha1 it leaves. */
+  const prepareHand = useCallback(async (): Promise<string | null> => {
+    await flush(false);
+    return held.current?.base ?? null;
+  }, [flush]);
 
   /**
    * A line typed into the log's field (#727): what is waiting to be saved goes first, then the server
@@ -1138,6 +1144,16 @@ export function NoteView({
         milestone: join?.milestone,
         milestones: projects.find((p) => p.name === current)?.project.milestones,
         onMilestone: changeMilestone,
+        /* *Hand to* (#733): what is waiting to be saved goes first, then the hand-over is written under
+           the sha1 the page now holds, and the page adopts it as any outside write. */
+        hand: snapshot
+          ? undefined
+          : {
+              name,
+              title: title || name.slice(name.lastIndexOf("/") + 1),
+              log,
+              prepare: prepareHand,
+            },
       }
     : null;
 

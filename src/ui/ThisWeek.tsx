@@ -399,7 +399,14 @@ export function ThisWeekView(props: ThisWeekProps) {
   const menuRows = (m: WeekMenu): MenuRow[] => {
     if (m.of === "order") return view.order();
     if (m.of === "display") return view.rows(() => setMenu({ of: "order", at: { ...m.at }, from: m.from }));
-    const own = propertyRows(m, { writes, projects, relate: pickers.relate, pickDate: pickers.pickDate, setState });
+    const own = propertyRows(m, {
+      writes,
+      projects,
+      relate: pickers.relate,
+      pickDate: pickers.pickDate,
+      setState,
+      hand: pickers.handing,
+    });
     const one = m.of === "status" && m.rows.length === 1 ? m.rows[0]! : null;
     if (!one) return own;
     /* A pick moves the row between bands, and the focus goes with it. */

@@ -1,0 +1,58 @@
+/* ---------------------------------------------------------------------------------------------------
+ * The calendar moved (#747): a task's state mark that finishes it, the foot of a block of Hours that
+ * pulls its end, the block an event would become while it is held, and the ring a day or a row wears
+ * when the keys have it. What it is over while it is held is 22-task-moves.css's mark
+ * (`data-dag-taskdrop`): the accent's wash inside a solid ring where it would land, a dashed slate
+ * ring where it would not — never told by hue alone. DESIGN.md's *The calendar's keys and drags*;
+ * `check:design` holds it.
+ *
+ * Names claimed, grepped first: `dag-calendar__finish`, `dag-calendar__foot`, `dag-cal-hrs__ghost`,
+ * `data-dag-cal-finish`, `data-dag-cal-hand`, `data-dag-cal-anchor`, `data-dag-cal-ghost`.
+ * ------------------------------------------------------------------------------------------------- */
+
+/* A task's state mark where the calendar draws one: a control of its own, so it takes its own ring. */
+.dag-calendar__finish {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--dag-ui-radius-control);
+  cursor: pointer;
+}
+.dag-calendar__finish:hover { background: var(--dag-color-paper200); }
+.dag-calside__task > .dag-calendar__finish { margin-top: 3px; color: var(--dag-color-slate); }
+.dag-calendar__item[data-done] .dag-calendar__finish { color: var(--dag-color-slate); }
+
+/* The foot of a timed block in Hours: its last few pixels, which pull its end down or up. Nothing is
+   drawn — the cursor says it — so a block reads as it always did. */
+.dag-calendar__foot { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
+html[data-dag-cal-pulling="foot"],
+html[data-dag-cal-pulling="foot"] * { cursor: ns-resize !important; }
+
+/* What an event moved in Hours would be, drawn in the column it lands in: a dashed outline, its
+   times in words — the shape says it is a proposal, not a second event. */
+.dag-cal-hrs__ghost {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--top) * 1%);
+  height: calc(var(--len) * 1%);
+  left: 2px;
+  right: 2px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  overflow: hidden;
+  font-size: var(--chrome-text-sm);
+  line-height: 16px;
+  color: var(--dag-color-ink);
+  white-space: nowrap;
+  background: var(--dag-color-accentSoft);
+  border: 2px dashed var(--dag-color-accent);
+  border-radius: var(--dag-ui-radius-control);
+  pointer-events: none;
+}
+
+/* A day held by the keys, where it has no heading to take the ring: one day's list, one day's hours. */
+[data-dag-cal-anchor]:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
+/* A project's date, and a side task, are rows the keys walk to as any other. */
+.dag-calendar__item[data-dag-cal-hand]:focus-visible,
+.dag-calside__task[data-dag-cal-hand]:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }

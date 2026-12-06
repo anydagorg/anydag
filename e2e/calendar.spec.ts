@@ -626,7 +626,7 @@ test("a task is drawn on the day it is picked for in a week, and in a month only
   await page.locator('[data-dag-calendar-view="month"]').click();
   await expect(items).toHaveCount(1);
   await expect(deadline).toHaveCount(1);
-  /* There the deadline moves as a task's dates do; nothing in a list is moved by a drag (#747). */
+  /* There the deadline moves as a task's dates do, by a drag and by the keys (#747). */
   await expect(deadline).toHaveAttribute("data-movable", "");
 });
 

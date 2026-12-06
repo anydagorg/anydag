@@ -26,7 +26,7 @@ import type { Home } from "../home";
 import { ALPHABET } from "../ids";
 import { writeAtomic } from "../vault";
 import { isOp } from "./record";
-import { PROVIDERS, type ChatMeta, type ChatRow, type Mode, type Provider, type Turn, type UndoRecord } from "./types";
+import { isSubject, PROVIDERS, type ChatMeta, type ChatRow, type Mode, type Provider, type Turn, type UndoRecord } from "./types";
 
 /** What this machine let a chat reach: `null` is a grant taken back, kept so undo knows it was given once. */
 export type Grants = Record<string, { mode: Mode; at: string } | null>;
@@ -219,6 +219,7 @@ export class ChatStore {
         provider: m.provider,
         model: m.model,
         running: running(id),
+        ...(m.task === true && isSubject(m.subject) && m.subject.kind === "note" ? { task: m.subject.name } : {}),
       });
     }
     return out.sort((a, b) => (a.updated < b.updated ? 1 : -1));

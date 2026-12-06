@@ -195,8 +195,11 @@ function markEntry(m: Mark, kept: Kept): StripEntry | undefined {
   if (m.kind === "milestone" || m.kind === "target") {
     if (!kept.project(m.name)) return undefined;
     const title = m.kind === "milestone" ? `${m.milestone}, ${m.title}` : m.title;
-    const project = { name: m.name, title, ...(m.kind === "milestone" ? { milestone: m.milestone } : {}) };
-    return { ...base, key: `${m.kind}:${m.name}:${m.first}:${title}`, project };
+    return {
+      ...base,
+      key: `${m.kind}:${m.name}:${m.first}:${title}`,
+      project: { name: m.name, title, ...(m.kind === "milestone" ? { milestone: m.milestone } : {}) },
+    };
   }
   const got = markItem(m);
   if (!got) return undefined;

@@ -28,6 +28,7 @@ import { TaskLogLine } from "./TaskLogLine";
 import { leftWords, movedWords, runMove } from "./taskMove";
 import { dayToggle, dropOf, isRefused, planBack, weekToggle, type Verdict } from "./taskMoves";
 import { dueRows, priorityRows, projectRows, relationRows, showDatePicker, statusRows, turnRows, useProjects } from "./taskMenus";
+import { handRows, HandNotice, SendBack, useHand } from "./TaskHand";
 import { TaskPicker } from "./TaskPicker";
 import { usePlanNow } from "./TaskPlan";
 import { turnFile } from "./turn";
@@ -49,7 +50,7 @@ import { restoreFromTrash } from "./trashApi";
 const SETTLE_MS = 5000;
 
 /** A key a task page answers is bare, and never one typed into a field. */
-const isTyping = (t: EventTarget | null): boolean =>
+export const isTyping = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
 
 /** The New task row's folder, and the moment a task just made is tinted where it landed. */
@@ -499,7 +500,7 @@ export interface ListKeys {
 }
 
 /** Space is the leader's: nothing here hears it or the key after it. */
-function leaderTakes(key: string, leader: { current: boolean }): boolean {
+export function leaderTakes(key: string, leader: { current: boolean }): boolean {
   if (key === " ") {
     leader.current = !leader.current;
     return true;
@@ -744,6 +745,8 @@ interface PropertyContext {
   pickDate(rows: Row[]): void;
   /** What a state picked does, where the place has more to say than the write. */
   setState?(rows: Row[], state: TaskState): void;
+  /** *Hand to*, *Take back*, *Send back…* for one task (#733), `useTaskPickers`' `handing`. */
+  hand?(row: Row): MenuRow[];
 }
 
 function stateRows(rows: Row[], c: PropertyContext): MenuRow[] {
@@ -761,6 +764,7 @@ function stateRows(rows: Row[], c: PropertyContext): MenuRow[] {
     ...states,
     ...relationRows((relation) => c.relate({ relation, row: one })),
     ...turnRows((to) => void turnFile(one.name, to)),
+    ...(c.hand?.(one) ?? []),
   ];
 }
 
@@ -927,7 +931,31 @@ export function useTaskPickers(writes: TaskWrites) {
     if (due && dating.length) void writes.changeAll(dating, { due });
     setDating([]);
   };
-  return { date, dated, pickDate, relating, relate: setRelating };
+  /* Handing a task over (#733): its menu's rows, the line *Send back…* asks for, and what was refused. */
+  const hand = useHand();
+  const [sending, setSending] = useState<Row | null>(null);
+  const [handSaid, setHandSaid] = useState<string | null>(null);
+  const handing = (row: Row): MenuRow[] =>
+    handRows(row.task, {
+      ready: hand.ready,
+      hand: () => void hand.hand(row.name).then(setHandSaid),
+      takeBack: () => void hand.takeBack(row.name).then(setHandSaid),
+      sendBack: () => setSending(row),
+      showChat: () => void hand.showChat(row.name).then(setHandSaid),
+    });
+  return {
+    date,
+    dated,
+    pickDate,
+    relating,
+    relate: setRelating,
+    handing,
+    sending,
+    send: setSending,
+    sendBack: hand.sendBack,
+    handSaid,
+    setHandSaid,
+  };
 }
 
 /** A menu a task page holds up: where it is, and — over a task's property — the rows it is for. */
@@ -955,6 +983,7 @@ export function TaskLayers<M extends UpMenu>({
   dialog,
   onMade,
   split,
+  quiet = false,
 }: {
   list: BoardTree;
   writes: TaskWrites;
@@ -975,10 +1004,12 @@ export function TaskLayers<M extends UpMenu>({
   onMade(name: string, open: boolean): void;
   /** The page's split (#727), for find and run's rows that open a task as a page or close it. */
   split?: Split;
+  /** The calendar (#747): what stands over a task, without a task page's own rows and drag. */
+  quiet?: boolean;
 }) {
   const locked = useLocked();
-  useTaskCommands({ byName, selection, writes, locked, menuFor, relate: pickers.relate, split });
-  useTaskDrag({ list, byName, selection, writes, locked });
+  useTaskCommands({ byName, selection, writes, locked, menuFor, relate: pickers.relate, split }, quiet);
+  useTaskDrag({ list, byName, selection, writes, locked }, quiet);
   return (
     <>
       {selection.selected.size && bulk ? (
@@ -1005,6 +1036,14 @@ export function TaskLayers<M extends UpMenu>({
       {pickers.relating ? (
         <RelationPicker relating={pickers.relating} list={list} writes={writes} onClose={() => pickers.relate(null)} />
       ) : null}
+      {pickers.sending ? (
+        <SendBack
+          title={pickers.sending.title}
+          onSend={(line) => pickers.sendBack(pickers.sending!.name, line)}
+          onClose={() => pickers.send(null)}
+        />
+      ) : null}
+      {pickers.handSaid ? <HandNotice text={pickers.handSaid} onDone={() => pickers.setHandSaid(null)} /> : null}
       <input
         ref={pickers.date}
         type="date"

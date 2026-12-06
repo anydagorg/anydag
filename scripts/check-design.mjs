@@ -404,6 +404,35 @@ for (const file of ["useTaskDrag.ts", "taskDropDom.ts", "TaskFileDrop.tsx"])
   if (/\bdraggable\b|\bonDrag(?:Start|Over)?\b|\bdataTransfer\b/.test(fs.readFileSync(at("src", "ui", file), "utf8")))
     moveProblems.push(`src/ui/${file} uses the browser's drag and drop; a task's drag is pointer events (pointerDrag.ts)`);
 
+/* ---- The calendar's keys and drags (#747) ---- */
+
+/*
+ * DESIGN.md's *The calendar's keys and drags* (decision C5.0): the section names every key of
+ * `CAL_KEYS`, the one table the shortcuts sheet and find and run print; on a task, the keys of Tasks
+ * are Tasks' own functions, so no calendar file types `W`, `T`, `S`, `P`, `D`, `M` or `L` as a key of
+ * its own but through `taskKey`; a calendar drag is pointer events, never the browser's drag and
+ * drop; and a block held in Hours is drawn dashed, told from an event by line.
+ */
+const calKeysSection = /^### The calendar's keys and drags$([\s\S]*?)^## /m.exec(design)?.[1] ?? "";
+if (!calKeysSection) moveProblems.push("DESIGN.md has no section *The calendar's keys and drags*");
+const calKeys = [...fs.readFileSync(at("src", "ui", "calendarKeys.ts"), "utf8").matchAll(/\bcap: "([^"]+)"/g)].flatMap((m) =>
+  m[1].split(" "),
+);
+if (!calKeys.length) moveProblems.push("no key was read out of src/ui/calendarKeys.ts");
+for (const key of calKeys)
+  if (!calKeysSection.includes(`\`${key}\``))
+    moveProblems.push(`*The calendar's keys and drags* does not name \`${key}\` (CAL_KEYS)`);
+if (!calKeysSection.includes("`TASK_KEYS`"))
+  moveProblems.push("*The calendar's keys and drags* does not say that a task's keys are `TASK_KEYS`");
+for (const file of ["useCalendarDrag.ts", "calendarMoves.ts", "useCalendarKeys.ts"])
+  if (/\bonDrag(?:Start|Over)?\b|\bdataTransfer\b/.test(fs.readFileSync(at("src", "ui", file), "utf8")))
+    moveProblems.push(`src/ui/${file} uses the browser's drag and drop; the calendar's drag is pointer events (pointerDrag.ts)`);
+{
+  const ghost = rules.find((r) => r.selector === ".dag-cal-hrs__ghost");
+  if (!ghost || !/border\s*:\s*2px dashed var\(--dag-color-accent\)/.test(ghost.decls))
+    moveProblems.push("the block held in Hours (.dag-cal-hrs__ghost) is not a dashed accent outline");
+}
+
 /* ---- One reading column (#675, decision 4.0) ---- */
 
 /*
@@ -946,6 +975,37 @@ const besideProblems = [];
   if (/\bwithLogEntry\b/.test(view)) besideProblems.push("a task's page writes the log itself");
 }
 
+/* ---- A task handed to the Assistant (#733) ---- */
+
+/*
+ * DESIGN.md's *A task handed to an agent*: the mark turns only while an agent works the task — one
+ * rule, read off the file by `worked`, on every page that draws the mark — at the one named period,
+ * stopped by reduced motion, and with no colour of its own; the property line's *who* is the hand-over's
+ * word; and the page hands a task over through the server's routes, never by writing the file itself.
+ */
+const TURNING_PAGES = ["src/ui/Tasks.tsx", "src/ui/TaskPanel.tsx"];
+const handProblems = [];
+{
+  const read = (file) => (fs.existsSync(at(file)) ? fs.readFileSync(at(file), "utf8") : "");
+  const turning = rules.filter((r) => r.selector.includes("[data-dag-task-glyph-turning]"));
+  if (!turning.some((r) => /animation:\s*dag-task-turn var\(--motion-turn\)/.test(r.decls)))
+    handProblems.push("the turning mark does not read --motion-turn");
+  if (turning.some((r) => /(?:^|;)\s*(?:color|background|fill|stroke)\s*:/.test(r.decls)))
+    handProblems.push("the turning mark has a colour of its own: it is told by its movement and its shape");
+  const motion = read("src/styles/chrome/24-motion.css");
+  const reduced = /@media \(prefers-reduced-motion: reduce\) \{([\s\S]*)\}\s*$/.exec(motion)?.[1] ?? "";
+  if (!reduced.includes(".dag-task-glyph[data-dag-task-glyph-turning]"))
+    handProblems.push("reduced motion does not stop the turning mark");
+  if (!/data-dag-task-glyph-turning/.test(read("src/ui/TaskGlyph.tsx"))) handProblems.push("TaskGlyph has no turning state");
+  for (const file of TURNING_PAGES)
+    if (!/turning=\{worked\(/.test(read(file))) handProblems.push(`${file} turns the mark by something other than worked()`);
+  if (!/<HandWord\b/.test(read("src/ui/TaskPanel.tsx"))) handProblems.push("a task's property line has no Hand to word");
+  const hand = read("src/ui/TaskHand.tsx");
+  for (const route of ["task/hand", "task/back", "task/take"])
+    if (!hand.includes(`"${route}"`)) handProblems.push(`the page does not hand a task over through /__board/${route}`);
+  if (/\b(?:withTask|handedTo|handedBack|withLogEntry)\(/.test(hand)) handProblems.push("the page writes a hand-over itself");
+}
+
 /* ---- Kept views: remembered on the device, kept in the vault, said in words (#731) ---- */
 
 /*
@@ -1035,6 +1095,11 @@ if (weekProblems.length) {
 if (besideProblems.length) {
   console.error(`a task beside the list is not as DESIGN.md says (*A task beside the list, and its page*):\n`);
   for (const p of besideProblems) console.error(`  ${p}`);
+  process.exit(1);
+}
+if (handProblems.length) {
+  console.error(`a task handed over is not drawn as DESIGN.md says (*A task handed to an agent*):\n`);
+  for (const p of handProblems) console.error(`  ${p}`);
   process.exit(1);
 }
 if (keptProblems.length) {
@@ -1187,5 +1252,5 @@ if (monthProblems.length) {
   process.exit(1);
 }
 console.log(
-  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field`,
+  `ok: DESIGN.md names ${named.size} variable(s) and ${spans.length} code span(s), all present in ${themeNames.length} theme(s) and the source; a list row's ${LIST_ROW_STATES.length} states are each more than a colour; the accent means act and the four surfaces' current, hover and selected states read their roles; on the task screens only *Overdue* has a hue beside the accent, and ${TASK_ROLES.length} surfaces read their roles; find and run is three groups and a last row, in list rows, and makes a task in Inbox by its own chord; Search is a page whose results are list rows; ${HEADER_PAGES.length} pages are on the one header, and no view option is called anything but Display; ${COLUMN_READERS.length} pages read the one reading column; a task's row keeps its ${TASK_SLOTS.length} slots and is heavy only where it needs you; the calendar is Day, Week and Month with the plan at the side, its Hours are fitted to the window and never scroll, and a month holds what is fixed; This week keeps its ${WEEK_BANDS.length} bands, its ${WEEK_ANSWERS.length} answers and a count told by length; what a Tasks place remembers stays on the device, and a kept view is found with the places and says in words that it changed; ${SPLIT_PAGES.length} pages open a task beside a narrowed list, under one width, and its log is never the editor's; a task's mark turns only while an agent works it, and the page hands it over through the server; the page keeps its floor and the shell reads one rule for what gives way; ${DETAILS_PARTS.length} parts of Details are property lines, and Settings holds no document's properties; the keys every page shares, F6's regions and Escape's order are DESIGN.md's; a file's key properties are one line of quiet words under its title; a task's ${taskKeys.length} keys are DESIGN.md's and a drop is told by line; the calendar's ${calKeys.length} keys are DESIGN.md's and its drags are the pointer's; no project wears a colour; Settings is ${SETTINGS_GROUPS.length} groups, the shortcuts are in it once, and a link outlives it; a week and a day are lists told apart by shape; a thing's card is beside it on the popover layer and no event surface draws a browser date or time field`,
 );
