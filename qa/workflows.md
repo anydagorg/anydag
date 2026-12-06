@@ -41,7 +41,7 @@ Baselined first.
 | J-SEARCH | Find and run, Search | `Ctrl K`, `#31`, search text | `files.search` `files.resolve` | browser survey (page opens, axe) | passes (shallow) |
 | J-TABLES | Tables | add and move rows and columns, type cells, delete a column | `table.*` | model-based op sequences (T1–T4), browser journey | **F-06 F-07** (both fixed) |
 | J-QUIZZES | Quizzes | write, practise, mistakes | `quiz.*` | not tested | not tested |
-| J-BOARDS | Diagrams on boards | write a fence by hand or by an agent, read its diagnostics | `board.*` `grammar.*` `item.*` `picture.*` | grammar fuzzing G1–G3 over 12 types | **F-11** |
+| J-BOARDS | Diagrams on boards | write a fence by hand or by an agent, read its diagnostics | `board.*` `grammar.*` `item.*` `picture.*` | grammar fuzzing G1–G3 over all 14 types; layout properties L1–L3 over all 14 types, in Node | **F-11** (fixed), **F-23 F-24 F-25 F-26 F-27** |
 | J-SYNC | Sync between devices | pair, sync, edit offline, rename, conflict copies | `sync.*` | the existing seeded convergence harness, 1,150 fresh seeds | **F-09** |
 | J-ASSIST | The Assistant and models | chat, approve, undo, prompt cards | `chat.*` `models.*` | not tested (needs a model login) | not tested |
 | J-SETTINGS | Settings, privacy, feedback | preferences, the logs question, send feedback | `account.*` | browser survey (the logs prompt) | passes (known #564 seen) |
@@ -94,15 +94,15 @@ no test of the baseline's kind reached the journey; every journey has e2e specs.
 
 | Journey | Tested here by | Result |
 |---|---|---|
-| J-VAULT | browser survey (opened a seeded vault, checked its files' bytes after) | passes |
+| J-VAULT | `server/opening.test.ts` (PR11: opening and every read route write nothing, over generated vaults), `e2e/vault-open.spec.ts` (the pages of a generated vault), browser survey | F-31 |
 | J-SHELL | browser survey, 19 pages × 2 widths, axe; `ui/window-row.test.ts` | F-10, fixed (#865) |
 | J-NOTES | `props/note-body.test.ts` (N1–N3), `props/front.test.ts`, browser | F-05 |
-| J-DIAGRAM | `props/grammar.test.ts` (G1–G3, 12 types) | F-11 |
-| J-CANVAS | not tested | not tested |
-| J-FILES | trash and restore inside the task sequences; browser survey of Trash | passes (in what ran) |
+| J-DIAGRAM | `props/grammar.test.ts` (G1–G3, all 14 types), `props/layout.test.ts` (L1–L3, all 14 types in Node) | F-11 fixed (#870); F-23 to F-27 |
+| J-CANVAS | `props/files.test.ts` (PR13: a board edit touches only its span) | F-32 |
+| J-FILES | `props/files.test.ts` and `server/files.test.ts` (PR12 round trips), `server/history.test.ts` (PR17 undo, trash and restore), `server/index.test.ts` (PR21 the index thrown away); trash and restore inside the task sequences; browser survey of Trash | F-30 |
 | J-AGENT | indirectly: every route test is what MCP calls | partly |
 | J-TASKS | `server/tasks-model.test.ts` (I1–I5), browser | F-04 |
-| J-LINK | not tested as one job | not tested |
+| J-LINK | `server/renames.test.ts` (PR20: a rename keeps links, embeds and backlinks) | passes (in what ran) |
 | J-CONVERT | `props/turn.test.ts` (P1–P4), `server/turn.test.ts`, browser | F-01, F-02; F-03 fixed (#845) |
 | J-PLAN | route sequences (plan actions), browser survey | passes (in what ran) |
 | J-PROJECTS | browser survey; turn-into properties (project kind) | partly (F-01 touches it) |
@@ -115,3 +115,38 @@ no test of the baseline's kind reached the journey; every journey has e2e specs.
 | J-GRAPH | browser survey (opens, axe) | passes (shallow) |
 | J-EXPORT, J-DESKTOP | not tested | not tested |
 | J-SYNC | `phase2/sync.test.ts`; the convergence harness | F-09 (phase 2) |
+
+**B1, the happy path, since #839.** Every phase-1 journey has a `@smoke` test that walks it and reads the
+file on disk at the end, tagged with its id in the test itself — `{ tag: ["@smoke", "@J-NOTES"] }` — and
+`bar: { B1: true }` in `scripts/journeys.mjs` says so; `test/journeys.test.ts` holds the two together.
+The *Result* column above is about the other checks, which are not B1's: a journey `not tested` there has
+a happy path in the smoke tier and nothing deeper yet. Where the test is, by journey:
+
+| Journey | Its `@smoke` test | Through |
+|---|---|---|
+| J-VAULT | `vaults.spec.ts` · a vault is made, a folder is opened, one is closed and opened again | the page; the folder on disk |
+| J-SHELL | `history.spec.ts` · Back and Forward; `doctabs-restore.spec.ts` · a window opens on the tabs it had | the page; the vault's bytes |
+| J-NOTES | `notes.spec.ts` · typing rewrites the block it is in and no other byte | the editor; the note |
+| J-DIAGRAM | `problems.spec.ts` · a fence written by hand, its mistake by code and line, and the fix | the file; the diagnostics route |
+| J-CANVAS | `build.spec.ts` · retype where it is drawn; `edit.spec.ts` · a drag pins; `groups.spec.ts` · a group | the pointer; the board |
+| J-FILES | `trash.spec.ts` · delete, the trash, Restore | the page; the folder |
+| J-AGENT | `agent.spec.ts` · diagnose, create, patch, a task, through `anydag mcp` | **MCP**, not the CLI; the page and the files |
+| J-TASKS | `tasks.spec.ts` · a task is checked off, with its log line | the page; the note |
+| J-LINK | `refs.spec.ts` · a link follows its target through a rename and a move | the note; the board |
+| J-CONVERT | `turn.spec.ts` · note, task and event and back, byte for byte, and Undo | the menu; the note |
+| J-PLAN | `this-week.spec.ts` · carry over, Keep, the log line | the page; the task's note |
+| J-PROJECTS | `projects.spec.ts` · made, its tasks, progress, renamed | the page; every `project:` line |
+| J-VIEWS | `kept-views.spec.ts` · Keep view, pinned, found in find and run | the page; `.anydag/views.json` |
+| J-EVENTS | `calendar.spec.ts` · `N`, `16:30 Dentist`, Enter | the calendar; the event's note |
+| J-CALENDARS | `calendars.spec.ts` · add and remove one; `kept-event.spec.ts` · keep one event, follow its move | Settings and the calendar; the kept file |
+| J-TAGS | `tags.spec.ts` · a tag made where it is typed; `tag-manager.spec.ts` · rename and merge | the page; every document's `tags:` |
+| J-SEARCH | `search.spec.ts` · a board result opens on its item | the page; the file, unchanged |
+| J-TABLES | `tables.spec.ts` · typing into a cell | the grid; the table file |
+| J-QUIZZES | `quizzes.spec.ts` · a run records a miss into Mistakes | the run; the quiz file and its pool |
+| J-ASSIST | `assistant.spec.ts` · a turn makes a note, Undo and Redo; a delete waits on approval | the **scripted harness** (`ANYDAG_CHAT_FAKE=1`), no model login; the note |
+| J-SETTINGS | `settings.spec.ts`, `telemetry.spec.ts` · the logs question, `feedback.spec.ts` · send | the page; the board, unchanged |
+| J-GRAPH | `graph.spec.ts` · settles, a file found by name opens | the page; the vault's files, unchanged |
+| J-LOCK | `lock.spec.ts` · a locked board is never written | the page; the board's bytes |
+| J-HOME | `home.spec.ts` · an empty vault, the first note, the first board | the page; the folder |
+| J-EXPORT | `export-menu.spec.ts`, `io.spec.ts` · a note and a board out, text in | the download; the file |
+| J-DESKTOP | `update.spec.ts` · the Update button and `install()` | the page, with the preload's bridge stubbed; the rest is *The desktop app, by hand* in `docs/RELEASING.md` |

@@ -129,7 +129,9 @@ async function leaveName(page: Page) {
 
 /* ----------------------------------------------------------------------------------- wrap */
 
-test("wrapping a card in a group writes the group round that one statement", { tag: "@smoke" }, async ({ page }) => {
+test("wrapping a card in a group writes the group round that one statement", { tag: ["@smoke", "@J-CANVAS"] }, async ({
+  page,
+}) => {
   await open(page);
   await props(page, '[data-dag-item="infra"] [data-dag-node="api"]');
 

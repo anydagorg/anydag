@@ -1,0 +1,9 @@
+{
+  "about": "A project as the app writes one turned into a note loses its `kind:` line and nothing else: with no `number:`, a kind line that comes back goes right before `state:`, where the line stood, so the project turned back is the same bytes (#824).",
+  "turn": {
+    "to": "note",
+    "now": "2026-12-05T10:20:00Z",
+    "zone": "Europe/Paris",
+    "weekStart": 1
+  }
+}

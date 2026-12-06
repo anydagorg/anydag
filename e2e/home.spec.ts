@@ -475,6 +475,49 @@ test("an empty vault is Home with Start grown, writes no byte, and shows a file 
   });
 });
 
+test("a first run: an empty vault writes nothing, the first note and the first board are each one file, named as typed", {
+  tag: ["@smoke", "@J-HOME"],
+}, async ({ page }) => {
+  await ownVault(page, async (dir, id) => {
+    const files = () => Object.keys(tree(dir)).filter((f) => !f.startsWith(".anydag"));
+    const before = tree(dir);
+
+    /* First open: Home with Start grown, and not a byte of the folder moved. */
+    await page.goto(`/?vault=${id}`);
+    await expect(page.locator("[data-dag-welcome-empty]")).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(1_000);
+    expect(tree(dir)).toEqual(before);
+
+    /* The first note: made by the Start row, named in its own title, and the file is there under it. */
+    await page.locator('[data-dag-welcome-start="note"]').click();
+    const title = page.locator("[data-dag-note-title]");
+    await expect(title).toBeFocused({ timeout: 15_000 });
+    await page.keyboard.type("First note");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 10_000 }).toBe("First note");
+    await expect.poll(() => fs.existsSync(path.join(dir, "First note.md"))).toBe(true);
+    await page.locator(".bn-block-content").first().click();
+    await page.keyboard.type("Hello from the first run.");
+    await expect.poll(() => fs.readFileSync(path.join(dir, "First note.md"), "utf8")).toContain("Hello from the first run.");
+    expect(files()).toEqual(["First note.md"]);
+
+    /* Home again: the vault is no longer empty, and the first board is one more file. */
+    await page.goto(`/?vault=${id}`);
+    await expect(
+      page.locator('[data-dag-home-new-item="First note"], [data-dag-home-recent-item="First note"]').first(),
+    ).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.locator('[data-dag-welcome-start="board"]').click();
+    await expect.poll(() => files().length, { timeout: 15_000 }).toBe(2);
+    const board = files().find((f) => f.endsWith(".board.md"))!;
+    expect(board).toBeTruthy();
+    /* What the page made is a board file the page can read back: it opens, and the note is untouched. */
+    await expect(page.locator("[data-dag-board], .dag-viewport").first()).toBeVisible({ timeout: 15_000 });
+    expect(fs.readFileSync(path.join(dir, "First note.md"), "utf8")).toContain("Hello from the first run.");
+  });
+});
+
 test("a vault with no tasks, events or quizzes shows no empty section", async ({ page }) => {
   await ownVault(page, async (dir, id) => {
     fs.writeFileSync(path.join(dir, "map.board.md"), BOARD);

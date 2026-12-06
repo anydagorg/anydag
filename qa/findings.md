@@ -1,7 +1,7 @@
 # QA findings — app workflows on `develop` (cd328046)
 
 > **Progress (2026-12-06):** done. 11 findings (F-01…F-11), each with a test, each filed as its own
-> issue (#815–#825). The screenshots the findings name, and the visual report built from them, are on
+> issue (#815–#825). F-23…F-27 (#893, #895–#897, #902) came from the diagram, layout and core properties (#838). The screenshots the findings name, and the visual report built from them, are on
 > the branch `qa/app-workflow-testing` (`qa/report/`); `qa/browser/` makes them again (README).
 
 Built from a fresh `origin/develop` (`cd328046`, *feat(tasks): a list drawn as a board (#813)*):
@@ -26,6 +26,9 @@ test names its issue.
 
 | ID | Journey | Finding | Class | Severity | Issue |
 |---|---|---|---|---|---|
+| F-32 | J-BOARDS | A move by position (`md-1` after `md-2`, cards with no `#id`) lands the card after the wrong one | wrong state | major | #901 |
+| F-30 | J-FILES | Redo does nothing after Undo on a file with CRLF or a byte-order mark | wrong state | minor | #899 |
+| F-31 | J-VAULT | The first listing of a vault with a duplicated id rewrites a file: opening writes | file bytes changed on open | minor | #900 |
 | F-03 | J-CONVERT | *Turn into* a note whose frontmatter YAML does not read says "Turned into a task" and leaves a note | swallowed failure | medium | #815, fixed (#845) |
 | F-05 | J-NOTES | A note whose properties Obsidian emptied (`---\n---`) hides its text up to the first `---` rule | data hidden (file corruption on read) | medium | #816, fixed (#867) (#394, #460 are the BOM half) |
 | F-07 | J-TABLES | Deleting a table's last column deletes every row; the confirm says only "and 2 values" | data loss | medium | #817, fixed (#844) |
@@ -35,7 +38,7 @@ test names its issue.
 | F-11 | J-DIAGRAM | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821, fixed (#870) (#437, #442 are other cascades) |
 | F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | #822, fixed (#871) |
 | F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | #823, fixed (#872) |
-| F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824 |
+| F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824, fixed (#919) |
 | F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825, fixed (#865) |
 | F-18 | J-BOARDS | A *Change with AI* answered after a board switch is proposed on the new board's item with the same id, and Accept writes it there | async result on the wrong document | high | #585 (found again by PR15) |
 | F-19 | J-BOARDS | A prompt card's Generate answered after a board switch replaces the new board's card with the same id | async result on the wrong document | high | #586 (found again by PR15) |
@@ -48,6 +51,11 @@ test names its issue.
 | F-13 | J-NOTES | A note whose re-read after an outside write fails keeps the old text without a word | swallowed failure | minor | #885 (#606 is the quiz's opposite) |
 | F-14 | J-NOTES | A save that lands through the merge leaves "could not be saved" up | wrong state | minor | #886 |
 | F-17 | J-NOTES, J-EVENTS | The note's save loop and the event row run only inside React components, out of a Node test's reach | testability | minor | #889 |
+| F-23 | J-DIAGRAM | A stray `}` in a `chart` or a `sequence` loops forever and runs the process out of memory | crash (a hang) | critical | #893 |
+| F-26 | J-DIAGRAM | An edge from a card to its own group parses clean, then the layout throws and the item shows ELK's message | swallowed failure | major | #897 |
+| F-24 | J-DIAGRAM | A fork or join bar in an `activity` is drawn through a card between its branches | layout | low | #895 |
+| F-25 | J-DIAGRAM | A timeline entry with a title past three lines is drawn under the entry in the next row | layout | low | #896 |
+| F-27 | J-DIAGRAM | A chart too narrow for its bars draws the bars of neighbouring categories on top of each other | layout | low | #902 |
 
 ## Findings
 
@@ -162,6 +170,65 @@ test names its issue.
   newline without counting the line or emitting the statement's end.
 - **Issue:** #821, fixed by #870 (an unclosed backtick ends at its line and reports `E_UNTERMINATED_STRING`); its test is now a plain one. #437 and #442 are other cascades.
 
+### F-23 — A stray `}` in a chart or a sequence never ends
+
+- **Journey:** J-DIAGRAM.
+- **Steps:** a `chart` fence holding the one line `}`; or a `sequence` fence `participant a "A"` / `}`.
+- **Expected:** an `E_UNEXPECTED` on that line, and the rest of the source read.
+- **Actual:** the parser never returns and pushes a diagnostic each time round until the process is out
+  of memory (`FATAL ERROR: Ineffective mark-compacts near heap limit`). The other twelve answer in milliseconds.
+- **Class / severity:** crash / critical — the page, the grammar worker and the MCP tools all parse a fence
+  the moment it is saved.
+- **Test:** `qa/props/grammar.test.ts` › *F-23*, in a worker with a time and a memory limit (`qa/isolated.ts`).
+- **Where:** `Cursor.skipStatement()` in `src/dsl/tokenizer.ts` stops *at* a `}` at depth 0 for the brace
+  dialects' block parsers; `parseChart` and `parseSequence` have no blocks, so their loop meets the same `}` again.
+- **Issue:** #893.
+
+### F-24 — A fork or join bar is drawn through a card between its branches
+
+- **Journey:** J-DIAGRAM.
+- **Steps:** an `activity` fence `action n0` / `action n1` / `fork n2` / `action n3` / `n2 --> n0` / `n2 --> n3`.
+- **Expected:** no two boxes overlap (`nodeOverlaps` in `src/quality/` is "always zero").
+- **Actual:** the bar is 6 × 256 at x 299 and `n1` is x 218…386 at the same height: the bar runs through it.
+  A `join` with every card connected does the same.
+- **Class / severity:** layout / low — the bar spans its branches and another card sits in their column.
+- **Test:** `qa/props/layout.test.ts` › *F-24*.
+- **Where:** `src/layout/lanes.ts` (around line 161): the bar's height comes from the cards it splits into or joins, once they are placed; nothing checks what else is inside that span.
+- **Issue:** #895.
+
+### F-25 — A long timeline title is drawn under the next row
+
+- **Journey:** J-DIAGRAM.
+- **Steps:** a `timeline` fence of two entries on 2025-01-01, the first with a 90-character title.
+- **Expected:** the second card starts below the first.
+- **Actual:** the first card is 169 px tall from y 0 and the second starts at y 128.
+- **Class / severity:** layout / low.
+- **Test:** `qa/props/layout.test.ts` › *F-25*.
+- **Where:** `src/layout/timeline.ts` line 60: a new row starts at the previous row's top plus the height of the entry that *opens the new row*, not of the card above it.
+- **Issue:** #896.
+
+### F-26 — An edge from a card to its own group throws in the layout
+
+- **Journey:** J-DIAGRAM.
+- **Steps:** an `arch` fence `group g0 "Group" {` / `service n0 "A"` / `service n1 "B"` / `}` / `n0 --> g0`.
+- **Expected:** the edge drawn, or a diagnostic and the edge left out.
+- **Actual:** no diagnostic; `layoutGraph` rejects with ELK's `UnsupportedGraphException` and the item shows that message.
+- **Class / severity:** swallowed failure / major — the diagram is not drawn.
+- **Test:** `qa/props/layout.test.ts` › *F-26*.
+- **Where:** `src/layout/elk.ts`, where a cross-boundary edge is hoisted to the nearest pair of sibling ancestors: when one end is the other's ancestor there is no such pair.
+- **Issue:** #897.
+
+### F-27 — A chart too narrow for its bars overlaps them
+
+- **Journey:** J-DIAGRAM.
+- **Steps:** a `bar` chart of 7 categories and 3 series, drawn in a 244 × 160 box; the legend is 128 px.
+- **Expected:** no two bars overlap, at any size.
+- **Actual:** the plot is 64 px wide, a bar is never under 1 px and the gap stays 4 px, so a group of three
+  is wider than its slot: Q2's `s2` (x 58.21) and Q3's `s0` (x 57.36) overlap by 0.85 px.
+- **Class / severity:** layout / low — an extreme size; whether so narrow a chart should draw is the maintainer's.
+- **Test:** `qa/props/layout.test.ts` › *F-27*; found by the deep run (`QA_SEED=1367827286`, the 433rd case).
+- **Issue:** #902.
+
 ### F-02 — *Turn into a note* that empties the block changes what the rest means
 
 - **Journey:** J-CONVERT.
@@ -203,7 +270,39 @@ test names its issue.
 - **Class / severity:** file bytes changed on save / low.
 - **Test:** `qa/props/turn.test.ts` › *F-01*, *F-01b*.
 - **Where:** `withKind` in `src/note/turn.ts` puts a returning kind line above `number:` or at the end.
-- **Issue:** #824.
+- **Issue:** #824, fixed by #919: a kind line that comes back goes above `number:`, else above `state:`
+  (where `projectText` puts it), else at the end; into a note, it is taken out only when `withKind` would
+  put it back as the same bytes, and otherwise says `kind: note` where it was; a one-word kind line changes
+  only its word, in the case it was written in (`kind: Task` ↔ `kind: Note`). F-01 and F-01b are plain
+  tests, and P2b holds the round trip for every kind, its lines in any order, its kind spelled `task`,
+  `Task` or `TASK`. An event written before #735, with no kind line, still comes back with `kind: event`.
+
+### F-32 — A move by position lands after the wrong card
+
+- **Journey:** J-BOARDS (property PR13, #836).
+- **Steps:** a board of three cards with no `#id` (`md-1`, `md-2`, `md-3`); `move: { after: "md-2" }` on `md-1`.
+- **Expected:** B, A, C. **Actual:** B, C, A: the target is looked up after the card was taken out.
+- **Class / severity:** wrong state / major — agent-written boards usually have no ids.
+- **Test:** `qa/props/files.test.ts` › *F-32*; PR13's move case is held to cards with an `#id`.
+- **Issue:** #901.
+
+### F-30 — Redo does nothing after Undo on a file with CRLF or a byte-order mark
+
+- **Journey:** J-FILES (PR17a, #836).
+- **Steps:** a board written with CRLF and a BOM; edit a card; undo (the version put back is stored canonical: LF, no mark); redo.
+- **Expected:** the edit comes back. **Actual:** `History.redo` finds a version it never saw, clears both stacks and answers `null`.
+- **Class / severity:** wrong state / minor.
+- **Test:** `qa/server/history.test.ts` › *F-30*; PR17a's redo loop is held to canonical originals.
+- **Issue:** #899.
+
+### F-31 — The first listing of a vault with a duplicated id rewrites a file
+
+- **Journey:** J-VAULT (PR11, #836).
+- **Steps:** two notes with `id: 0123456789` (a copy made in a file manager); open the vault, list it.
+- **Expected:** no file of the person's changes. **Actual:** the copy gets a new id, written into it, on the first listing.
+- **Class / severity:** file bytes changed on open / minor. It also makes a listing before and after a rebuilt index differ (a task's `changed`), which PR21 would otherwise report.
+- **Test:** `qa/server/opening.test.ts` › *F-31*; the generator's `copies` option (off) makes such vaults.
+- **Issue:** #900.
 
 ### F-10 — "3 open" on a phone counts tabs, beside "All tasks"
 
