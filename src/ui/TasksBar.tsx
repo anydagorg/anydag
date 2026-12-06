@@ -14,9 +14,7 @@ import {
   Folder,
   History,
   ListChecks,
-  ListFilter,
   Rows3,
-  SlidersHorizontal,
   Trash2,
   X,
 } from "lucide-react";
@@ -288,41 +286,6 @@ export const displayRows = (display: TaskDisplay, group: (g: GroupKey) => void, 
   { kind: "rule", key: "r" },
   ...columnRows(display, column),
 ];
-
-/** A quiet 24px button of the filter line: Filter, Order, Display. */
-export function LineButton({
-  kind,
-  label,
-  onOpen,
-  pressed,
-  expanded,
-}: {
-  kind: "filter" | "order" | "display";
-  label: string;
-  onOpen(el: HTMLElement): void;
-  pressed?: boolean;
-  /** Whether the menu it opens is open: said to a screen reader, as every header toggle says it. */
-  expanded?: boolean;
-}) {
-  const Icon = kind === "filter" ? ListFilter : kind === "order" ? ArrowUpDown : SlidersHorizontal;
-  return (
-    <Button
-      variant="quiet"
-      size="sm"
-      className="dag-tasks__line-button"
-      aria-haspopup="menu"
-      aria-expanded={expanded ?? false}
-      aria-label={label}
-      data-on={pressed ? "" : undefined}
-      {...{ [`data-dag-tasks-${kind}-button`]: "" }}
-      data-dag-display={kind === "display" ? "" : undefined}
-      onClick={(e) => onOpen(e.currentTarget)}
-    >
-      <Icon size={14} strokeWidth={2} aria-hidden="true" />
-      <span className="dag-tasks__line-word">{label}</span>
-    </Button>
-  );
-}
 
 /** A field in use: its mark, its name and values, the menu of its values, and its own clear. */
 export function FilterChip({

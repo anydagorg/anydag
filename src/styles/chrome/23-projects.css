@@ -1,0 +1,184 @@
+/*
+ * Projects and a project's page (#728, decisions T4.0 and T5.3 of the design refresh).
+ *
+ * A project's page is the note's reading column (`11-notes.css`) with its tasks under the goal: the
+ * editor gives up the rest of the window, and the rows follow its last block. Projects is a page of
+ * shared list rows (`04-file-lists.css`). A task's row is the Tasks page's (`12-tasks.css`); this
+ * file only says which of its slots a column's width keeps. No project wears a colour (T7.2): state is
+ * a mark's shape and a word, how far along is words and a bar's length.
+ *
+ * Names claimed, grepped first: `dag-projectpage*`, `dag-projects*`, `dag-project-bar`,
+ * `dag-milestone-dialog*`, `dag-note-view__page--project`, `data-dag-projectpage*`,
+ * `data-dag-projects*`, `data-dag-project-row`, `data-dag-milestone*`.
+ */
+
+/* How far along, where there is room for a longer bar than a row's check items: told by its length,
+   in slate on paper. */
+.dag-tasks__bar-track.dag-project-bar { flex: none; width: 72px; }
+.dag-project-bar .dag-tasks__bar-fill { background: var(--dag-color-slate); }
+
+/* Details' milestones, one under another. */
+.dag-projectbar__milestones { display: flex; flex: 1; flex-direction: column; align-items: flex-end; min-width: 0; text-align: right; }
+
+/* ---- a project's page ---------------------------------------------------- */
+
+/* The goal takes its own height, not the window's, and a short strip under the editor's last line
+   is still a press into the text: the rows come next. */
+.dag-note-view__page--project { padding-bottom: 96px; }
+.dag-note-view__page--project > .dag-note-view__editor:not([hidden]) { flex: none; }
+.dag-note-view__page--project .dag-note-view__tail { flex: none; height: 12px; }
+
+/* The rows reach out of the column by their own padding, so their marks stand on its edge and a
+   selected row's tick has its gutter. The columns of a row leave by the width of this, not of the
+   window: it is not a `.dag-tasks` page, whose widths are a whole page's. */
+.dag-projectpage {
+  container: dag-projectpage / inline-size;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  margin-inline: -20px -16px;
+}
+.dag-projectpage .dag-tasks__slot--project { display: none; }
+.dag-projectpage .dag-tasks__slot--date { width: 136px; }
+@container dag-projectpage (max-width: 539px) {
+  .dag-projectpage .dag-tasks__slot--priority,
+  .dag-projectpage .dag-tasks__page,
+  .dag-projectpage .dag-tasks__sub { display: none; }
+  .dag-projectpage .dag-tasks__slot--date { width: auto; }
+  .dag-projectpage .dag-tasks-new__row { flex-wrap: wrap; padding-block: 4px; }
+  .dag-projectpage .dag-tasks-new__label { flex-basis: 100%; }
+  .dag-projectpage .dag-tasks-new:focus-within .dag-tasks-new__hint { display: none; }
+}
+
+.dag-projectpage__group { display: flex; flex-direction: column; }
+.dag-projectpage__head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 0 0 18px;
+  font-size: var(--chrome-text-md);
+  font-weight: var(--dag-ui-weight-strong);
+  color: var(--dag-color-ink);
+  border-bottom: 1px solid var(--dag-color-outlineSoft);
+}
+.dag-projectpage__twisty {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 2px 6px 2px 2px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: var(--dag-ui-radius-control);
+  cursor: pointer;
+}
+.dag-projectpage__twisty:hover { background: var(--dag-color-paper100); }
+.dag-projectpage__twisty:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-projectpage__twisty > svg { flex: none; color: var(--dag-color-slate); transition: rotate var(--dag-ui-motion-fast) var(--dag-ui-motion-ease); }
+.dag-projectpage__twisty[aria-expanded="false"] > svg { rotate: -90deg; }
+.dag-projectpage__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dag-projectpage__date,
+.dag-projectpage__holds {
+  flex: none;
+  font-size: var(--chrome-text-sm);
+  font-weight: var(--dag-ui-weight-regular);
+  color: var(--dag-color-slate);
+  white-space: nowrap;
+}
+/* A milestone whose day has passed with work left needs the person: heavy, and it says *Overdue*. */
+.dag-projectpage__date[data-late] { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+.dag-projectpage__holds { margin-left: auto; font-variant-numeric: tabular-nums; }
+/* A folded milestone is put away: its name quiet, and how many it holds. */
+.dag-projectpage__twisty[aria-expanded="false"] .dag-projectpage__name {
+  font-weight: var(--dag-ui-weight-regular);
+  color: var(--dag-color-slate);
+}
+.dag-projectpage__more { flex: none; width: var(--dag-ui-control-sm); margin-right: 12px; }
+
+.dag-projectpage__said { margin: 8px 0 0; padding-inline: 20px 16px; color: var(--dag-color-slate); }
+.dag-projectpage__none { margin: 0; padding: 16px 16px 8px 20px; color: var(--dag-color-slate); }
+.dag-projectpage__add { align-self: flex-start; gap: 6px; margin: 8px 0 0 14px; }
+
+@media (max-width: 719px) {
+  .dag-projectpage { margin-right: -8px; }
+  .dag-projectpage__twisty,
+  .dag-projectpage__add { min-height: var(--dag-ui-control-touch); }
+  .dag-projectpage__more { width: var(--dag-ui-control-touch); margin-right: 0; }
+  button.dag-projectpage__more { height: var(--dag-ui-control-touch); }
+}
+
+.dag-milestone-dialog__date { display: flex; align-items: center; gap: 8px; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
+.dag-milestone-dialog__date input {
+  height: 28px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--dag-color-ink);
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-control);
+}
+.dag-milestone-dialog__date input:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.dag-milestone-dialog input.dag-task-dialog__title:focus-visible { box-shadow: var(--focus-ring); }
+
+/* ---- Projects ------------------------------------------------------------ */
+
+.dag-projects {
+  container: dag-projects / inline-size;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 0 96px;
+  background: var(--dag-color-paper);
+  color: var(--dag-color-ink);
+}
+.dag-projects > .dag-state { margin-inline: auto; }
+.dag-projects__list { margin: 0; padding: 0; list-style: none; }
+.dag-projects__row { padding-inline: 20px 16px; border-bottom: 1px solid var(--dag-color-outlineSoft); }
+.dag-projects__name {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0;
+  overflow: hidden;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+.dag-projects__name:hover { text-decoration: underline; text-decoration-color: var(--dag-color-outline); }
+/* Each fact has a width of its own, so the dates and the bars start together down the list. */
+.dag-projects__state { width: 80px; color: var(--dag-color-slate); }
+.dag-projects__target { width: 144px; color: var(--dag-color-slate); }
+.dag-projects__target[data-late] { font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-ink); }
+.dag-projects__progress { display: inline-flex; align-items: center; gap: 8px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
+.dag-projects__words { width: 96px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@container dag-projects (max-width: 719px) {
+  .dag-projects__state,
+  .dag-projects__progress .dag-project-bar { display: none; }
+  .dag-projects__target,
+  .dag-projects__words { width: auto; }
+}
+/* A phone's row is two lines: the name, then its target date and how far along. The break between
+   them is a line of its own, so the name never shares its line with the facts. */
+@container dag-projects (max-width: 539px) {
+  .dag-projects__row { flex-wrap: wrap; align-content: center; row-gap: 0; padding-block: 6px; }
+  .dag-projects__row .dag-listrow__name { flex: 1 1 0; }
+  .dag-projects__row::after { content: ""; flex-basis: 100%; order: 1; }
+  .dag-projects__row .dag-listrow__facts,
+  .dag-projects__row .dag-listrow__end { order: 2; font-size: var(--chrome-text-sm); }
+  .dag-projects__row .dag-listrow__facts { padding-inline-start: 22px; }
+}
+/* The header's count is its views, which take a line of their own on a phone: with only a count to
+   say, and that hidden there (`12-tasks.css`), the line goes with it. */
+@media (max-width: 719px) {
+  .dag-toolbar > .dag-toolbar__views:has(> [data-dag-projects-count]) { display: none; }
+}
