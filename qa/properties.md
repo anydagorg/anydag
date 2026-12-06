@@ -74,5 +74,6 @@ properties exist; PR11–PR23 are proposed; #826 names them and the issues of #8
 ## Adding one
 
 A new property names its promise and its journey in the table above, in the pull request that adds the
-test. If a property finds a bug, follow *A counterexample* in [`README.md`](README.md): reproduce, file,
+test, and its test file is a line under that journey's `qa` in `scripts/journeys.mjs` — the map the
+merge queue selects by (#828), whose coverage check fails on a `qa/` test of no journey. If a property finds a bug, follow *A counterexample* in [`README.md`](README.md): reproduce, file,
 commit it as an `it.fails`, keep the property running past it.
