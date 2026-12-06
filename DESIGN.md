@@ -1196,7 +1196,11 @@ has no tab for one file (the board's *Layout* left it for here).
   its chevron), a typed one is a field that is quiet until hovered or focused
   (`dag-propline__field`), and a value that is not set says so (`dag-propline__none`). Why a value
   was refused, or what it needs, is said under the line (`dag-propline__said`), pointed at by the
-  field's `aria-describedby`.
+  field's `aria-describedby`. **What does not fit the line goes under it, never wraps a control
+  onto a second line** (#856): a task's *Due* line is the date and the way to take it off, with
+  *1 day left* said under it on the value's side; a date's picker mark is the field's right edge, so
+  the × sits beside it, not over it. `e2e/details.spec.ts` measures the task's and the event's
+  date lines at 360px and at the panel's 320px floor.
 - **The same parts everywhere**: the column is `DetailsColumn` (`dag-details`), each part a
   `PropSection` (`dag-details__section`) under its label (`dag-details__label`, in
   `dag-voice-label`). A part of Details does not draw a grid of labels of its own.

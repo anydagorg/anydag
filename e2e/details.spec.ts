@@ -213,3 +213,95 @@ test("a task's field written from Details over another writer's change meets the
   await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
   await done();
 });
+
+/** A day as the `YYYY-MM-DD` a task's `due:` says, counted from this machine's today. */
+const dayFrom = (offset: number): string => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** Shrink the side panel from its 360px to its 320px floor with the keyboard, as its separator takes it. */
+async function panelToMinimum(page: Page) {
+  const grip = page.locator("[data-dag-sidepanel-grip]");
+  await grip.focus();
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect.poll(async () => Math.round((await page.locator("[data-dag-sidepanel]").boundingBox())!.width)).toBe(320);
+}
+
+test("a task's date lines in Details are one 32px line, at the default panel width and at its 320px floor", async ({ page }) => {
+  /* One day left is the line that wrapped (#856); a late task has the longest note. */
+  fs.writeFileSync(at("copy.note.md"), TASK.replace("state: todo\n", `state: todo\nstart: ${dayFrom(-3)}\ndue: ${dayFrom(1)}\n`));
+  await note(page, "copy");
+  await openSidebar(page);
+  const task = section(page, "task");
+  await expect(task.locator("[data-dag-taskbar-due]")).toHaveValue(dayFrom(1));
+  await expect(task.locator("[data-dag-taskbar-distance]")).toHaveText("1 day left");
+
+  /**
+   * Each date line is one line: its value is `--chrome-row-prop` tall with every part side by side, and
+   * what the line has to add (*1 day left*) is its own *said* text under it, never a part that wraps.
+   */
+  const oneLine = async (which: string) => {
+    const line = task.locator(`[data-dag-propline="${which}"]`);
+    await expect(line).toBeVisible();
+    const width = Math.round((await page.locator("[data-dag-sidepanel]").boundingBox())!.width);
+    const value = (await line.locator(".dag-propline__value").boundingBox())!;
+    expect(Math.round(value.height), `${which} value at ${width}px`).toBe(32);
+    expect(Math.round((await line.locator(".dag-propline__name").boundingBox())!.height), `${which} name at ${width}px`).toBe(32);
+    const panel = (await column(page).boundingBox())!;
+    for (const part of await line.locator(".dag-propline__value > *").all()) {
+      const b = (await part.boundingBox())!;
+      expect(b.y, `${which} part at ${width}px`).toBeGreaterThanOrEqual(value.y - 1);
+      expect(b.y + b.height, `${which} part at ${width}px`).toBeLessThanOrEqual(value.y + value.height + 1);
+      expect(b.x + b.width, `${which} part at ${width}px`).toBeLessThanOrEqual(panel.x + panel.width + 1);
+    }
+    /* The clear button beside the date field, not over its picker mark (it would take the press). */
+    const clear = line.locator("[data-dag-taskbar-clear-due]");
+    if (await clear.count()) {
+      const field = (await line.locator(".dag-propline__field").boundingBox())!;
+      expect((await clear.boundingBox())!.x, `${which} clear at ${width}px`).toBeGreaterThanOrEqual(field.x + field.width - 1);
+    }
+    const said = line.locator(".dag-propline__said");
+    if (await said.count()) expect((await said.boundingBox())!.y).toBeGreaterThanOrEqual(value.y + value.height - 1);
+  };
+  await oneLine("start");
+  await oneLine("due");
+  await expect(task.locator("[data-dag-taskbar-clear-due]")).toBeVisible();
+
+  await panelToMinimum(page);
+  await oneLine("start");
+  await oneLine("due");
+  await expect(task.locator("[data-dag-taskbar-clear-due]")).toBeVisible();
+
+  /* Overdue, the note is longer and the line still holds, or its note goes under it. */
+  fs.writeFileSync(
+    at("copy.note.md"),
+    TASK.replace("state: todo\n", `state: todo\nstart: ${dayFrom(-300)}\ndue: ${dayFrom(-200)}\n`),
+  );
+  await note(page, "copy");
+  await openSidebar(page);
+  await expect(task.locator("[data-dag-taskbar-distance]")).toHaveText("200 days late");
+  await panelToMinimum(page);
+  await oneLine("due");
+});
+
+test("an event's time lines in Details are one 32px line too, at the default panel width and at its 320px floor", async ({
+  page,
+}) => {
+  await note(page, "review");
+  await openSidebar(page);
+  await details(page).click();
+  const event = section(page, "event");
+  const lines = ["start", "end"];
+  for (const which of lines) await expect(event.locator(`[data-dag-propline="${which}"]`)).toBeVisible();
+  const heights = async () =>
+    Promise.all(
+      lines.map(async (which) =>
+        Math.round((await event.locator(`[data-dag-propline="${which}"] .dag-propline__value`).boundingBox())!.height),
+      ),
+    );
+  expect(await heights()).toEqual([32, 32]);
+  await panelToMinimum(page);
+  expect(await heights()).toEqual([32, 32]);
+});
