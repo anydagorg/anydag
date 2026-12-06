@@ -115,7 +115,13 @@ server, the page and the CLI share; the spec is *Turning into another kind* in
   kind reads as an event (every event written before #735 is one), the line says `note` instead, and
   `eventOf` reads no event in it. A task with a `start:` date and every event turned into a note keep
   their lines this way, and turn back exactly. Whether that reading of a `start:` with no kind stays is
-  the maintainer's (#722, the spec's open question 14); if it goes, `kind: note` is never needed.
+  the maintainer's (#722, the spec's open question 14); if it goes, `kind: note` is never needed for it.
+- **`kind: note`, too, where taking the line out would change the body** (#822): a block left holding
+  only a YAML comment is no frontmatter (`front.ts`), so the comment would be a heading in the note;
+  and an emptied block is taken out, so a body that opens with its own `---` pair around a mapping
+  would have that pair read as the frontmatter, its lines hidden. `toNote` compares the body behind
+  the block before and after and keeps the kind line, saying `note`, whenever they differ — so it holds
+  whichever way an empty `---` pair is read (#816).
 - **What each conversion fills in, only when the file lacks it**: a task gains the vault's next
   number if it never had one (minted once, outside the retries, as `/__board/task` does) and a state
   if it has no `state:` line — Inbox, or Todo from an event (the drawing's rule: an event made a task

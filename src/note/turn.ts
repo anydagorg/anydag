@@ -14,6 +14,11 @@
  *   with a `start:` moment and no kind is read as an event (every event written before #735 is one,
  *   and whether that reading stays is the maintainer's, #722). There the line is rewritten
  *   `kind: note` instead, so the file is a note and keeps every line, its start included.
+ * - **The same where taking the line out would change what the rest of the file means** (#822): a
+ *   block left holding only a YAML comment is no frontmatter, so the comment would be a heading in
+ *   the body; and an emptied block goes, so a body that opens with its own `---` pair would have it
+ *   read as the frontmatter. Whenever the body behind the block would not be the same bytes, the line
+ *   says `kind: note` and the block stays one, whichever way an empty `---` pair is read.
  *
  * What a conversion fills in beside the kind, and only when the file lacks it (T3.0):
  *
@@ -36,7 +41,7 @@
  */
 import { underMark } from "./bom";
 import { dayOf, EVENT_LENGTH_MS, eventOfFront, isDay, momentOf, timeOf, whenOf } from "./event";
-import { frontBlock, readFront } from "./front";
+import { frontBlock, leadingFront, readFront } from "./front";
 import { planChangeFor } from "./plan";
 import { joinOf, nameKey, projectOfFront, withJoin } from "./project";
 import { withRelations } from "./relations";
@@ -147,10 +152,17 @@ export function withKind(text: string, kind: TurnKind): string {
 
 /* -- each kind ------------------------------------------------------------------------------------ */
 
-/** A note: the kind line out, or `kind: note` where the rest would read as an event. */
+/** What follows the frontmatter, past any mark: what the page draws as the note. */
+const bodyOf = (text: string): string => text.slice(leadingFront(text).start);
+
+/**
+ * A note: the kind line out — or `kind: note` where the rest would read as an event, or where taking
+ * the line out would change the body (#822: a comment left alone in the block, or the body's own
+ * `---` pair read as the frontmatter once the emptied block goes).
+ */
 function toNote(text: string): string {
   const out = withKeys(text, { kind: null }, ["kind"]);
-  return kindNow(out) === "note" ? out : withKind(text, "note");
+  return kindNow(out) === "note" && bodyOf(out) === bodyOf(text) ? out : withKind(text, "note");
 }
 
 /** A project: the kind, and Active for a note that says no state. */
