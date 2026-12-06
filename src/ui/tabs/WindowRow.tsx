@@ -1,8 +1,9 @@
 import { ArrowLeft, ArrowRight, Plus, PanelRight, Sparkles } from "lucide-react";
-import { useState, type ComponentProps } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 
 import { toggleAssistant, usePanel } from "@/assistant/panelState";
 import { useAi } from "@/settings/useAi";
+import type { Kinds } from "@/ui/filter";
 import { useViewsOfPlaces } from "@/ui/keptStore";
 import { chordName } from "@/ui/appKeys";
 import { Button, IconButton } from "@/ui/controls";
@@ -15,7 +16,7 @@ import { Tooltip } from "@/ui/Tooltip";
 import { DocTabs, TabMark } from "./DocTabs";
 import { tabLabel } from "./model";
 
-type Props = ComponentProps<typeof DocTabs>;
+type Props = Omit<ComponentProps<typeof DocTabs>, "kinds"> & Kinds;
 
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
@@ -35,8 +36,10 @@ const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin:
  * **Under 720px the tabs fold into the title of the tab in front and a count**: one button that
  * lists the tabs in a menu. The panel buttons drop their words and keep their marks.
  */
-export function WindowRow(props: Props) {
+export function WindowRow({ tasks, projects, events, ...props }: Props) {
   const { tabs, active, titles, onSwitch, onNew } = props;
+  /* What a file's tab is told by, the sidebar's own: the listing's tasks, projects and events (#862). */
+  const kinds = useMemo<Kinds>(() => ({ tasks, projects, events }), [tasks, projects, events]);
   const sidebar = useSidebar();
   const away = sidebar ? !sidebar.docked : false;
   return (
@@ -47,8 +50,8 @@ export function WindowRow(props: Props) {
           this row is that corner, and keeps the toggle's place. */}
       {away ? <span className="dag-sidebar-toggle-slot" aria-hidden="true" /> : null}
       <History />
-      <DocTabs {...props} />
-      <TabsFold tabs={tabs} active={active} titles={titles} onSwitch={onSwitch} onNew={onNew} />
+      <DocTabs {...props} kinds={kinds} />
+      <TabsFold tabs={tabs} kinds={kinds} active={active} titles={titles} onSwitch={onSwitch} onNew={onNew} />
       <span className="dag-windowrow__room" />
       <div className="dag-windowrow__panels" role="group" aria-label="Side panels">
         <DetailsButton />
@@ -95,7 +98,14 @@ function History() {
  * lists them, the one in front ticked, with *New tab* under them. Above 720px it is not drawn
  * (`display: none`), and the strip is.
  */
-function TabsFold({ tabs, active, titles, onSwitch, onNew }: Pick<Props, "tabs" | "active" | "titles" | "onSwitch" | "onNew">) {
+function TabsFold({
+  tabs,
+  kinds,
+  active,
+  titles,
+  onSwitch,
+  onNew,
+}: Pick<Props, "tabs" | "active" | "titles" | "onSwitch" | "onNew"> & { kinds: Kinds }) {
   const [at, setAt] = useState<{ x: number; y: number; from: HTMLElement } | null>(null);
   const views = useViewsOfPlaces(tabs.list.map((t) => t.place));
   const front = tabs.list.find((t) => t.id === active) ?? tabs.list[0];
@@ -109,7 +119,7 @@ function TabsFold({ tabs, active, titles, onSwitch, onNew }: Pick<Props, "tabs" 
       (t): MenuRow => ({
         key: t.id,
         label: tabLabel(t.place, titles, views),
-        icon: <TabMark place={t.place} />,
+        icon: <TabMark place={t.place} kinds={kinds} />,
         checked: t.id === active,
         data: { "data-dag-doctabs-fold-item": t.id },
         onPick: () => onSwitch(t.id),
@@ -138,7 +148,7 @@ function TabsFold({ tabs, active, titles, onSwitch, onNew }: Pick<Props, "tabs" 
           setAt(at ? null : { ...under(from), from });
         }}
       >
-        <TabMark place={front.place} />
+        <TabMark place={front.place} kinds={kinds} />
         <span className="dag-windowrow__fold-title">{label}</span>
         <span className="dag-windowrow__fold-count dag-voice-fact">{counted}</span>
       </button>
