@@ -27,21 +27,32 @@ test names its issue.
 | ID | Journey | Finding | Class | Severity | Issue |
 |---|---|---|---|---|---|
 | F-03 | J-CONVERT | *Turn into* a note whose frontmatter YAML does not read says "Turned into a task" and leaves a note | swallowed failure | medium | #815, fixed (#845) |
-| F-05 | J-NOTES | A note whose properties Obsidian emptied (`---\n---`) hides its text up to the first `---` rule | data hidden (file corruption on read) | medium | #816 (#394, #460 are the BOM half) |
+| F-05 | J-NOTES | A note whose properties Obsidian emptied (`---\n---`) hides its text up to the first `---` rule | data hidden (file corruption on read) | medium | #816, fixed (#867) (#394, #460 are the BOM half) |
 | F-07 | J-TABLES | Deleting a table's last column deletes every row; the confirm says only "and 2 values" | data loss | medium | #817, fixed (#844) |
 | F-08 | J-EVENTS | An `until:` before the series starts is accepted, and the event then is on no day at all | input coerced instead of refused | medium | #818, fixed (#864) (#313 is the feature) |
 | F-09 | J-SYNC | After renames on two devices, a document's id can be on no file: its `dag:` links dangle | data loss (references) | medium | #819 (#18 closed, a flake) |
-| F-04 | J-TASKS | Two parent / blocked-by writes at once can make a loop the app refuses one at a time | illegal transition allowed | low | #820 |
-| F-23 | J-BOARDS | A stray `}` in a `chart` or a `sequence` loops forever and runs the process out of memory | crash (a hang) | critical | #893 |
+| F-04 | J-TASKS | Two parent / blocked-by writes at once can make a loop the app refuses one at a time | illegal transition allowed | low | #820, fixed (#869) |
+| F-11 | J-DIAGRAM | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821, fixed (#870) (#437, #442 are other cascades) |
+| F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | #822, fixed (#871) |
+| F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | #823, fixed (#872) |
+| F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824 |
+| F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825, fixed (#865) |
+| F-18 | J-BOARDS | A *Change with AI* answered after a board switch is proposed on the new board's item with the same id, and Accept writes it there | async result on the wrong document | high | #585 (found again by PR15) |
+| F-19 | J-BOARDS | A prompt card's Generate answered after a board switch replaces the new board's card with the same id | async result on the wrong document | high | #586 (found again by PR15) |
+| F-20 | J-BOARDS | A write answered after a board switch is adopted under the new name: the page on B holds A's text and base | async result on the wrong document | high | #587 (found again by PR15) |
+| F-21 | J-BOARDS | A panel edit still pending when the board changes is written onto the board switched to | async result on the wrong document | high | #589 (found again by PR15) |
+| F-22 | J-BOARDS | An edit made while the next board loads is sent to it with the old board's base, rebased, and written into it | async result on the wrong document | high | #882 |
+| F-12 | J-NOTES | What is typed into a note while a save that merges is out is dropped by the merge's `adopt` | data loss | major | #884 |
+| F-15 | J-NOTES | After a save that failed and is not retried, an outside write replaces the note's unsaved text | data loss | major | #887 (#588 is the conflict state) |
+| F-16 | J-NOTES, J-TABLES, J-QUIZZES | *Use theirs* shows the file as it was at the conflict, not as it is now, and says nothing | wrong state | minor | #888 |
+| F-13 | J-NOTES | A note whose re-read after an outside write fails keeps the old text without a word | swallowed failure | minor | #885 (#606 is the quiz's opposite) |
+| F-14 | J-NOTES | A save that lands through the merge leaves "could not be saved" up | wrong state | minor | #886 |
+| F-17 | J-NOTES, J-EVENTS | The note's save loop and the event row run only inside React components, out of a Node test's reach | testability | minor | #889 |
+| F-23 | J-DIAGRAM | A stray `}` in a `chart` or a `sequence` loops forever and runs the process out of memory | crash (a hang) | critical | #893 |
 | F-26 | J-DIAGRAM | An edge from a card to its own group parses clean, then the layout throws and the item shows ELK's message | swallowed failure | major | #897 |
-| F-11 | J-BOARDS | A stray backtick in a diagram swallows the next line; later errors land a line early | grammar edge case | low | #821 (#437, #442 are other cascades) |
 | F-24 | J-DIAGRAM | A fork or join bar in an `activity` is drawn through a card between its branches | layout | low | #895 |
 | F-25 | J-DIAGRAM | A timeline entry with a title past three lines is drawn under the entry in the next row | layout | low | #896 |
 | F-27 | J-DIAGRAM | A chart too narrow for its bars draws the bars of neighbouring categories on top of each other | layout | low | #902 |
-| F-02 | J-CONVERT | *Turn into a note* that empties the frontmatter turns a comment into a heading, or a body rule pair into frontmatter | file corruption | low | #822 |
-| F-06 | J-TABLES | A cell typed with `<br>` or `\|` reads back changed | input coerced | low | #823 |
-| F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824 |
-| F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825, fixed (#865) |
 
 ## Findings
 
@@ -65,7 +76,7 @@ test names its issue.
 
 ### F-05 — An emptied Obsidian properties block hides the text under it
 
-- **Journey:** J-NOTES (SM-DOC, open).
+- **Journey:** J-NOTES (SM-SAVE, open).
 - **Steps:** a note `---\n---\n# Meeting\nAgenda: budget\n\n---\n\nMore text after the rule.\n`
   (Obsidian leaves `---\n---` when every property is removed). Open it.
 - **Expected:** an empty frontmatter block; the heading, the line and the rule shown.
@@ -77,11 +88,11 @@ test names its issue.
 - **Test:** `qa/props/front.test.ts` › *F-05*; screenshot `note-obsidian-1280.png`.
 - **Where:** `BLOCK` in `src/note/front.ts` needs a line between the two `---` lines, so `---\n---`
   never matches as an empty block and the lazy match runs on to the next `---` line.
-- **Issue:** #816.
+- **Issue:** #816, fixed by #867; its test is now a plain one.
 
 ### F-07 — Deleting a table's last column deletes every row
 
-- **Journey:** J-TABLES (SM-DOC, table ops).
+- **Journey:** J-TABLES (SM-SAVE, table ops).
 - **Steps:** a table with columns *Name*, *Stage* and two rows. Column menu → *Delete column…* →
   *Delete it and 2 values* on *Name*, then the same on *Stage*.
 - **Expected:** the last column refused, or the rows kept (their ids are what links and agents name).
@@ -139,11 +150,12 @@ test names its issue.
 - **Test:** `qa/server/tasks-model.test.ts` › *F-04* (also with `ANYDAG_TEST_WATCH=1`).
 - **Where:** `relate` in `server/routes/relations.ts` checks the loop against the listing read
   before its `recompute`, so the other write is not seen.
-- **Issue:** #820.
+- **Issue:** #820, fixed by #869 (a vault's relation writes run one after the other, and the walk
+  reads each task on the chain from its file); its test is now a plain one.
 
 ### F-11 — A stray backtick swallows the next line of a diagram
 
-- **Journey:** J-BOARDS.
+- **Journey:** J-DIAGRAM.
 - **Steps:** a `flow` fence `step a "A"` / `` ` `` / `step b "B"` / `a --> b`.
 - **Expected:** an error on line 2; `b` declared; the edge drawn.
 - **Actual:** `step b` is never declared, and the edge's `E_UNKNOWN_ID` is reported on line 3
@@ -153,11 +165,11 @@ test names its issue.
 - **Test:** `qa/props/grammar.test.ts` › *F-11*.
 - **Where:** `src/dsl/tokenizer.ts` (the backtick run): it stops at `\n`, then `i++` steps over the
   newline without counting the line or emitting the statement's end.
-- **Issue:** #821 (#437 and #442 are other cascades).
+- **Issue:** #821, fixed by #870 (an unclosed backtick ends at its line and reports `E_UNTERMINATED_STRING`); its test is now a plain one. #437 and #442 are other cascades.
 
 ### F-23 — A stray `}` in a chart or a sequence never ends
 
-- **Journey:** J-BOARDS.
+- **Journey:** J-DIAGRAM.
 - **Steps:** a `chart` fence holding the one line `}`; or a `sequence` fence `participant a "A"` / `}`.
 - **Expected:** an `E_UNEXPECTED` on that line, and the rest of the source read.
 - **Actual:** the parser never returns and pushes a diagnostic each time round until the process is out
@@ -225,7 +237,10 @@ test names its issue.
   removed and the body's own `---` pair becomes the frontmatter: `key: value` disappears from view.
 - **Class / severity:** file corruption / low (needs a comment or a rule in that place).
 - **Test:** `qa/props/turn.test.ts` › *F-02*, *F-02b* (found by P1/P4 on generated files).
-- **Issue:** #822.
+- **Where:** `toNote` in `src/note/turn.ts` took the kind line out whatever the rest then read as.
+- **Issue:** #822, fixed by #871: where taking the line out would change the body, it is rewritten
+  `kind: note` and the block stays one. Its tests are now plain ones; F-02b holds that `key` is not
+  read and the body is the same bytes, since the block now reads `{kind: "note"}`.
 
 ### F-06 — A cell typed with `<br>` or `\|` reads back changed
 
@@ -234,10 +249,10 @@ test names its issue.
 - **Expected:** the text as typed.
 - **Actual:** `Use ⏎ for a break` (a line break) and `C:\path | not a pipe` (the backslash gone).
 - **Class / severity:** input coerced / low.
-- **Test:** `qa/props/table-model.test.ts` › *F-06* (found by T1).
+- **Test:** `qa/props/table-model.test.ts` › *F-06* (found by T1); T1's values now include `<br>`, `\|` and a backslash before a break.
 - **Where:** `cellSource` / `cellText` in `src/table/parse.ts` escape `|` and line breaks but not a
   literal `<br>` or backslash.
-- **Issue:** #823.
+- **Issue:** #823, fixed by #872; its test is now a plain one. A literal `<br>` is written `\<br>`, and `spec/table.md` (*Cells*) holds the rule. The `\|` half was the test's own second `cellText` over `Row.cells`; the writer already round-tripped it.
 
 ### F-01 — Turned into a note and back is not always the same bytes
 
@@ -265,6 +280,52 @@ test names its issue.
 - **Test:** `qa/ui/window-row.test.ts` › *F-10*; screenshot `tasks-all-390.png` (from
   `qa/browser/survey.mjs`).
 - **Issue:** #825, fixed by #865; its test is now a plain one.
+
+### F-12 to F-17 — the save loop (SM-SAVE, #834)
+
+Found by `qa/props/save-model.test.ts`, the model of SM-SAVE (see `README.md`, *SM-SAVE*), each the case
+fast-check shrank to, replayed literally in the file's `findings` block; the issues carry the steps,
+the cause and the test. The model also found four bugs filed before it: #583 and #584 (quiz and
+table), #588 and #450 (note); their replays are there too. #611 does not reproduce: #809 replaced
+the New event card with the event row, which keeps its words and says why.
+
+### F-18 to F-22 — a reply lands on the board switched to (PR15)
+
+Found by PR15's model test (#835), which runs the page's board and tab stores in Node with
+fast-check's scheduler choosing the order the answers come back (`qa/ui/page.ts`). F-18 to F-21 are
+the four majors filed by reading the code (#585, #586, #587, #589), each found again by the model
+rather than written by hand. F-22 is new. All five are one class: nothing a request carries names its
+document, and each answer, or pending edit, is resolved against whatever the page holds when it
+arrives. *Where a board's identity lives* in [`README.md`](README.md) says where each one is held.
+
+- **Journey:** J-BOARDS, with a board opened in the tab in front (SM-TABS) while something is in
+  flight. Boards A, B and C each have `#svc` (a diagram), `#ask` (a prompt card) and `#pic` (an
+  image), and every text carries a tag naming its board, so a wrong landing is a byte check.
+- **Steps (shrunk by the model, at `QA_SEED=827`):**
+  - **F-18:** A drawn; C opened; *Change with AI* on `#svc` while A is still drawn; C's read
+    answers, then the model's; Accept. C's `#svc` gets A's draft.
+  - **F-19:** Generate on A's `#ask`; B opened; B's read answers, then the model's. B's `#ask` is
+    replaced by the diagram A's prompt asked for.
+  - **F-20:** two moves of A's `#svc` queued; B opened. The answers come back in turn: the first
+    move's, B's read, then the second move's 409 (it carried B's base, the version the page held by
+    then) and its retry. Each is adopted under A's name while the page is on B.
+  - **F-21:** a word typed in A's `#pic` panel; B opened before the debounce; B's read answers. The
+    panel lets go and flushes through B's handle, so B's `#pic` gets A's words.
+  - **F-22:** B opened; A, still drawn while B loads, has `#svc` moved. The move goes to B with A's
+    base, the 409 hands back B's text, and the rebased move lands on B's `#svc`.
+- **Expected:** a reply changes only the file it was asked for, through a write with that file's
+  base. A reply for a board no longer open is dropped with a word, or applied to that board on disk.
+- **Class / severity:** async result on the wrong document / high: one board's content written
+  into another's file, or drawn under its name, in an everyday switch.
+- **Test:** `qa/ui/reply.test.ts` › *F-18* … *F-22*, each the model's shrunk case replayed with
+  `fc.schedulerFor`. The property *PR15* runs with a board switch in the tab in front settled first
+  (`settled` in `page.ts`) until they are fixed.
+- **Where:** `src/App.tsx` (the rewrite's controller and preview, F-18); `src/render/PromptItem.tsx`
+  (aborts on unmount only, F-19); `src/board/useBoard.ts` (`send` adopts under its captured name, F-20,
+  and `held` outlives a name change, F-22); `src/edit/Inspector.tsx` (`{ id, body }`, flushed through
+  the newest handle, F-21).
+- **Issues:** #585, #586, #587, #589, #882. #883 is the seam the model could not reach: the
+  rewrite's state lives only in `App.tsx`, so the model runs a transcription of it.
 
 ## Also seen (not new, or not a bug)
 
@@ -311,3 +372,84 @@ and back) for every kind, with BOM and CRLF, to hold *what the store writes is L
 *opening writes nothing*. (4) Concurrency as a property: two random route calls at once against the
 in-process server, checking the same invariants (it found F-04 in minutes). (5) A refusal sweep: every
 route given each field's wrong type and out-of-range value (it found F-08; #425 and #556 are the same family).
+
+## Route properties (#837)
+
+Found by PR14, PR18 and PR19 over every write route in `docs/api/local.openapi.json`
+(`qa/server/stale.test.ts`, `refuse.test.ts`, `mcp.test.ts`) on `develop` at `70e8fb5e`. Numbered from
+F-40 because other branches were taking numbers from F-12 up at the same time. PR19 (MCP does what
+the page does) found F-48.
+
+| ID | Property | Finding | Class | Severity | Issue |
+|---|---|---|---|---|---|
+| F-40 | PR14 | Two writes to an event at once under one base both land | wrong state allowed | medium | #907 |
+| F-41 | PR14 | Two renames of a project at once leave its tasks naming a title it no longer has | data hidden | medium | #908 |
+| F-42 | PR14 | A copy made while its folder moves or goes answers 404, and is made | a failure reported for a success | low | #909 |
+| F-43 | PR18 | A body field of the wrong type is read as text and written with (`name: false` makes `false.md`) | input coerced instead of refused | medium | #910 |
+| F-44 | PR18 | A name left out of a body is a 404 for `` or `[object Object]`, not a 400 | input coerced instead of refused | low | #911 |
+| F-45 | PR18 | Five routes answer a 400 their OpenAPI row does not list | wrong contract | low | #912 |
+| F-46 | PR18 | A vault path too long for the disk is a 500 | swallowed failure | low | #913 |
+| F-47 | PR18 | A folder made where a file is, or a name through a file, is a 500 | swallowed failure | low | #914 |
+| F-48 | PR19 | A task set to a project no note has: the route writes it, `task_set` refuses it | wrong state allowed | low | #918 |
+
+### F-40 — Two writes to an event at once under one base both land
+
+- **Steps:** `Events/e.md`, a series; at once, `POST /__board/event {name, where: "Room 9", base}` and `{name, remind: "30m", base}`, one `base`.
+- **Expected:** 200 and 409, the 409 with the first's text. **Actual:** 200 and 200. The same with any other based write to the file at once.
+- **Where:** `server/routes/docs.ts`, `/__board/event`: `base` is checked once, then the write goes through `recompute`, which redoes it on the text there by then.
+- **Test:** `qa/server/stale.test.ts` › *F-40*; the PR14 run keeps the pair out (`eventRace`). **Issue:** #907.
+
+### F-41 — Two renames of a project at once leave its tasks out of it
+
+- **Steps:** `Projects/Launch.md` and a task with `project: Launch`; at once, two retitles of the project (or `project/rename`).
+- **Expected:** the task names the title the project ends with. **Actual:** the task names the first title; the project has the second.
+- **Where:** each rename rejoins the tasks from the title it read; the second finds none under `Launch`.
+- **Test:** `qa/server/stale.test.ts` › *F-41*; kept out of the PR14 run (`projectRace`). **Issue:** #908.
+
+### F-42 — A copy made while its folder moves says it failed, and is made
+
+- **Steps:** `Tasks/t.md`; at once, `rmdir Tasks` (recursive) or `mvdir Tasks → Done`, and `duplicate Tasks/t → Tasks/t-copy`.
+- **Expected:** 200, or a refusal and no copy. **Actual:** 404 "no note `Tasks/t-copy`"; the copy is in the trash, or at `Done/t-copy.md`.
+- **Where:** `/__board/duplicate` reads the copy back after writing it; the folder moved in between.
+- **Test:** `qa/server/stale.test.ts` › *F-42*; kept out of the PR14 run (`copyRace`). **Issue:** #909.
+
+### F-43 — A body field of the wrong type is read as text and written with
+
+- **Steps:** `create {name: false}` makes `false.md`; `rename {to: []}` renames to `Untitled`; `rename {name: ["Notes/a"]}` renames `Notes/a`; `mkdir {name: false}`. Other fields are dropped (`follow: 0`, `forget: []`, `x: []`, `kind: null`).
+- **Expected:** a 400 naming the field, nothing written. **Actual:** 200, and the file written as the coerced value says.
+- **Where:** `server/schema/fields.ts` declares these fields `kept`, so `bodyAs` does not check them; handlers read them with `str()`/`String()`.
+- **Test:** `qa/server/refuse.test.ts` › *F-43*; the PR18 run lets a wrong-typed field be taken, but never with a 5xx, and a refusal must write nothing. **Issue:** #910.
+
+### F-44 — A name left out of a body is a 404 for ``, not a 400
+
+- **Steps:** `delete {kind: "board"}` → 404 "no board ``"; `task/log {name: {}}` → 404 "no note `[object Object]`"; on about twenty routes.
+- **Expected:** a 400 naming the field. **Actual:** a 404 naming a document. Nothing written.
+- **Where:** as F-43.
+- **Test:** `qa/server/refuse.test.ts` › *F-44*; the PR18 run lets a left-out name be a 404 (`NAMING`). **Issue:** #911.
+
+### F-45 — Five routes answer a 400 their OpenAPI row does not list
+
+- **Steps:** a body of `{` (or `[]`, `null`, `42`) to `trash/restore`, `trash/delete`, `components/delete`, `calendars/read`, `calendars/remove`.
+- **Expected:** the 400 in each row. **Actual:** a 400 the document does not list; `answers.setup.ts` throws on it.
+- **Test:** `qa/server/refuse.test.ts` › *F-45*; the PR18 run puts the 400 back for these five (`UNLISTED_400`). **Issue:** #912.
+
+### F-46 — A vault path too long for the disk is a 500
+
+- **Steps:** `vaults/open {path: <300 characters>}`, or `vaults/create {parent: <300 characters>}`.
+- **Expected:** a 400 in words. **Actual:** 500 "Internal Server Error" (`ENAMETOOLONG`).
+- **Where:** `server/routes/vaults.ts` stats the path without catching it.
+- **Test:** `qa/server/refuse.test.ts` › *F-46*; kept out of the PR18 run (`tooLong`). **Issue:** #913.
+
+### F-47 — A folder made where a file is, or a name through a file, is a 500
+
+- **Steps:** `mkdir {name: "f.pdf"}` where `f.pdf` is a file; `mkdir`, `mvdir`, `create`, `rename` to `f.pdf/x`.
+- **Expected:** a 409 in words, as `mvdir {to: "f.pdf"}` already gives. **Actual:** 500 (`EEXIST`, `ENOTDIR`).
+- **Where:** `server/routes/folders.ts` and the store's writes do not catch either.
+- **Test:** `qa/server/refuse.test.ts` › *F-47*; kept out of the PR18 run (`throughAFile`). **Issue:** #914.
+
+### F-48 — A task set to a project no note has: the route writes it, `task_set` refuses it
+
+- **Steps:** rename `Projects/Launch` to `Liftoff`; then `POST /__board/task {name: "Tasks/u", project: "Launch"}`, and `task_set` with the same.
+- **Expected:** the two answer alike. **Actual:** the route writes `project: Launch`, a project no note has; the tool refuses "no project `Launch`". A page whose picker is stale writes it.
+- **Where:** `server/routes/docs.ts`, `/__board/task`, writes `project` as given; `server/mcp/tools.ts`, `projectLine`, resolves it first.
+- **Test:** `qa/server/mcp.test.ts` › *F-48*; the PR19 run keeps the sequence out (`projectGone`). **Issue:** #918.

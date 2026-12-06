@@ -2,10 +2,10 @@
 #
 #   pull request into develop, release/** or main   what the change can reach (`scope: changed`): the
 #                                                   `@smoke` tier, plus the specs `scripts/e2e-plan.mjs`
-#                                                   names for it — the selection `.githooks/pre-push`
-#                                                   used to run — sharded three ways
-#   …labelled `queue` when the run starts           the whole suite, sharded four ways: what the merge
-#                                                   queue lands is what it ran (#560)
+#                                                   names for it and for the journeys it reaches — the
+#                                                   selection `.githooks/pre-push` runs — sharded three
+#                                                   ways, or four when that is the whole suite. A pull
+#                                                   request labelled `queue` runs the same (#828)
 #   push to develop or release/**                   the whole suite, sharded four ways; a burst of
 #                                                   merges runs it once for the newest, not once each
 #   workflow_call / workflow_dispatch               `scope: smoke | full`, for the nightly and
@@ -16,14 +16,14 @@
 # the smoke tier was 86 s of tests behind it on one job; three shards cut that to about thirty, and
 # `e2e` no longer waits for the merged HTML report, which nothing needs before the check is green.
 #
-# **A queued pull request runs the whole suite.** The selection misses what a change reaches through
-# the page rather than an import: #540 folded the quiz's questions and broke `touch-targets.spec.ts`,
-# which its selection never ran, and only the push to `develop` found it — after it had landed. So a
-# run that starts while the pull request carries the `queue` label (the merge queue's *update branch*
-# of the front one, or a re-run the queue asks for) runs everything. The label is read when the run
-# starts, not from the event, so a re-run of an older run reads it too. It costs about three minutes
-# a landing: the `e2e` check took a median 5.3 min (p90 6.2) on the full suite against 2.2 (p90 3.3)
-# for a selection, over 28 and 26 runs before 2026-11-18.
+# **A queued pull request runs its selection, not the whole suite** (#828, decided 6 December). The
+# selection once missed what a change reaches through the page rather than an import — #540 folded the
+# quiz's questions and broke `touch-targets.spec.ts`, which its selection never ran — so from #560 a
+# run that started while the pull request carried the `queue` label ran everything, about three
+# minutes a landing (a median 5.3 min, p90 6.2, against 2.2, p90 3.3). The selection now carries the
+# journeys a change reaches (`scripts/journeys.mjs`): the quiz's code reaches J-QUIZZES, whose specs
+# run, and a path the map does not know reaches every journey, which is the whole suite. The push to
+# `develop` still runs everything, and a release runs everything at its own counts (`release.yml`).
 #
 # **The image is the pin.** `mcr.microsoft.com/playwright:v<version>-noble` carries one Chromium
 # build and one set of system fonts, so a baseline taken in `npm run e2e:docker` on a laptop is the
@@ -87,10 +87,8 @@ jobs:
     name: plan
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    # The pull request's labels, read when the run starts (a `queue` label asks for the whole suite).
     permissions:
       contents: read
-      pull-requests: read
     outputs:
       run: ${{ steps.plan.outputs.run }}
       scope: ${{ steps.plan.outputs.scope }}
@@ -108,9 +106,6 @@ jobs:
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_HEAD: ${{ github.sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           # Browsers shared out across the jobs (Playwright shards by test, not by file): a pull
           # request's selection or the smoke tier three ways, about thirty seconds of tests each
           # behind a shard's fixed 47 s; the full suite four ways.
@@ -121,17 +116,6 @@ jobs:
           if [ -z "$scope" ]; then
             if [ "$EVENT" = pull_request ]; then scope=changed; else scope=full; fi
           fi
-          # Queued: the merge queue lands this commit, so it runs everything. Asked of the API rather
-          # than the event, whose labels are the ones it had when it was first pushed.
-          if [ "$scope" = changed ]; then
-            if ! labels="$(gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name')"; then
-              echo "::error::could not read pull request #$PR_NUMBER's labels"; exit 1
-            fi
-            if printf '%s\n' "$labels" | grep -qx queue; then
-              scope=full
-              echo "e2e: #$PR_NUMBER is in the merge queue, so the whole suite runs"
-            fi
-          fi
           case "$scope" in
             changed | smoke | full) ;;
             *) echo "::error::scope must be changed, smoke or full, not '$scope'"; exit 1 ;;
@@ -140,6 +124,7 @@ jobs:
           # Somebody asked (dispatch, call): run. A pull request or a push: run unless every changed
           # path is one the browser suite cannot see.
           run=true
+          whole=false
           base=; head=
           case "$EVENT" in
             pull_request) base="$PR_BASE"; head="$PR_HEAD" ;;
@@ -149,9 +134,12 @@ jobs:
             plan="$(ANYDAG_E2E_PLAN_TRACE=0 node scripts/e2e-plan.mjs --base "$base" --head "$head")"
             echo "$plan"
             run="$(printf '%s' "$plan" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>process.stdout.write(String(JSON.parse(s).run)))')"
+            # A selection that is the whole suite (a path the journey map does not know) gets the
+            # whole suite's shards.
+            whole="$(printf '%s' "$plan" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const p=JSON.parse(s);process.stdout.write(String(p.run&&p.grep===null))})')"
           fi
 
-          if [ "$scope" = full ]; then total="$FULL_SHARDS"; else total="$SMOKE_SHARDS"; fi
+          if [ "$scope" = full ] || [ "$whole" = true ]; then total="$FULL_SHARDS"; else total="$SMOKE_SHARDS"; fi
           shards="$(node -e 'console.log(JSON.stringify(Array.from({length:+process.argv[1]},(_,i)=>i+1)))' "$total")"
           {
             echo "run=$run"
@@ -213,7 +201,8 @@ jobs:
             changed)
               grep="$(node scripts/e2e-plan.mjs --base "$PR_BASE" --head "$PR_HEAD" --field grep)"
               node scripts/e2e-plan.mjs --base "$PR_BASE" --head "$PR_HEAD" --field why
-              # No grep is the whole suite: a change to every spec's starting point (`global-setup.ts`).
+              # No grep is the whole suite: a change to every spec's starting point (`global-setup.ts`),
+              # or to a path the journey map does not know.
               [ -n "$grep" ] && args+=(--grep "$grep")
               ;;
           esac

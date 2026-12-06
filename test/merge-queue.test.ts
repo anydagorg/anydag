@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 // @ts-expect-error — a plain `.mjs` with no types, as every script beside it
 import * as queue from "../scripts/merge-queue.mjs";
 
-const { BASELINES, baselineRetaken, checksOf, decide, e2eScope, gateFiles, landingOrder, mergedHeadOn, order, queuedAt } = queue;
+const { BASELINES, baselineRetaken, checksOf, decide, gateFiles, landingOrder, mergedHeadOn, order, queuedAt } = queue;
 
 /**
  * **The merge queue's decisions** (#503): which pull request goes first, what its checks say, and
  * what to do next with the one at the front. The GitHub calls around them are not tested here; these
  * are the parts whose mistakes are silent — a pull request merged out of turn, a policy failure
  * re-run for ever, a red check read as green — and, since the 0.9.0 batch (#560), a gate change
- * landed ahead of the pull requests it would eject, a stacked branch merged into a dozen conflicts,
- * and a pull request landed on the selection's green.
+ * landed ahead of the pull requests it would eject and a stacked branch merged into a dozen
+ * conflicts. Since #828 a pull request lands on its own selection's green, not the whole suite's.
  */
 const required = ["CI passed", "e2e", "PR title", "PR target", "Linked issue"];
 const green = Object.fromEntries(required.map((n) => [n, { state: "success", runId: 1 }]));
@@ -272,46 +272,21 @@ describe("a stacked branch is rebased", () => {
   });
 });
 
-describe("the commit that lands ran the whole browser suite", () => {
-  const shard = (name: string, startedAt: string | null) => ({ __typename: "CheckRun", name, startedAt });
-
-  it("reads the scope from the latest run's shards, and none when no shard ran", () => {
-    expect(e2eScope([shard("shard 1/3 (changed)", "2026-11-18T10:00:00Z")])).toBe("changed");
-    expect(
-      e2eScope([
-        shard("shard 1/3 (changed)", "2026-11-18T10:00:00Z"),
-        shard("shard 2/4 (full)", "2026-11-18T10:09:00Z"),
-        shard("fast tier", "2026-11-18T10:10:00Z"),
-      ]),
-    ).toBe("full");
-    expect(e2eScope([shard("shard 1/3 (changed)", "2026-11-18T10:00:00Z"), shard("shard 1/4 (full)", null)])).toBe("full");
-    expect(e2eScope([shard("plan", "2026-11-18T10:00:00Z")])).toBeNull();
+describe("what lands ran the checks its change reaches (#828)", () => {
+  it("arms on the green of the pull request's own selection, and asks for no whole suite", () => {
+    expect(decide(front({ autoMerge: false }), { required })).toEqual({ do: "arm" });
+    expect(decide(front({ autoMerge: false, e2eScope: "changed" }), { required })).toEqual({ do: "arm" });
+    expect(decide(front({ autoMerge: true }), { required })).toEqual({ do: "wait", green: true });
   });
 
-  it("runs the whole suite again on a front pull request whose green was the selection", () => {
-    expect(decide(front({ autoMerge: false, e2eScope: "changed" }), { required })).toEqual({ do: "widen", run: 1 });
-    expect(decide(front({ autoMerge: false, e2eScope: "changed" }), { required, widened: true })).toEqual({
-      do: "wait",
-      green: false,
-    });
-  });
-
-  it("waits for a selection still running, and never arms on it", () => {
+  it("waits for a selection still running", () => {
     const checks = { ...green, e2e: { state: "pending", runId: 1 } };
-    expect(decide(front({ autoMerge: false, e2eScope: "changed", checks }), { required })).toEqual({
-      do: "wait",
-      green: false,
-    });
-    expect(decide(front({ autoMerge: true, e2eScope: "changed" }), { required }).do).toBe("disarm");
+    expect(decide(front({ autoMerge: true, checks }), { required })).toEqual({ do: "wait", green: false });
   });
 
-  it("arms on the whole suite, and on a change the browser suite cannot see", () => {
-    expect(decide(front({ autoMerge: false, e2eScope: "full" }), { required }).do).toBe("arm");
-    expect(decide(front({ autoMerge: false, e2eScope: null }), { required }).do).toBe("arm");
-  });
-
-  it("re-runs a failed selection as any failure, before widening it", () => {
+  it("re-runs a failed selection once, then takes the pull request out", () => {
     const checks = { ...green, e2e: { state: "failure", runId: 7 } };
-    expect(decide(front({ e2eScope: "changed", checks }), { required })).toEqual({ do: "retry", runs: [7] });
+    expect(decide(front({ checks }), { required })).toEqual({ do: "retry", runs: [7] });
+    expect(decide(front({ checks }), { required, retried: true }).do).toBe("eject");
   });
 });
