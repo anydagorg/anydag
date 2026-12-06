@@ -111,7 +111,8 @@ Edit: `{"frontmatter": {key: "value" | null}}`, `{"task": {"kind"?, "number"?, "
 `{"event": {"kind"?, "start"?, "end"?, "where"?}}`, `{"project": {"kind"?, "state"?, "target"?, "milestones"?: [{"name", "date"?}]}}`,
 `{"join": {"project"?, "milestone"?}}` (each a value or `null`), `{"series": {"repeat"?, "until"?,
 "skip"?}}` (`skip` a list of dates, or `null`), `{"remind": "…" | null}`, `{"kept": {"from", "uid"} | null}`, `{"tags": {"add"?, "remove"?, "rename"?}}`, `{"title":
-"…"}`, `{"log": {"at", "text"}}` (one entry added to a task's log), `{"turn": {"to", "number"?, "now",
+"…"}`, `{"log": {"at", "text"}}` (one entry added to a task's log), `{"hand": {"to", "at", "text"?}}`
+(a task handed to the agent `to`, or back to the person with `null`: *Handing a task over*), `{"turn": {"to", "number"?, "now",
 "zone"?, "weekStart"?}}` or a list of them applied in order (*Turning into another kind*), or `{"adopt":
 {"project"}}` (a sub-task taken by the task made that project), or `{"upgrade": {"number"?, "project"?,
 "projects"?}}` (*Converting the lines written before v0.2*: refused when there is nothing to write).

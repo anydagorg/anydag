@@ -31,6 +31,7 @@ import { cloudOn } from "./features";
 import { failure } from "./http";
 import { scoped } from "./scope";
 import { chatGuard, chatRoutes } from "./routes/chat";
+import { handoffRoutes } from "./routes/handoff";
 import { calendarRoutes } from "./routes/calendars";
 import { keptRoutes } from "./routes/kept";
 import { docRoutes } from "./routes/docs";
@@ -356,6 +357,7 @@ export function routes(opts: ServerOptions, passed: WeakSet<Request>): Hono {
     feedbackRoutes(app, s, opts.fetch);
   }
   chatRoutes(app, assistant);
+  handoffRoutes(app, s, assistant);
 
   app.onError((e, c) => {
     try {

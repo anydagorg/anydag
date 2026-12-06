@@ -4,7 +4,7 @@
  * `--dag-ui-motion-ease` for anything that moves, so asking the system for less motion is answered
  * here once rather than in a block beside each rule (there were eight). The two durations go to 0:
  * `!important` because the theme writes them on `<html>`'s own style, which an ordinary rule cannot
- * outrank. What turns rather than moves — the three spinners — the *Saved* tick's timed fade, the
+ * outrank. What turns rather than moves — the three spinners and a worked task's mark — the *Saved* tick's timed fade, the
  * refusal's shake and a new row's highlight have a period, not an arrival duration, so they stop
  * instead; the tick then stays, which is the version of "it saved" that does not move.
  *
@@ -19,16 +19,18 @@
  * specificity, and the later rule wins.
  */
 
-/* The five times that are a period or an answer rather than an arrival: 0.9s and 1.2s while work
-   is in flight, the saved tick's 1.5s, a refusal's 0.32s and a new row's 1.6s highlight. They are
-   the values the chrome already typed, named here so no rule types a time and
-   `check:literals.mjs` can refuse a sixth. They are not a third arrival duration. */
+/* The six times that are a period or an answer rather than an arrival: 0.9s and 1.2s while work
+   is in flight, the saved tick's 1.5s, a refusal's 0.32s, a new row's 1.6s highlight, and 2.4s for
+   a task's mark while an agent works it (#733) — slower than a spinner, since that work takes
+   minutes. Named here so no rule types a time and `check:literals.mjs` can refuse a seventh. They
+   are not a third arrival duration. */
 :root {
   --motion-spin: 0.9s;
   --motion-spin-sync: 1.2s;
   --motion-saved: 1.5s;
   --motion-shake: 0.32s;
   --motion-fresh: 1.6s;
+  --motion-turn: 2.4s;
 }
 
 /* An arrival from the right (the side panel), from the foot (a sheet, the tray) or a fade (a
@@ -124,5 +126,6 @@
   .dag-rewrite__spin,
   .dag-prompt__spin,
   .dag-sync-row[data-dag-sync-row="syncing"] > svg,
+  .dag-task-glyph[data-dag-task-glyph-turning],
   .dag-settings__saved { animation: none; }
 }

@@ -16,6 +16,15 @@
    dashed, open, half, three quarters, full, struck — and by shape alone, so all seven are slate
    (#734, T7.1). Slate and never muted: the mark is a checkbox, a control a person has to find. */
 .dag-task-glyph { flex: none; color: var(--dag-color-slate); }
+/* An agent working the task (#733, T6.2): the mark turns, slowly, while a `who:` holds it In
+   progress — the one thing on a task screen that loops, work in flight (6.0). Reduced motion stops
+   it (`23-motion.css`); the half-filled mark and the property line's *With the Assistant* still say it. */
+.dag-task-glyph[data-dag-task-glyph-turning] { animation: dag-task-turn var(--motion-turn) linear infinite; }
+@keyframes dag-task-turn { to { transform: rotate(360deg); } }
+/* *Send back* (#733): the settings card's frame, a sentence, the line and its two buttons. */
+.dag-sendback__what { margin: var(--dag-ui-space-2) 0 var(--dag-ui-space-3); font-size: var(--chrome-text-md); line-height: 1.5; color: var(--dag-color-slate); }
+.dag-sendback__form .dag-textfield-wrap, .dag-sendback__form .dag-textfield { width: 100%; }
+.dag-sendback__form .dag-settings__foot { gap: var(--dag-ui-space-2); margin-top: var(--dag-ui-space-3); }
 /* Who a task is handed to (#716), after its date in the lines that fold the properties panel: a fact
    (`dag-voice-fact`, #663), kept on one line. */
 .dag-task-who { white-space: nowrap; }

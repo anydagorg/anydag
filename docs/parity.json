@@ -381,6 +381,30 @@
       "mcp": ["task_log"]
     },
     {
+      "id": "task.take",
+      "area": "Tasks",
+      "what": "An agent takes a task: In progress, its `who:` naming the agent, and the log saying so",
+      "rest": ["POST /__board/task/take"],
+      "cli": {"admin": false},
+      "mcp": ["task_take"]
+    },
+    {
+      "id": "task.back",
+      "area": "Tasks",
+      "what": "Hand a task back to the person: what was done in the log, then In review with no `who:`; taken back from the Assistant, its turn stops",
+      "rest": ["POST /__board/task/back"],
+      "cli": {"admin": false},
+      "mcp": ["task_hand_back"]
+    },
+    {
+      "id": "task.hand",
+      "area": "Tasks",
+      "what": "Hand a task to the app's Assistant: written over to it, and worked in a chat tied to the task whose end writes to the log and hands it back In review; nothing is written with no model set up",
+      "rest": ["POST /__board/task/hand"],
+      "cli": {"admin": false},
+      "mcp": {"refused": "An MCP client is itself an agent: it takes a task under its own name with task_take rather than handing it to the person's Assistant, which would be one agent driving another's chat through the person's subscription."}
+    },
+    {
       "id": "task.number",
       "area": "Tasks",
       "what": "Give a task the vault's next number (#31), never one given before, also after its task was trashed",

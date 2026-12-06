@@ -1,0 +1,7 @@
+{
+  "about": "Handed to an agent: `state: in-progress` and `who:`, set where the task writer sets them, then the log's lines for both, the first of which makes the section.",
+  "hand": {
+    "to": "claude-code",
+    "at": "2026-12-06 09:10"
+  }
+}

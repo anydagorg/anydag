@@ -102,6 +102,42 @@ The chip is `src/assistant/DocChip.tsx`, which knows nothing about why it names 
 subject is a `data-dag-chat-subject` attribute its caller puts on it — so the subject and every `@`
 mention a message carries draw the same chip.
 
+**A chat tied to a task** (#733, *A task handed to an agent* in `tasks-projects-calendar.md`).
+*Hand to the Assistant* on a task (`POST /__board/task/hand`) is a chat whose subject is the task and
+whose `chat.json` says `task: true` (`ChatMeta.task`); the listing gives it as the row's `task`, the
+task's note's name, so the page finds the chat a task has (*Open the chat*). One task has one chat:
+handing it over again, or *Send back…*, continues it, with the line sent as the next message; the
+first message is the brief — the task's number and title, then its description without the log.
+
+- **The order is check, write, then run.** The route refuses before writing a byte when there is no
+  model to run on (409 `no-model`, the sentence the model picker would say), no server port (409
+  `no-server`) or a turn already running in the tied chat (409 `running`); then it writes the task
+  over to `who: assistant` (`takeTask`), and only then starts the turn. A turn that cannot start hands
+  the task straight back saying why.
+- **A turn is tied only while the file says so.** `say()` reads the task when the turn starts:
+  `Live.task` is set only when the chat is a task's and the file's `who:` is `assistant` now, so a
+  message typed in the chat after the task came back is an ordinary turn and hands nothing back. The
+  system prompt adds *This chat works a task* (`taskLines`, `server/chat/prompt.ts`): read the task
+  and its log, add lines with `task_log`, never change its state or `who:`, and end with a short
+  paragraph of what was done. `/__board/task/log` is in `ONE_DOC`, so a line in the subject's log
+  needs no approval; anything outside the task still asks, as in every chat with a subject.
+- **The turn's end hands the task back**, in `end()`, before the turn is dropped: the reply's last
+  paragraph made one plain line (`reportOf`, 280 characters at most) is the log's line, then the
+  task is In review (`giveBack`). Stopped is *Stopped before it finished*; failed says the error
+  after it. The person's *Take back* (`POST /__board/task/back`) writes the hand-back itself and
+  stops the turn (`released`), which then finds the task no longer the Assistant's and writes nothing.
+- **Nothing is left handed to nobody.** `close()` waits for each stopped turn's hand-back, so quitting
+  the app hands a worked task back. A crash cannot, so the server keeps the tasks it is working in
+  its home (`chat-task-hands`: the vault, the task, the chat and this process's pid). When a vault
+  opens (`Session.onOpen`, and at start), a task listed there whose process is gone and whose file
+  still says `assistant` is handed back *Stopped before it finished: the app was closed while it
+  worked*. A pid still alive is another server's turn and is left alone. This is the one write a
+  vault's opening can cause, and it only finishes a hand-over the person started; a vault opened
+  with no such task writes nothing.
+- **An outside agent cannot use the Assistant's name, nor the chat the person's**: `task_take`
+  refuses `assistant`, and `task_take` and `task_hand_back` are in `NEVER_IN_CHAT` — the Assistant
+  is handed and handed back by the app, never by its own tools.
+
 **A message can name a document with `@`** (#324). Typing `@` at the start of a word opens the
 vault's documents, filtered by what follows it with the reference picker's ranking — `rank` in
 `src/refs/rank.ts`, which the note editor's picker imports too, so there is one order and not two.

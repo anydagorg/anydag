@@ -497,6 +497,40 @@ panel stays Details or the Assistant.
   the task's page hands the editor the cut and adds a log line through the route, never by writing
   the log itself.
 
+### A task handed to an agent
+
+**A task is handed over from where it is drawn, and the file says the rest** (#733, decisions T1.2
+and T6.2 of the design refresh; `src/ui/TaskHand.tsx`). There is no screen of agents: a task handed
+over is a task with a `who:`, and every page that draws it reads that.
+
+- ***Hand to* is the property line's *who* word** (`HandWord`, `data-dag-fileline-who`), quiet while
+  nobody holds the task, and the same rows are at the foot of a row's `⋯` menu
+  (`data-dag-task-menu-hand`): *Hand to the Assistant*; *Send back…* on a task In review; and on a
+  task an agent holds, *Open the chat* (the Assistant's) and *Take back from …*. The word opens a
+  `TasksMenu` (`data-dag-hand-menu`).
+- **While an agent works a task, its mark turns** (`data-dag-task-glyph-turning`): In progress and
+  a `who:`, the one rule (`worked`, `src/note/handoff.ts`) on the row, the card and the task's page.
+  It is the one thing on a task screen that loops, slower than a spinner (`--motion-turn`, 2.4s),
+  because that work takes minutes; it has no colour of its own, and reduced motion stops it, which
+  leaves the half-filled mark and the words *With the Assistant* to say it.
+- **When it comes back it is In review and says *Waiting for you***, heavy, as any task In review
+  does (*A task's row*); the property line says *Back from the Assistant*, and the log holds what was
+  done, the agent's line in `ink` and the app's in `slate`. However it comes back — finished,
+  stopped, failed, taken back, or the app closed under it — it comes back the same way, so the
+  person always has a state to read and a task to take back.
+- ***Send back…* is a dialog with one line** (`dag-sendback`, in the settings card's frame): what to
+  change, written first in the log, and the task goes back to whoever it came back from, In
+  progress. Enter sends; what the server refused is said under the field, and the words stay.
+- **With no model set up, *Hand to* says what is missing and writes nothing**: the menu's foot says
+  it (`data-dag-hand-missing`) and the row's hint is *Not set up*; a refusal from the server is a
+  toast (`data-dag-hand-notice`).
+- **The page never writes a hand-over**: it asks the server (`POST /__board/task/hand`, `/take`,
+  `/back`), which writes the `who:`, the state and the log's lines in one write, as it does for an
+  agent outside the app.
+- `npm run check:design` holds it: the mark turns by `worked` on every page that draws it, at
+  `--motion-turn`, with no colour, stopped by reduced motion; the property line draws *Hand to*; and
+  the page hands a task over through the three routes and never writes one itself.
+
 ## Controls
 
 All of these are in `src/ui/controls.tsx`. They are the browser's own elements underneath (a
@@ -855,7 +889,7 @@ where and how it repeats; then the file's tags, each a word. *To do · High · L
   card under its word (`LineCard`, `dag-fileline__card`) holding the very controls Details draws.
   Escape gives the focus back to the word, and so does a pick made from the keyboard.
 - **A property not set is its name, quiet** (`data-unset`, `slate`: *Priority*, *Due date*, *Add
-  tag*), so it can be set from the line. **A property that needs the person is heavy** (`data-needs`):
+  tag*, a task's *Hand to*), so it can be set from the line. **A property that needs the person is heavy** (`data-needs`):
   *Overdue, Tue 1 Dec*, *Waiting for you*. Nothing else on the line is. A word nothing on the page
   changes is a fact (`dag-fileline__fact`: how an event repeats).
 - **Under 720px every word is 44px tall** (`--dag-ui-control-touch`), and a card is the column's
@@ -1258,14 +1292,15 @@ sheet. A chord is never typed into a label.
 - **A loading line waits one beat.** `LOADING_BEAT_MS` (400ms, `src/ui/tooltipPlace.ts`) is the only
   delay: the frame draws at once, and only a wait that outlasts the beat says a line. It is the
   tooltip's delay too, so a fast local read shows nothing at all.
-- **Nothing loops except work in flight.** The three spinners and the *Saved* tick's fade have a
-  period rather than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a
-  new task row's highlight (`dag-tasks__row`) are one answer each. Those five values are the
-  chrome-local `--motion-*` names in `23-motion.css`, so **every transition and animation reads a
-  name and no rule types a time**; `check:literals` fails a sixth.
+- **Nothing loops except work in flight.** The three spinners, a task's mark while an agent works
+  it (`--motion-turn`, *A task handed to an agent*) and the *Saved* tick's fade have a period rather
+  than an arrival duration; the refusal's shake (`dag-readonly__pill--shake`) and a new task row's
+  highlight (`dag-tasks__row`) are one answer each. Those six values are the chrome-local
+  `--motion-*` names in `23-motion.css`, so **every transition and animation reads a name and no
+  rule types a time**; `check:literals` fails a seventh.
 - **Reduced motion turns movement off.** One `prefers-reduced-motion` block, the last rule in
-  `chrome.css`, zeroes both duration tokens and stops the three spinners (#206), so everything that
-  reads them is still. `e2e/motion.spec.ts` reads the computed durations of the new arrivals both
+  `chrome.css`, zeroes both duration tokens and stops the three spinners (#206) and the turning
+  mark (#733), so everything that reads them is still. `e2e/motion.spec.ts` reads the computed durations of the new arrivals both
   ways.
 
 ## Icons
