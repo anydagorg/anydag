@@ -171,6 +171,29 @@ describe("MCP", () => {
   });
 });
 
+describe("*this one*'s own reminder", () => {
+  const series = "---\nkind: event\nstart: 2026-12-04T17:30+00:00\nrepeat: weekly\nremind: 30m\n---\n# Review\n";
+
+  it("is the occurrence's file's, and the series keeps its own", async () => {
+    write(env.root, "Review.md", series);
+    const res = await post("/__board/event/occurrence", { name: "Review", date: "2026-12-11", remind: "1d" });
+    expect(res.status).toBe(200);
+    expect(res.body.occurrence).toMatchObject({ remind: "1d" });
+    expect(res.body.event).toMatchObject({ remind: "30m", skip: ["2026-12-11"] });
+    const c = await connect();
+    const got = await call(c, "event_set", { name: "Review", scope: "this", date: "2026-12-18", remind: "none" });
+    expect(got.data.occurrence).not.toHaveProperty("remind");
+  });
+
+  it("refuses a value that does not read, and writes nothing", async () => {
+    write(env.root, "Review.md", series);
+    const before = snapshot(env.root);
+    const res = await post("/__board/event/occurrence", { name: "Review", date: "2026-12-11", remind: "soon" });
+    expect(res.status).toBe(400);
+    expect(snapshot(env.root)).toEqual(before);
+  });
+});
+
 describe("opening a vault", () => {
   it("writes no byte of it, reminders that read and that do not included", async () => {
     write(env.root, "a.md", "---\nkind: event\nstart: 2026-12-02\nremind: 1d\n---\n");

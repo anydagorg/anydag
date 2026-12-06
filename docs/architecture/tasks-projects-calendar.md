@@ -305,7 +305,7 @@ Names claimed, grepped first: `data-dag-find-new-task`, `data-dag-caught`, `data
 |---|---|
 | the sidebar | **Tasks** opens the module on *This week* (#726), and its twisty unfolds the places under it (#724): *Inbox* (with how many wait), *This week*, *All tasks*, then Projects as its page lands, then the projects pinned under it; the row of the place that is open is the current one; **New task** makes `untitled` in the tasks folder with `kind: task` and `state: inbox` and names it in its title; a task's row wears its state; a row's menu marks it done or reopens it, *Turn into* a note, an event or a project, or pins a project under Tasks |
 | Home | **Due soon** lists the tasks that are not finished and due by the end of the coming week, off the same `/__board/list` answer; a row opens its note |
-| find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it. Words typed also offer *New task*, and `Ctrl/⌘+Enter` makes it: a task in Inbox, nothing opened (*A task from anywhere*) |
+| find and run | `#31` typed alone offers task 31, and Enter opens it; *no task is #31 in this vault* when none carries it. Words typed also offer *New event* (*Making an event*) and *New task*, and `Ctrl/⌘+Enter` makes it: a task in Inbox, nothing opened (*A task from anywhere*) |
 | *This week*, `?tasks=week` | where the module opens: the week in four bands, its count on the header, a carried row's three answers and Todo pulled beside it (*This week* below) |
 | the All tasks page, `?tasks=1` | one page header (#668): *All tasks*, then the count (*13 tasks, 2 overdue*), **Filter**, **Display**, **New task** and More — there is no *Week*, *Open*, *Done*, *All* switch since #724 — over a list grouped by the seven states, what needs the person first (In review, In progress, Todo with the overdue task first, Inbox, Backlog), and Done and Cancelled folded to a heading that says how many it holds (#723), each by due date then priority, or a board of seven columns a card is dragged between (*A list drawn as a board*, below); **Filter** opens a card with the words field, a chip for each filter in use, *Add a filter*, *Clear all* and the tag; **Display** is a menu of *List* or *Board*, the order (a row that opens the Order menu) and, on the list, the grouping and the columns; the list's keys and a bar for the selected tasks (below); a row is the state mark (the checkbox), the number, the title, a parent's count of its sub-tasks and *Blocked by #29* (#718), its check items ticked of all, a page mark when it has a body and its tags, then three slots that keep their place — project, priority (a menu of the four and none), date: ink on the day, heavy red and *Overdue, Tue 1 Dec* in words once late, *Waiting for you* heavy for a task In review, plain when finished (#723); a **New task** row as the list's first line (`N` puts the caret in it) with pills for priority, project and due date — Enter makes the task and keeps the row open with the pills as they were, shift+Enter makes it and opens it, Tab walks the pills, Escape clears and leaves, a refusal says why and keeps the title, and the lock's notice answers while read only — and a `+` on each group heading that opens it with that group's status; a **New task dialog** (`C`, or the header's *New task*) with a title, a description, the four pills and *Keep this open for the next one*; **where it is made is where it lands** — Inbox from anywhere, a project's Backlog with a project filter on (T4.0); on the board a column's `+`, or `N`, opens the New task box in that column |
 | Inbox, `?tasks=inbox` | the place of its own (T4.0, T5.0): the page header says *Inbox* with how many there are (*2 to decide*) and *New task*, and draws no tabs, Filter or Display; the list is the tasks in state Inbox, the one changed last first; the row in hand offers *This week*, *Todo*, *Backlog* and *Cancel* — one click each, or `W` and `S` with `2`/`3`/`7` — each one `POST /__board/task/plan` of the state and the week, leaving the row where it was until the toast's *Undo* (one plan write too); empty, it is the one form for an empty state — *Inbox is empty*, one sentence, *New task* |
@@ -531,8 +531,11 @@ drawn, the focus that follows a card, and the one given back when the layout cha
   `COLUMN_CAP` (50) cards and *N more*, which draws the next fifty; a card past the cap that has the
   focus, is asked for or was just made stays drawn. That cap, with each column scrolling on its own,
   is why two hundred cards scroll as fifty do.
-- **A card moves by one write, the row's.** A drop and `S` and a number both go through the page's
-  `change`, so `POST /__board/task` with its `base`, its one log line and its 409. A drag (a pointer
+- **A card moves by one write, the row's.** A drop, and `S` and a number on one card, both go
+  through the page's `onCheck` and `change`, so `POST /__board/task`, which re-reads and retries on
+  the server (`recompute`), with its one log line. A refusal comes back with the server's words
+  (`setTask`'s `refused`), which the page says at the foot (`setNotice`) while the card goes back to
+  its column. A drag (a pointer
   press through `startDrag`; a finger holds first, as in the sidebar) moves the one card, and its
   toast's *Undo* writes the old state back. The card in the hand is a copy on `document.body` with
   its `data-dag-*` taken off, so a selector for a task still finds one card.
@@ -1345,8 +1348,8 @@ calls it with, in order:
   each other calendar by name and when it was last read; the project; the tag; *Add a calendar…*,
   which opens Settings → Other calendars; with how many are held back as a number after its word —
   a layout is not held back).
-- **New event**, which opens the card a click on an empty day opens, for today when today is in view
-  and otherwise the day the page is on.
+- **New event**, which opens the row an event is typed into on the day in hand (*Making an event*,
+  below).
 
 **The plan's side** (`PlanSide`, `dag-calside`) is a 240px column at the left of a day or a week,
 drawn from the same `calendarRange` answer: this week's tasks with a `week:` and no `day:` (those
@@ -1398,10 +1401,11 @@ and a day, as lists*):
 - **A week down the page opens at today** (`useOpensAtToday`): a spacer under the last day lets any
   day reach the top, and the place is held as the list arrives and the window changes, until the
   person scrolls, presses or takes focus there. A week without today opens at its first day.
-- **Making from a list**: a press on the empty part of a day asks for an all-day event on it, a drag
-  across days for one over them (`useDayRange`), and a finger's tap does the first while its swipe
-  scrolls. A row of a list is moved by a drag and by the keys of *The calendar's keys and drags* (#747); an event with a time is made by *New event* or on its page; a row's menu is the item's. Another calendar's row is
-  no link; a project's date opens the project and has no menu.
+- **Making from a list**: a press on the empty part of a day opens the event's row on it, a drag
+  across days opens it over them (`useDayRange`), and a finger's tap does the first while its swipe
+  scrolls (*Making an event*, below). A row of a list is moved by a drag and by the keys of *The
+  calendar's keys and drags* (#747); a row's menu is the item's. Another calendar's row is no link; a
+  project's date opens the project and has no menu.
 
 **Hours** is `CalendarHours` in `src/ui/CalendarHours.tsx` (`dag-cal-hrs`), and all of its placing
 is `src/calendar/hours.ts`, with no DOM and no clock (`test/calendar-hours.test.ts`):
@@ -1423,8 +1427,8 @@ strip), the side adds the picked tasks and the notes' count, and a block shows i
 name. **Under 720px a week in hours is one day**, the one the address's `date` names, with the week's
 seven days above to pick another (`dag-cal-hrs__pick`). A block is the calendar's own item
 (`ItemLink`), so a press opens it and its menu is the calendar's; a block is
-moved by a drag and by the keys (#747), and its foot pulls its end; no drag makes one yet (#746).
-*New event* is the header's.
+moved by a drag and by the keys (#747), and its foot pulls its end; a drag over empty hours makes an
+event (*Making an event*, below).
 
     ---
     title: Team offsite
@@ -1439,9 +1443,9 @@ moved by a drag and by the keys (#747), and its foot pulls its end; no drag make
 | Where | What it does |
 |---|---|
 | the sidebar | **Calendar** opens the page; **New event** makes `untitled` at the next whole hour, an hour long, and names it in its title; an event's row wears a calendar clock; a row's menu has *Turn into* an event, or from one a note, a task or a project |
-| the Calendar page, in Hours | the hours the range needs fitted to the window, a strip of marks and picked tasks above, overlapping events one over the other, the line of now on today; a day's side adds what was picked for it |
-| the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title; a month of week rows, each beginning with the week and what it holds, whose days hold marks and events and whose bands span days (on a phone, dots and the chosen day's list), or a week or a day as lists or as hours, with the plan's side at the left; the range's words, arrows and Today in the header, and a month to jump to from the words; how the week is going; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, a click on a month's day or a list's empty room, or a drag across days, opens a card for the event's title, start and end, all-day and description, and Enter makes it; in a month a drag on an event or a task moves it by days or pulls one of its ends |
-| an event's own page | the property line under the title (#679): *when* (`data-dag-fileline-when`), pressed to a card with all day, the start and the end and the zone they are shown in; *where* (`data-dag-fileline-where`), pressed to a card with the field, written when it is left, and a button that opens a place that is a link; how it repeats, as words (`data-dag-fileline-repeat`: the file's `repeat:` line says it, and nothing on the page writes it); then its tags. Its Details (#670) holds the same controls as its *Event* lines (`EventDetails`; one hook, `useEventControls`, and one `WhenLines` for both), the zone said under *Ends*; the top bar's `⋯` has *Turn into a note*, *a task* and *a project*, and a plain note's *Turn into an event* |
+| the Calendar page, in Hours | the hours the range needs fitted to the window, a strip of marks and picked tasks above, overlapping events one over the other, the line of now on today; a day's side adds what was picked for it; a drag over empty hours opens a row at them |
+| the Calendar page | each occurrence of an event that repeats, with a small loop after its title, opening the series' file; a drag on one asks *This one* or *All* where it is let go; an event's place after its title; a month of week rows, each beginning with the week and what it holds, whose days hold marks and events and whose bands span days (on a phone, dots and the chosen day's list), or a week or a day as lists or as hours, with the plan's side at the left; the range's words, arrows and Today in the header, and a month to jump to from the words; how the week is going; Tasks, Events and Notes switched on and off; the Tasks page's project filter; a click opens a thing, a right-click on one — or `shift+F10` — opens its menu, `N`, *New event*, a click on a month's day or a list's empty room, or a drag across days, opens a row to type the event into, and Enter makes it; in a month a drag on an event or a task moves it by days or pulls one of its ends |
+| an event's own page | the property line under the title (#679): *when* (`data-dag-fileline-when`), pressed to a card with all day, the start and the end and the zone they are shown in; *where* (`data-dag-fileline-where`), pressed to a card with the field, written when it is left, and a button that opens a place that is a link; how it repeats, as words (`data-dag-fileline-repeat`: the file's `repeat:` line says it, and nothing on the page writes it); then its tags. Since #745 the line is also *reminder* (`data-dag-fileline-remind`) and the days it skips (`data-dag-fileline-skip`), and **a day is a word that opens the app's date menu and a time is typed** — see *An event's page, and the card*. Its Details (#670) holds the same controls as its *Event* lines (`EventDetails`; one hook, `useEventControls`, and one `WhenLines` for both), the zone said under *Ends*; the top bar's `⋯` has *Turn into a note*, *a task* and *a project*, and a plain note's *Turn into an event* |
 | a task's own page | a *Starts* date beside *Due* |
 | a board | a placed event's card says *Event* and when |
 | a project's bar | *Open calendar*, filtered to it |
@@ -1518,8 +1522,10 @@ Eighteen things are load-bearing:
   `scope: "this" | "all"` — **required when the event repeats** — and `date` for *this one*;
   `event_create` takes `repeat` and `until`, and `event_list` reports `repeat` (rule, `until`,
   `skip`) and, given `since` and `until`, each series' `occurrences` there. An event's own page is
-  its series: what it changes is *all*, and it says how the event repeats, read-only
-  (`data-dag-eventbar-repeat`).
+  its series' file, and since #745 it says how the event repeats as a word that changes it
+  (`data-dag-fileline-repeat`, *Repeats* in Details, `data-dag-eventbar-repeat`): a change to its
+  **time, place or reminder asks *this one* or *all*** (`useSeriesQuestion`), and its rule and the day
+  it stops are every occurrence's and ask nothing (see *An event's page, and the card*).
 - **One parser reads it**, `eventOf` from `src/note/event.ts`, which the server imports, held to
   `test/fixtures/events.json` — the moments too (`whenOf`), lenient in spelling only: a space or a `t` for the `T`,
   `+0200` and `+02` for `+02:00`. **They check the form and never the order**: whether an end comes
@@ -1539,26 +1545,18 @@ Eighteen things are load-bearing:
   the viewer's zone and a step is `setDate` (see *Things that will bite*); `itemsOf` places every task,
   event and note of the kinds shown; `lanes` packs a run of days' bars lowest-lane-first; `cutDay`
   cuts timed events to a day, which Hours stacks (`stackDay`); `fieldsOf`, `eventFrom`,
-  `withStart` (which keeps an event's length), `withEnd` and `withAllDay` are what the event bar and
-  the creation card write.
+  `withStart` (which keeps an event's length), `withEnd` and `withAllDay` are what the event bar
+  writes.
 - **A timed event of a day or more is drawn as an all-day one**, as every calendar draws a trip;
   shorter, Hours draws it at its time, cut at midnight into each day it touches. A month draws three
   lines of a day and says how many more it holds, which opens that day on its own (*The month*). **A
   day's number is a 24px button in its 30px header, and an all-day bar is 24px tall**; a timed block in Hours keeps
   its event's own height, because that height is the duration — the one deliberate exception to the
   24px floor `e2e/touch-targets.spec.ts` holds.
-- **A drag across days makes an event, and in a month a drag on an event or a task moves it.** A
-  press on a month's day, or on the empty part of a day in a list, asks for an all-day event on it, a
-  drag across days for one over them, and *New event* in the header for one on the day in view; a card
-  then asks for the details: its title, its start and its end (prefilled from the range), an all-day
-  switch, and an optional description. **Enter in the title still makes the event at once**, so the
-  quick path stays one step; the other fields are the event bar's, through the same writers
-  (`withStart`, `withEnd`, `withAllDay`), so a changed start keeps the length, an end that would come
-  before the start is moved an hour on, and every time is shown and written in the viewer's zone. The
-  description is the note's body, under its frontmatter. The file is named after the title, beside the
-  project's note and with its `project:` line when the page shows one project. **The title is the
-  file's, once**: `/create` names the file after the title and drops the `title:` line, so the event's
-  own page reads the leaf of its name as its title (*Notes*), and the bar above agrees. A press on an
+- **A drag across days makes an event, and in a month a drag on an event or a task moves it.** What
+  makes one is a row to type in (*Making an event*, above). **The title is the file's, once**:
+  `/create` names the file after the title and drops the `title:` line, so the event's own page reads
+  the leaf of its name as its title (*Notes*), and the bar above agrees. A press on an
   item that does not move is a click that opens it (a real link, so a modifier opens a tab). One in a
   month that does picks it up, along the days, where the days it would land on wear the mark a range
   does. It keeps how long it is — `shiftEvent`, and a task's start and due move together
@@ -1570,10 +1568,10 @@ Eighteen things are load-bearing:
   **a finger scrolls** — a touch press is never picked up. Escape while it is held puts it back. The
   page shows the change at once and lets go once the list agrees (`pending`, the Tasks page's),
   because the change feed is a wait behind the write. **A week and a day are moved by the same drag and
-  by keys** (#747, *The calendar's keys and drags*), and a block's foot pulls its end; **no drag makes
-  a timed event** (#746): the arithmetic of a drag on hours (`minutesAt`, `snapMinute`, `clockOf`,
-  `asAllDay`, `asTimed`, `blocks`) is in `model.ts`, held by `test/calendar.test.ts`, and
-  `calendarMoves.ts` is what calls it.
+  by keys** (#747, *The calendar's keys and drags*), and a block's foot pulls its end; **a drag over empty
+  hours makes a timed event** (#746, *Making an event*): the arithmetic of a drag on hours (`minutesAt`,
+  `snapMinute`, `clockOf`, `asAllDay`, `asTimed`, `blocks`) is in `model.ts`, held by
+  `test/calendar.test.ts`, and `calendarMoves.ts` and `typed.ts` are what call it.
 - **A task is on the calendar twice at most** (#720): on its `day:`, its pick, which a drag does not
   move, and from its `start:` to its `due:` — its deadline — which moves as above. `itemKey` keys a
   list by both, so the two never share a key.
@@ -1624,6 +1622,56 @@ the storage keys `dag:calendar-hide`, `dag:week-start`, `dag:calendar-view`, `da
 `dag:calendar-day-layout` and `dag:calendar-outside-off`, and the query keys `calendar` and `date`. The lists'
 are `dag-cal-list*` and `dag-cal-row*`, with `data-dag-cal-list`, `data-dag-cal-day-open`,
 `data-dag-cal-notes` and `data-dag-cal-mark`.
+
+### Making an event (#746)
+
+**An event is made as a row to type in** (decision C5.2, which rejects a card of fields; DESIGN.md's
+*Making an event*): `N`, a press on the empty part of a day, a drag across days or over empty hours,
+or *New event*. A time typed first is its time, `Enter` makes it, `Escape` leaves nothing, a row with
+no name makes no file, and the event made takes the focus, so `Enter` opens it. Where, how it repeats
+and its reminder are set afterwards.
+
+| Where | What it does |
+|---|---|
+| `src/calendar/typed.ts` | all of the reading, no browser and no React (`test/calendar-typed.test.ts`): `readTyped` takes a row's words apart, `typedEvent` makes the title, `start:` and `end:` in a zone, `readAs` is the line under the field, and `minuteIn`, `pressedAt`, `draggedOver`, `timeTyped` and `retimed` are the drag over the hours |
+| `src/ui/EventRow.tsx` | the one row and its state: `useEventRow`, the Calendar page's, with `N`, the day in hand, the `app:new-event` command and the focus; `EventRow`, which a list's day, the hours' column and strip, a month's week and a phone's list each draw, through a context |
+| `src/ui/CalendarHoursAdd.tsx` | the press, the tap and the drag on a day's empty hours |
+| `src/ui/eventMake.ts` | `makeEvent`, the one write, and `calendarHand`, what the shell asks of a Calendar in front |
+| `src/ui/capture.tsx` | `captureEvent`, find and run's *New event: …* |
+
+- **A time needs a colon**: `H:MM` or `HH:MM` on the 24-hour clock, first, with a space or nothing
+  after it; a dash and an end may follow, `24:00` allowed there. `9.30`, `9am`, `1630` and `25:00`
+  are words of the name, because a name may start with a number. With no end the event lasts an hour;
+  an end that is not after the start is the next day's.
+- **The zone is the viewer's** (*The time zone*, below), and a time is written with its offset
+  (`timeOf`). A time the clock skips is read an hour on, and the event keeps the length typed.
+- **The write is `POST /__board/create`**, through `createNote` with `blankEventText`: one new file,
+  named after the title, so there is no `base` to send and a taken name is numbered. It is made
+  beside the project's note with its `project:` line when the page shows one project, and with the tag
+  Display shows, so it stays in view.
+- **The row is the page's, one at a time**, and goes when the range or the view changes. A blur closes
+  one with no name — after the pointer is up, so a press lands on what was under it — and keeps one
+  with a name; a press on another day moves the name there. Enter keeps the row, read only, until the
+  list holds the new file (or five seconds), so nothing blinks; a refusal is said under the field and
+  the words stay.
+- **The day in hand** (`inHand`): the day of what has the focus (every day's heading, column and item
+  says its day in an attribute), else on a phone's month the chosen day, else the day last pressed or
+  focused, else today, else the day the range is around; the first of those that is drawn.
+- **`N` is bare**: not typed into a field, not in a menu, a list box or a dialog. A tab kept behind
+  hears nothing and publishes nothing (`useTabActive`).
+- **Find and run**: on the Calendar, the command *New event* opens the row (`app:new-event`, rank 0,
+  over the shell's, which makes `untitled` at the next hour from anywhere else). With a name typed,
+  *New event: …* makes it at once and opens nothing, on the day in hand on the Calendar and today
+  elsewhere; the toast says when, with *Open*.
+- **A drag over hours** snaps each end to the quarter, at least a quarter apart; a press, or a finger's
+  tap, is the quarter pressed. A finger's swipe is never a drag. The row stands in the column while it
+  has a drawn time; without one it stands in the strip.
+- **Locked, no row opens**: the lock's notice answers.
+
+Names claimed, grepped first: `dag-cal-add*`, `data-dag-cal-add`, `data-dag-cal-add-at`,
+`data-dag-cal-add-words`, `data-dag-cal-add-reads`, `data-dag-cal-add-problem`, `dag-cal-hrs__drawing`,
+`data-dag-cal-hrs-drawing`, `data-dag-find-new-event` and
+`data-dag-caught-event`.
 
 ### The month
 
@@ -1859,6 +1907,87 @@ after the file; any other drop there is left alone.
 Names claimed, grepped first: `data-dag-cal-stale`, `data-dag-cal-stale-calendar`, `data-dag-cal-dropped`, `data-outside` on a
 calendar item, `dag-calendar__stale`, `data-dag-setting-calendars`, `data-dag-calendars-*`, the
 Settings tab id `calendars`, the event `dag:calendars`, and the routes under `/api/calendars`.
+
+### An event's page, and the card (#745)
+
+*Decisions C4.0, C5.0, C5.1 and C6.0; `DESIGN.md`, *The card where a thing was pressed*.* A press on a
+thing of the calendar no longer opens its page on the spot: it opens a **card beside it**, and the page
+is one key further.
+
+- **What opens a card** (`useCardOpener`, `src/ui/cardPress.ts`; the page-wide provider `CardPress` is
+  filled by `useCalendarCard`, `src/ui/CalendarCard.tsx`, called once by `Calendar.tsx`): a plain
+  click or Enter on an **event**, a **task** (a list row, a month item, a strip entry, a row of the
+  plan at the side), an **outside event** and a project's **milestone or target** mark. A note has no
+  card and opens. Ctrl, ⌘, Alt or the middle button keep opening the file in a tab, and the phone's plan
+  sheet (no provider: `PlanSheet` clears it) keeps opening pages. A row pressed while its card is open
+  moves the card to it; Enter on the row whose card is open opens its page.
+- **Beside it, never over it**: `placeCard` (`src/calendar/card.ts`, pure, `test/calendar-card.test.ts`)
+  takes the anchor's rectangle, the card's size and the window's, and answers a side — right, left,
+  below, above, in that order — and a `top`/`left`; where nothing fits it takes the side with most room
+  and gives the card a `maxHeight` to scroll in. A sweep over 390, 1024 and 1440px holds that the card
+  and the anchor never meet. It follows the anchor on scroll and resize (`ResizeObserver`), and marks it
+  `data-dag-card-open`; a row that goes away closes the card.
+- **What it reads**: the listing for the title and the line, and `GET /__board/get?kind=note` for the
+  note's text and its sha1 `base` (`useNoteRead`, read again when the listing changes), so the start of
+  the text (`startOfText`, which drops the frontmatter, the title, marks, fences and tables, and ends at
+  a word) is the file's and **every write carries that `base`**. Its controls wait for the read; a 409 or
+  a refusal is a toast (`data-dag-calendar-refused`, `RefusedToast`). The line it draws is the page's own:
+  `EventWords` (event), `TaskWords` (task) and `ProjectWords` (a project's), so a word is the same
+  control in the card, on the page and in Details.
+- **Hooks**: `data-dag-calcard` (`event`, `task`, `outside`, `project`), `data-dag-calcard-side`,
+  `data-dag-calcard-title`, `data-dag-calcard-open` (the *Open* button, focused when the card opens),
+  `data-dag-calcard-keep`, `data-dag-calcard-milestone`; a thing that opens one carries
+  `data-dag-card-for` and `aria-haspopup="dialog"`. Escape layering: the card is a non-modal
+  `role="dialog"`, which `src/ui/escape.ts` counts with the menus, so Escape closes the card, a menu or
+  month it opened closes first, and the focus is the row's.
+- ***Open* is `Enter`**: it opens the page in the front tab, with Ctrl or ⌘ behind. For an occurrence
+  of a series it first records *which* in `openedOn.ts` (`rememberOccurrence`, a window's own `Map`,
+  never written), because the page is the series' file and *this one* needs a day.
+- **Another calendar's event** has no write at all: its calendar's name, when, where and text, and
+  *Keep in the vault*, which is the kept-event route (see *A kept outside event*).
+
+**The event's page and its words.** `EventWords` is the line: *when* (a card with all-day, a start and
+an end), *where*, *repeat* (a menu headed *Every one in the series*, the rules, *Stops on a day…*,
+*Never stops*), the days it skips as a fact, *reminder* (a menu of `remindChoices`), then the tags;
+`eventLine.ts` holds the words (`remindWords`, `skipWords`, `repeatChoices`). The event's menu is
+`EVENT_ROWS` in `Calendar.tsx`: *Open*, *Open in a new tab*, *Duplicate*, *Turn into* (`turnsFrom("event")`),
+*Copy the link* (`appLink` of the file's id, or *The link could not be copied.*) and *Move to trash*.
+
+**A series asks *this one* or *all*** for the time, the place and the reminder, wherever they change:
+a drag (`useScope`, `Calendar.tsx`), the card, and the page (`useSeriesQuestion`, `NoteView.tsx`).
+The arithmetic is in `src/calendar/eventEdit.ts` and is pure (`test/calendar-event-edit.test.ts`):
+`asksScope` says whether to ask; `allEdit` moves the series' own first date by what the occurrence
+moved (through `seriesMoved`, so its end day and skipped days follow); `thisEdit` is the occurrence's
+copy — the change as a start and end on *its* day, through `/__board/event/occurrence`. The
+occurrence route and `event_set`'s `scope: "this"` now take **`remind`** too, so one occurrence can
+have a reminder of its own (the copy is written with it; `null` takes it off). **A rule and the day it
+stops are the series' and ask nothing**: one occurrence has no rule of its own. On the page *this one*
+is the occurrence the page was opened from, else the next one from today, named in the question; after
+it is written the copy is opened.
+
+**One clock** (C5.0; read *The time zone* above). `src/ui/DateTime.tsx` is the one place a day and a
+time of day are asked for: `DatePick` (a word that opens `dueRows` — *Today*, *Tomorrow*, *In a week*,
+*Pick a date…*, and *No date* only where there may be none — and, from *Pick a date…*, `MonthDrop`, a
+month portalled out of any card that would clip it, `data-dag-datepick`), and `TimeField`, a text field
+read by `timeTyped` (`9`, `930`, `0930`, `9:30`, `9.30`, `9h30`, `17h`; not `24:00`, `9:60`, `5pm`) and
+written when it is left or Enter is pressed, put back with a sentence if it is no time
+(`data-dag-time-refused`). The day and the time are joined by `timeOf` in the **chosen zone**, which
+writes that date's offset, so a time shown anywhere and a time typed are one clock. **No browser date
+or time field on any event surface** — the line's card, Details, the calendar's card
+and a task's or project's date on the card; `check:design` reads the sources. (A task's *own* page,
+Tasks and a project's page, which #727 and the project screens own, still draw the browser's date field
+for a date with no time; they are the next to move.)
+
+Names claimed, grepped first: `dag-calcard*`, `data-dag-calcard*`, `data-dag-card-for`,
+`data-dag-card-open`, `dag-datepick*`, `data-dag-datepick*`, `dag-timefield*`, `data-dag-time-refused`,
+`data-dag-fileline-remind`, `data-dag-fileline-skip`, `data-dag-event-menu`, `data-dag-event-repeat`,
+`data-dag-event-until`, `data-dag-event-remind`, `data-dag-cal-scope-item`, `chrome/24-calendar-card.css`.
+
+**Out, and why:** a card for a note (it has no property but a title, and a press on it opens it); a
+split pane or a *Details* panel instead of the card (rejected at C5.1: the week would lose columns); a
+rule that is one occurrence's (a Google habit that nothing here needs: *this one* moves a time, a place
+and a reminder); the date menu on a task's own page (#727) and the one that makes an event from a row
+(#746).
 
 ### A kept outside event
 

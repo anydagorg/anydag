@@ -557,7 +557,7 @@ included; `skip: [2026-12-25]` the days it does not happen. Its first occurrence
 each keeps that wall-clock time in their zone, `monthly` on the 31st falls on a shorter month's last
 day, and `yearly` on 29 February on 28 February. Never write a file per occurrence. To move one
 day alone, `event_set` with `scope: "this"` and that `date`: it becomes a file of its own and the
-series skips the date; `scope: "all"` changes the series.
+series skips the date, and it may have a `remind` of its own; `scope: "all"` changes the series.
 **An event kept from another calendar** carries `from:` — that calendar's name as Settings shows it,
 never its address — and `uid:`, the outside event's id; make one with `event_keep`, not by hand. Its
 own `start:` and `end:` are its time: a refresh of the calendar never rewrites it.

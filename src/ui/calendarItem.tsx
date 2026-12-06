@@ -11,6 +11,7 @@ import { menuKey } from "@/calendar/menu";
 import { momentWords, repeatWords, whenWords, type CalItem } from "@/calendar/model";
 import { withVault } from "@/vault/current";
 
+import type { OpenCard } from "./cardPress";
 import { startDrag } from "./pointerDrag";
 import { middle } from "./tabs/intent";
 
@@ -26,17 +27,40 @@ export const hrefOf = (name: string) => withVault(`?note=${encodeURIComponent(na
 /** Open an item's menu at a point on the glass, having been asked by that item. */
 export type AskMenu = (item: CalItem, at: { x: number; y: number }, source: HTMLElement) => void;
 
-/** A click on a link to a note: opened here, unless the browser's own modifier is meant for it. */
-export function openingClick(name: string, onOpen: (name: string) => void) {
+/**
+ * A click on a link to a note: opened here, unless the browser's own modifier is meant for it — or,
+ * where the thing opens a card (#745, `card`), a plain press or `Enter` opens that beside it, and
+ * Ctrl/⌘ and the middle button still open the file.
+ */
+export function openingClick(name: string, onOpen: (name: string) => void, card?: OpenCard) {
   return {
     onClick: (e: ReactMouseEvent) => {
       /* Shift alone is the browser's new window; Ctrl/⌘ is a tab of this window, which `open`
          hears from the press itself (`tabs/intent.ts`). */
       if ((e.shiftKey && !(e.metaKey || e.ctrlKey)) || e.button !== 0) return;
       e.preventDefault();
+      if (card && !(e.metaKey || e.ctrlKey || e.altKey)) return card(e.currentTarget, e.detail === 0);
       onOpen(name);
     },
     onAuxClick: middle(() => onOpen(name)),
+  };
+}
+
+/**
+ * How an item that is no link — another calendar's event — opens its card: a press, `Enter` or the
+ * space bar. Its menu's keys go on to the menu (`menuAsked`).
+ */
+export function cardButton(card: OpenCard | undefined, menu: ReturnType<typeof menuAsked>) {
+  return {
+    onContextMenu: menu.onContextMenu,
+    onClick: (e: ReactMouseEvent) => card?.(e.currentTarget, e.detail === 0),
+    onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
+      if (card && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        return card(e.currentTarget, true);
+      }
+      menu.onKeyDown(e);
+    },
   };
 }
 
@@ -64,8 +88,8 @@ export function menuAsked(item: CalItem, onMenu: AskMenu | undefined) {
   };
 }
 
-/** What a kept event's row says of the outside event it was kept from (#739), in words. */
-function keptWords(kept: NonNullable<CalItem["kept"]>): string {
+/** What a kept event's row and card say of the outside event it was kept from (#739), in words. */
+export function keptWords(kept: NonNullable<CalItem["kept"]>): string {
   switch (kept.state) {
     case "same":
       return `Kept from ${kept.calendar}`;
@@ -106,7 +130,7 @@ export const outsideWords = (item: CalItem, from: NonNullable<CalItem["outside"]
  * (`data-dag-cal-day`), the way a drop target is everywhere on this app, and marked while the drag
  * lasts; a click is one day.
  */
-export function useDayRange(host: RefObject<HTMLElement | null>, ask: (from: string, to: string, x: number, y: number) => void) {
+export function useDayRange(host: RefObject<HTMLElement | null>, ask: (from: string, to: string) => void) {
   return useCallback(
     (e: ReactPointerEvent) => {
       const at = (x: number, y: number) =>
@@ -124,16 +148,12 @@ export function useDayRange(host: RefObject<HTMLElement | null>, ask: (from: str
         }
       };
       paint();
-      let x = e.clientX;
-      let y = e.clientY;
       const done = () => {
         const [a, b] = from <= to ? [from, to] : [to, from];
-        ask(a, b, x, y);
+        ask(a, b);
       };
       startDrag(e, {
         onMove(ev) {
-          x = ev.clientX;
-          y = ev.clientY;
           const d = at(ev.clientX, ev.clientY);
           if (d && d !== to) {
             to = d;

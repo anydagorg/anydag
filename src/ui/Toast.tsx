@@ -178,3 +178,22 @@ export function ToastName({ text }: { text: string }) {
 export function ToastWords({ children }: { children: ReactNode }) {
   return <span className="dag-toast__words">{children}</span>;
 }
+
+/** A write the file or the server refused, told once and put away: the sentence is the reason (`null`: nothing to say). */
+export function RefusedToast({ said, icon, onDone }: { said: string | null; icon: LucideIcon; onDone(): void }) {
+  if (!said) return null;
+  return (
+    <Toast
+      icon={icon}
+      tone="danger"
+      role="alert"
+      data-dag-calendar-refused=""
+      title={said}
+      timeout={8000}
+      onTimeout={onDone}
+      onDismiss={onDone}
+    >
+      {said}
+    </Toast>
+  );
+}

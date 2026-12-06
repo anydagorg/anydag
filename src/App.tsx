@@ -1829,10 +1829,8 @@ function useScopeAndTag(query: URLSearchParams, setQuery: SetQuery, list: BoardT
     return name ? { kind: "project", name } : { kind: "all" };
   }, [wanted, list.ids]);
   const chooseScope = useCallback(
-    (next: ProjectFilter) => {
-      const id = next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null);
-      setQuery("project", id);
-    },
+    (next: ProjectFilter) =>
+      setQuery("project", next.kind === "all" ? null : next.kind === "none" ? NO_PROJECT : (list.ids[next.name] ?? null)),
     [setQuery, list.ids],
   );
   const tagFilter = useMemo(() => tagFilterOf(query.get("tag")), [query]);
@@ -3021,6 +3019,7 @@ function NoteApp({
         noteId={noteId}
         subtasks={subtasks}
         onOpenTask={(n) => open("note", n)}
+        onOpenNote={(n) => open("note", n)}
         taskFolder={list.taskFolder}
         onProblem={setProblem}
         onSearch={openBrowser}

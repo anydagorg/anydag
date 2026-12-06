@@ -99,6 +99,25 @@ test("a card dropped on a column changes the state in the file, with one line in
   await expect(column(page, "todo").locator(`[data-dag-task-card="${one}"]`)).toBeVisible();
 });
 
+test("a drop the server refuses says why at the foot, in its words, and the card is back in its column", async ({ page }) => {
+  const one = write("one", "Write the copy");
+  await boardPage(page, one);
+  /* The answer `recompute` gives when a note kept changing underneath a write (`server/http.ts`), as recorded. */
+  const said = `\`${one}\` kept changing underneath that write; try again`;
+  await page.route("**/__board/task", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: said }) })
+      : route.continue(),
+  );
+  await drag(page, one, "done");
+  const notice = page.locator("[data-dag-tasks-notice]");
+  await expect(notice).toContainText("Write the copy did not move to Done.");
+  await expect(notice).toContainText(said);
+  await expect(column(page, "todo").locator(`[data-dag-task-card="${one}"]`)).toBeVisible();
+  await expect(column(page, "done").locator(`[data-dag-task-card="${one}"]`)).toHaveCount(0);
+  expect(read("one")).toContain("\nstate: todo\n");
+});
+
 test("S and a number moves the card that has the focus, which goes with it; the arrows walk and cross the columns", async ({
   page,
 }) => {
@@ -114,6 +133,8 @@ test("S and a number moves the card that has the focus, which goes with it; the 
   await page.keyboard.press("s");
   await expect(page.locator(`[data-dag-task-menu="${a}"]`)).toBeVisible();
   await page.keyboard.press("4");
+  /* As a drop does, it offers Undo. */
+  await expect(page.locator(`[data-dag-task-toast="${a}"] [data-dag-task-undo]`)).toBeVisible();
   await expect.poll(() => read("a")).toContain("\nstate: in-progress\n");
   await expect.poll(() => logged(read("a"))).toHaveLength(1);
   await expect(column(page, "in-progress").locator(`[data-dag-task-card="${a}"]`)).toBeVisible();

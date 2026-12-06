@@ -9,6 +9,7 @@
  */
 export const TASK_KEYS = {
   walk: { cap: "J K", label: "The task after or before; with Shift, select as you go" },
+  across: { cap: "← →", label: "On a board, the card in the next column" },
   open: { cap: "Enter", label: "Open the task beside the list; again, as a page in its own tab" },
   check: { cap: "Ctrl+Enter", label: "Finish the task, or reopen it" },
   state: { cap: "S", label: "Its state, then 1 to 7" },
@@ -19,7 +20,7 @@ export const TASK_KEYS = {
   project: { cap: "M", label: "Its project: a line in the file, which stays where it is" },
   log: { cap: "L", label: "Add a line to its log" },
   select: { cap: "X", label: "Select it; every key then acts on the selection" },
-  new: { cap: "N", label: "A new task in this place, as a row to type in" },
+  new: { cap: "N", label: "A new task in this place, as a row to type in; on a board, in the column the keys are in" },
   dialog: { cap: "C", label: "A new task, with a description" },
   escape: { cap: "Esc", label: "Let go of the selection, then the filter; then close the task beside the list" },
 } as const;

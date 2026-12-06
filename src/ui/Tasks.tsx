@@ -406,6 +406,7 @@ export function TasksView({
           relate: pickers.relate,
           pickDate: pickers.pickDate,
           hand: pickers.handing,
+          setState: board.setState,
           picked: () => board.follow(m.follow),
         });
     }

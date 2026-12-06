@@ -1158,8 +1158,14 @@ export const retitleFile = (name: string, title: string, kind: FileKind = "board
  * is and `null` takes it out. Resolves to the task the note is now — `null` for a plain note — or
  * `undefined` when the write was refused.
  */
-export const setTask = async (name: string, change: TaskChange & JoinChange): Promise<Task | null | undefined> => {
+export const setTask = async (
+  name: string,
+  change: TaskChange & JoinChange,
+  /** Told the reason, in the server's own words, when the write is refused. */
+  refused?: (said: string) => void,
+): Promise<Task | null | undefined> => {
   const done = await boardCall<{ task?: Task | null }>("task", { name, ...change });
+  if (!done.ok) refused?.(done.error);
   return done.ok ? (done.data.task ?? null) : undefined;
 };
 
@@ -1215,7 +1221,10 @@ export const mintTaskNumber = async (): Promise<number | undefined> => {
  * `POST /__board/event` — `setTask`'s shape. Resolves to the event the note is now, `null` for a
  * plain note, or `undefined` when the write was refused.
  */
-export const setEvent = async (name: string, change: EventChange & SeriesChange): Promise<NoteEvent | null | undefined> => {
+export const setEvent = async (
+  name: string,
+  change: EventChange & SeriesChange & { remind?: string | null; base?: string },
+): Promise<NoteEvent | null | undefined> => {
   const done = await boardCall<{ event?: NoteEvent | null }>("event", { name, ...change });
   return done.ok ? (done.data.event ?? null) : undefined;
 };
@@ -1229,7 +1238,7 @@ export const setEvent = async (name: string, change: EventChange & SeriesChange)
 export const setOccurrence = async (
   name: string,
   date: string,
-  change: { start: string; end: string | null },
+  change: { start?: string | null; end?: string | null; where?: string | null; remind?: string | null },
   /** The sha1 the series was read under: a series written since is refused. */
   base?: string,
 ): Promise<{ copy: string } | { error: string }> => {

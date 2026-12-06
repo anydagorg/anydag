@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { setTask } from "@/board/useBoard";
 import { STATES, type Task } from "@/note/task";
 import { dueSentence } from "@/ui/TaskGlyph";
 import { across, boardColumns, COLUMN_CAP, drawnCards, foldsByItself, isFolded, limitFor, withFold } from "@/ui/taskColumns";
@@ -145,5 +146,37 @@ describe("a card's date, where no column says what it is", () => {
     expect(dueSentence(NOW, NOW)).toBe("Due today");
     expect(dueSentence("2026-11-16", NOW)).toBe("Due tomorrow");
     expect(dueSentence("2027-03-01", NOW)).toMatch(/^Due .*2027/);
+  });
+});
+
+describe("a drop the server refuses (`setTask`)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const answer = (status: number, body: object) =>
+    vi.stubGlobal(
+      "fetch",
+      async () => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
+    );
+
+  it("hands the refusal's own words on, and writes nothing", async () => {
+    /* The answer `recompute` gives when a note kept changing underneath a write (`server/http.ts`). */
+    const said = "`Tasks/one` kept changing underneath that write; try again";
+    answer(409, { error: said });
+    const told: string[] = [];
+    expect(await setTask("Tasks/one", { state: "done" }, (why) => told.push(why))).toBeUndefined();
+    expect(told).toEqual([said]);
+  });
+
+  it("does not hand a server failure's body to a person, but says it could not", async () => {
+    answer(500, { error: "ENOENT: no such file, open '/home/x/vault/Tasks/one.md'" });
+    const told: string[] = [];
+    await setTask("Tasks/one", { state: "done" }, (why) => told.push(why));
+    expect(told).toEqual(["The server could not do that. Try again."]);
+  });
+
+  it("says nothing when the write lands", async () => {
+    answer(200, { task: { state: "done" } });
+    const told: string[] = [];
+    expect(await setTask("Tasks/one", { state: "done" }, (why) => told.push(why))).toEqual({ state: "done" });
+    expect(told).toEqual([]);
   });
 });

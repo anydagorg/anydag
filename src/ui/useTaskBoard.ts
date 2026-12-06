@@ -143,8 +143,15 @@ export function useTaskBoard(p: {
     if (row) focusRow(name);
   });
 
+  /* `S` and a number on one card is a drop's twin: the card is in its column at once, with an Undo. */
+  const setState = onBoard
+    ? (picked: Row[], state: Row["task"]["state"]) =>
+        picked.length === 1 ? writes.onCheck(picked[0]!, state, true) : void writes.changeAll(picked, { state })
+    : undefined;
+
   return {
     selection,
+    setState,
     menuFor,
     follow,
     focusRow,

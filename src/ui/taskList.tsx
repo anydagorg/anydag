@@ -204,7 +204,8 @@ export function useTaskWrites(list: BoardTree) {
     return got;
   }, []);
   const change = useCallback(
-    (row: Row, next: TaskChange) => send(row.name, changedTask(row.task, next, today()), () => setTask(row.name, next)),
+    (row: Row, next: TaskChange, refused?: (said: string) => void) =>
+      send(row.name, changedTask(row.task, next, today()), () => setTask(row.name, next, refused)),
     [send],
   );
   /* The columns and the groups take a handler that returns nothing; the answer arrives through `pending`. */
@@ -267,7 +268,11 @@ export function useTaskWrites(list: BoardTree) {
         to,
         moved,
       }));
-      void change(row, { state: to }).then((got) => {
+      /* A card that had moved at once goes back, and says why in the words of what refused it. */
+      const said = moved
+        ? (why: string) => setNotice({ text: `${row.title} did not move to ${STATE_LABEL[to]}. ${why}` })
+        : undefined;
+      void change(row, { state: to }, said).then((got) => {
         /* Refused: there is nothing to undo, and the task goes back by itself. */
         if (got === undefined) setSettling((had) => (had?.name === row.name ? null : had));
       });

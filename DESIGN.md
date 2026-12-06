@@ -436,7 +436,8 @@ Changing from one to the other keeps the Filter, and the task that had the focus
   whole, and the project's name gives way first. **No state mark**: the column says the state.
 - **A card is moved by dragging it to a column, or by `S` and a number** with no drag; the arrows
   walk the cards and cross the columns, and the focus goes with a card the keys moved. A drop offers
-  Undo. A column that would take the card says so with the accent's tint, a heavier outline and a
+  Undo, and so does `S` and a number on one card. **A drop the server refuses says why**, at the
+  foot and in the server's own words, and the card is back in its column. A column that would take the card says so with the accent's tint, a heavier outline and a
   tick (`data-dag-tasks-over`), never a tint alone.
 - **A card keeps a row's states by its own means**: selected is a fill, an outline and a tick; the
   focus is the one ring around the whole card; and, as in a row, **only *Overdue*, *Waiting for you*
@@ -586,6 +587,7 @@ hints and find and run print.
 | Key | What it does |
 |---|---|
 | `J` `K` | The task after or before, as the arrows do; with `Shift`, selecting as they go |
+| `←` `→` | On a board, the card in the next column that has one |
 | `Enter` | Opens it beside the list; pressed again, as a page in its own tab |
 | `Ctrl+Enter` | Finishes it, or reopens it (`⌘` on macOS) |
 | `S` | Its state, then `1` to `7` |
@@ -595,7 +597,7 @@ hints and find and run print.
 | `M` | Its project: a line in the file, which stays where it is |
 | `L` | A line for its log, typed over the list (`dag-logline`) |
 | `X` | Selects it |
-| `N`, `C` | A new task in this place; a new task with a description |
+| `N`, `C` | A new task in this place — on a board, typed into the column the keys are in; a new task with a description |
 | `Esc` | Lets go of the selection, then of the filter; then closes the task beside the list |
 
 - **The bar at the foot says how many are selected**, on every list.
@@ -866,6 +868,52 @@ Calendar hands the header `where` and draws the side and its sheet, and no small
 outlined and another calendar's row dashed, no rule of the calendar strikes a line through, and no
 part of a row but *Overdue* is heavy.
 
+### The card where a thing was pressed
+
+**A press on a thing of the calendar opens a card beside it, never over it** (#745, decisions C4.0,
+C5.0, C5.1 and C6.0; `src/ui/CalendarCard.tsx`, `dag-calcard`, placed by `placeCard` in
+`src/calendar/card.ts`). It is for an event, a task, another calendar's event and a project's
+milestone or target; a note has no card and opens. The row is in hand — **the thing whose card is open
+is `paper200` and heavy** (`data-dag-card-open`), two marks that are no hue — and **the week keeps its
+seven columns**: the card is a popover on `--dag-ui-layer-popover` beside the row, never a split and
+never a sheet of details.
+
+- **What it holds, top to bottom**: the title, the thing's property line as it would read on its page
+  (the same quiet words, each a control), the start of its text (four lines), and *Open*. Nothing else.
+  A task's is its status, priority, project and due; a mark's its day; an event's its when, where,
+  repeat and reminder: *Fri 4 Dec, 16:30 to 17:15 · 12 Rue Tarik Ibn Ziad · Reminder 30 min before*.
+- **Beside it, in this order**: right of the thing, else left, else below, else above; a card that
+  fits nowhere scrolls inside the room it has. It is `card` with an `outline` border and the menu's
+  shadow (`--dag-ui-elevation-overlay`), 340px at most and 8px short of the window.
+- **Keys**: a press or Enter on the row opens it and takes the focus to *Open*; **Enter again opens
+  the thing as a page in a tab of its own**, Ctrl or ⌘ behind the current one; **Escape closes the
+  card and the row is still in hand** (focused, `paper200`); Tab stays in it. A press outside shuts it.
+  A menu or month it opens takes Escape first.
+- **Another calendar's event** has its calendar's name, its when and where, its text, and *Keep in the
+  vault*. Nothing that changes it: *It cannot be moved or renamed here.*
+- **A repeating event** says how it repeats on its line (*Fridays, 17:30 to 18:00 · Every week until
+  26 Mar 2027 · Not on 25 Dec*). **Changing its time, place or reminder asks *this one* or *all***, in
+  a menu under the word that was changed, the question naming the day (*This one, Fri 4 Dec*). Its
+  rule and the day it stops are every occurrence's, and ask nothing.
+
+**An event's page** is a note's page: its title, then one line of quiet words, each a control (*when*,
+*where*, *repeat*, *reminder*), then its text (decision C4.0, `EventWords` in `src/ui/EventBar.tsx`,
+the property line below). *More* in Details holds *Turn into*. **An event's menu** (a right press or
+the key) is *Open*, *Open in a new tab*, *Duplicate*, *Turn into*, *Copy the link* and *Move to trash*.
+
+**One clock everywhere** (C5.0). A day is a word that opens the app's own date menu — *Today*,
+*Tomorrow*, *In a week*, *Pick a date…*, which opens a month under it — and **a time is typed in the
+calendar's 24-hour clock** (`16:30`; 9, 930 and 9h30 are read as times, 5pm is not and is put back
+with what a time looks like), in the time zone Settings chose, and written when the field is left or
+Enter is pressed (`DatePick` and `TimeField`, `src/ui/DateTime.tsx`). **No event or calendar surface
+draws a browser date or time field**: a browser draws its own clock, in its own locale, in the corner
+of ours. A changed *when* writes the file with its sha1 `base` and the row moves.
+
+`npm run check:design` holds the closed parts: the Calendar draws the card, the card is on the popover
+layer with `card` and `outline`, the open thing is `paper200` and heavy, no source of the event page,
+the card or the calendar draws `type="date"` or `type="time"`, and the card never
+reaches for a placement but `placeCard`.
+
 ### Hours
 
 The other layout of a week and a day (#743, decisions C3.2, C4.0, C4.1 and C4.2), drawn by
@@ -928,6 +976,39 @@ C4.0). Drawn by `src/ui/CalendarMonth.tsx` and placed by `src/calendar/month.ts`
 `npm run check:design` holds the closed parts: a day's lines are three, a month draws no task on the
 day it is picked for, the Calendar draws the week's cell and the phone's month, and today's number and
 the two signs are styled as above.
+
+### Making an event
+
+**An event is made as a row to type in** (#746, decision C5.2): there is no card of fields.
+`EventRow` (`dag-cal-add`) is the one row, and every drawing of the calendar puts it where the event
+will stand.
+
+- **`N`, a press on the empty part of a day, or *New event*** opens it in that day: at the foot of a
+  list's events, in a month's week (across the days of a drag), on a phone at the end of the chosen
+  day's list, and in Hours in the strip. `N` and *New event* take **the day in hand**: the day of what
+  has the focus, else the day last pressed, else today, else the day the range is around, and always
+  one that is drawn. The made event is on the project and tag the page is showing.
+- **A drag over empty hours opens it in that column at those hours**, to the quarter, its time
+  already typed; a press, or a finger's tap, at the quarter pressed. While the drag is on, the hours
+  it has drawn are said inside it (`dag-cal-hrs__drawing`), and Escape leaves nothing.
+- **A time typed first is its time** (`src/calendar/typed.ts`): *16:30 Dentist* is timed and *3
+  things to buy* is a name; with no time the event is all day. **A time needs a colon**, on the
+  24-hour clock, and may say its end after a dash (*14:00-15:30*).
+- **Under the field, what Enter would make is said in words** (`dag-cal-add__reads`): *All day*, or
+  the hours. A create that did not land says why there, and the words stay.
+- **`Enter` makes it, `Escape` leaves nothing**, and **a row left with no name closes and makes no
+  file**. One row at a time; its name goes with it to another day pressed.
+- **The event made is in hand**: its item takes the focus, so `Enter` opens it. Nothing else opens.
+- **From find and run** (`data-dag-find-new-event`), *New event: …* is made at once on the day in hand
+  on the Calendar, or today, and says so in a toast with *Open*, as *New task* does.
+- **Told by shape and words**: the field has the accent's border and its focus ring, the hours drawn
+  are the drop target's tint inside an accent edge, and the time is read back as text.
+- **Locked, no row opens**: the lock's notice answers, and the header's button wears the read-only
+  look.
+
+`npm run check:design` holds it: no card of fields is left, the list, the hours
+and the month each draw `EventRow`, a leading time needs a colon, the field wears the accent's border,
+and the Calendar publishes the `app:new-event` command.
 
 ### The calendar's keys and drags
 
@@ -1374,6 +1455,9 @@ outside and dims nothing.
   beside Inbox moving at once, the focus back where the chord was pressed, and a toast with the
   task's number and *Open* (`data-dag-caught`, `data-dag-caught-open`). One that was not made says
   why and keeps the title, with *Try again*.
+- **An event is made the same way** (#746): *New event: …* is the row above *New task* wherever what
+  is typed holds a name, locked it is `refused`, and `Enter` in the field never takes it (*Making an
+  event*, above).
 - **Nothing typed shows the recent files** (*Recent*), never the vault as a tree: the tree is the
   sidebar's.
 - **Every row is a list row** (`ListRow`, *A list row* above), its name the button
@@ -1387,8 +1471,8 @@ outside and dims nothing.
 
 `npm run check:design` holds the order of the three labels, the last row after them, and that the
 field draws its rows with `ListRow` and no other row class; and, for the task made from it, that
-*New task* sits in the last group above Search, that `Enter` in the field never takes it, that its
-chord is `APP_CHORDS`' and that the task lands by `landingOf`.
+*New event* and *New task* sit in the last group above Search, that `Enter` in the field takes
+neither, that the task's chord is `APP_CHORDS`' and that it lands by `landingOf`.
 
 ### Search, a page
 

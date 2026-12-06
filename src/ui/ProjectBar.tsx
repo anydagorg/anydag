@@ -29,6 +29,7 @@ import { STATE_LABEL, STATES, today, type TaskState } from "@/note/task";
 import type { Spot } from "@/calendar/menu";
 
 import { Button } from "./controls";
+import { MonthDrop } from "./DateTime";
 import { LineFact, LineItem, LineWord, shutMenu } from "./FileLine";
 import { PropLine, PropNone, PropPress, PropSection } from "./PropLine";
 import { progressWords } from "./projectModel";
@@ -128,13 +129,17 @@ export function ProjectWords({
   members,
   onChange,
   editable,
+  appDates,
 }: {
   project: Project;
   members?: ProjectMembers;
   onChange(change: ProjectChange): void;
   editable: boolean;
+  /** *Pick a date…* opens the app's month, not the browser's picker (#745): the calendar's card. */
+  appDates?: boolean;
 }) {
   const [menu, setMenu] = useState<{ of: "state" | "target"; at: Spot; opener: HTMLElement } | null>(null);
+  const [month, setMonth] = useState<HTMLElement | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const open = (of: "state" | "target") => (e: { currentTarget: HTMLElement }) =>
     setMenu({ of, at: under(e.currentTarget), opener: e.currentTarget });
@@ -144,7 +149,7 @@ export function ProjectWords({
       ? dueRows(
           project.target ?? null,
           (target) => target !== (project.target ?? null) && onChange({ target }),
-          () => showDatePicker(picker.current),
+          () => (appDates && menu ? setMonth(menu.opener) : showDatePicker(picker.current)),
         )
       : projectStateRows(project.state, (state) => onChange({ state }));
   return (
@@ -177,15 +182,27 @@ export function ProjectWords({
               : `Target ${target.words}`
             : "Target date"}
         </LineWord>
-        <input
-          ref={picker}
-          type="date"
-          className="dag-tasks-pills__date"
-          tabIndex={-1}
-          aria-hidden="true"
-          value={project.target ?? ""}
-          onChange={(e) => onChange({ target: e.target.value || null })}
-        />
+        {appDates ? (
+          month ? (
+            <MonthDrop
+              day={project.target ?? today()}
+              label="Target date: pick a date"
+              anchor={month}
+              onPick={(target) => onChange({ target })}
+              onClose={() => setMonth(null)}
+            />
+          ) : null
+        ) : (
+          <input
+            ref={picker}
+            type="date"
+            className="dag-tasks-pills__date"
+            tabIndex={-1}
+            aria-hidden="true"
+            value={project.target ?? ""}
+            onChange={(e) => onChange({ target: e.target.value || null })}
+          />
+        )}
       </LineItem>
       {members ? <ProgressWord members={members} editable={editable} /> : null}
       {menu ? (

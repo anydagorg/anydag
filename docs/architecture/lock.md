@@ -44,7 +44,7 @@ The things that are load-bearing:
   `EmptyBoard` take `locked` as a prop, say the app is read-only, keep New board/New note/A note/the
   library/describe visibly unavailable, and offer Unlock in place; the empty-board card is no longer
   hidden when locked, which used to leave an empty page with no explanation at all. The Tasks
-  quick-add, the calendar's New event card, the note's title and the Trash's restore/delete/empty
+  quick-add, the calendar's *New event* button, the note's title and the Trash's restore/delete/empty
   controls wear the same hook and sentence (#74 and #80 own their own layouts and only use this).
 - **It is this browser's.** The point is a phone locked against a finger brushing a board while a
   laptop edits. `writeLocal`, and every other tab follows through the `storage` event — so
@@ -70,8 +70,7 @@ Names claimed, grepped first: `dag-readonly*` (not `dag-lock*`: the logo owns `d
 `data-dag-readonly`, `data-dag-readonly-pill`, `data-dag-readonly-shake`,
 `data-dag-readonly-unlock`, `data-dag-readonly-blocked`, `dag-dock__locked`, `data-dag-dock-locked`,
 `data-dag-locked`, `data-dag-welcome-locked`,
-`data-dag-welcome-unlock`, `data-dag-empty-board-unlock`, `data-dag-calendar-new-locked`,
-`data-dag-calendar-new-unlock`, `data-dag-trash-unlock`, `dag-sidebar__menu-locked`,
+`data-dag-welcome-unlock`, `data-dag-empty-board-unlock`, `data-dag-trash-unlock`, `dag-sidebar__menu-locked`,
 `data-dag-sidebar-menu-locked`, `data-dag-quiz-locked`, `data-dag-trash-locked`, the storage key
 `dag:locked`, and the events `dag:lock` and `dag:lock-refused` (in `test/prefs.test.ts`'s list).
 

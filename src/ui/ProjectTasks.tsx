@@ -155,7 +155,7 @@ export function ProjectTasks({
   const [menu, setMenu] = useState<FollowedMenu | null>(null);
   const [heading, setHeading] = useState<{ milestone: string; at: Spot; opener: HTMLElement } | null>(null);
   const [editing, setEditing] = useState<{ was: string | null } | null>(null);
-  /* List or Board (#732), this project's own: what All tasks narrowed to it remembers too. */
+  /* List or Board (#732), this project's own: All tasks narrowed to a project keeps the layout of All tasks. */
   const { layout, folds, chooseLayout, chooseFolds } = useListPlace({ kind: "project", id: list.ids[name] ?? name });
   const onList = layout === "list";
 
@@ -227,7 +227,14 @@ export function ProjectTasks({
 
   const menuRows = (m: FollowedMenu): MenuRow[] => {
     const picked = () => board.follow(m.follow);
-    const own = propertyRows(m, { writes, projects, relate: pickers.relate, pickDate: pickers.pickDate, picked });
+    const own = propertyRows(m, {
+      writes,
+      projects,
+      relate: pickers.relate,
+      pickDate: pickers.pickDate,
+      setState: board.setState,
+      picked,
+    });
     const one = m.of === "status" && m.rows.length === 1 ? m.rows[0]! : null;
     return one ? [...own, ...assignRows(milestones, list.joins[one.name]?.milestone, (to) => void edits.assign(one, to))] : own;
   };
