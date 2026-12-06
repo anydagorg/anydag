@@ -68,7 +68,7 @@ fn sees_every_frontmatter_the_spec_reads() {
         for case in names {
             let expected = read_json(&case.join("expected.json"));
             /* An empty frontmatter is `""` and is still a block the core must see (#816); `null`
-               is the only answer that says the case has none. */
+            is the only answer that says the case has none. */
             let Some(front) = expected["frontmatter"].as_str() else {
                 continue;
             };
