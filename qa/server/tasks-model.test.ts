@@ -8,6 +8,7 @@
  *  I4 a task's description line survives every metadata action;
  *  I5 what an action answers is what the listing then says.
  */
+import { finding } from "../finding";
 import fc from "fast-check";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 
@@ -196,12 +197,21 @@ describe("SM-TASK through the routes", () => {
 
 describe("findings", () => {
   for (const rel of ["parent", "blocked-by"] as const) {
-    it.fails(`F-04 two ${rel} writes at once cannot make a loop`, async () => {
+    finding(`F-04 two ${rel} writes at once cannot make a loop`, async () => {
       srv = server();
       const s = srv;
       for (const n of ["Tasks/a", "Tasks/b"])
-        await s.post("/__board/create", { kind: "note", name: n, text: `---\ntitle: ${n}\nkind: task\nstate: todo\n---\n` });
-      const tasks = (await s.get("/__board/list")).body.tasks;
+        await s.post("/__board/create", {
+          kind: "note",
+          name: n,
+          text: `---\ntitle: ${n.slice(6)}\nkind: task\nstate: todo\n---\n`,
+        });
+      let tasks = (await s.get("/__board/list")).body.tasks ?? {};
+      /* A watched vault (ANYDAG_TEST_WATCH=1, as `anydag serve` runs) lists a new file a moment later. */
+      for (let i = 0; i < 100 && !(tasks["Tasks/a"] && tasks["Tasks/b"]); i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        tasks = (await s.get("/__board/list")).body.tasks ?? {};
+      }
       const [a, b] = [tasks["Tasks/a"].number, tasks["Tasks/b"].number];
       const path = rel === "parent" ? "/__board/task/parent" : "/__board/task/blocked-by";
       const key = rel === "parent" ? "parent" : "by";

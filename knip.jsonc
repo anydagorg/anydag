@@ -16,6 +16,8 @@
     "api/*.mjs",
     "scripts/**/*.mjs",
     "e2e/**/*.ts",
+    // The QA suite's browser scripts (qa/README.md), run by hand against a dev server.
+    "qa/browser/*.mjs",
     "test/**/*.ts",
     "api/test/**/*.ts",
     // scripts/openapi.mjs bundles it by name, in an esbuild entry written as a string.

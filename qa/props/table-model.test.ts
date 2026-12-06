@@ -7,6 +7,7 @@
  *  T3 a refused op list changes no byte; the frontmatter and the description never change;
  *  T4 no op produces a diagnostic on a table that had none.
  */
+import { finding } from "../finding";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
@@ -190,13 +191,13 @@ const cellOf = (text: string, row: number, col: number) => cellText(parseTable(t
 
 describe("findings", () => {
   for (const typed of ["Use <br> for a break", "C:\\path \\| not a pipe"]) {
-    it.fails(`F-06 a cell typed as ${JSON.stringify(typed)} reads back as typed`, () => {
+    finding(`F-06 a cell typed as ${JSON.stringify(typed)} reads back as typed`, () => {
       const got = applyTableOps(ONE, [{ op: "cell", tab: "deals", row: "r1", column: "name", value: typed }]);
       expect(got.ok && cellOf(got.text, 0, 0)).toBe(typed);
     });
   }
 
-  it.fails("F-07 removing the last column keeps the rows, or is refused", () => {
+  finding("F-07 removing the last column keeps the rows, or is refused", () => {
     const got = applyTableOps(ONE, [
       { op: "removeColumn", tab: "deals", column: "name" },
       { op: "removeColumn", tab: "deals", column: "stage" },

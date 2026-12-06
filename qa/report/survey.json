@@ -1,0 +1,392 @@
+[
+  {
+    "id": "home",
+    "url": "/",
+    "journey": "J-SHELL",
+    "width": 1280,
+    "shot": "shots/home-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "home",
+    "url": "/",
+    "journey": "J-SHELL",
+    "width": 390,
+    "shot": "shots/home-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "tasks-inbox",
+    "url": "/?tasks=inbox",
+    "journey": "J-TASKS",
+    "width": 1280,
+    "shot": "shots/tasks-inbox-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "tasks-inbox",
+    "url": "/?tasks=inbox",
+    "journey": "J-TASKS",
+    "width": 390,
+    "shot": "shots/tasks-inbox-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "tasks-all",
+    "url": "/?tasks=1",
+    "journey": "J-TASKS",
+    "width": 1280,
+    "shot": "shots/tasks-all-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "tasks-all",
+    "url": "/?tasks=1",
+    "journey": "J-TASKS",
+    "width": 390,
+    "shot": "shots/tasks-all-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "tasks-week",
+    "url": "/?tasks=week",
+    "journey": "J-PLAN",
+    "width": 1280,
+    "shot": "shots/tasks-week-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "tasks-week",
+    "url": "/?tasks=week",
+    "journey": "J-PLAN",
+    "width": 390,
+    "shot": "shots/tasks-week-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "tasks-projects",
+    "url": "/?tasks=projects",
+    "journey": "J-PROJECTS",
+    "width": 1280,
+    "shot": "shots/tasks-projects-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "tasks-projects",
+    "url": "/?tasks=projects",
+    "journey": "J-PROJECTS",
+    "width": 390,
+    "shot": "shots/tasks-projects-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "task-page",
+    "url": "/?note=Tasks%2FShip%20the%20export",
+    "journey": "J-TASKS",
+    "width": 1280,
+    "shot": "shots/task-page-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "task-page",
+    "url": "/?note=Tasks%2FShip%20the%20export",
+    "journey": "J-TASKS",
+    "width": 390,
+    "shot": "shots/task-page-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "project-page",
+    "url": "/?note=Launch",
+    "journey": "J-PROJECTS",
+    "width": 1280,
+    "shot": "shots/project-page-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "project-page",
+    "url": "/?note=Launch",
+    "journey": "J-PROJECTS",
+    "width": 390,
+    "shot": "shots/project-page-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "event-page",
+    "url": "/?note=Standup",
+    "journey": "J-EVENTS",
+    "width": 1280,
+    "shot": "shots/event-page-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "event-page",
+    "url": "/?note=Standup",
+    "journey": "J-EVENTS",
+    "width": 390,
+    "shot": "shots/event-page-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "calendar-week",
+    "url": "/?calendar=week",
+    "journey": "J-EVENTS",
+    "width": 1280,
+    "shot": "shots/calendar-week-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "calendar-week",
+    "url": "/?calendar=week",
+    "journey": "J-EVENTS",
+    "width": 390,
+    "shot": "shots/calendar-week-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "calendar-month",
+    "url": "/?calendar=month",
+    "journey": "J-EVENTS",
+    "width": 1280,
+    "shot": "shots/calendar-month-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "calendar-month",
+    "url": "/?calendar=month",
+    "journey": "J-EVENTS",
+    "width": 390,
+    "shot": "shots/calendar-month-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "note-obsidian",
+    "url": "/?note=Obsidian%20note",
+    "journey": "J-NOTES",
+    "width": 1280,
+    "shot": "shots/note-obsidian-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "note-obsidian",
+    "url": "/?note=Obsidian%20note",
+    "journey": "J-NOTES",
+    "width": 390,
+    "shot": "shots/note-obsidian-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "note-colon",
+    "url": "/?note=Budget%20Q1",
+    "journey": "J-NOTES",
+    "width": 1280,
+    "shot": "shots/note-colon-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "note-colon",
+    "url": "/?note=Budget%20Q1",
+    "journey": "J-NOTES",
+    "width": 390,
+    "shot": "shots/note-colon-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "note-windows",
+    "url": "/?note=Windows%20note",
+    "journey": "J-NOTES",
+    "width": 1280,
+    "shot": "shots/note-windows-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "note-windows",
+    "url": "/?note=Windows%20note",
+    "journey": "J-NOTES",
+    "width": 390,
+    "shot": "shots/note-windows-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "note-plain",
+    "url": "/?note=Plain%20note",
+    "journey": "J-NOTES",
+    "width": 1280,
+    "shot": "shots/note-plain-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "note-plain",
+    "url": "/?note=Plain%20note",
+    "journey": "J-NOTES",
+    "width": 390,
+    "shot": "shots/note-plain-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "table",
+    "url": "/?table=Deals",
+    "journey": "J-TABLES",
+    "width": 1280,
+    "shot": "shots/table-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "table",
+    "url": "/?table=Deals",
+    "journey": "J-TABLES",
+    "width": 390,
+    "shot": "shots/table-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "search",
+    "url": "/?search=export",
+    "journey": "J-SEARCH",
+    "width": 1280,
+    "shot": "shots/search-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "search",
+    "url": "/?search=export",
+    "journey": "J-SEARCH",
+    "width": 390,
+    "shot": "shots/search-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "trash",
+    "url": "/?trash=1",
+    "journey": "J-FILES",
+    "width": 1280,
+    "shot": "shots/trash-1280.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "trash",
+    "url": "/?trash=1",
+    "journey": "J-FILES",
+    "width": 390,
+    "shot": "shots/trash-390.png",
+    "errors": [],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "graph",
+    "url": "/?graph=1",
+    "journey": "J-GRAPH",
+    "width": 1280,
+    "shot": "shots/graph-1280.png",
+    "errors": [
+      "goto: TimeoutError: page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"http://127.0.0.1:3591/?graph=1\", waiting until \"networkidle\"\n"
+    ],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "graph",
+    "url": "/?graph=1",
+    "journey": "J-GRAPH",
+    "width": 390,
+    "shot": "shots/graph-390.png",
+    "errors": [
+      "goto: TimeoutError: page.goto: Timeout 30000ms exceeded.\nCall log:\n  - navigating to \"http://127.0.0.1:3591/?graph=1\", waiting until \"networkidle\"\n"
+    ],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "board",
+    "url": "/?board=demo",
+    "journey": "J-BOARDS",
+    "width": 1280,
+    "shot": "shots/board-1280.png",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "axe": [],
+    "overflow": 0
+  },
+  {
+    "id": "board",
+    "url": "/?board=demo",
+    "journey": "J-BOARDS",
+    "width": 390,
+    "shot": "shots/board-390.png",
+    "errors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "axe": [],
+    "overflow": 0
+  }
+]

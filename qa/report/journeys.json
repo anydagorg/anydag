@@ -1,0 +1,27 @@
+{
+  "f03": {
+    "notice": "Turned into a task: Budget Q1Undo",
+    "isTask": false
+  },
+  "f07": {
+    "rows": 0
+  },
+  "f08": {
+    "set": {
+      "status": 200,
+      "body": {
+        "name": "Standup",
+        "event": {
+          "start": "2026-12-07T09:00",
+          "end": "2026-12-07T09:15",
+          "repeat": "weekly",
+          "until": "2026-11-01"
+        }
+      }
+    }
+  },
+  "f04": [
+    200,
+    400
+  ]
+}

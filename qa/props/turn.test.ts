@@ -6,6 +6,7 @@
  *  P3 the result is the kind asked for, and turning it again into that kind changes nothing;
  *  P4 every frontmatter line the original had, that the conversion does not own, is still there.
  */
+import { finding } from "../finding";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
@@ -84,17 +85,17 @@ describe("turn into", () => {
 });
 
 describe("findings", () => {
-  it.fails("F-01 a project the app made, turned into a note and back, is the same file", () => {
+  finding("F-01 a project the app made, turned into a note and back, is the same file", () => {
     const made = projectText("Launch", { target: "2027-01-01" }, "Goal");
     expect(turnInto(turnInto(made, "note", ctx), "project", ctx)).toBe(made);
   });
 
-  it.fails("F-01b a hand-written task whose kind line is not right above number: comes back the same", () => {
+  finding("F-01b a hand-written task whose kind line is not right above number: comes back the same", () => {
     const task = "---\nkind: task\nstate: todo\nnumber: 4\n---\n";
     expect(turnInto(turnInto(task, "note", ctx), "task", ctx)).toBe(task);
   });
 
-  it.fails("F-02 a task whose block also holds a comment, turned into a note, keeps its frontmatter", () => {
+  finding("F-02 a task whose block also holds a comment, turned into a note, keeps its frontmatter", () => {
     const task = "---\nkind: task\n# from my template\n---\nBody\n";
     /* Actual: `---\n# from my template\n---\nBody` — no longer a block, so the comment is a heading in the note. */
     expect(frontBlock(turnInto(task, "note", ctx))).not.toBeNull();
@@ -102,13 +103,13 @@ describe("findings", () => {
 });
 
 describe("more findings", () => {
-  it.fails("F-02b a task whose body opens with a rule, turned into a note, keeps its body as body", () => {
+  finding("F-02b a task whose body opens with a rule, turned into a note, keeps its body as body", () => {
     const task = "---\nkind: task\n---\n---\nkey: value\n---\nText\n";
     /* Actual: the emptied block goes, and the body's `---` pair is read as frontmatter: `key: value` is hidden. */
     expect(readFront(turnInto(task, "note", ctx)).data).toBeUndefined();
   });
 
-  it.fails("F-03 Turn into a task on a note whose frontmatter YAML does not read makes a task, or refuses", () => {
+  finding("F-03 Turn into a task on a note whose frontmatter YAML does not read makes a task, or refuses", () => {
     const note = "---\ntitle: Budget: Q1\n---\nNumbers.\n";
     /* Actual: the kind lines are written, and the file still reads as a note. */
     expect(kindNow(turnInto(note, "task", ctx))).toBe("task");
