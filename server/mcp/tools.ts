@@ -47,10 +47,10 @@ import {
   whoOf,
   withTask,
 } from "../../src/note/task";
-import { eventText } from "../../src/note/event";
+import { eventText, type NoteEvent } from "../../src/note/event";
 import { logText } from "../../src/note/log";
 import { repeatOf, untilOf, withSeries } from "../../src/note/repeat";
-import { occurrences } from "../../src/note/series";
+import { occurrences, untilProblem } from "../../src/note/series";
 import type { DayHolds, Mark, RangeAnswer, RangeEvent } from "../../src/calendar/range";
 import { remindProblem, withRemind } from "../../src/note/remind";
 import { matchKept, tieKey, tiesAsked, type KeptRow, type Tie } from "../../src/calendar/kept";
@@ -258,6 +258,19 @@ function eventBody(name: string, given: Record<string, unknown>): Record<string,
     if (value !== undefined) body[key] = value === "none" ? null : value;
   if (skip !== undefined) body.skip = skip;
   return body;
+}
+
+/**
+ * The event a create's text holds, refused when its end is before its start, or its `until` before
+ * the day its series starts (#818) — before the file is made, so nothing is written.
+ */
+function createdEvent(text: string, zone: string): NoteEvent {
+  const event = eventOf(text)!;
+  if (endsBeforeItStarts(event))
+    throw new ToolError(`\`${event.end}\` is before \`${event.start}\`: an event ends after it starts`);
+  const stops = untilProblem(event, zone);
+  if (stops) throw new ToolError(stops);
+  return event;
 }
 
 /** The words a `repeat` may be, for a refusal to say. */
@@ -1773,9 +1786,7 @@ const eventTools: Tool[] = [
         text = withJoin(text, { project: projectLine(project, await kit.api("GET", "/__board/list", { vault: v })) });
       /* A reminder is its own line, after the event's (`withRemind`, #737). */
       if (remind !== undefined) text = withRemind(text, remind);
-      const event = eventOf(text)!;
-      if (endsBeforeItStarts(event))
-        throw new ToolError(`\`${change.end}\` is before \`${change.start}\`: an event ends after it starts`);
+      const event = createdEvent(text, zone);
       const name = inFolder(folder, titleStem(title) || "untitled");
       const got = await kit.api("POST", "/__board/create", { vault: v, body: { name, text, kind: "note" } });
       const tagged = await tagNew(kit, got.name, "note", tags, v);

@@ -16,12 +16,17 @@
     "api/*.mjs",
     "scripts/**/*.mjs",
     "e2e/**/*.ts",
+    // The QA suite's browser scripts (qa/README.md), run by hand against a dev server.
+    "qa/browser/*.mjs",
     "test/**/*.ts",
     "api/test/**/*.ts",
     // scripts/openapi.mjs bundles it by name, in an esbuild entry written as a string.
     "api/openapi/markdown.ts",
     "plugins/**/*.ts"
   ],
+  // The unit suite's config, and the QA suite's beside it (`npm run qa`): knip reads each one's test
+  // files and setup files as entries.
+  "vitest": { "config": ["vitest.config.ts", "qa/vitest.config.ts"] },
   "project": ["**/*.{ts,tsx,mjs}", "!icons/data/**", "!boards/**", "!**/dist/**"],
   // Packages knip cannot see being used, each for a reason it cannot read:
   "ignoreDependencies": [

@@ -415,6 +415,12 @@ listing page does; `?snapshot=1` with no board stays the board page's empty pape
 of nothing is no picture. **The app used to open a board nobody asked for** (`boardName` was
 `?board=` *or `boards[0]`*); no `?board=` is honestly no board, and Home is what stands there.
 
+**Home is current only while it is what is open.** The Search page (`?search=`, #858) and the Assistant
+page (`?chat=`) are pages and not places, and have no row, so under either no place row is current:
+`App` passes `searchOpen` and `assistantOpen` down and `homeOpen` in `Sidebar` is false under both
+(`e2e/sidebar-current.spec.ts`). The attachment page and a failed file's page name a `?file=` /
+`?board=` and keep Home away the same way.
+
 **One reading column**, `--chrome-column` (650px), centred and the same at 1440, 1024 and 390px,
 **headed by the date** — the day in the vault's time zone (`dayOf`, *The time zone* in
 `tasks-projects-calendar.md`), in the person's locale. Then four sections, **each drawn only when it
@@ -768,7 +774,7 @@ a new tab*; the calendar's item menu says the same and does the same. The strip'
 used to wait for a second tab, so the whole page moved down a row the moment one opened; the window
 row is there on every page anyway, so nothing moves now. Closing the last tab is not possible, so
 the one tab has no `×` (`data-dag-doctabs-alone`). **Under 720px the strip folds** into the title of
-the tab in front and a count, *Launch plan 3 open* (`data-dag-doctabs-fold`): a press lists the tabs
+the tab in front and a count, *Launch plan 3 tabs* (`data-dag-doctabs-fold`): a press lists the tabs
 in a menu, the one in front ticked, with *New tab* under them (`data-dag-doctabs-fold-item`). The
 strip keeps the tab in front in view as the window row narrows, not only when it changes.
 
