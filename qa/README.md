@@ -101,7 +101,7 @@ request that found it files it and commits it as above.
 
 | Finding | Issue | Test | State |
 |---|---|---|---|
-| F-01 | #824 | `props/turn.test.ts` | fixed (#PRNUM): F-01 and F-01b plain tests, and P2b holds every kind in any line order and spelling |
+| F-01 | #824 | `props/turn.test.ts` | fixed (#919): F-01 and F-01b plain tests, and P2b holds every kind in any line order and spelling |
 | F-02 | #822 | `props/turn.test.ts` | fixed (#871): F-02 and F-02b plain tests, and P1 and P4 no longer skip a body that opens with a rule |
 | F-03 | #815 | `server/turn.test.ts` | fixed (#845): a plain test |
 | F-04 | #820 | `server/tasks-model.test.ts` | fixed (#869): a plain test, and the model's two-writer step runs in every sequence |
