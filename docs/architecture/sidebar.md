@@ -768,7 +768,7 @@ a new tab*; the calendar's item menu says the same and does the same. The strip'
 used to wait for a second tab, so the whole page moved down a row the moment one opened; the window
 row is there on every page anyway, so nothing moves now. Closing the last tab is not possible, so
 the one tab has no `×` (`data-dag-doctabs-alone`). **Under 720px the strip folds** into the title of
-the tab in front and a count, *Launch plan 3 open* (`data-dag-doctabs-fold`): a press lists the tabs
+the tab in front and a count, *Launch plan 3 tabs* (`data-dag-doctabs-fold`): a press lists the tabs
 in a menu, the one in front ticked, with *New tab* under them (`data-dag-doctabs-fold-item`). The
 strip keeps the tab in front in view as the window row narrows, not only when it changes.
 

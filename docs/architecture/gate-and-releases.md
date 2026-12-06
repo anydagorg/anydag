@@ -137,7 +137,10 @@ its own. `node scripts/visual-review.mjs <pr>`:
 
 **`--all`** renders every surface at `origin/develop` (or a ref) for an audit of the whole app's
 chrome, a step before a release (`docs/RELEASING.md`): the agent writes `report.md` beside the
-pictures and offers its findings as issues. **It is advisory.** Whether a regression it reports
+pictures and offers its findings as issues. Its checklist carries the design refresh's decisions
+(depths 1 to 8 of `docs/design-refresh/DECISIONS.md`) as rules that name their decision and say *must
+fix* or *should fix* (#830), so the audit judges the shipped chrome against what was agreed as well as
+against `DESIGN.md`. **It is advisory.** Whether a regression it reports
 should hold a pull request — the queue could run it on a queued one that changes chrome — is decided
 after a few weeks of seeing how often it is right.
 
