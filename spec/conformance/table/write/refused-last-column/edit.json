@@ -1,0 +1,15 @@
+{
+  "about": "Removing a tab's last column while it has rows refuses the list: the rows, and their ids, would go with it.",
+  "ops": [
+    {
+      "op": "removeColumn",
+      "tab": "deals",
+      "column": "name"
+    },
+    {
+      "op": "removeColumn",
+      "tab": "deals",
+      "column": "stage"
+    }
+  ]
+}

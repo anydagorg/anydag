@@ -233,6 +233,10 @@
 /* A selected row's ground is the accent's tint, and its tools sit on that ground — not on the card
    the current row's tools wear when one row is both. */
 .dag-sidebar__line[aria-selected="true"] > .dag-sidebar__tools { background: var(--dag-color-accentSoft); }
+/* A place's button fills its line, as a file row's `width: 100%` does (#841): the line is a block and a
+   `<button>` is shrink-to-fit, so without this the hover, current and focus grounds stopped at the
+   end of the label. The `aside` — a count — is pushed to the end by the label's `flex: 1`. */
+.dag-sidebar__line > .dag-sidebar__act { width: 100%; }
 /* A place leaves the room its own ⋯ takes under a pointer, so the name ends in an ellipsis before
    the tool rather than under it — the file row's rule, for the same reason. */
 .dag-sidebar__line--place > .dag-sidebar__act { padding-right: 32px; }

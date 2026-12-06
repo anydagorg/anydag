@@ -393,6 +393,18 @@
           "start": "2026-12-04"
         }
       ]
+    },
+    {
+      "about": "An `until` before the series' start leaves it on no day at all: a file written by hand reads that way, and a writer refuses to make one (#818).",
+      "event": {
+        "start": "2026-12-04",
+        "repeat": "weekly",
+        "until": "2026-11-01"
+      },
+      "zone": "UTC",
+      "first": "2026-11-01",
+      "last": "2026-12-31",
+      "expected": []
     }
   ]
 }
