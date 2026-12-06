@@ -115,6 +115,45 @@ switch's choice reads `--dag-color-accent`, a row under the pointer on a strip i
 the page `paper100`, and a selected list row draws its outline and its tick in the accent. A
 `dag-switch` toggle is a setting, not this segmented choice: its on track keeps #666's accent fill.
 
+### The task screens
+
+What each task surface wears (#734, decisions T7.0 to T7.2 of the design refresh; drawn in
+`docs/design-refresh/tasks/07-colour/colour.html`). No role is added and no theme value changed.
+**Only what is overdue has a hue** beside the accent, and **a project is its name and has no
+colour**, so the page reads the same in the two Neutrals, state for state.
+
+| On the task screens | Role | Drawn by |
+|---|---|---|
+| The page | `paper` | `dag-tasks`, `dag-week` |
+| A card on a board, and a field | `card` | `dag-tasks__card`, `dag-tasks__find`, a set `dag-tasks-pill` |
+| A band, a board's column, the sidebar | `paper100` | `dag-tasks__head`, `dag-week__todo-head`, `dag-tasks__column`, `dag-sidebar` |
+| The row open beside the list | `paper200`, and heavy | a current `dag-listrow` |
+| A row under the pointer | `paper100` | `dag-listrow` |
+| A selected row; a column a task is dragged onto | `accentSoft` with an `accent` outline, and on the row the tick | a selected `dag-listrow`, `data-dag-tasks-over` |
+| The row the keys are on | the `accent` ring | `dag-listrow__main` |
+| *New task* | `accent` with `card` text, the one strong shape | `dag-button--primary` |
+| The seven state marks, the priority's bars, the week's bar and the check items' | `slate`: shape and length only | `dag-task-glyph`, `dag-task-priority`, `dag-tasks__bar-fill` |
+| A title | `ink` | `dag-tasks__title`, `dag-tasks__card-title` |
+| A fact, a number, a date, a project's name, the app's lines in a log | `slate` | `dag-voice-fact`, `dag-tasks__num`, `dag-task-due`, `dag-project-chip` |
+| *Overdue* | `dangerText`, heavy, first in its band | `data-overdue`, `data-late`, `data-dag-fileline-due` |
+| *Waiting for you*, *Blocked by* | `ink`, heavy: it needs you, and nothing failed | `dag-tasks__waiting`, `dag-tasks__blocked` |
+| A finished row | `slate` words, the mark filled | `dag-tasks__row`, `data-done` |
+
+- **No state, priority, project or bar has a hue**: done is not green and urgent is not red. Each is
+  told by a mark's shape, a count of bars, a word or a length.
+- **The accent appears on a task screen only** on *New task*, a focus ring, a selection (a row, a
+  menu's tick), a drop target and a link. A filter's field in use (`dag-tasks__chip`) is a choice,
+  not a selection, so it is `paper200`; a task just made is marked in `paper200` too, and fades.
+- **`dangerText` is *Overdue***, and besides it only the words of a write that failed
+  (`dag-tasks__add-problem`, `dag-taskpick__problem`), which is danger's own job above.
+- **A tag keeps its dot** (`dag-tag__dot`): the hue is the tag's, chosen for it (#327), and says
+  nothing about a state or a project.
+- `npm run check:design` holds this: no rule for a part of a task screen reads a theme colour with a
+  hue other than the accent and `dangerText`, nor a tag's own hue or a tint; the accent is on
+  a focus ring, a drop target or a menu's tick; `dangerText` is on an overdue date or a failure; and
+  each surface above reads its role. The calendar's task marks are slate by the same rules; the rest
+  of its colour is #748's.
+
 ### Contrast, measured
 
 WCAG 2 contrast ratios, computed from the `theme.json` values. A translucent colour is composited
@@ -336,8 +375,9 @@ overdue date); none of them depends on it.
 | Refused | `refused="…"` (`data-refused`) | The mark, name and facts at half strength, and the reason in words (`data-dag-listrow-refused`, *Read only*) at full strength |
 
 - **Heavy in a row means current or needs you**, as *Type* says. Done and refused are quiet, never
-  heavy. In a list of tasks it is narrower still (#723, T5.0): **only *Overdue* and *Waiting for
-  you* are heavy** — not a title, not a date that has not passed, not a count, not a folded heading.
+  heavy. In a list of tasks it is narrower still (#723, T5.0): **only *Overdue*, *Waiting for you*
+  and *Blocked by* are heavy** (#734, T7.0) — not a title, not a date that has not passed, not a
+  count, not a folded heading.
 - **A list whose rows can be selected leaves a gutter at the start** for the tick, 20px.
 - `npm run check:design` holds two parts of this: every state is drawn in `src/styles/chrome/` by a
   rule that sets more than a `color`, and no rule for a list row (`dag-listrow`, `dag-tasks__row`,
@@ -367,7 +407,8 @@ refresh), in `TaskRow` (`src/ui/Tasks.tsx`):
   folded by its twisty from the pointer or the keyboard.
 - `npm run check:design` holds two parts of this: each of the three slots has a fixed width of its
   own, and no rule for a part of a task's row sets the strong weight unless it is a needs-you one
-  (`data-needs`, `data-overdue`).
+  (`data-needs`, `data-overdue`, `dag-tasks__blocked`). What each part wears is *The task screens*,
+  under *Colour roles*.
 
 ### Inbox
 
@@ -1243,9 +1284,8 @@ sheet. A chord is never typed into a label.
   **half** for In progress, **three quarters** for In review, **full** for Done, and **struck**
   through for Cancelled. It is one inline SVG in `currentColor`, not a Lucide glyph, and nothing in
   it has a hue of its own (`test/task-marks.test.ts`; `e2e/tasks.spec.ts` tells the seven apart in
-  greyscale, in one ink). The colour only sorts them: `slate` for the waiting three and Cancelled,
-  `warningText` for the two under way, `successText` for Done. Never a colour alone, and never a word
-  in its place where a row has room only for the mark: the state's name is its tooltip and its
+  greyscale, in one ink). All seven are `slate` (#734, T7.1): no state is told by a colour. Never a
+  word in its place where a row has room only for the mark: the state's name is its tooltip and its
   label. The mark is the task's checkbox; a finished task's row is quiet, never struck through.
 - The diagram's technology icons (brands, Simple Icons, the concept glyphs on nodes) are a different
   system with their own rules: [`icons/README.md`](icons/README.md).

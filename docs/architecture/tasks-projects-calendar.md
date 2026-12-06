@@ -202,6 +202,28 @@ Names claimed, grepped first: `dag-task-plan`, `data-dag-task-plan`, `data-dag-t
 `data-carried`, `data-dag-taskbar-week`, `data-dag-taskbar-day`, `data-dag-task-menu-week`,
 `data-dag-task-menu-day`, `data-dag-cal-as`.
 
+### Colour on the task screens (#734)
+
+The task screens were agreed in grey (T1 to T6) and take the theme's roles in T7; the table, surface
+by surface, is *The task screens* in `DESIGN.md`, and `npm run check:design` holds it.
+
+- **Only what is overdue has a hue** beside the accent (T7.1). The seven state marks, the priority's
+  bars, the week's bar and the check items' are `slate`, told by shape, count and length, so Done is
+  not green and Urgent is not red, and the page reads the same in the two Neutrals. *Overdue* is
+  `dangerText` and heavy wherever a task's date says it: a row, a card, an embed, the property line
+  (`data-dag-fileline-due`), Details. *Waiting for you* and *Blocked by* are ink and heavy; a
+  finished row is slate words with its mark filled, and so is a finished card's title.
+- **A project is its name and has no colour** (T7.2). In a row and on a card it is a slate word with
+  no chip. No reader takes a project's `hue:`: a file that still has one reads as any other, the line
+  is kept byte for byte by every write, and only the conversion command takes it out (*Converting the
+  old lines*). A tag keeps its own colour, which says nothing of a state or a project.
+- **The accent is for what acts**: *New task*, a focus ring, a selected row and a menu's tick, a
+  column a task is dragged onto (`accentSoft` and the outline), a link. A field in use in the Filter
+  card and the fading mark on a task just made are `paper200`, since neither is a selection. A
+  board's card is `card` on its column's `paper100`.
+- `e2e/task-colours.spec.ts` reads these from the computed styles in all four themes, tells the
+  states apart with the colour taken out, and measures the text of the task screens against 4.5:1.
+
 ### Inbox (#725)
 
 **Inbox is a place of its own** (T4.0, T5.0), not a band inside the Tasks page: the tasks in state
@@ -330,7 +352,8 @@ Twelve things are load-bearing:
   word for it in the file. **Any other value is read as none and left as it is**: a note saying
   `priority: P1` is not refused or rewritten, only drawn with none until someone picks a level, and
   picking one replaces that line where it is. It is drawn as four bars, as many filled as it matters
-  (four for urgent, one for low), in the danger hue, the darker amber, the accent and slate; a row
+  (four for urgent, one for low), all in slate: how many says the level, and no level has a hue
+  (#734); a row
   with none shows a blank cell, and the empty bars under the pointer or the focus, which is where
   to press. A menu row's key picks it while the menu is open — `1`–`4`, and `0` for none.
   `POST /__board/task` takes `priority` (`null` takes it out), `task_create` and `task_set` take it
@@ -451,8 +474,8 @@ tasks as* (the List/Board switch at the header's end) and the Order button are g
   the name quiet, and so is cancelled, whose mark is struck. **Heavy means needs you, and nothing
   else in the list is heavy**: a task past its date says *Overdue, Tue 1 Dec*, and a task In review
   says *Waiting for you* where its date goes (the work came back to the person, T6.2) — those words
-  heavy, the title regular (`needs` weighs the row's end, not its name), and a date that is today ink
-  but regular. `TaskRow` keeps every hook and handler it had on the row's root (`data-dag-task-row`,
+  heavy, the title regular (`needs` weighs the row's end, not its name), and a date that is today a
+  plain slate fact. *Blocked by #29* is ink and heavy too (#734): it needs the person. `TaskRow` keeps every hook and handler it had on the row's root (`data-dag-task-row`,
   the Ctrl/Shift-click capture, the context menu), and the priority keeps `data-dag-task-priority`
   on its slot's button, so the keys, the selection and the virtual list's measured height are
   unchanged.
@@ -891,7 +914,7 @@ Ten things are load-bearing:
   is kept byte for byte; nothing a write was not asked to remove is dropped. Taking the last tag off
   removes the line, and a block that leaves empty goes. A board that gains a frontmatter keeps the
   blank line after it (`withTitle`'s board rule).
-- **A colour is one of the ten theme hues**, the palette of a project's `hue:`, drawn as
+- **A colour is one of the ten theme hues** (`HUE_ORDER`), drawn as
   `var(--dag-color-hues-<hue>)`, so a theme restyles tags and no literal is added. **A tag nobody
   registered gets a default derived from its name** — a stable hash over `HUE_ORDER`
   (`defaultHue`), the same on every device, in the CLI and over MCP — and nothing is written for it.
@@ -950,8 +973,7 @@ Ten things are load-bearing:
   unregistered. **A chip's dot recolours the tag**, through the same swatches and *Use the default
   colour*. The suggestion list and every picker are on the popover layer, anchored to their field.
 - **Every swatch is one component**, `Palette` (`src/ui/Palette.tsx`), a 16px dot in a 24px hit box, 44px under 720px where a strip
-  wraps to two rows of five — and `dag-projectbar__hue` moved onto it, so the project picker has the
-  same targets. A chip's 8px dot has a 24px hit area, and under 720px a tap anywhere on an editable
+  wraps to two rows of five. Only a tag is given a colour: a project has none (#734). A chip's 8px dot has a 24px hit area, and under 720px a tap anywhere on an editable
   chip but its × opens the picker. *+n* on a Tasks row is a focusable chip named *2 more tags:
   meeting, design* whose names are in the drawn `Tooltip`, never a `title`; under 720px it is a 44px
   target that opens a popover listing them.
@@ -1609,5 +1631,5 @@ an event's reminder (C2.2), and any while the app is closed; the calendar standa
 they say *the third Thursday* and nobody writes them by hand; an outside calendar's own rules are read,
 above, and drawn as its occurrences, never written or turned into a `repeat:`), and repeating tasks
 (T2.0); attendees (the description holds them; C2.0 left guests out);
-a colour per event (a project's is the colour); and quizzes and boards on the calendar
+a colour per event (and a project has none, T7.2); and quizzes and boards on the calendar
 (a board's created date is already in the listing).

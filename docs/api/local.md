@@ -4022,7 +4022,7 @@ A tag: its spelling, its hue, whether the tag list holds it, how many documents 
 
 ### `Hue`
 
-One of the ten hues a tag or a project is drawn in.
+One of the ten hues a tag is drawn in.
 
 `"indigo"` or `"teal"` or `"coral"` or `"spruce"` or `"ochre"` or `"violet"` or `"magenta"` or `"moss"` or `"crimson"` or `"bronze"`
 
