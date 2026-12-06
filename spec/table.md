@@ -151,7 +151,7 @@ written. Ids name tabs, columns and rows. `before: null` means *to the end*.
 | `{"op": "rowHeight", tab, row, h}` | the first cell's `{…}`. `null` takes it off. |
 | `{"op": "addColumn", tab, id?, name, type?, options?, w?, after?, before?}` | **the whole grid**, in house form. Every row gains an empty cell. A tab with no grid gets one. |
 | `{"op": "setColumn", tab, column, name?, type?, options?, w?}` | the header cell, and the delimiter cell when the type changes. `null` takes options or a width off. Cells are not rewritten. |
-| `{"op": "removeColumn", tab, column}` / `{"op": "moveColumn", tab, column, before}` | **the whole grid**, in house form |
+| `{"op": "removeColumn", tab, column}` / `{"op": "moveColumn", tab, column, before}` | **the whole grid**, in house form. A tab's last column is removed only when the tab has no rows. |
 | `{"op": "addTab", id?, name, after?}` | a heading (and a blank line), after the tab named or at the end |
 | `{"op": "setTab", tab, name?, sort?, filter?}` | the heading line. `null` or `""` takes a sort or a filter off. |
 | `{"op": "removeTab", tab}` | the tab's whole span and the blank lines after it |
@@ -159,8 +159,10 @@ written. Ids name tabs, columns and rows. `before: null` means *to the end*.
 | `{"op": "importCsv", id?, name, csv, after?}` | a new tab holding the CSV as its grid |
 
 **Refused**: an op of the wrong shape (a missing or mistyped field, an unknown type, an `h` that is
-not above zero); and a tab, row or column id that names nothing. Cases: `refused-shape`,
-`refused-unknown`.
+not above zero); a tab, row or column id that names nothing; and removing a tab's last column while
+it has rows, since a row is a line of the grid and its id is in its first cell, so a grid with no
+columns would take every row and its id with it. Cases: `refused-shape`, `refused-unknown`,
+`refused-last-column`.
 
 A write that would change nothing returns the text unchanged. Rewriting a whole grid for a column
 op re-pads every row of that tab. This is the one place the minimal-span rule gives way, and it is

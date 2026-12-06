@@ -228,6 +228,29 @@ test("a new row is written with an id, its menu deletes it, and ctrl+Z brings it
   await expect.poll(() => read("pipeline")).toBe(withRow);
 });
 
+test("a column is deleted with its values, and the last one is refused in words with every row kept (#817)", async ({ page }) => {
+  const two =
+    "## Deals {#deals}\n\n| Name {#name} | Stage {#stage} |\n| --- | --- |\n| Acme {#r1} | Lead |\n| Globex {#r2} | Won |\n";
+  const name = write("deals", two);
+  await open(page, name);
+  await page.locator('[data-dag-grid-col="name"]').click();
+  await page.locator('[data-dag-grid-delete-col=""]').click();
+  await expect(page.locator('[data-dag-grid-delete-col="confirm"]')).toHaveText("Delete it and 2 values");
+  await page.locator('[data-dag-grid-delete-col="confirm"]').click();
+  const one = "## Deals {#deals}\n\n| Stage {#stage} |\n| --- |\n| Lead {#r1} |\n| Won {#r2} |\n";
+  await expect.poll(() => read("deals")).toBe(one);
+
+  /* The last column holds the rows and their ids: it asks for no confirm, and is refused with why. */
+  await page.locator('[data-dag-grid-col="stage"]').click();
+  await page.locator('[data-dag-grid-delete-col=""]').click();
+  await expect(page.locator("[data-dag-grid-delete-col]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-tablepage-status]")).toContainText(
+    "Not written: `stage` is the last column of the tab `deals`, and its 2 rows would go with it",
+  );
+  await expect(page.locator("[data-dag-grid-wrap] tbody tr")).toHaveCount(2);
+  expect(read("deals")).toBe(one);
+});
+
 test("the header's New row adds the row the grid's button adds, and More undoes and redoes it", async ({ page }) => {
   const name = write("pipeline");
   await open(page, name);
