@@ -364,6 +364,78 @@ test("a column of two hundred cards draws fifty, says how many more it holds, an
   await expect(cards).toHaveCount(150);
 });
 
+/** A few tasks in most states, long enough titles to wrap in a narrow column; none in Inbox, as above. */
+function wideTasks(extra: string[] = []): string {
+  const rows: [string, string, string, string[]][] = [
+    ["a", "Write the pricing page copy and check it with finance", "backlog", ["priority: medium"]],
+    ["b", "Redraw the architecture diagram for the sync server", "todo", ["priority: high", "due: 2031-03-12"]],
+    ["c", "Fix the broken links in the getting started guide", "todo", []],
+    ["d", "Move the old blog posts without losing their addresses", "in-progress", ["priority: urgent"]],
+    ["e", "Review the accessibility of the new navigation menu", "in-review", []],
+    ["f", "Register the domain and point it at the server", "done", []],
+    ["g", "Build a newsletter sign-up of our own", "cancelled", []],
+  ];
+  const names = rows.map(([leaf, name, state, lines], i) =>
+    write(leaf, name, ["kind: task", `state: ${state}`, `number: ${901 + i}`, ...lines, ...extra]),
+  );
+  return names[0]!;
+}
+
+const widths = (page: Page) =>
+  page
+    .locator("[data-dag-tasks-column]:not([data-folded])")
+    .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width));
+/** Whether anything but the board scrolls sideways: the window, or `scroller`, the page the board is in. */
+const sideways = (page: Page, scroller: string) =>
+  page.locator(scroller).evaluate((el) => ({
+    window: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    page: el.scrollWidth - el.clientWidth,
+  }));
+
+test("a wide board's columns are one set width, and it scrolls sideways inside the page, as drawn", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await boardPage(page, wideTasks());
+  const board = page.locator(".dag-tasks__columns");
+  await expect.poll(() => widths(page)).toEqual([272, 272, 272, 272, 272]);
+  /* Five of them and the two strips do not fit: the board scrolls, and neither the page nor the window. */
+  expect(await board.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await sideways(page, "main.dag-tasks")).toEqual({ window: 0, page: 0 });
+  await page.mouse.move(0, 0);
+  await expect(page.locator("main.dag-tasks")).toHaveScreenshot("tasks-board-1440.png");
+
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await expect.poll(() => board.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(await widths(page)).toEqual([272, 272, 272, 272, 272]);
+});
+
+test("a project's board leaves the reading column for the page's width, as drawn", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const project = write("wide", "Wide board launch", ["kind: project", "state: active"]);
+  wideTasks(["project: Wide board launch"]);
+  await page.goto(`/?note=${project}`);
+  await page.locator("[data-dag-tasks-display-button]").click({ timeout: 20_000 });
+  await page.locator('[data-dag-project-display] [data-dag-tasks-layout="board"]').click();
+  await expect(page.locator("[data-dag-project-display]")).toHaveCount(0);
+  await expect(page.locator("[data-dag-task-card]")).toHaveCount(6);
+  await expect.poll(() => widths(page)).toEqual([272, 272, 272, 272, 272]);
+
+  const view = page.locator(".dag-note-view");
+  const board = page.locator(".dag-tasks__columns");
+  const edges = async () => {
+    const [v, b] = [(await view.boundingBox())!, (await board.boundingBox())!];
+    return { left: b.x - v.x, width: b.width - (await view.evaluate((el) => el.clientWidth)) };
+  };
+  await expect.poll(edges).toEqual({ left: 0, width: 0 });
+  /* The title and the goal keep the column. */
+  expect((await page.locator(".dag-note-view__page").boundingBox())!.width).toBeLessThan(800);
+  expect(await sideways(page, ".dag-note-view")).toEqual({ window: 0, page: 0 });
+  await page.mouse.move(0, 0);
+  await expect(view).toHaveScreenshot("tasks-board-project-1440.png");
+
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await expect.poll(edges).toEqual({ left: 0, width: 0 });
+});
+
 test("at 390px the columns stand side by side, the board scrolls to them, and the fold targets are 44px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   const a = write("a", "Alpha");

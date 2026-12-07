@@ -471,6 +471,10 @@ project's tasks — on its page — and a kept view offer both, and each remembe
 and a kept view in their view, a project's page in its own); Inbox and This week are only lists.
 Changing from one to the other keeps the Filter, and the task that had the focus has it again.
 
+- **A board takes the page's whole width** (#994), not the reading column: an open column is
+  `--chrome-board-column` (272px, written once in `01-base.css`) however many there are, side by side
+  from the page's left gutter. When they do not fit, the board scrolls sideways inside the page, and
+  the page never does. A list keeps the width it had.
 - **The columns are the seven states**, in the order the marks fill and the keys `1` to `7` pick
   them: Inbox, Backlog, Todo, In progress, In review, Done, Cancelled. A column is a band
   (`dag-tasks__column`) under its mark, its name, how many it holds and a `+`, as tall as the page
@@ -496,12 +500,13 @@ Changing from one to the other keeps the Filter, and the task that had the focus
   and *Blocked by* are heavy**.
 - **Under 720px of page the columns stay side by side** and the board scrolls sideways, a column
   nearly filling the page with the next one's edge in sight; every target grows to 44px.
-- **On a project's page the board stands where the rows stood**, under the goal and in the reading
-  column, scrolling sideways, no taller than most of the window; its cards name no project, and
-  milestones, their *Add milestone* and the *New task* row are the list's.
-- `npm run check:design` holds three parts of this: each of a card's states and a column taking a
-  card is drawn by a rule that sets more than a `color`, no part of a card is heavy unless it needs
-  the person, and a card's title is never struck through.
+- **On a project's page the board stands where the rows stood**, under the goal, no taller than most
+  of the window. It leaves the reading column for the page's width once the page is 720px or wider;
+  the title and the goal keep the column. Its cards name no project, and milestones, their *Add
+  milestone* and the *New task* row are the list's.
+- `npm run check:design` holds four parts of this: both boards read the one column width, each of a
+  card's states and a column taking a card is drawn by a rule that sets more than a `color`, no part
+  of a card is heavy unless it needs the person, and a card's title is never struck through.
 
 ### Inbox
 

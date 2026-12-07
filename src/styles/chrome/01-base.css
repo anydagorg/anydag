@@ -78,6 +78,12 @@
 :root { --chrome-column: 650px; }
 
 /*
+ * A list drawn as a board (#994) is not a text page: it takes the page's whole width, and each of its
+ * open columns is this wide. DESIGN.md's *A list drawn as a board*; `check-design.mjs` holds it.
+ */
+:root { --chrome-board-column: 272px; }
+
+/*
  * ---- Type has four voices (#663, decision 5.2) -----------------------------------------
  *
  * Each with one job, told apart by weight and tone rather than by size, and all from the steps the
