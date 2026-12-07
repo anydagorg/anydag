@@ -13,15 +13,20 @@
 # Its own workflow, and cheap: it runs again when a title or a body is edited or a label changes,
 # and a required check that reads stale text is a red tick nobody can explain. Each job always
 # reports (a job that does not apply says so and passes), so all three can be required.
+#
+# **In GitHub's merge queue** (`merge_group`, #1009) there is no pull request to read: each pull
+# request in the group passed these on its own before it could join. The jobs are skipped there, and
+# GitHub counts a required check whose job was skipped by its `if` as passed.
 name: pr-policy
 
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize, labeled, unlabeled, ready_for_review]
     branches: [develop, main, "release/**", "hotfix/**"]
+  merge_group:
 
 concurrency:
-  group: pr-policy-${{ github.event.pull_request.number }}
+  group: pr-policy-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -30,6 +35,7 @@ permissions:
 jobs:
   title:
     name: PR title
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -57,6 +63,7 @@ jobs:
 
   target:
     name: PR target
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -88,6 +95,7 @@ jobs:
 
   issue:
     name: Linked issue
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
