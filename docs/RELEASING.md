@@ -3,6 +3,33 @@
 How a change travels from a pull request to an installer, and the exact steps for each kind of
 release. The workflows are in `.github/workflows/`; this page is what to type.
 
+## Linux only, for now
+
+**AnyDag ships for Linux alone until macOS and Windows come back in a later wave (#1021).** No
+workflow that a pull request, the merge queue, a nightly or a release runs asks for a macOS or
+Windows runner: a release and a nightly build, check and publish the x64 AppImage and its updater
+file (`latest-linux.yml`, `beta-linux.yml` or `nightly-linux.yml`), and the landing page links the
+AppImage and says the other two are coming. The reasons: macOS runners are scarce for the
+organization and held the merge queue up for ten minutes at a time, and nothing went to those
+systems that anybody checked by hand, unsigned anyway.
+
+Nothing of theirs was deleted — `desktop/package.mjs`, signing and notarisation, the core's
+cross-build, the macOS and Windows steps of `desktop-build.yml`, the updater's `latest.yml` and
+`latest-mac.yml` all stay. **To bring one back**, in one pull request:
+
+1. its runner (`windows-latest`, `macos-latest`) in `desktop-build.yml`'s default `os` — the nightly
+   and the release — and in `ci.yml`'s `all`; for macOS, `macos-latest` in `checks.yml`'s `core` matrix;
+2. its name (`windows`, `mac`) in `SHIPPED` in `scripts/check-release-assets.mjs`, which then asks for
+   its installers and its updater file;
+3. its version-free copies in `scripts/stable-downloads.mjs` (`AnyDag-Setup.exe`, `AnyDag-arm64.dmg`,
+   `AnyDag-x64.dmg`), and its buttons in both groups of `site/index.html` (and *macOS on Intel*
+   under *Download*) — `test/site-downloads.test.ts` holds the page and the copies to each other;
+4. its walk-through in *The desktop app, by hand* below, and the wording here and in
+   `docs/architecture/desktop.md`, `core.md` and `gate-and-releases.md`.
+
+The rest of this page describes the three systems where a step is a system's; while Linux ships
+alone, a step for Windows or macOS is skipped.
+
 ## The model
 
 | Branch | Holds | Changes by |
@@ -33,8 +60,8 @@ No other pre-release word (`rc`, `alpha`) is a release: `release.yml` refuses th
 |---|---|
 | a pull request into `develop`, in the merge queue too | fast tier (typecheck, lint, contracts, unit — with only the `qa/` tests of the journeys the change reaches); the desktop app on **Linux**, if something it is made of changed; `e2e.yml`'s selection: the smoke tier plus the specs of the journeys the change reaches (#828); the policy checks (title, target, linked issue); CodeQL; dependency review |
 | a push to `develop` | fast tier, every `qa/` test; the whole e2e suite |
-| a push to `release/**` or `hotfix/**`, a pull request into one, a pull request into `main` | the fast tier and the desktop app on **Linux, Windows and macOS**; e2e |
-| `nightly.yml`, every night at 02:00 UTC | everything: fast tier, the api server's convergence harness and Postgres suites, full e2e, desktop on all three — then publishes |
+| a push to `release/**` or `hotfix/**`, a pull request into one, a pull request into `main` | the fast tier and the desktop app on **Linux** (Windows and macOS too once they ship again, *Linux only, for now*); e2e |
+| `nightly.yml`, every night at 02:00 UTC | everything: fast tier, the api server's convergence harness and Postgres suites, full e2e, the desktop app on Linux — then publishes |
 | a release tag | the same everything — every e2e spec, every `qa/` property 10,000 times on a random seed — then publishes; a stable release carries its development health report |
 
 **The QA checks are selective until a release, and a release runs them all** (#828). A pull request
@@ -100,13 +127,13 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
    release's visual review of the whole app — check B5 of *The bar* for every journey at once, which no
    pull request runs (#828) — so a release is not tagged without it; a "must fix" it reports is fixed
    on the branch first (*Stable means* in `qa/README.md`).
-   **Then walk the desktop app by hand**, on each of the three systems the release ships for, with the
+   **Then walk the desktop app by hand**, on each system the release ships for — Linux, for now — with the
    installer the release branch built (`release/` from `npm run desktop:dist`, or the artifacts of the
    run): the journey J-DESKTOP of `qa/workflows.md`, whose last mile no test reaches (*The desktop
    app, by hand* below). A step that fails is an issue, and a release is not tagged over one that
    loses a person's work.
 6. **Open the pull request** `release/0.2.0` → `main`, titled `chore(release): 0.2.0`, with the
-   required checks green — the desktop app was built on all three systems for it. **Merge it with a
+   required checks green — the desktop app was built for it on each system the release ships for. **Merge it with a
    merge commit** (never squash: `main` keeps the release branch's history).
 7. **Tag the merge commit** on `main`:
    ```sh
@@ -116,13 +143,13 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
    ```
    `release.yml` refuses a stable tag that is not on `main`, or that disagrees with `VERSION`. It runs
    everything — every e2e spec and every `qa/` property 10,000 times on a random seed, whatever the
-   pull requests' selections ran — signs where it has the secrets, and publishes the *latest* release with the installers
-   and `latest.yml`, `latest-linux.yml`, `latest-mac.yml` — and nothing at all unless all of them are
-   there. Stable builds are offered it within the day. It also uploads four copies under version-free
-   names, `AnyDag.AppImage`, `AnyDag-Setup.exe`, `AnyDag-arm64.dmg` and `AnyDag-x64.dmg`
-   (`scripts/stable-downloads.mjs`): the download buttons on anydag.com fetch
-   `releases/latest/download/<name>`. **A release published or marked *latest* by hand needs the four
-   too**, or the buttons answer 404.
+   pull requests' selections ran — and publishes the *latest* release with the AppImage and
+   `latest-linux.yml` — and nothing at all unless both are there (Linux only for now; with Windows
+   and macOS back, their installers, `latest.yml` and `latest-mac.yml` too, signed where it has the
+   secrets). Stable builds are offered it within the day. It also uploads a copy under a version-free
+   name, `AnyDag.AppImage` (`scripts/stable-downloads.mjs`): the download button on anydag.com fetches
+   `releases/latest/download/AnyDag.AppImage`. **A release published or marked *latest* by hand needs
+   the copy too**, or the button answers 404.
 8. **The notes** are generated from the merged pull requests by their labels
    (`.github/release.yml`: `type: feature`, `type: bug`, `type: docs`, `type: chore`, `dependencies`;
    `skip-changelog` leaves one out). Read them on the release page and edit, and paste the bench table
@@ -167,7 +194,7 @@ as there is a harness, and the rest is this list, run before every stable releas
 - **What the gate runs.** `e2e/update.spec.ts`, in the `@smoke` tier, drives the page against a stub of
   the preload's `updates` bridge, member for member: no Update button in a browser, the button shown
   only when an update is ready and beside Settings, and a click reaching `install()`. `npm run
-  desktop:smoke` (`desktop-build.yml`, three systems) starts the packaged app on a fresh vault and
+  desktop:smoke` (`desktop-build.yml`, on each system that ships) starts the packaged app on a fresh vault and
   waits for the page to draw a board. `test/desktop-updates.test.ts`, `desktop-launch.test.ts`,
   `desktop-forward.test.ts` and `desktop-feed.test.ts` hold the main process's half against fakes: the
   update states, the arguments a launch is given, the forward over `node:http` and the feed.
@@ -238,8 +265,8 @@ and open that into `develop`, merged the same way (a merge commit, `--admin`). N
    branch and the tag `v<version>` at that commit. `develop` is never written to. Branches are never
    deleted.
 3. It runs everything against the tag — fast tier, `api:converge` and `api:test:pg`, full e2e, the
-   desktop app on all three systems, signed when the secrets exist.
-4. If every installer and the three `nightly*.yml` update files are there, it publishes a **pre-release**
+   desktop app on Linux (*Linux only, for now*).
+4. If the AppImage and `nightly-linux.yml` are there, it publishes a **pre-release**
    (never marked *latest*) named `AnyDag nightly <stamp>`, with the notes of what was merged since the
    previous nightly, and deletes the releases (not the tags, not the branches) of all but the newest seven
    nightlies.
@@ -258,9 +285,9 @@ same word off the running version:
 
 | The installed build | Is | Reads | Is offered |
 |---|---|---|---|
-| `0.2.0` | stable | `latest.yml` / `latest-linux.yml` / `latest-mac.yml` of GitHub's *latest* release | only stable releases (a pre-release is never *latest*) |
+| `0.2.0` | stable | `latest-linux.yml` of GitHub's *latest* release (`latest.yml` on Windows, `latest-mac.yml` on macOS, once they ship again) | only stable releases (a pre-release is never *latest*) |
 | `0.3.0-beta.2` | beta | `beta*.yml` | the next beta, and stable releases |
-| `0.3.0-nightly.202611070230` | nightly | `nightly.yml` / `nightly-linux.yml` / `nightly-mac.yml` | only nightlies |
+| `0.3.0-nightly.202611070230` | nightly | `nightly-linux.yml` (`nightly.yml`, `nightly-mac.yml`) | only nightlies |
 
 That is the default. A person may choose another channel in Settings → About (#525): a stable build
 set to *Nightly* reads `nightly*.yml` and is offered the newest nightly, and a nightly build set to
@@ -268,7 +295,8 @@ set to *Nightly* reads `nightly*.yml` and is offered the newest nightly, and a n
 person has to confirm. The choice is the machine's; nothing about publishing depends on it.
 
 `desktop/package.mjs` fails a package whose update files are not its version's channel's, and
-`scripts/check-release-assets.mjs` fails a release that lacks any installer or update file, or whose
+`scripts/check-release-assets.mjs` fails a release that lacks any installer or update file of a system
+it ships for (`SHIPPED`: Linux, for now), or whose
 pre-release carries a `latest*.yml` (the file a stable build asks for). An unsigned macOS build —
 ad hoc, as every build is without the Apple secrets — does not update itself on any channel.
 
@@ -286,8 +314,8 @@ GitHub's releases feed, which lists the ten newest releases, and a beta build lo
   repository's Code scanning *default setup* off (`codeql.yml` is the advanced setup).
 - **Required checks.** `develop`: `CI passed`, `PR title`, `PR target`, `Linked issue`, and the e2e check
   `e2e.yml` names. `main`: the same.
-- **Secrets, all optional** — a release or a nightly is built without them, unsigned on Windows and ad hoc
-  on macOS: `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`
+- **Secrets, all optional, and unused while only Linux ships** — a release or a nightly is built
+  without them, unsigned on Windows and ad hoc on macOS: `CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`
   (macOS signing and notarisation); `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` (Windows). See `release.yml`.
 - **Labels:** `status: ready`, `type: feature`, `type: bug`, `type: docs`, `type: chore`, `dependencies`,
   `skip-changelog`.

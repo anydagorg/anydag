@@ -82,14 +82,9 @@
             <a class="button button--primary" data-system="linux" href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag.AppImage">
               <span><span class="downloads__verb">Download for </span>Linux</span>
             </a>
-            <a class="button button--primary" data-system="windows" href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag-Setup.exe">
-              <span><span class="downloads__verb">Download for </span>Windows</span>
-            </a>
-            <a class="button button--primary" data-system="mac" href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag-arm64.dmg">
-              <span><span class="downloads__verb">Download for </span>macOS</span>
-            </a>
           </div>
-          <p class="fine">Free and open source. Linux, Windows and macOS.</p>
+          <!-- Linux only for now (#1021): a release holds no Windows or macOS installer, so the page links none. -->
+          <p class="fine">Free and open source. For Linux; Windows and macOS are coming.</p>
         </div>
         <div class="wrap">
           <figure class="shot shot--window">
@@ -301,12 +296,6 @@ document  ||--o{ candidate
             <a class="button button--primary" data-system="linux" href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag.AppImage">
               <span><span class="downloads__verb">Download for </span>Linux</span>
             </a>
-            <a class="button button--primary" data-system="windows" href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag-Setup.exe">
-              <span><span class="downloads__verb">Download for </span>Windows</span>
-            </a>
-            <a class="button button--primary" data-system="mac" href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag-arm64.dmg">
-              <span><span class="downloads__verb">Download for </span>macOS</span>
-            </a>
           </div>
           <p>
             Version 0.9.0, MIT licensed. Prefer the terminal? <code>anydag serve ~/Notes</code> opens the same workspace in your
@@ -314,7 +303,7 @@ document  ||--o{ candidate
           </p>
           <p class="links">
             <a href="https://github.com/anydagorg/anydag/blob/develop/docs/guide/getting-started.md">Install guide</a>
-            <a href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag-x64.dmg">macOS on Intel</a>
+            <span>Windows and macOS are coming</span>
             <a href="https://github.com/anydagorg/anydag/releases">All releases</a>
             <a href="https://github.com/anydagorg/anydag#for-developers">Build from source</a>
           </p>

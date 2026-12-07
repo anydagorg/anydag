@@ -131,8 +131,8 @@ describe("the page's words", () => {
     for (const aside of prose.querySelectorAll("pre, dl, .downloads, .links")) aside.remove();
     /* `textContent` leaves out comments, and nothing else on the page is hidden text. */
     const words = text(prose).split(" ").filter(Boolean);
-    /* The 281 of SECTIONS.md, and the line under Yours. */
-    expect(words.length).toBe(294);
+    /* The 281 of SECTIONS.md, the line under Yours, and that Windows and macOS are coming (#1021). */
+    expect(words.length).toBe(297);
     expect(words.length).toBeLessThanOrEqual(300);
   });
 

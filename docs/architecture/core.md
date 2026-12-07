@@ -127,7 +127,10 @@ binding in `core/dist/` beside their bundle, and none there means the bundle lis
 The desktop package carries it through `server/dist/` and `cli/dist/`, which are already unpacked
 from the asar for the server child (`desktop.md`). `desktop-build.yml` builds it with `--require` on
 Linux and macOS, so a package never goes out without it unnoticed, and on macOS builds the second
-architecture's too (`--target x86_64-apple-darwin`), since one job packages both.
+architecture's too (`--target x86_64-apple-darwin`), since one job packages both. **Linux only for now
+(#1021)**: AnyDag ships for Linux alone, so no workflow builds the macOS legs; the steps and the
+cross-build stay, and `macos-latest` back in `desktop-build.yml`'s default `os` and `checks.yml`'s
+`core` matrix turns them on again (*Linux only, for now* in `docs/RELEASING.md`).
 
 ### Where a cold listing's time goes
 

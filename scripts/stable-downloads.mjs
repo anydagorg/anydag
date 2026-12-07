@@ -8,6 +8,10 @@
  * the next only if the name does. They are copies: the versioned files stay as they are, since their
  * names are what the app's updater asks for. `release.yml` runs this for a stable release, the only
  * kind GitHub answers `latest` with.
+ *
+ * **Linux only for now (#1021)**: a release holds no Windows or macOS installer, so there is nothing
+ * of theirs to copy and the page links none. When they ship again, their names come back here —
+ * `AnyDag-Setup.exe`, `AnyDag-arm64.dmg`, `AnyDag-x64.dmg` — with their links in `site/index.html`.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -16,9 +20,6 @@ import { pathToFileURL } from "node:url";
 /** Each version-free name, and the installer of `version` it is a copy of. */
 export const stableDownloads = (version) => ({
   "AnyDag.AppImage": `AnyDag-${version}.AppImage`,
-  "AnyDag-Setup.exe": `AnyDag-Setup-${version}.exe`,
-  "AnyDag-arm64.dmg": `AnyDag-${version}-arm64.dmg`,
-  "AnyDag-x64.dmg": `AnyDag-${version}-x64.dmg`,
 });
 
 export function copyStableDownloads(dir, version) {

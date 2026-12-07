@@ -160,9 +160,18 @@ after a few weeks of seeing how often it is right.
 are not nightlies: a stable tag must be on `main` and a beta on `release/<core>` or `hotfix/<core>`.
 It runs the whole tier — `checks.yml` with the QA suite at 10,000 runs a property on a random seed
 (every `qa/` test, whatever a pull request's selection was), the api's harness and its Postgres suites,
-`e2e.yml` with `scope: full` (every spec), the desktop app packaged and opened on Linux, Windows and macOS (signing where the
-secrets allow — see *The desktop app*) — and publishes only when `scripts/check-release-assets.mjs`
-finds every installer and the update feeds for the version's channel.
+`e2e.yml` with `scope: full` (every spec), the desktop app packaged and opened — and publishes only
+when `scripts/check-release-assets.mjs` finds every installer and the update feeds for the version's
+channel.
+
+**Linux only for now (#1021).** AnyDag ships for Linux alone until macOS and Windows come back in a
+later wave: no workflow that a pull request, the merge queue, a nightly or a release runs asks for a
+macOS or Windows runner. `desktop-build.yml`'s default `os` is `["ubuntu-latest"]`, `ci.yml`'s `all`
+is Linux, `checks.yml`'s `core` matrix is Linux, and `check-release-assets.mjs`' `SHIPPED` is
+`["linux"]`, so a release and a nightly publish the AppImage and `<channel>-linux.yml` alone. Every
+macOS and Windows code path stays — `desktop/package.mjs`, signing where the secrets allow (*The
+desktop app*), the core's cross-build — so turning one back on is its runner in those lists and its
+name in `SHIPPED`; *Linux only, for now* in `docs/RELEASING.md` is the whole list.
 
 **A stable release carries its development health report** (#529). After publishing, `release.yml`
 runs `node scripts/release-report.mjs <version>` and attaches the JSON and the Markdown to the release.
@@ -207,13 +216,16 @@ the updater as a feed (`desktop/feed.ts`), still without `autoUpdater.channel`, 
 steadier channel installs an older version only after the person confirms it (*Updates* in
 [`desktop.md`](desktop.md)). Nothing about how a release or a nightly publishes changed with it.
 
-**The file names are the updater's URLs**, so none has a space: `AnyDag-<v>.AppImage`,
+**The file names are the updater's URLs**, so none has a space (Windows' and macOS' are kept for when
+they ship again): `AnyDag-<v>.AppImage`,
 `AnyDag-Setup-<v>.exe`, `AnyDag-<v>-<arm64|x64>.dmg` and `.zip`. electron-builder's default
 Windows name has spaces, which GitHub turns into dots on upload, and `latest.yml` would then name a
 file the release does not have. **The landing page's names have no version**: a stable release also
-holds `AnyDag.AppImage`, `AnyDag-Setup.exe` and `AnyDag-<arm64|x64>.dmg`, copies that `release.yml`
-makes with `scripts/stable-downloads.mjs`, because `site/` links `releases/latest/download/<name>`
-and asks GitHub's API nothing. `test/site-downloads.test.ts` holds the page's links to those names.
+holds `AnyDag.AppImage` — and, once they ship again, `AnyDag-Setup.exe` and `AnyDag-<arm64|x64>.dmg` —
+copies that `release.yml` makes with `scripts/stable-downloads.mjs`, because `site/` links
+`releases/latest/download/<name>` and asks GitHub's API nothing. `test/site-downloads.test.ts` holds
+the page's links to those names, so the page links nothing a release does not hold; while Linux ships
+alone it says Windows and macOS are coming.
 
 ## Gate
 
@@ -435,7 +447,7 @@ scripted harness `ANYDAG_CHAT_FAKE=1` (`server/chat/fake.ts`) rather than a mode
 | pre-push | `npm run lint:promises`, the store's contracts over a watched vault and the two waste checks, side by side; the browser selection only with `ANYDAG_PREPUSH_E2E=1` | 30 s |
 | pull request, the merge queue's too | all of the above again (CI is the authority: hooks can be skipped and machines are dirty) — the unit suite with the `qa/` tests the change reaches —, the desktop app on Linux, and the browser selection below, sharded five ways (eight for the whole suite) | the required checks green in about a minute and a half |
 | push to `develop` | the fast tier and the browser suite's `@smoke` tier, once for the newest push of a burst (#1008) | |
-| nightly, release | everything — every e2e spec, every `qa/` test 10,000 times on a random seed — with the api's Postgres suites and the desktop app on three systems | |
+| nightly, release | everything — every e2e spec, every `qa/` test 10,000 times on a random seed — with the api's Postgres suites and the desktop app on Linux (the only system that ships for now, #1021) | |
 
 **`pre-push` runs the two cheap checks that only CI used to run, the two waste checks, and the
 browser suite only when asked.** Those two were what went red on pull requests; together they are

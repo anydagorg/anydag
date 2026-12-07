@@ -92,18 +92,35 @@ after changing anything here.
 ## Downloads
 
 Every download button is a plain link to a file of the latest stable release:
-`releases/latest/download/<name>`, where the name has no version in it (`AnyDag.AppImage`,
-`AnyDag-Setup.exe`, `AnyDag-arm64.dmg`, `AnyDag-x64.dmg`; the release workflow uploads them, see
-`docs/RELEASING.md`). The page asks GitHub nothing before a click. There are two groups of buttons,
-under the headline and in *Download*.
+`releases/latest/download/<name>`, where the name has no version in it (`AnyDag.AppImage`; the
+release workflow uploads it, see `docs/RELEASING.md`). The page asks GitHub nothing before a click.
+There are two groups of buttons, under the headline and in *Download*.
+
+**Linux only for now (#1021).** A release holds no Windows or macOS installer, so each group is the
+Linux button alone, the small print under the headline says *Windows and macOS are coming*, and so
+does the line of links under *Download*. `test/site-downloads.test.ts` fails on a link to a file the
+release does not make. When they ship again (*Linux only, for now* in `docs/RELEASING.md`), put back
+in both groups, after Linux:
+
+```html
+<a class="button button--primary" data-system="windows" href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag-Setup.exe">
+  <span><span class="downloads__verb">Download for </span>Windows</span>
+</a>
+<a class="button button--primary" data-system="mac" href="https://github.com/anydagorg/anydag/releases/latest/download/AnyDag-arm64.dmg">
+  <span><span class="downloads__verb">Download for </span>macOS</span>
+</a>
+```
+
+and *macOS on Intel* (`AnyDag-x64.dmg`) in place of the line under *Download*. Then:
 
 - With JavaScript off, each group is three equal links: Linux, Windows, macOS.
-- The script puts the visitor's system first (*Download for Linux*) and makes the other two quiet:
-  the system's name alone, on a card face.
+- The script puts the visitor's system first (*Download for Linux*) and makes the others quiet:
+  the system's name alone, on a card face. A system with no button of its own (Windows and macOS,
+  for now) leaves the group as it is.
 - macOS is Apple Silicon unless the browser says the Mac is Intel, which only Chromium does. The
   links under *Download* also name *macOS on Intel*, so every file can be had with scripting off.
 - A phone or a tablet, and any window of 480 px or less, gets *Download for your computer*, which
-  goes to the download section. In that section the three stay as they are.
+  goes to the download section. In that section the buttons stay as they are.
 
 ## The pictures
 

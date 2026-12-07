@@ -147,12 +147,9 @@ Download the file for your system from the [latest release](https://github.com/a
 | System | File |
 |---|---|
 | Linux (x64) | `AnyDag-<version>.AppImage` |
-| Windows (x64) | `AnyDag-Setup-<version>.exe` |
-| macOS, Apple Silicon | `AnyDag-<version>-arm64.dmg` |
-| macOS, Intel | `AnyDag-<version>-x64.dmg` |
 
-The builds are not signed with a certificate yet, so Windows and macOS ask once before they open the
-app. [Getting started](docs/guide/getting-started.md#install) has the steps for each system.
+**AnyDag ships for Linux only for now**; Windows and macOS are coming in a later release (#1021).
+[Getting started](docs/guide/getting-started.md#install) has the steps.
 
 **Light or dark:** four themes, Paper, Paper Dark, Neutral and Neutral Dark.
 
