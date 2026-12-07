@@ -179,7 +179,7 @@ failure-state matrix (`e2e/failure-states.spec.ts`, the cell named).
 | `writing` | leave | gone | the write in flight finishes; anything typed after it goes too, and is kept until it lands (#923) | held (model) | held (model) | held (model) |
 | `failed` (retrying) | backoff | `writing` | — | held (model) | held (model) | held (model) |
 | `failed` | type | `dirty` | the next save carries both | held (model) | held (model) | held (model) |
-| `failed` | an outside write | `failed` | ignored: what was typed is pending, and the next save merges | **broken F-15** #887 (a failed save that is not retried lets the write replace the text) | held (model: `pending` holds the feed off) | held (model) |
+| `failed` | an outside write | `failed` | ignored: what was typed is pending, and the next save merges | held (fixed F-15, #887: the editor holds text no save wrote, so the page saves instead of adopting, and the 409 merges or asks) | held (model: `pending` holds the feed off) | held (model) |
 | `failed`, `conflict` | leave (open another file in the tab, close the tab or the window) | gone | asked first, or kept: the text is not on disk | held (model, F-60 fixed by #923: kept, said by the shell's notice, put back when the file is opened again) | held (model) | held (model) |
 | `conflict` | type | — | cannot happen: the form is not editable | held | **broken** #584 (it is editable) | **broken** #584 |
 | `conflict` | Keep mine | `writing` | mine written over the base theirs had | held (model) | held (model) | held (model) |
@@ -783,5 +783,5 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 
 **Where the three editors differ** (Q7 of #814): SM-SAVE's per-editor columns. The quiz and the table
 share `DocFileController` and break together (#583, #584, #606, #848, #849); the note's own copy of the
-loop breaks in other cells (#450, #588, #853, F-12 (fixed) to F-15). Only F-16 and F-60 (fixed, #923) broke all three. Every
+loop breaks in other cells (#450, #588, #853, F-12 (fixed), F-13, F-14, F-15 (fixed)). Only F-16 and F-60 (fixed, #923) broke all three. Every
 difference is filed.

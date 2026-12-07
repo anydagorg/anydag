@@ -76,7 +76,9 @@ Ten things are load-bearing:
   dropped** (#884, F-12): the merged text goes into the editor folded, with `merge3`, onto the editor
   as it is now, and the next save writes it — measured against the editor rather than the text the
   save sent, so the block being typed in keeps its place unless the other writer changed it too; and a
-  question's *mine* is the editor as it is when the 409 answers, so *Keep mine* writes all of it. **The read that opens a note is never left
+  question's *mine* is the editor as it is when the 409 answers, so *Keep mine* writes all of it. **Nor is it replaced by an outside write after a save that
+  failed** (#887, F-15): while the editor holds text no save has written, a write the watcher reports
+  is not adopted; the page saves, and the 409 that answers merges the two or asks. **The read that opens a note is never left
   blank**: a 5xx or no answer at all is not "there is no such note", so the page draws `FileProblem`
   with the unreadable or unreachable reason and reads again on the save's own backoff (#123, #201).
   A 404 is the one answer that says the note is missing, and that card offers to search for it,

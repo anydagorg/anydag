@@ -1114,6 +1114,13 @@ export function NoteView({
     setStatus({ kind: "deleted" });
   }, []);
 
+  /** Whether the editor holds text the file does not, outside a question (which has its own answer). */
+  const unsavedHere = useCallback((): boolean => {
+    if (statusRef.current.kind === "conflict") return false;
+    const mine = onScreenRef.current();
+    return mine !== null && mine !== held.current?.text;
+  }, []);
+
   /* The other writer. Its own echo is dropped by sha1, as `useBoard` drops a board's. */
   useEffect(() => {
     if (snapshot) return;
@@ -1126,16 +1133,20 @@ export function NoteView({
       if (statusRef.current.kind === "deleted") return;
       /* A save is on its way; it will meet this change as a 409 and merge it. */
       if (timer.current || writing.current) return;
+      /* The editor holds what no save is carrying — one that failed and is not tried again (#887): a
+         save now meets this change as a 409 and merges it, or asks; it is never put over the text. */
+      if (unsavedHere()) return void flush(false);
       void fetchNote(nameRef.current)
         .then((got) => {
           if (!got.ok || got.base === held.current?.base) return;
           if (timer.current || writing.current) return;
+          if (unsavedHere()) return void flush(false);
           adopt(got.text, got.base);
         })
         /* The next change asks again; the page keeps the text it has. */
         .catch(() => undefined);
     });
-  }, [name, snapshot, adopt, gone]);
+  }, [name, snapshot, adopt, gone, unsavedHere, flush]);
 
   /* Two frames: the first is the one the text is drawn in, and the editor is mounted once it is on
      screen. A tab in the background draws no frames, so a timer stands behind them. */

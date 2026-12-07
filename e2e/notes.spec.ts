@@ -460,6 +460,28 @@ test("what is typed while a save that merges is out is kept, and saved next (#88
   problems = problems.filter((p) => !/status of 409/.test(p));
 });
 
+test("an outside write after a refused save keeps what was typed, and saves both (#887)", async ({ page }) => {
+  await open(page);
+  /* The first save is refused for good (413 is not retried); the file is then written elsewhere on
+     another block. The page holds text no save wrote, so it saves over the write, merged. */
+  let refused = false;
+  await page.route("**/__board/put?*", async (route) => {
+    if (refused) return route.fallback();
+    refused = true;
+    await route.fulfill({ status: 413, contentType: "application/json", body: '{"error":"too large"}' });
+  });
+  await endOf(page, "The second paragraph.");
+  await page.keyboard.type(" Mine.");
+  await expect.poll(() => refused, { timeout: 5_000 }).toBe(true);
+  expect(read()).toBe(NOTE);
+  fs.writeFileSync(file, NOTE.replace("The last paragraph.", "Theirs."));
+  const both = NOTE.replace("The second paragraph.", "The second paragraph. Mine.").replace("The last paragraph.", "Theirs.");
+  await expect.poll(read, { timeout: 10_000 }).toBe(both);
+  await expect(block(page, "The second paragraph. Mine.")).toBeVisible();
+  await expect(block(page, "Theirs.")).toBeVisible();
+  problems = problems.filter((p) => !/status of (409|413)/.test(p));
+});
+
 test("two writers on the same block are asked, and 'use theirs' takes theirs", async ({ page }) => {
   await open(page);
   await endOf(page, "The last paragraph.");
