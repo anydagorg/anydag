@@ -31,7 +31,7 @@ import { endsBeforeItStarts, placed, withTitle, withoutTitle, zoneIn } from "../
 import { type Doc, grammar, type Over, type Parsed } from "../grammar";
 import type { Entry } from "../parsing";
 import { type Listed, listed, overOfVault } from "../upkeep";
-import { anyKind, bodyAs, err, mustExist, mustRead, outsideComponents, recompute, textKind, writeEdit } from "../http";
+import { anyKind, bodyAs, err, Http, mustExist, mustRead, outsideComponents, recompute, textKind, writeEdit } from "../http";
 import { extOf, folderOf, leafOf, titleName, type Kind, type TextKind } from "../names";
 import { paced } from "../pace";
 import { mimeOf } from "../uploads";
@@ -720,7 +720,12 @@ export function docRoutes(app: Hono, s: Session): void {
     if (base !== null && base !== current.base) {
       return c.json({ error: "the board changed underneath this edit", base: current.base, text: current.text }, 409);
     }
-    const { text } = await grammar.patch(current.text, ops);
+    /* An op the board refuses — an id it does not declare, most often an item another writer has
+       just deleted — is a 400 about the edit, as the schema says, not the 404 that means the board
+       is gone: the page draws a missing board for that one (#930, #997). */
+    const { text } = await grammar.patch(current.text, ops).catch((e: unknown) => {
+      throw e instanceof Http && e.status === 404 ? err(400, e.message) : e;
+    });
     try {
       const after = await s.vault.write(name, "board", text, current.base);
       return c.json({ base: after.base, text: after.text });

@@ -528,8 +528,8 @@ gone* is an event.
 | `pending` | a tab switch | `closed` | the page unmounts, and the draft goes through its own page | held (the model, #835) |
 | `pending` | another board opened in the same tab | `closed` | the draft written to the board it was typed on | **broken F-21** #589 (written onto the board switched to) |
 | `pending` | lock, here or in another tab | `closed` | the draft written, or kept | held (fixed #848: the panel's `beforeLock` writes the draft and leaves the field with the caret, so a property line is written on its blur; *J-CANVAS · board, the panel · locked* runs the property line) |
-| `pending` | the item deleted by another writer | `closed` | the draft said, with its words | **broken F-64** #930 (refused as `no item`, silent) |
-| `pending` | the window closing, a restart into an update | — | the draft written on the way out | **broken F-64** #930 (no `pagehide`, not in `pendingWrites`) |
+| `pending` | the item deleted by another writer | `closed` | the draft said, with its words | held since #930 (`test/panel-draft-out.test.ts`: the refused op is a 400, not the board gone, and *That card was deleted elsewhere* offers *Copy my text*) |
+| `pending` | the window closing, a restart into an update | — | the draft written on the way out | held since #930 (`test/panel-draft-out.test.ts`: `pagehide` sends it `keepalive`; `flushPending` writes it) |
 
 ## SM-LOCK — the lock
 
@@ -776,7 +776,7 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 | F-61 | SM-TRASH | P7 | the trash notice's Undo says an entry is still in the trash when it is not | minor | #924 |
 | F-62 | SM-TRASH | P6 | Empty trash deletes for good entries trashed after the page counted them | minor | #925, fixed: the page, the CLI and `trash_empty` send the ids they counted, and only those go |
 | F-63 | SM-TABS | P6, P7 | a failed read or write of the kept tabs loses them without a word | minor | #929 |
-| F-64 | SM-PANEL | P6 | a panel draft is dropped when the window closes or its item is deleted elsewhere | minor | #930 |
+| F-64 | SM-PANEL | P6 | a panel draft is dropped when the window closes or its item is deleted elsewhere | minor | #930, fixed: written on `pagehide` and before an update; a draft whose item is gone is said, with its words |
 | F-65 | SM-PRACTICE | P6, P7 | one deleted quiz drops every practice answer in the batch, and the run says they went into Mistakes | minor | #931, fixed: the route records the rest and names the quiz in `gone`; each answer's promise says what became of it, and the end says what was not recorded |
 | F-66 | SM-PRACTICE | P6 | answers being sent when the app restarts into an update or the page closes are lost | minor | #932 |
 | F-67 | SM-PRACTICE | P7 | a Mistakes run leaves out a quiz whose read failed without a word | minor | #933 |

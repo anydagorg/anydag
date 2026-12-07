@@ -9,7 +9,7 @@ import { refusedNotice } from "@/board/useBoard";
  * not kept. `refusedNotice` is the sentence it says now; `e2e/offline-write.spec.ts` drives the page.
  */
 
-const sent = { text: "before", base: "b0" };
+const sent = { text: "```md {#card}\nbefore\n```\n", base: "b0" };
 const typed = { ops: [{ id: "card", body: "The words typed." }] };
 const moved = { ops: [{ id: "card", attrs: { x: 40 } }] };
 
@@ -42,5 +42,28 @@ describe("a board write the server refused", () => {
     expect(refusedNotice(400, undefined, sent, { text: "t" })).toBe(
       "The AnyDag server refused that change, so it was not saved.",
     );
+  });
+
+  /* #930: the panel's draft, flushed as the panel closed because another writer deleted its item. */
+  const board = "```md {#card}\nThe card.\n```\n";
+  const without = "```md {#other}\nAnother.\n```\n";
+
+  it("words typed into an item the board no longer has are said as that, with the words to copy", () => {
+    const said = refusedNotice(400, redoing(), { text: without, base: "b1" }, typed);
+    expect(said).toEqual({
+      line: "That card was deleted elsewhere, so what was typed in it was not saved.",
+      copy: "The words typed.",
+    });
+  });
+
+  it("reads the version the server refused it over, not the one the edit was typed on", () => {
+    /* After a 409 the retry went over the server's text: the item was there when the person typed. */
+    const said = refusedNotice(400, redoing(), { text: board, base: "b0" }, typed, { text: without, base: "b1" });
+    expect(typeof said === "object" && said.line).toBe("That card was deleted elsewhere, so what was typed in it was not saved.");
+  });
+
+  it("an item that is still there is the plain refusal", () => {
+    const said = refusedNotice(400, redoing(), { text: board, base: "b0" }, typed);
+    expect(typeof said === "object" && said.line).toBe("The AnyDag server refused that change, so it was not saved.");
   });
 });

@@ -6,13 +6,14 @@ import { concerns, onBoard, onBoards, onFile, onNote, onQuiz, onTable, type Boar
 import { GUESSED, guessed, shown, tick } from "./guess";
 import { refresher } from "./refresher";
 import type { SavedComponent } from "./library/saved";
+import { locateItems } from "./locate";
 import { applyPatch, type PatchOp } from "./patch";
 import { parseBoard } from "./parseBoard";
 import { openDoc } from "./prefetch";
 import { FILE_LIST, readPref, writeLocal } from "../settings/prefs";
 import { rebaseOps } from "./rebase";
 import { sayProblem, type UploadProblem } from "../files/problem";
-import type { Board } from "./types";
+import { isItemType, type Board } from "./types";
 import { eventText, type EventChange, type NoteEvent } from "../note/event";
 import type { SeriesChange } from "../note/repeat";
 import { UNTITLED } from "../note/format";
@@ -60,6 +61,20 @@ const FAILED = "The AnyDag server could not save that change.";
  * anything was typed, so the words are not lost with it.
  */
 const REFUSED_WRITE = "The AnyDag server refused that change, so it was not saved.";
+
+/**
+ * What the page says when what was typed into an item reached the server after another writer
+ * deleted the item (#930): the panel's draft, flushed as the panel closed on the item going. Nothing
+ * on the board can take it now, so the notice offers *Copy my text*; *Keep mine* would have nowhere
+ * to put it.
+ */
+const ITEM_GONE = "That card was deleted elsewhere, so what was typed in it was not saved.";
+
+/**
+ * The most a `keepalive` request may carry: Chromium refuses a larger one before it is sent
+ * (`NoteView.tsx`, *A `keepalive` fetch over 64 KB is refused before it is sent*).
+ */
+const KEEPALIVE_MAX = 60_000;
 
 /** A version of the file: the text and the sha1 the server knows it by. */
 interface Version {
@@ -124,6 +139,8 @@ interface WriteBy {
   again?: { from: Version | null; mine: boolean };
   /** The document the edit was made on; the page's now when it is not said. */
   on?: Doc | null;
+  /** The page is going away (`pagehide`): the request is to outlive it, `keepalive` (#930). */
+  leaving?: boolean;
 }
 
 /*
@@ -138,13 +155,37 @@ const collidedNotice = (redo: Redoing | undefined, sent: Version | null, payload
 /**
  * What the person is told about a write the server answered with a refusal other than the 401, 404
  * and 409 `send` handles itself (#430): `status` is the answer's. **The one place a refused board write
- * becomes a sentence**, so a refusal that wants its own words — the panel's draft whose item has gone
- * (#930) — is a case here rather than another branch in `send`.
+ * becomes a sentence**, so a refusal that wants its own words is a case here rather than another
+ * branch in `send`.
+ *
+ * `over` is the version the server refused it over — a refusal that is not a 409 was checked against
+ * the base it carried, so the server's text is this one. A write that types into an item `over` does
+ * not have is the panel's draft whose item another writer deleted while it waited (#930): it is said
+ * as that, with the words to copy, rather than as a refusal the person cannot read.
  */
-export function refusedNotice(status: number, redo: Redoing | undefined, sent: Version | null, payload: object): UploadProblem {
+export function refusedNotice(
+  status: number,
+  redo: Redoing | undefined,
+  sent: Version | null,
+  payload: object,
+  over: Version | null = sent,
+): UploadProblem {
   if (status >= 500) return redo ? { line: FAILED, again: () => redo.again(sent) } : FAILED;
   const copy = typedIn(payload);
-  return redo && copy ? { line: REFUSED_WRITE, copy } : REFUSED_WRITE;
+  const line = copy && over && typesIntoGone(over.text, payload) ? ITEM_GONE : REFUSED_WRITE;
+  return redo && copy ? { line, copy } : line;
+}
+
+/** Whether a write sets a body or attributes on an item `text` does not declare. */
+function typesIntoGone(text: string, payload: object): boolean {
+  const ops = (payload as { ops?: unknown }).ops;
+  if (!Array.isArray(ops)) return false;
+  const named = (ops as { id?: unknown; body?: unknown; attrs?: unknown }[]).filter(
+    (op) => typeof op.id === "string" && (op.body !== undefined || op.attrs !== undefined),
+  );
+  if (named.length === 0) return false;
+  const ids = new Set(locateItems(text, isItemType).items.map((it) => it.id));
+  return named.some((op) => !ids.has(op.id as string));
 }
 
 /**
@@ -206,9 +247,10 @@ export interface BoardHandle {
    * page's to record.
    *
    * `on` is the document the edit was made on, for an edit that is sent later than it was made (the
-   * panel's debounce, a prompt card's text); by default, the page's document now.
+   * panel's debounce, a prompt card's text); by default, the page's document now. `leaving` is a
+   * write sent as the page goes away, which is sent `keepalive` (#930).
    */
-  patch(ops: PatchOp[], redo?: Redo, on?: Doc | null): Promise<Write | null>;
+  patch(ops: PatchOp[], redo?: Redo, on?: Doc | null, leaving?: boolean): Promise<Write | null>;
   /** Replace the whole file — the undo path. Same contract as `patch`. */
   put(text: string, on?: Doc | null): Promise<Write | null>;
   /** The version this client currently holds, or `null` before the first load. */
@@ -492,14 +534,18 @@ export function useBoard(name: string | null): BoardHandle {
          over and not overwritten onto whatever the file became in between (#393). */
       sent: Version | null,
       mine?: boolean,
+      leaving?: boolean,
     ): Promise<Write | null> => {
       const post = async (against: Version | null, what: object): Promise<Response | null> => {
         let response: Response;
         try {
+          const body = JSON.stringify({ base: against?.base, ...what });
           response = await fetch(`/__board/${route}?name=${encodeURIComponent(d.name)}`, {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ base: against?.base, ...what }),
+            body,
+            /* A write sent as the page goes away has to outlive it, and only while it fits (#930). */
+            keepalive: !!leaving && new Blob([body]).size < KEEPALIVE_MAX,
           });
         } catch {
           sayProblem(unreachableNotice(redo, sent));
@@ -547,7 +593,7 @@ export function useBoard(name: string | null): BoardHandle {
          `null` with nothing said, and the edit was taken back while the person thought it kept
          (#430). */
       if (!r.ok) {
-        sayProblem(refusedNotice(r.status, redo, sent, payload));
+        sayProblem(refusedNotice(r.status, redo, sent, payload, before));
         return null;
       }
       if (!before) return null;
@@ -581,7 +627,7 @@ export function useBoard(name: string | null): BoardHandle {
     step: (text: string) => string | null,
     by?: WriteBy,
   ) => Promise<Write | null> = useCallback(
-    (route, payload, rebase, step, { redo, again, on }: WriteBy = {}): Promise<Write | null> => {
+    (route, payload, rebase, step, { redo, again, on, leaving }: WriteBy = {}): Promise<Write | null> => {
       /* An edit with no document to go to — before the first read, or after the file went — is not
          sent: a write with no base is one the server cannot refuse. */
       const d = (on ?? doc.current) as Held | null;
@@ -609,7 +655,7 @@ export function useBoard(name: string | null): BoardHandle {
         : undefined;
       const run = queue.current.then(async () => {
         try {
-          const w = await send(d, route, payload, rebase, redoing, again ? again.from : d.version, again?.mine);
+          const w = await send(d, route, payload, rebase, redoing, again ? again.from : d.version, again?.mine, leaving);
           if (w && again !== undefined) redo?.landed(w);
           return w;
         } finally {
@@ -625,7 +671,7 @@ export function useBoard(name: string | null): BoardHandle {
   );
 
   const patch = useCallback(
-    (ops: PatchOp[], redo?: Redo, on?: Doc | null): Promise<Write | null> => {
+    (ops: PatchOp[], redo?: Redo, on?: Doc | null, leaving?: boolean): Promise<Write | null> => {
       if (ops.length === 0) return Promise.resolve(null);
       /* What the write will actually send: the ops as written, then the rebased ones after a 409 —
          so `ahead` describes the file the queue will leave, not the one the page first asked for. */
@@ -643,7 +689,7 @@ export function useBoard(name: string | null): BoardHandle {
           const next = applyPatch(text, live);
           return next.ok ? next.text : null;
         },
-        { redo, on },
+        { redo, on, leaving },
       );
     },
     [write],

@@ -4005,7 +4005,7 @@ function BoardApp({
               on={editor.ctl.doc()}
               scheme={theme.color.scheme === "dark" ? "dark" : "light"}
               toBoard={editor.toBoard}
-              onChange={editor.setBody}
+              onChange={(id, body, on) => void editor.setBody(id, body, on)}
               onDone={editor.stopWriting}
             />
           ) : null}
