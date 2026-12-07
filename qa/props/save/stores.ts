@@ -66,12 +66,15 @@ export interface Store {
   stand(): Stand;
   /** The page's state, for a failure message. */
   describe(): string;
+  /** What the page did on the way that a held finding is told by (`HELD` in the test). */
+  readonly marks: Set<string>;
 }
 
 /* ------------------------------------------------------------------------------------------------ */
 /* Quiz and table: the shared controller, run as it is                                               */
 
 class DocFileStore implements Store {
+  readonly marks = new Set<string>();
   private state: DocFileState = { status: "loading" };
   private readonly c: DocFileController;
   /** The table page's `latest` and `seen` refs. */
@@ -217,6 +220,7 @@ async function putNote(name: string, text: string, base: string): Promise<Put> {
  */
 class NoteLoop implements Store {
   readonly kind = "note" as const;
+  readonly marks = new Set<string>();
   private readonly name = "QA/note";
   status: NoteStatus = { kind: "loading" };
   /** `held.current`: the text and sha1 the page last knew the file by. */
@@ -269,6 +273,8 @@ class NoteLoop implements Store {
   /** `adopt`: the other writer's text put into the editor, block by block — `plan()` makes the editor hold exactly it. */
   private adopt(text: string, base: string): void {
     if (this.editor === null) return;
+    /* #588's look: the other writer's text put over the editor while the page asks about a conflict. */
+    if (this.status.kind === "conflict") this.marks.add("adopted mid-conflict");
     this.held = { text, base };
     this.applying = true;
     try {
@@ -276,6 +282,21 @@ class NoteLoop implements Store {
     } finally {
       this.applying = false;
     }
+  }
+
+  /** `landed`: what was typed while the merging save was out is folded onto the merge (#884). */
+  private landed(sent: string, merged: string, base: string) {
+    const typed = this.editor;
+    if (typed === null || typed === sent) return this.adopt(merged, base);
+    const folded = merge3(sent, typed, merged);
+    if (folded === null) {
+      this.held = { text: merged, base };
+      this.status = { kind: "conflict", theirs: { text: merged, base }, mine: typed };
+      return;
+    }
+    this.adopt(folded, base);
+    if (this.held) this.held = { ...this.held, text: merged };
+    if (!this.timer) this.timer = setTimeout(() => void this.flush(), WRITE_AFTER_MS);
   }
 
   /** `serial`. */
@@ -319,13 +340,13 @@ class NoteLoop implements Store {
       const theirs = put.conflict;
       const merged = merge3(h.text, text, theirs.text);
       if (merged === null) {
-        this.status = { kind: "conflict", theirs, mine: text };
+        this.status = { kind: "conflict", theirs, mine: this.editor ?? text };
         return;
       }
       const second = await putNote(this.name, merged, theirs.base);
       if (!second.ok) return failed(second);
       this.backoff = RETRY_FIRST_MS;
-      this.adopt(merged, second.base);
+      this.landed(text, merged, second.base);
     };
     return this.serial(run);
   }

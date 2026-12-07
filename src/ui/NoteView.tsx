@@ -628,6 +628,43 @@ export function NoteView({
     [tellFront],
   );
 
+  /**
+   * A merged text the file now holds at `base`, put into the editor. **What was typed while the save
+   * and the merged write were out is folded onto it, not dropped** (#884, F-12): `adopt` keeps only
+   * the blocks the editor still holds unchanged, so a block typed into since `sent` was read would be
+   * replaced by the merge's version of it, and the editor would then equal the file — nothing would
+   * ever write what was typed. Measured against the editor as it is now, folded with `merge3`, put
+   * in, and saved next; where the typing and the other writer touched the same line, the page asks.
+   */
+  const landed = useCallback(
+    (sent: string, merged: string, base: string) => {
+      const ed = editor.current;
+      const l = loaded.current;
+      const h = held.current;
+      const now = ed && l && h ? saved(l, ed.document()) : null;
+      const typed = now && h ? textOf(h, now.body) : sent;
+      if (!now || typed === sent) return adopt(merged, base);
+      loaded.current = now.loaded;
+      const folded = merge3(sent, typed, merged);
+      if (folded === null) {
+        held.current = heldOf(merged, base);
+        setStatus({ kind: "conflict", theirs: heldOf(merged, base), mine: typed });
+        return;
+      }
+      adopt(folded, base);
+      /* The file holds the merge; the editor holds it with the typing on it, which the next save writes. */
+      if (held.current) held.current = { ...held.current, text: merged };
+      if (!timer.current) timer.current = setTimeout(() => void again.current(false), WRITE_AFTER_MS);
+    },
+    [adopt],
+  );
+
+  /** Both writers changed the same lines: ask. Mine is the editor as it is now, with what was typed
+      while the save was out (#884), not only the text the save sent. */
+  const ask = useCallback((theirs: { text: string; base: string }, sent: string) => {
+    setStatus({ kind: "conflict", theirs: heldOf(theirs.text, theirs.base), mine: onScreenRef.current() ?? sent });
+  }, []);
+
   /* One write at a time: a second one against the base the first is about to move is a 409 by construction. */
   const serial = useCallback((run: () => Promise<void>): Promise<void> => {
     const next = (writing.current ?? Promise.resolve()).then(run);
@@ -693,21 +730,18 @@ export function NoteView({
          person wrote are unchanged in the merge and keep their place, and the caret with them. */
         loaded.current = next.loaded;
         const merged = merge3(h.text, text, theirs.text);
-        if (merged === null) {
-          setStatus({ kind: "conflict", theirs: heldOf(theirs.text, theirs.base), mine: text });
-          return;
-        }
+        if (merged === null) return ask(theirs, text);
         const second = await putNote(name, merged, theirs.base);
         saveLanded.current = second.ok;
         /* Retried from the top: `held` still names the base before theirs, so the next attempt meets
          the same 409 and merges again, against whatever the file holds by then. */
         if (!second.ok) return failed(second);
         backoff.current = RETRY_FIRST_MS;
-        adopt(merged, second.base);
+        landed(text, merged, second.base);
       };
       return serial(run);
     },
-    [serial, adopt],
+    [serial, adopt, landed, ask],
   );
   again.current = flush;
 

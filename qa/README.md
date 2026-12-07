@@ -94,7 +94,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/front.test.ts` | where frontmatter ends; F-05, fixed | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
-| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders, with the page left and opened again; #583, #584, #588, #450 (fixed), F-12–F-16, F-60 (fixed), F-72 | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
+| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders, with the page left and opened again; #583, #584, #588, #450 (fixed), F-12 (fixed), F-13–F-16, F-60 (fixed), F-72 | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
 | `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11 and F-23, fixed | J-DIAGRAM |
 | `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27 | J-DIAGRAM |
@@ -213,7 +213,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-09 | #819 | `phase2/sync.test.ts` | `it.fails`, phase 2, out of the gate |
 | F-10 | #825 | `ui/window-row.test.ts` | fixed (#865): a plain test |
 | F-11 | #821 | `props/grammar.test.ts` | fixed (#870): a plain test, and G1–G3 take unclosed backticks |
-| F-12 | #884 | `props/save-model.test.ts` | `it.fails` |
+| F-12 | #884 | `props/save-model.test.ts` | fixed (#884): two plain tests, the merge and the conflict |
 | F-13 | #885 | `props/save-model.test.ts` | `it.fails` |
 | F-14 | #886 | `props/save-model.test.ts` | `it.fails` |
 | F-15 | #887 | `props/save-model.test.ts` | `it.fails` |
@@ -313,7 +313,7 @@ P1, P2 and P4 on the same server: #611 does not reproduce there.
 
 A case that breaks a property the way a held finding does is skipped (`HELD`, with `fc.pre`), so the
 property runs past it; `QA_SAVE_FIND=<finding>` holds every one but that one, to see it shrunk. The
-gate's 100 cases reach #583 and F-12–F-15; #584, #588, F-16 and F-72 need the deep run's count.
+gate's 100 cases reach #583 and F-13–F-15; #584, #588, F-16 and F-72 need the deep run's count.
 
 ## The phase 2 tests
 

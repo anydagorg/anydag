@@ -428,6 +428,38 @@ test("two writers on different blocks are merged", { tag: "@smoke" }, async ({ p
   problems = problems.filter((p) => !/status of 409/.test(p));
 });
 
+test("what is typed while a save that merges is out is kept, and saved next (#884)", async ({ page }) => {
+  await open(page);
+  /* The first save is held open, and the file is written elsewhere on another block meanwhile: it is
+     answered 409, merged, and written again while the person goes on typing. */
+  let release = () => {};
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  let out = false;
+  await page.route("**/__board/put?*", async (route) => {
+    if (out) return route.fallback();
+    out = true;
+    fs.writeFileSync(file, NOTE.replace("The last paragraph.", "Theirs."));
+    await held;
+    await route.fallback();
+  });
+  await endOf(page, "The second paragraph.");
+  await page.keyboard.type(" Mine.");
+  await expect.poll(() => out, { timeout: 5_000 }).toBe(true);
+  await page.keyboard.type(" More.");
+  release();
+  const both = NOTE.replace("The second paragraph.", "The second paragraph. Mine. More.").replace(
+    "The last paragraph.",
+    "Theirs.",
+  );
+  await expect.poll(read, { timeout: 10_000 }).toBe(both);
+  await expect(block(page, "The second paragraph. Mine. More.")).toBeVisible();
+  await expect(block(page, "Theirs.")).toBeVisible();
+  await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
+  problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
 test("two writers on the same block are asked, and 'use theirs' takes theirs", async ({ page }) => {
   await open(page);
   await endOf(page, "The last paragraph.");
