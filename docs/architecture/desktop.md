@@ -37,7 +37,7 @@ failed on both.
 | `desktop/preload.ts` | `window.anydagDesktop`: the folder dialog, reveal, the keys (written, never read), the page's write key, the system's locale, the updates (`state`, `onChange`, `check`, `install`, `setChannel`, `downgrade`), an event's reminder as the system's notification (`notify.show`, and `notify.onOpen` when one is pressed: the window is brought forward first, #737) |
 | `desktop/build.mjs` · `electron-builder.yml` | the two CJS bundles; what is packed, and what is unpacked for the child |
 | `desktop/package.mjs` | electron-builder for this OS: whether to sign, and the second macOS architecture's watcher |
-| `desktop/smoke.mjs` | the packaged app's one check, on each system (Linux alone in CI for now, #1021) |
+| `desktop/smoke.mjs` · `clean.mjs` | the packaged app's one check, on each system (Linux alone in CI for now, #1021); its temp folders removed with retries, and one left behind a warning, never the verdict (#1030) |
 | `src/vault/desktop.ts` | the page's side of the bridge — every use optional, so a browser on `anydag serve` works without it |
 
 Twenty things are load-bearing:

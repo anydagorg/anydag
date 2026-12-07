@@ -17,6 +17,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { cleanUp } from "./clean.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -89,7 +90,8 @@ const timer = setTimeout(() => {
 child.on("exit", (code) => {
   clearTimeout(timer);
   const ok = /smoke: loaded \S+\?board=Smoke ready=1/.test(said);
-  for (const dir of [vault, home]) fs.rmSync(dir, { recursive: true, force: true });
+  /* A folder the cleanup cannot remove is a warning; the verdict is `ok`, decided above (#1030). */
+  cleanUp([vault, home]);
   const took = `${Math.round((Date.now() - since) / 1000)} s`;
   console.log(ok ? `smoke: green in ${took}` : `smoke: red (exit ${code}) after ${took}`);
   process.exit(ok ? 0 : 1);
