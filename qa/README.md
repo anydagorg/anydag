@@ -221,7 +221,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-17 | #889 | `props/save-model.test.ts` | the note's loop and the event row run as pinned copies (`PINS`) |
 | SM-SAVE | #583, #584, #588, #450 | `props/save-model.test.ts` | `it.fails`, filed before the model found them; #450 is fixed (#853), its replay a plain `it` |
 | F-60 | #923 | `props/save-model.test.ts` | fixed (#923): three plain tests a kind, the page left after a refused save, mid-conflict and with a write that gets no answer |
-| F-18 | #585 | `ui/reply.test.ts` | fixed (#PR3): a plain test |
+| F-18 | #585 | `ui/reply.test.ts` | fixed (#972): a plain test |
 | F-19 | #586 | `ui/reply.test.ts` | `it.fails` |
 | F-20 | #587 | `ui/reply.test.ts` | fixed (#970): a plain test |
 | F-21 | #589 | `ui/reply.test.ts` | fixed (#971): a plain test |
@@ -270,7 +270,7 @@ nothing. `ui/reply.test.ts` drives every place listed here except App's own line
   they were asked. Its reset on a board change is an effect on `board?.name`, so it runs only once
   the next board has been adopted.
 - **Machine A, a rewrite:** `App.tsx` holds the controller and the preview, the preview by item id
-  and the `Doc` it was asked on (F-18, fixed by #PR3). The board-switch effect aborts the request as
+  and the `Doc` it was asked on (F-18, fixed by #972). The board-switch effect aborts the request as
   well as clearing the preview, and Accept passes the `Doc` to `applyRewrite`, which refuses once the
   page is on another board.
 - **Machine A, a prompt card:** `PromptItem` holds its request in the card, which is keyed by its
