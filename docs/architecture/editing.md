@@ -191,6 +191,12 @@ Eight things about that are load-bearing:
   version an undo put back only once the put's answer is in, and a second press chosen before then
   read the version from before the first, took the mismatch for another writer, and dropped the
   whole stack — a double-click on the dock's Undo, or ctrl+Z held down (`e2e/undo-burst.spec.ts`).
+  **And it waits for the edits made before it** (#603): an edit is in the history only once its
+  write is answered, and the panel and a card's text hold a typed body back 250 ms before sending
+  it. An undo chosen in either window took back the entry *before* the edit, and the edit's write
+  then landed and cleared the redo stack. Every `commit` is `History.hold`-ed, a writer that holds
+  an edit back registers its flush through `holdDraft` (`History.draft`), and a step flushes the
+  drafts and waits for every held write before it chooses (`e2e/undo-panel.spec.ts`).
 - **Ids are agreed by construction.** `locateItems()` in `src/board/locate.ts` is the one place
   that says which bytes are item `md-2`, and `parseBoard` and `applyPatch` both walk its list. The
   patcher used to look only at fences carrying a `#id`, so anything the parser had *numbered* could

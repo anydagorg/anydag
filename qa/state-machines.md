@@ -530,6 +530,7 @@ gone* is an event.
 | `pending` | lock, here or in another tab | `closed` | the draft written, or kept | held (fixed #848: the panel's `beforeLock` writes the draft and leaves the field with the caret, so a property line is written on its blur; *J-CANVAS · board, the panel · locked* runs the property line) |
 | `pending` | the item deleted by another writer | `closed` | the draft said, with its words | held since #930 (`test/panel-draft-out.test.ts`: the refused op is a 400, not the board gone, and *That card was deleted elsewhere* offers *Copy my text*) |
 | `pending` | the window closing, a restart into an update | — | the draft written on the way out | held since #930 (`test/panel-draft-out.test.ts`: `pagehide` sends it `keepalive`; `flushPending` writes it) |
+| `pending`; `item`, a write out | Undo or Redo (the dock's, ctrl+Z) | `item`, a write out, then the step | the draft sent at once and the step chosen once it has landed: Undo takes back the panel's edit and Redo brings it back; Redo has nothing to bring back over it | held (#603: `History.draft` and `History.hold`; `e2e/undo-panel.spec.ts`, `test/history.test.ts`) |
 
 ## SM-LOCK — the lock
 

@@ -54,6 +54,7 @@ export function CardText({
   toBoard,
   onChange,
   onDone,
+  holdDraft,
 }: {
   item: BoardItem;
   boardName: string;
@@ -63,6 +64,8 @@ export function CardText({
   toBoard(clientX: number, clientY: number): Point;
   onChange(id: string, body: string, on: Doc | null): void;
   onDone(): void;
+  /** Where Undo and Redo find what is typed and not sent, to send it before they choose (#603). */
+  holdDraft(flush: () => void): () => void;
 }) {
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [start] = useState(item.body);
@@ -120,6 +123,7 @@ export function CardText({
 
   /* Unmounted by something else — the item deleted, the board changed: what was typed still lands. */
   useEffect(() => () => flush(), [flush]);
+  useEffect(() => holdDraft(flush), [holdDraft, flush]);
 
   /* The lock closes the card; what was typed before it is written first, while a write still goes (#848). */
   useBeforeLock(flush);

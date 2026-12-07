@@ -19,6 +19,14 @@
  * version an undo puts back only once the server has answered; an undo chosen before that reads
  * the version from before the first, finds the top entry's `after` no longer matching, and takes
  * that for another writer — the whole stack was dropped by a double-click on the dock's Undo.
+ *
+ * **And it waits for the edits made before it** (#603). An edit is in the history only once its
+ * write is answered, and the panel holds a typed body back a quarter of a second before it even
+ * sends it. An undo chosen in either window read the version from before that edit, popped the
+ * entry *before* it, and the edit's write then landed as a new entry and cleared the redo stack:
+ * one press took back two edits and neither could be redone. So a writer that holds an edit back
+ * says so (`draft`) and is flushed the moment Undo is pressed, every write on its way is `hold`ed,
+ * and a step is chosen only once all of them have landed.
  */
 
 export interface Entry {
@@ -52,6 +60,10 @@ export class History {
   private redos: Entry[] = [];
   /* The undo or redo whose write has not been answered yet; the next one starts after it. */
   private moving: Promise<void> = Promise.resolve();
+  /* Edits sent and not answered yet: a step asked for now is chosen after they are in the history. */
+  private writes = new Set<Promise<unknown>>();
+  /* Writers holding an edit back (the panel's debounce): each is told to send it before a step. */
+  private drafts = new Set<() => void>();
 
   get canUndo(): boolean {
     return this.undos.length > 0;
@@ -105,7 +117,11 @@ export class History {
    * (the file moved, the server is gone) drops the stack, as a mismatch does.
    */
   step(dir: "undo" | "redo", page: Mover): Promise<void> {
-    const run = this.moving.then(async () => {
+    /* What is typed and not sent goes now, so it is a write like the others, and the edit before
+       it is never the one taken back (#603). */
+    for (const flush of [...this.drafts]) flush();
+    const before = [this.moving, ...this.writes];
+    const run = Promise.allSettled(before).then(async () => {
       const current = page.current();
       if (current === null) return;
       const text = dir === "undo" ? this.undo(current) : this.redo(current);
@@ -114,6 +130,26 @@ export class History {
     });
     this.moving = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * An edit on its way to the file. A step asked for before it is answered waits for it, so the edit
+   * is in the history — and its push has cleared the redo stack — before the step chooses.
+   */
+  hold<T>(write: Promise<T>): Promise<T> {
+    this.writes.add(write);
+    const done = () => void this.writes.delete(write);
+    write.then(done, done);
+    return write;
+  }
+
+  /**
+   * A writer that holds an edit back before sending it: `flush` sends it now, and is called the
+   * moment an undo or redo is asked for. Returns the way to let go.
+   */
+  draft(flush: () => void): () => void {
+    this.drafts.add(flush);
+    return () => void this.drafts.delete(flush);
   }
 
   /** Break a coalescing run: the next write with the same key starts a fresh entry. */
