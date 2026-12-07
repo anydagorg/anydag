@@ -106,7 +106,7 @@ the same workers, which have already imported what it imports — the server, th
 | `server/refuse.test.ts` | PR18: every write route's body generated from its OpenAPI schema and bent off it, R1–R5; F-43 to F-47 | — |
 | `server/mcp.test.ts` | PR19: the same op sequences through the routes and through the MCP tools, the same refusals and files ; F-48 | — |
 | `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-18–F-22 | J-BOARDS, J-SHELL |
-| `props/files.test.ts` | PR12 every kind reads the same in its canonical form, reads back the same, and a no-op writer leaves every byte; PR13 a board edit touches only its span (CRLF, mixed endings, a mark); F-32 | J-FILES, J-CANVAS |
+| `props/files.test.ts` | PR12 every kind reads the same in its canonical form, reads back the same, and a no-op writer leaves every byte; PR13 a board edit touches only its span (CRLF, mixed endings, a mark), and a move lands where its ids said; F-32 | J-FILES, J-CANVAS |
 | `props/vault-gen.ts` · `props/ops.ts` | not tests: the generated vault (notes with a mark, CRLF or emptied properties, boards with a fence of every type, quizzes, tables, attachments, links, ids) and the ops the properties apply | — |
 | `server/opening.test.ts` | PR11 opening adds nothing but `.anydag/vault.json`; no GET route changes a byte; F-31 | J-VAULT |
 | `server/files.test.ts` | PR12 through the store: what `/get` says, `/put` writes in canonical form; attachment bytes | J-FILES |
@@ -233,7 +233,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-27 | #902 | `props/layout.test.ts` | `it.fails` |
 | F-30 | #899 | `server/history.test.ts` | `it.fails` |
 | F-31 | #900 | `server/opening.test.ts` | `it.fails` |
-| F-32 | #901 | `props/files.test.ts` | `it.fails` |
+| F-32 | #901 | `props/files.test.ts` | fixed (#901): a plain test, and PR13 moves cards with no `#id` and checks where they land |
 | F-40 | #907 | `server/stale.test.ts` | fixed (#907): a plain test, and PR14 runs a based event write against every other write |
 | F-41 | #908 | `server/stale.test.ts` | `it.fails` |
 | F-42 | #909 | `server/stale.test.ts` | `it.fails` |

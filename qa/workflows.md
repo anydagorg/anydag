@@ -98,7 +98,7 @@ no test of the baseline's kind reached the journey; every journey has e2e specs.
 | J-SHELL | browser survey, 19 pages × 2 widths, axe; `ui/window-row.test.ts` | F-10, fixed (#865) |
 | J-NOTES | `props/note-body.test.ts` (N1–N3), `props/front.test.ts`, browser | F-05 |
 | J-DIAGRAM | `props/grammar.test.ts` (G1–G3, all 14 types), `props/layout.test.ts` (L1–L3, all 14 types in Node) | F-11 fixed (#870); F-23 fixed (#969); F-24 to F-27 |
-| J-CANVAS | `props/files.test.ts` (PR13: a board edit touches only its span) | F-32 |
+| J-CANVAS | `props/files.test.ts` (PR13: a board edit touches only its span) | **F-32** (fixed) |
 | J-FILES | `props/files.test.ts` and `server/files.test.ts` (PR12 round trips), `server/history.test.ts` (PR17 undo, trash and restore), `server/index.test.ts` (PR21 the index thrown away); trash and restore inside the task sequences; browser survey of Trash | F-30 |
 | J-AGENT | indirectly: every route test is what MCP calls | partly |
 | J-TASKS | `server/tasks-model.test.ts` (I1–I5), browser | F-04 |

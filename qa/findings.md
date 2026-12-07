@@ -26,7 +26,7 @@ test names its issue.
 
 | ID | Journey | Finding | Class | Severity | Issue |
 |---|---|---|---|---|---|
-| F-32 | J-BOARDS | A move by position (`md-1` after `md-2`, cards with no `#id`) lands the card after the wrong one | wrong state | major | #901 |
+| F-32 | J-BOARDS | A move by position (`md-1` after `md-2`, cards with no `#id`) lands the card after the wrong one | wrong state | major | #901, fixed (#901's PR) |
 | F-30 | J-FILES | Redo does nothing after Undo on a file with CRLF or a byte-order mark | wrong state | minor | #899 |
 | F-31 | J-VAULT | The first listing of a vault with a duplicated id rewrites a file: opening writes | file bytes changed on open | minor | #900 |
 | F-03 | J-CONVERT | *Turn into* a note whose frontmatter YAML does not read says "Turned into a task" and leaves a note | swallowed failure | medium | #815, fixed (#845) |
@@ -283,8 +283,10 @@ test names its issue.
 - **Steps:** a board of three cards with no `#id` (`md-1`, `md-2`, `md-3`); `move: { after: "md-2" }` on `md-1`.
 - **Expected:** B, A, C. **Actual:** B, C, A: the target is looked up after the card was taken out.
 - **Class / severity:** wrong state / major — agent-written boards usually have no ids.
-- **Test:** `qa/props/files.test.ts` › *F-32*; PR13's move case is held to cards with an `#id`.
-- **Issue:** #901.
+- **Test:** `qa/props/files.test.ts` › *F-32*.
+- **Issue:** #901, fixed by its pull request: a move finds both its cards before it cuts, and follows them through
+  the patch's other writes. F-32 is a plain test, PR13 moves cards with no `#id`, and *a move lands where its ids
+  said* holds the order after several moves and removes.
 
 ### F-30 — Redo does nothing after Undo on a file with CRLF or a byte-order mark
 
