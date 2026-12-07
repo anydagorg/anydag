@@ -39,11 +39,32 @@ interface Edges {
   right: number;
 }
 
-/** A box's edges, rounded to the pixel: a layout fact, not a sub-pixel one. */
+/**
+ * A box's edges, rounded to the pixel: a layout fact, not a sub-pixel one.
+ *
+ * Found and measured in one task in the page, and asked again until there is a box. The tree's first
+ * row is whichever folder sorts first, and the other workers' specs make and remove theirs (`e2e-sb…`)
+ * while this one runs: `locator.boundingBox()` finds the node, then asks for its box in a second
+ * round trip, and a row the list dropped in between has none (#1039). Any row in the tree is a file
+ * row's width, so the one that is there now is the one to measure.
+ */
 async function edges(page: Page, selector: string): Promise<Edges> {
-  const box = await page.locator(selector).first().boundingBox();
-  if (!box) throw new Error(`${selector} has no box`);
-  return { left: Math.round(box.x), right: Math.round(box.x + box.width) };
+  let found: Edges | null = null;
+  await expect
+    .poll(
+      async () => {
+        found = await page.evaluate((sel) => {
+          const el = document.querySelector(sel);
+          const box = el?.getBoundingClientRect();
+          if (!box || box.width === 0 || box.height === 0) return null;
+          return { left: Math.round(box.x), right: Math.round(box.x + box.width) };
+        }, selector);
+        return found;
+      },
+      { message: `${selector} has a box` },
+    )
+    .not.toBeNull();
+  return found!;
 }
 
 /** The sidebar, open: docked on a laptop, the sheet on a phone. */
