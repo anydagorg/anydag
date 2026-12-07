@@ -41,7 +41,7 @@ test names its issue.
 | F-01 | J-CONVERT | Turned into a note and back is not byte for byte for app-made projects, and for tasks written in another order | file bytes changed on save | low | #824, fixed (#919) |
 | F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825, fixed (#865) |
 | F-18 | J-BOARDS | A *Change with AI* answered after a board switch is proposed on the new board's item with the same id, and Accept writes it there | async result on the wrong document | high | #585 (found again by PR15), fixed (#972) |
-| F-19 | J-BOARDS | A prompt card's Generate answered after a board switch replaces the new board's card with the same id | async result on the wrong document | high | #586 (found again by PR15), fixed (#PR4) |
+| F-19 | J-BOARDS | A prompt card's Generate answered after a board switch replaces the new board's card with the same id | async result on the wrong document | high | #586 (found again by PR15), fixed (#974) |
 | F-20 | J-BOARDS | A write answered after a board switch is adopted under the new name: the page on B holds A's text and base | async result on the wrong document | high | #587 (found again by PR15), fixed (#970) |
 | F-21 | J-BOARDS | A panel edit still pending when the board changes is written onto the board switched to | async result on the wrong document | high | #589 (found again by PR15), fixed (#971) |
 | F-22 | J-BOARDS | An edit made while the next board loads is sent to it with the old board's base, rebased, and written into it | async result on the wrong document | high | #882, fixed (#970) |
@@ -373,7 +373,7 @@ arrives. *Where a board's identity lives* in [`README.md`](README.md) says where
   flush goes there; an `md` card's in-place text does the same. Its test is a plain one.
 - **Fixed:** F-18 (#585) by #972: a board switch aborts the rewrite still out, and Accept carries the
   `Doc` it was asked on, so `applyRewrite` refuses on another board. Its test is a plain one.
-- **Fixed:** F-19 (#586) by #PR4: a live prompt card is keyed by its board, so the one on the board
+- **Fixed:** F-19 (#586) by #974: a live prompt card is keyed by its board, so the one on the board
   left unmounts and takes its Generate with it, its text is written to the board it was typed on,
   and an answer is put down only on the board it was asked on. Its test is a plain one, and PR15's
   property no longer settles a board switch first (`settled` is gone from `page.ts`).

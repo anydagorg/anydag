@@ -222,7 +222,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | SM-SAVE | #583, #584, #588, #450 | `props/save-model.test.ts` | `it.fails`, filed before the model found them; #450 is fixed (#853), its replay a plain `it` |
 | F-60 | #923 | `props/save-model.test.ts` | fixed (#923): three plain tests a kind, the page left after a refused save, mid-conflict and with a write that gets no answer |
 | F-18 | #585 | `ui/reply.test.ts` | fixed (#972): a plain test |
-| F-19 | #586 | `ui/reply.test.ts` | fixed (#PR4): a plain test, and PR15's property runs every board switch as it comes |
+| F-19 | #586 | `ui/reply.test.ts` | fixed (#974): a plain test, and PR15's property runs every board switch as it comes |
 | F-20 | #587 | `ui/reply.test.ts` | fixed (#970): a plain test |
 | F-21 | #589 | `ui/reply.test.ts` | fixed (#971): a plain test |
 | F-22 | #882 | `ui/reply.test.ts` | fixed (#970): a plain test, with a Generate answered while the next board loads |
@@ -277,7 +277,7 @@ F-22 (#585, #586, #587, #589, #882), all fixed, and for machines A, SM-TABS and 
   id alone, and the live card inside it by its `Doc` too, so a same-id card on the next board is
   another card: the last one unmounts, aborting its Generate, and its typed text is written to the
   board it was typed on. `generate` puts an answer down only on the board it was asked on (F-19,
-  fixed by #PR4).
+  fixed by #974).
 - **SM-PANEL:** `Inspector`'s pending edit is `{ id, body, on }`, `on` the `Doc` its first keystroke
   was typed on (F-21, fixed by #971). It is flushed by the debounce, or on unmount, through
   `editor.setBody(id, body, on)`, so to that board whatever the page is on by then. The panel stays
