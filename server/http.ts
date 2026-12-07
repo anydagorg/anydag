@@ -139,3 +139,24 @@ export async function recompute(
   }
   throw err(409, `\`${name}\` kept changing underneath ${what}; try again`);
 }
+
+/**
+ * Write `edit(text)` for a writer that may say what it read. With a `base` it is **one conditional
+ * write** over that text: a file that has moved, before this or while it writes, is a `Conflict` with
+ * the text that won, and nothing is redone over it (#907). With none it is {@link recompute}.
+ */
+export async function writeEdit(
+  vault: Vault,
+  name: string,
+  kind: TextKind,
+  edit: (text: string) => string,
+  base: string | null | undefined,
+  what?: string,
+): Promise<string> {
+  if (base == null) return recompute(vault, name, kind, edit, what);
+  const current = await mustRead(vault, name, kind);
+  if (base !== current.base) throw new Conflict(current.base, current.text);
+  const text = edit(current.text);
+  if (text !== current.text) await vault.write(name, kind, text, base);
+  return text;
+}

@@ -234,7 +234,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-30 | #899 | `server/history.test.ts` | `it.fails` |
 | F-31 | #900 | `server/opening.test.ts` | `it.fails` |
 | F-32 | #901 | `props/files.test.ts` | `it.fails` |
-| F-40 | #907 | `server/stale.test.ts` | `it.fails` |
+| F-40 | #907 | `server/stale.test.ts` | fixed (#907): a plain test, and PR14 runs a based event write against every other write |
 | F-41 | #908 | `server/stale.test.ts` | `it.fails` |
 | F-42 | #909 | `server/stale.test.ts` | `it.fails` |
 | F-43 | #910 | `server/refuse.test.ts` | `it.fails` |

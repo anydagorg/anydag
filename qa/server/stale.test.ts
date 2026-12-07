@@ -426,13 +426,6 @@ async function inOrder(
 const statusesOf = (answers: Answer[]) => answers.map((a) => a.status);
 
 /**
- * F-40: `/__board/event` checks its `base` once, before it writes through `recompute`, which redoes the
- * change on whatever text is there by then — so a write at once with it lands though its base went
- * stale. Held in its finding below; kept out of the run here, so S2 goes on looking for others.
- */
-const eventRace = (a: Write, b: Write) => [a, b].some((x) => x.route === "/__board/event" && x.based);
-
-/**
  * F-41: two writes at once that each rename a project — its title, or `project/rename` — leave its
  * tasks' `project:` lines naming the title the first gave it, which the project no longer has: each
  * rejoins the tasks from the title it read. Held in its finding below; kept out of the run here.
@@ -450,7 +443,7 @@ const copyRace = (a: Write, b: Write) =>
   [a, b].some((x) => x.route === "/__board/rmdir" || x.route === "/__board/mvdir");
 
 async function pair(f: Family, a: Write, b: Write): Promise<void> {
-  fc.pre(!eventRace(a, b) && !projectRace(f, a, b) && !copyRace(a, b));
+  fc.pre(!projectRace(f, a, b) && !copyRace(a, b));
   const base = sha1(f.seed[f.file]!);
   const open: Server[] = [];
   try {
@@ -520,7 +513,8 @@ describe("findings", () => {
     return s;
   };
 
-  finding("F-40", 907, "two writes to an event at once under one base: the second is a 409", async () => {
+  /* F-40 (#907), fixed: a based event write is one conditional write, never redone over the winner. */
+  it("F-40: two writes to an event at once under one base: the second is a 409 with the first's text", async () => {
     const s = await at({ "Events/e.md": SERIES });
     try {
       const base = sha1(SERIES);
@@ -528,9 +522,25 @@ describe("findings", () => {
         s.post("/__board/event", { name: "Events/e", where: "Room 9", base }),
         s.post("/__board/event", { name: "Events/e", remind: "30m", base }),
       ]);
-      /* Expected: one lands and the other, whose base the first made stale, is a 409 with its text.
-         Actual: both 200 — the second is redone on the text the first wrote. */
       expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
+      const now = fileText(s, "Events/e.md")!;
+      expect(answers.find((a) => a.status === 409)!.body).toMatchObject({ base: sha1(now), text: now });
+    } finally {
+      await s.close();
+    }
+  });
+
+  it("an occurrence moved while its series is written is a 409 with the series' text, and makes no copy (#907)", async () => {
+    const s = await at({ "Events/e.md": SERIES });
+    try {
+      const [moved, set] = await Promise.all([
+        s.post("/__board/event/occurrence", { name: "Events/e", date: "2026-12-11", where: "Elsewhere", base: sha1(SERIES) }),
+        s.post("/__board/event", { name: "Events/e", where: "Room 9" }),
+      ]);
+      expect([moved.status, set.status]).toEqual([409, 200]);
+      const now = fileText(s, "Events/e.md")!;
+      expect(moved.body).toMatchObject({ base: sha1(now), text: now });
+      expect(Object.keys(vaultBytes(s.env.root)).filter((f) => f.startsWith("Events/"))).toEqual(["Events/e.md"]);
     } finally {
       await s.close();
     }
