@@ -9,6 +9,8 @@
 #   push to develop                                 the `@smoke` tier, sharded three ways (#1008)
 #   push to release/**                              the whole suite, sharded eight ways
 #                                                   A burst of merges runs either once for the newest
+#   GitHub's merge queue (`merge_group`, #1009)     the same selection, for the whole group: what its
+#                                                   pull requests reach together, base to head
 #   workflow_call / workflow_dispatch               `scope: smoke | full`, for the nightly and
 #                                                   release workflows (`uses: ./.github/workflows/e2e.yml`)
 #
@@ -54,6 +56,7 @@ on:
     branches: [develop, "release/**", main]
   push:
     branches: [develop, "release/**"]
+  merge_group:
   workflow_call:
     inputs:
       scope:
@@ -113,8 +116,8 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           INPUT_SCOPE: ${{ inputs.scope }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
           PUSH_BEFORE: ${{ github.event.before }}
           PUSH_HEAD: ${{ github.sha }}
           REF: ${{ github.ref }}
@@ -127,7 +130,7 @@ jobs:
           scope="$INPUT_SCOPE"
           if [ -z "$scope" ]; then
             case "$EVENT:$REF" in
-              pull_request:*) scope=changed ;;
+              pull_request:* | merge_group:*) scope=changed ;;
               push:refs/heads/develop) scope=smoke ;;
               *) scope=full ;;
             esac
@@ -143,7 +146,7 @@ jobs:
           whole=false
           base=; head=
           case "$EVENT" in
-            pull_request) base="$PR_BASE"; head="$PR_HEAD" ;;
+            pull_request | merge_group) base="$PR_BASE"; head="$PR_HEAD" ;;
             push) base="$PUSH_BEFORE"; head="$PUSH_HEAD" ;;
           esac
           if [ -n "$base" ] && [[ ! "$base" =~ ^0+$ ]] && git cat-file -e "$base^{commit}" 2>/dev/null; then
@@ -211,8 +214,8 @@ jobs:
         env:
           SCOPE: ${{ needs.plan.outputs.scope }}
           SHARD: ${{ matrix.shard }}/${{ needs.plan.outputs.total }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
           git config --global --add safe.directory "$PWD"
           args=(--shard="$SHARD" --reporter='blob,line' --workers=3)

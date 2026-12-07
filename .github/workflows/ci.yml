@@ -2,7 +2,8 @@
 #
 #   every run                      the secret scan of the commits it adds (`secrets`, below)
 #   pull request into develop      fast tier (typecheck, lint, contracts, unit) + the desktop app on
-#                                  Linux, when something it is made of changed
+#   and GitHub's merge queue       Linux, when something it is made of changed; the queue's group is
+#                                  measured from its base to its head, all its pull requests at once
 #   push to develop                fast tier
 #   release/**, hotfix/**          fast tier + the desktop app on Linux, Windows and macOS — on a push,
 #   and a pull request into main   on a pull request into them, and on any pull request into main
@@ -27,6 +28,8 @@ on:
     branches: [develop, main, "release/**", "hotfix/**"]
   pull_request:
     branches: [develop, main, "release/**", "hotfix/**"]
+  # GitHub's merge queue (#1009): the group of pull requests, merged onto the base, before it lands.
+  merge_group:
   workflow_dispatch:
 
 concurrency:
@@ -52,9 +55,14 @@ jobs:
       workflows: ${{ steps.filter.outputs.workflows }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # A merge group is not a pull request, so the filter diffs it with git: from the group's
+          # base, which a one-commit clone lacks.
+          fetch-depth: ${{ github.event_name == 'merge_group' && '0' || '1' }}
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
         with:
+          base: ${{ github.event.merge_group.base_sha }}
           filters: |
             # Everything the packaged app is built from. Docs, issue templates, e2e specs, boards
             # and unit tests are not in it (`desktop/electron-builder.yml` excludes them from the
@@ -85,14 +93,15 @@ jobs:
         id: plan
         env:
           EVENT: ${{ github.event_name }}
-          BASE: ${{ github.base_ref }}
+          BASE: ${{ github.base_ref || github.event.merge_group.base_ref }}
           REF: ${{ github.ref_name }}
           DESKTOP: ${{ steps.filter.outputs.desktop }}
         run: |
           all='["ubuntu-latest","windows-latest","macos-latest"]'
           linux='["ubuntu-latest"]'
           os=""
-          if [ "$EVENT" = "pull_request" ]; then
+          BASE="${BASE#refs/heads/}"
+          if [ "$EVENT" = "pull_request" ] || [ "$EVENT" = "merge_group" ]; then
             case "$BASE" in
               main | release/* | hotfix/*) os="$all" ;;   # a release is verified everywhere
               *) os="$linux" ;;
@@ -126,12 +135,12 @@ jobs:
       - name: No secret in the commits this run adds
         env:
           EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
-          if [ "$EVENT" = "pull_request" ]; then
+          if [ "$EVENT" = "pull_request" ] || [ "$EVENT" = "merge_group" ]; then
             bash scripts/secrets.sh range "$PR_BASE" "$PR_HEAD"
           elif [ "$EVENT" = "push" ] && [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             bash scripts/secrets.sh range "$BEFORE" "$AFTER"

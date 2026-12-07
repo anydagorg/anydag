@@ -59,7 +59,8 @@ jobs:
       # What `check:duplication` and `check:complexity` compare a change with: the commit the pull
       # request is based on. The step below fetches it; on a push, a nightly or a release it is
       # empty and the checks have no change to measure, which they say rather than guess.
-      ANYDAG_BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || '' }}
+      # In GitHub's merge queue, the group's base (#1009).
+      ANYDAG_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || '' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -69,9 +70,9 @@ jobs:
       # have moved since the merge ref was made, and a change is measured against the commit it was
       # written on.
       - name: The base, for the waste checks
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
       - uses: actions/setup-node@v7
         with:
@@ -110,16 +111,16 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           # The selection is a diff against the pull request's base, which a one-commit clone lacks.
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          fetch-depth: ${{ (github.event_name == 'pull_request' || github.event_name == 'merge_group') && '0' || '1' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
       - name: The qa/ tests this change reaches
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
         run: |
           # Could not say: every qa/ test runs, which is the safe side.
           if ! qa="$(ANYDAG_E2E_PLAN_TRACE=0 node scripts/e2e-plan.mjs --base "$PR_BASE" --head "$PR_HEAD" --field qa)"; then
