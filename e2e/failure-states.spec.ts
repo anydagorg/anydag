@@ -468,7 +468,6 @@ const COLUMNS: readonly Column[] = [note, boardInPlace, boardPanel, table, quiz,
 const KNOWN: Record<string, string> = {
   "J-CANVAS · board, in place · refused": "#430: a board write refused with anything but a 409 is silent",
   "J-CANVAS · board, the panel · refused": "#430: a board write refused with anything but a 409 is silent",
-  "J-CANVAS · board, the panel · stale": "#847: a field of the panel overwrites the other writer's change without a word",
   "J-CANVAS · board, in place · locked": "#848: what was being typed when another tab locks is dropped",
   "J-CANVAS · board, the panel · locked": "#848: what was being typed when another tab locks is dropped",
   "J-TABLES · table · locked": "#848: what was being typed when another tab locks is dropped",
