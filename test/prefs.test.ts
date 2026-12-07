@@ -40,6 +40,7 @@ import { SAVED_TABS, WINDOW_SEEN } from "@/ui/tabs/saved";
 import { SECRET } from "@/vault/secret";
 import { LAST } from "@/vault/current";
 import { SYNC_WORK } from "@/sync/work";
+import { UNSAVED_STORE } from "@/ui/unsaved";
 
 /**
  * The preference list, held closed.
@@ -209,6 +210,8 @@ describe("the preference list", () => {
       CALENDAR_OUTSIDE_OFF,
       /* A link on its way, written down for the page load a download causes (#678): this tab's alone. */
       SYNC_WORK,
+      /* What a page left that no file has (#923): text, this browser's alone until the file is opened. */
+      UNSAVED_STORE,
     ]);
     const loose = stored.filter((k) => !accounted.has(k));
     expect(loose, "a `dag:` key nothing accounts for — add it to PREF_KEYS, or to the note above").toEqual([]);

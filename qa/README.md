@@ -94,7 +94,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/front.test.ts` | where frontmatter ends; F-05, fixed | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
-| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders; #583, #584, #588, #450 (fixed), F-12–F-16, F-72 | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
+| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders, with the page left and opened again; #583, #584, #588, #450 (fixed), F-12–F-16, F-60 (fixed), F-72 | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
 | `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11, fixed; F-23 | J-DIAGRAM |
 | `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27 | J-DIAGRAM |
@@ -220,6 +220,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-16 | #888 | `props/save-model.test.ts` | `it.fails`, three (quiz, table, note) |
 | F-17 | #889 | `props/save-model.test.ts` | the note's loop and the event row run as pinned copies (`PINS`) |
 | SM-SAVE | #583, #584, #588, #450 | `props/save-model.test.ts` | `it.fails`, filed before the model found them; #450 is fixed (#853), its replay a plain `it` |
+| F-60 | #923 | `props/save-model.test.ts` | fixed (#923): three plain tests a kind, the page left after a refused save, mid-conflict and with a write that gets no answer |
 | F-18 | #585 | `ui/reply.test.ts` | `it.fails` |
 | F-19 | #586 | `ui/reply.test.ts` | `it.fails` |
 | F-20 | #587 | `ui/reply.test.ts` | `it.fails` |
@@ -294,11 +295,13 @@ nothing. `ui/reply.test.ts` drives every place listed here except App's own line
 
 **The model** is what the file holds (`FakeServer`), what the editor shows (and the conflict view), and
 what was typed: every token the person typed and has not given up with *Use theirs*. **The events** are
-a person typing (the way that kind's form builds an edit), *Keep mine*, *Use theirs*, time passing,
-another writer changing or deleting the file, and the change feed; each request is answered 200, 400,
+a person typing (the way that kind's form builds an edit), *Keep mine*, *Use theirs*, leaving the page
+and opening the file again (#923), time passing, another writer changing or deleting the file, and the
+change feed; each request is answered 200, 400,
 404, 409 (the merge succeeding or failing), 413, 5xx, dropped, or landed with its answer lost.
-**The properties:** P1 what was typed is never lost (after every step); P2 every stop that is not
-"saved" is one of the forms (`failed`, `conflict`, `problem`, `deleted`); P3 at a stop, a screen that
+**The properties:** P1 what was typed is never lost (after every step; what a page that was left
+kept in `src/ui/unsaved.ts` counts); P2 every stop that is not "saved" is one of the forms (`failed`,
+`conflict`, `problem`, `deleted`), and a page that was left says what it kept; P3 at a stop, a screen that
 differs from the file is one of those forms; P4 with the server healthy again, answering the question
 and typing once more ends saved, or on the card of a file that is gone. The event row (#809, which
 replaced #611's card) saves once through `/__board/create`, not through this loop, and is held to

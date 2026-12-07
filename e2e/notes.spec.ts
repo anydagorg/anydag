@@ -443,6 +443,55 @@ test("two writers on the same block are asked, and 'use theirs' takes theirs", a
   problems = problems.filter((p) => !/status of 409/.test(p));
 });
 
+test("a note left while it asks keep mine or use theirs keeps the text, says so, and asks again when opened (#923)", async ({
+  page,
+}) => {
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(" Mine.");
+  const theirs = NOTE.replace("The last paragraph.", "The last paragraph, theirs.");
+  fs.writeFileSync(file, theirs);
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible({ timeout: 10_000 });
+  /* Another file in the same tab: the note's page goes, with the question unanswered. */
+  await findFile(page, "demo");
+  await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
+  const notice = page.locator(`[data-dag-unsaved="${name}"]`);
+  await expect(notice).toBeVisible();
+  expect(read()).toBe(theirs);
+  /* Opened again, the text is back and meets the other writer's change again: the page asks. */
+  await notice.locator("[data-dag-unsaved-open]").click();
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible({ timeout: 10_000 });
+  await expect(notice).toHaveCount(0);
+  await page.locator("[data-dag-note-keep]").click();
+  await expect.poll(read, { timeout: 10_000 }).toContain("The last paragraph. Mine.");
+  await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
+  problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
+test("a note whose save was refused, its window closed, offers what was typed the next time and saves it (#923)", async ({
+  page,
+}) => {
+  await page.route("**/__board/put?*", (route) =>
+    route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "refused" }) }),
+  );
+  await open(page);
+  await endOf(page, "The second paragraph.");
+  await page.keyboard.type(" Kept.");
+  await expect(page.locator("[data-dag-note-failed]")).toBeVisible({ timeout: 10_000 });
+  /* The window goes — a new page load is the same `pagehide` — with the save still refused. (The
+     `keepalive` write sent as it goes is not the page's any more, and a route does not see it: the
+     file may hold the text already, and the notice is said either way.) */
+  await page.goto("/?board=demo");
+  await page.waitForFunction(() => document.documentElement.dataset.dagReady === "1", null, { timeout: 20_000 });
+  const notice = page.locator(`[data-dag-unsaved="${name}"]`);
+  await expect(notice).toBeVisible();
+  await page.unroute("**/__board/put?*");
+  await notice.locator("[data-dag-unsaved-open]").click();
+  await expect.poll(read, { timeout: 10_000 }).toBe(NOTE.replace("The second paragraph.", "The second paragraph. Kept."));
+  await expect(notice).toHaveCount(0);
+  problems = problems.filter((p) => !/status of 400/.test(p));
+});
+
 test("find and run lists a note beside the boards, and opens either", async ({ page }) => {
   await open(page);
   await expect(page.locator(".dag-toolbar__title")).toHaveText("A note");

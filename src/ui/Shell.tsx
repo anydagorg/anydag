@@ -89,6 +89,7 @@ import { TurnNotice } from "./turn";
 import { useShellCommands } from "./shellCommands";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
 import { NotRenamedNotices, type NotRenamed } from "./NotRenamed";
+import { UnsavedNotices } from "./UnsavedNotices";
 import { ToastHost } from "./Toast";
 import { TelemetryPrompt } from "@/telemetry/Prompt";
 import { leaveGoneVault } from "@/sync/work";
@@ -1341,6 +1342,8 @@ export function Shell({
             onRetry={(s) => retitle(s.kind, s.name, s.title)}
             onDrop={(n) => setNotRenamed((had) => had.filter((s) => s.n !== n))}
           />
+          {/* What a note, a quiz or a table was left holding that no file has, and *Open* (#923). */}
+          <UnsavedNotices titles={titles} onOpen={onOpen} />
           <KeptViewLayers
             onRemoved={(id) => {
               if (taskPlace === keptPlace(id)) openTasks("all");

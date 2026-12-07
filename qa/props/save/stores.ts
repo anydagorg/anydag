@@ -13,7 +13,7 @@
  *   around a BlockNote editor, and cannot run without a DOM. That is a finding of its own, F-17
  *   (#889). What runs here is `NoteLoop`, the loop transcribed line for line from
  *   `src/ui/NoteView.tsx` — `fetchNote`, `putNote`, `flush`, `adopt`, the `onNote` listener,
- *   `keepMine` and `takeTheirs` — with the editor as the text it holds. `plan()` turns the editor's
+ *   `keepMine`, `takeTheirs` and `leave`, and the read that opens it — with the editor as the text it holds. `plan()` turns the editor's
  *   document into the body it is handed, whatever the person had typed into it, so after `adopt` the
  *   editor holds exactly that text; that is what `adopt` does here. The test pins every line copied
  *   (`PINS` in the test file): a change to the loop in `NoteView.tsx` fails the pin until this is
@@ -23,6 +23,7 @@ import type { Made } from "../../../src/board/useBoard";
 import { type TypedEvent, typedEvent } from "../../../src/calendar/typed";
 import { merge3 } from "../../../src/note/merge";
 import { DocFileController, type DocFileKind, type DocFileState } from "../../../src/ui/docFile";
+import { keepUnsaved, settleUnsaved, takeUnsaved, type Unsaved } from "../../../src/ui/unsaved";
 
 /** How a page stands, for the properties: the one word each state reduces to. */
 export type Stand =
@@ -60,6 +61,8 @@ export interface Store {
   retry(): void;
   /** The change feed's listener. */
   feed(sha1: string | null): void;
+  /** The page goes: another file opened in its tab, the tab closed. What it holds is the keeper's (#923). */
+  leave(): void;
   stand(): Stand;
   /** The page's state, for a failure message. */
   describe(): string;
@@ -132,6 +135,12 @@ class DocFileStore implements Store {
 
   feed(sha1: string | null): void {
     this.c.outside(sha1);
+  }
+
+  /** `useDocFile`'s cleanup. */
+  leave(): void {
+    this.c.leave();
+    this.c.live = false;
   }
 
   stand(): Stand {
@@ -218,17 +227,37 @@ class NoteLoop implements Store {
   private writing: Promise<void> | null = null;
   private backoff = RETRY_FIRST_MS;
   private applying = false;
+  private restored = false;
+  private live = true;
 
   open(): void {
     /* `read`, the opening fetch, answered: `openText`, then `ready`. */
     void fetchNote(this.name).then(
       (got) => {
+        /* The read effect's `live`: a page that went before its read answered draws nothing. */
+        if (!this.live) return;
         if (!got.ok) return void (this.status = { kind: "problem", reason: got.reason });
-        this.openText(got.text, got.base);
+        this.openRead(got.text, got.base);
         this.status = { kind: "ready" };
+        /* `onReady`: the editor is up at once here, and a text put back is saved. */
+        if (this.restored) {
+          this.restored = false;
+          this.onChange();
+        }
       },
-      (e: Error) => void (this.status = { kind: "problem", reason: `unreachable ${e.message}` }),
+      (e: Error) => {
+        if (this.live) this.status = { kind: "problem", reason: `unreachable ${e.message}` };
+      },
     );
+  }
+
+  /** `openRead`: what a page left unsaved is put back, measured against the text it was edited from (#923). */
+  private openRead(text: string, base: string) {
+    const left = takeUnsaved("note", this.name);
+    if (!left || left.text === text) return this.openText(text, base);
+    this.openText(left.text, left.from.base);
+    if (this.held) this.held = { ...this.held, text: left.from.text };
+    this.restored = true;
   }
 
   /** `openText`: the editor opened on a text — a first open, *Keep mine*, or *Use theirs*. */
@@ -260,7 +289,7 @@ class NoteLoop implements Store {
   }
 
   /** `flush`. */
-  flush(): Promise<void> {
+  flush(leaving = false): Promise<void> {
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -271,7 +300,7 @@ class NoteLoop implements Store {
       if (text === null || !h) return;
       if (text === h.text) return;
       const failed = (p: Put) => {
-        const retry = !p.ok && p.retry === true;
+        const retry = !p.ok && p.retry === true && !leaving;
         /* A write that met the file gone is the deleted notice's to say, not a failed save's (#853, #450). */
         this.status = this.status.kind === "deleted" ? this.status : { kind: "failed", retrying: retry };
         if (!retry || this.timer) return;
@@ -357,6 +386,29 @@ class NoteLoop implements Store {
   /** *Try again*: `setAttempt`, which runs the opening read again. */
   retry(): void {
     if (this.status.kind === "problem") this.open();
+  }
+
+  /** `leave`, on unmount: what is not on disk is kept until the write sent as the page goes answers. */
+  leave(): void {
+    this.live = false;
+    const st = this.status;
+    const h = this.held;
+    if (!h || st.kind === "loading" || st.kind === "problem") return void this.flush(true);
+    const mine = st.kind === "conflict" ? st.mine : this.editor;
+    if (mine === null || mine === h.text) return void this.flush(true);
+    const left = (said: boolean): Unsaved => ({
+      kind: "note",
+      name: this.name,
+      text: mine,
+      from: { text: h.text, base: h.base },
+      said,
+    });
+    const entry = left(st.kind !== "ready");
+    keepUnsaved(entry);
+    if (st.kind === "conflict" || st.kind === "deleted") return;
+    void this.flush(true)
+      .then(() => settleUnsaved(entry, this.held === h ? left(true) : null))
+      .catch(() => settleUnsaved(entry, left(true)));
   }
 
   /** `gone`: the file went to the trash; what was typed and not yet written stays on screen, and no timer sends it. */

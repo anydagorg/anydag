@@ -85,7 +85,10 @@ Ten things are load-bearing:
   share): a `put` 250 ms after a change against the sha1 last seen, a 409 merged line by line, *Keep
   mine* or *Use theirs* when both touched one line, a retry on a backoff. **Both are said as the note's
   toasts, in the alert role** (`DocSaveToasts`, #849: `data-dag-doc-failed`, `data-dag-doc-conflict` with
-  `data-dag-doc-keep` and `data-dag-doc-theirs`) — no status line and no box of the page's own. **Undo is a version of the
+  `data-dag-doc-keep` and `data-dag-doc-theirs`) — no status line and no box of the page's own. **A page left with
+  text no file has keeps it** — a save that failed, a question unanswered, a write sent on the way out that did
+  not land — until the table is opened again, and the shell says so (*Leaving a page that is not saved* in
+  `notes.md`, #923). **Undo is a version of the
   file** — `History` from `src/edit/`, holding texts rather than sha1s — and a stack whose top is not
   what the page holds, because another writer's change was adopted, is dropped rather than applied.
 - **A card reads the table's text once, however many show it.** `useTableText` in
