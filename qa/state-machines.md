@@ -51,7 +51,7 @@ tables*, at the end.
 | [SM-LOCK](#sm-lock--the-lock) | the lock | J-LOCK | 1 | #456, #593, #624, #848 |
 | [SM-TRASH](#sm-trash--the-trash) | the trash | J-FILES | 1 | #633, #634, F-61, F-62 |
 | [SM-PRACTICE](#sm-practice--quiz-practice) | quiz practice | J-QUIZZES | 1 | #594, #602, F-65–F-68 |
-| [SM-UPDATER](#sm-updater--the-desktop-updater-and-the-server-child) | the desktop updater and the server child | J-DESKTOP | 1 | #618, #629, F-69 |
+| [SM-UPDATER](#sm-updater--the-desktop-updater-and-the-server-child) | the desktop updater and the server child | J-DESKTOP | 1 | #618, #629 |
 
 **Letters.** A, B, D and F keep the letters of the 26 November audit
 (`State machine audit 2026-11-26.md`). Its machine C, the sync loop, is part of SM-SYNC. Its machine E,
@@ -734,17 +734,18 @@ and `installing` (the shell's flag while `ready`). The stub's `restarting` is `i
 | any | quit | — | the state is memory; the next launch starts `idle` | not run |
 
 States of the server child: `starting`, `up`, `restarting` (a promise: read the open vaults, stop,
-start, reopen), `down` (between a stop and a start), `failed` (a start that printed no port),
+start, reopen), `down` (between a stop and a start), `failed` (a start that printed no port, or whose child went),
 `quitting`. There is no `crashed`: an exit the app did not ask for **quits the app**, by design (*The
 child's death ends the app*).
 
 | From | Event | To | Expected | Result |
 |---|---|---|---|---|
 | `starting` | the port, and one `/api/health` | `up` | requests forwarded with the token | held (`test/desktop-launch.test.ts` *takes the port the child prints on stdout…*) |
-| `starting` | no port in 20 s, at launch | — | "The app could not start", and exit | not run |
-| `starting`, in a restart | no port in 20 s | `failed` | said in the one form, with a next step | **broken F-69** #935 (the app stays up on the stopped server's port; every request is a 502; nothing is drawn) |
-| `starting`, `up`, `failed` | the child exits, unasked | `quitting` | the app quits with it, by design | by design; not run |
-| `starting`, `up`, `restarting` | the spawn fails | `quitting` | "The server could not start: …", then quit | not run |
+| `starting` | slow, the child alive | `starting` | waited for, up to 60 s (300 s translated); after 1.5 s a window says the app is starting | held (`test/desktop-launch.test.ts` *waits for a slow child that is alive*, *gives a translated start far longer than a native one*) |
+| `starting` | no port in the deadline, or the child exits | `failed` | the child stopped, and a dialog with the reason: *Try again* or *Quit* | held (`test/desktop-launch.test.ts` *fails a silent child at the deadline, and not before*, *fails at once when the child exits, long before the deadline*); the dialog not run |
+| `starting`, in a restart | no port in the deadline, or the child exits | `failed` | said, with a next step: *Try again* or *Quit* | held (`test/desktop-launch.test.ts` *F-69: a server that never says its port is said, with its reason, and Try again starts it*) |
+| `up` | the child exits, unasked | `quitting` | the app quits with it, by design | by design; not run |
+| `starting`, in a launch or a restart | the spawn fails | `failed` | the reason, with *Try again* or *Quit* | held (`test/desktop-launch.test.ts` *fails at once when the child cannot be spawned*) |
 | `up` | a request | `up` | forwarded | held (`test/desktop-forward.test.ts` *sends the path, the query, the method, the headers and the body…*) |
 | `up`, `failed`, `down` | a restart (a key, a provider, a failed install) | `restarting` | the open vaults read, the server stopped and started, the vaults reopened | not run |
 | `up` | a restart while the server is not answering | `restarting` | the vaults it had are reopened | **broken** #618 (only the launch folder) |
@@ -752,7 +753,7 @@ child's death ends the app*).
 | `restarting` | the new child's port | `up` | — | not run |
 | `restarting` | a request | `restarting` | a 502 in the gap, normal once up | not run |
 | `restarting` | another restart | `restarting` | joins the one running | not run |
-| `down`, `failed` | a request | as it is | a 502 "the server is not answering"; the page says so | not run (the forwarder's rejection is held by `test/desktop-forward.test.ts` *rejects when nothing is listening…*); the page's word is F-69 |
+| `down`, `failed` | a request | as it is | a 502 "the server is not answering": the stopped server's port is forgotten | not run (the forwarder's rejection is held by `test/desktop-forward.test.ts` *rejects when nothing is listening…*) |
 | `down` | the stopped child's late exit | `down` | ignored: `child` is already null | not run |
 | any but `quitting` | quit | `quitting` | stop, then exit | not run |
 | `quitting` | an exit, a request, quit again | `quitting` | ignored: the app is leaving | not run |
@@ -777,7 +778,7 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 | F-66 | SM-PRACTICE | P6 | answers being sent when the app restarts into an update or the page closes are lost | minor | #932 |
 | F-67 | SM-PRACTICE | P7 | a Mistakes run leaves out a quiz whose read failed without a word | minor | #933 |
 | F-68 | SM-PRACTICE | P6 | a quiz's title changed elsewhere restarts the run and loses its answers | minor | #934 |
-| F-69 | SM-UPDATER | P7 | a server restart that never reports its port leaves the app open with no server and no word | minor | #935 |
+| F-69 | SM-UPDATER | P7 | a server restart that never reports its port leaves the app open with no server and no word | minor | #935, fixed |
 | F-70 | A | P5 | the Change with AI dialog stays open across a board switch and sends the new board's item | minor | #936 |
 | F-71 | F | P7 | a failed read of the chat list is drawn as no chats yet | minor | #937 |
 

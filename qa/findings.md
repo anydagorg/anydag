@@ -474,6 +474,7 @@ the page does) found F-48.
 | F-48 | PR19 | A task set to a project no note has: the route writes it, `task_set` refuses it | wrong state allowed | low | #918 |
 | F-100 | PR18 | A name that is a key of `Object.prototype` (`valueOf`) is a 500 on `retitle` and `project/rename` | swallowed failure | low | #988 |
 | F-72 | SM-SAVE | *Keep mine* on a note's conflict whose file was then deleted leaves it failed for good, not saying the file is gone | wrong state | minor | #961, fixed (#961's PR): a 404 on *Keep mine* is the file gone, and "failed" never covers "deleted" |
+| F-69 | SM-UPDATER | a server restart that never reports its port leaves the app open on the stopped server's port, with no word | swallowed failure | minor | #935, fixed (#935's PR): the person is asked *Try again* or *Quit*, and the port is forgotten |
 
 ### F-40 — Two writes to an event at once under one base both land
 
@@ -545,6 +546,14 @@ the page does) found F-48.
 - **Expected:** a 404 in words, nothing written. **Actual:** 500, `TypeError: name.trim is not a function`.
 - **Where:** `tree.projects[name]` and `tree.titles[name]` read as plain objects (`server/projects.ts`, `server/routes/docs.ts`): `valueOf` is found on the prototype, and `retitle` reaches `keepingMembers` before reading the document.
 - **Test:** `qa/server/refuse.test.ts` › *F-100*; the PR18 run holds the two routes off such names (`protoName`). **Issue:** #988.
+
+### F-69 — A server restart that never reports its port leaves the app open with no server and no word
+
+- **Steps:** make the server take longer than 20 s to print its port; save a provider key. Found by reading the code for SM-UPDATER (#832).
+- **Expected:** the failed restart is said, with a next step. **Actual:** nothing catches it: the window stays up, `serverPort` names the stopped server, every request is a 502.
+- **Where:** `desktop/main.ts`, `restartServer()` and `stopServer()`.
+- **Test:** `test/desktop-launch.test.ts` › *F-69*, a plain test. **Issue:** #935. **Fixed** with #999: a slow live child is
+  waited for, a failed start asks *Try again* or *Quit* at launch and at a restart alike, and a stopped server's port is forgotten.
 
 ### F-72 — *Keep mine* on a conflict whose file was then deleted leaves the note failed for good
 

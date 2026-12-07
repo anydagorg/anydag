@@ -21,6 +21,8 @@ failed on both.
 |---|---|
 | `desktop/main.ts` | the server child, the `anydag://` scheme, windows, deep links, the shim, the keys, the updater's wiring |
 | `desktop/child.ts` | the server child's life without Electron: which exit means the server went (`watchChild`), and stopping one (`stopChild`) |
+| `desktop/launch.ts` | the wait for a child just spawned: its port proven to be its own, how long it is given, and trying again |
+| `desktop/starting.ts` | the page a window shows while a start is slow |
 | `desktop/updates.ts` | the update state machine: `idle · checking · downloading · ready · manual · downgrade · error`, the six-hour re-check, the install, the channel followed and the confirmed downgrade; no Electron import |
 | `desktop/feed.ts` | the releases a chosen update channel reads: electron-updater's GitHub provider handed a view of the updater whose `channel` is the choice (#525) |
 | `desktop/forward.ts` | a page request sent on to the server over `node:http`, and let go of when the page lets go |
@@ -30,7 +32,7 @@ failed on both.
 | `desktop/smoke.mjs` | the packaged app's one check, on all three systems |
 | `src/vault/desktop.ts` | the page's side of the bridge — every use optional, so a browser on `anydag serve` works without it |
 
-Nineteen things are load-bearing:
+Twenty things are load-bearing:
 
 - **The server is a child run by Electron's own binary as Node** (`ELECTRON_RUN_AS_NODE=1`), so the
   app ships one runtime. Its bundle and its native modules — `@parcel/watcher`, and the Rust core's
@@ -48,6 +50,15 @@ Nineteen things are load-bearing:
   app's *current* child there once quit the app on its own. `stopChild` waits for that exit past the
   SIGKILL too, at most two seconds more, so a process that never reports cannot hang a quit or a
   restart.
+- **A slow server is waited for; a gone one is a failure at once** (`desktop/launch.ts`, #999).
+  A live child has 60 s to say its port, and 300 s under translation
+  (`app.runningUnderARM64Translation`): the x64 build under Rosetta spent 112 s translating Electron
+  alone before the server's turn, and quit when the server then took more than the 20 s it had. After
+  1.5 s a window says the app is starting (`desktop/starting.ts`, a page of its own, since the built
+  page needs a server). A start that fails — the deadline, an exit, a spawn error — stops the child
+  and asks *Try again* or *Quit*, at launch and at a restart alike (#935). `stopServer` forgets the
+  port, and an api request with none is a 502, never the page's `index.html`. The smoke run has nobody
+  to ask and exits 1; its own limit in `smoke.mjs` is longer than the three waits added up.
 - **electron-builder packs every production dependency, whatever `files` lists.** The page and the
   server are bundles, so that was 238 MB of `node_modules` in the asar that nothing read, and the
   watcher's own package was packed rather than unpacked — it resolved only because a from-source

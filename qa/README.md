@@ -247,6 +247,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-90 | #980 | `props/layout.test.ts` | `it.fails` |
 | F-91 | #981 | `props/layout.test.ts` | `it.fails` |
 | F-72 | #961 | `props/save-model.test.ts` | fixed (#961): a plain test, the nightly's case |
+| F-69 | #935 | `../test/desktop-launch.test.ts` | fixed (#935): a plain test; the shell's finding, so it is held beside the shell's other tests |
 
 ## Where a board's identity lives (PR15)
 

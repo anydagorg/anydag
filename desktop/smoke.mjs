@@ -76,18 +76,21 @@ const hear = (chunk) => {
 };
 child.stdout.on("data", hear);
 child.stderr.on("data", hear);
-/* The app waits up to 90 s for the page once it is up; a cold x64 build under Rosetta takes about a
-   minute to get that far. */
+/* Longer than everything a translated start is allowed, added up: Electron's own translation (112 s
+   measured), the server's 300 s (`desktop/launch.ts`) and the page's 240 s (`desktop/main.ts`). A
+   healthy run is over in seconds, or in about three minutes under Rosetta. */
+const since = Date.now();
 const timer = setTimeout(() => {
-  console.error("smoke: no answer in 240 s");
+  console.error("smoke: no answer in 720 s");
   child.kill();
   /* A main thread that is stuck never runs its SIGTERM handler. */
   setTimeout(() => child.kill("SIGKILL"), 10_000).unref();
-}, 240_000);
+}, 720_000);
 child.on("exit", (code) => {
   clearTimeout(timer);
   const ok = /smoke: loaded \S+\?board=Smoke ready=1/.test(said);
   for (const dir of [vault, home]) fs.rmSync(dir, { recursive: true, force: true });
-  console.log(ok ? "smoke: green" : `smoke: red (exit ${code})`);
+  const took = `${Math.round((Date.now() - since) / 1000)} s`;
+  console.log(ok ? `smoke: green in ${took}` : `smoke: red (exit ${code}) after ${took}`);
   process.exit(ok ? 0 : 1);
 });
