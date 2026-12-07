@@ -122,7 +122,9 @@ export function TablePage({
   lockedRef.current = locked;
   const table = useMemo(() => parseTable(file.text), [file.text]);
   const loadProblem = file.state.status === "problem" ? file.state.problem : null;
-  const ready = file.state.status === "ready" || file.state.status === "conflict";
+  /* A table deleted with an edit pending is still drawn, read only, until it is restored (#583). */
+  const gone = file.state.status === "deleted";
+  const ready = file.state.status === "ready" || file.state.status === "conflict" || gone;
   const problems = useMemo(() => (ready ? problemsOf(file.text, table) : []), [ready, file.text, table]);
   const title = list.titles[name] ?? splitNote(file.text).title ?? leaf(name);
   const id = list.ids[name];
@@ -414,7 +416,7 @@ export function TablePage({
           key={table.tabs.indexOf(current)}
           tab={current}
           edit={edit}
-          readOnly={locked}
+          readOnly={locked || gone}
           onRefused={refuseLocked}
           mark={mark && mark.tab === currentKey ? mark.index : null}
           problems={{ list: problems, tab: here, onFix: fix }}
@@ -465,7 +467,7 @@ export function TablePage({
         <Backlinks id={id} />
         {id ? <ExportButton key={name} what="table" options={TABLE_EXPORTS} onExport={exportTable} /> : null}
       </Toolbar>
-      <DocSaveToasts kind="table" file={file} />
+      <DocSaveToasts kind="table" name={name} file={file} />
       {ready ? (
         <TableFacts
           count={current ? rowCount(shown, current.rows.length) : null}

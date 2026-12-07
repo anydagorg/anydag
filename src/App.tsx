@@ -2393,7 +2393,7 @@ function QuizApp({
       {asking ? null : pageHeader({ action: practiceAction })}
       {body}
       {cards}
-      <DocSaveToasts kind="quiz" file={file} />
+      <DocSaveToasts kind="quiz" name={name} file={file} />
     </div>
   );
 }
