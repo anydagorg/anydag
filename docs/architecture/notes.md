@@ -211,13 +211,22 @@ Ten things are load-bearing:
 frontmatter's `title:`, or — when the file has no line — the leaf of its name, which is what the note
 is called everywhere. Committing it, on Enter or on leaving the field, is `/retitle` with `follow`,
 and the file's name follows. A task's page is a note's page, so a task has one too, above its bar.
-Four things about it:
+Five things about it:
 
 - **The page renames the file it holds, and keeps its editor.** `NoteApp` keeps `NoteView`'s key
   across a rename the page announced (`onRenamed`), and `NoteView` reads its name through `nameRef`
   rather than the prop: a save queued behind the rename, an image uploaded after it, and BlockNote's
   `resolveFileUrl` — given once, when the editor is made — all have to reach the file where it is
   now. The load effect does nothing for a name it already holds.
+- **A rename or move from the sidebar is carried the same way** (#607). The page keyed by name used
+  to remount under the new one, and what it held — a save on its debounce, one in flight, one waiting
+  on its retry, an unanswered question — went to the old name (a 404) or was dropped. Now `NoteView`
+  says it holds its file (`holdFile`, `src/ui/carry.ts`), and the sidebar's rename, move and folder
+  rename or move run inside `carried`: the page writes what it holds, holds its queue while the file
+  moves (so the change feed's word about the old name is its own doing), then takes the new name
+  through `rebind` — the step the title's rename uses — and calls `onRenamed`, so the key is kept
+  before the sidebar opens the new name. The old name receives no write after the move. A quiz's or a
+  table's file (`useDocFile`) is not carried yet.
 - **The rename is one more write in the note's queue** (`serial`): what was typed goes first, and
   what `/retitle` wrote is taken as the held text when only the frontmatter moved — never merged.
   A note with no frontmatter grows a block right against its first line, and a line merge reads that

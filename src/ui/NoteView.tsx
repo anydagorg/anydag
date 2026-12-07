@@ -57,6 +57,7 @@ import { FileLine } from "./FileLine";
 import { PageLoading } from "./StateForm";
 import { FileProblem } from "./FileProblem";
 import { NoteTitle, NoteTitleRead, takeNaming } from "./NoteTitle";
+import { holdFile } from "./carry";
 import { registerPendingWrites } from "./pendingWrites";
 import { keepUnsaved, settleUnsaved, takeUnsaved, type Unsaved } from "./unsaved";
 import { ProjectDetails, ProjectLine, ProjectWords, type ProjectMembers } from "./ProjectBar";
@@ -748,6 +749,49 @@ export function NoteView({
   );
   again.current = flush;
 
+  /** Whether the editor holds text the file does not, outside a question (which has its own answer). */
+  const unsavedHere = useCallback((): boolean => {
+    if (statusRef.current.kind === "conflict") return false;
+    const mine = onScreenRef.current();
+    return mine !== null && mine !== held.current?.text;
+  }, []);
+
+  /** A question is about the file as it is now: an outside write while it stands moves what *Use
+      theirs* takes and the base *Keep mine* writes over, and never the editor, which holds mine (#588). */
+  const askAgain = useCallback((got: { text: string; base: string }) => {
+    setStatus((st) =>
+      st.kind === "conflict" && st.theirs.base !== got.base ? { ...st, theirs: heldOf(got.text, got.base) } : st,
+    );
+  }, []);
+
+  /**
+   * The file this page holds is at `to` now, moved from `from` by the page's own title or by the
+   * sidebar: every request from here on goes to `to`, and what the move wrote is taken in. Run inside
+   * the queue (`serial`), with nothing of this page's in flight.
+   */
+  const rebind = useCallback(
+    async (from: string, to: string, title?: string) => {
+      nameRef.current = to;
+      const got = await fetchNote(to).catch(() => null);
+      const h = held.current;
+      const f = got?.ok ? splitNote(got.text) : null;
+      if (got?.ok && statusRef.current.kind === "conflict") askAgain(got);
+      else if (got?.ok && f && h && f.body === h.text.slice(h.front.length)) {
+        /* Only the frontmatter moved, which the editor never holds: the text is taken as it
+           is, and the span map still describes the body, so a save pending from typing in the
+           meantime is written against the renamed file rather than meeting it as a 409. That
+           matters most on a note that had no frontmatter — the block the rename adds sits right
+           against the first line, and a line merge cannot tell that from somebody typing there. */
+        held.current = heldOf(got.text, got.base);
+        setLog(held.current.log);
+        tellFront(f);
+      } else if (got?.ok && !timer.current && editor.current && !unsavedHere()) adopt(got.text, got.base);
+      else if (title !== undefined) named(title);
+      if (to !== from) onRenamedRef.current?.(from, to);
+    },
+    [adopt, named, tellFront, askAgain, unsavedHere],
+  );
+
   /**
    * Name the note: `/retitle` with `follow`, the sidebar's own call, so the `title:` line
    * is written and the file's name follows it in one store step. The page makes it rather than the
@@ -772,23 +816,8 @@ export function NoteView({
         try {
           const to = await retitleFile(from, next, "note", true);
           if (!to) return;
-          nameRef.current = to;
-          const got = await fetchNote(to).catch(() => null);
-          const h = held.current;
-          const f = got?.ok ? splitNote(got.text) : null;
-          if (got?.ok && f && h && f.body === h.text.slice(h.front.length)) {
-            /* Only the frontmatter moved, which the editor never holds: the text is taken as it
-               is, and the span map still describes the body, so a save pending from typing in the
-               meantime is written against the renamed file rather than meeting it as a 409. That
-               matters most on a note that had no frontmatter — the block the rename adds sits right
-               against the first line, and a line merge cannot tell that from somebody typing there. */
-            held.current = heldOf(got.text, got.base);
-            setLog(held.current.log);
-            tellFront(f);
-          } else if (got?.ok && !timer.current && editor.current) adopt(got.text, got.base);
-          else named(next);
+          await rebind(from, to, next);
           ok = true;
-          if (to !== from) onRenamedRef.current?.(from, to);
         } finally {
           movingFrom.current = null;
         }
@@ -798,8 +827,48 @@ export function NoteView({
       );
       return ok;
     },
-    [flush, serial, adopt, named, tellFront],
+    [flush, serial, rebind],
   );
+
+  /*
+   * **The sidebar moving this file** (#607): a rename from its row, a move into another folder, its
+   * folder renamed or moved (`src/ui/carry.ts`). The page is asked first, and carries it as it carries
+   * its own title: what it holds is written under the old name, its queue is held while the file
+   * moves — so a save typed meanwhile waits rather than going to a name that is about to be gone, and
+   * the change feed's word about the old name is the page's own doing — and then it takes the new
+   * name and keeps its editor. A save waiting on its retry and an unanswered question stay as they
+   * are, and go to the new name.
+   */
+  useEffect(() => {
+    if (snapshot) return;
+    return holdFile({
+      name: () => nameRef.current,
+      async hold() {
+        await flush(false);
+        let decide: (to: string | null) => void = () => {};
+        const decided = new Promise<string | null>((ok) => (decide = ok));
+        let entered: () => void = () => {};
+        const inside = new Promise<void>((ok) => (entered = ok));
+        const done = serial(async () => {
+          const from = nameRef.current;
+          movingFrom.current = from;
+          entered();
+          try {
+            const to = await decided;
+            if (to && to !== from && held.current) await rebind(from, to);
+            else if (to && to !== from) nameRef.current = to;
+          } finally {
+            movingFrom.current = null;
+          }
+        });
+        await inside;
+        return (to) => {
+          decide(to);
+          return done;
+        };
+      },
+    });
+  }, [snapshot, flush, serial, rebind]);
 
   /*
    * The task's project (#719): the project its `project:` line names, among those the listing has, and
@@ -1115,21 +1184,6 @@ export function NoteView({
     }
     setDeletedSaid({ problem: null, busy: false, away: false });
     setStatus({ kind: "deleted" });
-  }, []);
-
-  /** Whether the editor holds text the file does not, outside a question (which has its own answer). */
-  const unsavedHere = useCallback((): boolean => {
-    if (statusRef.current.kind === "conflict") return false;
-    const mine = onScreenRef.current();
-    return mine !== null && mine !== held.current?.text;
-  }, []);
-
-  /** A question is about the file as it is now: an outside write while it stands moves what *Use
-      theirs* takes and the base *Keep mine* writes over, and never the editor, which holds mine (#588). */
-  const askAgain = useCallback((got: { text: string; base: string }) => {
-    setStatus((st) =>
-      st.kind === "conflict" && st.theirs.base !== got.base ? { ...st, theirs: heldOf(got.text, got.base) } : st,
-    );
   }, []);
 
   /* The other writer. Its own echo is dropped by sha1, as `useBoard` drops a board's. */
