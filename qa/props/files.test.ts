@@ -19,7 +19,6 @@ import { isItemType } from "../../src/board/types";
 import { parseTable } from "../../src/table/parse";
 import { stampItems } from "../../src/board/stamp";
 import { type Json, readBoard, readNote, readQuiz, writeBoard, writeNote, writeQuiz, writeTable } from "../../test/spec-model";
-import { finding } from "../finding";
 import { LIMIT, runs } from "../runs";
 import { plain, READ } from "./reading";
 import { docText } from "./vault-gen";
@@ -262,18 +261,10 @@ function opOn(text: string): fc.Arbitrary<Case> {
         spans: () => [point(items[i]!.end)],
       })),
     );
-    /* F-32: an item with no `#id` is named by its place (`md-2`), and a move takes it out before it looks
-       for the place: the op then lands by another item than the one it names. Only items that carry an
-       `#id` are moved here; the other kind is the finding's. */
-    /* A repeated `#id` is the same case: the second is named by its place too. */
-    const idx = items
-      .map((it, i) => (text.slice(it.start, it.end).split("\n", 1)[0]!.includes(`#${it.id}`) ? i : -1))
-      .filter((i) => i >= 0);
-    if (idx.length > 1) {
-      const some = fc.constantFrom(...idx);
+    if (items.length > 1) {
       arbs.push(
-        fc.tuple(some, fc.nat({ max: idx.length - 2 }), fc.boolean()).map<Case>(([i, n, before]) => {
-          const to = items[idx.filter((k) => k !== i)[n % (idx.length - 1)]!]!;
+        fc.tuple(pick, fc.nat({ max: items.length - 2 }), fc.boolean()).map<Case>(([i, n, before]) => {
+          const to = items.filter((_, k) => k !== i)[n % (items.length - 1)]!;
           return {
             name: "move",
             op: { id: items[i]!.id, move: before ? { before: to.id } : { after: to.id } },
@@ -320,9 +311,77 @@ describe("a board edit touches only its span (PR13)", () => {
   );
 });
 
+/* -- where a move lands ------------------------------------------------------------------------- */
+
+/**
+ * A board of cards with distinct bodies, some named and some by their place, some on a second page,
+ * and a patch of moves and removes over it. Every id is the one the *original* text gave the card, so
+ * the model is a list of bodies: removes out first, then each move on what the last one left.
+ */
+const movedBoard = fc
+  .array(fc.record({ named: fc.boolean(), second: fc.boolean() }), { minLength: 2, maxLength: 6 })
+  .chain((cards) => {
+    const card = fc.nat({ max: cards.length - 1 });
+    const where = fc.oneof(fc.constantFrom<"front" | "back">("front", "back"), fc.record({ before: fc.boolean(), to: card }));
+    return fc.record({
+      cards: fc.constant(cards),
+      moves: fc.array(fc.record({ from: card, where }), { minLength: 1, maxLength: 4 }),
+      removes: fc.uniqueArray(card, { maxLength: 2 }),
+    });
+  });
+
+/** One move on the model: the list as it was, when there is nothing to move or nothing to move against. */
+function reorder(
+  model: number[],
+  cards: { second: boolean }[],
+  from: number,
+  where: "front" | "back" | { before: boolean; to: number },
+): number[] {
+  const rest = model.filter((i) => i !== from);
+  if (rest.length === model.length) return model;
+  const onPage = rest.filter((i) => cards[i]!.second === cards[from]!.second);
+  const to = typeof where === "string" ? (where === "front" ? onPage.at(-1) : onPage[0]) : where.to;
+  const at = to === undefined ? -1 : rest.indexOf(to);
+  if (at < 0) return model;
+  const cut = at + Number(typeof where === "string" ? where === "front" : !where.before);
+  return [...rest.slice(0, cut), from, ...rest.slice(cut)];
+}
+
+describe("a move lands where its ids said (PR13)", () => {
+  it(
+    "cards with and without an `#id`, several moves and removes in one patch",
+    () => {
+      fc.assert(
+        fc.property(movedBoard, ({ cards, moves, removes }) => {
+          const text = cards
+            .map((c, i) => `\`\`\`md {${c.named ? `#c${i} ` : ""}${c.second ? "page=two " : ""}x=${i}}\ncard ${i}\n\`\`\``)
+            .join("\n\n");
+          const ids = locateItems(text, isItemType).items.map((it) => it.id);
+          const gone = new Set(removes);
+          let model = cards.map((_, i) => i).filter((i) => !gone.has(i));
+          const ops: PatchOp[] = removes.map((i) => ({ id: ids[i]!, remove: true }));
+          for (const { from, where } of moves) {
+            const move =
+              typeof where === "string" ? where : where.before ? { before: ids[where.to]! } : { after: ids[where.to]! };
+            ops.push({ id: ids[from]!, move });
+            model = reorder(model, cards, from, where);
+          }
+          const done = applyPatch(text, ops);
+          expect(done.ok, JSON.stringify(ops)).toBe(true);
+          if (!done.ok) return;
+          const order = [...done.text.matchAll(/^card (\d)$/gm)].map((m) => Number(m[1]));
+          expect(order, `${JSON.stringify(ops)}\n${text}`).toEqual(model);
+        }),
+        { numRuns: runs() },
+      );
+    },
+    LIMIT,
+  );
+});
+
 /* -- findings ---------------------------------------------------------------------------------- */
 
-finding("F-32", 901, "a move puts the item after the one it names, an item with no `#id` included", () => {
+it("F-32 (#901) a move puts the item after the one it names, an item with no `#id` included", () => {
   const board = (ids: [string, string, string]): string =>
     `---\ntitle: T\n---\n\n${["A", "B", "C"].map((b, i) => `\`\`\`md {${ids[i]}x=${i + 1} y=${i + 1}}\n${b}\n\`\`\``).join("\n\n")}\n`;
   /* Three cards with no `#id`: the file names them by their place, `md-1`, `md-2`, `md-3`. */
