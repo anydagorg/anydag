@@ -117,10 +117,15 @@ function kept(m: Model, r: Real): void {
   const page = r.left ? [] : [r.store.shown() ?? "", r.store.asking()?.mine ?? ""];
   const places = [r.server.text ?? "", ...r.server.trash, ...page, ...unsavedNow().map((u) => u.text)];
   const lost = [...m.typed].filter((t) => !places.some((p) => has(p, t)));
+  if (!lost.length) return;
   /* A file another writer deleted takes what was typed since its last save with it — said, by the
-     file's card or the failed line, is all a page can do (#583's expected behaviour). */
-  if (lost.length && !(r.server.text === null && FORMS.includes(r.store.stand())))
-    fail("P1", `typed ${lost.join(", ")} is nowhere: not in the file, the trash, the screen or the conflict view`, m, r);
+     file's card or the failed line, is all a page can do (#583's expected behaviour). It is gone with
+     the file, as *Use theirs* gives it up: a page opened later is not asked for it. */
+  if (r.server.text === null && FORMS.includes(r.store.stand())) {
+    for (const t of lost) m.typed.delete(t);
+    return;
+  }
+  fail("P1", `typed ${lost.join(", ")} is nowhere: not in the file, the trash, the screen or the conflict view`, m, r);
 }
 
 /** P2 and P3, at a stop. */
