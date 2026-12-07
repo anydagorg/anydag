@@ -5,7 +5,7 @@
 # browser, no network.
 #
 # **The Rust core is a job of its own** (`core`, #640): cargo's checks and the two listings held to
-# each other, on Linux and macOS.
+# each other, on Linux (macOS too once it ships again, #1021).
 #
 # **Its halves run side by side** (#258): `fast tier` is `checks.sh static` (seven seconds behind the
 # install), `unit` is `checks.sh unit`, and the watched store contracts are a job of their own. In
@@ -160,14 +160,16 @@ jobs:
   # listings held to each other (`test/server/core-listing.test.ts`) on each system the binding is
   # built for — a stat is the system's, so the equality is proved per system. `ANYDAG_CORE=on` makes
   # a missing binding a failure there rather than a skip. On Linux the store's contracts then run
-  # with every listing the core's, as the watched job runs them over a kept listing. Windows is not
+  # with every listing the core's, as the watched job runs them over a kept listing. Linux only for
+  # now (#1021): AnyDag ships for Linux alone, and a macOS runner held up the merge queue for ten
+  # minutes at a time. Put `macos-latest` back in the matrix when macOS ships again. Windows is not
   # built yet (`docs/architecture/core.md`). The runners carry rustup.
   core:
     name: core (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     env:
