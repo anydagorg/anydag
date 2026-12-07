@@ -627,6 +627,85 @@ describe("after a save", () => {
   });
 });
 
+/*
+ * A definition line somebody typed in (#423). A definition opens as a paragraph of its own text, so
+ * it can be typed in; written back as a paragraph, the house form escaped it into words and every
+ * `[text][id]` that used it lost its URL. It is written as the definition it still is.
+ */
+describe("a definition typed in", () => {
+  const md =
+    'A [ref link][r1] and a footnote.[^1]\n\n[r1]: https://example.com "A title"\n[^1]: The footnote text.\n\nLast paragraph.\n';
+  const text = (b: NoteBlock): string =>
+    Array.isArray(b.content) ? b.content.map((c) => (c.type === "text" ? c.text : "?")).join("") : "";
+  const typed = (doc: NoteBlock[], from: string, to: (t: string) => string): NoteBlock[] =>
+    doc.map((b) => (text(b) === from ? { ...b, content: [{ type: "text" as const, text: to(text(b)), styles: {} }] } : b));
+  const open = async () => {
+    const { blocks, loaded } = load(md);
+    const doc = await hold(blocks);
+    return { doc, settled: settle(loaded, doc) };
+  };
+
+  it("keeps a definition a space was typed at the end of, and every other byte", async () => {
+    /* The issue's steps: click at the end of the `[r1]: …` line, type a space. */
+    const { doc, settled } = await open();
+    const edited = typed(doc, '[r1]: https://example.com "A title"', (t) => `${t} `);
+    const after = saved(settled, edited);
+    expect(after.body).toBe(md);
+    expect(drawn(after.body)).toContain('<a href="https://example.com" title="A title">ref link</a>');
+    expect(save(after.loaded, edited)).toBe(after.body);
+  });
+
+  it("writes an edited definition as the definition it now is, and nothing else", async () => {
+    const { doc, settled } = await open();
+    const edited = typed(doc, '[r1]: https://example.com "A title"', () => "[r1]: https://example.org");
+    const after = saved(settled, edited);
+    expect(after.body).toBe(md.replace('https://example.com "A title"', "https://example.org"));
+    expect(drawn(after.body)).toContain('<a href="https://example.org">ref link</a>');
+    /* Reopened, it is the same blocks and writes the same bytes. */
+    const again = load(after.body);
+    const reopened = await hold(again.blocks);
+    expect(save(settle(again.loaded, reopened), reopened)).toBe(after.body);
+  });
+
+  it("keeps a footnote definition typed in", async () => {
+    const { doc, settled } = await open();
+    const edited = typed(doc, "[^1]: The footnote text.", () => "[^1]: The footnote, edited.");
+    expect(saved(settled, edited).body).toBe(md.replace("The footnote text.", "The footnote, edited."));
+  });
+
+  it("keeps a definition whose URL the editor made a link", async () => {
+    const { doc, settled } = await open();
+    const edited = doc.map((b) =>
+      text(b).startsWith("[r1]:")
+        ? {
+            ...b,
+            content: [
+              { type: "text" as const, text: "[r1]: ", styles: {} },
+              {
+                type: "link" as const,
+                href: "https://example.net",
+                content: [{ type: "text" as const, text: "https://example.net", styles: {} }],
+              },
+            ],
+          }
+        : b,
+    );
+    expect(saved(settled, edited).body).toBe(md.replace('https://example.com "A title"', "https://example.net"));
+  });
+
+  it("writes as words a line that is no longer a definition, or carries a mark", async () => {
+    const { doc, settled } = await open();
+    const broken = typed(doc, '[r1]: https://example.com "A title"', () => "[r1] is gone");
+    expect(saved(settled, broken).body).toContain("\n\n\\[r1] is gone\n");
+    const marked = doc.map((b) =>
+      text(b).startsWith("[r1]:")
+        ? { ...b, content: [{ type: "text" as const, text: "[r1]: https://example.com", styles: { bold: true } }] }
+        : b,
+    );
+    expect(saved(settled, marked).body).not.toContain("\n[r1]: https://example.com\n");
+  });
+});
+
 describe("an outside write", () => {
   it("keeps the blocks whose bytes did not change, and inserts only what is new", async () => {
     const before = "One.\n\nTwo.\n\nThree.\n";
