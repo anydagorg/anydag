@@ -58,3 +58,38 @@ export function useCalendarHand(hand: CalendarHand, live: boolean): void {
     };
   }, [live]);
 }
+
+/**
+ * A create from the Calendar's row that did not land (#984, #983). It is said by the shell, above
+ * every page, in the toast every create that did not land is said in (`NotMade.tsx`): the row it was
+ * typed in may be gone by the answer — the range or the view changed, or the Calendar's tab was left
+ * — and the toast still says why, with the title and *Try again*.
+ */
+export interface EventRefused {
+  event: TypedEvent;
+  home: EventHome;
+  /** The day it was typed on, where the made event is taken in hand. */
+  day: string;
+  /** `boardCall`'s sentence. */
+  why: string;
+  /** *Try again* through the row it was typed in, when that row is still there; `false` when it is not. */
+  again(): boolean;
+}
+
+let teller: ((refused: EventRefused) => () => void) | null = null;
+
+/** Say that an event did not land; what is returned takes the toast back, when the row tries again. */
+export const tellRefused = (refused: EventRefused): (() => void) => teller?.(refused) ?? (() => {});
+
+/** The shell's: say every refused event, while it is mounted. */
+export function useRefusedTeller(tell: (refused: EventRefused) => () => void): void {
+  const ref = useRef(tell);
+  ref.current = tell;
+  useEffect(() => {
+    const mine = (refused: EventRefused) => ref.current(refused);
+    teller = mine;
+    return () => {
+      if (teller === mine) teller = null;
+    };
+  }, []);
+}

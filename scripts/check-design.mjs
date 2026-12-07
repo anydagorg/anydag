@@ -816,7 +816,7 @@ const CALENDAR_PART = /\.dag-(?:calendar|calside|cal-|eventbar)|\[data-dag-(?:ca
 const CALENDAR_NEUTRALS = new Set(["ink", "slate", "paper", "paper100", "paper200", "card", "outline", "outlineSoft", "shadow"]);
 const CALENDAR_ACCENT_ON =
   /:focus|\[data-dag-cal-picked\]|^\.dag-cal-hrs__ghost$|^\.dag-cal-add__words$|^\.dag-cal-hrs__column > \.dag-cal-add$|^\.dag-cal-hrs__drawing$|^a\.dag-eventbar__place$/;
-const CALENDAR_DANGER_ON = /overdue\]|="overdue"\]|\.dag-cal-menu__danger|\[data-dag-cal-add-problem\]/;
+const CALENDAR_DANGER_ON = /overdue\]|="overdue"\]|\.dag-cal-menu__danger/;
 const CALENDAR_TODAY = [
   ".dag-cal-day[data-today] .dag-cal-day__num",
   ".dag-cal-list__day[data-today] .dag-cal-list__n",

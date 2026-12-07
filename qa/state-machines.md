@@ -116,7 +116,7 @@ States: `single`, `series` (`repeat:`), `series with skips`, `ended` (`until:`);
 | *this one* on a day the series is not on, or already moved | — | 400 | held |
 | two *this one* moves of one day at once | — | one copy, the other 409 | held |
 | *all*: the series moved | — | until and skip move with it | not run |
-| a refused new event | — | what was typed is kept, and the page says what to change | held in the model (#834): #809 replaced the New event card with the event row, which keeps its words; #611 does not reproduce, and `e2e/calendar.spec.ts` holds it in a browser. A range changed while the create is out drops the row (#984) |
+| a refused new event | — | what was typed is kept, and the page says what to change | held in the model (#834): #809 replaced the New event card with the event row, which keeps its words; #611 does not reproduce, and `e2e/calendar.spec.ts` holds it in a browser. A range changed while the create is out drops the row, and the refusal is still said, in the shell's *Not made* toast with *Try again* (#984, fixed; the model's *next week* step) |
 
 ## SM-SAVE — a document open, edited, saved, in conflict
 

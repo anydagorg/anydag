@@ -697,7 +697,6 @@ html[data-dag-cal-pulling] * { cursor: ew-resize !important; }
 .dag-cal-add__words::placeholder { color: var(--dag-color-slate); }
 .dag-cal-add__words:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
 .dag-cal-add__reads { margin: 0; padding: 1px 7px; font-size: var(--chrome-text-xs); line-height: 1.35; color: var(--dag-color-slate); overflow-wrap: anywhere; }
-.dag-cal-add__reads[data-dag-cal-add-problem] { color: var(--dag-color-dangerText); }
 .dag-cal-list__rows > .dag-cal-add { margin: 2px 3px; }
 /* Over a month's week or the strip, whose lines are 24px: what is read back lies over the line
    below, on the card so it reads there. */

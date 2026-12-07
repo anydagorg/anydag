@@ -20,7 +20,7 @@ import { readAs, readTyped, retimed, typedEvent, type TypedTime } from "@/calend
 import { refuseLocked } from "@/settings/lock";
 
 import { useCommands, type RunCommand } from "./commands";
-import { makeEvent, useCalendarHand, type EventHome } from "./eventMake";
+import { makeEvent, tellRefused, useCalendarHand, type EventHome } from "./eventMake";
 import { useTabActive } from "./tabs/keep";
 import { isTyping } from "./taskList";
 
@@ -29,6 +29,9 @@ import { isTyping } from "./taskList";
  * a day, a drag over empty hours or *New event* opens it in that day. A time typed first is its time
  * (`src/calendar/typed.ts`), Enter makes it, Escape leaves nothing, and a row left with no name
  * closes and makes no file. The event made is in hand: its item takes the focus once the list has it.
+ * A create that did not land keeps the words in the row and is said by the shell's toast, *Not made*
+ * with *Try again* (`tellRefused`, #983), which outlives the row when the range changed before the
+ * answer (#984).
  *
  * One row at a time, the Calendar page's. Each drawing — a list's day, the hours' column and strip, a
  * month's week, a phone's list — asks {@link useEventRows} whether the row is in it and draws
@@ -45,8 +48,6 @@ export interface Row {
   /** The time it was drawn at in Hours, which puts it in that day's column. */
   at?: TypedTime;
   busy: boolean;
-  /** Why the last try did not land, in the server's words. */
-  problem: string | null;
 }
 
 export interface EventRows {
@@ -234,34 +235,51 @@ function useRow(of: Page) {
   const down = usePointerDown();
   const drop = useCallback((seq: number) => setRow((was) => (was?.seq === seq ? null : was)), []);
   const setComing = useComing(page, of.listed, row, drop);
-  /* Another range is another page of days: the row goes with the one it was in. */
+  /* Another range is another page of days: the row goes with the one it was in. A create still out
+     is said by the toast whatever it answers, so the row need not wait for it (#984). */
   useEffect(() => setRow(null), [of.first, of.last, of.view]);
+  /* A page taken down has no row to try again in: the toast makes it. */
+  useEffect(
+    () => () => {
+      now.current = null;
+    },
+    [],
+  );
 
   const open = useCallback(
     (day: string, last: string = day, at?: TypedTime) => {
       if (page.current.locked) return void refuseLocked();
-      /* A create in flight keeps its row: a refusal has to be said somewhere. */
+      /* A create in flight keeps its row: its words are read only until the answer. */
       if (now.current?.busy) return;
       back.note();
       const seq = ++count.current;
       const had = now.current && readTyped(now.current.words).name ? now.current.words : "";
       const words = at ? retimed(had, at) : had;
-      setRow({ seq, day, last: last > day ? last : day, at, words, busy: false, problem: null });
+      setRow({ seq, day, last: last > day ? last : day, at, words, busy: false });
     },
     [back],
   );
-  const type = useCallback((words: string) => setRow((was) => was && { ...was, words, problem: null }), []);
+  const type = useCallback((words: string) => setRow((was) => was && { ...was, words }), []);
+  /* The toast of the last refusal, taken back when the row tries again. */
+  const told = useRef(() => {});
   const make = useCallback(async () => {
     const was = now.current;
     if (!was || was.busy) return;
     const event = typedEvent(was.words, was.day, was.last);
     if (!event) return;
     if (page.current.locked) return void refuseLocked();
-    setRow({ ...was, busy: true, problem: null });
-    const made = await makeEvent(event, page.current.home);
-    if ("error" in made) setRow((r) => (r?.seq === was.seq ? { ...r, busy: false, problem: made.error } : r));
-    else setComing({ name: made.name, day: was.day, seq: was.seq });
+    told.current();
+    setRow({ ...was, busy: true });
+    const home = page.current.home;
+    const made = await makeEvent(event, home);
+    if (!("error" in made)) return setComing({ name: made.name, day: was.day, seq: was.seq });
+    setRow((r) => (r?.seq === was.seq ? { ...r, busy: false } : r));
+    /* Try again is the row's Enter while the row stands, and the toast's own make once it is gone. */
+    const again = () => now.current?.seq === was.seq && (void remake.current(), true);
+    told.current = tellRefused({ event, home, day: was.day, why: made.error, again });
   }, [setComing]);
+  const remake = useRef(make);
+  remake.current = make;
   const leave = useCallback(
     (seq: number) => {
       const close = () => setRow((was) => (was?.seq === seq && !was.busy && !readTyped(was.words).name ? null : was));
@@ -397,15 +415,9 @@ export function EventRow({
           if (document.activeElement !== e.target) rows.leave(row.seq);
         }}
       />
-      {row.problem ? (
-        <p id={id} className="dag-cal-add__reads" role="alert" data-dag-cal-add-problem="">
-          {row.problem}
-        </p>
-      ) : (
-        <p id={id} className="dag-cal-add__reads dag-voice-fact" data-dag-cal-add-reads="">
-          {readAs(row.words, row.last > row.day ? dayWords(row.last) : undefined)}
-        </p>
-      )}
+      <p id={id} className="dag-cal-add__reads dag-voice-fact" data-dag-cal-add-reads="">
+        {readAs(row.words, row.last > row.day ? dayWords(row.last) : undefined)}
+      </p>
     </div>
   );
 }

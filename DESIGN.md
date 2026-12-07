@@ -178,7 +178,7 @@ state.
 | The thing whose card is open | `paper200` and heavy | nothing yet: the card is #745's |
 | A menu, and the jump month's card | `card` with an `outline` border and a menu's shadow (`ui.elevation.overlay`) | `dag-cal-menu`, `dag-cal-jump__card` |
 | The row the keys are on | the `accent` ring | `--focus-ring-inset` |
-| A row being typed: an event made as a row | its field on `card` with an `accent` border and the ring; in Hours the row is the drop target's `accentSoft`, and the hours a drag draws are `accentSoft` with an `accent` outline; what it reads back is `slate`, and a problem in it `dangerText` (#746) | `dag-cal-add__words`, `dag-cal-add__reads`, `dag-cal-hrs__drawing` |
+| A row being typed: an event made as a row | its field on `card` with an `accent` border and the ring; in Hours the row is the drop target's `accentSoft`, and the hours a drag draws are `accentSoft` with an `accent` outline; what it reads back is `slate` (#746); a create that did not land is the *Not made* toast (#983) | `dag-cal-add__words`, `dag-cal-add__reads`, `dag-cal-hrs__drawing` |
 | A day a thing is dragged onto, or a range drawn over days | `accentSoft` with an `accent` outline (T7.0) | `data-dag-cal-picked`; a week's cell takes no drop until #747 |
 | The block a drag in Hours would land as | `accentSoft` with a dashed `accent` outline: a drop target drawn where it would land (#811) | `dag-cal-hrs__ghost` |
 | *New event* | `accent` with `card` text: the one strong shape | `dag-calendar__make` |
@@ -191,8 +191,8 @@ state.
 - **The accent appears on the calendar only** on *New event*, a focus ring,
   a row being typed, a drop target and a link.
 - **`dangerText` is *Overdue***, and besides it only danger's own job: a menu's *Move to trash*
-  under the pointer, and the notice of a write that was refused, which is what a row being typed says
-  when its words cannot be made an event.
+  under the pointer. A row being typed whose event was not made says so in the toast every create
+  that did not land is said in, not in the row (#983).
 - `npm run check:design` holds this: no rule for a part of the calendar reads a theme colour with a
   hue other than the accent and `dangerText`, nor a tag's own hue or a tint; the accent is on a
   focus ring, a day a drag marks, the block a drag in Hours would land as, a row being typed, the one strong button and a link; `dangerText` is on *Overdue* or a destructive
@@ -1063,7 +1063,10 @@ will stand.
   things to buy* is a name; with no time the event is all day. **A time needs a colon**, on the
   24-hour clock, and may say its end after a dash (*14:00-15:30*).
 - **Under the field, what Enter would make is said in words** (`dag-cal-add__reads`): *All day*, or
-  the hours. A create that did not land says why there, and the words stay.
+  the hours. **A create that did not land keeps the words in the row** and is said in the one form
+  for it (#665, #983), the toast *Not made: <title>. <why>* with *Try again* (`NotMade.tsx`), as the
+  New task row says it. The toast is the shell's, so a refusal that answers after the range, the view
+  or the tab changed is still said, and *Try again* makes the event as typed on its own day (#984).
 - **`Enter` makes it, `Escape` leaves nothing**, and **a row left with no name closes and makes no
   file**. One row at a time; its name goes with it to another day pressed.
 - **The event made is in hand**: its item takes the focus, so `Enter` opens it. Nothing else opens.

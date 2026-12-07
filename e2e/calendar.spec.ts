@@ -432,23 +432,31 @@ test("a time typed first is the event's, on the day pressed; 3 things to buy is 
   expect(read("3 things to buy")).toMatch(joined("kind: event\\nstart: 2031-03-12\\n"));
 });
 
-test("a create that did not land keeps the row and its words and says why, and Enter again makes it (#611)", async ({ page }) => {
+test("a create that did not land keeps the row and its words and says why in a toast, and Enter again makes it (#611, #983)", async ({
+  page,
+}) => {
   await week(page);
   await pressDay(page, "2031-03-12");
   await rowOn(page, "2031-03-12");
   await rowWords(page).fill("9:00 Launch");
   const create = (url: URL) => url.pathname === "/__board/create";
-  const problem = page.locator("[data-dag-cal-add-problem]");
+  /* The one form a create that did not land is said in (#665): the toast, with Try again. */
+  const notMade = page.locator('[data-dag-caught-refused][role="alert"]');
 
   /* Refused in the server's words, and then no server at all. */
   await page.route(create, (route) => route.fulfill({ status: 400, json: { error: "That name is refused." } }));
   await rowWords(page).press("Enter");
-  await expect(problem).toHaveText("That name is refused.");
+  await expect(notMade).toHaveCount(1);
+  await expect(notMade).toContainText("Not made: Launch. That name is refused.");
+  await expect(notMade.locator("[data-dag-caught-retry]")).toBeVisible();
   await expect(rowWords(page)).toHaveValue("9:00 Launch");
+  await expect(rowWords(page)).toBeFocused();
   await page.unroute(create);
   await page.route(create, (route) => route.abort("connectionrefused"));
   await rowWords(page).press("Enter");
-  await expect(problem).toHaveText("The server did not answer. Try again.");
+  /* The second refusal takes the first's place: one toast, of the last try. */
+  await expect(notMade).toHaveCount(1);
+  await expect(notMade).toContainText("The server did not answer. Try again.");
   await rowOn(page, "2031-03-12");
   await expect(rowWords(page)).toHaveValue("9:00 Launch");
   expect(read("Launch")).toBe("");
@@ -457,8 +465,49 @@ test("a create that did not land keeps the row and its words and says why, and E
   await rowWords(page).press("Enter");
   await expect(made(page, "Launch")).toBeFocused();
   await expect(newRow(page)).toHaveCount(0);
+  await expect(notMade).toHaveCount(0);
   expect(read("Launch")).toContain("start: 2031-03-12T09:00");
   /* Chromium prints each of the two failed requests in its own words. */
+  problems = problems.filter((p) => !p.startsWith("Failed to load resource"));
+});
+
+test("a create refused after the range changed is still said, with its title and Try again, which makes it (#984)", {
+  tag: ["@J-EVENTS"],
+}, async ({ page }) => {
+  await week(page);
+  const cal = page.locator("[data-dag-calendar]");
+  const first = await cal.getAttribute("data-dag-calendar-first");
+  await pressDay(page, "2031-03-12");
+  await rowOn(page, "2031-03-12");
+  await rowWords(page).fill("9:00 Launch");
+  const create = (url: URL) => url.pathname === "/__board/create";
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route(create, async (route) => {
+    await held;
+    await route.fulfill({ status: 400, json: { error: "That name is refused." } });
+  });
+
+  /* Enter, the next week before the server answers, and then the refusal. */
+  await rowWords(page).press("Enter");
+  await page.locator("[data-dag-calendar-next]").click();
+  await expect(cal).not.toHaveAttribute("data-dag-calendar-first", first ?? "");
+  await expect(newRow(page)).toHaveCount(0);
+  answer();
+  const notMade = page.locator('[data-dag-caught-refused][role="alert"]');
+  await expect(notMade).toContainText("Not made: Launch. That name is refused.");
+  expect(read("Launch")).toBe("");
+
+  /* Try again makes the event as it was typed, on its own day, from the toast. */
+  await page.unroute(create);
+  await notMade.locator("[data-dag-caught-retry]").click();
+  await expect(notMade).toHaveCount(0);
+  await expect(page.locator(`[data-dag-caught-event="${folder}/Launch"]`)).toBeVisible();
+  expect(read("Launch")).toContain("start: 2031-03-12T09:00");
+  await page.locator("[data-dag-calendar-prev]").click();
+  await expect(made(page, "Launch")).toBeVisible();
   problems = problems.filter((p) => !p.startsWith("Failed to load resource"));
 });
 

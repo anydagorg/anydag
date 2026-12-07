@@ -471,8 +471,6 @@ const KNOWN: Record<string, string> = {
   "J-TABLES · table · locked": "#848: what was being typed when another tab locks is dropped",
   "J-QUIZZES · quiz · locked": "#848: what was being typed when another tab locks is dropped",
   "J-FILES · rename · locked": "#848: what was being typed when another tab locks is dropped",
-  "J-EVENTS · event card · refused": "#983: the event row says it under its field, not in a form, with no next step",
-  "J-EVENTS · event card · server gone": "#983: the event row says it under its field, not in a form",
   "J-SETTINGS · Settings · refused": "#616: a refused preferences save is treated as saved",
   "J-SETTINGS · Settings · server gone": "#616: a refused preferences save is treated as saved",
   "J-FILES · move · refused": "#631: a refused single-file move says nothing",
