@@ -379,7 +379,7 @@ const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 
  * **`settled`** narrows one step: opening another board *in the tab in front* first lets every held
  * answer come back and the debounce fire, and then lets the new board's read come back, before the
  * next step. That is the one move every open finding of PR15 needs — F-18 (#585), F-19 (#586),
- * F-20 (#587), F-21 (#589), F-22 (#882) — so the gate's property keeps looking everywhere else: a
+ * F-21 (#589) — so the gate's property keeps looking everywhere else: a
  * tab switch with anything in flight, answers in any order on one board, writes racing writes, Escape.
  * The pull request that fixes the last of them drops it.
  */
@@ -469,7 +469,7 @@ export async function runPage(s: fc.Scheduler, steps: readonly Step[], { settled
     if (other) tabs = activate(setPlace(tabs, other.id, place), other.id);
     else if (tab) tabs = openTab(tabs, place, tabId());
     else if (settled) {
-      /* F-18…F-22, held: see `settled` above. */
+      /* F-18, F-19 and F-21, held: see `settled` above. */
       await drain();
       tabs = setPlace(tabs, activeTab(tabs).id, place);
       draw();

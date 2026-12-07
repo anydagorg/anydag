@@ -42,9 +42,9 @@ test names its issue.
 | F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825, fixed (#865) |
 | F-18 | J-BOARDS | A *Change with AI* answered after a board switch is proposed on the new board's item with the same id, and Accept writes it there | async result on the wrong document | high | #585 (found again by PR15) |
 | F-19 | J-BOARDS | A prompt card's Generate answered after a board switch replaces the new board's card with the same id | async result on the wrong document | high | #586 (found again by PR15) |
-| F-20 | J-BOARDS | A write answered after a board switch is adopted under the new name: the page on B holds A's text and base | async result on the wrong document | high | #587 (found again by PR15) |
+| F-20 | J-BOARDS | A write answered after a board switch is adopted under the new name: the page on B holds A's text and base | async result on the wrong document | high | #587 (found again by PR15), fixed (#PR1) |
 | F-21 | J-BOARDS | A panel edit still pending when the board changes is written onto the board switched to | async result on the wrong document | high | #589 (found again by PR15) |
-| F-22 | J-BOARDS | An edit made while the next board loads is sent to it with the old board's base, rebased, and written into it | async result on the wrong document | high | #882 |
+| F-22 | J-BOARDS | An edit made while the next board loads is sent to it with the old board's base, rebased, and written into it | async result on the wrong document | high | #882, fixed (#PR1) |
 | F-12 | J-NOTES | What is typed into a note while a save that merges is out is dropped by the merge's `adopt` | data loss | major | #884 |
 | F-15 | J-NOTES | After a save that failed and is not retried, an outside write replaces the note's unsaved text | data loss | major | #887 (#588 is the conflict state) |
 | F-16 | J-NOTES, J-TABLES, J-QUIZZES | *Use theirs* shows the file as it was at the conflict, not as it is now, and says nothing | wrong state | minor | #888 |
@@ -362,6 +362,11 @@ arrives. *Where a board's identity lives* in [`README.md`](README.md) says where
   the newest handle, F-21).
 - **Issues:** #585, #586, #587, #589, #882. #883 is the seam the model could not reach: the
   rewrite's state lives only in `App.tsx`, so the model runs a transcription of it.
+- **Fixed:** F-20 (#587) and F-22 (#882) by #PR1: a `Doc` (`useBoard.ts`) is the board a write is
+  about. A write takes the one it was queued on and goes to that board with that board's base, and
+  its answer is drawn, and handed back for an undo entry, only while that board is still the page's.
+  Their tests are plain ones. The model's first shrink of F-19 let the model answer before B's read,
+  which was F-22's case; it is a plain test beside F-22's, and F-19 replays the order its issue names.
 
 ## Also seen (not new, or not a bug)
 
