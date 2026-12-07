@@ -21,6 +21,7 @@ import { autoUpdater } from "electron-updater";
 /* The one module the shell borrows from the server: where `~/.anydag/` is, so the keys, the
    `server.json` readback and the shim live where the server writes them. */
 import { homeDir } from "../server/home";
+import { stopChild, watchChild } from "./child";
 import { channelFeed, RELEASES } from "./feed";
 import { forward } from "./forward";
 import { serverHasStarted } from "./launch";
@@ -146,21 +147,28 @@ async function startServer(folder: string | null): Promise<void> {
   /* The IPC channel is how the server is asked to stop: Windows has no SIGTERM to send — `kill()`
      there is TerminateProcess, which leaves `server.json` behind and the index mid-write — and a
      channel that closes because this process died takes the server with it on every system. */
-  child = spawn(process.execPath, args, { env, stdio: ["ignore", "pipe", "pipe", "ipc"], windowsHide: true });
-  child.stderr?.setEncoding("utf8");
-  child.stderr?.on("data", (chunk: string) => console.error(`anydag-server: ${chunk}`));
-  child.on("error", (e) => {
-    console.error(`anydag: could not spawn the server: ${e.message}`);
-    if (!quitting && !SMOKE) dialog.showErrorBox("AnyDag", `The server could not start:\n${e.message}`);
-    app.quit();
-  });
-  child.on("exit", (code, signal) => {
-    if (quitting || !child) return;
-    console.error(`anydag: the server went (${code ?? signal}) — leaving with it.`);
-    child = null;
-    app.quit();
-  });
-  const port = await serverHasStarted(child.stdout, { pid: child.pid, token: serverToken, home: homeDir() });
+  const me = spawn(process.execPath, args, { env, stdio: ["ignore", "pipe", "pipe", "ipc"], windowsHide: true });
+  child = me;
+  me.stderr?.setEncoding("utf8");
+  me.stderr?.on("data", (chunk: string) => console.error(`anydag-server: ${chunk}`));
+  /* Each handler is about `me`, the child it was set on: a restart's old server that reports its exit
+     after the new one is up is not the server going (#629, `desktop/child.ts`). */
+  watchChild(
+    me,
+    () => child,
+    (code, signal) => {
+      if (quitting) return;
+      console.error(`anydag: the server went (${code ?? signal}) — leaving with it.`);
+      child = null;
+      app.quit();
+    },
+    (e) => {
+      console.error(`anydag: could not spawn the server: ${e.message}`);
+      if (!quitting && !SMOKE) dialog.showErrorBox("AnyDag", `The server could not start:\n${e.message}`);
+      app.quit();
+    },
+  );
+  const port = await serverHasStarted(me.stdout, { pid: me.pid, token: serverToken, home: homeDir() });
   if (!port) throw new Error("the server never said its port (20 s)");
   serverPort = port;
 }
@@ -200,29 +208,17 @@ function restartServer(): Promise<void> {
   return restarting;
 }
 
+/**
+ * Stop the server the app runs now: it is not the app's from this moment, so its exit is not read as
+ * the server going. Closing the channel is the server's own `quit` (`server/main.ts`) on every
+ * system; SIGTERM is the same on the two that have one, for a server started before it listened to
+ * the channel. Two seconds to leave, then SIGKILL — and the stop waits for that exit too, at most two
+ * more, so a restart spawns the next server after the old one is gone (`stopChild`).
+ */
 async function stopServer(): Promise<void> {
   const said = child;
   child = null;
-  if (!said) return;
-  if (said.exitCode !== null || said.signalCode !== null) return;
-  /* Closing the channel is the server's own `quit` (`server/main.ts`) on every system; SIGTERM is
-     the same on the two that have one, for a server started before it listened to the channel. */
-  if (said.connected) said.disconnect();
-  if (process.platform !== "win32") said.kill("SIGTERM");
-  await new Promise<void>((resolve) => {
-    const timer = setTimeout(() => {
-      try {
-        said.kill("SIGKILL");
-      } catch {
-        /* already gone */
-      }
-      resolve();
-    }, 2_000);
-    said.once("exit", () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
+  if (said) await stopChild(said);
 }
 
 /* -- the keys, encrypted at rest ------------------------------------------------------------ */
