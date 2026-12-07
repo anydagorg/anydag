@@ -2440,7 +2440,7 @@
         },
         "responses": {
           "200": {
-            "description": "Each quiz's records after them (`stats: {}` when none were sent).",
+            "description": "Each quiz's records after them (`stats: {}` when none were sent), and in `gone` the quizzes the vault no longer lists, whose answers were not recorded.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2510,11 +2510,18 @@
                             },
                             "description": "Each question's record, by its id, and whether Mistakes asks it."
                           }
+                        },
+                        "gone": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         }
                       },
                       "required": [
                         "graduate",
-                        "stats"
+                        "stats",
+                        "gone"
                       ]
                     }
                   ]
@@ -2553,7 +2560,7 @@
             }
           },
           "404": {
-            "description": "A quiz the vault does not list. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
+            "description": "No answer names a quiz the vault lists: nothing was recorded. A batch with some is recorded, and the rest named in `gone`. No vault is open, or `?vault=` names one that is not: `{code: \"vault\"}`.",
             "content": {
               "application/json": {
                 "schema": {

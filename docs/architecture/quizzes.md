@@ -76,6 +76,11 @@ Eighteen things are load-bearing:
 - **An answer is an event.** The page queues a list, never a map, flushes on a debounce, at a run's
   end and on `pagehide`, and a landed flush says `dag:practice`; every reader of Mistakes on a page
   shares one fetch, so a board of quiz cards is one request.
+- **A batch is recorded per quiz, and every answer learns what became of it** (#931). A folder's run
+  queues answers to several quizzes, and one may be deleted while they wait: `POST /api/practice`
+  records the answers to every quiz the vault lists and names the rest in `gone` (a 404 only when it
+  lists none). `answer()` returns a promise of the answer's fate — `recorded`, `gone` or `refused` —
+  and the run's end counts only what was recorded and says, in a sentence of its own, what was not.
 - **A run asks what the quiz said when it started**, and the Mistakes run reads the pool once and
   again only on Again — both move under every answer, and a run that followed them would restart
   itself.

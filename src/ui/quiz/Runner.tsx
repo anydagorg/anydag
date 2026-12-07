@@ -9,6 +9,7 @@ import { StateForm } from "@/ui/StateForm";
 import type { PageHeader } from "@/ui/Toolbar";
 
 import { Asked, isBlock, OptionText } from "./Asked";
+import type { Fate } from "./practice";
 import { QuizMarkdown } from "./QuizMarkdown";
 import { answerIn, goTo, judgeIn, pickIn, revealIn, skippedIn, startRound, tally, typeIn, type Round } from "./round";
 
@@ -79,8 +80,11 @@ interface Props {
   title: string;
   /** The app's page header, which takes the count and the way out (#680). Absent on `?view=1`. */
   header?: PageHeader;
-  /** Record an answer, or nothing — a run on a share link records nowhere. */
-  record?(q: RunQuestion, correct: boolean): void;
+  /**
+   * Record an answer, or nothing — a run on a share link records nowhere. What it hands back, when
+   * it is a promise, says what became of the answer, and the end counts only what was recorded.
+   */
+  record?(q: RunQuestion, correct: boolean): Promise<Fate> | undefined;
   /** Draw each question's quiz above it: the Mistakes run asks from several. */
   showSource?: boolean;
   /** What the end offers, beside the run again. */
@@ -94,8 +98,17 @@ interface Props {
   exitLabel?: string;
   /** Said when there is nothing to ask. */
   empty?: ReactNode;
-  /** Said at the end about what the answers did, when something recorded them. */
+  /** Said at the end about what the answers did, counting only the ones recorded, when there are any. */
   after?(wrong: number, right: number): ReactNode;
+}
+
+/** Why answers given in a run were not recorded: their quiz deleted while they waited, or refused. */
+function unrecordedSentence(fates: readonly Fate[]): string {
+  const n = fates.length;
+  const answers = n === 1 ? "One answer was" : `${n} answers were`;
+  return fates.every((f) => f === "gone")
+    ? `${answers} not recorded: ${n === 1 ? "its quiz is" : "they answer a quiz that is"} no longer in the vault.`
+    : `${answers} not recorded: the app refused ${n === 1 ? "it" : "them"}.`;
 }
 
 const typingIn = (t: EventTarget | null): boolean => {
@@ -135,6 +148,14 @@ export function Runner({
   /* Which questions of which round have been recorded, set as the answer is given: two Enters
      before a redraw both see the question unanswered, and only one of them may record. */
   const recorded = useRef(new Set<string>());
+  /* The answers the record did not take — their quiz deleted while they waited (#931) — by the same
+     key, with their verdict: the end says what went into Mistakes, which is what was recorded. */
+  const [unrecorded, setUnrecorded] = useState<ReadonlyMap<string, { right: boolean; fate: Fate }>>(() => new Map());
+  const keep = useCallback((key: string, right: boolean, fate: Promise<Fate> | undefined) => {
+    void fate?.then((f) => {
+      if (f !== "recorded") setUnrecorded((m) => new Map(m).set(key, { right, fate: f }));
+    });
+  }, []);
   const done = state.finished;
   const at = state.at;
   const current = asked[at];
@@ -180,8 +201,8 @@ export function Runner({
     recorded.current.add(key);
     const right = isRight(current.question, picked);
     setState((r) => (r.at === at ? answerIn(r, right) : r));
-    record?.(current, right);
-  }, [current, checked, picked, round, at, record]);
+    keep(key, right, record?.(current, right));
+  }, [current, checked, picked, round, at, record, keep]);
 
   /* An open question's verdict is the person's, given once its model answer is showing. */
   const reveal = useCallback(() => setState((r) => revealIn(r)), []);
@@ -192,9 +213,9 @@ export function Runner({
       if (recorded.current.has(key)) return;
       recorded.current.add(key);
       setState((r) => (r.at === at ? judgeIn(r, right) : r));
-      record?.(current, right);
+      keep(key, right, record?.(current, right));
     },
-    [current, open, checked, shown, round, at, record],
+    [current, open, checked, shown, round, at, record, keep],
   );
 
   const next = useCallback(() => setState((r) => goTo(r, r.at + 1)), []);
@@ -288,6 +309,9 @@ export function Runner({
   if (done) {
     const { right, wrong, skipped } = tally(state);
     const left = skippedIn(state).map((i) => asked[i]!);
+    const lost = [...unrecorded].flatMap(([k, v]) => (k.startsWith(`${round}:`) ? [v] : []));
+    const lostWrong = lost.filter((v) => !v.right).length;
+    const kept = { wrong: wrong - lostWrong, right: right - (lost.length - lostWrong) };
     return framed(
       {},
       <div
@@ -305,7 +329,14 @@ export function Runner({
             {right} right, {wrong} wrong, {skipped} skipped
           </p>
         ) : null}
-        {record && after ? <p className="dag-run__note">{after(wrong, right)}</p> : null}
+        {record && after && (kept.wrong || kept.right || !lost.length) ? (
+          <p className="dag-run__note">{after(kept.wrong, kept.right)}</p>
+        ) : null}
+        {record && lost.length ? (
+          <p className="dag-run__note" data-dag-run-unrecorded={lost.length}>
+            {unrecordedSentence(lost.map((v) => v.fate))}
+          </p>
+        ) : null}
         <div className="dag-run__actions">
           {skipped ? (
             <button

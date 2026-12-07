@@ -2274,11 +2274,11 @@ Body (`application/json`): [`PracticeBody`](#schema-practicebody).
 
 | Status | Body | Description |
 |---|---|---|
-| 200 | { stats: {  } } or { graduate: integer; stats: object } | Each quiz's records after them (`stats: {}` when none were sent). |
+| 200 | { stats: {  } } or { graduate: integer; stats: object; gone: list of string } | Each quiz's records after them (`stats: {}` when none were sent), and in `gone` the quizzes the vault no longer lists, whose answers were not recorded. |
 | 400 | [`Refusal`](#schema-refusal) | An answer that is not one. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
-| 404 | [`Refusal`](#schema-refusal) | A quiz the vault does not list. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
+| 404 | [`Refusal`](#schema-refusal) | No answer names a quiz the vault lists: nothing was recorded. A batch with some is recorded, and the rest named in `gone`. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
 | 500 | `text/plain` | A defect in the server: its error is logged here, never sent. |
 

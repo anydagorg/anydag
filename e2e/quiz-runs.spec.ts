@@ -221,6 +221,43 @@ test("a folder of quizzes is one run, every answer recorded against its own quiz
   await expect(page.locator('[data-dag-run="asking"]')).toBeVisible();
 });
 
+test("a quiz deleted while a folder's answers wait costs only its own answers, and the end says so (#931)", async ({ page }) => {
+  const a = write("course/1-joins", "---\ntitle: 1 · Joins\n---\n\n## Join? {#qj}\n- [x] y\n- [ ] n\n");
+  const b = write("course/2-windows", "---\ntitle: 2 · Windows\n---\n\n## Window? {#qw}\n- [x] y\n- [ ] n\n");
+  const [ia, ib] = [await idOf(page, a), await idOf(page, b)];
+  /* No answer reaches the server until the second quiz is gone: both wait in one batch. */
+  let held = true;
+  await page.route("**/api/practice*", (route) =>
+    held && route.request().method() === "POST" ? route.abort() : route.fallback(),
+  );
+  await page.goto(`/?quizzes=1&run=${encodeURIComponent(`folder:${folder}/course`)}`);
+  await expect(page.locator(".dag-run__where")).toHaveText("Question 1 of 2");
+  for (const where of ["Question 2 of 2", null]) {
+    await page.locator("[data-dag-run-source]").click();
+    await page.keyboard.press("2");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Enter");
+    if (where) await expect(page.locator(".dag-run__where")).toHaveText(where);
+  }
+  await expect(page.locator("[data-dag-run-score]")).toHaveAttribute("data-dag-run-score", "0/2");
+  expect((await page.request.post("/__board/delete", { data: { name: b, kind: "quiz" } })).ok()).toBe(true);
+  held = false;
+
+  /* The answer to the quiz still there is recorded; the deleted one's is not, and the end says which. */
+  await expect(page.locator("[data-dag-run-unrecorded]")).toHaveText(
+    "One answer was not recorded: its quiz is no longer in the vault.",
+    { timeout: 20_000 },
+  );
+  await expect(page.locator(".dag-run__note").first()).toHaveText("1 question went into Mistakes.");
+  const pool = ((await (await page.request.get("/api/practice")).json()) as { pool: { quiz: string; question: string }[] }).pool;
+  expect(pool.filter((e) => e.quiz === ia || e.quiz === ib).map((e) => [e.quiz, e.question])).toEqual([[ia, "qj"]]);
+
+  const trash = (await (await page.request.get("/__board/trash")).json()) as { entries: { id: string; name: string }[] };
+  for (const e of trash.entries) if (e.name === b) await page.request.post("/__board/trash/delete", { data: { id: e.id } });
+  /* The held batch's own line, each time it was refused a connection: what this check did on purpose. */
+  problems = problems.filter((p) => !/Failed to load resource: net::ERR_FAILED/.test(p));
+});
+
 test("a board embedded in a quiz is drawn, survives a pick, and a snapshot waits for it", async ({ page }) => {
   const board = write(
     "schema",

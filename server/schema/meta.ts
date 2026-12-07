@@ -551,11 +551,17 @@ export const META_ROUTES = [
     body: { schema: PracticeBody },
     answers: {
       200: json(
-        "Each quiz's records after them (`stats: {}` when none were sent).",
-        z.union([z.object({ stats: z.object({}) }), z.object({ graduate: z.int(), stats: z.record(z.string(), Stats) })]),
+        "Each quiz's records after them (`stats: {}` when none were sent), and in `gone` the quizzes the vault no longer lists, whose answers were not recorded.",
+        z.union([
+          z.object({ stats: z.object({}) }),
+          z.object({ graduate: z.int(), stats: z.record(z.string(), Stats), gone: z.array(z.string()) }),
+        ]),
       ),
     },
-    refuses: { 400: "An answer that is not one.", 404: "A quiz the vault does not list." },
+    refuses: {
+      400: "An answer that is not one.",
+      404: "No answer names a quiz the vault lists: nothing was recorded. A batch with some is recorded, and the rest named in `gone`.",
+    },
   }),
   route({
     method: "put",
