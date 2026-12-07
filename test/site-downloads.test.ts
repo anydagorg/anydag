@@ -14,7 +14,7 @@ import { copyStableDownloads, stableDownloads } from "../scripts/stable-download
  */
 const page = fs.readFileSync("site/index.html", "utf8");
 const names = Object.keys(stableDownloads("1.2.3"));
-const LATEST = "https://github.com/mouhcineToumi/anydag/releases/latest/download/";
+const LATEST = "https://github.com/anydagorg/anydag/releases/latest/download/";
 
 /* Run in a context of its own: it is a classic script, and the suite shares globals between files. */
 const context: { anydagSystem?: (visitor: object) => string | null } = {};

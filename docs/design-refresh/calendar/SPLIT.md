@@ -1,6 +1,6 @@
 # The calendar: the split into implementation issues
 
-Issue [#652](https://github.com/mouhcineToumi/anydag/issues/652). Proposed with depth C6 and agreed on
+Issue [#652](https://github.com/anydagorg/anydag/issues/652). Proposed with depth C6 and agreed on
 4 December 2026 (C6.2). Numbers in the *Builds* column are entries in [`../DECISIONS.md`](../DECISIONS.md);
 `C-01` to `C-14` are the names the drawings and the decisions use; the *Issue* column is the number each was filed under.
 

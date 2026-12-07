@@ -30,7 +30,7 @@ Install [**gitleaks**](https://github.com/gitleaks/gitleaks#installing) too (`pa
 a secret. Without it the hook only warns, and CI refuses the push instead.
 
 ```bash
-git clone https://github.com/mouhcineToumi/anydag.git
+git clone https://github.com/anydagorg/anydag.git
 cd anydag
 git switch develop
 npm ci          # installs dependencies and the git hooks
@@ -60,11 +60,11 @@ into, and it saves you from most of them.
 
 ## Where to start
 
-- Issues labelled [`good first issue`](https://github.com/mouhcineToumi/anydag/labels/good%20first%20issue)
-  are small and well defined; [`help wanted`](https://github.com/mouhcineToumi/anydag/labels/help%20wanted)
+- Issues labelled [`good first issue`](https://github.com/anydagorg/anydag/labels/good%20first%20issue)
+  are small and well defined; [`help wanted`](https://github.com/anydagorg/anydag/labels/help%20wanted)
   are open to anyone. Both labels go on issues that are already `status: ready`.
 - Questions and half-formed ideas belong in
-  [Discussions](https://github.com/mouhcineToumi/anydag/discussions), not in issues.
+  [Discussions](https://github.com/anydagorg/anydag/discussions), not in issues.
 - The grammar for every diagram type is in [`docs/dsl/`](docs/dsl/); the boards in
   `boards/local/reference/` show each one drawn.
 

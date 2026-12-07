@@ -3,7 +3,7 @@
 ## Install
 
 Download the file for your computer from
-[Releases](https://github.com/mouhcineToumi/anydag/releases). The latest release is the stable
+[Releases](https://github.com/anydagorg/anydag/releases). The latest release is the stable
 one. 0.1.0 shipped for Linux only; the next release adds Windows and macOS. Pre-releases named `X.Y.Z-nightly.YYYYMMDDHHmm` are nightly builds: newer, and sometimes broken.
 
 > **The builds are not signed with a certificate yet**, so Windows and macOS each ask once before

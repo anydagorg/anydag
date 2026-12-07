@@ -302,21 +302,21 @@ token cannot read the alerts API, the row is `n/a` with that reason. **Polarity:
 
 #### <a id="duplication-and-complexity"></a>Duplication and complexity
 
-`n/a` until [#526](https://github.com/mouhcineToumi/anydag/issues/526) lands: the clone percentage
+`n/a` until [#526](https://github.com/anydagorg/anydag/issues/526) lands: the clone percentage
 and the functions over the complexity threshold, measured on the release tree, with the same window
 and rolling values. The row says `n/a (depends on #526)` rather than 0, because a release with no
 measurement is not a release with no duplication.
 
 #### <a id="security-backlog"></a>Security backlog
 
-`n/a` until [#112](https://github.com/mouhcineToumi/anydag/issues/112) lands: open findings by
+`n/a` until [#112](https://github.com/anydagorg/anydag/issues/112) lands: open findings by
 severity (counts only) and the median days to fix a high one. **The repository is public, so the
 report publishes counts only** — never a finding, its package, its file or its reproduction. A finding
 is reported privately under [`SECURITY.md`](../../SECURITY.md), not in an issue.
 
 #### <a id="visual-review"></a>Visual review
 
-`n/a` until [#528](https://github.com/mouhcineToumi/anydag/issues/528) lands: UI regressions flagged
+`n/a` until [#528](https://github.com/anydagorg/anydag/issues/528) lands: UI regressions flagged
 per release and how many were fixed before the release.
 
 #### <a id="journeys-baselined"></a>Journeys baselined
@@ -344,7 +344,7 @@ at 0.8.0. Rolling: the median of the release values in the seven days ending at 
 
 #### <a id="interaction-latency"></a>Interaction latency, `edit.*`
 
-`n/a` until [#527](https://github.com/mouhcineToumi/anydag/issues/527) lands: the `edit.*` rows
+`n/a` until [#527](https://github.com/anydagorg/anydag/issues/527) lands: the `edit.*` rows
 measured on the release tree, lower is better.
 
 ### Workflow (GitHub issues)

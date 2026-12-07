@@ -8,13 +8,13 @@ body:
       value: |
         Thanks for the idea. A new issue starts as `status: triage`; the maintainer marks it
         `status: ready` when it meets the
-        [Definition of Ready](https://github.com/mouhcineToumi/anydag/blob/develop/CONTRIBUTING.md#definition-of-ready-for-an-issue).
+        [Definition of Ready](https://github.com/anydagorg/anydag/blob/develop/CONTRIBUTING.md#definition-of-ready-for-an-issue).
         **Nobody starts building before that**, so the clearer the scope, the sooner it can start.
 
         Not sure yet, or want to talk it over first? Use
-        [Discussions](https://github.com/mouhcineToumi/anydag/discussions). Several things are refused on
+        [Discussions](https://github.com/anydagorg/anydag/discussions). Several things are refused on
         purpose; the *Deliberately out* sections of
-        [`docs/architecture/`](https://github.com/mouhcineToumi/anydag/tree/develop/docs/architecture)
+        [`docs/architecture/`](https://github.com/anydagorg/anydag/tree/develop/docs/architecture)
         say which and why.
   - type: checkboxes
     id: checks

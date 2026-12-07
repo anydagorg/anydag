@@ -32,11 +32,11 @@ const recorded = JSON.parse(fs.readFileSync(FIXTURE, "utf8")) as {
   failed: { status: number; body: unknown };
 };
 
-const ISSUE = "https://github.com/mouhcineToumi/anydag/issues/4242";
+const ISSUE = "https://github.com/anydagorg/anydag/issues/4242";
 const RELAY = "https://relay.test";
 const RELAY_VARS = {
   ANYDAG_API_FEEDBACK_GITHUB_TOKEN: "github_pat_test",
-  ANYDAG_API_FEEDBACK_REPO: "mouhcineToumi/anydag",
+  ANYDAG_API_FEEDBACK_REPO: "anydagorg/anydag",
 };
 
 interface Issue {
@@ -59,7 +59,7 @@ let seen: Seen = { issues: [], uploads: [] };
 const github = (record: Seen) =>
   (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
-    if (url.endsWith("/repos/mouhcineToumi/anydag")) return Response.json({ id: 1 });
+    if (url.endsWith("/repos/anydagorg/anydag")) return Response.json({ id: 1 });
     if (url.startsWith("https://uploads.github.com/")) {
       if (url.includes("name=broken")) return Response.json({ message: "Server Error" }, { status: 500 });
       record.uploads.push(new URL(url).searchParams.get("name")!);

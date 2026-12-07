@@ -63,7 +63,7 @@ reported to the community leaders responsible for enforcement, which for this
 project is the maintainer, [@mouhcineToumi](https://github.com/mouhcineToumi).
 Please report privately, not in a public issue, pull request or discussion:
 open a private report through GitHub at
-<https://github.com/mouhcineToumi/anydag/security/advisories/new> (it is the
+<https://github.com/anydagorg/anydag/security/advisories/new> (it is the
 repository's private channel to the maintainer; start the title with "Conduct")
 or contact @mouhcineToumi privately on GitHub.
 
