@@ -67,17 +67,19 @@ describe("what the page links", () => {
     expect(new Set(linked.map((href) => href.slice(LATEST.length)))).toEqual(new Set(names));
   });
 
-  it("holds three plain links in every group, so scripting off still downloads", () => {
+  /* Linux only for now (#1021): a release holds no Windows or macOS installer, so no group links one. */
+  it("holds a plain link in every group, so scripting off still downloads, and Linux's alone", () => {
     const groups = page.split('<div class="downloads"').slice(1);
     expect(groups).toHaveLength(2);
     for (const group of groups) {
       const links = [...group.slice(0, group.indexOf("</div>")).matchAll(/data-system="(\w+)" href="([^"]+)"/g)];
-      expect(links.map((m) => [m[1], m[2]!.slice(LATEST.length)])).toEqual([
-        ["linux", "AnyDag.AppImage"],
-        ["windows", "AnyDag-Setup.exe"],
-        ["mac", "AnyDag-arm64.dmg"],
-      ]);
+      expect(links.map((m) => [m[1], m[2]!.slice(LATEST.length)])).toEqual([["linux", "AnyDag.AppImage"]]);
     }
+  });
+
+  it("says Windows and macOS are coming, and links none of their files", () => {
+    expect(page).toContain("Windows and macOS are coming");
+    expect(page).not.toMatch(/\.(?:exe|dmg)"/);
   });
 });
 

@@ -50,9 +50,10 @@
 
   /* ---------------------------------------------------------- the downloads */
 
-  /* The page ships three plain links to the files in each group; this puts the visitor's system
-     first, spelt out, and makes the other two quiet. A phone, which the app does not run on, is
-     offered the download section instead. `anydagSystem` is detect.js. */
+  /* The page ships a plain link to each file in each group; this puts the visitor's system first,
+     spelt out, and makes the others quiet. A phone, which the app does not run on, is offered the
+     download section instead. `anydagSystem` is detect.js. Linux only for now (#1021): a group holds
+     the Linux link alone, and a system with no link of its own leaves it as it is. */
   const narrow = matchMedia("(max-width: 480px)");
 
   const visitor = () =>
@@ -65,7 +66,9 @@
     });
 
   function paintGroup(group, system) {
-    const links = ["linux", "windows", "mac"].map((name) => group.querySelector(`[data-system="${name}"]`));
+    const links = ["linux", "windows", "mac"]
+      .map((name) => group.querySelector(`[data-system="${name}"]`))
+      .filter((link) => link !== null);
     const first = links.find((link) => link.dataset.system === system);
     /* The download section has no phone button: it is where that button goes. */
     const phone = group.querySelector(".downloads__phone");
@@ -89,7 +92,8 @@
   narrow.addEventListener("change", paintDownloads);
 
   /* macOS has a file per chip. Only Chromium will say which chip it is on; Safari and Firefox call
-     every Mac "Intel", so with no answer the link stays on Apple Silicon. */
+     every Mac "Intel", so with no answer the link stays on Apple Silicon. While no macOS link is on
+     the page (#1021) this finds nothing to change. */
   navigator.userAgentData
     ?.getHighEntropyValues?.(["architecture"])
     .then(({ platform, architecture }) => {

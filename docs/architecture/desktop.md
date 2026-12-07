@@ -10,9 +10,17 @@ platform it runs on (`desktop/package.mjs`) — an AppImage for x64 Linux, an NS
 Windows, a `.dmg` and a `.zip` each for arm64 and x64 macOS — and `npm run desktop:smoke` opens the
 packaged app on a fresh vault, waits for `data-dag-ready` (`ANYDAG_DESKTOP_SMOKE=1`) and passes on
 one printed line; `-- --dev` runs it on `desktop/dist/` instead, `-- --app <exe>` names another
-build. `.github/workflows/desktop.yml` builds and smokes all three systems on a pull request that
-touches the app — on macOS both architectures, the x64 one under Rosetta — and keeps what it built
-for a week.
+build. `.github/workflows/desktop-build.yml` builds and smokes the app on a pull request that
+touches it, and for every nightly and release — on macOS both architectures, the x64 one under
+Rosetta — and keeps what it built for a week.
+
+**Linux only for now (#1021).** AnyDag ships for Linux alone until macOS and Windows come back in a
+later wave, so CI, the nightly and a release build, open and publish the AppImage only. Everything
+below about macOS and Windows — `package.mjs`, signing and notarisation, the second architecture,
+the updater's `latest.yml` and `latest-mac.yml`, `smoke.mjs` — stays as it is and is still right
+for a local `npm run desktop:dist` on those systems. Turning them back on is their runners again
+(`desktop-build.yml`'s default `os`, `ci.yml`'s `all`) and their names in
+`scripts/check-release-assets.mjs`' `SHIPPED`: *Linux only, for now* in `docs/RELEASING.md`.
 `check:case`, in the fast tier, refuses two tracked files that are one file on their case-insensitive
 disks — `src/ui/trash.ts` beside `Trash.tsx` was, and an import of `./Trash` built Linux clean and
 failed on both.
@@ -29,7 +37,7 @@ failed on both.
 | `desktop/preload.ts` | `window.anydagDesktop`: the folder dialog, reveal, the keys (written, never read), the page's write key, the system's locale, the updates (`state`, `onChange`, `check`, `install`, `setChannel`, `downgrade`), an event's reminder as the system's notification (`notify.show`, and `notify.onOpen` when one is pressed: the window is brought forward first, #737) |
 | `desktop/build.mjs` · `electron-builder.yml` | the two CJS bundles; what is packed, and what is unpacked for the child |
 | `desktop/package.mjs` | electron-builder for this OS: whether to sign, and the second macOS architecture's watcher |
-| `desktop/smoke.mjs` | the packaged app's one check, on all three systems |
+| `desktop/smoke.mjs` | the packaged app's one check, on each system (Linux alone in CI for now, #1021) |
 | `src/vault/desktop.ts` | the page's side of the bridge — every use optional, so a browser on `anydag serve` works without it |
 
 Twenty things are load-bearing:

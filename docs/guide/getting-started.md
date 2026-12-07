@@ -4,7 +4,8 @@
 
 Download the file for your computer from
 [Releases](https://github.com/anydagorg/anydag/releases). The latest release is the stable
-one. 0.1.0 shipped for Linux only; the next release adds Windows and macOS. Pre-releases named `X.Y.Z-nightly.YYYYMMDDHHmm` are nightly builds: newer, and sometimes broken.
+one. **For now AnyDag ships for Linux only**; Windows and macOS are coming in a later release, and
+the steps for them below are for when they do. Pre-releases named `X.Y.Z-nightly.YYYYMMDDHHmm` are nightly builds: newer, and sometimes broken.
 
 > **The builds are not signed with a certificate yet**, so Windows and macOS each ask once before
 > they open the app. The steps below get you past that. The Linux and Windows builds update

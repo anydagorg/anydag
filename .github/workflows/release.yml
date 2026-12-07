@@ -8,21 +8,22 @@
 #      can never be built from a tree that says another number.
 #   2. Everything runs, once, at release counts: the fast tier, **every** `qa/` property 10,000 times
 #      on a random seed and the api server's suites (`checks.yml` with `qa: true`), **every** e2e spec
-#      (`e2e.yml` with `scope: full`), and the desktop app packaged and opened on each system
-#      (`desktop-build.yml`) — an AppImage for x64 Linux, an NSIS installer for x64 Windows, a dmg and
-#      a zip each for arm64 and x64 macOS. A pull request and the merge queue run only the QA checks
+#      (`e2e.yml` with `scope: full`), and the desktop app packaged and opened (`desktop-build.yml`) —
+#      an AppImage for x64 Linux. **Linux only for now (#1021)**: macOS and Windows come back in a
+#      later wave, and their code paths (`desktop/package.mjs`, signing, the core's cross-builds) all
+#      stay; to ship them again, put their runners back in `desktop-build.yml`'s default `os` and
+#      their names in `scripts/check-release-assets.mjs`' `SHIPPED` (`docs/RELEASING.md`). A pull request and the merge queue run only the QA checks
 #      their change reaches (the journey map, `scripts/journeys.mjs`, #828); a release is where all of
 #      them run, whatever the selections were. The visual review of the whole app, the last of the
 #      bar's checks, is not a runner's: it is step 5 of *A stable release* in `docs/RELEASING.md`,
 #      done on the release machine before the tag.
-#   3. A GitHub Release is created for the tag with every installer, their blockmaps, and the three
-#      files the app's updater reads — `latest-linux.yml`, `latest.yml` and `latest-mac.yml` for a stable
-#      release, `beta*.yml` for a beta (`scripts/check-release-assets.mjs` holds the list). It is not
-#      made unless all of them are there. A beta is a pre-release; a stable release is the "latest"
+#   3. A GitHub Release is created for the tag with the AppImage, its blockmap, and the file the app's
+#      updater reads — `latest-linux.yml` for a stable release, `beta-linux.yml` for a beta
+#      (`scripts/check-release-assets.mjs` holds the list). It is not made unless all of them are there. A beta is a pre-release; a stable release is the "latest"
 #      one, the only kind a stable build is ever offered. The notes are generated from the merged pull
 #      requests by their labels (`.github/release.yml`); edit them on GitHub afterwards. A stable
-#      release also holds the AppImage, the Windows setup and both disk images a second time, under
-#      version-free names, which the landing page links (`scripts/stable-downloads.mjs`).
+#      release also holds the AppImage a second time, under a version-free name, which the landing
+#      page links (`scripts/stable-downloads.mjs`).
 #   4. A stable release also carries the development health report (#529): the JSON and the MD are
 #      attached to the release, and the back-merge into develop commits them (`docs/metrics/README.md`).
 #      It says how many journeys of the QA baseline clear the bar, and what each is missing (#828).
@@ -32,7 +33,8 @@
 #   5. A stable release moves the project board's Dev cards whose fix it holds to Done
 #      (`scripts/board-released.mjs`, #1007).
 #
-# **Signing switches on with the secrets, and is skipped cleanly without them.**
+# **Signing switches on with the secrets, and is skipped cleanly without them** — for macOS and
+# Windows, which build nothing while Linux ships alone (#1021); the AppImage is not signed.
 #   - macOS: `CSC_LINK` (a Developer ID Application .p12, base64) and `CSC_KEY_PASSWORD` sign;
 #     `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID` notarise. Without a certificate
 #     the app is signed ad hoc: it installs, Gatekeeper asks once, and it does not update itself.
