@@ -21,7 +21,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { finding } from "../finding";
 import { LIMIT, runs } from "../runs";
 import { boardText, FILES, runPage, type Run, type Step } from "./page";
 
@@ -47,9 +46,7 @@ describe("PR15 a reply lands only on the file it was asked for", () => {
     async () => {
       await fc.assert(
         fc.asyncProperty(fc.scheduler(), fc.array(step, { maxLength: 25 }), async (s, steps) => {
-          /* F-19 is held: a board opened in the tab in front lets what is in flight land first
-             (`settled` in `page.ts`). Everything else is drawn as it comes. */
-          const run = await runPage(s, steps, { settled: true });
+          const run = await runPage(s, steps);
           expect(told(run)).toEqual({ broken: [], sent: run.sent, words: run.words });
         }),
         { numRuns: runs() },
@@ -76,10 +73,11 @@ async function replay(order: number[], steps: Step[]): Promise<Run | null> {
 
 describe("findings", () => {
   /*
-   * F-20, F-21 and F-22 were a write resolved against whatever the page held when it ran. Fixed by
-   * `Doc` (`useBoard.ts`): a write takes the board it was made on and keeps it — a pending edit takes
-   * it when it is typed — goes to that board with that board's base, and its answer is drawn only
-   * while that board is still the page's.
+   * F-18 to F-22 were one class: nothing a request or a pending edit carried named its board, and
+   * each was resolved against whatever the page held when it ran. Fixed by `Doc` (`useBoard.ts`): an
+   * edit takes the board it was made on and keeps it — a pending edit takes it when it is typed, a
+   * question when it is asked — a write goes to that board with that board's base, and an answer is
+   * drawn only while that board is still the page's.
    */
 
   /*
@@ -99,18 +97,20 @@ describe("findings", () => {
   });
 
   /*
-   * Found at QA_SEED=827 with the steps narrowed to opening, Generate and replies, after 19 runs,
-   * shrunk twice. Generate on A's `#ask`, then B opened in the same tab; B's read answers, then the
-   * model's, and `acceptDraft` replaces B's `#ask` with the diagram A's prompt asked for. (The case as
-   * the model first shrank it let the model answer before B's read, which was F-22's: see there.)
+   * Found at QA_SEED=827 after 19 runs, shrunk twice. Generate on A's `#ask`, then B opened in the same
+   * tab; B's read answers, then the model's. Fixed by #586: the card on B with the same id is another
+   * card, and the one on A takes its request with it. (The model's first shrink let the model answer
+   * before B's read: that is put down on A, F-22's case.)
    */
-  finding("F-19", 586, "a Generate answered after a board switch leaves the new board's card alone", async () => {
-    const run = await replay(
-      [1, 3, 2, 4], // get A, get B, generate, patch B
+  it("F-19 (#586) a Generate answered after a board switch leaves the new board's card alone", async () => {
+    const run = await runPage(
+      fc.schedulerFor([1, 3, 2]), // get A, get B, generate (aborted)
       [{ k: "reply" }, { k: "generate" }, { k: "open", file: "B", tab: false }],
     );
-    expect(run?.broken).toEqual([]);
-    expect(run?.files.B).toBe(boardText("B"));
+    expect(run.broken).toEqual([]);
+    expect(run.sent).toEqual(["GET get A", "POST generate", "GET get B"]);
+    expect(run.files.A).toBe(boardText("A"));
+    expect(run.files.B).toBe(boardText("B"));
   });
 
   /*

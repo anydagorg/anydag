@@ -445,7 +445,7 @@ export interface EditorCtl {
    * A prompt card's own edits: its text under the key the panel types under, so a burst of typing on
    * the card is one thing to undo, and the type it asks for.
    */
-  write(id: string, next: { body?: string; as?: DiagramType | null }): Promise<void>;
+  write(id: string, next: { body?: string; as?: DiagramType | null }, on?: Doc | null): Promise<void>;
   /**
    * The board an edit made now is about (`Doc` in `useBoard.ts`): what a write sent later than it was
    * made — a debounce, a model's answer — carries, so it goes to that board and to no other.
@@ -457,8 +457,11 @@ export interface EditorCtl {
    * The model is whichever the settings card names, read at the moment of the press.
    */
   generate(id: string, req: { prompt: string; as?: DiagramType }, signal?: AbortSignal): Promise<Generated>;
-  /** Put a draft where the card is whatever is wrong with it — the card's "Insert anyway". */
-  accept(id: string, draft: Draft): Promise<boolean>;
+  /**
+   * Put a draft where the card is whatever is wrong with it — the card's "Insert anyway". With `on`,
+   * only while the page is still on that board: refused once it has moved to another.
+   */
+  accept(id: string, draft: Draft, on?: Doc | null): Promise<boolean>;
   /**
    * Ask the model to rewrite the selected items, and bring the answer back **without committing
    * anything** — an answer lands only when somebody accepts it. The model is whichever the settings
@@ -2534,10 +2537,10 @@ export function useEditor({
   /* ---- prompt cards ---- */
 
   const writePrompt = useCallback<EditorCtl["write"]>(
-    async (id, next) => {
+    async (id, next, on) => {
       const writes: Promise<boolean>[] = [];
-      if (next.body !== undefined) writes.push(commit([{ id, body: next.body }], `body:${id}`));
-      if (next.as !== undefined) writes.push(commit([{ id, attrs: { as: next.as } }], `attrs:${id}:as`));
+      if (next.body !== undefined) writes.push(commit([{ id, body: next.body }], `body:${id}`, on));
+      if (next.as !== undefined) writes.push(commit([{ id, attrs: { as: next.as } }], `attrs:${id}:as`, on));
       await Promise.all(writes);
     },
     [commit],
@@ -2549,7 +2552,10 @@ export function useEditor({
    * their mind, and the answer is dropped rather than put somewhere the card no longer is.
    */
   const acceptDraft = useCallback<EditorCtl["accept"]>(
-    async (id, draft) => {
+    async (id, draft, on) => {
+      /* An answer to another board's card: this board's card with the same id is not the one that
+         asked (#586). */
+      if (on !== undefined && on !== handleRef.current.doc()) return false;
       const b = boardRef.current;
       const card = b?.items.find((it) => it.id === id && it.type === "prompt");
       if (!b || !card) return false;
@@ -2566,6 +2572,8 @@ export function useEditor({
        of a second ahead of the file, and ctrl+Enter is pressed the moment they stop. */
     async (id, req, signal) => {
       track("feature.use", { what: "generate" });
+      /* The board the card is on now: the answer is put down there, or nowhere (#586). */
+      const on = handleRef.current.doc();
       const { llm } = readSettings();
       const result = await requestDiagram(
         { prompt: req.prompt, as: req.as, provider: llm.provider, model: llm.model, reasoning: llm.reasoning },
@@ -2574,7 +2582,7 @@ export function useEditor({
       /* A clean answer that could not be put down — the write refused twice — is not a success: the
          card would sit on "Drawing…" with nothing coming. It goes back as a failure with its draft,
          so Insert anyway is one click away. */
-      if (result.ok && result.draft && !(await acceptDraft(id, result.draft)))
+      if (result.ok && result.draft && !(await acceptDraft(id, result.draft, on)))
         return { ...result, ok: false, error: "the board changed underneath and the diagram was not put down. Try again" };
       return result;
     },
