@@ -96,7 +96,19 @@ const RETRY_LAST_MS = 15_000;
 /** `keepalive`'s ceiling, the note's (`NoteView.tsx`): a larger one is refused before it is sent. */
 const KEEPALIVE_MAX = 60_000;
 
-const queue: Answer[] = [];
+/**
+ * What became of an answer once its batch was answered: `recorded`; `gone`, its quiz no longer in the
+ * vault — deleted while the answer waited (#931); or `refused`, a batch the server will never take.
+ * An answer still waiting has none yet: a batch that found no server is sent again.
+ */
+export type Fate = "recorded" | "gone" | "refused";
+
+interface Queued {
+  answer: Answer;
+  settle(fate: Fate): void;
+}
+
+const queue: Queued[] = [];
 let timer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let backoff = RETRY_FIRST_MS;
@@ -109,40 +121,70 @@ function schedule(ms: number): void {
   }, ms);
 }
 
-/** Record one answer. It reaches the server on the next flush, in the order it was given. */
-export function answer(a: Answer): void {
-  queue.push(a);
-  schedule(DEBOUNCE_MS);
+/**
+ * Record one answer. It reaches the server on the next flush, in the order it was given, and the
+ * promise says what became of it — so a run's end says what was recorded, not what was answered.
+ */
+export function answer(a: Answer): Promise<Fate> {
+  return new Promise((settle) => {
+    queue.push({ answer: a, settle });
+    schedule(DEBOUNCE_MS);
+  });
 }
 
 /**
- * Send what is queued now. A network error or a 5xx goes again on a backoff; a 4xx is an answer
- * about the request — a quiz somebody deleted mid-run — and those answers are dropped rather than
- * sent for ever.
+ * One batch's request, and each of its answers' fate — or `null` when it should go again: no
+ * answer, or a 5xx. The server records the answers to every quiz it lists and names the rest in
+ * `gone`; a 404 is a batch none of whose quizzes it lists. Any other 4xx is about the request, and
+ * sent for ever it would be refused for ever.
  */
-export async function flush(leaving = false): Promise<void> {
-  if (flushing || queue.length === 0) return;
-  flushing = true;
-  const sending = queue.splice(0, BATCH);
+async function post(batch: readonly Answer[], leaving: boolean): Promise<((a: Answer) => Fate) | null> {
+  const body = JSON.stringify({ events: batch });
+  let r: Response;
   try {
-    const body = JSON.stringify({ events: sending });
-    const r = await fetch("/api/practice", {
+    r = await fetch("/api/practice", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body,
       keepalive: leaving && new Blob([body]).size < KEEPALIVE_MAX,
     });
-    if (r.status >= 500) throw new Error(String(r.status));
-    backoff = RETRY_FIRST_MS;
-    if (r.ok) told();
   } catch {
+    return null;
+  }
+  if (r.status >= 500) return null;
+  if (!r.ok) return () => (r.status === 404 ? "gone" : "refused");
+  const gone = new Set(((await r.json().catch(() => ({}))) as { gone?: string[] }).gone ?? []);
+  return (a) => (gone.has(a.quiz) ? "gone" : "recorded");
+}
+
+/**
+ * Send what is queued now, one batch. A batch that found no server goes again on a backoff; one the
+ * server answered settles each of its answers, so one deleted quiz costs only its own answers.
+ */
+export async function flush(leaving = false): Promise<void> {
+  if (flushing || queue.length === 0) return;
+  flushing = true;
+  const sending = queue.splice(0, BATCH);
+  let fate: ((a: Answer) => Fate) | null;
+  try {
+    fate = await post(
+      sending.map((q) => q.answer),
+      leaving,
+    );
+  } finally {
+    flushing = false;
+  }
+  if (fate) {
+    backoff = RETRY_FIRST_MS;
+    const fates = sending.map((q) => fate(q.answer));
+    sending.forEach((q, i) => q.settle(fates[i]!));
+    if (fates.includes("recorded")) told();
+  } else {
     queue.unshift(...sending);
     if (!leaving) {
       schedule(backoff);
       backoff = Math.min(backoff * 2, RETRY_LAST_MS);
     }
-  } finally {
-    flushing = false;
   }
   if (queue.length && !leaving && !timer) schedule(0);
 }

@@ -677,7 +677,7 @@ The queue of answers:
 | `queued` | 400 ms | `sending` | one batch of up to 100 | not run |
 | `sending` | 2xx | `landed` | every Mistakes reader asks again | not run |
 | `sending` | 5xx, no answer | `retrying` | put back; 1 s, doubling to 15 s | not run |
-| `sending` | 404: one quiz of the batch deleted | `dropped` | only that quiz's answers dropped, and said | **broken F-65** #931 (the whole batch dropped; the run says they went into Mistakes) |
+| `sending` | one quiz of the batch deleted | `landed` | only that quiz's answers dropped (the route names it in `gone`), and the run's end says so and counts only what was recorded | held (`test/server/practice.test.ts` *records the answers to the quizzes still there…*; `e2e/quiz-runs.spec.ts` *a quiz deleted while a folder's answers wait…*); F-65 #931, fixed |
 | `sending` | another answer, 400 ms | `sending` | ignored: one batch at a time; the next follows | not run |
 | `retrying` | the backoff, a new answer | `sending` | — | not run |
 | `queued`, `retrying` | `pagehide` | `sending` | sent with `keepalive` | not run |
@@ -777,7 +777,7 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 | F-62 | SM-TRASH | P6 | Empty trash deletes for good entries trashed after the page counted them | minor | #925, fixed: the page, the CLI and `trash_empty` send the ids they counted, and only those go |
 | F-63 | SM-TABS | P6, P7 | a failed read or write of the kept tabs loses them without a word | minor | #929 |
 | F-64 | SM-PANEL | P6 | a panel draft is dropped when the window closes or its item is deleted elsewhere | minor | #930 |
-| F-65 | SM-PRACTICE | P6, P7 | one deleted quiz drops every practice answer in the batch, and the run says they went into Mistakes | minor | #931 |
+| F-65 | SM-PRACTICE | P6, P7 | one deleted quiz drops every practice answer in the batch, and the run says they went into Mistakes | minor | #931, fixed: the route records the rest and names the quiz in `gone`; each answer's promise says what became of it, and the end says what was not recorded |
 | F-66 | SM-PRACTICE | P6 | answers being sent when the app restarts into an update or the page closes are lost | minor | #932 |
 | F-67 | SM-PRACTICE | P7 | a Mistakes run leaves out a quiz whose read failed without a word | minor | #933 |
 | F-68 | SM-PRACTICE | P6 | a quiz's title changed elsewhere restarts the run and loses its answers | minor | #934 |

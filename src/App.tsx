@@ -2100,7 +2100,7 @@ function MistakesRun({ header, list, onExit }: { header: PageHeader; list: Board
       title="Mistakes"
       showSource
       record={(q, correct) =>
-        q.quiz.id && q.question.id && answer({ quiz: q.quiz.id, question: q.question.id, correct, run: "mistakes" })
+        q.quiz.id && q.question.id ? answer({ quiz: q.quiz.id, question: q.question.id, correct, run: "mistakes" }) : undefined
       }
       /* Back to loading first, so the last run's score is not what shows while the pool is asked again. */
       onAgain={() => setQuestions(null)}
@@ -2192,7 +2192,7 @@ function FolderRun({
       title={folderLabel(folder)}
       showSource
       record={(q, correct) =>
-        q.quiz.id && q.question.id && answer({ quiz: q.quiz.id, question: q.question.id, correct, run: "quiz" })
+        q.quiz.id && q.question.id ? answer({ quiz: q.quiz.id, question: q.question.id, correct, run: "quiz" }) : undefined
       }
       onMistakes={() => void flushAnswers().then(onMistakes)}
       onExit={onExit}
@@ -2367,7 +2367,9 @@ function QuizApp({
           header={pageHeader}
           questions={runQuestions}
           title={title}
-          record={(q, correct) => id && q.question.id && answer({ quiz: id, question: q.question.id, correct, run: "quiz" })}
+          record={(q, correct) =>
+            id && q.question.id ? answer({ quiz: id, question: q.question.id, correct, run: "quiz" }) : undefined
+          }
           onMistakes={() => void flushAnswers().then(() => openQuizzes("mistakes"))}
           onExit={() => setQuery("run", null)}
           empty="This quiz has no question that can be asked yet. Each needs a prompt and at least two options, one of them ticked."

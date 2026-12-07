@@ -346,12 +346,21 @@ export function metaRoutes(app: Hono, s: Session): void {
   app.post("/api/practice", async (c) => {
     const { events: answers } = await bodyAs(c, PracticeBody);
     if (!answers.length) return c.json({ stats: {} });
+    /* A batch is the page's queue, and may span quizzes (a folder's run): one quiz deleted while its
+       answers waited must not cost the others theirs (#931). The answers to a quiz the vault lists are
+       recorded; the rest are named in `gone`, so the sender can say they were not. Only a batch with
+       nothing to record is refused. */
     const listed = new Set(Object.values((await s.vault.tree()).ids));
-    const unknown = [...new Set(answers.map((a) => a.quiz))].filter((q) => !listed.has(q)).sort();
-    if (unknown.length) throw err(404, `no quiz \`${unknown[0]}\``);
-    const after = s.practice.fold(answers);
+    const gone = [...new Set(answers.map((a) => a.quiz))].filter((q) => !listed.has(q)).sort();
+    const kept = answers.filter((a) => listed.has(a.quiz));
+    if (!kept.length) throw err(404, `no quiz \`${gone[0]}\``);
+    const after = s.practice.fold(kept);
     const graduate = s.practice.graduate();
-    return c.json({ graduate, stats: Object.fromEntries(Object.entries(after).map(([q, st]) => [q, statsOf(st, graduate)])) });
+    return c.json({
+      graduate,
+      stats: Object.fromEntries(Object.entries(after).map(([q, st]) => [q, statsOf(st, graduate)])),
+      gone,
+    });
   });
 
   app.put("/api/practice", async (c) => {
