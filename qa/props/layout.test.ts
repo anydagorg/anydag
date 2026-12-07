@@ -3,7 +3,8 @@
  * stand-in for the canvas's `measureText` (`TableMeasurer`) and ELK through `elk-api` (the worker
  * alias of `vitest.config.ts`, never `elk.bundled.js`), for all fourteen types — ELK's seven, and the
  * six layouts that are not ELK's (lanes, timeline, gitgraph, the fixed one, sequence, chart):
- *  L0 the generated sources read: no error diagnostic (the generators are the property's premise);
+ *  L0 the generated sources read: no error diagnostic (the generators are the property's premise),
+ *     but `E_OWN_GROUP` on exactly the edges that join a thing to a group holding it, none of them drawn;
  *  L1 the same source and fonts give the same layout, to the byte, twice, from a fresh parse;
  *  L2 no number in a layout is NaN or infinite, and no path says so;
  *  L3 no two nodes overlap (`src/quality/`'s own measure) — participants and bars for the two
@@ -87,6 +88,21 @@ function apart(boxes: [string, { x: number; y: number; w: number; h: number }][]
       expect(overlaps(boxes[i]![1], boxes[j]![1]), `${what} ${boxes[i]![0]} overlaps ${boxes[j]![0]}:\n${src}`).toBe(false);
 }
 
+/** The edges between a card or a group and a group that holds it, by their own walk up the groups. */
+function ownGroup(g: NonNullable<ReturnType<typeof parseDiagram>>) {
+  const up = (id: string): string[] => {
+    const out: string[] = [];
+    for (
+      let at = g.nodes.find((n) => n.id === id)?.group ?? g.groups.find((x) => x.id === id)?.parent;
+      at;
+      at = g.groups.find((x) => x.id === at)?.parent
+    )
+      out.push(at);
+    return out;
+  };
+  return g.edges.filter((e) => up(e.from.node).includes(e.to.node) || up(e.to.node).includes(e.from.node));
+}
+
 /**
  * What the properties hold back until its issue is fixed, so they go on looking for other bugs
  * (`qa/README.md`, *A counterexample*, step 4): the name of the finding, or `null`.
@@ -102,18 +118,6 @@ function held(type: Type, c: Case): string | null {
   if (type === "sequence") return null;
   const g = parseDiagram(type, c.src, c.dir);
   if (!g) return null;
-  /* F-26: an edge between a card or a group and a group that holds it. */
-  const up = (id: string): string[] => {
-    const out: string[] = [];
-    for (
-      let at = g.nodes.find((n) => n.id === id)?.group ?? g.groups.find((x) => x.id === id)?.parent;
-      at;
-      at = g.groups.find((x) => x.id === at)?.parent
-    )
-      out.push(at);
-    return out;
-  };
-  if (g.edges.some((e) => up(e.from.node).includes(e.to.node) || up(e.to.node).includes(e.from.node))) return "F-26";
   /* F-24: a fork or a join bar is drawn through any card between its branches. */
   if (g.nodes.some((n) => n.kind === "fork" || n.kind === "join")) return "F-24";
   return null;
@@ -128,7 +132,15 @@ describe.each(TYPES)("layout · %s", (type) => {
           const theme = THEMES[name]!;
           fc.pre(held(type, c) === null);
           const one = await lay(type, c, theme);
-          expect(one.errors, `the generator wrote a source that does not read:\n${c.src}`).toEqual([]);
+          const own = one.graph ? ownGroup(one.graph) : [];
+          expect(one.errors.sort(), `the generator wrote a source that does not read:\n${c.src}`).toEqual(
+            [...new Set(own.map((e) => `E_OWN_GROUP@${e.line}`))].sort(),
+          );
+          const drawn = one.layout.kind === "graph" ? one.layout.edges.map((e) => e.id) : [];
+          expect(
+            drawn.filter((id) => own.some((e) => e.id === id)),
+            `a line to its own group is drawn:\n${c.src}`,
+          ).toEqual([]);
 
           /* L1: from a fresh parse, a fresh measurer, the same fonts. */
           setMeasurer(new TableMeasurer());
@@ -213,9 +225,31 @@ describe("findings", () => {
     ).toEqual([]);
   });
 
-  finding("F-26", 897, "an edge from a card to its own group does not throw in the layout", async () => {
-    const src = 'group g0 "Group" {\n  service n0 "A"\n  service n1 "B"\n}\nn0 --> g0';
-    /* Actual: ELK says UnsupportedGraphException — the edge's target "could not be found". */
+  it("F-26 (#897) an edge from a card to its own group is a diagnostic, and the rest is laid out", async () => {
+    const src = 'group g0 "Group" {\n  service n0 "A"\n  service n1 "B"\n}\nn0 --> g0\nn0 --> n1';
+    const one = await lay("arch", { src, dir: undefined, box: { w: 480, h: 320 } }, paperTheme);
+    expect(one.errors).toEqual(["E_OWN_GROUP@5"]);
+    expect(one.layout.kind === "graph" && one.layout.edges.map((e) => `${e.id}`)).toEqual([one.graph!.edges[1]!.id]);
+    expect(Object.keys(one.layout.kind === "graph" ? one.layout.nodes : {})).toEqual(["n0", "n1"]);
+  });
+
+  finding("F-90", 980, "no group is its own parent, which the layout would follow for ever", () => {
+    const g = parseDiagram("arch", 'group a "A" {\n  group a "A2" {\n    service x\n  }\n}\nservice y\ny --> x')!;
+    /* Actual: no diagnostic, the inner `a` has the parent `a`, and `layoutGraph` never returns. Asked of
+       the parse, because a test cannot interrupt that loop. */
+    expect(g.groups.filter((x) => x.parent === x.id)).toEqual([]);
+  });
+
+  finding("F-91", 981, "a card and a group with one id do not make the layout throw", async () => {
+    const src = 'group a "A" {\n  service x\n}\nservice a\nx --> a';
+    /* Actual: ELK says UnsupportedGraphException, and nothing was reported. */
     await expect(lay("arch", { src, dir: undefined, box: { w: 480, h: 320 } }, paperTheme)).resolves.toBeDefined();
+  });
+
+  it("a card with its group's id is still a card: the line to its neighbour is drawn", async () => {
+    const src = 'group api "API" {\n  service api "API"\n  db store "Store"\n}\napi --> store';
+    const one = await lay("arch", { src, dir: undefined, box: { w: 480, h: 320 } }, paperTheme);
+    expect(one.errors).toEqual([]);
+    expect(one.layout.kind === "graph" && one.layout.edges.length).toBe(1);
   });
 });

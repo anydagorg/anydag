@@ -56,6 +56,13 @@ the word "kind". Four things now stand between a wrong word and that:
   match a table already has for `icon=` and node kinds — `purple` → `did you mean violet?` — against
   the ten names in `HUE_ORDER`.
 
+**An edge from a thing to a group that holds it is `E_OWN_GROUP`** (#897): a group is a box round its
+members, so there are no two boxes to join, and ELK threw on it, taking the whole drawing with it.
+`holdsEnd` in `src/dsl/ir.ts` is the one question: the parser reports it, the edge stays in the model
+(`edgeAt` counts the edges on a line), `layoutGraph` takes it out before any layout sees it, and a
+link dragged from a card does not take that boundary as a target. A person is told nothing, as for any
+statement that is not drawn; dragging a card out of the group brings the line back.
+
 `src/dsl/suggest.ts` is the "did you mean". Edit distance catches typos; a table catches the rest,
 because the mistakes that matter here are semantic, not typographic — `database` is *six* edits from
 `db`, further from the right answer than from every wrong one, and it is the word a model reaches
