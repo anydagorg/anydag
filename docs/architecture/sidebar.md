@@ -101,8 +101,9 @@ Fifteen things are load-bearing:
   `data-dag-update="ready|manual"` is the e2e hook.
   **Pending writes.** A restart must not lose text still on its debounce, so a writer that can hold
   some registers with `src/ui/pendingWrites.ts` (`registerPendingWrites`) — the note editor
-  (`NoteView`), a quiz's and a table's file (`useDocFile`), and the practice answers
-  (`practice.ts`) — and `installUpdate` awaits `flushPending()` before it asks the shell to quit. A
+  (`NoteView`), a quiz's and a table's file (`useDocFile`), the practice answers
+  (`practice.ts`) and a board's side panel (`Inspector`, its draft on the quarter-second debounce,
+  #930) — and `installUpdate` awaits `flushPending()` before it asks the shell to quit. A
   board's own edits commit when the gesture ends, and a card being typed in commits when the click
   on the button takes its focus. A click flushes, then calls `install()`, and the button says
   *Restarting…* and cannot be pressed twice. The tabs come back from where they are kept (*Where the

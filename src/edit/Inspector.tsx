@@ -13,6 +13,7 @@ import { detectMermaid } from "@/dsl/mermaid";
 
 import { useBeforeLock } from "@/settings/lock";
 import { RepairBox } from "@/ui/Problems";
+import { registerPendingWrites } from "@/ui/pendingWrites";
 import type { Problem } from "@/ui/problemList";
 
 import { segOf } from "./pick";
@@ -92,16 +93,21 @@ export function Inspector({
   const pending = useRef<{ id: string; body: string; on: Doc | null } | null>(null);
   const { setBody } = editor;
 
-  const flush = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const p = pending.current;
-    pending.current = null;
-    if (p) {
+  /* `leaving`: the page is going away, and the write is sent `keepalive` (#930). Resolves once the
+     file holds what was pending — nothing pending is nothing to wait for. */
+  const writePending = useCallback(
+    (leaving: boolean): Promise<unknown> => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      const p = pending.current;
+      pending.current = null;
+      if (!p) return Promise.resolve();
       sent.current = p.body;
-      setBody(p.id, p.body, p.on);
-    }
-  }, [setBody]);
+      return setBody(p.id, p.body, p.on, leaving);
+    },
+    [setBody],
+  );
+  const flush = useCallback(() => void writePending(false), [writePending]);
 
   /* A different item: write what was pending for the last one, then start from this one. */
   useEffect(() => {
@@ -132,6 +138,19 @@ export function Inspector({
     if (at instanceof HTMLElement && root.current?.contains(at)) at.blur();
     flush();
   });
+
+  /* The draft's way out when the page goes rather than the panel (#930). A closing window does not
+     unmount React, so the flush above never runs: `pagehide` sends what waits, `keepalive`. And the
+     shell restarting into an update asks every writer first (`src/ui/pendingWrites.ts`). */
+  useEffect(() => {
+    const away = () => void writePending(true);
+    addEventListener("pagehide", away);
+    const unregister = registerPendingWrites(() => writePending(false));
+    return () => {
+      removeEventListener("pagehide", away);
+      unregister();
+    };
+  }, [writePending]);
 
   const onChange = (body: string) => {
     setDraft(body);

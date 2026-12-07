@@ -27,12 +27,12 @@ afterEach(async () => {
   sweepTemps();
 });
 
-async function patch(base: string) {
+async function patch(base: string, ops: object[] = [{ id: "one", attrs: { x: 8 } }]) {
   const app = createApp({ session: new Session(env.home, env.vault, "test"), token: "t", page: null });
   const res = await app.request("http://127.0.0.1/__board/patch?name=plan", {
     method: "POST",
     headers: { "content-type": "application/json", "x-anydag-token": "t", host: "127.0.0.1" },
-    body: JSON.stringify({ base, ops: [{ id: "one", attrs: { x: 8 } }] }),
+    body: JSON.stringify({ base, ops }),
   });
   return { status: res.status, body: (await res.json()) as { base?: string; text?: string } };
 }
@@ -61,5 +61,17 @@ describe("POST /__board/patch with a base", () => {
     const text = (await env.vault.read("plan"))!.text;
     expect(text).toContain("```md {#one x=8}");
     expect(text).toContain("```md {#two}");
+  });
+
+  it("refuses an op on an item the board does not have as a 400 about the edit, not a 404 for the board", async () => {
+    /* #930, #997: the panel's draft flushed after another writer deleted its item. A 404 is what the
+       page reads as the whole board gone; the board is there, and only the edit names nothing. */
+    write(env.root, "plan.board.md", BOARD);
+    const base = (await env.vault.read("plan"))!.base;
+    const refused = await patch(base, [{ id: "gone", body: "What was typed." }]);
+
+    expect(refused.status).toBe(400);
+    expect((refused.body as { error?: string }).error).toContain("no item `gone`");
+    expect((await env.vault.read("plan"))!.text).toBe(BOARD);
   });
 });

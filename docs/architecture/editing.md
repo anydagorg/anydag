@@ -170,7 +170,10 @@ Eight things about that are load-bearing:
   it when it is queued, goes to its name with its base, and its answers (the 200's text, the 409's)
   are that board's version; the page draws them, and `patch` hands them back for an undo entry, only
   while that board is still the page's. What is sent later than it is made carries its `Doc` from when
-  it was made (`patch` and `put` take one): the panel's pending body (`Inspector`, #589) and an `md`
+  it was made (`patch` and `put` take one): the panel's pending body (`Inspector`, #589 — written on
+  `pagehide` with `keepalive` and before an update's restart too, since a closing window unmounts
+  nothing; and said with *Copy my text* when another writer deleted its item while it waited, the
+  server answering that op as a 400 about the edit rather than the 404 of a board gone, #930) and an `md`
   card's (`CardText`, keyed by its board, and let go with `writing` when the board changes). A
   rewrite's question is aborted when the board changes, and Accept passes the board it was asked on
   to `applyRewrite`, which refuses on another (#585). A prompt card's live half is keyed by its board,

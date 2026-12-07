@@ -200,7 +200,7 @@ class Vault {
       const refused = this.stale(name, body.base, originOf(ops));
       if (refused) return refused;
       const done = applyPatch(text, ops);
-      return done.ok ? this.write(name, done.text, originOf(ops)) : { status: 404, body: { error: done.error } };
+      return done.ok ? this.write(name, done.text, originOf(ops)) : { status: 400, body: { error: done.error } };
     }
     if (path === "/__board/put" && method === "POST" && text !== undefined)
       return this.stale(name, body.base, "put") ?? this.write(name, String(body.text), "put");

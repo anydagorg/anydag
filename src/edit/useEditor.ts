@@ -663,8 +663,10 @@ export interface Editor {
   /**
    * The editor panel's writes: coalesced in the history under the item's key. `on` is the board the
    * body was typed on, for a write the panel sends later (#589); the page's now when it is not said.
+   * `leaving` is the page going away, and the write is sent `keepalive` (#930). Resolves once the
+   * file holds it, or `false` when it did not land.
    */
-  setBody(id: string, body: string, on?: Doc | null): void;
+  setBody(id: string, body: string, on?: Doc | null, leaving?: boolean): Promise<boolean>;
   /**
    * Change several things about an item at once — its type, its body, its fence attributes.
    *
@@ -1038,7 +1040,7 @@ export function useEditor({
   /* ---- writing ---- */
 
   const commit = useCallback(
-    async (ops: PatchOp[], key?: string, on?: Doc | null): Promise<boolean> => {
+    async (ops: PatchOp[], key?: string, on?: Doc | null, leaving?: boolean): Promise<boolean> => {
       /* The lock's floor: whatever got this far without being refused stops here. */
       if (lockedRef.current) return refuseLocked();
       /* A notice's *Try again* and *Keep mine* land later, outside this call (#846): the entry
@@ -1047,7 +1049,7 @@ export function useEditor({
         history.push(w.before, w.after, key);
         setTick((t) => t + 1);
       };
-      const w = await handleRef.current.patch(ops, { landed, allowed: () => !lockedRef.current || refuseLocked() }, on);
+      const w = await handleRef.current.patch(ops, { landed, allowed: () => !lockedRef.current || refuseLocked() }, on, leaving);
       if (!w) {
         setOverrides(new Map());
         return false;
@@ -4097,7 +4099,7 @@ export function useEditor({
   /* ---- the editor panel's writes ---- */
 
   const setBody = useCallback(
-    (id: string, body: string, on?: Doc | null) => void commit([{ id, body }], `body:${id}`, on),
+    (id: string, body: string, on?: Doc | null, leaving?: boolean) => commit([{ id, body }], `body:${id}`, on, leaving),
     [commit],
   );
   const setAttrs = useCallback(
