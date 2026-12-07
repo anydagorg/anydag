@@ -222,9 +222,9 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | SM-SAVE | #583, #584, #588, #450 | `props/save-model.test.ts` | `it.fails`, filed before the model found them; #450 is fixed (#853), its replay a plain `it` |
 | F-18 | #585 | `ui/reply.test.ts` | `it.fails` |
 | F-19 | #586 | `ui/reply.test.ts` | `it.fails` |
-| F-20 | #587 | `ui/reply.test.ts` | fixed (#PR1): a plain test |
+| F-20 | #587 | `ui/reply.test.ts` | fixed (#970): a plain test |
 | F-21 | #589 | `ui/reply.test.ts` | `it.fails` |
-| F-22 | #882 | `ui/reply.test.ts` | fixed (#PR1): a plain test, with a Generate answered while the next board loads |
+| F-22 | #882 | `ui/reply.test.ts` | fixed (#970): a plain test, with a Generate answered while the next board loads |
 | F-23 | #893 | `props/grammar.test.ts` | `it.fails` |
 | F-24 | #895 | `props/layout.test.ts` | `it.fails` |
 | F-25 | #896 | `props/layout.test.ts` | `it.fails` |
@@ -256,7 +256,7 @@ nothing. `ui/reply.test.ts` drives every place listed here except App's own line
   frames are keyed by the tab's id (`App.tsx`, `frames`). Switching tabs unmounts a board page,
   because only notes are kept live behind. An unmount aborts the rewrite and a Generate, and the
   panel flushes through its own page, so a tab switch with anything in flight holds in the model.
-- **The document is a `Doc`** (`useBoard.ts`; F-20 and F-22, fixed by #PR1). A read adopts one —
+- **The document is a `Doc`** (`useBoard.ts`; F-20 and F-22, fixed by #970). A read adopts one —
   the name, the version, the queue — and `board` draws it; a name change keeps the last one drawn,
   and the page's document, until the next read answers (`App.tsx` shows its loading card only when
   there is no board), so an edit made meanwhile is that board's. A write takes the `Doc` it was
