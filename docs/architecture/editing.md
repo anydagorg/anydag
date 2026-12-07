@@ -125,8 +125,11 @@ Eight things about that are load-bearing:
   overwrites the other writer's line, and the entry it makes in the history is the one `commit`
   would have made (`Redo.landed`; `Redo.allowed` is the lock's floor).
 - **A 409 is retried once, with the patch rebased onto the text it carried** (`useBoard`'s `write`,
-  `src/board/rebase.ts`). An `attrs` op, a remove, an insert and a move say what they do and are sent
-  again as they were. A **body** is the whole span between the fences, rendered from the text the
+  `src/board/rebase.ts`). A remove, an insert and a move say what they do and are sent again as
+  they were. An `attrs` op is too, unless the other writer changed one of the keys it sets to
+  something else: the title typed in the panel while an agent retitled the item was written over
+  theirs without a word (#847). Each key it sets is compared between the edit's text and the 409's,
+  and a key both changed differently is a conflict like a body's below. A **body** is the whole span between the fences, rendered from the text the
   edit started from, so re-sending it overwrote whatever the other writer did inside that item —
   an agent's new line in the fence a person was retitling, deleting, dropping or connecting a card
   in, gone without a word (#393). Each body is now merged three ways (the item's body in the text

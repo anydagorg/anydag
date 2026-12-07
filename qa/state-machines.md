@@ -47,7 +47,7 @@ tables*, at the end.
 | [F](#f--the-chat-page) | the chat page | J-ASSIST | 1 | #600, #608, #609, F-71 |
 | [SM-SYNC](#sm-sync--the-sync-loop-and-devices-converging) | the sync loop and devices converging | J-SYNC | **2** | F-09, a silent poke |
 | [SM-TABS](#sm-tabs--tabs-and-the-open-file) | tabs and the open file | J-SHELL | 1 | #630, #633, #853, F-20, F-22, F-63 |
-| [SM-PANEL](#sm-panel--the-side-panel) | the side panel | J-CANVAS, J-SHELL | 1 | #430, #846, #847, #848, F-21, F-22, F-64 |
+| [SM-PANEL](#sm-panel--the-side-panel) | the side panel | J-CANVAS, J-SHELL | 1 | #430, #846, #848, F-21, F-22, F-64 |
 | [SM-LOCK](#sm-lock--the-lock) | the lock | J-LOCK | 1 | #456, #593, #624, #848 |
 | [SM-TRASH](#sm-trash--the-trash) | the trash | J-FILES | 1 | #633, #634, F-61, F-62 |
 | [SM-PRACTICE](#sm-practice--quiz-practice) | quiz practice | J-QUIZZES | 1 | #594, #602, F-65–F-68 |
@@ -515,7 +515,7 @@ gone* is an event.
 | `item` | ×, Ctrl/⌘+Enter, Details, the Assistant taking the panel | `closed` | — | held (*Details opens the panel…*) |
 | `item` | the item deleted (by the person, by another writer), a board switch, lock, the window closing | `closed` | nothing waits, nothing lost | not run |
 | `item`, a write out | it lands | `item` | the field shows the file; anything typed meanwhile kept | held (`e2e/props.spec.ts`); typed meanwhile not run |
-| `item`, a write out | 409 | `item` | merged, or both shown | **broken** #847 (a field write replaces the other writer's, silent); #846 (a body collision takes the typed text back) |
+| `item`, a write out | 409 | `item` | merged, or both shown | held for a field (#847: a field the other writer changed too is refused and said, with *Keep mine*; `test/board-rebase.test.ts`, `e2e/failure-states.spec.ts` *J-CANVAS · board, the panel · stale*); #846 (a body collision takes the typed text back) |
 | `item`, a write out | 5xx, no answer | `item` | said, with a next step; the value kept | **broken** #430 (a 5xx is silent); #846 (no next step) |
 | `item` | the debounce | — | cannot happen: no draft waits | — |
 | `pending` | type | `pending` | the 250 ms start again | not run |

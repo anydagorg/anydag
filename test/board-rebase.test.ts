@@ -93,7 +93,7 @@ describe("rebaseOps", () => {
     expect(rebased).toEqual({ ok: true, ops });
   });
 
-  it("leaves an attrs op, a remove and an insert as they were", () => {
+  it("leaves an attrs op on a field nobody else changed, a remove and an insert as they were", () => {
     const ops: PatchOp[] = [
       { id: "infra", attrs: { x: 40 } },
       { id: "infra", remove: true },
@@ -130,6 +130,37 @@ describe("rebaseOps", () => {
     it("still refuses an item the other writer removed", () => {
       expect(rebaseOps(mine, board(BODY), "---\ntitle: Body race\n---\n", true)).toEqual({ ok: false, ids: ["infra"] });
     });
+  });
+});
+
+/* A field of the panel is an attribute, and an attribute both writers set is a collision too (#847). */
+describe("an attrs op racing the other writer's change to the same item", () => {
+  const titled = (title: string, body = BODY) => board(body).replace("{#infra x=0 y=0}", `{#infra x=0 y=0 title="${title}"}`);
+  const retitle: PatchOp[] = [{ id: "infra", attrs: { title: "Mine" } }];
+
+  it("refuses a title the other writer retitled differently, rather than writing over theirs", () => {
+    expect(rebaseOps(retitle, titled("Ours"), titled("Theirs"))).toEqual({ ok: false, ids: ["infra"] });
+  });
+
+  it("refuses a field the edit removes when the other writer changed it", () => {
+    const untitle: PatchOp[] = [{ id: "infra", attrs: { title: null } }];
+    expect(rebaseOps(untitle, titled("Ours"), titled("Theirs"))).toEqual({ ok: false, ids: ["infra"] });
+  });
+
+  it("sends it when they changed another field, or the body, or set the same value", () => {
+    const moved = titled("Ours").replace("x=0", "x=80");
+    expect(rebaseOps(retitle, titled("Ours"), moved)).toEqual({ ok: true, ops: retitle });
+    expect(rebaseOps(retitle, titled("Ours"), titled("Ours", THEIRS))).toEqual({ ok: true, ops: retitle });
+    expect(rebaseOps(retitle, titled("Ours"), titled("Mine"))).toEqual({ ok: true, ops: retitle });
+  });
+
+  it("writes the person's value over theirs when they chose to keep it, and keeps their other changes", () => {
+    const onto = titled("Theirs", THEIRS);
+    const rebased = rebaseOps(retitle, titled("Ours"), onto, true);
+    expect(rebased).toEqual({ ok: true, ops: retitle });
+    const done = applyPatch(onto, retitle);
+    expect(done.ok && done.text).toContain("{#infra x=0 y=0 title=Mine}");
+    expect(done.ok && bodyOf(done.text.replace(" title=Mine", ""))).toBe(THEIRS);
   });
 });
 
