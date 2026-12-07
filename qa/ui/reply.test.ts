@@ -47,8 +47,8 @@ describe("PR15 a reply lands only on the file it was asked for", () => {
     async () => {
       await fc.assert(
         fc.asyncProperty(fc.scheduler(), fc.array(step, { maxLength: 25 }), async (s, steps) => {
-          /* F-18, F-19 and F-21 are held: a board opened in the tab in front lets what is in flight
-             land first (`settled` in `page.ts`). Everything else is drawn as it comes. */
+          /* F-19 is held: a board opened in the tab in front lets what is in flight land first
+             (`settled` in `page.ts`). Everything else is drawn as it comes. */
           const run = await runPage(s, steps, { settled: true });
           expect(told(run)).toEqual({ broken: [], sent: run.sent, words: run.words });
         }),
@@ -76,23 +76,26 @@ async function replay(order: number[], steps: Step[]): Promise<Run | null> {
 
 describe("findings", () => {
   /*
-   * F-20 and F-22 were a write resolved against whatever the page held when it ran. Fixed by `Doc`
-   * (`useBoard.ts`): a write takes the board it was made on and keeps it, goes to that board with
-   * that board's base, and its answer is drawn only while that board is still the page's.
+   * F-20, F-21 and F-22 were a write resolved against whatever the page held when it ran. Fixed by
+   * `Doc` (`useBoard.ts`): a write takes the board it was made on and keeps it — a pending edit takes
+   * it when it is typed — goes to that board with that board's base, and its answer is drawn only
+   * while that board is still the page's.
    */
 
   /*
-   * Found at QA_SEED=827 with the steps narrowed to opening, rewrite, accept and replies, after 291
-   * runs, shrunk five times. *Change with AI* is asked on A's `#svc` while C is loading; C's read
-   * answers, then the model's; the preview stands on C's `#svc`, and Accept writes A's draft into C.
+   * Found at QA_SEED=827 after 291 runs, shrunk five times. *Change with AI* is asked on A's `#svc`
+   * while C is loading; C's read answers, then the model's. Fixed by #585: the board switch takes the
+   * question still out with it, so there is no preview on C and Accept writes nothing.
    */
-  finding("F-18", 585, "a rewrite answered after a board switch is not accepted onto the new board", async () => {
-    const run = await replay(
-      [1, 2, 3, 4], // get A, get C, generate (the rewrite), patch C
+  it("F-18 (#585) a rewrite answered after a board switch is not accepted onto the new board", async () => {
+    const run = await runPage(
+      fc.schedulerFor([1, 2, 3]), // get A, get C, generate (the rewrite, aborted)
       [{ k: "reply" }, { k: "open", file: "C", tab: false }, { k: "rewrite" }, { k: "reply" }, { k: "reply" }, { k: "accept" }],
     );
-    expect(run?.broken).toEqual([]);
-    expect(run?.files.C).toBe(boardText("C"));
+    expect(run.broken).toEqual([]);
+    expect(run.sent).not.toContain("POST patch C");
+    expect(run.files.A).toBe(boardText("A"));
+    expect(run.files.C).toBe(boardText("C"));
   });
 
   /*
@@ -127,18 +130,18 @@ describe("findings", () => {
   });
 
   /*
-   * Found at QA_SEED=827 with the steps narrowed to opening, the panel and replies, after 19 runs,
-   * shrunk three times. A word typed in the panel on A's `#pic`, then B opened in the same tab before
-   * the debounce; B's read answers, `editing` is let go, the panel unmounts and flushes through B's
-   * handle: B's `#pic` is given A's words.
+   * Found at QA_SEED=827 after 19 runs, shrunk three times. A word typed in the panel on A's `#pic`,
+   * then B opened in the same tab before the debounce; B's read answers and the panel lets go. Fixed by
+   * #589: the words are written to the board they were typed on.
    */
-  finding("F-21", 589, "a panel edit pending when the board changes is not written onto the new board", async () => {
-    const run = await replay(
-      [1, 2, 3], // get A, get B, patch B
+  it("F-21 (#589) a panel edit pending when the board changes is not written onto the new board", async () => {
+    const run = await runPage(
+      fc.schedulerFor([1, 2, 3]), // get A, get B, patch A (the panel)
       [{ k: "reply" }, { k: "panel" }, { k: "open", file: "B", tab: false }, { k: "reply" }],
     );
-    expect(run?.broken).toEqual([]);
-    expect(run?.files.B).toBe(boardText("B"));
+    expect(run.broken).toEqual([]);
+    expect(run.files.A).toContain("caption «A» «A»");
+    expect(run.files.B).toBe(boardText("B"));
   });
 
   /*

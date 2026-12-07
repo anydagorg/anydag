@@ -4,6 +4,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 
 import { CodePre } from "@/render/CodeBlock";
 import type { BoardLink } from "@/board/types";
+import type { Doc } from "@/board/useBoard";
 import { isDiagramType, isLinkType, itemName, type BoardItem, type BoardPage, type ItemType } from "@/board/types";
 import { declaredAt, declaredOn } from "@/dsl/declared";
 import { removeEdge } from "@/dsl/restate";
@@ -84,7 +85,10 @@ export function Inspector({
   /** The body this panel last wrote (or started from), to tell its own echo from a real change. */
   const sent = useRef(item.body);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pending = useRef<{ id: string; body: string } | null>(null);
+  /* What is typed and not yet written, and the board it was typed on: the panel stays mounted across
+     a board switch until `editing` is let go, and then flushes, by which time the page may be on a
+     board with an item of the same id. The words go to the board they were typed on (#589). */
+  const pending = useRef<{ id: string; body: string; on: Doc | null } | null>(null);
   const { setBody } = editor;
 
   const flush = useCallback(() => {
@@ -94,7 +98,7 @@ export function Inspector({
     pending.current = null;
     if (p) {
       sent.current = p.body;
-      setBody(p.id, p.body);
+      setBody(p.id, p.body, p.on);
     }
   }, [setBody]);
 
@@ -120,7 +124,7 @@ export function Inspector({
 
   const onChange = (body: string) => {
     setDraft(body);
-    pending.current = { id: item.id, body };
+    pending.current = { id: item.id, body, on: pending.current?.on ?? editor.ctl.doc() };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, DEBOUNCE);
   };
