@@ -58,6 +58,7 @@ import { PageLoading } from "./StateForm";
 import { FileProblem } from "./FileProblem";
 import { NoteTitle, NoteTitleRead, takeNaming } from "./NoteTitle";
 import { registerPendingWrites } from "./pendingWrites";
+import { keepUnsaved, settleUnsaved, takeUnsaved, type Unsaved } from "./unsaved";
 import { ProjectDetails, ProjectLine, ProjectWords, type ProjectMembers } from "./ProjectBar";
 import { DetailsColumn, PropLine, PropSection } from "./PropLine";
 import { StatusButton, TaskLine } from "./TaskGlyph";
@@ -487,6 +488,10 @@ export function NoteView({
   const again = useRef<(leaving?: boolean) => Promise<void>>(async () => {});
   const applying = useRef(false);
   const seq = useRef(0);
+  /* What a page left unsaved, put back on screen as this one opened (#923): saved once the editor is up. */
+  const restored = useRef(false);
+  /* `onScreen`, which is made further down, for the page leaving. */
+  const onScreenRef = useRef<() => string | null>(() => null);
 
   const resolve = useCallback((src: string) => resolverFor(nameRef.current)(src), []);
   /* This note's permanent id, which the reference picker leaves out of its own list. */
@@ -529,6 +534,22 @@ export function NoteView({
     [tellFront],
   );
 
+  /**
+   * Open on the text the read brought — or, when a page left this note unsaved (#923), on what it
+   * left, as the person's change measured against the text it was edited from: its save writes it,
+   * merges it, or asks, once the editor is up.
+   */
+  const openRead = useCallback(
+    (name: string, text: string, base: string) => {
+      const left = snapshot ? null : takeUnsaved("note", name);
+      if (!left || left.text === text) return openText(text, base);
+      openText(left.text, left.from.base);
+      if (held.current) held.current = { ...held.current, text: left.from.text };
+      restored.current = true;
+    },
+    [openText, snapshot],
+  );
+
   useEffect(() => {
     /* This page renamed the file it holds, and already holds it under the new name: there is
        nothing to fetch, and opening it again would throw the editor — and the caret — away. */
@@ -553,7 +574,7 @@ export function NoteView({
             return;
           }
           try {
-            openText(got.text, got.base);
+            openRead(name, got.text, got.base);
             setStatus({ kind: "ready" });
           } catch (e) {
             setStatus({
@@ -580,7 +601,7 @@ export function NoteView({
       live = false;
       if (retry) clearTimeout(retry);
     };
-  }, [name, openText, attempt]);
+  }, [name, openRead, attempt]);
 
   /** Put a text the other writer made into the open editor, block by block. */
   const adopt = useCallback(
@@ -1003,16 +1024,47 @@ export function NoteView({
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(false), WRITE_AFTER_MS);
   }, [flush]);
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
-  /* Whatever is pending goes when the page does, or when another note is opened in its place. */
+  /*
+   * Whatever is pending goes when the page does, or when another note is opened in its place — and
+   * what is not on disk is kept in `unsaved.ts` until that write answers (#923): said at once when
+   * the last save failed, the page is asking, or the file was deleted, and written nothing at all
+   * then but in the first case. The page that opens the note next puts it back on screen.
+   */
+  const leave = useCallback(() => {
+    const st = statusRef.current;
+    const h = held.current;
+    if (snapshot || !h || st.kind === "loading" || st.kind === "problem") return void flush(true);
+    const mine = st.kind === "conflict" ? st.mine : onScreenRef.current();
+    if (mine === null || mine === h.text) return void flush(true);
+    const left = (said: boolean): Unsaved => ({
+      kind: "note",
+      name: nameRef.current,
+      text: mine,
+      from: { text: h.text, base: h.base },
+      said,
+    });
+    const entry = left(st.kind !== "ready");
+    keepUnsaved(entry);
+    if (st.kind === "conflict" || st.kind === "deleted") return;
+    void flush(true)
+      /* A save that landed, or merged and landed, put a new text in `held`; anything else left it. */
+      .then(() => settleUnsaved(entry, held.current === h ? left(true) : null))
+      .catch(() => settleUnsaved(entry, left(true)));
+  }, [flush, snapshot]);
+  /* Through a ref, so the page leaves once, when it goes — not whenever a callback is made again. */
+  const leaveRef = useRef(leave);
+  leaveRef.current = leave;
   useEffect(() => {
-    const away = () => void flush(true);
+    const away = () => leaveRef.current();
     addEventListener("pagehide", away);
     return () => {
       removeEventListener("pagehide", away);
-      void flush(true);
+      away();
     };
-  }, [flush]);
+  }, []);
 
   /* And when the app is about to restart into an update (`src/ui/pendingWrites.ts`). */
   useEffect(() => registerPendingWrites(() => flush(false)), [flush]);
@@ -1073,6 +1125,10 @@ export function NoteView({
     editor.current = ed;
     if (loaded.current) loaded.current = settle(loaded.current, ed.document());
     setReady(true);
+    if (restored.current) {
+      restored.current = false;
+      onChangeRef.current();
+    }
   }, []);
 
   const upload = useCallback(async (file: File): Promise<string> => {
@@ -1154,6 +1210,7 @@ export function NoteView({
     const l = loaded.current;
     return ed && l ? textOf(h, saved(l, ed.document()).body) : h.text;
   }, []);
+  onScreenRef.current = onScreen;
 
   /**
    * The note's file is back — restored from the trash, or made again from what is on screen — at

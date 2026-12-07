@@ -166,7 +166,7 @@ failure-state matrix (`e2e/failure-states.spec.ts`, the cell named).
 | `dirty` | an outside write | `dirty` | ignored while the timer is set: the save meets it as a 409 and merges | held (model) | held (model) | held (model) |
 | `dirty` | an outside delete | `deleted` | the one form; what was typed kept on screen | **broken** #450 (says "tried again", never deleted) | **broken** #583 (the feed is ignored while pending; the write's 404 leaves it saving) | **broken** #583 (matrix *deleted*) |
 | `dirty`, `writing` | lock (here or in another tab) | the same, read-only | what was typed is written: neither save asks the lock | held (matrix *locked*) | **broken** #848 (the field being typed is dropped) | **broken** #848 (the cell being typed is dropped) |
-| `dirty` | leave | gone | the pending text is written on the way out (`pagehide`, unmount, `keepalive`) | not run | not run | not run |
+| `dirty` | leave | gone | the pending text is written on the way out (`pagehide`, unmount, `keepalive`), and kept until that write answers; said when it did not land (#923) | held (model) | held (model) | held (model) |
 | `writing` | type | `writing` | what was typed is the next write | held (model) | held (model) | held (model) |
 | `writing` | 200 | `clean`, or `dirty` if typed meanwhile | — | held | held | held |
 | `writing` | 200, but the answer is lost | `failed` → `writing` | the retry meets its own text as a 409 and merges to it | held (model) | held (model) | held (model) |
@@ -176,11 +176,11 @@ failure-state matrix (`e2e/failure-states.spec.ts`, the cell named).
 | `writing` | 404 | `deleted` | the one form | **broken** #450 | **broken** #583 | **broken** #583 |
 | `writing` | 5xx, no answer | `failed` (retrying) | the one form; sent again with backoff; what was typed kept | held (matrix *server gone*) | **broken** #849 (a line of its own, not the one form) | **broken** #849 |
 | `writing` | an outside write | `writing` | ignored: the write's own answer (a 409) carries it | held (model) | held (model) | held (model) |
-| `writing` | leave | gone | the write in flight finishes; anything typed after it goes too | not run | not run | not run |
+| `writing` | leave | gone | the write in flight finishes; anything typed after it goes too, and is kept until it lands (#923) | held (model) | held (model) | held (model) |
 | `failed` (retrying) | backoff | `writing` | — | held (model) | held (model) | held (model) |
 | `failed` | type | `dirty` | the next save carries both | held (model) | held (model) | held (model) |
 | `failed` | an outside write | `failed` | ignored: what was typed is pending, and the next save merges | **broken F-15** #887 (a failed save that is not retried lets the write replace the text) | held (model: `pending` holds the feed off) | held (model) |
-| `failed`, `conflict` | leave (open another file in the tab, close the tab or the window) | gone | asked first, or kept: the text is not on disk | **broken F-60** #923 (silent: one `keepalive` try, then the text is gone) | **broken F-60** #923 | **broken F-60** #923 |
+| `failed`, `conflict` | leave (open another file in the tab, close the tab or the window) | gone | asked first, or kept: the text is not on disk | held (model, F-60 fixed by #923: kept, said by the shell's notice, put back when the file is opened again) | held (model) | held (model) |
 | `conflict` | type | — | cannot happen: the form is not editable | held | **broken** #584 (it is editable) | **broken** #584 |
 | `conflict` | Keep mine | `writing` | mine written over the base theirs had | held (model) | held (model) | held (model) |
 | `conflict` | Use theirs | `clean` | the file as it is now | **broken F-16** #888 (the file as it was at the conflict) | **broken F-16** #888 | **broken F-16** #888 |
@@ -768,7 +768,7 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 
 | ID | Machine | Promise | What breaks | Severity | Issue |
 |---|---|---|---|---|---|
-| F-60 | SM-SAVE | P6 | leaving a note, quiz or table whose save failed or is in conflict loses the text without a word | major | #923 |
+| F-60 | SM-SAVE | P6 | leaving a note, quiz or table whose save failed or is in conflict loses the text without a word | major | #923, fixed: the text is kept, said, and put back when the file is opened |
 | F-61 | SM-TRASH | P7 | the trash notice's Undo says an entry is still in the trash when it is not | minor | #924 |
 | F-62 | SM-TRASH | P6 | Empty trash deletes for good entries trashed after the page counted them | minor | #925 |
 | F-63 | SM-TABS | P6, P7 | a failed read or write of the kept tabs loses them without a word | minor | #929 |
@@ -783,5 +783,5 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 
 **Where the three editors differ** (Q7 of #814): SM-SAVE's per-editor columns. The quiz and the table
 share `DocFileController` and break together (#583, #584, #606, #848, #849); the note's own copy of the
-loop breaks in other cells (#450, #588, #853, F-12 to F-15). Only F-16 and F-60 break all three. Every
+loop breaks in other cells (#450, #588, #853, F-12 to F-15). Only F-16 and F-60 (fixed, #923) broke all three. Every
 difference is filed.
