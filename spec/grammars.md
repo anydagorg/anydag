@@ -106,6 +106,10 @@ part of the format, as everywhere in this spec. The codes and what each means ar
 [`docs/dsl/`](../docs/dsl/common.md) and in
 [`docs/architecture/diagnostics.md`](../docs/architecture/diagnostics.md).
 
+An edge between a card or a group and a group that holds it, at any depth and either way round, is
+`E_OWN_GROUP` at the end that names the holding group. The edge stays in `edges`, and a layout draws
+nothing for it. An end that names both a card and a group is the card.
+
 ## The cases
 
 ```
