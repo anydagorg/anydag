@@ -30,7 +30,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { vi } from "vitest";
 
 import { applyPatch, type PatchOp } from "@/board/patch";
-import { useBoard, type BoardHandle } from "@/board/useBoard";
+import { useBoard, type BoardHandle, type Doc } from "@/board/useBoard";
 import type { Draft } from "@/edit/generate";
 import { Inspector } from "@/edit/Inspector";
 import { useEditor, type Editor } from "@/edit/useEditor";
@@ -229,7 +229,7 @@ interface Rig {
 /* ---- the rewrite, as `App.tsx` holds it ---- */
 
 interface Rewrite {
-  preview: { id: string; draft: Draft } | null;
+  preview: { id: string; draft: Draft; on: Doc | null } | null;
   onRewrite(ids: string[], text: string): void;
   onAccept(): void;
   onDiscard(): void;
@@ -242,7 +242,7 @@ interface Rewrite {
  * home of its own; the test then imports that instead.
  */
 function useRewrite(editor: Editor, boardName: string | undefined): Rewrite {
-  const [preview, setPreview] = useState<{ id: string; draft: Draft } | null>(null);
+  const [preview, setPreview] = useState<{ id: string; draft: Draft; on: Doc | null } | null>(null);
   const [, setRefusal] = useState<string | null>(null);
   const [, setPending] = useState(false);
   const rewriteCtl = useRef<AbortController | null>(null);
@@ -253,6 +253,7 @@ function useRewrite(editor: Editor, boardName: string | undefined): Rewrite {
       rewriteCtl.current?.abort();
       const cancel = new AbortController();
       rewriteCtl.current = cancel;
+      const on = editor.ctl.doc();
       setPreview(null);
       setRefusal(null);
       setPending(true);
@@ -261,7 +262,7 @@ function useRewrite(editor: Editor, boardName: string | undefined): Rewrite {
         .then((out) => {
           if (cancel.signal.aborted) return;
           if (!out.ok || !out.draft) return setRefusal(out.error ?? out.reason ?? "refused");
-          setPreview({ id: ids[0]!, draft: out.draft });
+          setPreview({ id: ids[0]!, draft: out.draft, on });
         })
         .catch((e: Error) => {
           if (cancel.signal.aborted) return;
@@ -278,7 +279,7 @@ function useRewrite(editor: Editor, boardName: string | undefined): Rewrite {
   );
   const onAccept = useCallback(() => {
     if (!preview) return;
-    void editor.ctl.applyRewrite(preview.id, preview.draft).then((done) => {
+    void editor.ctl.applyRewrite(preview.id, preview.draft, preview.on).then((done) => {
       if (done) {
         setPreview(null);
         setRefusal(null);
@@ -291,8 +292,11 @@ function useRewrite(editor: Editor, boardName: string | undefined): Rewrite {
     setRefusal(null);
     setPending(false);
   }, []);
-  /* App: "A preview outlives the board it was asked on: switching boards drops it". */
+  /* App: "A preview outlives the board it was asked on: switching boards drops it", and the
+     question still out with it. */
   useEffect(() => {
+    rewriteCtl.current?.abort();
+    rewriteCtl.current = null;
     setPreview(null);
     setRefusal(null);
     setPending(false);
@@ -378,8 +382,8 @@ const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 
  *
  * **`settled`** narrows one step: opening another board *in the tab in front* first lets every held
  * answer come back and the debounce fire, and then lets the new board's read come back, before the
- * next step. That is the one move every open finding of PR15 needs — F-18 (#585), F-19 (#586) —
- * so the gate's property keeps looking everywhere else: a
+ * next step. That is the one move PR15's open finding needs — F-19 (#586) — so the gate's
+ * property keeps looking everywhere else: a
  * tab switch with anything in flight, answers in any order on one board, writes racing writes, Escape.
  * The pull request that fixes the last of them drops it.
  */
@@ -469,7 +473,7 @@ export async function runPage(s: fc.Scheduler, steps: readonly Step[], { settled
     if (other) tabs = activate(setPlace(tabs, other.id, place), other.id);
     else if (tab) tabs = openTab(tabs, place, tabId());
     else if (settled) {
-      /* F-18 and F-19, held: see `settled` above. */
+      /* F-19, held: see `settled` above. */
       await drain();
       tabs = setPlace(tabs, activeTab(tabs).id, place);
       draw();

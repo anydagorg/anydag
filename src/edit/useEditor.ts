@@ -469,9 +469,10 @@ export interface EditorCtl {
    * Land an accepted rewrite: one `SetOp` on the item as the board holds it *now* — the answer took
    * seconds, and in that time the item may have been moved or deleted; a deleted item is somebody
    * changing their mind, and the draft is dropped rather than put somewhere no longer is. One
-   * commit, one undo entry.
+   * commit, one undo entry. With `on`, the board the rewrite was asked on: refused once the page has
+   * moved to another, whose item with the same id is not the one the draft was asked about (#585).
    */
-  applyRewrite(id: string, draft: Draft): Promise<boolean>;
+  applyRewrite(id: string, draft: Draft, on?: Doc | null): Promise<boolean>;
 }
 
 export interface Editor {
@@ -2645,7 +2646,8 @@ export function useEditor({
    * argument `acceptDraft` makes one method up.
    */
   const applyRewrite = useCallback<EditorCtl["applyRewrite"]>(
-    async (id, draft) => {
+    async (id, draft, on) => {
+      if (on !== undefined && on !== handleRef.current.doc()) return false;
       const b = boardRef.current;
       const item = b?.items.find((it) => it.id === id);
       if (!b || !item) return false;
