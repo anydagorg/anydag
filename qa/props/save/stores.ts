@@ -187,7 +187,9 @@ type NoteStatus =
   | { kind: "conflict"; theirs: { text: string; base: string }; mine: string };
 
 type NoteRead = { ok: true; text: string; base: string } | { ok: false; reason: string };
-type Put = { ok: true; base: string } | { ok: false; conflict?: { text: string; base: string }; retry?: boolean };
+type Put =
+  | { ok: true; base: string }
+  | { ok: false; conflict?: { text: string; base: string }; retry?: boolean; missing?: boolean };
 
 const WRITE_AFTER_MS = 250;
 const RETRY_FIRST_MS = 1_000;
@@ -215,6 +217,7 @@ async function putNote(name: string, text: string, base: string): Promise<Put> {
   const r = await sent.catch(() => null);
   if (r === null) return { ok: false, retry: true };
   if (r.status === 409) return { ok: false, conflict: (await r.json()) as { text: string; base: string } };
+  if (r.status === 404) return { ok: false, missing: true };
   return r.ok ? { ok: true, base: ((await r.json()) as { base: string }).base } : { ok: false, retry: r.status >= 500 };
 }
 
@@ -399,7 +402,10 @@ class NoteLoop implements Store {
       /* #588: mine goes over the file as it is now; met again, the question stands about the newest text. */
       if (!put.ok && put.conflict) put = await putNote(this.name, mine, put.conflict.base);
       if (!put.ok && put.conflict) return this.askAgain(put.conflict);
-      if (!put.ok) return void (this.status = { kind: "failed", retrying: false });
+      /* F-72 (#961): the file went while the question stood; never "failed" over "deleted". */
+      if (!put.ok && put.missing) return this.gone();
+      if (!put.ok && this.status.kind !== "deleted") this.status = { kind: "failed", retrying: false };
+      if (!put.ok) return;
       this.openText(mine, put.base);
       this.status = { kind: "ready" };
     })();

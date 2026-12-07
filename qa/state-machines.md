@@ -185,7 +185,7 @@ failure-state matrix (`e2e/failure-states.spec.ts`, the cell named).
 | `conflict` | Keep mine | `writing` | mine written over the base theirs had | held (model) | held (model) | held (model) |
 | `conflict` | Use theirs | `clean` | the file as it is now | held (fixed F-16 for the note by #588: the question's theirs follows the file) | **broken F-16** #888 | **broken F-16** #888 |
 | `conflict` | an outside write | `conflict` | the newer text is what *Keep mine* is measured against | held (fixed #588: the write moves the question's theirs, never the editor; *Keep mine* writes over the newest file) | held (model: `pending` holds the feed off) | held (model) |
-| `conflict` | an outside delete | `conflict` | the question stays; *Keep mine* then answers 404 and says the file is gone, mine on screen | not run | held (model, #583: deleted, mine on screen with *Restore*) | held (model, #583: deleted, mine on screen with *Restore*) |
+| `conflict` | an outside delete | `conflict` | the question stays; *Keep mine* then answers 404 and says the file is gone, mine on screen | held (model, F-72 fixed by #961: the deleted notice, mine on screen) | held (model, #583: deleted, mine on screen with *Restore*) | held (model, #583: deleted, mine on screen with *Restore*) |
 | `conflict` | 250 ms, a write's answer | — | cannot happen: no write goes while the question is open | — | — | — |
 | `deleted` | type | `deleted` | what is typed stays on screen; the page offers to save it as a new file | **broken** #853 (says "not saved anywhere", no next step) | — (no such state) | — |
 
