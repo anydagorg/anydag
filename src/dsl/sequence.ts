@@ -140,7 +140,7 @@ export function parseSequence(src: string): SequenceModel {
           message: `unexpected \`${t.value}\``,
           severity: "error",
         });
-        cur.skipStatement();
+        cur.skipStatement(false);
         continue;
       }
       if (stopAt.has(t.value)) return out;
@@ -157,7 +157,7 @@ export function parseSequence(src: string): SequenceModel {
             message: "expected an id after `participant`",
             severity: "error",
           });
-          cur.skipStatement();
+          cur.skipStatement(false);
           continue;
         }
         const strings: string[] = [];
@@ -293,7 +293,7 @@ export function parseSequence(src: string): SequenceModel {
           message: `expected an arrow after \`${t.value}\``,
           severity: "error",
         });
-        cur.skipStatement();
+        cur.skipStatement(false);
         continue;
       }
       const arrow = cur.next();
@@ -316,7 +316,7 @@ export function parseSequence(src: string): SequenceModel {
           message: "expected a participant after the arrow",
           severity: "error",
         });
-        cur.skipStatement();
+        cur.skipStatement(false);
         continue;
       }
       ensure(t.value);
@@ -343,7 +343,7 @@ export function parseSequence(src: string): SequenceModel {
       if (minus) out.push({ t: "deactivate", who: t.value, line: arrow.line });
 
       cur.skipSeps();
-      if (cur.peek() === before) cur.skipStatement();
+      if (cur.peek() === before) cur.skipStatement(false);
       continue;
     }
 

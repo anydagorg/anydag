@@ -51,7 +51,7 @@ test names its issue.
 | F-13 | J-NOTES | A note whose re-read after an outside write fails keeps the old text without a word | swallowed failure | minor | #885 (#606 is the quiz's opposite) |
 | F-14 | J-NOTES | A save that lands through the merge leaves "could not be saved" up | wrong state | minor | #886 |
 | F-17 | J-NOTES, J-EVENTS | The note's save loop and the event row run only inside React components, out of a Node test's reach | testability | minor | #889 |
-| F-23 | J-DIAGRAM | A stray `}` in a `chart` or a `sequence` loops forever and runs the process out of memory | crash (a hang) | critical | #893 |
+| F-23 | J-DIAGRAM | A stray `}` in a `chart` or a `sequence` loops forever and runs the process out of memory | crash (a hang) | critical | #893, fixed (#969) |
 | F-26 | J-DIAGRAM | An edge from a card to its own group parses clean, then the layout throws and the item shows ELK's message | swallowed failure | major | #897 |
 | F-24 | J-DIAGRAM | A fork or join bar in an `activity` is drawn through a card between its branches | layout | low | #895 |
 | F-25 | J-DIAGRAM | A timeline entry with a title past three lines is drawn under the entry in the next row | layout | low | #896 |
@@ -182,7 +182,7 @@ test names its issue.
 - **Test:** `qa/props/grammar.test.ts` › *F-23*, in a worker with a time and a memory limit (`qa/isolated.ts`).
 - **Where:** `Cursor.skipStatement()` in `src/dsl/tokenizer.ts` stops *at* a `}` at depth 0 for the brace
   dialects' block parsers; `parseChart` and `parseSequence` have no blocks, so their loop meets the same `}` again.
-- **Issue:** #893.
+- **Issue:** #893, fixed by #969 (`skipStatement(stopAtBrace)`: `chart` and `sequence` pass `false`, so the brace is skipped with its statement and reported as `E_UNEXPECTED`); its test is now a plain one, and G1–G3 take `}`.
 
 ### F-24 — A fork or join bar is drawn through a card between its branches
 
