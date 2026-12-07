@@ -3353,6 +3353,8 @@ function Grip({ onWidth, beside }: { onWidth(w: number): void; beside: number })
       const startX = e.clientX;
       const startW = nav.getBoundingClientRect().width;
       let w = startW;
+      /* What the shell said before the drag, for a cancel to put back. */
+      const was = shell.style.getPropertyValue("--sidebar-w");
       shell.setAttribute("data-sidebar-dragging", "");
       const onMove = (ev: PointerEvent) => {
         /* Never past the room the page keeps its floor in beside the docked panel (#671): letting go
@@ -3361,12 +3363,16 @@ function Grip({ onWidth, beside }: { onWidth(w: number): void; beside: number })
         w = Math.min(cap, Math.max(SIDEBAR_MIN, startW + (ev.clientX - startX)));
         shell.style.setProperty("--sidebar-w", `${Math.round(w)}px`);
       };
-      const onUp = () => {
+      /* Only a release is a width: a cancel — the browser taking the pointer — puts the column back
+         and saves nothing (#598). */
+      const onUp = (ev: PointerEvent) => {
         shell.removeAttribute("data-sidebar-dragging");
         removeEventListener("pointermove", onMove);
         removeEventListener("pointerup", onUp);
         removeEventListener("pointercancel", onUp);
-        onWidth(w);
+        if (ev.type === "pointerup") return onWidth(w);
+        if (was) shell.style.setProperty("--sidebar-w", was);
+        else shell.style.removeProperty("--sidebar-w");
       };
       addEventListener("pointermove", onMove);
       addEventListener("pointerup", onUp);
