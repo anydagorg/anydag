@@ -135,7 +135,7 @@ import {
   type ShownKind,
 } from "./filter";
 import { VaultSwitcher } from "./Vaults";
-import { drawn, offsetsOf, scrollFor, windowFor, type Window } from "./virtual";
+import { anchorTop, drawn, offsetsOf, scrollFor, windowFor, type Window } from "./virtual";
 import { useTextSize } from "./textSize";
 import { rowLine } from "@/sync/status";
 import { useSyncStatus } from "@/sync/useSyncStatus";
@@ -838,6 +838,22 @@ export function Sidebar({
     const top = list.scrollTop - baseOf(list, rows);
     setView((prev) => windowFor(offsetsRef.current, top, list.clientHeight, prev));
   }, []);
+  /* The rows change under the view — a file made or removed above it, a folder opened or shut —
+     and the rows in view stay where they were on the screen, which a browser's own scroll anchoring
+     would have done had the rows not been positioned (`anchorTop`, #1014). Before the window is
+     worked out again, so it is worked out for where the view ends up. */
+  const laidOut = useRef<{ offsets: Float64Array; order: string[] } | null>(null);
+  useLayoutEffect(() => {
+    const was = laidOut.current;
+    laidOut.current = { offsets, order };
+    const list = listRef.current;
+    const rows = treeRef.current;
+    if (!was || was.offsets === offsets || !list || !rows) return;
+    const base = baseOf(list, rows);
+    const top = list.scrollTop - base;
+    const to = anchorTop(was.offsets, was.order, offsets, rowIndex, top, list.clientHeight);
+    if (to !== top) list.scrollTop = to + base;
+  }, [offsets, order, rowIndex]);
   /* The rows change, or the notice above them comes or goes: what is in view is other rows. */
   useLayoutEffect(syncView, [offsets, failed, syncView]);
   useEffect(() => {

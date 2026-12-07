@@ -123,7 +123,14 @@ Fifteen things are load-bearing:
   (`offsetsOf`, `windowFor`, `scrollFor`, `drawn`; `test/virtual.test.ts`), and it is hand-written rather
   than `@tanstack/react-virtual` because the tree's other code has to ask *where is row i* and *which
   rows are drawn*, and a library keeps both behind its own element: the rows have two heights, both
-  known from the list, so a prefix sum is all the library would have added. Five things hold it up:
+  known from the list, so a prefix sum is all the library would have added. Six things hold it up:
+  - **The rows in view stay put when the list changes above them** (`anchorTop`, #1014). A browser's
+    scroll anchoring keeps a list in the flow still when a row is added above the view, but it never
+    anchors on a positioned element, and every row here is one: a file an agent, another tab or the CLI
+    made or removed above the view moved every row on the screen by a row — between the press and the
+    release of a click, which then landed on no row and picked nothing. When the list changes, the first
+    row whose top was in view is kept where it was on the screen, before the window is worked out again;
+    at the very top of the list nothing is kept, so a row made there is seen.
   - **Every line is `position: absolute` at its offset** inside a `role="tree"` as tall as the whole list,
     so a row's place never depends on the rows before it being drawn, which is what lets a pinned row stay
     put while the rows around it come and go. A row's height is the stylesheet's — `--sidebar-row` on

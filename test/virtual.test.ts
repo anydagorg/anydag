@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { drawn, OVERSCAN, offsetsOf, rowAt, scrollFor, windowFor } from "@/ui/virtual";
+import { anchorTop, drawn, OVERSCAN, offsetsOf, rowAt, scrollFor, windowFor } from "@/ui/virtual";
 
 /* 100 rows of 30px, and one of 56 (an open empty folder with its *Empty* line) at row 10. */
 const heights = Array.from({ length: 100 }, (_, i) => (i === 10 ? 56 : 30));
@@ -91,5 +91,50 @@ describe("drawn", () => {
   });
   it("leaves out a pin the list no longer has, and a window past its end", () => {
     expect(drawn({ start: 8, end: 20 }, 10, [-1, 12, 7])).toEqual([7, 8, 9]);
+  });
+});
+
+describe("anchorTop", () => {
+  const keys = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `row:${from + i}`);
+  const indexOf = (list: readonly string[]) => new Map(list.map((k, i) => [k, i]));
+  const flat = (n: number) => offsetsOf(Array.from({ length: n }, () => 30));
+
+  it("keeps the rows in view where they are when a row is added or removed above them", () => {
+    const before = keys(100);
+    /* One row more above the view: the view follows it down by a row. */
+    const added = ["row:new", ...before];
+    expect(anchorTop(flat(100), before, flat(101), indexOf(added), 600, 300)).toBe(630);
+    /* One row fewer: up by a row. */
+    const removed = before.slice(1);
+    expect(anchorTop(flat(100), before, flat(99), indexOf(removed), 600, 300)).toBe(570);
+  });
+
+  it("anchors on the first row whose top is in view, so a row half scrolled past does not count", () => {
+    const before = keys(100);
+    /* Row 20 is half above the top at 615; the new row lands between it and row 21, the anchor. */
+    const after = [...before.slice(0, 21), "row:new", ...before.slice(21)];
+    expect(anchorTop(flat(100), before, flat(101), indexOf(after), 615, 300)).toBe(645);
+  });
+
+  it("passes over an anchor that went, and moves nothing for a change below the view", () => {
+    const before = keys(100);
+    /* Row 20, the anchor, is renamed away; row 21, the next, is kept where it was on the screen. */
+    const renamed = before.filter((k) => k !== "row:20");
+    expect(anchorTop(flat(100), before, flat(99), indexOf(renamed), 600, 300)).toBe(570);
+    const below = [...before, "row:new"];
+    expect(anchorTop(flat(100), before, flat(101), indexOf(below), 600, 300)).toBe(600);
+  });
+
+  it("anchors nothing at the top of the list, so a row made there is seen", () => {
+    const before = keys(100);
+    const added = ["row:new", ...before];
+    expect(anchorTop(flat(100), before, flat(101), indexOf(added), 0, 300)).toBe(0);
+    expect(anchorTop(offsetsOf([]), [], flat(1), indexOf(["row:new"]), 50, 300)).toBe(50);
+  });
+
+  it("follows a folder opened or shut above the view by the rows it shows or hides", () => {
+    const before = keys(100);
+    const opened = [...before.slice(0, 5), ...keys(10, 1000), ...before.slice(5)];
+    expect(anchorTop(flat(100), before, flat(110), indexOf(opened), 600, 300)).toBe(900);
   });
 });

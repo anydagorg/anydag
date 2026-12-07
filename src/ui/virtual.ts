@@ -98,3 +98,34 @@ export function drawn(win: Window, count: number, pinned: Iterable<number>): num
   for (const i of pinned) if (i >= 0 && i < count) out.add(i);
   return [...out].sort((a, b) => a - b);
 }
+
+/**
+ * Where the view's top goes when the list changes under it, so the rows in view stay where they
+ * are on the screen. A browser does this for a list in the flow (CSS scroll anchoring), but it never
+ * anchors on a positioned element, and every row here is one: without this, a file made or removed
+ * above the view — by an agent, another tab, the CLI — moved every row in view by a row, under a
+ * pointer in the middle of a click (#1014).
+ *
+ * The anchor is the first row whose top is in view, else the one after it that is still in the
+ * list: `before[i]` is row `i`'s key in the old list, `index` finds it in the new one. A row that
+ * went (deleted, renamed) is passed over. At the top of the list nothing is anchored, so what is
+ * made there is seen. Returns `top` unchanged when there is nothing to keep.
+ */
+export function anchorTop(
+  was: ArrayLike<number>,
+  before: readonly string[],
+  now: ArrayLike<number>,
+  index: ReadonlyMap<string, number>,
+  top: number,
+  height: number,
+): number {
+  if (top <= 0 || before.length === 0) return top;
+  let i = rowAt(was, top);
+  if (was[i]! < top) i++;
+  for (; i < before.length && was[i]! < top + height; i++) {
+    const j = index.get(before[i]!);
+    if (j === undefined) continue;
+    return Math.max(0, top + now[j]! - was[i]!);
+  }
+  return top;
+}
