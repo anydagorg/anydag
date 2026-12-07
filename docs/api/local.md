@@ -1268,13 +1268,16 @@ Body (`application/json`): [`TrashIdBody`](#schema-trashidbody).
 
 ### `POST /__board/trash/empty`
 
-**Delete everything in the trash for good.**
+**Delete everything in the trash for good.** Only the entries `ids` names, when it is sent: an entry trashed after the list was read stays in the trash (#925).
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `trashEmpty`.
+
+Body (`application/json`): [`TrashEmptyBody`](#schema-trashemptybody).
 
 | Status | Body | Description |
 |---|---|---|
 | 200 | { ids: list of string } | The entries that went. |
+| 400 | [`Refusal`](#schema-refusal) | A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -4215,6 +4218,16 @@ A trash entry, by its id (`id` of `GET /__board/trash`'s entries).
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `id` | string | yes | The entry's id. |
+
+<a id="schema-trashemptybody"></a>
+
+### `TrashEmptyBody`
+
+What to delete for good: the entries the person was asked about. Without `ids`, everything in the trash.
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `ids` | list of string | no | The entries to delete, by id (`id` of `GET /__board/trash`'s entries): one trashed since, or not there, is left alone. |
 
 <a id="schema-file"></a>
 

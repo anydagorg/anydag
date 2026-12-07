@@ -2744,14 +2744,14 @@ const trashTools: Tool[] = [
   tool({
     name: "trash_empty",
     description:
-      "Delete **everything** in the trash for good — there is no way back from this. **Ask the person first**, and pass `confirm` as `empty the trash`: that is their answer. What went comes back as `ids`.",
+      "Delete **everything** in the trash for good — there is no way back from this. **Ask the person first**, and pass `confirm` as `empty the trash`: that is their answer. When you showed them what is in it, pass those entries' `ids` from `trash_list`, so one trashed since stays. What went comes back as `ids`.",
     write: true,
-    input: { confirm: z.string(), vault },
-    run: ({ confirm, vault: v }, kit) => {
+    input: { confirm: z.string(), ids: z.array(z.string()).optional(), vault },
+    run: ({ confirm, ids, vault: v }, kit) => {
       kit.needWrite("empty the trash");
       if (confirm !== "empty the trash")
         throw new ToolError("emptying the trash cannot be undone: ask the person, and pass `confirm` as `empty the trash`");
-      return kit.api("POST", "/__board/trash/empty", { vault: v });
+      return kit.api("POST", "/__board/trash/empty", { vault: v, ...(ids ? { body: { ids } } : {}) });
     },
   }),
 ];

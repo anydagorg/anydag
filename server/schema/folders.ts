@@ -67,6 +67,17 @@ export const TrashIdBody = body(
   ["id"],
 );
 
+export const TrashEmptyBody = body(
+  "TrashEmptyBody",
+  "What to delete for good: the entries the person was asked about. Without `ids`, everything in the trash.",
+  {
+    ids: kept(
+      z.array(z.string()),
+      "The entries to delete, by id (`id` of `GET /__board/trash`'s entries): one trashed since, or not there, is left alone.",
+    ),
+  },
+);
+
 export const FOLDER_ROUTES = [
   route({
     method: "post",
@@ -140,7 +151,10 @@ export const FOLDER_ROUTES = [
     path: "/__board/trash/empty",
     operationId: "trashEmpty",
     summary: "Delete everything in the trash for good",
+    description:
+      "Only the entries `ids` names, when it is sent: an entry trashed after the list was read stays in the trash (#925).",
     tag: "trash",
+    body: { schema: TrashEmptyBody },
     answers: { 200: json("The entries that went.", z.object({ ids: about("Each entry deleted.", z.array(z.string())) })) },
   }),
 ];

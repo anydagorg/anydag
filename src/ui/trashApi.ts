@@ -67,9 +67,12 @@ export async function deleteForever(id: string): Promise<string | null> {
   return done.ok ? null : done.error;
 }
 
-/** Delete everything in the trash for good. Resolves to `null`, or to the sentence saying why not. */
-export async function emptyTrash(): Promise<string | null> {
-  const done = await post("empty");
+/**
+ * Delete for good the entries the person was asked about, by id — never one trashed since, which the
+ * question did not count (#925). Resolves to `null`, or to the sentence saying why not.
+ */
+export async function emptyTrash(ids: readonly string[]): Promise<string | null> {
+  const done = await post("empty", { ids });
   return done.ok ? null : done.error;
 }
 

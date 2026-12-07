@@ -114,6 +114,40 @@ describe("the trash", () => {
     expect(fs.readdirSync(path.join(env.root, ".anydag", "trash"))).toEqual([]);
   });
 
+  it("empties only the entries the page counted: one trashed after stays (#925, F-62)", async () => {
+    const c = await connect();
+    const app = createApp({ session, token: "t", page: null });
+    const post = async (route: string, body: unknown) => {
+      const res = await app.request(route, {
+        method: "POST",
+        headers: { host: "127.0.0.1", "x-anydag-token": "t", "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      return { status: res.status, body: (await res.json()) as any };
+    };
+    for (const name of ["plan", "other", "late"]) await call(c, "board_create", { name, text: PLAIN });
+    await call(c, "board_delete", { name: "plan" });
+    await call(c, "board_delete", { name: "other" });
+    /* What the page listed, and asked "Delete the 2 items…?" about. */
+    const counted = (await call(c, "trash_list")).data.entries.map((e: any) => e.id);
+    expect(counted).toHaveLength(2);
+    /* Deleted elsewhere while the question was on screen. */
+    const late = (await call(c, "board_delete", { name: "late" })).data.trash;
+
+    const done = await post("/__board/trash/empty", { ids: counted });
+    expect(done.status).toBe(200);
+    expect([...done.body.ids].sort()).toEqual([...counted].sort());
+    expect((await call(c, "trash_list")).data.entries.map((e: any) => e.id)).toEqual([late.id]);
+    expect((await post("/__board/trash/empty", { ids: "all" })).status).toBe(400);
+
+    /* An agent passes what it showed the person, the same way. */
+    await call(c, "board_create", { name: "later", text: PLAIN });
+    await call(c, "board_delete", { name: "later" });
+    const agent = (await call(c, "trash_empty", { confirm: "empty the trash", ids: [late.id] })).data;
+    expect(agent.ids).toEqual([late.id]);
+    expect((await call(c, "trash_list")).data.entries.map((e: any) => e.name)).toEqual(["later"]);
+  });
+
   it("reads the days off the environment, and anything but a whole number above zero as thirty", () => {
     expect(trashDays("7")).toBe(7);
     for (const bad of ["0", "-3", "1.5", "lots", "", undefined]) expect(trashDays(bad)).toBe(30);

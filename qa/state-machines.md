@@ -607,7 +607,7 @@ States of the page: `reading`, `listed`, `failed`, `asking`.
 | `trashed` | Restore or Delete forever, no answer | `trashed` | "The server did not answer. Try again." | not run |
 | `trashed` | Delete forever, asked in its row | `forgotten` | — | held (`e2e/trash.spec.ts` *Delete forever asks in its row…*; `test/server/trash.test.ts`) |
 | `trashed` | Empty trash, asked once | `forgotten` | every entry the question counted | held (same e2e test) |
-| `trashed` | Empty trash, an entry trashed after the page counted (another tab, an agent) | `forgotten` | only what the person was asked about goes | **broken F-62** #925 (`/trash/empty` forgets everything live when it runs; the page sends no ids) |
+| `trashed` | Empty trash, an entry trashed after the page counted (another tab, an agent) | `forgotten` | only what the person was asked about goes | held since #925 (F-62: `/trash/empty` forgot everything live when it ran; the page sends the ids it counted — `test/server/trash.test.ts`, `e2e/trash.spec.ts` *Empty trash deletes only what it asked about…*) |
 | `trashed` | its days pass | `expired` | never listed or restored from that moment; bytes gone at the next listing | not run |
 | `expired`, `forgotten` | Restore, Delete forever by its id | — | 404: there is no entry | not run |
 | `reading` | the list answers | `listed` | — | held |
@@ -771,7 +771,7 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 |---|---|---|---|---|---|
 | F-60 | SM-SAVE | P6 | leaving a note, quiz or table whose save failed or is in conflict loses the text without a word | major | #923, fixed: the text is kept, said, and put back when the file is opened |
 | F-61 | SM-TRASH | P7 | the trash notice's Undo says an entry is still in the trash when it is not | minor | #924 |
-| F-62 | SM-TRASH | P6 | Empty trash deletes for good entries trashed after the page counted them | minor | #925 |
+| F-62 | SM-TRASH | P6 | Empty trash deletes for good entries trashed after the page counted them | minor | #925, fixed: the page, the CLI and `trash_empty` send the ids they counted, and only those go |
 | F-63 | SM-TABS | P6, P7 | a failed read or write of the kept tabs loses them without a word | minor | #929 |
 | F-64 | SM-PANEL | P6 | a panel draft is dropped when the window closes or its item is deleted elsewhere | minor | #930 |
 | F-65 | SM-PRACTICE | P6, P7 | one deleted quiz drops every practice answer in the batch, and the run says they went into Mistakes | minor | #931 |

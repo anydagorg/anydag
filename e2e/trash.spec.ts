@@ -161,6 +161,30 @@ test("Delete forever asks in its row, and Empty trash asks once", async ({ page 
   expect(none.entries).toHaveLength(0);
 });
 
+test("Empty trash deletes only what it asked about: one trashed since stays (#925)", async ({ page }) => {
+  const ws = await workspace(page);
+  for (const n of ["one", "two"]) await trashed(page, ws, await make(page, ws, n, n.toUpperCase()));
+  const late = await make(page, ws, "late", "LATE");
+  /* The page never hears the feed, so nothing redraws the question: the window at its widest. */
+  await page.route("**/__board/events*", (route) => route.abort());
+  await page.goto(`/?trash=1&vault=${ws}`);
+  await expect(page.locator("[data-dag-trash-entry]")).toHaveCount(2, { timeout: 15_000 });
+
+  await page.locator("[data-dag-trash-empty]").click();
+  await expect(page.locator("[data-dag-trash-empty-ask]")).toContainText("Delete the 2 items in the trash for good?");
+  /* Deleted elsewhere — another tab, an agent, the CLI — while the question is on screen. */
+  await trashed(page, ws, late);
+  await page.locator("[data-dag-trash-empty-confirm]").click();
+  await expect(page.locator("[data-dag-trash-empty-ask]")).toHaveCount(0);
+
+  await expect
+    .poll(async () => {
+      const got = (await (await page.request.get(`/__board/trash?vault=${ws}`)).json()) as { entries: { name: string }[] };
+      return got.entries.map((e) => e.name);
+    })
+    .toEqual([late]);
+});
+
 test("a line is one list row: its name and where it was on one line, and read only dims it and says so", async ({ page }) => {
   const ws = await workspace(page);
   const name = await make(page, ws, "plan", "Plan");
