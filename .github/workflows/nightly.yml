@@ -175,8 +175,12 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.build == 'true'
     uses: ./.github/workflows/e2e.yml
+    # `e2e.yml`'s `plan` job reads a pull request's labels (`pull-requests: read`, #560); a called
+    # workflow cannot ask for more than its caller grants, and asking for more is a `startup_failure`
+    # with no job and no message (#950).
     permissions:
       contents: read
+      pull-requests: read
     with:
       scope: full
 

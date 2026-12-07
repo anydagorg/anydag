@@ -365,6 +365,13 @@
   and a reusable workflow's jobs never exist when the job calling them is skipped — either leaves a
   required check "expected" for ever. `ci.yml`'s `CI passed` and `e2e.yml`'s `e2e` always run and decide
   what was owed.
+- **A reusable workflow cannot ask for more permission than its caller's job grants.** `e2e.yml`'s `plan`
+  job gained `pull-requests: read` (#560) while `nightly.yml` and `release.yml` called it with only
+  `contents: read`: GitHub refused the nightly before any job ran — `startup_failure`, no jobs, no
+  annotation — for eighteen nights (#950). Nothing locally fails (actionlint does not compare them), so
+  when a job in `checks.yml`, `e2e.yml` or `desktop-build.yml` asks for a permission, grant it in every
+  caller (`ci.yml`, `nightly.yml`, `release.yml`) in the same commit, and dispatch the nightly on the
+  branch to see it start.
 - **A check that asserts something is absent must be able to find it.** `[data-dag-error]` was
   asserted absent seventeen times while no element carried it, and `reference.spec.ts` asked for
   `.dag-error`, which a broken diagram stopped drawing the moment the problems dock landed. Both
