@@ -113,12 +113,16 @@ for (const theme of ["paper", "paper-dark", "neutral"]) {
     const field = page.locator("[data-dag-find]");
     await expect(field).toBeVisible();
     await field.locator("[data-dag-find-input]").pressSequentially(name.slice(0, 10));
-    const rowCurrent = field.locator(".dag-listrow[data-current]").first();
+    /* The rows trail the words: the names follow a deferred copy of them (*Recent*, whose open file
+       is current too, can still be drawn when the last key lands, and goes in favour of new nodes),
+       and the passages an answer still to come, which moves the rows under them. A row read or
+       hovered before that is detached, or slides out from under the pointer, and reads "" or no fill
+       (#954, #1006). The list is `aria-busy` until both have caught up. */
+    await expect(field.locator(".dag-find__list")).not.toHaveAttribute("aria-busy", "true");
+    const rowCurrent = field.locator('[data-dag-find-group="files"] .dag-listrow[data-current]').first();
     await expect(rowCurrent).toBeVisible();
-    expect(await rowCurrent.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
-      await token(page, "--dag-color-paper200"),
-    );
-    expect(await rowCurrent.locator(".dag-listrow__name").evaluate((el) => getComputedStyle(el).fontWeight)).toBe("600");
+    await expect(rowCurrent).toHaveCSS("background-color", await token(page, "--dag-color-paper200"));
+    await expect(rowCurrent.locator(".dag-listrow__name")).toHaveCSS("font-weight", "600");
     /* The last row (*Search the vault*) is always there and never current, so the pointer is not
        chasing a result list that is still settling. */
     const loose = field.locator(".dag-find__last .dag-listrow").filter({ has: page.locator("[data-dag-find-search]") });
