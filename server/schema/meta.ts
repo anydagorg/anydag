@@ -119,9 +119,12 @@ export const GenerateBody = body(
     as: kept(z.string(), "A diagram: the type to draw it as."),
     from: kept(z.string(), "A diagram: the type it is now."),
     count: kept(z.int().min(CARDS_MIN).max(CARDS_MAX), `Flashcards: how many, ${CARDS_MIN} to ${CARDS_MAX}.`),
-    provider: kept(z.string(), "The provider; left out, the default."),
-    model: kept(z.string(), "The model; left out, the provider's."),
-    reasoning: kept(z.string(), "How hard the model thinks, where it can be told."),
+    provider: kept(z.string().nullable(), "The provider; left out or `null`, the default."),
+    model: kept(z.string().nullable(), "The model; left out or `null`, the provider's."),
+    reasoning: kept(
+      z.string().nullable(),
+      "How hard the model thinks, where it can be told; left out or `null`, the model's own.",
+    ),
   },
 );
 

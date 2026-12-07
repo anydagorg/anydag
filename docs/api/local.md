@@ -236,7 +236,7 @@ Body (`application/json`): [`OpenVaultBody`](#schema-openvaultbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { vault: [`Vault`](#schema-vault) } | The vault. |
-| 400 | [`Refusal`](#schema-refusal) | No path, or a folder that cannot be a vault. |
+| 400 | [`Refusal`](#schema-refusal) | No path, or a folder that cannot be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
@@ -255,7 +255,7 @@ Body (`application/json`): [`CreateVaultBody`](#schema-createvaultbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { vault: [`Vault`](#schema-vault) } | The vault. |
-| 400 | [`Refusal`](#schema-refusal) | No parent or name, or a folder that cannot be made or be a vault. |
+| 400 | [`Refusal`](#schema-refusal) | No parent or name, or a folder that cannot be made or be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
@@ -274,7 +274,7 @@ Body (`application/json`): [`CloseVaultBody`](#schema-closevaultbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { vaults: list of [`RecentVault`](#schema-recentvault) } | The recent vaults now. |
-| 400 | [`Refusal`](#schema-refusal) | No id. |
+| 400 | [`Refusal`](#schema-refusal) | No id. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
@@ -293,7 +293,7 @@ Body (`application/json`): [`TransferBody`](#schema-transferbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; kind: [`Kind`](#schema-kind); id: string, or `null`; to: string } or { folder: string; boards: list of string; notes: list of string; quizzes: list of string; tables: list of string; files: list of string; folders: list of string; to: string } | Where it landed: a document's name, kind and id, or a folder's every folder and document. |
-| 400 | [`Refusal`](#schema-refusal) | No vault to move to, the vault it is in already, a `kind` that is not one, or no folder. |
+| 400 | [`Refusal`](#schema-refusal) | No vault to move to, the vault it is in already, a `kind` that is not one, or no folder. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such document or folder, or a vault that is not open. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -480,7 +480,7 @@ Body (`application/json`): [`PatchBody`](#schema-patchbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`Version`](#schema-version) | The board as written. |
-| 400 | [`Refusal`](#schema-refusal) | `ops` that is not a list, an op the board refuses, or a `base` that is not a string. |
+| 400 | [`Refusal`](#schema-refusal) | `ops` that is not a list, an op the board refuses, or a `base` that is not a string. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such board. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -505,7 +505,7 @@ Body (`application/json`): [`PutBody`](#schema-putbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`Version`](#schema-version) | The text as written. |
-| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. No `text`, or a `base` that is not a string. |
+| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. No `text`, or a `base` that is not a string. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such document. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -525,7 +525,7 @@ Body (`application/json`): [`CreateBody`](#schema-createbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`Created`](#schema-created) | The document as filed. |
-| 400 | [`Refusal`](#schema-refusal) | No `text`. A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses, or a non-board under `components/`. |
+| 400 | [`Refusal`](#schema-refusal) | No `text`. A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses, or a non-board under `components/`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -545,7 +545,7 @@ Body (`application/json`): [`RenameBody`](#schema-renamebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`Renamed`](#schema-renamed) | The name it settled on, and the links kept. |
-| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses. |
+| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such document. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -565,7 +565,7 @@ Body (`application/json`): [`RenameBody`](#schema-renamebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`Renamed`](#schema-renamed) | The copy's name and id. |
-| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses. |
+| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such document. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -585,7 +585,7 @@ Body (`application/json`): [`DeleteBody`](#schema-deletebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: any; kind: [`Kind`](#schema-kind); trash: [`TrashEntry`](#schema-trashentry) } | The name as sent, its kind, and the trash entry. |
-| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. |
+| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such document. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -605,7 +605,7 @@ Body (`application/json`): [`RetitleBody`](#schema-retitlebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; id: string, or `null`; title: string; relinked: [`Relinked`](#schema-relinked); rejoined: [`Rejoined`](#schema-rejoined), or `null` } | Where it settled, its id and title, and the links kept. |
-| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. No title, or a name the vault refuses. |
+| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one: `` `<kind>` is not a kind of file ``. No title, or a name the vault refuses. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such document. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -625,7 +625,7 @@ Body (`application/json`): [`TaskBody`](#schema-taskbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; task: [`Task`](#schema-task), or `null`; joins: [`Joined`](#schema-joined), or `null` } | The task as it is now, `null` when the note is no task, and the project it says it is in. |
-| 400 | [`Refusal`](#schema-refusal) | A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task. |
+| 400 | [`Refusal`](#schema-refusal) | A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -645,7 +645,7 @@ Body (`application/json`): [`TaskLogBody`](#schema-tasklogbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; entry: { at: string; text: string } } | The line as written: its stamp and its text. |
-| 400 | [`Refusal`](#schema-refusal) | No text, or a note that is not a task. |
+| 400 | [`Refusal`](#schema-refusal) | No text, or a note that is not a task. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -699,7 +699,7 @@ Body (`application/json`): [`EventBody`](#schema-eventbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; event: [`Event`](#schema-event), or `null` } | The event as it is now; `null` when the note is no event. |
-| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat; a reminder with no start, or one that does not read. |
+| 400 | [`Refusal`](#schema-refusal) | A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat; a reminder with no start, or one that does not read. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -719,7 +719,7 @@ Body (`application/json`): [`OccurrenceBody`](#schema-occurrencebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; event: [`Event`](#schema-event); copy: string; id: string, or `null`; occurrence: [`Event`](#schema-event) } | The series as it is now, and the note the occurrence became. |
-| 400 | [`Refusal`](#schema-refusal) | A date or a time that does not read; a note that is no event or does not repeat; no occurrence on that date; an end in the other form, or before the start. |
+| 400 | [`Refusal`](#schema-refusal) | A date or a time that does not read; a note that is no event or does not repeat; no occurrence on that date; an end in the other form, or before the start. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -763,7 +763,7 @@ Body (`application/json`): [`TableBody`](#schema-tablebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`TableEdited`](#schema-tableedited) | The table after the edits. |
-| 400 | [`Refusal`](#schema-refusal) | `ops` that is not a list, an op the table refuses, or a `base` that is not a string. |
+| 400 | [`Refusal`](#schema-refusal) | `ops` that is not a list, an op the table refuses, or a `base` that is not a string. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such table. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -783,7 +783,7 @@ Body (`application/json`): [`QuizBody`](#schema-quizbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`QuizEdited`](#schema-quizedited) | The quiz after the edits. |
-| 400 | [`Refusal`](#schema-refusal) | No ops, an op the quiz refuses, or a `base` that is not a string. |
+| 400 | [`Refusal`](#schema-refusal) | No ops, an op the quiz refuses, or a `base` that is not a string. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such quiz. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -826,7 +826,7 @@ Body (`application/json`): [`DraftBody`](#schema-draftbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`Diagnosis`](#schema-diagnosis) | Its diagnostics. |
-| 400 | [`Refusal`](#schema-refusal) | No `text`. A `kind` that is not one: `` `<kind>` is not a kind of file ``. A note, which has none. |
+| 400 | [`Refusal`](#schema-refusal) | No `text`. A `kind` that is not one: `` `<kind>` is not a kind of file ``. A note, which has none. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -868,7 +868,7 @@ Body (`application/json`): [`PlanBody`](#schema-planbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; task: [`Task`](#schema-task) } | The task as it is now. |
-| 400 | [`Refusal`](#schema-refusal) | A week, a date or a state that does not read; neither `week` nor `day` sent; a day outside the week sent with it; or a note that is not a task. |
+| 400 | [`Refusal`](#schema-refusal) | A week, a date or a state that does not read; neither `week` nor `day` sent; a day outside the week sent with it; or a note that is not a task. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -955,7 +955,7 @@ Body (`application/json`): [`ProjectBody`](#schema-projectbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; project: [`Project`](#schema-project), or `null` } | The project as it is now; `null` when the note is no project. |
-| 400 | [`Refusal`](#schema-refusal) | A value that is not a state, a date or a milestone; none sent; a target or milestones for a note that is not a project. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. |
+| 400 | [`Refusal`](#schema-refusal) | A value that is not a state, a date or a milestone; none sent; a target or milestones for a note that is not a project. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -975,7 +975,7 @@ Body (`application/json`): [`NewProjectBody`](#schema-newprojectbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; id: string, or `null`; project: [`Project`](#schema-project) } | Where it was filed, its id and the project. |
-| 400 | [`Refusal`](#schema-refusal) | No title, a value that is not one, or a name the vault refuses. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. |
+| 400 | [`Refusal`](#schema-refusal) | No title, a value that is not one, or a name the vault refuses. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -995,7 +995,7 @@ Body (`application/json`): [`RenameProjectBody`](#schema-renameprojectbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; title: string; rejoined: [`Rejoined`](#schema-rejoined) } | Where the note settled, and the tasks renamed and missed. |
-| 400 | [`Refusal`](#schema-refusal) | No name. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. |
+| 400 | [`Refusal`](#schema-refusal) | No name. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No project by that note or that name. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1015,7 +1015,7 @@ Body (`application/json`): [`TaskParentBody`](#schema-taskparentbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; task: [`Task`](#schema-task) } | The task as it is now. |
-| 400 | [`Refusal`](#schema-refusal) | Not a number; a note that is not a task; no task carrying the number (`{code: "no-task"}`); or a parent that would make the task its own, directly or through a chain — the sentence names the chain (`{code: "cycle"}`). |
+| 400 | [`Refusal`](#schema-refusal) | Not a number; a note that is not a task; no task carrying the number (`{code: "no-task"}`); or a parent that would make the task its own, directly or through a chain — the sentence names the chain (`{code: "cycle"}`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1035,7 +1035,7 @@ Body (`application/json`): [`TaskBlockedByBody`](#schema-taskblockedbybody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; task: [`Task`](#schema-task) } | The task as it is now. |
-| 400 | [`Refusal`](#schema-refusal) | Not a number; a note that is not a task; no task carrying the number (`{code: "no-task"}`); or a blocker that would make the task its own, directly or through a chain — the sentence names the chain (`{code: "cycle"}`). |
+| 400 | [`Refusal`](#schema-refusal) | Not a number; a note that is not a task; no task carrying the number (`{code: "no-task"}`); or a blocker that would make the task its own, directly or through a chain — the sentence names the chain (`{code: "cycle"}`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1055,7 +1055,7 @@ Body (`application/json`): [`TaskTakeBody`](#schema-tasktakebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; task: [`Task`](#schema-task), or `null` } | The task as it is now. |
-| 400 | [`Refusal`](#schema-refusal) | No `name`, or a note that is not a task. No `who`, or `who` is `assistant` (`{code: "assistant"}`). |
+| 400 | [`Refusal`](#schema-refusal) | No `name`, or a note that is not a task. No `who`, or `who` is `assistant` (`{code: "assistant"}`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1075,7 +1075,7 @@ Body (`application/json`): [`TaskBackBody`](#schema-taskbackbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; task: [`Task`](#schema-task), or `null` } | The task as it is now. |
-| 400 | [`Refusal`](#schema-refusal) | No `name`, or a note that is not a task. |
+| 400 | [`Refusal`](#schema-refusal) | No `name`, or a note that is not a task. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1095,7 +1095,7 @@ Body (`application/json`): [`TaskHandBody`](#schema-taskhandbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; task: [`Task`](#schema-task), or `null`; chat: [`Chat`](#schema-chat); turn: [`Turn`](#schema-turn) } | The task as it is now, the chat tied to it, and the turn that started. |
-| 400 | [`Refusal`](#schema-refusal) | No `name`, or a note that is not a task. A provider that is not one. |
+| 400 | [`Refusal`](#schema-refusal) | No `name`, or a note that is not a task. A provider that is not one. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1115,7 +1115,7 @@ Body (`application/json`): [`TurnIntoBody`](#schema-turnintobody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; from: [`NoteKind`](#schema-notekind); to: [`NoteKind`](#schema-notekind); task: [`Task`](#schema-task), or `null`; event: [`Event`](#schema-event), or `null`; project: [`Project`](#schema-project), or `null`; joins: [`Joined`](#schema-joined), or `null`; files: list of [`TurnedFile`](#schema-turnedfile); missed: list of string } | What the note is now, and every file the conversion wrote — the note first, then each sub-task a task made a project took with it. `files` is empty when the note was that kind already. `missed` names a sub-task that kept changing and still names its parent. |
-| 400 | [`Refusal`](#schema-refusal) | No `to`; a `week` that does not read, or sent with another `to`; a project's name another project has (`{code: "project-name-taken"}`); a note whose frontmatter YAML cannot read, which a `kind:` line would not make that kind — the sentence says where YAML stops reading and how to fix it, and nothing is written (`{code: "properties-unreadable"}`). |
+| 400 | [`Refusal`](#schema-refusal) | No `to`; a `week` that does not read, or sent with another `to`; a project's name another project has (`{code: "project-name-taken"}`); a note whose frontmatter YAML cannot read, which a `kind:` line would not make that kind — the sentence says where YAML stops reading and how to fix it, and nothing is written (`{code: "properties-unreadable"}`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1156,7 +1156,7 @@ Body (`application/json`): [`MkdirBody`](#schema-mkdirbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { folder: string } | The folder as made. |
-| 400 | [`Refusal`](#schema-refusal) | No name, a name that is not a folder's, or one the vault refuses. |
+| 400 | [`Refusal`](#schema-refusal) | No name, a name that is not a folder's, or one the vault refuses. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1176,7 +1176,7 @@ Body (`application/json`): [`RmdirBody`](#schema-rmdirbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { folder: string; boards: list of string; notes: list of string; quizzes: list of string; tables: list of string; files: list of string; folders: list of string; trash: [`TrashEntry`](#schema-trashentry) } | What it held, and the trash entry. |
-| 400 | [`Refusal`](#schema-refusal) | No name. |
+| 400 | [`Refusal`](#schema-refusal) | No name. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such folder. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1196,7 +1196,7 @@ Body (`application/json`): [`MvdirBody`](#schema-mvdirbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { folder: string; relinked: [`Relinked`](#schema-relinked) } | Where it is now, and the links kept. |
-| 400 | [`Refusal`](#schema-refusal) | A name that is not a folder's, the top level, or a folder moved inside itself. |
+| 400 | [`Refusal`](#schema-refusal) | A name that is not a folder's, the top level, or a folder moved inside itself. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such folder. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1237,6 +1237,7 @@ Body (`application/json`): [`TrashIdBody`](#schema-trashidbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`TrashEntry`](#schema-trashentry) | The entry, as it was restored. |
+| 400 | [`Refusal`](#schema-refusal) | A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such entry: never there, or expired. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1256,6 +1257,7 @@ Body (`application/json`): [`TrashIdBody`](#schema-trashidbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { id: string } | Gone. |
+| 400 | [`Refusal`](#schema-refusal) | A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such entry: never there, or expired. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1371,7 +1373,7 @@ Body (`application/json`): [`AssetBody`](#schema-assetbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { src: string; id: string; base: string } | The picture's `dag:` address, the image item's id, and the board's new sha1. |
-| 400 | [`Refusal`](#schema-refusal) | Not a base64 data URL, or one that does not decode. |
+| 400 | [`Refusal`](#schema-refusal) | Not a base64 data URL, or one that does not decode. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such board. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1397,7 +1399,7 @@ Body (`application/json`): [`UploadBody`](#schema-uploadbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { src: string } | The picture's `dag:` address. |
-| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one; not a base64 data URL, or one that does not decode. |
+| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one; not a base64 data URL, or one that does not decode. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such document. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1507,7 +1509,7 @@ Body (`application/json`): [`ApplyTagsBody`](#schema-applytagsbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; kind: [`TextKind`](#schema-textkind); tags: list of string; created: list of string } | The document's tags now, and the tags this created. |
-| 400 | [`Refusal`](#schema-refusal) | A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. A `kind` that is not one, a non-board under `components/`, a hue that is not one, or nothing to add or take off. |
+| 400 | [`Refusal`](#schema-refusal) | A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. A `kind` that is not one, a non-board under `components/`, a hue that is not one, or nothing to add or take off. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such document. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1527,7 +1529,7 @@ Body (`application/json`): [`RenameTagBody`](#schema-renametagbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { from: string; to: string; merged: boolean; files: list of [`Named`](#schema-named); missed: list of [`Named`](#schema-named) } | Whether it was a merge, and the files it rewrote and missed. |
-| 400 | [`Refusal`](#schema-refusal) | A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. The same tag twice. |
+| 400 | [`Refusal`](#schema-refusal) | A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. The same tag twice. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1547,7 +1549,7 @@ Body (`application/json`): [`DeleteTagBody`](#schema-deletetagbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { tag: string; files: list of [`Named`](#schema-named); missed: list of [`Named`](#schema-named); registered: boolean; hue: [`Hue`](#schema-hue), or `null` } | The files it rewrote and missed, and whether and how it was registered. |
-| 400 | [`Refusal`](#schema-refusal) | A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. |
+| 400 | [`Refusal`](#schema-refusal) | A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1567,7 +1569,7 @@ Body (`application/json`): [`ColorTagBody`](#schema-colortagbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; hue: [`Hue`](#schema-hue); registered: `true` } | The tag as registered. |
-| 400 | [`Refusal`](#schema-refusal) | A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. No hue, or one that is not. |
+| 400 | [`Refusal`](#schema-refusal) | A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. No hue, or one that is not. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1630,7 +1632,7 @@ Body (`application/json`): [`KeepViewBody`](#schema-keepviewbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { view: [`KeptView`](#schema-keptview); views: list of [`KeptView`](#schema-keptview); base: string } | The view, every view now, and the file's new `base`. |
-| 400 | [`Refusal`](#schema-refusal) | No `base`, no name, a name too long, or a view that does not read. |
+| 400 | [`Refusal`](#schema-refusal) | No `base`, no name, a name too long, or a view that does not read. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No kept view has that id. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1650,7 +1652,7 @@ Body (`application/json`): [`RenameViewBody`](#schema-renameviewbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { view: [`KeptView`](#schema-keptview); views: list of [`KeptView`](#schema-keptview); base: string } | The view, every view now, and the file's new `base`. |
-| 400 | [`Refusal`](#schema-refusal) | No `base`, `id` or name, or a name too long. |
+| 400 | [`Refusal`](#schema-refusal) | No `base`, `id` or name, or a name too long. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No kept view has that id. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1670,7 +1672,7 @@ Body (`application/json`): [`RemoveViewBody`](#schema-removeviewbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { view: [`KeptView`](#schema-keptview); views: list of [`KeptView`](#schema-keptview); base: string } | The view, every view now, and the file's new `base`. |
-| 400 | [`Refusal`](#schema-refusal) | No `base` or `id`. |
+| 400 | [`Refusal`](#schema-refusal) | No `base` or `id`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No kept view has that id. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1711,7 +1713,7 @@ Body (`application/json`): [`FromTemplateBody`](#schema-fromtemplatebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; id: string, or `null`; base: string; text: string; template: string } | The note as filed, and the template it came from. |
-| 400 | [`Refusal`](#schema-refusal) | A folder outside the vault, or a name the vault refuses. |
+| 400 | [`Refusal`](#schema-refusal) | A folder outside the vault, or a name the vault refuses. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such template. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1769,7 +1771,7 @@ Body (`application/json`): [`AddCalendarBody`](#schema-addcalendarbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { calendar: [`Calendar`](#schema-calendar) } | The calendar added. |
-| 400 | [`Refusal`](#schema-refusal) | Not an address, not `https:` or `webcal:`, a name or password in it, an address on this machine or its network (`private`), or a file that is not a calendar or is too large. |
+| 400 | [`Refusal`](#schema-refusal) | Not an address, not `https:` or `webcal:`, a name or password in it, an address on this machine or its network (`private`), or a file that is not a calendar or is too large. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 409 | [`Refusal`](#schema-refusal) | There are already 50 calendars: `full`. A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
@@ -1789,6 +1791,7 @@ Body (`application/json`): [`ReadCalendarBody`](#schema-readcalendarbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { calendars: list of [`Calendar`](#schema-calendar) } | Every calendar, as read. |
+| 400 | [`Refusal`](#schema-refusal) | A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No calendar has that id. |
@@ -1808,6 +1811,7 @@ Body (`application/json`): [`RemoveCalendarBody`](#schema-removecalendarbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { calendars: list of [`Calendar`](#schema-calendar) } | The calendars left. |
+| 400 | [`Refusal`](#schema-refusal) | A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No calendar has that id. |
@@ -1849,7 +1853,7 @@ Body (`application/json`): [`TiesBody`](#schema-tiesbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { kept: list of [`Tie`](#schema-tie) } | Each pair asked, in order. |
-| 400 | [`Refusal`](#schema-refusal) | Not a list of `{from, uid}`, or more than 2000. |
+| 400 | [`Refusal`](#schema-refusal) | Not a list of `{from, uid}`, or more than 2000. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
@@ -1868,7 +1872,7 @@ Body (`application/json`): [`KeepBody`](#schema-keepbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; id: string, or `null`; event: [`Event`](#schema-event), or `null`; made: boolean } | The note that keeps it, and whether it was made now (`false`: it was kept already). |
-| 400 | [`Refusal`](#schema-refusal) | No calendar or no `uid` sent; a series and no `start`, or one that does not read; a folder that cannot be a name. |
+| 400 | [`Refusal`](#schema-refusal) | No calendar or no `uid` sent; a series and no `start`, or one that does not read; a folder that cannot be a name. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No calendar with that id (`unknown`), or it has no such event, or no occurrence of it then (`gone`). No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1888,7 +1892,7 @@ Body (`application/json`): [`FollowBody`](#schema-followbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: string; event: [`Event`](#schema-event), or `null`; changed: boolean } | The event as it is now, and whether it was written. |
-| 400 | [`Refusal`](#schema-refusal) | No `name` or `base`; a note not kept from another calendar; its calendar not added on this machine (`absent`), or the event repeats (`repeats`). |
+| 400 | [`Refusal`](#schema-refusal) | No `name` or `base`; a note not kept from another calendar; its calendar not added on this machine (`absent`), or the event repeats (`repeats`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such note, or its event is gone from its calendar (`gone`). No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -1928,7 +1932,7 @@ Body (`application/json`): [`SettingsBody`](#schema-settingsbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { settings: object } | The bundle as saved. |
-| 400 | [`Refusal`](#schema-refusal) | `settings` is not an object. |
+| 400 | [`Refusal`](#schema-refusal) | `settings` is not an object. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
@@ -1965,7 +1969,7 @@ Body (`application/json`): [`SettingsBody`](#schema-settingsbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { settings: object } | The bundle as saved. |
-| 400 | [`Refusal`](#schema-refusal) | `settings` is not an object. |
+| 400 | [`Refusal`](#schema-refusal) | `settings` is not an object. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2003,7 +2007,7 @@ Body (`application/json`): [`TabsBody`](#schema-tabsbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { tabs: object, or `null` } | What was saved. |
-| 400 | [`Refusal`](#schema-refusal) | `tabs` is neither an object nor `null`. |
+| 400 | [`Refusal`](#schema-refusal) | `tabs` is neither an object nor `null`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2041,7 +2045,7 @@ Body (`application/json`): [`GraphViewBody`](#schema-graphviewbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { view: object, or `null` } | What was saved. |
-| 400 | [`Refusal`](#schema-refusal) | `view` is neither an object nor `null`. |
+| 400 | [`Refusal`](#schema-refusal) | `view` is neither an object nor `null`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2083,6 +2087,7 @@ Body (`application/json`): [`ComponentDeleteBody`](#schema-componentdeletebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { name: any } | Deleted; `name` as it was sent. |
+| 400 | [`Refusal`](#schema-refusal) | A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such component. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2194,7 +2199,7 @@ Body (`application/json`): [`LlmTestBody`](#schema-llmtestbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { ok: `true`; provider: string; model: string, or `null`; ms: number } | It answered. |
-| 400 | [`Refusal`](#schema-refusal) | No provider. A provider that is not ready or not known, with `reason`. |
+| 400 | [`Refusal`](#schema-refusal) | No provider. A provider that is not ready or not known, with `reason`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2217,7 +2222,7 @@ Body (`application/json`): [`GenerateBody`](#schema-generatebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`Generated`](#schema-generated) | The best answer and what is wrong with it. |
-| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one; no prompt (a diagram) or neither topic nor note (flashcards); a source that is not a string; a `count` out of range. A provider that is not ready or not known, with `reason`. |
+| 400 | [`Refusal`](#schema-refusal) | A `kind` that is not one; no prompt (a diagram) or neither topic nor note (flashcards); a source that is not a string; a `count` out of range. A provider that is not ready or not known, with `reason`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2267,7 +2272,7 @@ Body (`application/json`): [`PracticeBody`](#schema-practicebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { stats: {  } } or { graduate: integer; stats: object } | Each quiz's records after them (`stats: {}` when none were sent). |
-| 400 | [`Refusal`](#schema-refusal) | An answer that is not one. |
+| 400 | [`Refusal`](#schema-refusal) | An answer that is not one. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | A quiz the vault does not list. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2287,7 +2292,7 @@ Body (`application/json`): [`GraduateBody`](#schema-graduatebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { graduate: integer } | As set. |
-| 400 | [`Refusal`](#schema-refusal) | Not a whole number from 1 to 10. |
+| 400 | [`Refusal`](#schema-refusal) | Not a whole number from 1 to 10. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2348,7 +2353,7 @@ Body (`application/json`): [`NewChatBody`](#schema-newchatbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { chat: [`Chat`](#schema-chat) } | The chat. |
-| 400 | [`Refusal`](#schema-refusal) | No provider, one that is not available here, or no model. |
+| 400 | [`Refusal`](#schema-refusal) | No provider, one that is not available here, or no model. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2390,7 +2395,7 @@ Body (`application/json`): [`RenameChatBody`](#schema-renamechatbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { chat: [`Chat`](#schema-chat) } | The chat. |
-| 400 | [`Refusal`](#schema-refusal) | No id or title. |
+| 400 | [`Refusal`](#schema-refusal) | No id or title. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such chat, turn, step or block. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2410,7 +2415,7 @@ Body (`application/json`): [`ChatIdBody`](#schema-chatidbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { ok: `true` } | Gone. |
-| 400 | [`Refusal`](#schema-refusal) | No id. |
+| 400 | [`Refusal`](#schema-refusal) | No id. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such chat, turn, step or block. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2430,7 +2435,7 @@ Body (`application/json`): [`TurnBody`](#schema-turnbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { turn: [`Turn`](#schema-turn) } | The turn, running. |
-| 400 | [`Refusal`](#schema-refusal) | No id or text, a provider that is not one, or a subject or mention that is not `{name, kind}`. |
+| 400 | [`Refusal`](#schema-refusal) | No id or text, a provider that is not one, or a subject or mention that is not `{name, kind}`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such chat, turn, step or block. A subject or mention that is not a document of this vault. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2450,7 +2455,7 @@ Body (`application/json`): [`ChatIdBody`](#schema-chatidbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { ok: `true` } | Stopped, or there was nothing running. |
-| 400 | [`Refusal`](#schema-refusal) | No id. |
+| 400 | [`Refusal`](#schema-refusal) | No id. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2470,7 +2475,7 @@ Body (`application/json`): [`ApproveBody`](#schema-approvebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { ok: `true` } | Answered. |
-| 400 | [`Refusal`](#schema-refusal) | `yes` is not a boolean, or no id or step. |
+| 400 | [`Refusal`](#schema-refusal) | `yes` is not a boolean, or no id or step. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such chat, turn, step or block. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2490,7 +2495,7 @@ Body (`application/json`): [`GrantBody`](#schema-grantbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { chat: [`Chat`](#schema-chat) } | The chat, with its grants. |
-| 400 | [`Refusal`](#schema-refusal) | A mode that is not one, no id or vault, or the chat's own vault. |
+| 400 | [`Refusal`](#schema-refusal) | A mode that is not one, no id or vault, or the chat's own vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such chat, turn, step or block. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2510,7 +2515,7 @@ Body (`application/json`): [`UndoBody`](#schema-undobody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { record: { v: `1`; id: string; redo: boolean; ops: list of {  }; conflicts: list of {  } } } | The undo record: what was put back, and what could not be. |
-| 400 | [`Refusal`](#schema-refusal) | No id, turn or block. |
+| 400 | [`Refusal`](#schema-refusal) | No id, turn or block. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such chat, turn, step or block. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2530,7 +2535,7 @@ Body (`application/json`): [`UndoBody`](#schema-undobody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { record: { v: `1`; id: string; redo: boolean; ops: list of {  }; conflicts: list of {  } } } | The undo record: what was put back, and what could not be. |
-| 400 | [`Refusal`](#schema-refusal) | No id, turn or block. |
+| 400 | [`Refusal`](#schema-refusal) | No id, turn or block. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such chat, turn, step or block. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2554,6 +2559,7 @@ Body (`application/json`): [`BlockBody`](#schema-blockbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { block: { id: string; title: string; ops: list of {  } } } | The block. |
+| 400 | [`Refusal`](#schema-refusal) | A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | Not a chat's own tools: `{code: "chat-only"}`. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2577,7 +2583,7 @@ Body (`application/json`): [`AccessBody`](#schema-accessbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { granted: boolean; mode: `"ask"` or `"edit"`; error: string } | Whether the person granted it, and how. |
-| 400 | [`Refusal`](#schema-refusal) | No vault, or a mode that is not one. |
+| 400 | [`Refusal`](#schema-refusal) | No vault, or a mode that is not one. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | Not a chat's own tools: `{code: "chat-only"}`. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2638,7 +2644,7 @@ Body (`application/json`): [`PairBody`](#schema-pairbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { server: string; account: string; device: string } | The server, the account and this device's name there. |
-| 400 | [`Refusal`](#schema-refusal) | An address that is not a sync server's, or no code; or The sync server's refusal, its `ES_*` in `code`. |
+| 400 | [`Refusal`](#schema-refusal) | An address that is not a sync server's, or no code; or The sync server's refusal, its `ES_*` in `code`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2677,7 +2683,7 @@ Body (`application/json`): [`LinkBody`](#schema-linkbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { status: [`SyncStatus`](#schema-syncstatus); recovery: string; vault: string } | The status, the recovery code (`upload` only), and the vault's id now. |
-| 400 | [`Refusal`](#schema-refusal) | A `mode` that is not one, a passphrase too short or that does not open the key, a recovery code mistyped or not this vault's, no remote named; or the sync server's refusal. |
+| 400 | [`Refusal`](#schema-refusal) | A `mode` that is not one, a passphrase too short or that does not open the key, a recovery code mistyped or not this vault's, no remote named; or the sync server's refusal. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | The account has no such remote: `ES_NOT_FOUND`. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2750,7 +2756,7 @@ Body (`application/json`): [`RevokeBody`](#schema-revokebody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`SyncDevices`](#schema-syncdevices) | The devices now. |
-| 400 | [`Refusal`](#schema-refusal) | No `id`. |
+| 400 | [`Refusal`](#schema-refusal) | No `id`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | The server no longer accepts this device: `ES_AUTH`; or The sync server's refusal, its `ES_*` in `code`. A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | No such device: `ES_NOT_FOUND`. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -2791,7 +2797,7 @@ Body (`application/json`): [`ConsentBody`](#schema-consentbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | [`Consent`](#schema-consent) | The answer now. |
-| 400 | [`Refusal`](#schema-refusal) | `enabled` is not `true`, `false` or `null`. |
+| 400 | [`Refusal`](#schema-refusal) | `enabled` is not `true`, `false` or `null`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
@@ -2810,7 +2816,7 @@ Body (`application/json`): [`EventsBody`](#schema-eventsbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { accepted: integer } | How many were kept: `0` unless the answer is yes. |
-| 400 | [`Refusal`](#schema-refusal) | `events` is not a list. |
+| 400 | [`Refusal`](#schema-refusal) | `events` is not a list. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
@@ -2850,7 +2856,7 @@ Body (`application/json`): [`FeedbackBody`](#schema-feedbackbody).
 | Status | Body | Description |
 |---|---|---|
 | 201 | { url: string } | The issue. |
-| 400 | [`Refusal`](#schema-refusal) | A `kind`, `text`, list of names or file that is not one, or what the relay refused (`feedback-invalid`). |
+| 400 | [`Refusal`](#schema-refusal) | A `kind`, `text`, list of names or file that is not one, or what the relay refused (`feedback-invalid`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 404 | [`Refusal`](#schema-refusal) | A document named that is not in the vault. No vault is open, or `?vault=` names one that is not: `{code: "vault"}`. |
@@ -3012,9 +3018,9 @@ What to ask the model for: a diagram, drawn or rewritten, or flashcards for a qu
 | `as` | string | no | A diagram: the type to draw it as. |
 | `from` | string | no | A diagram: the type it is now. |
 | `count` | integer, ≥ 1, ≤ 30 | no | Flashcards: how many, 1 to 30. |
-| `provider` | string | no | The provider; left out, the default. |
-| `model` | string | no | The model; left out, the provider's. |
-| `reasoning` | string | no | How hard the model thinks, where it can be told. |
+| `provider` | string, or `null` | no | The provider; left out or `null`, the default. |
+| `model` | string, or `null` | no | The model; left out or `null`, the provider's. |
+| `reasoning` | string, or `null` | no | How hard the model thinks, where it can be told; left out or `null`, the model's own. |
 
 <a id="schema-generated"></a>
 
@@ -3507,7 +3513,7 @@ A document and the name it is to have.
 |---|---|---|---|
 | `name` | string | yes | The document's name: its path in the vault without the suffix. |
 | `kind` | `"board"` or `"note"` or `"quiz"` or `"table"` or `"file"` | no | Which kind; left out, a board. |
-| `to` | string | no | The new name; left out or `null`, the same name (a copy is numbered). Only a board lives under `components/`. |
+| `to` | string, or `null` | no | The new name; left out or `null`, the same name (a copy is numbered). Only a board lives under `components/`. |
 
 <a id="schema-renamed"></a>
 

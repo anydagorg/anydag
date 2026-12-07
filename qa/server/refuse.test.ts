@@ -6,7 +6,8 @@
  *  - R1 a body the schema takes is never answered with a 5xx, and a refusal of it is in words, with no
  *    byte of the vault written;
  *  - R2 a body bent off its schema — a field of a type the schema does not take, a required field
- *    left out, not JSON, not an object — is a 400 in words, with no byte written;
+ *    left out, not JSON, not an object — is a 400 in words, with no byte written; a field of the
+ *    wrong type is a 400 that names it, whatever else the body says;
  *  - R3 a body naming what is not there — a document, a trash entry, a template; or naming it with
  *    `""` — and a date that does not read are refused in words, with no byte written;
  *  - R4 a field the schema does not name changes nothing: the same body without it answers the same
@@ -17,11 +18,12 @@
  * or is not set (`sync/pair`, `feedback`) — the route's row lists it (`answers.setup.ts` holds that),
  * and it is held as a refusal: in words, with no byte written.
  *
- * Five findings are held in the run, each tested on its own at the foot of this file: F-43 (a field of
- * the wrong type is read as text, or dropped), F-44 (a name left out or of the wrong type is a 404, not
- * a 400), F-45 (a body that is not a JSON object is a 400 five rows do not list), F-46 (a vault path
- * too long for the disk is a 500) and F-47 (a folder made where a file is, or a name through a file, is
- * a 500). What the run still holds of those cases is said where it does.
+ * Four findings are held in the run, each tested on its own at the foot of this file: F-44 (a name
+ * left out is a 404, not a 400), F-46 (a vault path too long for the disk is a 500), F-47 (a folder
+ * made where a file is, or a name through a file, is a 500) and F-100 (a name that is a key of
+ * `Object.prototype` is a 500 on two routes). What the run still holds of those cases is
+ * said where it does. F-43 (a field of the wrong type read as text, #910) and F-45 (a 400 five rows did
+ * not list, #912) are fixed, and their tests are plain ones.
  *
  * fast-check, not Schemathesis: it keeps the property in Node and in the gate, at the gate's count
  * and seed, and it sees what Schemathesis cannot — the vault's bytes before and after, so "no byte
@@ -139,6 +141,66 @@ function takes(schema: Json, value: unknown): boolean {
   if (!v) compiled.set(schema, (v = ajv.compile(schema)));
   return v(value) as boolean;
 }
+
+/** The keywords that say what a value of the right type may be, not what type it is. */
+const VALUE_KEYWORDS = new Set([
+  "minLength",
+  "maxLength",
+  "pattern",
+  "format",
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "multipleOf",
+  "minItems",
+  "maxItems",
+  "uniqueItems",
+  "minProperties",
+  "maxProperties",
+  "required",
+  "additionalProperties",
+  "propertyNames",
+]);
+
+/** A JSON value's type, as a schema names it. */
+const jsonType = (v: unknown): string =>
+  v === null
+    ? "null"
+    : Array.isArray(v)
+      ? "array"
+      : typeof v === "number"
+        ? "number"
+        : typeof v === "object"
+          ? "object"
+          : typeof v;
+
+/** `s` with only its types left: an `enum` or a `const` is the type of its values, and every bound is gone. */
+const typesOnly = new WeakMap<object, Json>();
+function typeOnly(s: Json): Json {
+  let t = typesOnly.get(s);
+  if (!t) {
+    t = {};
+    for (const [k, v] of Object.entries(s)) Object.assign(t, typeKeyword(k, v));
+    typesOnly.set(s, t);
+  }
+  return t;
+}
+
+/** One keyword of a schema, as `typeOnly` keeps it: by type, or not at all. */
+function typeKeyword(k: string, v: unknown): Json {
+  if (VALUE_KEYWORDS.has(k) || k === "description" || k === "default" || k === "examples") return {};
+  if (k === "enum" && Array.isArray(v)) return { type: [...new Set(v.map(jsonType))] };
+  if (k === "const") return { type: jsonType(v) };
+  if (k === "properties" && v && typeof v === "object")
+    return { properties: Object.fromEntries(Object.entries(v as Record<string, Json>).map(([p, x]) => [p, typeOnly(x)])) };
+  if ((k === "anyOf" || k === "oneOf") && Array.isArray(v)) return { anyOf: v.map((x: Json) => typeOnly(x)) };
+  if (k === "items" && v && typeof v === "object" && !Array.isArray(v)) return { items: typeOnly(v as Json) };
+  return { [k]: v };
+}
+
+/** Whether `value` is of a type `schema` takes — a value it would refuse for its length, its pattern or its range still is. */
+const takesType = (schema: Json, value: unknown): boolean => takes(typeOnly(schema), value);
 
 const anyJson: fc.Arbitrary<unknown> = fc.oneof(
   fc.string({ maxLength: 8 }),
@@ -262,9 +324,12 @@ type Bend = Sent &
     | { kind: "extra"; plain: Sent }
   );
 
-/** A value of another type than `s` takes, made from `was` where it can be: `[was]`, which a coercion reads back as `was`. */
+/**
+ * A value of another type than `s` takes, made from `was` where it can be: `[was]`, which a coercion
+ * reads back as `was`; `{"toString": 1}`, which a coercion throws on (#556).
+ */
 function otherType(s: Json, was: unknown): fc.Arbitrary<unknown> {
-  const tries = [
+  const tries: unknown[] = [
     [was],
     was !== null && typeof was === "object" ? JSON.stringify(was) : String(was),
     1,
@@ -276,8 +341,9 @@ function otherType(s: Json, was: unknown): fc.Arbitrary<unknown> {
     null,
     "1",
     [1],
+    { toString: 1 },
   ];
-  const fit = tries.filter((x) => !takes(s, x));
+  const fit = tries.filter((x) => !takesType(s, x));
   return fit.length ? fc.constantFrom(...fit) : fc.constant(undefined);
 }
 
@@ -439,32 +505,14 @@ const target = (at: string, query: Record<string, string>): string => {
   return q ? `${at}?${q}` : at;
 };
 
-/** F-45: the routes that answer a 400 their row does not list, for a body that is not a JSON object. */
-const UNLISTED_400 = new Set([
-  "POST /__board/trash/restore",
-  "POST /__board/trash/delete",
-  "POST /__board/components/delete",
-  "POST /api/calendars/read",
-  "POST /api/calendars/remove",
-]);
-
-async function send(s: Server, method: string, at: string, x: Sent): Promise<Answer> {
-  try {
-    return await s.call(method, target(at, x.query), x.raw ?? x.body);
-  } catch (e) {
-    /* F-45: `answers.setup.ts` throws on the 400 the row does not list, and the answer is lost with
-       it; it is put back as the 400 it was, so the rest of the case is held. */
-    const route = `${method} ${at}`;
-    if (UNLISTED_400.has(route) && String((e as Error).message).includes(`does not list 400 for ${route}`))
-      return { status: 400, body: { error: "(F-45: a 400 the document does not list)" } } as Answer;
-    throw e;
-  }
-}
+/* `answers.setup.ts` throws on an answer the route's row does not list. */
+const send = (s: Server, method: string, at: string, x: Sent): Promise<Answer> =>
+  s.call(method, target(at, x.query), x.raw ?? x.body);
 
 /** A 502 or 503: a server this one reaches did not answer, or none is set. */
 const elsewhere = (status: number): boolean => status === 502 || status === 503;
 
-/** F-44: the fields that name a thing, which a route reads as text before it reads the body's type. */
+/** F-44: the fields that name a thing, which a route reads as `""` when left out. */
 const NAMING = new Set(["name", "id", "template"]);
 
 /** A refusal in words, and not a byte of the vault written. */
@@ -497,20 +545,24 @@ async function one(route: string, b: Bend): Promise<void> {
       case "huge":
         if (a.status >= 400) refused(what, a, before, s);
         return;
-      case "wrong-type":
+      case "wrong-type": {
+        /* Refused before anything reads the body, whatever else the body says: a 400 that names the
+           field. Only a refusal of the address itself comes first — the document `?name` names is not
+           there — and the same request with the field of its type is refused alike. */
+        refused(what, a, before, s);
+        if (a.status === 400 && said(a).includes(`\`${b.field}`)) return;
+        const plain = await unbent(b.plain);
+        expect(
+          `${plain.a.status} ${said(plain.a)}`,
+          `${what}: a field of the wrong type is refused ${a.status} "${said(a)}", not a 400 naming it, and unbent it is not`,
+        ).toBe(`${a.status} ${said(a)}`);
+        return;
+      }
       case "missing":
       case "not-json": {
-        /* F-43: a field of the wrong type is read as text, or dropped, and the body is answered as the
-           one it then is — taken, or refused for what it now says. Held: never a 5xx (above), and a
-           refusal in words with no byte written. */
-        if (b.kind === "wrong-type") {
-          if (a.status >= 400) refused(what, a, before, s);
-          return;
-        }
         refused(what, a, before, s);
         if (a.status === 400) return;
-        /* F-44: a name left out, or of the wrong type, is read as text and not found. Held: a 404 in
-           words, with no byte written. */
+        /* F-44: a name left out is read as `""` and not found. Held: a 404 in words, with no byte written. */
         if (b.kind === "missing" && NAMING.has(b.field) && a.status === 404) return;
         /* Another refusal is the route's for a field it reads before this one — a document that is not
            there — and the same request unbent is refused alike. */
@@ -547,10 +599,7 @@ const tooLong = (route: string, b: Bend): boolean =>
 
 /** F-47: a folder made where a file is, or a name that runs through one (`f.pdf/x`). */
 const throughAFile = (route: string, b: Bend): boolean => {
-  /* Read as F-43 reads them: `["f.pdf"]` is `f.pdf`. */
-  const values = Object.values(b.body).map((v) =>
-    typeof v === "string" ? v : Array.isArray(v) && v.every((x) => typeof x === "string") ? v.join(",") : "",
-  );
+  const values = Object.values(b.body).map((v) => (typeof v === "string" ? v : ""));
   if (route === "POST /__board/mkdir" && values.includes("f.pdf")) return true;
   return (
     [
@@ -562,6 +611,12 @@ const throughAFile = (route: string, b: Bend): boolean => {
     ].includes(route) && values.some((v) => v.startsWith("f.pdf/"))
   );
 };
+
+/** F-100: a name that is a key of `Object.prototype` (`valueOf`) read as a project the vault has. */
+const protoName = (route: string, b: Bend): boolean =>
+  (route === "POST /__board/retitle" || route === "POST /__board/project/rename") &&
+  typeof b.body.name === "string" &&
+  b.body.name in Object.prototype;
 
 /** Routes a finding keeps out of the run below, each held in its own test. */
 const HELD: Record<string, string> = {};
@@ -674,8 +729,8 @@ describe("PR18: routes refuse, and never coerce", () => {
            500 in the nightly). */
         await fc.assert(
           fc.asyncProperty(bends(route, schema), (b) => {
-            /* F-46 and F-47, held in their findings below. */
-            fc.pre(!tooLong(route, b) && !throughAFile(route, b));
+            /* F-46, F-47 and F-100, held in their findings below. */
+            fc.pre(!tooLong(route, b) && !throughAFile(route, b) && !protoName(route, b));
             return one(route, b);
           }),
           { numRuns: runs(0.05) },
@@ -683,6 +738,39 @@ describe("PR18: routes refuse, and never coerce", () => {
       },
       LIMIT,
     );
+  }
+});
+
+/* -- every field of every route, each other type ---------------------------------------------- */
+
+/** What a field is sent as when its schema does not take it: one of each JSON type, and the two a coercion trips on. */
+const EVERY_TYPE: unknown[] = ["1", 1, 1.5, true, null, {}, [], [1], { toString: 1 }];
+
+describe("PR18, swept: a field of a type its schema does not take is a 400 that names it", () => {
+  /* Not drawn from but walked: every field each route's schema names, sent alone as each type it does
+     not take — so no field is missed at the gate's count, where the run above draws five bodies a route. */
+  for (const [route, schema] of WITH_BODY) {
+    it(`${route}: every field, as every type it does not take`, async () => {
+      const [method, at] = route.split(" ") as [string, string];
+      const query = QUERY_HINTS[route]?.[0] ?? {};
+      const s = await seeded();
+      try {
+        const before = vaultBytes(s.env.root);
+        for (const [field, prop] of Object.entries((schema.properties ?? {}) as Record<string, Json>)) {
+          for (const v of EVERY_TYPE.filter((x) => !takesType(prop, x))) {
+            const a = await send(s, method, at, { query, body: { [field]: v } });
+            const what = `${route} ${JSON.stringify({ [field]: v })}`;
+            expect(vaultBytes(s.env.root), `${what} wrote`).toEqual(before);
+            /* A server this one reaches is not set (`feedback`): refused before the body is read. */
+            if (elsewhere(a.status)) continue;
+            /* The field, or the item or the field inside it that is not of its type: `ops[0]`, `view.layout`. */
+            expect(`${a.status} ${said(a)}`, what).toMatch(new RegExp(`^400 \`${field}(\\[\\d+\\]|\\.\\w+)*\` is `));
+          }
+        }
+      } finally {
+        await s.close();
+      }
+    });
   }
 });
 
@@ -713,19 +801,38 @@ describe("findings", () => {
     }
   };
 
-  finding("F-43", 910, "a field of the wrong type is refused, not read as text and written with", async () => {
-    /* `name: false` makes `false.md`; `to: []` renames the note to Untitled; `name: ["Notes/a"]` is read
-       as `Notes/a` and renames it. */
-    for (const [at, body] of [
-      ["/__board/create", { name: false, kind: "note", text: "x" }],
-      ["/__board/rename", { name: "Notes/a", kind: "note", to: [] }],
-      ["/__board/rename", { name: ["Notes/a"], kind: "note", to: "Notes/z" }],
-      ["/__board/mkdir", { name: false }],
+  it("F-43 (#910, fixed) a field of the wrong type is refused, not read as text and written with", async () => {
+    /* `name: false` made `false.md`; `to: []` renamed the note to Untitled; `name: ["Notes/a"]` was read
+       as `Notes/a` and renamed it. #425: `to: 42` renamed, `name: {}` made `[object Object]`. #556: an
+       object with a `toString` key was a 500. */
+    for (const [at, body, field] of [
+      ["/__board/create", { name: false, kind: "note", text: "x" }, "name"],
+      ["/__board/rename", { name: "Notes/a", kind: "note", to: [] }, "to"],
+      ["/__board/rename", { name: ["Notes/a"], kind: "note", to: "Notes/z" }, "name"],
+      ["/__board/mkdir", { name: false }, "name"],
+      ["/__board/rename", { name: "b", kind: "board", to: 42 }, "to"],
+      ["/__board/mvdir", { name: "Notes", to: 42 }, "to"],
+      ["/__board/create", { text: "", kind: "board", name: {} }, "name"],
+      ["/__board/rename", { name: { toString: 1 }, kind: "board", to: "x" }, "name"],
+      ["/__board/tags/apply", { name: { toString: 1 }, kind: "note", add: ["web"] }, "name"],
+      ["/__board/task", { name: "Tasks/t", due: { toString: 1 } }, "due"],
+      ["/__board/delete", { name: "b", kind: null }, "kind"],
+      ["/__board/retitle", { name: "Notes/a", kind: "note", title: "T", follow: 0 }, "follow"],
+      ["/__board/asset?name=b", { dataUrl: HINTS.dataUrl![0], x: [], w: [1] }, "x"],
+      ["/__board/patch?name=b", { ops: [42] }, "ops[0]"],
     ] as const) {
       const { a, before, bytes } = await post(at, body);
-      expect(a.status, `${at} ${JSON.stringify(body)}`).toBe(400);
+      const got = `${a.status} ${said(a)}`;
+      expect(got.startsWith(`400 \`${field}\` is `), `${at} ${JSON.stringify(body)} → ${got}`).toBe(true);
       expect(bytes, `${at} ${JSON.stringify(body)} wrote`).toEqual(before);
     }
+  });
+
+  it("what the page and the MCP tools send is of its schema's type: `/__board/generate` with no model chosen", async () => {
+    /* The page's settings and the MCP tool's choice say `null` for a provider, a model or a level not
+       chosen (`src/settings/store.ts`), and that body is sent as it is. */
+    const { a } = await post("/__board/generate", { prompt: "a box", provider: null, model: null, reasoning: null });
+    expect(`${a.status} ${JSON.stringify(a.body)}`).not.toMatch(/^400 \{"error":"`(provider|model|reasoning)` is /);
   });
 
   finding(
@@ -744,8 +851,14 @@ describe("findings", () => {
     },
   );
 
-  finding("F-45", 912, "a body that is not a JSON object is answered with a status its route's row lists", async () => {
-    for (const route of UNLISTED_400) {
+  it("F-45 (#912, fixed) a body that is not a JSON object is answered with a status its route's row lists", async () => {
+    for (const route of [
+      "POST /__board/trash/restore",
+      "POST /__board/trash/delete",
+      "POST /__board/components/delete",
+      "POST /api/calendars/read",
+      "POST /api/calendars/remove",
+    ]) {
       const s = await seeded();
       try {
         /* `answers.setup.ts` throws when the answer is not one the row lists. */
@@ -781,6 +894,20 @@ describe("findings", () => {
       ] as const) {
         const { a, before, bytes } = await post(at, body);
         expect(a.status, `${at} ${JSON.stringify(body)} → ${JSON.stringify(a.body)}`).toBeLessThan(500);
+        expect(bytes, `${at} ${JSON.stringify(body)} wrote`).toEqual(before);
+      }
+    }),
+  );
+
+  finding("F-100", 988, "a name that is a key of `Object.prototype` and no document is a 404, not a 500", () =>
+    quiet(async () => {
+      for (const [at, body] of [
+        ["/__board/retitle", { name: "valueOf", title: "A title" }],
+        ["/__board/retitle", { name: "constructor", kind: "note", title: "x" }],
+        ["/__board/project/rename", { name: "valueOf", to: "Notes/z" }],
+      ] as const) {
+        const { a, before, bytes } = await post(at, body);
+        expect(a.status, `${at} ${JSON.stringify(body)} → ${JSON.stringify(a.body)}`).toBe(404);
         expect(bytes, `${at} ${JSON.stringify(body)} wrote`).toEqual(before);
       }
     }),

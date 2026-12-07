@@ -466,12 +466,13 @@ the page does) found F-48.
 | F-40 | PR14 | Two writes to an event at once under one base both land | wrong state allowed | medium | #907, fixed (#907's PR) |
 | F-41 | PR14 | Two renames of a project at once leave its tasks naming a title it no longer has | data hidden | medium | #908 |
 | F-42 | PR14 | A copy made while its folder moves or goes answers 404, and is made | a failure reported for a success | low | #909 |
-| F-43 | PR18 | A body field of the wrong type is read as text and written with (`name: false` makes `false.md`) | input coerced instead of refused | medium | #910 |
+| F-43 | PR18 | A body field of the wrong type is read as text and written with (`name: false` makes `false.md`) | input coerced instead of refused | medium | #910, fixed (#990): a field of a type its schema does not take is a 400 naming it, on every route (#425, #556 the same cause) |
 | F-44 | PR18 | A name left out of a body is a 404 for `` or `[object Object]`, not a 400 | input coerced instead of refused | low | #911 |
-| F-45 | PR18 | Five routes answer a 400 their OpenAPI row does not list | wrong contract | low | #912 |
+| F-45 | PR18 | Five routes answer a 400 their OpenAPI row does not list | wrong contract | low | #912, fixed (#990): every row that reads a JSON body lists its 400 |
 | F-46 | PR18 | A vault path too long for the disk is a 500 | swallowed failure | low | #913 |
 | F-47 | PR18 | A folder made where a file is, or a name through a file, is a 500 | swallowed failure | low | #914 |
 | F-48 | PR19 | A task set to a project no note has: the route writes it, `task_set` refuses it | wrong state allowed | low | #918 |
+| F-100 | PR18 | A name that is a key of `Object.prototype` (`valueOf`) is a 500 on `retitle` and `project/rename` | swallowed failure | low | #988 |
 | F-72 | SM-SAVE | *Keep mine* on a note's conflict whose file was then deleted leaves it failed for good, not saying the file is gone | wrong state | minor | #961, fixed (#961's PR): a 404 on *Keep mine* is the file gone, and "failed" never covers "deleted" |
 
 ### F-40 — Two writes to an event at once under one base both land
@@ -501,12 +502,13 @@ the page does) found F-48.
 - **Expected:** a 400 naming the field, nothing written. **Actual:** 200, and the file written as the coerced value says.
 - **Where:** `server/schema/fields.ts` declares these fields `kept`, so `bodyAs` does not check them; handlers read them with `str()`/`String()`.
 - **Test:** `qa/server/refuse.test.ts` › *F-43*; the PR18 run lets a wrong-typed field be taken, but never with a 5xx, and a refusal must write nothing. **Issue:** #910.
+- **Fixed** (#990): `body` checks every field's JSON type against its schema before a reader or a handler sees it, and refuses with a 400 that names it (`` `to` is a string, not a number ``). F-43 is a plain test with #425's and #556's cases; the PR18 run asks a 400 naming the field of every wrong-typed one, and a sweep sends every field of every write route as each type it does not take.
 
 ### F-44 — A name left out of a body is a 404 for ``, not a 400
 
 - **Steps:** `delete {kind: "board"}` → 404 "no board ``"; `task/log {name: {}}` → 404 "no note `[object Object]`"; on about twenty routes.
 - **Expected:** a 400 naming the field. **Actual:** a 404 naming a document. Nothing written.
-- **Where:** as F-43.
+- **Where:** as F-43. A name of the wrong type (`{name: {}}`) is a 400 since F-43's fix; a name left out is still read as `""`.
 - **Test:** `qa/server/refuse.test.ts` › *F-44*; the PR18 run lets a left-out name be a 404 (`NAMING`). **Issue:** #911.
 
 ### F-45 — Five routes answer a 400 their OpenAPI row does not list
@@ -514,6 +516,7 @@ the page does) found F-48.
 - **Steps:** a body of `{` (or `[]`, `null`, `42`) to `trash/restore`, `trash/delete`, `components/delete`, `calendars/read`, `calendars/remove`.
 - **Expected:** the 400 in each row. **Actual:** a 400 the document does not list; `answers.setup.ts` throws on it.
 - **Test:** `qa/server/refuse.test.ts` › *F-45*; the PR18 run puts the 400 back for these five (`UNLISTED_400`). **Issue:** #912.
+- **Fixed** (#990, which made every route that reads a JSON body answer a 400 for a wrong-typed field): `route()` lists that 400 on every such row. F-45 is a plain test, and `UNLISTED_400` is gone.
 
 ### F-46 — A vault path too long for the disk is a 500
 
@@ -535,6 +538,13 @@ the page does) found F-48.
 - **Expected:** the two answer alike. **Actual:** the route writes `project: Launch`, a project no note has; the tool refuses "no project `Launch`". A page whose picker is stale writes it.
 - **Where:** `server/routes/docs.ts`, `/__board/task`, writes `project` as given; `server/mcp/tools.ts`, `projectLine`, resolves it first.
 - **Test:** `qa/server/mcp.test.ts` › *F-48*; the PR19 run keeps the sequence out (`projectGone`). **Issue:** #918.
+
+### F-100 — A document named like a key of `Object.prototype` is a 500
+
+- **Steps:** `retitle {name: "valueOf", title: "A title"}`; `project/rename {name: "valueOf", to: "Notes/z"}`. Found at `QA_RUNS=10000 QA_SEED=108655541`.
+- **Expected:** a 404 in words, nothing written. **Actual:** 500, `TypeError: name.trim is not a function`.
+- **Where:** `tree.projects[name]` and `tree.titles[name]` read as plain objects (`server/projects.ts`, `server/routes/docs.ts`): `valueOf` is found on the prototype, and `retitle` reaches `keepingMembers` before reading the document.
+- **Test:** `qa/server/refuse.test.ts` › *F-100*; the PR18 run holds the two routes off such names (`protoName`). **Issue:** #988.
 
 ### F-72 — *Keep mine* on a conflict whose file was then deleted leaves the note failed for good
 

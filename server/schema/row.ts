@@ -5,6 +5,8 @@
  * parameters, the body schema its handler reads through, what it answers, and the refusals the
  * handler itself makes, by status. `route` adds what the server around it can answer to any request:
  *
+ * - `400` — a route that reads a JSON body, for one that is not a JSON object or sends a field of a
+ *   type its schema does not take (`body` in `fields.ts`), before the handler reads anything;
  * - `401 {code: "token"}` — the gate, before any route (`app.ts`);
  * - `403` — a request a chat's tools make outside what the chat may reach (`chat/live.ts`'s guard),
  *   and, for a write, one whose only credential is the cookie from another origin (#336);
@@ -53,6 +55,10 @@ export interface LocalRoute extends Route {
 }
 
 const AROUND: Record<number, (r: Row) => string | null> = {
+  400: (r) =>
+    r.body?.schema && (r.body.type ?? "application/json") === "application/json"
+      ? "A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written."
+      : null,
   401: () =>
     'The request did not carry this launch\'s token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`.',
   403: (r) =>

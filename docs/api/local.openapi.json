@@ -410,7 +410,7 @@
             }
           },
           "400": {
-            "description": "`settings` is not an object.",
+            "description": "`settings` is not an object. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -611,7 +611,7 @@
             }
           },
           "400": {
-            "description": "`settings` is not an object.",
+            "description": "`settings` is not an object. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -828,7 +828,7 @@
             }
           },
           "400": {
-            "description": "`tabs` is neither an object nor `null`.",
+            "description": "`tabs` is neither an object nor `null`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1045,7 +1045,7 @@
             }
           },
           "400": {
-            "description": "`view` is neither an object nor `null`.",
+            "description": "`view` is neither an object nor `null`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1237,6 +1237,16 @@
                   "required": [
                     "name"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             }
@@ -1963,7 +1973,7 @@
             }
           },
           "400": {
-            "description": "No provider. A provider that is not ready or not known, with `reason`.",
+            "description": "No provider. A provider that is not ready or not known, with `reason`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2089,7 +2099,7 @@
             }
           },
           "400": {
-            "description": "A `kind` that is not one; no prompt (a diagram) or neither topic nor note (flashcards); a source that is not a string; a `count` out of range. A provider that is not ready or not known, with `reason`.",
+            "description": "A `kind` that is not one; no prompt (a diagram) or neither topic nor note (flashcards); a source that is not a string; a `count` out of range. A provider that is not ready or not known, with `reason`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2513,7 +2523,7 @@
             }
           },
           "400": {
-            "description": "An answer that is not one.",
+            "description": "An answer that is not one. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2616,7 +2626,7 @@
             }
           },
           "400": {
-            "description": "Not a whole number from 1 to 10.",
+            "description": "Not a whole number from 1 to 10. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2801,7 +2811,7 @@
             }
           },
           "400": {
-            "description": "No path, or a folder that cannot be a vault.",
+            "description": "No path, or a folder that cannot be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2894,7 +2904,7 @@
             }
           },
           "400": {
-            "description": "No parent or name, or a folder that cannot be made or be a vault.",
+            "description": "No parent or name, or a folder that cannot be made or be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2991,7 +3001,7 @@
             }
           },
           "400": {
-            "description": "No id.",
+            "description": "No id. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3161,7 +3171,7 @@
             }
           },
           "400": {
-            "description": "No vault to move to, the vault it is in already, a `kind` that is not one, or no folder.",
+            "description": "No vault to move to, the vault it is in already, a `kind` that is not one, or no folder. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3402,7 +3412,7 @@
             }
           },
           "400": {
-            "description": "A folder outside the vault, or a name the vault refuses.",
+            "description": "A folder outside the vault, or a name the vault refuses. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4347,7 +4357,7 @@
             }
           },
           "400": {
-            "description": "`ops` that is not a list, an op the board refuses, or a `base` that is not a string.",
+            "description": "`ops` that is not a list, an op the board refuses, or a `base` that is not a string. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4463,7 +4473,7 @@
             }
           },
           "400": {
-            "description": "A `kind` that is not one: `` `<kind>` is not a kind of file ``. No `text`, or a `base` that is not a string.",
+            "description": "A `kind` that is not one: `` `<kind>` is not a kind of file ``. No `text`, or a `base` that is not a string. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4558,7 +4568,7 @@
             }
           },
           "400": {
-            "description": "No `text`. A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses, or a non-board under `components/`.",
+            "description": "No `text`. A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses, or a non-board under `components/`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4654,7 +4664,7 @@
             }
           },
           "400": {
-            "description": "A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses.",
+            "description": "A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4749,7 +4759,7 @@
             }
           },
           "400": {
-            "description": "A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses.",
+            "description": "A `kind` that is not one: `` `<kind>` is not a kind of file ``. A name the vault refuses. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4861,7 +4871,7 @@
             }
           },
           "400": {
-            "description": "A `kind` that is not one: `` `<kind>` is not a kind of file ``.",
+            "description": "A `kind` that is not one: `` `<kind>` is not a kind of file ``. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4991,7 +5001,7 @@
             }
           },
           "400": {
-            "description": "A `kind` that is not one: `` `<kind>` is not a kind of file ``. No title, or a name the vault refuses.",
+            "description": "A `kind` that is not one: `` `<kind>` is not a kind of file ``. No title, or a name the vault refuses. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5117,7 +5127,7 @@
             }
           },
           "400": {
-            "description": "A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task.",
+            "description": "A value that is not a state, a date, a priority or a name; none sent; or a date, priority or who for a note that is not a task. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5237,7 +5247,7 @@
             }
           },
           "400": {
-            "description": "No text, or a note that is not a task.",
+            "description": "No text, or a note that is not a task. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5527,7 +5537,7 @@
             }
           },
           "400": {
-            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat; a reminder with no start, or one that does not read.",
+            "description": "A time that does not read; none sent; a task (its dates are `/__board/task`'s) or a project (its target is `/__board/project`'s); an end or a place with no start, an end in the other form, or before the start; a `repeat` that is none of the words, an `until` or a `skip` that is not dates, or either on an event that does not repeat; a reminder with no start, or one that does not read. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5650,7 +5660,7 @@
             }
           },
           "400": {
-            "description": "A date or a time that does not read; a note that is no event or does not repeat; no occurrence on that date; an end in the other form, or before the start.",
+            "description": "A date or a time that does not read; a note that is no event or does not repeat; no occurrence on that date; an end in the other form, or before the start. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5867,7 +5877,7 @@
             }
           },
           "400": {
-            "description": "`ops` that is not a list, an op the table refuses, or a `base` that is not a string.",
+            "description": "`ops` that is not a list, an op the table refuses, or a `base` that is not a string. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5962,7 +5972,7 @@
             }
           },
           "400": {
-            "description": "No ops, an op the quiz refuses, or a `base` that is not a string.",
+            "description": "No ops, an op the quiz refuses, or a `base` that is not a string. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6166,7 +6176,7 @@
             }
           },
           "400": {
-            "description": "No `text`. A `kind` that is not one: `` `<kind>` is not a kind of file ``. A note, which has none.",
+            "description": "No `text`. A `kind` that is not one: `` `<kind>` is not a kind of file ``. A note, which has none. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6370,7 +6380,7 @@
             }
           },
           "400": {
-            "description": "A week, a date or a state that does not read; neither `week` nor `day` sent; a day outside the week sent with it; or a note that is not a task.",
+            "description": "A week, a date or a state that does not read; neither `week` nor `day` sent; a day outside the week sent with it; or a note that is not a task. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7023,7 +7033,7 @@
             }
           },
           "400": {
-            "description": "A value that is not a state, a date or a milestone; none sent; a target or milestones for a note that is not a project. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other.",
+            "description": "A value that is not a state, a date or a milestone; none sent; a target or milestones for a note that is not a project. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7137,7 +7147,7 @@
             }
           },
           "400": {
-            "description": "No title, a value that is not one, or a name the vault refuses. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other.",
+            "description": "No title, a value that is not one, or a name the vault refuses. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7249,7 +7259,7 @@
             }
           },
           "400": {
-            "description": "No name. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other.",
+            "description": "No name. A project is called that already: the answer's `code` is `project-name-taken`, and its sentence names the other. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7357,7 +7367,7 @@
             }
           },
           "400": {
-            "description": "Not a number; a note that is not a task; no task carrying the number (`{code: \"no-task\"}`); or a parent that would make the task its own, directly or through a chain — the sentence names the chain (`{code: \"cycle\"}`).",
+            "description": "Not a number; a note that is not a task; no task carrying the number (`{code: \"no-task\"}`); or a parent that would make the task its own, directly or through a chain — the sentence names the chain (`{code: \"cycle\"}`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7465,7 +7475,7 @@
             }
           },
           "400": {
-            "description": "Not a number; a note that is not a task; no task carrying the number (`{code: \"no-task\"}`); or a blocker that would make the task its own, directly or through a chain — the sentence names the chain (`{code: \"cycle\"}`).",
+            "description": "Not a number; a note that is not a task; no task carrying the number (`{code: \"no-task\"}`); or a blocker that would make the task its own, directly or through a chain — the sentence names the chain (`{code: \"cycle\"}`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7580,7 +7590,7 @@
             }
           },
           "400": {
-            "description": "No `name`, or a note that is not a task. No `who`, or `who` is `assistant` (`{code: \"assistant\"}`).",
+            "description": "No `name`, or a note that is not a task. No `who`, or `who` is `assistant` (`{code: \"assistant\"}`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7695,7 +7705,7 @@
             }
           },
           "400": {
-            "description": "No `name`, or a note that is not a task.",
+            "description": "No `name`, or a note that is not a task. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7818,7 +7828,7 @@
             }
           },
           "400": {
-            "description": "No `name`, or a note that is not a task. A provider that is not one.",
+            "description": "No `name`, or a note that is not a task. A provider that is not one. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7988,7 +7998,7 @@
             }
           },
           "400": {
-            "description": "No `to`; a `week` that does not read, or sent with another `to`; a project's name another project has (`{code: \"project-name-taken\"}`); a note whose frontmatter YAML cannot read, which a `kind:` line would not make that kind — the sentence says where YAML stops reading and how to fix it, and nothing is written (`{code: \"properties-unreadable\"}`).",
+            "description": "No `to`; a `week` that does not read, or sent with another `to`; a project's name another project has (`{code: \"project-name-taken\"}`); a note whose frontmatter YAML cannot read, which a `kind:` line would not make that kind — the sentence says where YAML stops reading and how to fix it, and nothing is written (`{code: \"properties-unreadable\"}`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8091,7 +8101,7 @@
             }
           },
           "400": {
-            "description": "No name, a name that is not a folder's, or one the vault refuses.",
+            "description": "No name, a name that is not a folder's, or one the vault refuses. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8240,7 +8250,7 @@
             }
           },
           "400": {
-            "description": "No name.",
+            "description": "No name. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8348,7 +8358,7 @@
             }
           },
           "400": {
-            "description": "A name that is not a folder's, the top level, or a folder moved inside itself.",
+            "description": "A name that is not a folder's, the top level, or a folder moved inside itself. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8534,6 +8544,16 @@
               }
             }
           },
+          "400": {
+            "description": "A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
             "content": {
@@ -8623,6 +8643,16 @@
                   "required": [
                     "id"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             }
@@ -9241,7 +9271,7 @@
             }
           },
           "400": {
-            "description": "Not a base64 data URL, or one that does not decode.",
+            "description": "Not a base64 data URL, or one that does not decode. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9374,7 +9404,7 @@
             }
           },
           "400": {
-            "description": "A `kind` that is not one; not a base64 data URL, or one that does not decode.",
+            "description": "A `kind` that is not one; not a base64 data URL, or one that does not decode. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10028,7 +10058,7 @@
             }
           },
           "400": {
-            "description": "A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. A `kind` that is not one, a non-board under `components/`, a hue that is not one, or nothing to add or take off.",
+            "description": "A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. A `kind` that is not one, a non-board under `components/`, a hue that is not one, or nothing to add or take off. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10154,7 +10184,7 @@
             }
           },
           "400": {
-            "description": "A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. The same tag twice.",
+            "description": "A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. The same tag twice. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10287,7 +10317,7 @@
             }
           },
           "400": {
-            "description": "A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them.",
+            "description": "A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10399,7 +10429,7 @@
             }
           },
           "400": {
-            "description": "A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. No hue, or one that is not.",
+            "description": "A tag that is not one: letters, digits, `_`, `-` and `/`, with a letter among them. No hue, or one that is not. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10795,7 +10825,7 @@
             }
           },
           "400": {
-            "description": "No `base`, no name, a name too long, or a view that does not read.",
+            "description": "No `base`, no name, a name too long, or a view that does not read. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10911,7 +10941,7 @@
             }
           },
           "400": {
-            "description": "No `base`, `id` or name, or a name too long.",
+            "description": "No `base`, `id` or name, or a name too long. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11028,7 +11058,7 @@
             }
           },
           "400": {
-            "description": "No `base` or `id`.",
+            "description": "No `base` or `id`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11209,7 +11239,7 @@
             }
           },
           "400": {
-            "description": "Not an address, not `https:` or `webcal:`, a name or password in it, an address on this machine or its network (`private`), or a file that is not a calendar or is too large.",
+            "description": "Not an address, not `https:` or `webcal:`, a name or password in it, an address on this machine or its network (`private`), or a file that is not a calendar or is too large. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11315,6 +11345,16 @@
               }
             }
           },
+          "400": {
+            "description": "A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
             "content": {
@@ -11408,6 +11448,16 @@
                   "required": [
                     "calendars"
                   ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             }
@@ -11624,7 +11674,7 @@
             }
           },
           "400": {
-            "description": "Not a list of `{from, uid}`, or more than 2000.",
+            "description": "Not a list of `{from, uid}`, or more than 2000. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11740,7 +11790,7 @@
             }
           },
           "400": {
-            "description": "No calendar or no `uid` sent; a series and no `start`, or one that does not read; a folder that cannot be a name.",
+            "description": "No calendar or no `uid` sent; a series and no `start`, or one that does not read; a folder that cannot be a name. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11859,7 +11909,7 @@
             }
           },
           "400": {
-            "description": "No `name` or `base`; a note not kept from another calendar; its calendar not added on this machine (`absent`), or the event repeats (`repeats`).",
+            "description": "No `name` or `base`; a note not kept from another calendar; its calendar not added on this machine (`absent`), or the event repeats (`repeats`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12227,7 +12277,7 @@
             }
           },
           "400": {
-            "description": "No provider, one that is not available here, or no model.",
+            "description": "No provider, one that is not available here, or no model. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12470,7 +12520,7 @@
             }
           },
           "400": {
-            "description": "No id or title.",
+            "description": "No id or title. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12574,7 +12624,7 @@
             }
           },
           "400": {
-            "description": "No id.",
+            "description": "No id. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12677,7 +12727,7 @@
             }
           },
           "400": {
-            "description": "No id or text, a provider that is not one, or a subject or mention that is not `{name, kind}`.",
+            "description": "No id or text, a provider that is not one, or a subject or mention that is not `{name, kind}`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12781,7 +12831,7 @@
             }
           },
           "400": {
-            "description": "No id.",
+            "description": "No id. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12885,7 +12935,7 @@
             }
           },
           "400": {
-            "description": "`yes` is not a boolean, or no id or step.",
+            "description": "`yes` is not a boolean, or no id or step. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -12988,7 +13038,7 @@
             }
           },
           "400": {
-            "description": "A mode that is not one, no id or vault, or the chat's own vault.",
+            "description": "A mode that is not one, no id or vault, or the chat's own vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13128,7 +13178,7 @@
             }
           },
           "400": {
-            "description": "No id, turn or block.",
+            "description": "No id, turn or block. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13268,7 +13318,7 @@
             }
           },
           "400": {
-            "description": "No id, turn or block.",
+            "description": "No id, turn or block. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13402,6 +13452,16 @@
               }
             }
           },
+          "400": {
+            "description": "A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
           "401": {
             "description": "The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: \"token\"}`.",
             "content": {
@@ -13517,7 +13577,7 @@
             }
           },
           "400": {
-            "description": "No vault, or a mode that is not one.",
+            "description": "No vault, or a mode that is not one. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -13777,7 +13837,7 @@
             }
           },
           "400": {
-            "description": "An address that is not a sync server's, or no code; or The sync server's refusal, its `ES_*` in `code`.",
+            "description": "An address that is not a sync server's, or no code; or The sync server's refusal, its `ES_*` in `code`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14020,7 +14080,7 @@
             }
           },
           "400": {
-            "description": "A `mode` that is not one, a passphrase too short or that does not open the key, a recovery code mistyped or not this vault's, no remote named; or the sync server's refusal.",
+            "description": "A `mode` that is not one, a passphrase too short or that does not open the key, a recovery code mistyped or not this vault's, no remote named; or the sync server's refusal. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14365,7 +14425,7 @@
             }
           },
           "400": {
-            "description": "No `id`.",
+            "description": "No `id`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14533,7 +14593,7 @@
             }
           },
           "400": {
-            "description": "`enabled` is not `true`, `false` or `null`.",
+            "description": "`enabled` is not `true`, `false` or `null`. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14628,7 +14688,7 @@
             }
           },
           "400": {
-            "description": "`events` is not a list.",
+            "description": "`events` is not a list. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -14826,7 +14886,7 @@
             }
           },
           "400": {
-            "description": "A `kind`, `text`, list of names or file that is not one, or what the relay refused (`feedback-invalid`).",
+            "description": "A `kind`, `text`, list of names or file that is not one, or what the relay refused (`feedback-invalid`). A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -15249,16 +15309,25 @@
             "description": "Flashcards: how many, 1 to 30."
           },
           "provider": {
-            "type": "string",
-            "description": "The provider; left out, the default."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The provider; left out or `null`, the default."
           },
           "model": {
-            "type": "string",
-            "description": "The model; left out, the provider's."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model; left out or `null`, the provider's."
           },
           "reasoning": {
-            "type": "string",
-            "description": "How hard the model thinks, where it can be told."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "How hard the model thinks, where it can be told; left out or `null`, the model's own."
           }
         },
         "additionalProperties": {},
@@ -16798,7 +16867,10 @@
             "description": "Which kind; left out, a board."
           },
           "to": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "description": "The new name; left out or `null`, the same name (a copy is numbered). Only a board lives under `components/`."
           }
         },

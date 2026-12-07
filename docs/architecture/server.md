@@ -201,6 +201,18 @@ Load-bearing:
   after a read of the vault (a `404` first) stays after it, and its field is `kept` — described,
   handed over as it came. So is a field the handler only coerces (`/__board/delete` echoes `name` as
   sent). A body is an open object, as the handlers read it.
+- **A field of a type its schema does not take is a `400` that names it, before anything reads the
+  body** (#910, #556, #425). `body` and `bodyThen` (`server/schema/fields.ts`) check every field they
+  name — `field`'s and `kept`'s alike — against the JSON types of its own schema, a list's items and an
+  object's named fields with it, in the order the fields are declared: `` `to` is a string, not a
+  number ``, `` `ops[0]` is an object, not a whole number ``. A `null` is a type too, taken only where
+  the schema is `nullable`. Only the type: a string the handler would refuse is still the handler's to
+  refuse, in its own words. So no handler is handed a value it must coerce — `String(x)` once made
+  `false.md` of `name: false`, renamed to `42` and `[object Object]`, and was a 500 on
+  `{"toString": 1}` — and a field whose schema says less than a client sends is the schema to fix
+  (`/__board/generate` takes `model: null`, as the page sends it). Every row that reads a JSON body
+  lists that `400` (`route()` in `row.ts`). `qa/server/refuse.test.ts` holds it over every write route's
+  schema: PR18 bends drawn bodies, and a sweep sends every field as each type it does not take.
 - **`base` and the `409` are what they were.** `base` is read by `baseFrom`, absent or `null` "I have
   not seen it", any other non-string a `400`; a stale one is still `{error, base, text}`, which every
   row that writes under a `base` declares (`conflict`, `ConflictOrRefusal`).
