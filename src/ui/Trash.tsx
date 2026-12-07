@@ -245,15 +245,17 @@ export function TrashView({
     else setList((had) => (had ? { ...had, entries: had.entries.filter((x) => x.id !== e.id) } : had));
   };
 
+  /* Only the entries the question counted: one trashed since stays, and the feed lists it (#925). */
   const empty = async () => {
     setAsking(null);
+    const asked = new Set((list?.entries ?? []).map((e) => e.id));
     working("empty", true);
-    const problem = await emptyTrash();
+    const problem = await emptyTrash([...asked]);
     working("empty", false);
     if (problem) setSaid({ problem });
     else {
       setSaid(null);
-      setList((had) => (had ? { ...had, entries: [] } : had));
+      setList((had) => (had ? { ...had, entries: had.entries.filter((e) => !asked.has(e.id)) } : had));
     }
   };
 

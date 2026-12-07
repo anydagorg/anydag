@@ -21,7 +21,7 @@ kind, or a folder with everything in it — moves the thing to the vault's trash
 | `POST /__board/delete` `{name, kind}` · `POST /__board/rmdir` `{name, recursive?}` | to the trash, answering `trash`: the entry |
 | `GET /__board/trash` | `{days, entries: [{id, name, kind, title, deleted, expires, doc, holds}]}` — what has expired removed on the way |
 | `POST /__board/trash/restore` `{id}` | the entry as it landed: its `name` numbered when the old one was taken since |
-| `POST /__board/trash/delete` `{id}` · `POST /__board/trash/empty` | for good: `{id}` · `{ids}` |
+| `POST /__board/trash/delete` `{id}` · `POST /__board/trash/empty` `{ids?}` | for good: `{id}` · `{ids}` — with `ids`, only those: the page and the CLI send what their question counted, so an entry trashed while it was asked stays (#925) |
 
 `server/vault.ts` owns it (`trash`, `trashFolder`, `trashList`, `restore`, `forget`), `server/trash.ts`
 the days and the answer's shape, `server/routes/trash.ts` the four routes. Nine things are

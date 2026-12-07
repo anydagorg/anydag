@@ -126,7 +126,8 @@ export const TRASH: Command[] = [
         `delete the ${entries.length} thing${entries.length === 1 ? "" : "s"} in the trash for good?`,
         bool(p, "yes"),
       );
-      const done = await ctx.api.post<{ ids: string[] }>("/__board/trash/empty");
+      /* Only what the question counted: one trashed while it was asked stays (#925). */
+      const done = await ctx.api.post<{ ids: string[] }>("/__board/trash/empty", { ids: entries.map((e) => e.id) });
       emit(ctx, done, () => ctx.io.err(`deleted ${done.ids.length} thing${done.ids.length === 1 ? "" : "s"} for good`));
     },
   },

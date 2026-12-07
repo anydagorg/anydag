@@ -486,7 +486,6 @@ const LEFT_OUT: Record<string, string> = {
 const RUN = [
   "POST /__board/templates/starters",
   "POST /__board/task/number",
-  "POST /__board/trash/empty",
   "POST /__board/assets/sweep",
   "POST /api/sync/unlink",
   "POST /api/sync/now",
@@ -668,6 +667,7 @@ const WITH_BODY = (() => {
       "POST /__board/mvdir",
       "POST /__board/trash/restore",
       "POST /__board/trash/delete",
+      "POST /__board/trash/empty",
       "POST /__board/asset",
       "POST /__board/upload",
       "POST /__board/tags/apply",
