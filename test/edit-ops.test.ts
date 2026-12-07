@@ -394,6 +394,47 @@ describe("applyPatch — z-order (MoveOp)", () => {
   });
 });
 
+describe("applyPatch — a move's ids are the ones the file gave (#901)", () => {
+  const order = (text: string): string[] => parseBoard("t", text).items.map((it) => it.body);
+  const moved = (text: string, ops: Parameters<typeof applyPatch>[1]): string[] => {
+    const out = applyPatch(text, ops);
+    expect(out.ok).toBe(true);
+    return out.ok ? order(out.text) : [];
+  };
+  const card = (body: string, attrs = ""): string => `\`\`\`md${attrs}\n${body}\n\`\`\``;
+
+  it("follows its cards past a remove that renumbers them", () => {
+    const text = ["A", "B", "C"].map((b) => card(b)).join("\n\n");
+    expect(
+      moved(text, [
+        { id: "md-1", remove: true },
+        { id: "md-3", move: { before: "md-2" } },
+      ]),
+    ).toEqual(["C", "B"]);
+  });
+
+  it("follows them when a cut joins two paragraphs into one item", () => {
+    /* Cutting `X` leaves `one` and `two` as one paragraph, so every `md-n` after it is renumbered. */
+    const text = ["one", card("X", " {#x}"), "two", card("Y"), card("Z")].join("\n\n");
+    expect(
+      moved(text, [
+        { id: "x", move: "front" },
+        { id: "md-4", move: { before: "md-3" } },
+      ]),
+    ).toEqual(["one\n\ntwo", "Z", "Y", "X"]);
+  });
+
+  it("writes the name it was asked by onto a card whose `#id` was already taken", () => {
+    const text = [card("A", " {#a}"), card("B", " {#a}"), card("C", " {#c}")].join("\n\n");
+    const out = applyPatch(text, [{ id: "md-1", move: { before: "a" } }]);
+    expect(out.ok && parseBoard("t", out.text).items.map((it) => [it.id, it.body])).toEqual([
+      ["md-1", "B"],
+      ["a", "A"],
+      ["c", "C"],
+    ]);
+  });
+});
+
 describe("groups on the fence line", () => {
   it("reads `group=` and keeps it through a move", () => {
     const text = "```md {#a x=0 y=0 group=g1}\nA\n```\n\n```md {#b group=g1}\nB\n```\n";
