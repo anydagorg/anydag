@@ -10,7 +10,7 @@ lock is shown; a refusal shakes that pill rather than opening a second notice.
 
 | Where | Holds |
 |---|---|
-| `src/settings/lock.ts` | `dag:locked` (`writeLocal`, never `PREF_KEYS`), `isLocked`, `setLocked`, `toggleLock`, `useLocked`, `refuseLocked`, `mayEdit`, `LOCK_HINT`, `lockedAffordance`, and the events `dag:lock` and `dag:lock-refused` |
+| `src/settings/lock.ts` | `dag:locked` (`writeLocal`, never `PREF_KEYS`), `isLocked`, `setLocked`, `toggleLock`, `useLocked`, `beforeLock` and `useBeforeLock`, `refuseLocked`, `mayEdit`, `LOCK_HINT`, `lockedAffordance`, and the events `dag:lock` and `dag:lock-refused` |
 | `src/ui/Lock.tsx` | `LockButton` (the pill and its Unlock, in `Toolbar`), `useLockKey` and `useLockedRoot` (in `Shell`), which paints `html[data-dag-locked]` |
 | `src/ui/Dock.tsx` | the *Locked* chip and the writing controls it greys while locked |
 
@@ -50,6 +50,19 @@ The things that are load-bearing:
   laptop edits. `writeLocal`, and every other tab follows through the `storage` event — so
   `useLocked` subscribes to both `dag:lock` and `storage`. A snapshot reads none of it, as it reads no
   preference.
+- **What was being typed when the lock arrives is written, not dropped** (#848). A card's text, a
+  panel field, a table cell, a quiz field and a sidebar name close or turn read-only on the lock, and
+  each used to drop what it held: its write came after the page had redrawn locked, and the floor
+  refused it. Now each registers how to finish with `useBeforeLock` (`beforeLock` in
+  `src/settings/lock.ts`), and the lock calls them **before any page hears it**, with `isLocked()`
+  still `false` — so the write goes the way leaving the field would have sent it, through the same
+  code: `CardText` flushes, the panel writes its draft and blurs the field with the caret, the grid's
+  cell ends with its draft, a quiz field hands on the letters its editor had not taken yet, and the
+  name box puts the name Enter would have. A note needed nothing: its save asks no lock. The order
+  is the module's, not each editor's own listener: a lock from another tab is a `storage` event,
+  and the browser renders React between two of its listeners, so every listener in `lock.ts`
+  (`useLocked`'s included) calls `heard()` first, and whichever runs first finishes the typing, once.
+  Only a lock turning on finishes anything; an editor opened while locked is never asked.
 - **A lock is heard past `Item`'s memo by a hook, and by a prop where the page draws.** The board page
   passes `locked` to `useEditor`, `Item` (in its comparator) and `SelectionBar`; a task card on a board
   sits inside a memoised item and reads `useLocked()` itself, which a URL test like `mayWrite()` could

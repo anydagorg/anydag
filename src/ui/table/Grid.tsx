@@ -25,6 +25,7 @@ import {
 } from "react";
 
 import { useIndex, titleOf } from "@/refs/useIndex";
+import { useBeforeLock } from "@/settings/lock";
 import { parseCsv } from "@/table/csv";
 import { COLUMN_TYPES, cellSource, type ColumnType, type Tab } from "@/table/parse";
 import { optionsOf, readDate, viewRows } from "@/table/values";
@@ -786,6 +787,8 @@ function CellEditor({
 }) {
   const [draft, setDraft] = useState(initial);
   const done = useRef(false);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
   const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -806,6 +809,10 @@ function CellEditor({
     done.current = true;
     onDone(value, then);
   };
+
+  /* The lock makes the grid read only, and Enter would then be refused (#848): what was typed in
+     the cell is written first, as leaving it would. */
+  useBeforeLock(() => end(draftRef.current, "stay"));
 
   const keys = (e: KeyboardEvent<HTMLElement>, value: string = draft) => {
     if (e.key === "Escape") {

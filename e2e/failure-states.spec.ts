@@ -280,7 +280,16 @@ const boardPanel: Column = {
     await page.locator("[data-dag-item-title]").fill(text);
   },
   commit: ({ page }) => page.locator("[data-dag-item-title]").press("Enter"),
-  kept: ({ page }, text) => expect(page.locator("[data-dag-item-title]")).toHaveValue(text, { timeout: 2_000 }),
+  /* In the field while the panel is open; on the diagram's header once the lock has closed the panel and written it (#848). */
+  async kept({ page }, text) {
+    const field = page.locator("[data-dag-item-title]");
+    const header = page.locator('[data-dag-item="infra"]', { hasText: text });
+    await expect
+      .poll(async () => (await header.count()) > 0 || ((await field.count()) > 0 && (await field.inputValue()) === text), {
+        timeout: 2_000,
+      })
+      .toBe(true);
+  },
   theirs: () => BOARD("The card being written.", "Somebody else's name"),
 };
 
@@ -327,8 +336,14 @@ const quiz: Column = {
     await page.keyboard.type(` ${text}`);
   },
   commit: ({ page }) => page.keyboard.press("Tab"),
+  /* The form's field; or, locked, the sheet the quiz is drawn as, which shows what was typed once it is written (#848). */
   kept: ({ page }, text) =>
-    expect(page.locator('[data-dag-quiz-question="qvac"] [data-dag-quiz-prompt]')).toContainText(text, { timeout: 2_000 }),
+    expect(
+      page
+        .locator('[data-dag-quiz-question="qvac"] [data-dag-quiz-prompt], [data-dag-quiz-locked]')
+        .filter({ hasText: text })
+        .first(),
+    ).toBeVisible({ timeout: 2_000 }),
   file: ({ dir, folder }) => ({ path: path.join(dir, "drill.quiz.md"), name: `${folder}/drill`, kind: "quiz" }),
   theirs: () => QUIZ("What does VACUUM reclaim, says somebody else?"),
 };
@@ -466,11 +481,6 @@ const COLUMNS: readonly Column[] = [note, boardInPlace, boardPanel, table, quiz,
  * title, `<journey> · <column> · <row>`.
  */
 const KNOWN: Record<string, string> = {
-  "J-CANVAS · board, in place · locked": "#848: what was being typed when another tab locks is dropped",
-  "J-CANVAS · board, the panel · locked": "#848: what was being typed when another tab locks is dropped",
-  "J-TABLES · table · locked": "#848: what was being typed when another tab locks is dropped",
-  "J-QUIZZES · quiz · locked": "#848: what was being typed when another tab locks is dropped",
-  "J-FILES · rename · locked": "#848: what was being typed when another tab locks is dropped",
   "J-SETTINGS · Settings · refused": "#616: a refused preferences save is treated as saved",
   "J-SETTINGS · Settings · server gone": "#616: a refused preferences save is treated as saved",
   "J-FILES · move · refused": "#631: a refused single-file move says nothing",

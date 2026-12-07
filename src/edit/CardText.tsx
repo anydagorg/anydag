@@ -5,6 +5,7 @@ import type { Doc } from "@/board/useBoard";
 import { CardFieldEditor } from "@/blocks";
 import type { Point } from "@/canvas/geometry";
 import { ownAssets } from "@/render/assets";
+import { useBeforeLock } from "@/settings/lock";
 
 /**
  * A board's `md` card, edited as rich text where it is drawn (#145).
@@ -119,6 +120,9 @@ export function CardText({
 
   /* Unmounted by something else — the item deleted, the board changed: what was typed still lands. */
   useEffect(() => () => flush(), [flush]);
+
+  /* The lock closes the card; what was typed before it is written first, while a write still goes (#848). */
+  useBeforeLock(flush);
 
   /* A press outside the box and its menus is the person moving on. Capture, so the canvas's own
      press — which may select something else — sees a closed editor. */

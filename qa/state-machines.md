@@ -165,7 +165,7 @@ failure-state matrix (`e2e/failure-states.spec.ts`, the cell named).
 | `dirty` | 250 ms | `writing` | the write carries the base | held | held | held |
 | `dirty` | an outside write | `dirty` | ignored while the timer is set: the save meets it as a 409 and merges | held (model) | held (model) | held (model) |
 | `dirty` | an outside delete | `deleted` | the one form; what was typed kept on screen | **broken** #450 (says "tried again", never deleted) | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) |
-| `dirty`, `writing` | lock (here or in another tab) | the same, read-only | what was typed is written: neither save asks the lock | held (matrix *locked*) | **broken** #848 (the field being typed is dropped) | **broken** #848 (the cell being typed is dropped) |
+| `dirty`, `writing` | lock (here or in another tab) | the same, read-only | what was typed is written: neither save asks the lock | held (matrix *locked*) | held (matrix *locked*, fixed #848: letters still waiting for the field's editor are written before the sheet replaces the form) | held (matrix *locked*, fixed #848: the cell being typed is written before the grid turns read only) |
 | `dirty` | leave | gone | the pending text is written on the way out (`pagehide`, unmount, `keepalive`), and kept until that write answers; said when it did not land (#923) | held (model) | held (model) | held (model) |
 | `writing` | type | `writing` | what was typed is the next write | held (model) | held (model) | held (model) |
 | `writing` | 200 | `clean`, or `dirty` if typed meanwhile | — | held | held | held |
@@ -527,7 +527,7 @@ gone* is an event.
 | `pending` | Enter or Edit on another item, the paper, ×, Escape | `item` / `closed` | the draft written to its own item first | not run |
 | `pending` | a tab switch | `closed` | the page unmounts, and the draft goes through its own page | held (the model, #835) |
 | `pending` | another board opened in the same tab | `closed` | the draft written to the board it was typed on | **broken F-21** #589 (written onto the board switched to) |
-| `pending` | lock, here or in another tab | `closed` | the draft written, or kept | **broken** #848 (dropped) |
+| `pending` | lock, here or in another tab | `closed` | the draft written, or kept | held (fixed #848: the panel's `beforeLock` writes the draft and leaves the field with the caret, so a property line is written on its blur; *J-CANVAS · board, the panel · locked* runs the property line) |
 | `pending` | the item deleted by another writer | `closed` | the draft said, with its words | **broken F-64** #930 (refused as `no item`, silent) |
 | `pending` | the window closing, a restart into an update | — | the draft written on the way out | **broken F-64** #930 (no `pagehide`, not in `pendingWrites`) |
 
@@ -553,7 +553,7 @@ floor's cell; the drawing is checked by the same tests.
 | `unlocked` | reload | `unlocked` | — | held |
 | `unlocked` | a write | `unlocked` | it goes | held |
 | `unlocked`, a note being typed (timer set) | lock, here or in another tab | `locked` | what was typed is written (`flush` asks no lock); the editor turns read-only | held (matrix *J-NOTES · note · locked*) |
-| `unlocked`, a card, a panel field, a table cell or a quiz field being typed | lock, here or in another tab | `locked` | what was typed is written, or stays on screen | **broken** #848 (dropped). #848 names another tab; the key here is caught in the capture phase with the caret in the field, so the same code drops it |
+| `unlocked`, a card, a panel field, a table cell, a quiz field or a sidebar name being typed | lock, here or in another tab | `locked` | what was typed is written, or stays on screen | held (fixed #848: written by each editor's `beforeLock`, before the page draws read only; matrix *locked* for the card, the panel, the table, the quiz and the rename; `test/lock.test.ts` for here and another tab) |
 | `unlocked`, a save out | lock | `locked` | the save lands; its answer is handled as it would be unlocked | not run |
 | `unlocked`, a rewrite proposal up | lock | `locked` | Accept refused, the pill says why | **broken** #593 (Accept stays live and blames the board) |
 | `unlocked`, the New task dialog or a task menu open | lock | `locked` | what it would write is refused | **broken** #624 (it writes) |
