@@ -237,9 +237,9 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-40 | #907 | `server/stale.test.ts` | `it.fails` |
 | F-41 | #908 | `server/stale.test.ts` | `it.fails` |
 | F-42 | #909 | `server/stale.test.ts` | `it.fails` |
-| F-43 | #910 | `server/refuse.test.ts` | fixed (#910's PR): a plain test with #425's and #556's cases, PR18 asks a 400 naming the field, and a sweep sends every field each other type |
+| F-43 | #910 | `server/refuse.test.ts` | fixed (#990): a plain test with #425's and #556's cases, PR18 asks a 400 naming the field, and a sweep sends every field each other type |
 | F-44 | #911 | `server/refuse.test.ts` | `it.fails` |
-| F-45 | #912 | `server/refuse.test.ts` | fixed (#910's PR): a plain test, and `UNLISTED_400` is gone from the PR18 run |
+| F-45 | #912 | `server/refuse.test.ts` | fixed (#990): a plain test, and `UNLISTED_400` is gone from the PR18 run |
 | F-46 | #913 | `server/refuse.test.ts` | `it.fails` |
 | F-47 | #914 | `server/refuse.test.ts` | `it.fails` |
 | F-100 | #988 | `server/refuse.test.ts` | `it.fails` |
