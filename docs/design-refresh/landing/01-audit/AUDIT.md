@@ -2,7 +2,7 @@
 
 What `site/` is today, what its redesign has to settle first, and the depths that follow. This is
 the landing page's own ladder, beside the app's seven depths; its earlier start is
-[#259](https://github.com/mouhcineToumi/anydag/issues/259), still in triage with its visual
+[#259](https://github.com/anydagorg/anydag/issues/259), still in triage with its visual
 direction open. Nothing here is a design yet, and nothing in `site/` has changed.
 
 The page was served from `site/` on 4 December 2026 and captured at 1440 × 900 and 390 × 844 in both

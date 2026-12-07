@@ -19,11 +19,11 @@ const TOKEN = "github_pat_for_the_tests";
    `X-Forwarded-For`, which the server reads only from a proxy it was told to trust. */
 const FEEDBACK = {
   ANYDAG_API_FEEDBACK_GITHUB_TOKEN: TOKEN,
-  ANYDAG_API_FEEDBACK_REPO: "mouhcineToumi/anydag",
+  ANYDAG_API_FEEDBACK_REPO: "anydagorg/anydag",
   ANYDAG_API_TRUST_PROXY: "1",
 };
 const REPO_ID = 1043219876;
-const ISSUE = "https://github.com/mouhcineToumi/anydag/issues/4242";
+const ISSUE = "https://github.com/anydagorg/anydag/issues/4242";
 
 interface Seen {
   method: string;
@@ -43,8 +43,8 @@ function fakeGitHub(fail: { upload?: number; uploadAt?: number; issue?: number }
     const body =
       typeof init?.body === "string" ? init.body : init?.body ? `<${(init.body as Uint8Array).byteLength} bytes>` : null;
     seen.push({ method, url, auth: headers.get("authorization"), body });
-    if (method === "GET" && url === "https://api.github.com/repos/mouhcineToumi/anydag")
-      return Response.json({ id: REPO_ID, full_name: "mouhcineToumi/anydag" });
+    if (method === "GET" && url === "https://api.github.com/repos/anydagorg/anydag")
+      return Response.json({ id: REPO_ID, full_name: "anydagorg/anydag" });
     if (method === "POST" && url.startsWith("https://uploads.github.com/user-attachments/assets?")) {
       uploads++;
       if (fail.upload && (fail.uploadAt ?? 1) === uploads) return Response.json({ message: "nope" }, { status: fail.upload });
@@ -58,7 +58,7 @@ function fakeGitHub(fail: { upload?: number; uploadAt?: number; issue?: number }
         { status: 201 },
       );
     }
-    if (method === "POST" && url === "https://api.github.com/repos/mouhcineToumi/anydag/issues") {
+    if (method === "POST" && url === "https://api.github.com/repos/anydagorg/anydag/issues") {
       if (fail.issue) return Response.json({ message: "nope" }, { status: fail.issue });
       return Response.json({ number: 4242, html_url: ISSUE }, { status: 201 });
     }
@@ -130,10 +130,10 @@ describe("/v1/feedback", { timeout: SLOW_MS }, () => {
     expect(await res.json()).toEqual({ url: ISSUE });
 
     expect(gh.seen.map((s) => `${s.method} ${s.url.split("?")[0]}`)).toEqual([
-      "GET https://api.github.com/repos/mouhcineToumi/anydag",
+      "GET https://api.github.com/repos/anydagorg/anydag",
       "POST https://uploads.github.com/user-attachments/assets",
       "POST https://uploads.github.com/user-attachments/assets",
-      "POST https://api.github.com/repos/mouhcineToumi/anydag/issues",
+      "POST https://api.github.com/repos/anydagorg/anydag/issues",
     ]);
     for (const s of gh.seen) expect(s.auth).toBe(`Bearer ${TOKEN}`);
     const upload = new URL(gh.seen[1]!.url);

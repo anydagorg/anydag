@@ -23,7 +23,7 @@ body:
     attributes:
       label: Where
       description: The file, page or link that has the problem.
-      placeholder: "docs/dsl/arch.md, or https://github.com/mouhcineToumi/anydag/blob/develop/README.md"
+      placeholder: "docs/dsl/arch.md, or https://github.com/anydagorg/anydag/blob/develop/README.md"
     validations:
       required: true
   - type: textarea

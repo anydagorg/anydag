@@ -1,7 +1,7 @@
 # The design refresh
 
 A structure-first redesign of AnyDag's chrome and shell, agreed one depth at a time
-([#652](https://github.com/mouhcineToumi/anydag/issues/652)). Colourless first: every mockup through
+([#652](https://github.com/anydagorg/anydag/issues/652)). Colourless first: every mockup through
 depth 6 is greyscale. Nothing here changes the app; implementation is the follow-up issues.
 
 | Where | What |

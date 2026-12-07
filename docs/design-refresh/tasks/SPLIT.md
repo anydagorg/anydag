@@ -1,6 +1,6 @@
 # The task module: the split into implementation issues
 
-Issue [#652](https://github.com/mouhcineToumi/anydag/issues/652). Proposed with depth T7 and agreed on
+Issue [#652](https://github.com/anydagorg/anydag/issues/652). Proposed with depth T7 and agreed on
 4 December 2026 (T7.3). Numbers in the *Builds* column are entries in [`../DECISIONS.md`](../DECISIONS.md);
 `T-01` to `T-19` are the names the drawings and the decisions use; the *Issue* column is the number each was filed under.
 

@@ -9,7 +9,7 @@ seriously. Thank you for taking the trouble to send one.
 
 Report it privately with GitHub's private vulnerability reporting:
 
-**<https://github.com/mouhcineToumi/anydag/security/advisories/new>**
+**<https://github.com/anydagorg/anydag/security/advisories/new>**
 
 Only the maintainer ([@mouhcineToumi](https://github.com/mouhcineToumi)) can see the report. If that
 form is not available to you, contact @mouhcineToumi privately on GitHub and ask for a private way to

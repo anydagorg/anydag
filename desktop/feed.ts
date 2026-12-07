@@ -27,7 +27,7 @@ import type { UpdateChannel } from "./updates";
 type GithubOptions = ConstructorParameters<typeof GitHubProvider>[0];
 
 /** Where the releases are: `publish` in `desktop/electron-builder.yml`. */
-export const RELEASES = { owner: "mouhcineToumi", repo: "anydag" } as const;
+export const RELEASES = { owner: "anydagorg", repo: "anydag" } as const;
 
 /** What `setFeedURL` is handed: the `custom` provider below, and what it reads. */
 interface ChannelFeedOptions {

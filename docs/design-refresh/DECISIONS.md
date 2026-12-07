@@ -1,6 +1,6 @@
 # Design refresh: the decisions log
 
-Issue [#652](https://github.com/mouhcineToumi/anydag/issues/652). One entry per depth, written when
+Issue [#652](https://github.com/anydagorg/anydag/issues/652). One entry per depth, written when
 the maintainer has agreed and committed before the next depth starts. Each entry says what was
 decided, why, and what was rejected. Nothing below a line marked **Open** is decided.
 
@@ -662,7 +662,7 @@ ink on a grey here and passes.
 ## The landing page
 
 Added on 4 December 2026, at the maintainer's request, as a second surface with a shorter ladder of
-its own. Its earlier start is [#259](https://github.com/mouhcineToumi/anydag/issues/259), which
+its own. Its earlier start is [#259](https://github.com/anydagorg/anydag/issues/259), which
 stays in triage until these depths are agreed and is then rewritten to the agreed design. The
 standing rules above hold, with two changes: the page is a place that persuades, not one that is
 operated; and nothing in `site/` changes until the depths are agreed.

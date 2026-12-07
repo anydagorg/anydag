@@ -1,7 +1,7 @@
 # The landing page: the split into issues
 
-Issues [#652](https://github.com/mouhcineToumi/anydag/issues/652) and
-[#259](https://github.com/mouhcineToumi/anydag/issues/259). Numbers in the *Builds* column are
+Issues [#652](https://github.com/anydagorg/anydag/issues/652) and
+[#259](https://github.com/anydagorg/anydag/issues/259). Numbers in the *Builds* column are
 entries under *The landing page* in [`../DECISIONS.md`](../DECISIONS.md).
 
 **Status: agreed and filed on 4 December 2026.** #259 was rewritten to the agreed design and #705,

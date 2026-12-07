@@ -20,9 +20,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mouhcineToumi/anydag/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/mouhcineToumi/anydag"></a>
-  <a href="https://github.com/mouhcineToumi/anydag/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mouhcineToumi/anydag/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/mouhcineToumi/anydag"></a>
+  <a href="https://github.com/anydagorg/anydag/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/anydagorg/anydag"></a>
+  <a href="https://github.com/anydagorg/anydag/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/anydagorg/anydag/actions/workflows/ci.yml/badge.svg?branch=develop"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/anydagorg/anydag"></a>
 </p>
 
 <p align="center">
@@ -142,7 +142,7 @@ claude mcp add anydag -- anydag mcp --vault ~/Notes
 Version 0.9.0, MIT licensed. Prefer the terminal? `anydag serve ~/Notes` opens the same workspace in
 your browser.
 
-Download the file for your system from the [latest release](https://github.com/mouhcineToumi/anydag/releases/latest):
+Download the file for your system from the [latest release](https://github.com/anydagorg/anydag/releases/latest):
 
 | System | File |
 |---|---|

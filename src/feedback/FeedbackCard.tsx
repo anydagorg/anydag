@@ -306,8 +306,8 @@ export function FeedbackCard({ document: doc, onClose }: { document: FeedbackDoc
               <li>{env ? `AnyDag ${env.version}, ${env.os}, ${env.arch}` : "The app's version, system and processor"}</li>
             </ul>
             <p className="dag-feedback__hint">
-              Nothing else is attached. It becomes a <strong>public</strong> GitHub issue in mouhcineToumi/anydag, and the files
-              are stored by GitHub; we keep no copy. An issue can be removed on request, but GitHub offers no way to delete an
+              Nothing else is attached. It becomes a <strong>public</strong> GitHub issue in anydagorg/anydag, and the files are
+              stored by GitHub; we keep no copy. An issue can be removed on request, but GitHub offers no way to delete an
               uploaded file, so anyone who kept its address could still open it.
             </p>
           </div>

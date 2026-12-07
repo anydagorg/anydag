@@ -1,6 +1,6 @@
 # Design refresh: the split into implementation issues
 
-Issue [#652](https://github.com/mouhcineToumi/anydag/issues/652). Proposed after depth 5 was
+Issue [#652](https://github.com/anydagorg/anydag/issues/652). Proposed after depth 5 was
 agreed, agreed by the maintainer as proposed, and filed. Numbers in the *Builds* column are entries in
 [`DECISIONS.md`](DECISIONS.md).
 

@@ -128,6 +128,6 @@ needs. AnyDag's runner is [`test/spec-grammars.test.ts`](../test/spec-grammars.t
 
 As in the rest of the spec, a case records what the reference implementation does, and one that is
 surprising is marked in its `about` and listed in [`open-questions.md`](open-questions.md) with its
-issue: [#686](https://github.com/mouhcineToumi/anydag/issues/686),
-[#687](https://github.com/mouhcineToumi/anydag/issues/687),
-[#688](https://github.com/mouhcineToumi/anydag/issues/688).
+issue: [#686](https://github.com/anydagorg/anydag/issues/686),
+[#687](https://github.com/anydagorg/anydag/issues/687),
+[#688](https://github.com/anydagorg/anydag/issues/688).

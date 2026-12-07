@@ -20,7 +20,7 @@ a decision; the rest is `provision.sh`:
 1. **You:** the machine, on a current Debian or Ubuntu LTS. A login user with your SSH key in
    `~/.ssh/authorized_keys` (`ssh-copy-id`), and `sudo`.
 2. The repository on it, owned by the login: `sudo apt-get install -y git`, then
-   `sudo git clone https://github.com/mouhcineToumi/anydag.git /opt/anydag` and
+   `sudo git clone https://github.com/anydagorg/anydag.git /opt/anydag` and
    `sudo chown -R <login>: /opt/anydag`. Then
    `sudo deploy/provision.sh --user <login>` — add `--ssh-from <range>` to keep SSH to your VPN or
    Tailscale, and `--tunnel` behind a tunnel. It installs security updates that apply themselves,
