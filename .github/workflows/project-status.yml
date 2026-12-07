@@ -10,16 +10,20 @@
 #   In Progress    `status: in-progress` or `status: blocked`, or a draft pull request
 #   In Review      a non-draft pull request that names the issue (`Closes #N`, `Fixes #N`,
 #                  `Resolves #N`) — work is done and waiting on review and merge
-#   Done           the issue closed as *completed*, which here means the pull request merged
+#   Dev            the issue closed as *completed*, which here means the pull request merged into
+#                  `develop`: the fix is in the next release, not yet in a stable one
+#   Done           the fix is in a stable release: `scripts/board-released.mjs`, which `release.yml`
+#                  runs after one, moves every Dev card whose fix the tag holds (#1007)
 #   Killed         the issue closed as *not planned* or *duplicate*: out of scope, superseded,
 #                  duplicated or abandoned
 #
 # The labels are the source of truth for triage and for picking work up; a pull request decides the
-# middle; the close reason decides Done from Killed.
+# middle; the close reason decides Dev from Killed, and a stable release decides Done.
 #
 # **Two built-in workflows must stay off**, or they fight this file, in the project's Workflows menu:
 #
-#   Item closed                   sets Done for every closed item, including a killed issue
+#   Item closed                   sets Done for every closed item, including a killed issue and an
+#                                 unreleased fix
 #   Pull request linked to issue  sets In Progress when a pull request opens
 #
 # **`PROJECT_TOKEN` is a classic personal access token with the `project` scope and nothing else.**
@@ -160,7 +164,7 @@ jobs:
             if [ "$state" = "closed" ]; then
               case "$reason" in
                 not_planned | duplicate) target="Killed" ;;
-                *) target="Done" ;;
+                *) target="Dev" ;;
               esac
             else
               labels=$(jq -r '.issue.labels[].name' "$EVENT_PATH")
@@ -197,7 +201,7 @@ jobs:
                 target="In Progress"
                 ;;
               closed)
-                if [ "$merged" = "true" ]; then target="Done"; else target="In Progress"; fi
+                if [ "$merged" = "true" ]; then target="Dev"; else target="In Progress"; fi
                 ;;
               *)
                 numbers=""

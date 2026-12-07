@@ -140,6 +140,11 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
    snapshot is recorded once (a live advisory database is not a historical record) — download the
    release's file rather than regenerating it. The definitions and the `n/a` rules are in
    [`docs/metrics/README.md`](metrics/README.md).
+
+   Its `board` job also moved the project board's **Dev** cards whose fix the tag holds to **Done**
+   (`scripts/board-released.mjs`, #1007): Dev is what landed in `develop` and no stable release has
+   yet. If that job warned that `PROJECT_TOKEN` is missing, run `node scripts/board-released.mjs` by
+   hand (`--dry-run` first shows what it would move).
 10. **Back-merge into `develop`, and bump it — in one pull request:**
     ```sh
     git fetch origin
