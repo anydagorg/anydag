@@ -438,7 +438,7 @@ the page does) found F-48.
 
 | ID | Property | Finding | Class | Severity | Issue |
 |---|---|---|---|---|---|
-| F-40 | PR14 | Two writes to an event at once under one base both land | wrong state allowed | medium | #907 |
+| F-40 | PR14 | Two writes to an event at once under one base both land | wrong state allowed | medium | #907, fixed (#907's PR) |
 | F-41 | PR14 | Two renames of a project at once leave its tasks naming a title it no longer has | data hidden | medium | #908 |
 | F-42 | PR14 | A copy made while its folder moves or goes answers 404, and is made | a failure reported for a success | low | #909 |
 | F-43 | PR18 | A body field of the wrong type is read as text and written with (`name: false` makes `false.md`) | input coerced instead of refused | medium | #910 |
@@ -454,7 +454,7 @@ the page does) found F-48.
 - **Steps:** `Events/e.md`, a series; at once, `POST /__board/event {name, where: "Room 9", base}` and `{name, remind: "30m", base}`, one `base`.
 - **Expected:** 200 and 409, the 409 with the first's text. **Actual:** 200 and 200. The same with any other based write to the file at once.
 - **Where:** `server/routes/docs.ts`, `/__board/event`: `base` is checked once, then the write goes through `recompute`, which redoes it on the text there by then.
-- **Test:** `qa/server/stale.test.ts` › *F-40*; the PR14 run keeps the pair out (`eventRace`). **Issue:** #907.
+- **Test:** `qa/server/stale.test.ts` › *F-40*, a plain test now, and PR14 runs the pair. **Issue:** #907, fixed: a based event write is one conditional write (`writeEdit`, `server/http.ts`), never redone; an occurrence refused the same way carries the series' text.
 
 ### F-41 — Two renames of a project at once leave its tasks out of it
 

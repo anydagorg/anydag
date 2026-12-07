@@ -54,20 +54,20 @@ interface Turned {
 }
 
 /**
- * Write `edit(text)` over the note `name`, recomputed on a conflict; the first read is held to `base`
- * when one is given. `null` when the edit changes nothing.
+ * Write `edit(text)` over the note `name`, recomputed on a conflict; with a `base` it is one write
+ * over that text, and a conflict is the answer (#907). `null` when the edit changes nothing.
  */
 async function writeOver(s: Session, name: string, edit: (text: string) => string, base?: string | null): Promise<Turned | null> {
   for (let i = 0; i < 4; i++) {
     const current = await mustRead(s.vault, name, "note");
-    if (i === 0 && base != null && base !== current.base) throw new Conflict(current.base, current.text);
+    if (base != null && base !== current.base) throw new Conflict(current.base, current.text);
     const text = edit(current.text);
     if (text === current.text) return null;
     try {
       const after = await s.vault.write(name, "note", text, current.base);
       return { name, was: current.text, base: after.base };
     } catch (e) {
-      if (!(e instanceof Conflict)) throw e;
+      if (!(e instanceof Conflict) || base != null) throw e;
     }
   }
   throw err(409, `\`${name}\` kept changing underneath the conversion; try again`);
