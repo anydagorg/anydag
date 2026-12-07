@@ -47,6 +47,20 @@ const UNREACHABLE = "The AnyDag server did not answer, so that change was not sa
  */
 const COLLIDED = "The board changed in the same place, so that change was not saved.";
 
+/**
+ * What the page says when the server answered a write and did not make it (#430): a 5xx is the server
+ * failing — a disk that refused, a grammar that died — and the same edit may land when it is sent
+ * again, so its notice offers *Try again*, like `UNREACHABLE`'s.
+ */
+const FAILED = "The AnyDag server could not save that change.";
+
+/**
+ * Any other refusal — a 400, a 413; not the 401, 404 and 409 that have their own ways — is an answer
+ * about the edit itself, which would be refused again as it is: the notice offers *Copy my text*, when
+ * anything was typed, so the words are not lost with it.
+ */
+const REFUSED_WRITE = "The AnyDag server refused that change, so it was not saved.";
+
 /** A version of the file: the text and the sha1 the server knows it by. */
 interface Version {
   text: string;
@@ -120,6 +134,18 @@ const unreachableNotice = (redo: Redoing | undefined, sent: Version | null): Upl
   redo ? { line: UNREACHABLE, again: () => redo.again(sent) } : UNREACHABLE;
 const collidedNotice = (redo: Redoing | undefined, sent: Version | null, payload: object): UploadProblem =>
   redo ? { line: COLLIDED, keep: () => redo.keep(sent), copy: typedIn(payload) || undefined } : COLLIDED;
+
+/**
+ * What the person is told about a write the server answered with a refusal other than the 401, 404
+ * and 409 `send` handles itself (#430): `status` is the answer's. **The one place a refused board write
+ * becomes a sentence**, so a refusal that wants its own words — the panel's draft whose item has gone
+ * (#930) — is a case here rather than another branch in `send`.
+ */
+export function refusedNotice(status: number, redo: Redoing | undefined, sent: Version | null, payload: object): UploadProblem {
+  if (status >= 500) return redo ? { line: FAILED, again: () => redo.again(sent) } : FAILED;
+  const copy = typedIn(payload);
+  return redo && copy ? { line: REFUSED_WRITE, copy } : REFUSED_WRITE;
+}
 
 /**
  * What a caller does with a write that was put through a notice's button rather than its own call
@@ -517,7 +543,14 @@ export function useBoard(name: string | null): BoardHandle {
         gone(d);
         return null;
       }
-      if (!r.ok || !before) return null;
+      /* Any other refusal was a write that did not land, and is said like one — it used to resolve
+         `null` with nothing said, and the edit was taken back while the person thought it kept
+         (#430). */
+      if (!r.ok) {
+        sayProblem(refusedNotice(r.status, redo, sent, payload));
+        return null;
+      }
+      if (!before) return null;
       const done = (await r.json()) as { base?: string; text?: string };
       const after = { text: done.text ?? "", base: done.base ?? "" };
       /* The result, straight from the server, rather than three or four frames later by way of

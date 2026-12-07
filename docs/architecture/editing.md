@@ -123,7 +123,12 @@ Eight things about that are load-bearing:
   (`e2e/offline-write.spec.ts`); **the notice offers the retry** (#846): a patch's *Try again* sends
   the same edit again, from the version it was made on, so a body is still rebased and never
   overwrites the other writer's line, and the entry it makes in the history is the one `commit`
-  would have made (`Redo.landed`; `Redo.allowed` is the lock's floor).
+  would have made (`Redo.landed`; `Redo.allowed` is the lock's floor). **So is a write the server
+  answered and did not make** (#430): any refusal but the 401 (the lost server), the 404 (the file
+  gone) and the 409 (above) used to resolve `null` with nothing said. `refusedNotice` words it — a
+  5xx *could not save* with *Try again*, any other refusal *refused* with *Copy my text* when
+  something was typed, since it would be refused again as it is — and is the one place a refused
+  write becomes a sentence.
 - **A 409 is retried once, with the patch rebased onto the text it carried** (`useBoard`'s `write`,
   `src/board/rebase.ts`). A remove, an insert and a move say what they do and are sent again as
   they were. An `attrs` op is too, unless the other writer changed one of the keys it sets to

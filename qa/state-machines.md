@@ -516,7 +516,7 @@ gone* is an event.
 | `item` | the item deleted (by the person, by another writer), a board switch, lock, the window closing | `closed` | nothing waits, nothing lost | not run |
 | `item`, a write out | it lands | `item` | the field shows the file; anything typed meanwhile kept | held (`e2e/props.spec.ts`); typed meanwhile not run |
 | `item`, a write out | 409 | `item` | merged, or both shown | held for a field (#847: a field the other writer changed too is refused and said, with *Keep mine*; `test/board-rebase.test.ts`, `e2e/failure-states.spec.ts` *J-CANVAS · board, the panel · stale*); #846 (a body collision takes the typed text back) |
-| `item`, a write out | 5xx, no answer | `item` | said, with a next step; the value kept | **broken** #430 (a 5xx is silent); #846 (no next step) |
+| `item`, a write out | 5xx, no answer | `item` | said, with a next step; the value kept | held (`e2e/failure-states.spec.ts` *J-CANVAS · board, the panel · refused* and *· server gone*; a 5xx in `e2e/offline-write.spec.ts`, #430, #846) |
 | `item` | the debounce | — | cannot happen: no draft waits | — |
 | `pending` | type | `pending` | the 250 ms start again | not run |
 | `pending` | 250 ms | `item`, a write out | — | held (`e2e/props.spec.ts` *a note takes a hue, and hidden takes it off the canvas*) |
