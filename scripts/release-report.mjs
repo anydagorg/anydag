@@ -577,26 +577,35 @@ function reworked(pr) {
   return pr.commits.some((c) => c.parents <= 1 && Date.parse(c.committed ?? c.date ?? 0) > threshold);
 }
 
-function queueEvents(pr) {
-  return (pr.timeline ?? []).filter((e) => (e.event === "labeled" || e.event === "unlabeled") && e.label?.name === "queue");
-}
-
+/* Joining the queue: the `queue` label of the local queue (2026-11-18 to 2026-12-07), or GitHub's
+ * own merge queue since (#1009), whose timeline says `added_to_merge_queue`. */
 function queueAdds(pr) {
-  return queueEvents(pr)
-    .filter((e) => e.event === "labeled")
+  return (pr.timeline ?? [])
+    .filter((e) => (e.event === "labeled" && e.label?.name === "queue") || e.event === "added_to_merge_queue")
     .map((e) => Date.parse(e.created_at))
     .filter(Boolean)
     .sort((a, b) => a - b);
 }
 
+/* Leaving it without landing. The local queue said why in a comment; GitHub's queue leaves a
+ * `removed_from_merge_queue` event, which counts unless the pull request merged with no new
+ * `added_to_merge_queue` after it (a landing, not an ejection). */
 function queueEjections(pr, fromMs, toMs) {
   const out = [];
+  const merged = pr.mergedAt ? Date.parse(pr.mergedAt) : null;
+  const adds = queueAdds(pr);
   for (const e of pr.timeline ?? []) {
-    if (e.event !== "commented") continue;
-    const match = /^Left the merge queue: (.+)\.$/m.exec(e.body ?? "");
-    if (!match) continue;
     if (!inWindow(e.created_at, fromMs, toMs)) continue;
-    out.push(match[1].trim());
+    if (e.event === "commented") {
+      const match = /^Left the merge queue: (.+)\.$/m.exec(e.body ?? "");
+      if (match) out.push(match[1].trim());
+      continue;
+    }
+    if (e.event !== "removed_from_merge_queue") continue;
+    const at = Date.parse(e.created_at);
+    const readded = adds.some((ms) => ms > at);
+    if (merged !== null && at <= merged && !readded) continue;
+    out.push(e.reason ? String(e.reason).toLowerCase().replaceAll("_", " ") : "removed from GitHub's merge queue");
   }
   return out;
 }
@@ -1184,7 +1193,7 @@ metrics["pr-cycle-time"] = entry(
 metrics["merge-queue-wait"] = entry(
   metricQueue(FROM_MS, TO_MS),
   metricQueue(ROLLING_FROM_MS, TO_MS),
-  "no pull request carried the `queue` label in the window",
+  "no pull request joined the merge queue in the window",
 );
 
 const failure = metricChangeFailure(TO_MS);

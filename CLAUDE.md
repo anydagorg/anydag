@@ -156,7 +156,7 @@ One line each; the full account with the defect that found it is in
 - **Measure flakes at no more workers than the machine has cores.**
 - **The unit suite shares modules between files** (`isolate: false`): put back any global you stub.
 - **A new e2e spec or `qa/` test is a line in the journey map, `scripts/journeys.mjs`, in the same
-  commit**: the merge queue selects by it (#828), and `test/journeys.test.ts` fails on one of no journey.
+  commit**: the pull request and the merge queue select by it (#828), and `test/journeys.test.ts` fails on one of no journey.
 - **A new route, command or MCP tool is a line in `docs/parity.json` in the same commit**; a new local
   route is also a row in `server/schema/`, its body read through `bodyAs` (*The local OpenAPI document*).
 - **`check:skill` holds `skills/anydag/SKILL.md` to the code**; in its *Through MCP* section any
@@ -219,7 +219,8 @@ a push); `ANYDAG_PREPUSH_E2E=1 git push` runs a pull request's selection before 
 
 Only pick up an issue labelled `status: ready`; branch from `develop` as `feat/<issue>-<slug>`,
 `fix/…`, `docs/…` and so on; open the PR against `develop` with a Conventional Commits title and
-`Closes #<issue>`. When it is green, label it `queue`: the merge queue lands it
-(*The merge queue* in `gate-and-releases.md`); never merge it or update it from `develop` yourself.
+`Closes #<issue>`. When it is green, add it to GitHub's merge queue (`gh pr merge <n> --auto`): the
+queue lands it (*The merge queue* in `gate-and-releases.md`); never merge it around the queue or
+update a queued branch from `develop` yourself.
 Never commit to `main` or `develop` directly. The full rules are in
 [`AGENTS.md`](AGENTS.md) (short) and [`CONTRIBUTING.md`](CONTRIBUTING.md) (complete).

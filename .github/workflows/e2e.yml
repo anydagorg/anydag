@@ -4,8 +4,7 @@
 #                                                   `@smoke` tier, plus the specs `scripts/e2e-plan.mjs`
 #                                                   names for it and for the journeys it reaches — the
 #                                                   selection `.githooks/pre-push` runs — sharded five
-#                                                   ways, or eight when that is the whole suite. A pull
-#                                                   request labelled `queue` runs the same (#828)
+#                                                   ways, or eight when that is the whole suite (#828)
 #   push to develop                                 the `@smoke` tier, sharded three ways (#1008)
 #   push to release/**                              the whole suite, sharded eight ways
 #                                                   A burst of merges runs either once for the newest

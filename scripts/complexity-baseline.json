@@ -33,7 +33,6 @@
     "scripts/flaky.mjs": [["an arrow function",21]],
     "scripts/lib/png.mjs": [["decode",56]],
     "scripts/lib/release-report.mjs": [["renderReport",32]],
-    "scripts/merge-queue.mjs": [["work",27]],
     "scripts/parity.mjs": [["check",63]],
     "scripts/visual-review.mjs": [["renderComment",21],["checkReview",35]],
     "server/app.ts": [["an arrow function",37]],
