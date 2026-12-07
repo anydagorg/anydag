@@ -87,4 +87,83 @@ describe("History", () => {
     }
     expect(n).toBe(LIMIT);
   });
+
+  /**
+   * A file on the other side of a round trip (#413): `put` writes at once but the page holds the
+   * new version only when `answer()` lets the reply in, as `useBoard` does. A double-click is two
+   * steps asked before the first one's answer.
+   */
+  function slowFile(start: string, written = true) {
+    let held = v(start);
+    const puts: string[] = [];
+    const replies: (() => void)[] = [];
+    const page = {
+      current: () => held.base,
+      put: (text: string) => {
+        puts.push(text);
+        return new Promise<boolean>((done) =>
+          replies.push(() => {
+            if (written) held = v(text);
+            done(written);
+          }),
+        );
+      },
+    };
+    /* Let every reply in, and whatever the replies set going, until nothing is out. */
+    const answer = async () => {
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 0));
+        replies.splice(0).forEach((r) => r());
+      }
+    };
+    return { page, puts, answer, text: () => held.text };
+  }
+
+  const five = () => {
+    const h = new History();
+    for (let i = 0; i < 5; i++) h.push(v(String(i)), v(String(i + 1)));
+    return h;
+  };
+
+  it("two undos asked before the first one's answer take two steps back and keep the rest (#413)", async () => {
+    const h = five();
+    const file = slowFile("5");
+    const both = Promise.all([h.step("undo", file.page), h.step("undo", file.page)]);
+    await file.answer();
+    await both;
+    expect(file.puts).toEqual(["4", "3"]);
+    expect(file.text()).toBe("3");
+    expect(h.canUndo).toBe(true);
+    expect(h.canRedo).toBe(true);
+
+    /* And the same the other way: everything undone, then Redo twice in one gesture. */
+    for (let i = 0; i < 3; i++) void h.step("undo", file.page);
+    await file.answer();
+    expect(file.text()).toBe("0");
+    const again = Promise.all([h.step("redo", file.page), h.step("redo", file.page)]);
+    await file.answer();
+    await again;
+    expect(file.text()).toBe("2");
+    expect(h.canUndo).toBe(true);
+    expect(h.canRedo).toBe(true);
+  });
+
+  it("an undo that was not written drops the stack, and the one queued behind it puts nothing", async () => {
+    const h = five();
+    const file = slowFile("5", false);
+    const both = Promise.all([h.step("undo", file.page), h.step("undo", file.page)]);
+    await file.answer();
+    await both;
+    expect(file.puts).toEqual(["4"]);
+    expect(h.canUndo).toBe(false);
+    expect(h.canRedo).toBe(false);
+  });
+
+  it("a step still refuses a file another writer moved", async () => {
+    const h = five();
+    const file = slowFile("z");
+    await Promise.all([h.step("undo", file.page), file.answer()]);
+    expect(file.puts).toEqual([]);
+    expect(h.canUndo).toBe(false);
+  });
 });

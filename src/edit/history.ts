@@ -14,6 +14,11 @@
  *
  * `key` coalesces: a person typing into the editor produces a write every few hundred milliseconds,
  * and one undo should take the whole run back, not one keystroke.
+ *
+ * **An undo is a round trip, and the next one waits for it** (`step`, #413). The file is at the
+ * version an undo puts back only once the server has answered; an undo chosen before that reads
+ * the version from before the first, finds the top entry's `after` no longer matching, and takes
+ * that for another writer — the whole stack was dropped by a double-click on the dock's Undo.
  */
 
 export interface Entry {
@@ -33,9 +38,20 @@ export interface Version {
 
 export const LIMIT = 100;
 
+/**
+ * What a move through the history needs from the page: the version the file is at now, and a way to
+ * put a whole text back — resolving to whether it was written.
+ */
+export interface Mover {
+  current(): string | null;
+  put(text: string): Promise<boolean>;
+}
+
 export class History {
   private undos: Entry[] = [];
   private redos: Entry[] = [];
+  /* The undo or redo whose write has not been answered yet; the next one starts after it. */
+  private moving: Promise<void> = Promise.resolve();
 
   get canUndo(): boolean {
     return this.undos.length > 0;
@@ -81,6 +97,23 @@ export class History {
     this.redos.pop();
     this.undos.push(top);
     return top.redoText;
+  }
+
+  /**
+   * Undo or redo through the file, one at a time: each is chosen against the version the one before
+   * it left, never against the version from before that one's answer. A put that is not written
+   * (the file moved, the server is gone) drops the stack, as a mismatch does.
+   */
+  step(dir: "undo" | "redo", page: Mover): Promise<void> {
+    const run = this.moving.then(async () => {
+      const current = page.current();
+      if (current === null) return;
+      const text = dir === "undo" ? this.undo(current) : this.redo(current);
+      if (text === null) return;
+      if (!(await page.put(text))) this.clear();
+    });
+    this.moving = run.catch(() => undefined);
+    return run;
   }
 
   /** Break a coalescing run: the next write with the same key starts a fresh entry. */
