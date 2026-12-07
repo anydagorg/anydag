@@ -43,7 +43,7 @@ test names its issue.
 | F-18 | J-BOARDS | A *Change with AI* answered after a board switch is proposed on the new board's item with the same id, and Accept writes it there | async result on the wrong document | high | #585 (found again by PR15) |
 | F-19 | J-BOARDS | A prompt card's Generate answered after a board switch replaces the new board's card with the same id | async result on the wrong document | high | #586 (found again by PR15) |
 | F-20 | J-BOARDS | A write answered after a board switch is adopted under the new name: the page on B holds A's text and base | async result on the wrong document | high | #587 (found again by PR15), fixed (#970) |
-| F-21 | J-BOARDS | A panel edit still pending when the board changes is written onto the board switched to | async result on the wrong document | high | #589 (found again by PR15), fixed (#PR2) |
+| F-21 | J-BOARDS | A panel edit still pending when the board changes is written onto the board switched to | async result on the wrong document | high | #589 (found again by PR15), fixed (#971) |
 | F-22 | J-BOARDS | An edit made while the next board loads is sent to it with the old board's base, rebased, and written into it | async result on the wrong document | high | #882, fixed (#970) |
 | F-12 | J-NOTES | What is typed into a note while a save that merges is out is dropped by the merge's `adopt` | data loss | major | #884 |
 | F-15 | J-NOTES | After a save that failed and is not retried, an outside write replaces the note's unsaved text | data loss | major | #887 (#588 is the conflict state) |
@@ -367,7 +367,7 @@ arrives. *Where a board's identity lives* in [`README.md`](README.md) says where
   its answer is drawn, and handed back for an undo entry, only while that board is still the page's.
   Their tests are plain ones. The model's first shrink of F-19 let the model answer before B's read,
   which was F-22's case; it is a plain test beside F-22's, and F-19 replays the order its issue names.
-- **Fixed:** F-21 (#589) by #PR2: the panel's pending edit carries the `Doc` it was typed on, and its
+- **Fixed:** F-21 (#589) by #971: the panel's pending edit carries the `Doc` it was typed on, and its
   flush goes there; an `md` card's in-place text does the same. Its test is a plain one.
 
 ## Also seen (not new, or not a bug)
