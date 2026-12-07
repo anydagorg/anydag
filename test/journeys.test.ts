@@ -165,7 +165,7 @@ describe("what a path reaches", () => {
     "docs/dsl/arch.md",
     "test/parity.test.ts",
     ".github/workflows/ci.yml",
-    "scripts/merge-queue.mjs",
+    "scripts/release-report.mjs",
     "e2e/notes.spec.ts",
   ])("%s reaches none", (file) => {
     expect(reachOf(file).journeys).toEqual([]);

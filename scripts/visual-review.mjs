@@ -10,8 +10,8 @@
  *
  * The pixel comparison in CI stays the gate: it catches a change nobody meant. This is for the
  * change somebody did mean — a baseline regenerated and committed, a new surface — which passes every
- * check whether it looks right or not. It runs **locally, not in CI**, the way the merge queue does
- * (`scripts/merge-queue.mjs`): no workflow runs an agent and no secret is needed. The driver is the
+ * check whether it looks right or not. It runs **locally, not in CI**: no workflow runs an agent
+ * and no secret is needed. The driver is the
  * `visual-review` skill (`.claude/skills/visual-review/SKILL.md`), in the maintainer's own Claude
  * Code or OpenCode, and this script does everything that is not judgement:
  *

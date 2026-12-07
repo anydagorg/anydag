@@ -39,54 +39,47 @@ cannot approve their own pull request, which meant every merge was an `--admin` 
 sit and wait for; 0.9.0's bench commit (#561) stopped there. **Giving anyone else write access reopens
 this**: put a required approval back on `main` and `develop` first.
 
-**The merge queue** (#503). `develop` merges about twenty-five pull requests a day, nearly all
-written by agents, and its ruleset used not to require a branch to be up to date: two pull requests
-each green on an old `develop` merged and broke it together (one push run in eight went red in the
-week before), and agents caught up by merging `develop` in by hand, restarting CI each time. GitHub's
-own merge queue is offered only to repositories an organization owns, so the queue is
-`scripts/merge-queue.mjs`, run from the maintainer's machine, with the `merge-queue` skill
-(`.claude/skills/merge-queue/`) as its driver. Three parts, and three lessons from its first batch:
+**The merge queue** (#503, GitHub's own since #1009). `develop` merges about twenty-five pull
+requests a day, nearly all written by agents, and its ruleset used not to require a branch to be up
+to date: two pull requests each green on an old `develop` merged and broke it together (one push run
+in eight went red in the week before), and agents caught up by merging `develop` in by hand,
+restarting CI each time. Until 2026-12-07 GitHub offered its merge queue only to a repository an
+organization owns, so the queue was `scripts/merge-queue.mjs` on the maintainer's machine, one pull
+request at a time; the repository moved to `anydagorg` for GitHub's (#1009). How it works now:
 
-- **The ruleset requires a branch to be up to date with `develop`** (`strict_required_status_checks_policy`).
-  GitHub refuses a merge that was not tested on the current `develop`, whoever asks — the queue is
-  what makes that cheap, not what enforces it.
-- **The queue does the updating, in order.** A pull request joins it by the `queue` label; the oldest
-  label goes first. The front one is brought up to date with GitHub's *update branch* (a merge commit
-  from `develop`, never a force-push; the squash into `develop` hides it), auto-merge is turned on
-  pinned to that commit, and GitHub merges it when the required checks pass. Auto-merge is turned off
-  on every other queued pull request, so none lands out of turn. A failed check is re-run once
-  (`playwright.config.ts` already retries a test once inside a run; this is for a runner that died);
-  a second failure, a policy check (`PR title`, `PR target`, `Linked issue` — at once, before the
-  branch is updated, since no update can fix one), a draft, another base,
-  an hour at the front, or green-but-blocked (an unresolved thread) takes it out with a comment
-  saying why. A pull request labelled again goes to the back.
-- **A conflict stops the queue** (exit 3): the merge of `develop` is left half done in a worktree
-  under the git directory, and the skill resolves it there, runs the checks, pushes the resolution to
-  the branch as a new commit, says on the pull request what it did, and starts the queue again. It
-  hands the pull request back instead when its issue is `agent: deep`, the branch is on a fork, or the
-  conflict is in the write path, sync, undo, the gate or layout — the list is in the skill.
+- **A pull request joins with `gh pr merge <n> --auto`** once it is ready (or *Merge when ready* on
+  the page). It enters the queue when its own checks are green and its threads resolved, and leaves
+  it merged or with a reason on its timeline. Nobody updates a queued branch from `develop`, and
+  nobody merges into `develop` around the queue: the `develop: integration` ruleset's `merge_queue`
+  rule makes the queue the only way in for everyone but the admin bypass (below).
+- **The queue tests what will land.** It builds `gh-readonly-queue/develop/…` branches: `develop`,
+  then each queued pull request on top of the ones before it, up to five at once, and runs the
+  required checks on each (`merge_group` in `ci.yml`, `checks.yml`, `e2e.yml` and `pr-policy.yml`).
+  It merges an entry when its own group is green (`ALLGREEN`), as a squash. A red group takes its
+  pull request out and rebuilds the ones behind it without it. So the ruleset no longer requires a
+  branch to be up to date (`strict_required_status_checks_policy` is off): the queue tests the
+  merge on the current `develop` instead, and five land in the time one used to.
+- **The policy checks answer the queue at once.** `PR title`, `PR target` and `Linked issue` judge
+  the pull request, which a queue's branch has not got: in a `merge_group` their jobs are skipped,
+  and a skipped required check passes. They already passed on the pull request it came from.
+- **A conflict is the author's.** A pull request that conflicts with `develop` cannot join, and one
+  that conflicts with an entry ahead of it is taken out when that entry lands. Merge `develop` in
+  (or rebase a stacked branch whose base landed as a squash onto `develop`), push, and join again.
+- **The back-merge after a release is the exception**, the one merge that must keep both parents:
+  the queue squashes, so the maintainer merges it with a merge commit through the admin bypass
+  (`gh pr merge <n> --merge --admin`, *A stable release*, step 10, in `docs/RELEASING.md`).
 
-What the first batch (0.9.0, thirteen pull requests on 2026-11-18) needed a person for, and the
-queue now does (#560):
+What the local queue's first batch (0.9.0, thirteen pull requests on 2026-11-18) taught, and how it
+reads now:
 
-- **A pull request that changes the gate lands last, alone.** #546 added two checks to the fast tier
-  with four pull requests queued behind it; each then failed a check that did not exist when it went
-  green, and was ejected and fixed by hand, and its complexity baseline, taken before the rest
-  landed, read their functions as new. A pull request that touches `scripts/checks.sh` or a
-  `*-baseline.json` is now held while anything else is queued (the log says so, and `status` lists it
-  last), and gate changes among themselves keep their order. One that carries a baseline stops the
-  queue once it is up to date (exit 4): the skill retakes the baseline in a worktree on that
-  `develop`, commits it as `chore: retake … baseline` — the commit the queue looks for at the branch's
-  head — and pushes. A pull request adding a **required job** to a workflow is not seen by the script:
-  queue it by hand when the queue is empty.
-- **A stacked branch is rebased, not merged.** #540 and #545 were stacked on #533; once #533 landed
-  as a squash, *update branch* conflicted in about a dozen files, because the branches still carried
-  its commits. When the front pull request is behind and its branch holds the head of a merged pull
-  request that `develop` does not (the squash's source), the queue rebases the branch's own commits
-  (`git rebase --onto origin/develop <that head>`), force-pushes with a lease on the head it read,
-  and comments on the pull request — the one force-push it makes. A conflict stops it with the rebase
-  half done in the worktree (exit 3, `kind: "rebase"`); a fork, or nothing left of the branch's own,
-  takes the pull request out.
+- **A pull request that changes the gate, or carries a `*-baseline.json`, is best queued alone.**
+  #546 added two checks to the fast tier with four pull requests queued behind it; each then failed a
+  check that did not exist when it went green, and its complexity baseline, taken before the rest
+  landed, read their functions as new. GitHub's queue tests each entry on top of the ones before it,
+  so a new check now fails the group it lands in rather than `develop`, and the pull request that
+  broke it is the one taken out; a baseline taken on an older `develop` fails the same way, and is
+  retaken on the current one before it joins again. A pull request adding a **required job** to a
+  workflow still needs the ruleset changed with it, by hand.
 - **What lands ran the checks its change reaches, and a release runs them all** (#828, decided on
   6 December for the QA baseline, #814). From #560 the queue landed only on the whole browser suite:
   a selection of the `@smoke` tier plus the specs `scripts/e2e-plan.mjs` traced to the change missed
@@ -105,11 +98,10 @@ queue now does (#560):
   - **In a pull request and in the queue, the selection only.** `e2e.yml` runs the `@smoke` tier
     (always, for a change the browser can see), the specs the change's kinds ask for (screenshots,
     surfaces, sync) and the reached journeys' specs, sharded five ways — eight when it is the whole
-    suite (#1008). CI's `unit` job runs the unit suite with only the reached `qa/` tests (`QA_SELECT`, from
-    `e2e-plan.mjs --field qa`; `vitest.config.ts` reads it). The `queue` label no longer changes
-    either: the queue arms auto-merge on the front pull request's own green, run on the `develop` it
-    lands on. The commit hook still runs every `qa/` test, and the nightly the whole browser suite,
-    so a gap in the map shows the next morning. The push to `develop` runs the `@smoke` tier only
+    suite (#1008). CI's `unit` job runs the unit suite with only the reached `qa/` tests (`QA_SELECT`,
+    from `e2e-plan.mjs --field qa`; `vitest.config.ts` reads it). The queue's group runs the same
+    selection, traced from the group's base on `develop`. The commit hook still runs every `qa/`
+    test, and the nightly the whole browser suite, so a gap in the map shows the next morning. The push to `develop` runs the `@smoke` tier only
     (#1008): its squash holds the tree the queue tested, and running everything again cost ten
     minutes and four runners a landing.
   - **At a release, everything at release counts**: every e2e spec, every property 10,000 times on a
@@ -120,10 +112,10 @@ queue now does (#560):
     same pull request. And **each phase-1 journey has its `@smoke` test**, named by its own tag
     (*The `@smoke` tag* below).
 
-The queue works one pull request at a time, so a burst lands in sequence, one CI run on the updated
-branch apart; it buys a green `develop`, not speed. One runner at a time: a lock in the git directory.
+A burst lands in groups: the queue builds up to five entries at once, each tested on the ones
+before it, so a green `develop` no longer costs one CI run per pull request in sequence.
 
-**The visual review** (#528) is the merge queue's pattern applied to how the app looks: a script
+**The visual review** (#528) is a local tool for how the app looks: a script
 on the maintainer's machine, `scripts/visual-review.mjs`, driven by the `visual-review` skill
 (`.claude/skills/visual-review/`) in the maintainer's own Claude Code or OpenCode. **Nothing of it
 runs in CI and it needs no secret**; the pixel comparison above stays the gate. The comparison catches
@@ -161,7 +153,7 @@ pictures and offers its findings as issues. Its checklist carries the design ref
 (depths 1 to 8 of `docs/design-refresh/DECISIONS.md`) as rules that name their decision and say *must
 fix* or *should fix* (#830), so the audit judges the shipped chrome against what was agreed as well as
 against `DESIGN.md`. **It is advisory.** Whether a regression it reports
-should hold a pull request — the queue could run it on a queued one that changes chrome — is decided
+should hold a pull request — run on each one that changes chrome before it joins the queue — is decided
 after a few weeks of seeing how often it is right.
 
 **A release is a tag, and the workflow checks where it stands.** `release.yml` runs on `v*` tags that

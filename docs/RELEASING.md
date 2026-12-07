@@ -155,7 +155,8 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
     git push -u origin chore/back-merge-0.2.0
     ```
     Open it into `develop`, titled `chore: merge 0.2.0 into develop and begin 0.3.0`, and merge it with
-    a **merge commit**. Do it the same day: until `develop` says `0.3.0`, the nightly would be stamped
+    a **merge commit**, around the merge queue, which only squashes: `gh pr merge <n> --merge --admin`
+    once its checks are green (the admin bypass of the `develop: integration` ruleset, #1009). Do it the same day: until `develop` says `0.3.0`, the nightly would be stamped
     `0.2.0-nightly.…`, a version that sorts *before* the release that has already shipped.
 
 ## The desktop app, by hand
@@ -223,7 +224,8 @@ git checkout origin/develop -- VERSION package.json package-lock.json
 git commit -am "chore: merge 0.2.1 into develop"
 ```
 
-and open that into `develop`. No further bump: `develop` is still on the version it was.
+and open that into `develop`, merged the same way (a merge commit, `--admin`). No further bump:
+`develop` is still on the version it was.
 
 ## The nightly
 
