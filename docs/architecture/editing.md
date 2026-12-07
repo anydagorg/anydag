@@ -183,7 +183,11 @@ Eight things about that are load-bearing:
   and with one more check on top: an entry whose *after* is no longer what the file holds is not
   applied, and the whole stack is dropped, because the edits it remembers happened to a document
   that no longer exists. Claude rewriting the board in between is exactly that case. Typing in the
-  editor coalesces under one key, so one ctrl+Z takes back the run, not the keystroke.
+  editor coalesces under one key, so one ctrl+Z takes back the run, not the keystroke. **An undo or
+  redo waits for the one before it to be answered** (`History.step`, #413): the file is at the
+  version an undo put back only once the put's answer is in, and a second press chosen before then
+  read the version from before the first, took the mismatch for another writer, and dropped the
+  whole stack — a double-click on the dock's Undo, or ctrl+Z held down (`e2e/undo-burst.spec.ts`).
 - **Ids are agreed by construction.** `locateItems()` in `src/board/locate.ts` is the one place
   that says which bytes are item `md-2`, and `parseBoard` and `applyPatch` both walk its list. The
   patcher used to look only at fences carrying a `#id`, so anything the parser had *numbered* could

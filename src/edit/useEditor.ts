@@ -4054,31 +4054,27 @@ export function useEditor({
 
   /* ---- history ---- */
 
-  const undo = useCallback(() => {
-    if (lockedRef.current) return void refuseLocked();
-    const cur = handleRef.current.current();
-    if (!cur) return;
-    const text = history.undo(cur.base);
-    setTick((t) => t + 1);
-    if (text === null) return;
-    void handleRef.current.put(text).then((w) => {
-      if (!w) history.clear();
-      setTick((t) => t + 1);
-    });
-  }, [history]);
-
-  const redo = useCallback(() => {
-    if (lockedRef.current) return void refuseLocked();
-    const cur = handleRef.current.current();
-    if (!cur) return;
-    const text = history.redo(cur.base);
-    setTick((t) => t + 1);
-    if (text === null) return;
-    void handleRef.current.put(text).then((w) => {
-      if (!w) history.clear();
-      setTick((t) => t + 1);
-    });
-  }, [history]);
+  /* One at a time (`History.step`, #413): a second press before the first one's answer is chosen
+     against the version that answer leaves, not the one before it — which read as another writer
+     and dropped the whole stack. */
+  const travel = useCallback(
+    (dir: "undo" | "redo") => {
+      if (lockedRef.current) return void refuseLocked();
+      void history
+        .step(dir, {
+          /* A press queued behind one that was answered after the app was locked does nothing. */
+          current: () => (lockedRef.current ? null : (handleRef.current.current()?.base ?? null)),
+          put: async (text) => {
+            setTick((t) => t + 1);
+            return (await handleRef.current.put(text)) !== null;
+          },
+        })
+        .finally(() => setTick((t) => t + 1));
+    },
+    [history],
+  );
+  const undo = useCallback(() => travel("undo"), [travel]);
+  const redo = useCallback(() => travel("redo"), [travel]);
 
   /* A new board is a new document; what was undoable on the last one is not on this one. A board
      mounted again in its tab is the same document, and keeps what the tab kept until another opens. */
