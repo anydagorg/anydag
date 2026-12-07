@@ -3291,6 +3291,9 @@ export function useEditor({
       /* A group has no entry in `places` — it is not an item — so its box has to be handed in. */
       const place = start?.box ?? placesRef.current.get(id);
       if (!place) return;
+      /* Read once, at the press: which groups hold the card the link leaves (`connectable`). */
+      const it = boardRef.current?.items.find((x) => x.id === id);
+      const graph = it && hasGraph(it.type) ? parseDiagram(it.type, it.body, it.dir, it.aspect, it.layout) : null;
       const layer = el.closest<HTMLElement>(".dag-layer");
       const overlay = layer?.querySelector<SVGElement>(".dag-guides") ?? null;
       const from = handleAt(place, side);
@@ -3315,7 +3318,7 @@ export function useEditor({
         const at = toBoard(ev.clientX, ev.clientY);
         const under = document.elementFromPoint(ev.clientX, ev.clientY);
         const hit = targetAt(under);
-        over = hit && connectable(source, hit) ? hit : null;
+        over = hit && connectable(source, hit, graph) ? hit : null;
         /* The mark is on what the drop will name: the row, the boundary, the card, or the item. */
         mark(
           over

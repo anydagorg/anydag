@@ -1,5 +1,6 @@
 import { endText } from "@/board/links";
 import type { BoardLink, LinkEnd } from "@/board/types";
+import { holdsEnd, type Graph } from "@/dsl/ir";
 import { addEdgeEnd, appendHop, edgeSpan, removeRefs, retargetRef, type EdgeSpan } from "@/dsl/restate";
 import type { Box } from "./snap";
 
@@ -227,9 +228,16 @@ export function joinEdge(body: string, from: string, to: string, how: Join): str
   return null;
 }
 
-/** Whether a link may be drawn between these two ends: not to itself, and not to its own card. */
-export const connectable = (from: Target, to: Target): boolean =>
-  from.item !== to.item || (from.node !== undefined && to.node !== undefined && from.node !== to.node);
+/**
+ * Whether a link may be drawn between these two ends: not to itself, not to its own card, and not
+ * from a card to a boundary that holds it, which no layout draws (`E_OWN_GROUP`). `graph` is the
+ * diagram's parse, which is what says who holds whom.
+ */
+export const connectable = (from: Target, to: Target, graph?: Graph | null): boolean => {
+  if (from.item !== to.item) return true;
+  if (from.node === undefined || to.node === undefined || from.node === to.node) return false;
+  return !(graph && holdsEnd(graph, { from: { node: from.node }, to: { node: to.node } }));
+};
 
 export type Side = "n" | "s" | "e" | "w";
 

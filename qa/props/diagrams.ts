@@ -189,6 +189,16 @@ const state = fc
 
 /* -------------------------------------------------------------------------------------- arch */
 
+/** A line from a card or a group to a group, either way round, when there are groups to point at. */
+const toGroupLines = (links: { end: number; group: number; back: boolean }[], names: string[], groups: number): string[] => {
+  if (groups === 0) return [];
+  const enders = [...names, ...Array.from({ length: groups }, (_, g) => `g${g}`)];
+  return links.flatMap((t) => {
+    const pair = [enders[t.end % enders.length]!, `g${t.group % groups}`];
+    return pair[0] === pair[1] ? [] : [`${(t.back ? pair.reverse() : pair).join(" --> ")} "to the group"`];
+  });
+};
+
 const archKinds = ["service", "store", "db", "client", "queue", "external", "person"];
 const arch = fc
   .record({ k: small(8), groups: fc.integer({ min: 0, max: 3 }) })
@@ -204,7 +214,8 @@ const arch = fc
       rows: fc.array(fc.integer({ min: 0, max: 3 }), { minLength: k, maxLength: k }),
       edges: edgesOf(k, ["-->", "-.->", "--"], 10),
       ports: fc.array(fc.tuple(fc.integer({ min: 0, max: k - 1 }), fc.integer({ min: 0, max: k - 1 })), { maxLength: 3 }),
-      toGroup: fc.boolean(),
+      /* A card or a group to a group, either way round: its own group among them (`E_OWN_GROUP`). */
+      toGroup: fc.array(fc.record({ end: fc.nat(10), group: fc.nat(2), back: fc.boolean() }), { maxLength: 2 }),
     }),
   )
   .map(({ k, groups, nest, home, kinds, title, meta, rows, edges, ports, toGroup }) => {
@@ -240,8 +251,7 @@ const arch = fc
       names,
     );
     for (const [a, b] of ports) if (a !== b && rows[a]) lines.push(`${names[a]}.r0 --> ${names[b]}`);
-    if (toGroup && groups > 0) lines.push(`${names[0]} --> g0 "to the group"`);
-    return [...out, ...lines].join("\n");
+    return [...out, ...lines, ...toGroupLines(toGroup, names, groups)].join("\n");
   });
 
 /* ------------------------------------------------------------------------------------- class */

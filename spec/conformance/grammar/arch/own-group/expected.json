@@ -1,0 +1,136 @@
+{
+  "about": "An edge between a card or a group and a group that holds it, at any depth and either way round, is E_OWN_GROUP: it stays in the model and is not drawn. A line to a group that does not hold the other end is an ordinary edge.",
+  "model": "graph",
+  "type": "arch",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "api",
+      "kind": "service",
+      "title": "API",
+      "group": "run",
+      "hue": "teal",
+      "line": 3
+    },
+    {
+      "id": "store",
+      "kind": "db",
+      "title": "Store",
+      "group": "gcp",
+      "hue": "indigo",
+      "line": 5
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "api"
+      },
+      "to": {
+        "node": "store"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 7
+    },
+    {
+      "from": {
+        "node": "api"
+      },
+      "to": {
+        "node": "gcp"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "label": "inside it, two levels up",
+      "hue": "teal",
+      "line": 8
+    },
+    {
+      "from": {
+        "node": "run"
+      },
+      "to": {
+        "node": "api"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "teal",
+      "line": 9
+    },
+    {
+      "from": {
+        "node": "gcp"
+      },
+      "to": {
+        "node": "run"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 10
+    },
+    {
+      "from": {
+        "node": "store"
+      },
+      "to": {
+        "node": "run"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 11
+    }
+  ],
+  "groups": [
+    {
+      "id": "gcp",
+      "label": "Cloud",
+      "level": 0,
+      "shape": "group",
+      "hue": "indigo",
+      "line": 1
+    },
+    {
+      "id": "run",
+      "label": "Run",
+      "parent": "gcp",
+      "level": 1,
+      "shape": "group",
+      "hue": "teal",
+      "line": 2
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 8,
+      "col": 9,
+      "code": "E_OWN_GROUP",
+      "severity": "error"
+    },
+    {
+      "line": 9,
+      "col": 1,
+      "code": "E_OWN_GROUP",
+      "severity": "error"
+    },
+    {
+      "line": 10,
+      "col": 1,
+      "code": "E_OWN_GROUP",
+      "severity": "error"
+    }
+  ]
+}

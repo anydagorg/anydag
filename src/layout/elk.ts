@@ -2,7 +2,7 @@ import ELK from "elkjs/lib/elk-api.js";
 import type { ElkNode } from "elkjs/lib/elk-api";
 import ElkWorker from "elkjs/lib/elk-worker.min.js?worker";
 
-import type { Graph } from "@/dsl/ir";
+import { holdsEnd, type Graph } from "@/dsl/ir";
 import type { ThemeMetric } from "@/theme/contract";
 
 import { layoutGitgraph } from "./gitgraph";
@@ -73,12 +73,24 @@ const BASE: Record<string, string> = {
 /** ELK places on fractional pixels; the system's base unit is 8. */
 const snap = (v: number, grid: number) => Math.round(v / grid) * grid;
 
+/**
+ * The graph without the edges nobody draws: from a thing to a group that holds it (`E_OWN_GROUP`).
+ * ELK throws on one, having no pair of siblings to run it between (#897), and the router would loop a
+ * line out of the box and back into it. Taken out once, for every layout below. Any other graph is
+ * handed on as the same object: the timeline's and the gitgraph's layouts keep what they know about
+ * a parse against it.
+ */
+const drawable = (graph: Graph): Graph =>
+  graph.edges.some((e) => holdsEnd(graph, e)) ? { ...graph, edges: graph.edges.filter((e) => !holdsEnd(graph, e)) } : graph;
+
 export async function layoutGraph(
   graph: Graph,
   sizes: Record<string, SizedNode>,
   labels: Record<string, { w: number; h: number }>,
   metric: ThemeMetric,
 ): Promise<Placed> {
+  graph = drawable(graph);
+
   /* Fixed comes first, and it outranks the diagram's own type: `layout=fixed` on a `flow` fence
      means the bands are not what places things any more, and a check made after the lane branch
      would never be reached. */

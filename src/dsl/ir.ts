@@ -395,3 +395,30 @@ export const ICON_KINDS = new Set<NodeKind>([
   "actor",
   "participant",
 ]);
+
+/**
+ * The group and the member of an edge that joins a thing to a group holding it, or `null` for any
+ * other edge. Such an edge has no two boxes to run between (`E_OWN_GROUP`): the parser reports it
+ * and no layout draws it.
+ */
+export function holdsEnd(
+  graph: Pick<Graph, "nodes" | "groups">,
+  edge: Pick<Edge, "from" | "to">,
+): { group: string; member: string } | null {
+  const parent = new Map(graph.groups.map((g) => [g.id, g.parent]));
+  /* An end that names a card is the card, whatever a group is called: `group api { service api … }`
+     is a thing people write, and `api --> db` in it joins two cards. */
+  const isGroup = (id: string): boolean => parent.has(id) && !graph.nodes.some((n) => n.id === id);
+  const inside = (id: string, group: string): boolean => {
+    let at = graph.nodes.find((n) => n.id === id)?.group ?? parent.get(id);
+    /* Bounded: a group written inside one of its own name is its own parent. */
+    for (let left = graph.groups.length; at !== undefined && left >= 0; left--, at = parent.get(at))
+      if (at === group) return true;
+    return false;
+  };
+  const [from, to] = [edge.from.node, edge.to.node];
+  if (from === to) return null;
+  if (isGroup(to) && inside(from, to)) return { group: to, member: from };
+  if (isGroup(from) && inside(to, from)) return { group: from, member: to };
+  return null;
+}

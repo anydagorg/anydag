@@ -97,7 +97,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders, with the page left and opened again; #583 (fixed), #584 (fixed), #588 (fixed), #450 (fixed), F-12 (fixed), F-13, F-14, F-15 (fixed), F-16 (the note's fixed), F-60 (fixed), F-72 (fixed) | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
 | `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11 and F-23, fixed | J-DIAGRAM |
-| `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27 | J-DIAGRAM |
+| `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27, F-90, F-91 | J-DIAGRAM |
 | `props/core-listing.test.ts` | the Rust core's walk, scans and listing equal to the TypeScript's, to the byte, on random file trees, C1–C2; **only where `core/dist` is built** | J-VAULT |
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04, fixed | J-TASKS, J-PLAN |
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
@@ -106,7 +106,7 @@ the same workers, which have already imported what it imports — the server, th
 | `server/refuse.test.ts` | PR18: every write route's body generated from its OpenAPI schema and bent off it, R1–R5, and every field of each sent as each type it does not take; F-43 to F-47 | — |
 | `server/mcp.test.ts` | PR19: the same op sequences through the routes and through the MCP tools, the same refusals and files ; F-48 | — |
 | `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-18–F-22 | J-BOARDS, J-SHELL |
-| `props/files.test.ts` | PR12 every kind reads the same in its canonical form, reads back the same, and a no-op writer leaves every byte; PR13 a board edit touches only its span (CRLF, mixed endings, a mark); F-32 | J-FILES, J-CANVAS |
+| `props/files.test.ts` | PR12 every kind reads the same in its canonical form, reads back the same, and a no-op writer leaves every byte; PR13 a board edit touches only its span (CRLF, mixed endings, a mark), and a move lands where its ids said; F-32 | J-FILES, J-CANVAS |
 | `props/vault-gen.ts` · `props/ops.ts` | not tests: the generated vault (notes with a mark, CRLF or emptied properties, boards with a fence of every type, quizzes, tables, attachments, links, ids) and the ops the properties apply | — |
 | `server/opening.test.ts` | PR11 opening adds nothing but `.anydag/vault.json`; no GET route changes a byte; F-31 | J-VAULT |
 | `server/files.test.ts` | PR12 through the store: what `/get` says, `/put` writes in canonical form; attachment bytes | J-FILES |
@@ -229,12 +229,12 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-23 | #893 | `props/grammar.test.ts` | fixed (#969): a plain test, and G1–G3 take a stray `}` |
 | F-24 | #895 | `props/layout.test.ts` | `it.fails` |
 | F-25 | #896 | `props/layout.test.ts` | `it.fails` |
-| F-26 | #897 | `props/layout.test.ts` | `it.fails` |
+| F-26 | #897 | `props/layout.test.ts` | fixed (#897): a plain test, and L0–L3 draw edges to a card's own group |
 | F-27 | #902 | `props/layout.test.ts` | `it.fails` |
 | F-30 | #899 | `server/history.test.ts` | `it.fails` |
 | F-31 | #900 | `server/opening.test.ts` | `it.fails` |
-| F-32 | #901 | `props/files.test.ts` | `it.fails` |
-| F-40 | #907 | `server/stale.test.ts` | `it.fails` |
+| F-32 | #901 | `props/files.test.ts` | fixed (#901): a plain test, and PR13 moves cards with no `#id` and checks where they land |
+| F-40 | #907 | `server/stale.test.ts` | fixed (#907): a plain test, and PR14 runs a based event write against every other write |
 | F-41 | #908 | `server/stale.test.ts` | `it.fails` |
 | F-42 | #909 | `server/stale.test.ts` | `it.fails` |
 | F-43 | #910 | `server/refuse.test.ts` | fixed (#990): a plain test with #425's and #556's cases, PR18 asks a 400 naming the field, and a sweep sends every field each other type |
@@ -244,6 +244,8 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-47 | #914 | `server/refuse.test.ts` | `it.fails` |
 | F-100 | #988 | `server/refuse.test.ts` | `it.fails` |
 | F-48 | #918 | `server/mcp.test.ts` | `it.fails` |
+| F-90 | #980 | `props/layout.test.ts` | `it.fails` |
+| F-91 | #981 | `props/layout.test.ts` | `it.fails` |
 | F-72 | #961 | `props/save-model.test.ts` | fixed (#961): a plain test, the nightly's case |
 
 ## Where a board's identity lives (PR15)

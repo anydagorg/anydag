@@ -20,6 +20,7 @@ failed on both.
 | Where | Owns |
 |---|---|
 | `desktop/main.ts` | the server child, the `anydag://` scheme, windows, deep links, the shim, the keys, the updater's wiring |
+| `desktop/child.ts` | the server child's life without Electron: which exit means the server went (`watchChild`), and stopping one (`stopChild`) |
 | `desktop/updates.ts` | the update state machine: `idle · checking · downloading · ready · manual · downgrade · error`, the six-hour re-check, the install, the channel followed and the confirmed downgrade; no Electron import |
 | `desktop/feed.ts` | the releases a chosen update channel reads: electron-updater's GitHub provider handed a view of the updater whose `channel` is the choice (#525) |
 | `desktop/forward.ts` | a page request sent on to the server over `node:http`, and let go of when the page lets go |
@@ -39,7 +40,14 @@ Nineteen things are load-bearing:
   stops the child first — **by closing the IPC channel it was spawned with**, which the server
   answers with its own `quit` (`server/main.ts`). Windows has no SIGTERM: `kill()` there is
   TerminateProcess, which left `server.json` behind. A channel that closes because the app died
-  takes the server with it on every system.
+  takes the server with it on every system. **An exit is about the child it came from**
+  (`desktop/child.ts`, #629): `watchChild` ties the exit and error handlers to the child they were
+  set on and acts only while that child is the one the app runs. A restart (a key stored, an install
+  that failed) stops one child and spawns the next, and the old one can report its exit after the
+  new one is up — it was SIGKILLed after its two seconds, being stopped or stuck — and reading the
+  app's *current* child there once quit the app on its own. `stopChild` waits for that exit past the
+  SIGKILL too, at most two seconds more, so a process that never reports cannot hang a quit or a
+  restart.
 - **electron-builder packs every production dependency, whatever `files` lists.** The page and the
   server are bundles, so that was 238 MB of `node_modules` in the asar that nothing read, and the
   watcher's own package was packed rather than unpacked — it resolved only because a from-source
