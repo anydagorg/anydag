@@ -663,7 +663,7 @@ the record, which have their own tables.
 | `revealed` | pick, type, check | — | cannot happen: the box is read-only, and an open question has no options | — |
 | `answered` | pick, check, judge, reveal | `answered` | ignored: answered once; the controls are disabled | held (`test/quiz-round.test.ts` *an answered question takes no more picks*, *a second answer does not replace the first*) |
 | `asking`, `revealed`, `answered`, `done` | the quiz file edited: a question changed or removed | as it is | ignored: the run asks what the quiz said when it started | not run |
-| `asking`, `revealed`, `answered`, `done` | the quiz's `title:` changed elsewhere | as it is | the run goes on | **broken F-68** #934 (the round restarts at question 1; what was typed is lost) |
+| `asking`, `revealed`, `answered`, `done` | the quiz's `title:` changed elsewhere | as it is | the run goes on | held (`e2e/quiz-runs.spec.ts` *a quiz's title changed elsewhere mid-run…*): the run's questions depend only on the text it started from, and the header reads the new title; F-68 #934, fixed |
 | `done` | *Again* | `asking` | the whole run again, orders drawn afresh | held (`e2e/quiz-runs.spec.ts` *shuffled options keep their order… and Again draws afresh*) |
 | `done` | answer the skipped | `asking` | only the skipped, in the order seen | held (`e2e/quizzes.spec.ts` *Previous and Next…*) |
 | `done` | pick, check, reveal, judge, next, finish | — | cannot happen: the score has no question | — |
@@ -780,7 +780,7 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 | F-65 | SM-PRACTICE | P6, P7 | one deleted quiz drops every practice answer in the batch, and the run says they went into Mistakes | minor | #931, fixed: the route records the rest and names the quiz in `gone`; each answer's promise says what became of it, and the end says what was not recorded |
 | F-66 | SM-PRACTICE | P6 | answers being sent when the app restarts into an update or the page closes are lost | minor | #932, fixed: the batch out is a promise every way out waits for; `pagehide` sends the rest beside it, and every batch is `keepalive` |
 | F-67 | SM-PRACTICE | P7 | a Mistakes run leaves out a quiz whose read failed without a word | minor | #933 |
-| F-68 | SM-PRACTICE | P6 | a quiz's title changed elsewhere restarts the run and loses its answers | minor | #934 |
+| F-68 | SM-PRACTICE | P6 | a quiz's title changed elsewhere restarts the run and loses its answers | minor | #934, fixed: the quiz's run builds its questions from the text it started from and its name, not the listing's title or id |
 | F-69 | SM-UPDATER | P7 | a server restart that never reports its port leaves the app open with no server and no word | minor | #935, fixed |
 | F-70 | A | P5 | the Change with AI dialog stays open across a board switch and sends the new board's item | minor | #936 |
 | F-71 | F | P7 | a failed read of the chat list is drawn as no chats yet | minor | #937 |

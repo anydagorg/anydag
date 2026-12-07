@@ -2247,7 +2247,10 @@ function QuizApp({
   const askableCount = quiz.questions.filter(askable).length;
 
   /* What a run asks is what the quiz said when it started: another writer's edit mid-run must not
-     move the question somebody is answering. Started again, it reads the file again. */
+     move the question somebody is answering. Started again, it reads the file again. So the
+     questions depend on that text and nothing else: a new array is a new round to `Runner`, and a
+     `title:` or an id that changed elsewhere would restart the run and lose its answers (#934). The
+     header reads the title as it is now, and `record` the id; the quiz's own run draws no source. */
   const [runFrom, setRunFrom] = useState<string | null>(null);
   useEffect(() => {
     if (!running) setRunFrom(null);
@@ -2256,8 +2259,8 @@ function QuizApp({
   const runQuestions = useMemo<RunQuestion[]>(() => {
     if (runFrom === null) return [];
     const { description, questions, shuffle } = parseQuiz(runFrom);
-    return questions.filter(askable).map((question) => ({ quiz: { name, title, id, description, shuffle }, question }));
-  }, [runFrom, name, title, id]);
+    return questions.filter(askable).map((question) => ({ quiz: { name, description, shuffle }, question }));
+  }, [runFrom, name]);
 
   /* A run records against every question's id, so a question with none gets one first — in one
      write, before the first answer. */

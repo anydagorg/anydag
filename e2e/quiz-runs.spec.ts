@@ -258,6 +258,49 @@ test("a quiz deleted while a folder's answers wait costs only its own answers, a
   problems = problems.filter((p) => !/Failed to load resource: net::ERR_FAILED/.test(p));
 });
 
+test("a quiz's title changed elsewhere mid-run keeps the run where it was, picks and typed words included (#934)", async ({
+  page,
+}) => {
+  const text = (title: string) =>
+    `---\ntitle: ${title}\n---\n\n## One? {#q1}\n- [x] y\n- [ ] n\n\n## Two? {#q2}\n- [ ] y\n- [x] n\n\n## Three {#q3}\n\n> the answer\n`;
+  const name = write("titled", text("Joins"));
+  const id = await idOf(page, name);
+  const sent = recording(page);
+  await run(page, name);
+  const title = page.locator(".dag-toolbar__title");
+  await expect(title).toHaveText("Joins");
+
+  await page.keyboard.press("1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-run-verdict]")).toHaveAttribute("data-dag-run-verdict", "right");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Question 2 of 3")).toBeVisible();
+  await page.keyboard.press("1");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-run-verdict]")).toHaveAttribute("data-dag-run-verdict", "wrong");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Question 3 of 3")).toBeVisible();
+  const box = page.locator("[data-dag-run-answer]");
+  await expect(box).toBeFocused();
+  await page.keyboard.type("half an answer");
+
+  /* Another writer renames the quiz: only its `title:` changes. */
+  fs.writeFileSync(path.join(dir, "titled.quiz.md"), text("Inner joins"));
+  await expect(title).toHaveText("Inner joins");
+
+  await expect(page.getByText("Question 3 of 3")).toBeVisible();
+  await expect(box).toHaveValue("half an answer");
+  await page.getByRole("button", { name: "Previous" }).click();
+  await expect(page.getByText("Question 2 of 3")).toBeVisible();
+  await expect(page.locator("[data-dag-run-verdict]")).toHaveAttribute("data-dag-run-verdict", "wrong");
+  await expect
+    .poll(() => sent.filter((a) => a.quiz === id))
+    .toEqual([
+      { quiz: id, question: "q1", correct: true, run: "quiz" },
+      { quiz: id, question: "q2", correct: false, run: "quiz" },
+    ]);
+});
+
 test("a board embedded in a quiz is drawn, survives a pick, and a snapshot waits for it", async ({ page }) => {
   const board = write(
     "schema",
