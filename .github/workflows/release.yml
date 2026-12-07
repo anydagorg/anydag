@@ -29,6 +29,8 @@
 #      **No `anydag-api` release asset**: the api server is #99's, and until the `cloud` switch is
 #      on (#103) a release publishes no server binary or image, and its notes link none. It runs
 #      from a checkout (`api/dist/`, `deploy/`), and CI keeps running its suites.
+#   5. A stable release moves the project board's Dev cards whose fix it holds to Done
+#      (`scripts/board-released.mjs`, #1007).
 #
 # **Signing switches on with the secrets, and is skipped cleanly without them.**
 #   - macOS: `CSC_LINK` (a Developer ID Application .p12, base64) and `CSC_KEY_PASSWORD` sign;
@@ -198,3 +200,31 @@ jobs:
           # The window is fixed by the tags, so this is the same JSON a local run writes; the
           # back-merge downloads it from this release instead of regenerating it (RELEASING.md).
           node scripts/release-report.mjs "${TAG#v}" --attach
+
+  # The project board's Dev column empties into Done (#1007): every card whose fix this tag holds.
+  # Stable only — a beta is not a release anybody is offered. `PROJECT_TOKEN` is the board's token
+  # (`project-status.yml` says why a token); without it the run says so and passes, as that one does.
+  board:
+    name: board
+    needs: [verify, publish]
+    if: needs.verify.outputs.kind == 'stable'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The script asks git whether each fix's commit is in the tag, and in develop.
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Move the released cards to Done
+        run: |
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "::warning title=Board not moved::PROJECT_TOKEN is not set, so the Dev cards stay. Run node scripts/board-released.mjs by hand."
+            exit 0
+          fi
+          node scripts/board-released.mjs --tag "$TAG"
