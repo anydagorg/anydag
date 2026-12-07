@@ -382,9 +382,9 @@ const bytes = fc.uint8Array({ minLength: 0, maxLength: 64 }).map((a) => Buffer.f
  * app has only opened), and any may link to any other. Also what an Obsidian vault holds that is not
  * a document: `.obsidian/` settings and a stray `.DS_Store`.
  *
- * `copies` lets a document carry the id of another, as a copy made in a file manager does. The
- * properties leave it off: the store gives the copy a new id **in its file** the first time it lists
- * the vault, which opening is promised never to write (F-31, `qa/server/opening.test.ts`).
+ * `copies` lets a document carry the id of another, as a copy made in a file manager does. The store
+ * gives the copy a new id in the index only, so opening writes nothing (F-31, #900): the opening
+ * properties turn it on (`qa/server/opening.test.ts`); the others leave it off.
  */
 export function vault(max = 7, opts: { copies?: boolean } = {}): fc.Arbitrary<Vault> {
   return fc

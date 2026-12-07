@@ -108,7 +108,7 @@ the same workers, which have already imported what it imports — the server, th
 | `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-18–F-22 | J-BOARDS, J-SHELL |
 | `props/files.test.ts` | PR12 every kind reads the same in its canonical form, reads back the same, and a no-op writer leaves every byte; PR13 a board edit touches only its span (CRLF, mixed endings, a mark), and a move lands where its ids said; F-32 | J-FILES, J-CANVAS |
 | `props/vault-gen.ts` · `props/ops.ts` | not tests: the generated vault (notes with a mark, CRLF or emptied properties, boards with a fence of every type, quizzes, tables, attachments, links, ids) and the ops the properties apply | — |
-| `server/opening.test.ts` | PR11 opening adds nothing but `.anydag/vault.json`; no GET route changes a byte; F-31 | J-VAULT |
+| `server/opening.test.ts` | PR11 opening adds nothing but `.anydag/vault.json`; no GET route changes a byte, copies with their original's id among them; F-31, fixed | J-VAULT |
 | `server/files.test.ts` | PR12 through the store: what `/get` says, `/put` writes in canonical form; attachment bytes | J-FILES |
 | `server/history.test.ts` | PR17 N ops then N undos give the original; trash then restore gives path, bytes, id and number; F-30 | J-FILES |
 | `server/renames.test.ts` | PR20 a rename, a move, a case change, a retitle or a folder move keeps links, embeds and backlinks | J-FILES |
@@ -232,7 +232,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-26 | #897 | `props/layout.test.ts` | fixed (#897): a plain test, and L0–L3 draw edges to a card's own group |
 | F-27 | #902 | `props/layout.test.ts` | `it.fails` |
 | F-30 | #899 | `server/history.test.ts` | `it.fails` |
-| F-31 | #900 | `server/opening.test.ts` | `it.fails` |
+| F-31 | #900 | `server/opening.test.ts` | fixed (#900): a plain test, and PR11a and PR11b open vaults whose copies carry their original's id |
 | F-32 | #901 | `props/files.test.ts` | fixed (#901): a plain test, and PR13 moves cards with no `#id` and checks where they land |
 | F-40 | #907 | `server/stale.test.ts` | fixed (#907): a plain test, and PR14 runs a based event write against every other write |
 | F-41 | #908 | `server/stale.test.ts` | `it.fails` |
