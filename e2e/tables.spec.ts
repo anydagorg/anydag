@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { BOARDS } from "./boards";
+import { BOARDS, findFile } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
 import { openDisplay } from "./header";
@@ -116,6 +116,30 @@ test("typing into a cell rewrites that cell and no other byte, and Escape takes 
   /* A tick is a press on its box. */
   await page.locator('[data-dag-grid-at="1:3"] .dag-grid__check').click();
   await expect.poll(() => read("pipeline")).toContain("| Globex {#rglob} | 450 | Lead | [x] |");
+});
+
+test("a table left while its save gets no answer keeps the edit, says so, and saves it when opened again (#923)", async ({
+  page,
+}) => {
+  const name = write("pipeline");
+  await page.route("**/__board/put?*", (route) => route.abort("connectionrefused"));
+  await open(page, name);
+  await page.locator('[data-dag-grid-at="1:1"]').click();
+  await page.keyboard.type("450");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-dag-doc-failed]")).toBeVisible({ timeout: 10_000 });
+  /* Another file in the same tab: the table's page goes, and the write it sends as it goes gets no answer either. */
+  await findFile(page, "demo");
+  const notice = page.locator(`[data-dag-unsaved="${name}"]`);
+  await expect(notice).toBeVisible({ timeout: 10_000 });
+  expect(read("pipeline")).toBe(TABLE);
+  await page.unroute("**/__board/put?*");
+  await notice.locator("[data-dag-unsaved-open]").click();
+  await expect
+    .poll(() => read("pipeline"), { timeout: 10_000 })
+    .toBe(TABLE.replace("| Globex {#rglob} | 300 |", "| Globex {#rglob} | 450 |"));
+  await expect(notice).toHaveCount(0);
+  problems = problems.filter((p) => !/ERR_CONNECTION_REFUSED|Failed to fetch/.test(p));
 });
 
 test("a cell typed with a <br> or a backslash is written escaped and drawn as typed after a reload (#823)", async ({ page }) => {

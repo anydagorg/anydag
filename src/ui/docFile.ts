@@ -5,6 +5,7 @@ import { openDoc } from "@/board/prefetch";
 import type { LoadProblem } from "@/board/useBoard";
 import { merge3 } from "@/note/merge";
 import { registerPendingWrites } from "./pendingWrites";
+import { keepUnsaved, settleUnsaved, takeUnsaved, type Unsaved } from "./unsaved";
 
 /**
  * A quiz's or a table's text as its page holds it, and the writes that keep the file in step
@@ -21,6 +22,11 @@ import { registerPendingWrites } from "./pendingWrites";
  *
  * Simpler than a note's in one way that matters: there is no editor holding blocks, so adopting an
  * outside write is replacing a string, and the form redraws from it.
+ *
+ * **Leaving keeps what is not on disk** (#923): a page left with a change pending sends it as it goes,
+ * and hands its text to `unsaved.ts` until that write answers — said there when it did not land, or
+ * at once when the save had already failed or the page was asking. The page that opens the file
+ * next takes it back and saves it from the text it was edited from (`load`).
  *
  * **A controller per name, not a tangle of callbacks.** A save schedules a retry and a retry is a
  * save; written as `useCallback`s the two refer to each other through a ref somebody forgets to keep
@@ -79,6 +85,10 @@ export class DocFileController {
   private backoff = RETRY_FIRST_MS;
   private writing: Promise<boolean> | null = null;
   private conflicted = false;
+  /** Whether the last write that went out failed: what is pending is then known not to be on disk. */
+  private failing = false;
+  /** The text the person's was edited from, and its sha1, before a conflict moved `saved` to theirs. */
+  private from: { text: string; base: string } | null = null;
 
   constructor(
     readonly kind: DocFileKind,
@@ -120,6 +130,18 @@ export class DocFileController {
       if (!this.live || this.pending) return;
       this.mine = this.saved = got.text;
       this.base = got.base;
+      /* What a page left unsaved (#923) is put back as the person's change, measured against the
+         text it was edited from: the save writes it, merges it, or asks. */
+      const left = takeUnsaved(this.kind, this.name);
+      if (left && left.text !== got.text) {
+        this.mine = left.text;
+        this.saved = left.from.text;
+        this.base = left.from.base;
+        this.pending = true;
+        this.show();
+        this.schedule(SAVE_MS);
+        return;
+      }
       this.show();
     } catch (e) {
       /* A fetch that rejected is a server that did not answer, not a file that is missing. */
@@ -159,6 +181,7 @@ export class DocFileController {
   }
 
   private conflict(text: string, theirs: { text: string; base: string }): false {
+    this.from = { text: this.saved, base: this.base };
     this.saved = theirs.text;
     this.base = theirs.base;
     this.conflicted = true;
@@ -183,6 +206,7 @@ export class DocFileController {
       result = await putDoc(this.kind, this.name, sent, this.base, leaving);
       if (!result.ok && result.conflict) return this.conflict(this.mine, result.conflict);
     }
+    this.failing = !result.ok;
     if (result.ok) {
       this.saved = sent;
       this.base = result.base;
@@ -234,12 +258,27 @@ export class DocFileController {
     void this.load();
   }
 
+  /**
+   * The page goes — unmounted, or the window closed (`pagehide`). What is pending is sent once more,
+   * and kept in `unsaved.ts` until that write answers (#923): said at once when the last save had
+   * failed or the page is asking, and written nothing at all while it asks.
+   */
   leave(): void {
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
     }
-    if (this.pending) void this.run(true);
+    if (!this.pending) return;
+    const entry = this.left(this.conflicted || this.failing);
+    keepUnsaved(entry);
+    if (this.conflicted) return;
+    void this.run(true).then((ok) => settleUnsaved(entry, ok ? null : this.left(true)));
+  }
+
+  /** What this page holds that the file does not, as `unsaved.ts` keeps it. */
+  private left(said: boolean): Unsaved {
+    const from = this.conflicted && this.from ? this.from : { text: this.saved, base: this.base };
+    return { kind: this.kind, name: this.name, text: this.mine, from, said };
   }
 }
 

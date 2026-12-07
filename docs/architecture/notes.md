@@ -32,7 +32,7 @@ rename's relink — so a writer never puts a `kind:` line into text the page dra
 grows a frontmatter above the rule instead. A board, a quiz and a table find theirs the same way
 (#643): the format has one frontmatter rule.
 
-Nine things are load-bearing:
+Ten things are load-bearing:
 
 - **An edit rewrites only the blocks it touched.** `load` records, for each top-level mdast node, its
   source bytes, the whitespace before it and the ids of the blocks it became; `settle` records what
@@ -88,6 +88,23 @@ Nine things are load-bearing:
   page says it is gone is not adopted (it would replace the text on screen), and a write that meets
   the file gone is the deleted notice's to say, not a failed save's. A note that left the trash for
   good, or went inside a folder, is not found by *Restore*: the toast says so and offers the other.
+- **Leaving a page that is not saved keeps what is on it** (#923, F-60). A note, a quiz or a table whose
+  save failed, that is asking *Keep mine* or *Use theirs*, or whose file was deleted under it, holds text
+  no file has; opening another file in its tab, closing the tab, a note pushed out of the few kept
+  mounted, or closing the window used to take it away after one `keepalive` try. Now the page hands it
+  to `src/ui/unsaved.ts` as it goes, with the text it was edited from and that text's sha1, and the
+  shell says where it is (`UnsavedNotices`, in the alert role: *Not saved: <name>. What you typed is
+  kept until you open it again.*, with *Open* and *Discard*). The page that opens the file next takes it
+  and puts it on screen as the person's unsaved change, measured against the text it came from — so
+  its save writes it, merges it with what the file holds now, or asks, as if the person had never
+  left. A page left with a save only pending sends it as it goes and keeps the text **unsaid** until
+  that write answers: dropped when it landed (leaving right after typing says nothing), said when it
+  did not. What is said is also written to this browser's storage (`dag:unsaved`, per vault, never
+  synced, never the vault), so a window closed on a failed save offers the text the next time the app
+  opens; a save that was only pending when the window closed is still the `keepalive` request's.
+  Nothing asks before leaving: navigation has too many doors (a pop, a tab, a link) to guard each,
+  and keeping the text loses nothing a question would have saved. The model test drives *leave* and
+  *back* from every state (`qa/props/save-model.test.ts`, P1 counts what is kept).
 - **One namespace, a `kind` beside the name.** A vault is a folder, so a name is one file:
   `server/names.ts` classifies a path by its suffix (`.board.md`, `.quiz.md`, `.table.md`, `.md` or
   `.note.md` for a note) and refuses a second file that would give a name two kinds. The
@@ -221,6 +238,7 @@ text.
 Names claimed, grepped first: `dag-note-view*` (`dag-note-view__first`, `dag-note-view__editor`), `dag-app--note`, `dag-blocks`, `dag-board__kind`, `data-dag-note`
 (a list row), `data-dag-note-view`, `data-dag-note-editor`, `data-dag-note-conflict`,
 `data-dag-note-keep`, `data-dag-note-theirs`, `data-dag-note-deleted`, `data-dag-note-failed`,
+`data-dag-unsaved` (with `data-dag-unsaved-open` and `data-dag-unsaved-discard`, the notice for any of the three kinds), the storage key `dag:unsaved`,
 `data-dag-new-note`, `data-dag-new-note-here`, `data-dag-welcome-note`, `dag-note-title`,
 `data-dag-note-title`, `data-dag-note-title-read`, `data-dag-note-first`,
 `dag-note-view__page--write`, `dag-note-view__tail`, `data-dag-note-tail`, and the SSE event
