@@ -26,8 +26,8 @@ test names its issue.
 
 | ID | Journey | Finding | Class | Severity | Issue |
 |---|---|---|---|---|---|
-| F-90 | J-DIAGRAM | A group nested in a group of its own id, with an edge into it, loops the layout for ever | crash (a hang) | critical | #980 |
-| F-91 | J-DIAGRAM | A card and a group with one id parse clean, then the layout throws | swallowed failure | major | #981 |
+| F-90 | J-DIAGRAM | A group nested in a group of its own id, with an edge into it, loops the layout for ever | crash (a hang) | critical | #980, fixed (#980's PR) |
+| F-91 | J-DIAGRAM | A card and a group with one id parse clean, then the layout throws | swallowed failure | major | #981, fixed (#980's PR) |
 | F-32 | J-BOARDS | A move by position (`md-1` after `md-2`, cards with no `#id`) lands the card after the wrong one | wrong state | major | #901, fixed (#901's PR) |
 | F-30 | J-FILES | Redo does nothing after Undo on a file with CRLF or a byte-order mark | wrong state | minor | #899 |
 | F-31 | J-VAULT | The first listing of a vault with a duplicated id rewrites a file: opening writes | file bytes changed on open | minor | #900 |
@@ -229,7 +229,8 @@ test names its issue.
 - **Class / severity:** crash (a hang) / critical.
 - **Test:** `qa/props/layout.test.ts` › *F-90*, asked of the parse so that it does not hang.
 - **Where:** `chainOf` in `src/layout/elk.ts`; `parseGroup` takes an id already taken (#446).
-- **Issue:** #980.
+- **Issue:** #980, fixed by its pull request: a group with a taken id is `E_DUPLICATE_ID` and its cards stay in the group
+  around it, and `chainOf` and `inside` are bounded. F-90 is a plain test that lays the case out.
 
 ### F-91 — A card and a group with one id throw in the layout
 
@@ -239,7 +240,8 @@ test names its issue.
 - **Class / severity:** swallowed failure / major.
 - **Test:** `qa/props/layout.test.ts` › *F-91*.
 - **Where:** `src/layout/elk.ts` keys cards and groups by id in one map; no duplicate check between the two (#446).
-- **Issue:** #981.
+- **Issue:** #981, fixed with #980: cards and groups are one namespace, and the later declaration is `E_DUPLICATE_ID`.
+  F-91 is a plain test.
 
 ### F-27 — A chart too narrow for its bars overlaps them
 

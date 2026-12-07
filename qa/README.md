@@ -244,8 +244,8 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-47 | #914 | `server/refuse.test.ts` | `it.fails` |
 | F-100 | #988 | `server/refuse.test.ts` | `it.fails` |
 | F-48 | #918 | `server/mcp.test.ts` | `it.fails` |
-| F-90 | #980 | `props/layout.test.ts` | `it.fails` |
-| F-91 | #981 | `props/layout.test.ts` | `it.fails` |
+| F-90 | #980 | `props/layout.test.ts` | fixed (#980): a plain test, which lays the case out as well |
+| F-91 | #981 | `props/layout.test.ts` | fixed (#981): a plain test, with the card named like its own group |
 | F-72 | #961 | `props/save-model.test.ts` | fixed (#961): a plain test, the nightly's case |
 | F-69 | #935 | `../test/desktop-launch.test.ts` | fixed (#935): a plain test; the shell's finding, so it is held beside the shell's other tests |
 

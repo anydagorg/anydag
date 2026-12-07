@@ -221,7 +221,9 @@ export async function layoutGraph(
   const groupOf = new Map(graph.nodes.map((n) => [n.id, n.group]));
   const declared = new Map(graph.nodes.map((n, i) => [n.id, i]));
   const inside = (node: string, group: string): boolean => {
-    for (let at = groupOf.get(node); at !== undefined; at = groupParent.get(at)) if (at === group) return true;
+    /* Bounded by the number of groups, so a parent cycle the parser let through cannot spin (#980). */
+    let left = graph.groups.length;
+    for (let at = groupOf.get(node); at !== undefined && left-- >= 0; at = groupParent.get(at)) if (at === group) return true;
     return false;
   };
   const orderChildren = (g: string): boolean => {
@@ -321,7 +323,9 @@ export async function layoutGraph(
   const chainOf = (id: string): string[] => {
     const chain: string[] = [];
     let at: string | undefined = id;
-    while (at !== undefined) {
+    /* A chain never visits an id twice. The parser refuses an id already taken, so a group is never
+       its own ancestor; this is what keeps a model that slipped past it from freezing the page (#980). */
+    while (at !== undefined && !chain.includes(at)) {
       chain.unshift(at);
       at = parentOf.get(at);
     }

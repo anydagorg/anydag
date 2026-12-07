@@ -63,6 +63,15 @@ members, so there are no two boxes to join, and ELK threw on it, taking the whol
 link dragged from a card does not take that boundary as a target. A person is told nothing, as for any
 statement that is not drawn; dragging a card out of the group brings the line back.
 
+**A group or a lane whose id is taken is `E_DUPLICATE_ID`** (#446, #980, #981), on the id. Cards and
+groups are one namespace — an edge ends on either, and `layoutGraph` keys both in one map — so a
+group named like a card made ELK throw, and a group nested in a group of its own id became its own
+parent, which the layout's walk up the parents followed for ever on the page's thread. `taken()` in
+`src/dsl/common.ts` refuses the later declaration, as it always had between two cards; a refused
+group's contents stay where they were written, in the group around it, and a refused lane's steps
+join the first lane of that id instead of leaving it an empty band. `chainOf` and `inside` in
+`src/layout/elk.ts` are bounded as well, so a model that slipped past the parser cannot hang a page.
+
 `src/dsl/suggest.ts` is the "did you mean". Edit distance catches typos; a table catches the rest,
 because the mistakes that matter here are semantic, not typographic — `database` is *six* edits from
 `db`, further from the right answer than from every wrong one, and it is the word a model reaches

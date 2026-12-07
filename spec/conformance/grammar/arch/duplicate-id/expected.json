@@ -1,0 +1,94 @@
+{
+  "about": "Cards and groups share one namespace. A group or a card declared with an id an earlier card or group has is E_DUPLICATE_ID on that id and is left out; a refused group's cards are read as if written in the group around it.",
+  "model": "graph",
+  "type": "arch",
+  "dir": "LR",
+  "nodes": [
+    {
+      "id": "a",
+      "kind": "service",
+      "title": "A",
+      "line": 1
+    },
+    {
+      "id": "b",
+      "kind": "service",
+      "title": "B",
+      "group": "g",
+      "hue": "indigo",
+      "line": 3
+    },
+    {
+      "id": "c",
+      "kind": "service",
+      "title": "C",
+      "group": "g",
+      "hue": "indigo",
+      "line": 5
+    },
+    {
+      "id": "d",
+      "kind": "service",
+      "title": "D",
+      "line": 9
+    },
+    {
+      "id": "e",
+      "kind": "service",
+      "title": "E",
+      "line": 12
+    }
+  ],
+  "edges": [
+    {
+      "from": {
+        "node": "b"
+      },
+      "to": {
+        "node": "c"
+      },
+      "dash": false,
+      "quiet": false,
+      "head": "chevron",
+      "tail": "none",
+      "hue": "indigo",
+      "line": 15
+    }
+  ],
+  "groups": [
+    {
+      "id": "g",
+      "label": "One",
+      "level": 0,
+      "shape": "group",
+      "hue": "indigo",
+      "line": 2
+    }
+  ],
+  "diagnostics": [
+    {
+      "line": 4,
+      "col": 9,
+      "code": "E_DUPLICATE_ID",
+      "severity": "error"
+    },
+    {
+      "line": 8,
+      "col": 7,
+      "code": "E_DUPLICATE_ID",
+      "severity": "error"
+    },
+    {
+      "line": 11,
+      "col": 7,
+      "code": "E_DUPLICATE_ID",
+      "severity": "error"
+    },
+    {
+      "line": 14,
+      "col": 9,
+      "code": "E_DUPLICATE_ID",
+      "severity": "error"
+    }
+  ]
+}

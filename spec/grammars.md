@@ -108,7 +108,12 @@ part of the format, as everywhere in this spec. The codes and what each means ar
 
 An edge between a card or a group and a group that holds it, at any depth and either way round, is
 `E_OWN_GROUP` at the end that names the holding group. The edge stays in `edges`, and a layout draws
-nothing for it. An end that names both a card and a group is the card.
+nothing for it.
+
+Cards and groups share one namespace. A card or a group declared with an id an earlier card or group
+has is `E_DUPLICATE_ID` on that id and is left out of the model; what a refused group holds is read
+as if written in the group around it. A lane declared with an earlier lane's id is `E_DUPLICATE_ID`
+on that id, and what it holds is in the earlier lane.
 
 ## The cases
 
