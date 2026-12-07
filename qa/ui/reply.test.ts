@@ -47,8 +47,8 @@ describe("PR15 a reply lands only on the file it was asked for", () => {
     async () => {
       await fc.assert(
         fc.asyncProperty(fc.scheduler(), fc.array(step, { maxLength: 25 }), async (s, steps) => {
-          /* F-18…F-22 are held: a board opened in the tab in front lets what is in flight land first
-             (`settled` in `page.ts`). Everything else is drawn as it comes. */
+          /* F-18, F-19 and F-21 are held: a board opened in the tab in front lets what is in flight
+             land first (`settled` in `page.ts`). Everything else is drawn as it comes. */
           const run = await runPage(s, steps, { settled: true });
           expect(told(run)).toEqual({ broken: [], sent: run.sent, words: run.words });
         }),
@@ -76,6 +76,12 @@ async function replay(order: number[], steps: Step[]): Promise<Run | null> {
 
 describe("findings", () => {
   /*
+   * F-20 and F-22 were a write resolved against whatever the page held when it ran. Fixed by `Doc`
+   * (`useBoard.ts`): a write takes the board it was made on and keeps it, goes to that board with
+   * that board's base, and its answer is drawn only while that board is still the page's.
+   */
+
+  /*
    * Found at QA_SEED=827 with the steps narrowed to opening, rewrite, accept and replies, after 291
    * runs, shrunk five times. *Change with AI* is asked on A's `#svc` while C is loading; C's read
    * answers, then the model's; the preview stands on C's `#svc`, and Accept writes A's draft into C.
@@ -92,11 +98,12 @@ describe("findings", () => {
   /*
    * Found at QA_SEED=827 with the steps narrowed to opening, Generate and replies, after 19 runs,
    * shrunk twice. Generate on A's `#ask`, then B opened in the same tab; B's read answers, then the
-   * model's, and `acceptDraft` replaces B's `#ask` with the diagram A's prompt asked for.
+   * model's, and `acceptDraft` replaces B's `#ask` with the diagram A's prompt asked for. (The case as
+   * the model first shrank it let the model answer before B's read, which was F-22's: see there.)
    */
   finding("F-19", 586, "a Generate answered after a board switch leaves the new board's card alone", async () => {
     const run = await replay(
-      [1, 2, 3, 4], // get A, generate, get B, patch B
+      [1, 3, 2, 4], // get A, get B, generate, patch B
       [{ k: "reply" }, { k: "generate" }, { k: "open", file: "B", tab: false }],
     );
     expect(run?.broken).toEqual([]);
@@ -104,18 +111,19 @@ describe("findings", () => {
   });
 
   /*
-   * Found at QA_SEED=827 with the steps narrowed to opening, moving and replies, after 50 runs,
-   * shrunk four times. Two moves of A's `#svc` are queued and B is opened before the first answers.
-   * The answers then come back in turn: the first move's, B's read, the second move's 409 (it carried
-   * B's base, the version the page held by then) and its retry. Each is adopted under A's name, the
-   * one the write went to, so the page on B ends up holding A.
+   * Found at QA_SEED=827 after 50 runs, shrunk four times. Two moves of A's `#svc` are queued and B is
+   * opened before the first answers; the answers come back in turn. Fixed by #587: both moves go to A
+   * on A's own versions, and neither answer is drawn on B.
    */
-  finding("F-20", 587, "a write answered after a board switch does not become the new board", async () => {
-    const run = await replay(
-      [1, 2, 3, 4, 5], // get A, patch A, get B, patch A, patch A
-      [{ k: "reply" }, { k: "write", x: 0 }, { k: "write", x: 0 }, { k: "open", file: "B", tab: false }],
+  it("F-20 (#587) a write answered after a board switch does not become the new board", async () => {
+    const run = await runPage(
+      fc.schedulerFor([1, 2, 3, 4]), // get A, patch A, get B, patch A
+      [{ k: "reply" }, { k: "write", x: 0 }, { k: "write", x: 8 }, { k: "open", file: "B", tab: false }],
     );
-    expect(run?.broken).toEqual([]);
+    expect(run.broken).toEqual([]);
+    expect(run.sent).toEqual(["GET get A", "POST patch A", "GET get B", "POST patch A"]);
+    expect(run.files.A).toContain("{#svc x=8 y=40}");
+    expect(run.files.B).toBe(boardText("B"));
   });
 
   /*
@@ -134,18 +142,27 @@ describe("findings", () => {
   });
 
   /*
-   * Found at QA_SEED=827 with the steps narrowed to opening, moving and replies, after 36 runs,
-   * shrunk four times. B is opened in the same tab, and A — still drawn while B loads — has its
-   * `#svc` moved: the move goes to B with A's base, the 409 hands back B's text, and the move,
-   * rebased onto it, moves B's `#svc`.
+   * Found at QA_SEED=827 after 36 runs, shrunk four times. B is opened in the same tab, and A — still
+   * drawn while B loads — has its `#svc` moved. Fixed by #882: the move is A's, and goes to A.
    */
-  finding("F-22", 882, "an edit made while the next board loads is not written into it", async () => {
-    const run = await replay(
-      [1, 2, 3, 4], // get A, get B, patch B (409, A's base), patch B (rebased)
+  it("F-22 (#882) an edit made while the next board loads is not written into it", async () => {
+    const run = await runPage(
+      fc.schedulerFor([1, 2, 3]), // get A, get B, patch A
       [{ k: "reply" }, { k: "open", file: "B", tab: false }, { k: "write", x: 0 }],
     );
-    expect(run?.broken).toEqual([]);
-    expect(run?.files.B).toBe(boardText("B"));
+    expect(run.broken).toEqual([]);
+    expect(run.sent).toEqual(["GET get A", "GET get B", "POST patch A"]);
+    expect(run.files.A).toContain("{#svc x=0 y=40}");
+    expect(run.files.B).toBe(boardText("B"));
+
+    /* A Generate answered while B loads is an edit made on A too, and is put down there. */
+    const generated = await runPage(
+      fc.schedulerFor([1, 2, 3, 4]), // get A, generate, get B, patch A
+      [{ k: "reply" }, { k: "generate" }, { k: "open", file: "B", tab: false }],
+    );
+    expect(generated.broken).toEqual([]);
+    expect(generated.files.A).toContain("drawn from «A»");
+    expect(generated.files.B).toBe(boardText("B"));
   });
 
   it("the replay itself: with nothing switched, the same steps land on A and break nothing", async () => {

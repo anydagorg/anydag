@@ -15,7 +15,6 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { DIAGRAM_TYPES } from "../../src/board/types";
-import { finding } from "../finding";
 import { parsing } from "../isolated";
 
 import { parseChart } from "../../src/dsl/chart";
@@ -238,8 +237,6 @@ describe("grammars", () => {
                a diagnostic then lands past the end of the last line it read: skipped here, not a finding.
                (An unclosed backtick was F-11, fixed by #821: it ends at its line.) */
             fc.pre(!lines.some((l) => odd(l, '"')));
-            /* F-23: a stray `}` never ends in a chart or a sequence — held below; skipped here. */
-            fc.pre(!((type === "chart" || type === "sequence") && lines.some((l) => l.includes("}"))));
             const src = lines.join("\n");
             if (type === "sequence") {
               const m = parseSequence(src);
@@ -279,9 +276,23 @@ describe("findings", () => {
     expect(g.diagnostics.map((d) => [d.line, d.code])).toEqual([[2, "E_UNTERMINATED_STRING"]]);
   });
 
-  finding("F-23", 893, "a stray } in a chart or a sequence is diagnosed, not looped on", async () => {
-    /* Actual: the parser meets the `}`, says `unexpected`, skips the statement without taking the brace, and meets it again. */
+  it("F-23 (#893) a stray } in a chart or a sequence is diagnosed, not looped on", async () => {
+    /* Fixed: the brace is skipped with its statement (`E_UNEXPECTED` on its line) and the lines after it are read. */
     expect(await parsing("chart", "}")).toBe("done");
     expect(await parsing("sequence", 'participant a "A"\n}')).toBe("done");
+
+    const chart = parseChart('bar\n}\nx a b\nseries s "S" 1 2');
+    expect(chart.diagnostics.map((d) => [d.line, d.code])).toEqual([[2, "E_UNEXPECTED"]]);
+    expect(chart.series.map((x) => x.id)).toEqual(["s"]);
+    expect(
+      parseChart("x }")
+        .diagnostics.filter((d) => d.code === "E_UNEXPECTED")
+        .map((d) => d.line),
+    ).toEqual([1]);
+
+    const seq = parseSequence('participant a "A"\n}\nparticipant b "B"\na ->> b "hi"');
+    expect(seq.diagnostics.map((d) => [d.line, d.code])).toEqual([[2, "E_UNEXPECTED"]]);
+    expect(seq.participants.map((p) => p.id)).toEqual(["a", "b"]);
+    for (const src of ["x }", "a ->> b }"]) expect(await parsing("sequence", src), src).toBe("done");
   });
 });

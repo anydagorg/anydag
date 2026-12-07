@@ -42,16 +42,16 @@ test names its issue.
 | F-10 | J-SHELL | On a phone, "All tasks · 3 open" counts tabs, and reads as three open tasks (there are four) | cosmetic | cosmetic | #825, fixed (#865) |
 | F-18 | J-BOARDS | A *Change with AI* answered after a board switch is proposed on the new board's item with the same id, and Accept writes it there | async result on the wrong document | high | #585 (found again by PR15) |
 | F-19 | J-BOARDS | A prompt card's Generate answered after a board switch replaces the new board's card with the same id | async result on the wrong document | high | #586 (found again by PR15) |
-| F-20 | J-BOARDS | A write answered after a board switch is adopted under the new name: the page on B holds A's text and base | async result on the wrong document | high | #587 (found again by PR15) |
+| F-20 | J-BOARDS | A write answered after a board switch is adopted under the new name: the page on B holds A's text and base | async result on the wrong document | high | #587 (found again by PR15), fixed (#970) |
 | F-21 | J-BOARDS | A panel edit still pending when the board changes is written onto the board switched to | async result on the wrong document | high | #589 (found again by PR15) |
-| F-22 | J-BOARDS | An edit made while the next board loads is sent to it with the old board's base, rebased, and written into it | async result on the wrong document | high | #882 |
+| F-22 | J-BOARDS | An edit made while the next board loads is sent to it with the old board's base, rebased, and written into it | async result on the wrong document | high | #882, fixed (#970) |
 | F-12 | J-NOTES | What is typed into a note while a save that merges is out is dropped by the merge's `adopt` | data loss | major | #884 |
 | F-15 | J-NOTES | After a save that failed and is not retried, an outside write replaces the note's unsaved text | data loss | major | #887 (#588 is the conflict state) |
 | F-16 | J-NOTES, J-TABLES, J-QUIZZES | *Use theirs* shows the file as it was at the conflict, not as it is now, and says nothing | wrong state | minor | #888 |
 | F-13 | J-NOTES | A note whose re-read after an outside write fails keeps the old text without a word | swallowed failure | minor | #885 (#606 is the quiz's opposite) |
 | F-14 | J-NOTES | A save that lands through the merge leaves "could not be saved" up | wrong state | minor | #886 |
 | F-17 | J-NOTES, J-EVENTS | The note's save loop and the event row run only inside React components, out of a Node test's reach | testability | minor | #889 |
-| F-23 | J-DIAGRAM | A stray `}` in a `chart` or a `sequence` loops forever and runs the process out of memory | crash (a hang) | critical | #893 |
+| F-23 | J-DIAGRAM | A stray `}` in a `chart` or a `sequence` loops forever and runs the process out of memory | crash (a hang) | critical | #893, fixed (#969) |
 | F-26 | J-DIAGRAM | An edge from a card to its own group parses clean, then the layout throws and the item shows ELK's message | swallowed failure | major | #897 |
 | F-24 | J-DIAGRAM | A fork or join bar in an `activity` is drawn through a card between its branches | layout | low | #895 |
 | F-25 | J-DIAGRAM | A timeline entry with a title past three lines is drawn under the entry in the next row | layout | low | #896 |
@@ -182,7 +182,7 @@ test names its issue.
 - **Test:** `qa/props/grammar.test.ts` › *F-23*, in a worker with a time and a memory limit (`qa/isolated.ts`).
 - **Where:** `Cursor.skipStatement()` in `src/dsl/tokenizer.ts` stops *at* a `}` at depth 0 for the brace
   dialects' block parsers; `parseChart` and `parseSequence` have no blocks, so their loop meets the same `}` again.
-- **Issue:** #893.
+- **Issue:** #893, fixed by #969 (`skipStatement(stopAtBrace)`: `chart` and `sequence` pass `false`, so the brace is skipped with its statement and reported as `E_UNEXPECTED`); its test is now a plain one, and G1–G3 take `}`.
 
 ### F-24 — A fork or join bar is drawn through a card between its branches
 
@@ -362,6 +362,11 @@ arrives. *Where a board's identity lives* in [`README.md`](README.md) says where
   the newest handle, F-21).
 - **Issues:** #585, #586, #587, #589, #882. #883 is the seam the model could not reach: the
   rewrite's state lives only in `App.tsx`, so the model runs a transcription of it.
+- **Fixed:** F-20 (#587) and F-22 (#882) by #970: a `Doc` (`useBoard.ts`) is the board a write is
+  about. A write takes the one it was queued on and goes to that board with that board's base, and
+  its answer is drawn, and handed back for an undo entry, only while that board is still the page's.
+  Their tests are plain ones. The model's first shrink of F-19 let the model answer before B's read,
+  which was F-22's case; it is a plain test beside F-22's, and F-19 replays the order its issue names.
 
 ## Also seen (not new, or not a bug)
 
