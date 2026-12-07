@@ -97,6 +97,11 @@ function firstOf(now: Named, passage: Found | undefined, recent: Entry | undefin
   return passage ? { type: "hit", hit: passage } : { type: "search" };
 }
 
+/** The rows are behind the words: the names wait on a deferred copy of them, the passages on an answer. */
+function behind(query: string, deferred: string, settled: boolean): boolean {
+  return query !== deferred || (query.trim() !== "" && !settled);
+}
+
 /**
  * **Find and run** (#676, decision 2.2): one field for getting to a file or a place, running a command,
  * and finding the words — the three groups divided by quiet labels, and a last row that opens Search
@@ -462,7 +467,14 @@ export function FindRun({
         </button>
       </div>
 
-      <div className="dag-panel__list dag-find__list" ref={list} onKeyDown={onListKey}>
+      {/* Busy while the rows are behind the words: the names follow a deferred copy of them, and the
+          passages an answer still to come. A reader (or a test) waits on it before trusting a row. */}
+      <div
+        className="dag-panel__list dag-find__list"
+        ref={list}
+        onKeyDown={onListKey}
+        aria-busy={behind(query, deferred, settled) || undefined}
+      >
         {!typed && fileRows.length > 0 ? section("recent", "Recent", fileRows.map(fileRow)) : null}
         {typed && (found.places.length > 0 || found.views.length > 0 || found.files.length > 0)
           ? section("files", "Files and places", [
