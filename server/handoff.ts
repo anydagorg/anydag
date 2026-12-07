@@ -19,10 +19,9 @@ import { ASSISTANT, handedBack, handedTo, holderWords } from "../src/note/handof
 import { logStamp } from "../src/note/log";
 import { indexedTask, numberText, taskOf, withTask, type Task } from "../src/note/task";
 import type { Session } from "./context";
-import { err, mustRead, recompute } from "./http";
+import { err, writeEdit } from "./http";
 import { mintSync, zoneOf } from "./routes/docs";
 import { highestIn } from "./tasknumber";
-import { Conflict } from "./vault";
 
 /** What a hand-over answers: the task as it is now. */
 export interface Handed {
@@ -53,15 +52,7 @@ async function written(
     if (taskOf(next)?.number === undefined) next = withTask(next, { number: (number ??= mintSync(s, highest)) });
     return next;
   };
-  let text: string;
-  if (base != null) {
-    const current = await mustRead(s.vault, name, "note");
-    if (current.base !== base) throw new Conflict(current.base, current.text);
-    text = full(current.text);
-    if (text !== current.text) await s.vault.write(name, "note", text, base);
-  } else {
-    text = await recompute(s.vault, name, "note", full, "the task");
-  }
+  const text = await writeEdit(s.vault, name, "note", full, base, "the task");
   return { name, task: indexedTask(text, Date.now()) ?? null };
 }
 

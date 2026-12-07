@@ -31,7 +31,7 @@ import { endsBeforeItStarts, placed, withTitle, withoutTitle, zoneIn } from "../
 import { type Doc, grammar, type Over, type Parsed } from "../grammar";
 import type { Entry } from "../parsing";
 import { type Listed, listed, overOfVault } from "../upkeep";
-import { anyKind, bodyAs, err, mustExist, mustRead, outsideComponents, recompute, textKind } from "../http";
+import { anyKind, bodyAs, err, mustExist, mustRead, outsideComponents, recompute, textKind, writeEdit } from "../http";
 import { extOf, folderOf, leafOf, titleName, type Kind, type TextKind } from "../names";
 import { paced } from "../pace";
 import { mimeOf } from "../uploads";
@@ -349,7 +349,10 @@ async function skipOrTakeBack(s: Session, read: { name: string; text: string; ba
       );
     }
     if (e instanceof Conflict)
-      throw err(409, `\`${read.name}\` changed while its occurrence was being moved; nothing was written, try again`);
+      throw err(409, `\`${read.name}\` changed while its occurrence was being moved; nothing was written, try again`, {
+        base: e.base,
+        text: e.text,
+      });
     throw e;
   }
 }
@@ -926,12 +929,9 @@ export function docRoutes(app: Hono, s: Session): void {
     const remind = remindAsked(body);
     if (!Object.keys(change).length && !Object.keys(series).length && remind === undefined)
       throw err(400, "expected `start`, `end`, `where`, `repeat`, `until`, `skip` or `remind`");
-    /* A writer that read the file says so — an agent answering *all* for a series — and a stale read is a 409. */
-    if (body.base != null) {
-      const current = await mustRead(s.vault, name, "note");
-      if (body.base !== current.base) throw new Conflict(current.base, current.text);
-    }
-    const text = await recompute(
+    /* A writer that read the file says so — the calendar, or an agent answering *all* for a series —
+       and a stale read is a 409, at once with another write as after it (`writeEdit`, #907). */
+    const text = await writeEdit(
       s.vault,
       name,
       "note",
@@ -949,6 +949,7 @@ export function docRoutes(app: Hono, s: Session): void {
         if (remind && !eventOf(next)) throw err(400, `\`${name}\` is not an event: give it a start as well`);
         return next;
       },
+      body.base,
       "the event",
     );
     return c.json({ name, event: eventOf(text) ?? null });
