@@ -96,7 +96,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
 | `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders; #583, #584, #588, #450 (fixed), F-12–F-16, F-72 | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
-| `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11, fixed; F-23 | J-DIAGRAM |
+| `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11 and F-23, fixed | J-DIAGRAM |
 | `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27 | J-DIAGRAM |
 | `props/core-listing.test.ts` | the Rust core's walk, scans and listing equal to the TypeScript's, to the byte, on random file trees, C1–C2; **only where `core/dist` is built** | J-VAULT |
 | `server/tasks-model.test.ts` | random task actions through the real routes, invariants I1–I5; F-04, fixed | J-TASKS, J-PLAN |
@@ -225,7 +225,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-20 | #587 | `ui/reply.test.ts` | `it.fails` |
 | F-21 | #589 | `ui/reply.test.ts` | `it.fails` |
 | F-22 | #882 | `ui/reply.test.ts` | `it.fails` |
-| F-23 | #893 | `props/grammar.test.ts` | `it.fails` |
+| F-23 | #893 | `props/grammar.test.ts` | fixed (#969): a plain test, and G1–G3 take a stray `}` |
 | F-24 | #895 | `props/layout.test.ts` | `it.fails` |
 | F-25 | #896 | `props/layout.test.ts` | `it.fails` |
 | F-26 | #897 | `props/layout.test.ts` | `it.fails` |
