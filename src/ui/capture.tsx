@@ -4,13 +4,13 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 import { guess } from "@/board/guess";
 import { blankTaskText, createTask } from "@/board/useBoard";
 import { whenWords } from "@/calendar/model";
-import { typedEvent } from "@/calendar/typed";
+import { typedEvent, type TypedEvent } from "@/calendar/typed";
 import { dayOf } from "@/note/event";
 import { landingOf, numberText } from "@/note/task";
 import { isLocked, refuseLocked } from "@/settings/lock";
 import { Button } from "@/ui/controls";
 
-import { calendarHand, makeEvent } from "./eventMake";
+import { calendarHand, makeEvent, useRefusedTeller, type EventHome, type EventRefused } from "./eventMake";
 import { NotMadeToast } from "./NotMade";
 import { Toast, ToastName, ToastWords } from "./Toast";
 import { freeName } from "./tree";
@@ -29,6 +29,9 @@ import { freeName } from "./tree";
  *   with *Try again*.
  * - **An event too** (#746), from find and run's *New event*: the words are read as the Calendar's
  *   row reads them (`calendar/typed.ts`) and made on the day in hand there, or today anywhere else.
+ * - **And the Calendar row's refusal** (#984, #983, `tellRefused`): said here, so it is said when the
+ *   row went with the range before the answer. *Try again* goes through the row while it stands, and
+ *   is made from here, as *New event: …* is, when it does not.
  *
  * `Shell`'s, above every page: the field that asks is a dialog that has gone by the time the server
  * answers.
@@ -56,9 +59,11 @@ export function useCapture(on: {
   at.current = on;
   const [said, setSaid] = useState<readonly Said[]>([]);
   const count = useRef(0);
+  const drop = useCallback((n: number) => setSaid((had) => had.filter((s) => s.n !== n)), []);
   const say = useCallback((what: Omit<Said, "n"> & Made) => {
     const n = ++count.current;
     setSaid((had) => [...had, { ...what, n } as Said]);
+    return n;
   }, []);
 
   const capture = useCallback(
@@ -78,17 +83,13 @@ export function useCapture(on: {
     [say],
   );
 
-  const captureEvent = useCallback(
-    (words: string) => {
-      if (isLocked()) return void refuseLocked();
-      const hand = calendarHand();
-      const day = hand?.day() ?? dayOf(new Date());
-      const event = typedEvent(words, day);
-      if (!event) return;
-      void makeEvent(event, hand?.home).then((made) => {
-        const what = { kind: "event" as const, title: event.title, retry: () => captureEvent(words) };
+  /* An event made from here: its day, and where it goes, are the ones it was asked on. */
+  const makeOn = useCallback(
+    (event: TypedEvent, day: string, home: EventHome | undefined, retry: () => void) => {
+      void makeEvent(event, home).then((made) => {
+        const what = { kind: "event" as const, title: event.title, retry };
         if ("error" in made) return say({ ...what, error: made.error });
-        hand?.made(made.name, day);
+        calendarHand()?.made(made.name, day);
         const when = whenWords({ start: event.start, ...(event.end ? { end: event.end } : {}) }, dayOf(new Date()).slice(0, 4));
         say({ ...what, name: made.name, lead: `Event, ${when}: ` });
       });
@@ -96,7 +97,30 @@ export function useCapture(on: {
     [say],
   );
 
-  const drop = (n: number) => setSaid((had) => had.filter((s) => s.n !== n));
+  const captureEvent = useCallback(
+    (words: string) => {
+      if (isLocked()) return void refuseLocked();
+      const hand = calendarHand();
+      const day = hand?.day() ?? dayOf(new Date());
+      const event = typedEvent(words, day);
+      if (!event) return;
+      makeOn(event, day, hand?.home, () => captureEvent(words));
+    },
+    [makeOn],
+  );
+
+  const refused = useCallback(
+    ({ event, home, day, why, again }: EventRefused) => {
+      const remake = () => {
+        if (isLocked()) return void refuseLocked();
+        if (!again()) makeOn(event, day, home, remake);
+      };
+      const n = say({ kind: "event", title: event.title, error: why, retry: remake });
+      return () => drop(n);
+    },
+    [say, makeOn, drop],
+  );
+  useRefusedTeller(refused);
 
   const notices = said.map((s) => {
     if ("error" in s)

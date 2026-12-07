@@ -35,6 +35,7 @@ import { finding } from "../finding";
 import { forgetUnsaved, unsavedNow } from "../../src/ui/unsaved";
 import { LIMIT, runs } from "../runs";
 import { ANSWERS, type AnswerKind, FakeServer, type Logged } from "./save/server";
+import type { Made } from "../../src/board/useBoard";
 import { makeEvent } from "../../src/ui/eventMake";
 import { EventRowLoop, FORMS, type Store, storeOf } from "./save/stores";
 
@@ -349,9 +350,10 @@ describe.each(KINDS)("SM-SAVE, the %s", (kind) => {
 /**
  * #611 was the New event card closing on a refused create. #809 replaced the card with the event row,
  * which saves once, through `/__board/create`, not through the loop above; the same server, scheduler
- * and properties hold it: what was typed is in a made file or still in the row (P1), a stop is the
- * row made and closed, or the row with the server's sentence under it (P2), and with the server
- * healthy a second Enter makes the event (P4).
+ * and properties hold it: what was typed is in a made file, still in the row, or in the *Not made*
+ * toast the shell says a refusal in (P1), a stop is the row made and closed, or a toast that says why
+ * (P2), and with the server healthy a second Enter, or the toast's *Try again*, makes the event (P4).
+ * The range may change while the create is out, which drops the row (#984): the toast outlives it.
  */
 interface RowModel {
   /** The words the row holds as the person last typed them. */
@@ -370,11 +372,16 @@ function rowFail(p: string, why: string, m: RowModel, r: RowReal): never {
   );
 }
 
-/** P1 for the row: the words are in the row, or in a file it made. */
+const tokenOf = (meant: string): string => meant.split(" ").at(-1) as string;
+
+/**
+ * P1 for the row: the words are in the row, in a toast that says they were not made, in a file it
+ * made, or in a create still out, which one of those answers.
+ */
 function rowKept(m: RowModel, r: RowReal): void {
   if (m.meant === null) return;
-  const token = m.meant.split(" ").at(-1) as string;
-  const places = [r.row.row?.words ?? "", ...r.server.made.values()];
+  const places = [r.row.row?.words ?? "", ...r.row.told(), ...r.row.out.map((e) => e.title), ...r.server.made.values()];
+  const token = tokenOf(m.meant);
   if (!places.some((p) => has(p, token))) rowFail("P1", `typed "${m.meant}" is in no file and not in the row`, m, r);
 }
 
@@ -397,13 +404,22 @@ const rowSteps = fc.commands(
       }),
     ),
     fc.constant(null).map(() => rowStep("enter", (_, r) => void r.row.make())),
+    fc.constant(null).map(() => rowStep("open", (_, r) => r.row.open())),
+    /* Another range drops a row nobody pressed Enter in, by design; a create still out, or one told as not
+       made, must still be somewhere (#984). */
+    fc.constant(null).map(() =>
+      rowStep("next week", (m, r) => {
+        if (m.meant !== null && !r.row.row?.busy && !r.row.told().some((t) => has(t, tokenOf(m.meant as string)))) m.meant = null;
+        r.row.leaveRange();
+      }),
+    ),
   ],
   { maxCommands: 8 },
 );
 
 describe("SM-SAVE, the event row", () => {
   it(
-    "#611: a refused create keeps the row and its words, and says why (the card is now the row, #809)",
+    "#611, #984: a refused create keeps its words and says why, even when the range changed while it was out",
     async () => {
       await fc.assert(
         fc.asyncProperty(fc.scheduler(), rowSteps, answers, async (s, list, planned) => {
@@ -423,9 +439,15 @@ describe("SM-SAVE, the event row", () => {
               void r.row.make();
               await s.waitIdle();
             }
+            for (const t of r.row.toasts) {
+              m.steps.push(`try again(${t.event.title})`);
+              void r.row.retry(t);
+              await s.waitIdle();
+            }
             rowKept(m, r);
-            if (m.meant !== null && r.row.row)
-              rowFail("P4", "with the server healthy the row still has not made its event", m, r);
+            const meant = m.meant;
+            if (meant !== null && ![...r.server.made.values()].some((f) => has(f, tokenOf(meant))))
+              rowFail("P4", "with the server healthy the row or its toast still has not made its event", m, r);
           } finally {
             vi.unstubAllGlobals();
           }
@@ -435,6 +457,27 @@ describe("SM-SAVE, the event row", () => {
     },
     LIMIT,
   );
+});
+
+/** #984, the one sequence: Enter, another week before the answer, and a refusal. */
+describe("SM-SAVE, the event row, the range changed while its create was out", () => {
+  it("#984: the refusal is told with its title, and Try again makes the event", async () => {
+    const answers: ((made: Made) => void)[] = [];
+    const row = new EventRowLoop(() => new Promise<Made>((resolve) => answers.push(resolve)));
+    row.type("9:00 Launch");
+    const going = row.make();
+    row.leaveRange();
+    answers.shift()?.({ error: "That name is refused." });
+    await going;
+    expect(row.row).toBeNull();
+    expect(row.told()).toEqual(["Launch"]);
+    expect(row.stand()).toBe("failed");
+    const again = row.retry(row.toasts[0]);
+    answers.shift()?.({ name: "Launch" });
+    await again;
+    expect(row.made).toBe("Launch");
+    expect(row.told()).toEqual([]);
+  });
 });
 
 /* ------------------------------------------------------------------------------------------------ */
@@ -531,13 +574,24 @@ const PINS: Record<string, string[]> = {
     "const gone = oldTop.filter((id) => !keptIds.has(id));",
   ],
   "src/ui/EventRow.tsx": [
-    "const type = useCallback((words: string) => setRow((was) => was && { ...was, words, problem: null }), []);",
+    "useEffect(() => setRow(null), [of.first, of.last, of.view]);",
+    "if (now.current?.busy) return;",
+    "const type = useCallback((words: string) => setRow((was) => was && { ...was, words }), []);",
     "if (!was || was.busy) return;",
     "const event = typedEvent(was.words, was.day, was.last);",
-    "setRow({ ...was, busy: true, problem: null });",
-    "const made = await makeEvent(event, page.current.home);",
-    'if ("error" in made) setRow((r) => (r?.seq === was.seq ? { ...r, busy: false, problem: made.error } : r));',
+    "told.current();",
+    "setRow({ ...was, busy: true });",
+    "const made = await makeEvent(event, home);",
+    'if (!("error" in made)) return setComing({ name: made.name, day: was.day, seq: was.seq });',
+    "setRow((r) => (r?.seq === was.seq ? { ...r, busy: false } : r));",
+    "const again = () => now.current?.seq === was.seq && (void remake.current(), true);",
+    "told.current = tellRefused({ event, home, day: was.day, why: made.error, again });",
     "readOnly={row.busy}",
+  ],
+  "src/ui/capture.tsx": [
+    "if (!again()) makeOn(event, day, home, remake);",
+    'const n = say({ kind: "event", title: event.title, error: why, retry: remake });',
+    "return () => drop(n);",
   ],
   /* The quiz editor is drawn while the conflict bar is up, and builds each edit from the hook's \`text\`. */
   "src/App.tsx": ["<QuizEditor name={name} scheme={scheme} text={file.text} onChange={file.change}"],

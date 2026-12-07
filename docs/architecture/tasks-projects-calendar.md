@@ -1729,8 +1729,8 @@ and its reminder are set afterwards.
 | `src/calendar/typed.ts` | all of the reading, no browser and no React (`test/calendar-typed.test.ts`): `readTyped` takes a row's words apart, `typedEvent` makes the title, `start:` and `end:` in a zone, `readAs` is the line under the field, and `minuteIn`, `pressedAt`, `draggedOver`, `timeTyped` and `retimed` are the drag over the hours |
 | `src/ui/EventRow.tsx` | the one row and its state: `useEventRow`, the Calendar page's, with `N`, the day in hand, the `app:new-event` command and the focus; `EventRow`, which a list's day, the hours' column and strip, a month's week and a phone's list each draw, through a context |
 | `src/ui/CalendarHoursAdd.tsx` | the press, the tap and the drag on a day's empty hours |
-| `src/ui/eventMake.ts` | `makeEvent`, the one write, and `calendarHand`, what the shell asks of a Calendar in front |
-| `src/ui/capture.tsx` | `captureEvent`, find and run's *New event: …* |
+| `src/ui/eventMake.ts` | `makeEvent`, the one write; `calendarHand`, what the shell asks of a Calendar in front; `tellRefused`, a row's refusal handed to the shell |
+| `src/ui/capture.tsx` | `captureEvent`, find and run's *New event: …*, and the row's *Not made* toasts |
 
 - **A time needs a colon**: `H:MM` or `HH:MM` on the 24-hour clock, first, with a space or nothing
   after it; a dash and an end may follow, `24:00` allowed there. `9.30`, `9am`, `1630` and `25:00`
@@ -1745,8 +1745,13 @@ and its reminder are set afterwards.
 - **The row is the page's, one at a time**, and goes when the range or the view changes. A blur closes
   one with no name — after the pointer is up, so a press lands on what was under it — and keeps one
   with a name; a press on another day moves the name there. Enter keeps the row, read only, until the
-  list holds the new file (or five seconds), so nothing blinks; a refusal is said under the field and
-  the words stay.
+  list holds the new file (or five seconds), so nothing blinks. **A refusal keeps the words in the
+  row and is said by the shell** (`tellRefused` in `eventMake.ts`, `useCapture`'s `refused`): the
+  *Not made* toast with *Try again* (`NotMade.tsx`, #983), the one form, as the New task row's. The
+  toast outlives the row, which goes with the range before the answer can come (#984): *Try again*
+  is the row's Enter while the row that typed it stands, and otherwise makes the event from the toast,
+  on its own day, said as find and run's *New event: …* is. The row's next Enter takes the last
+  toast back.
 - **The day in hand** (`inHand`): the day of what has the focus (every day's heading, column and item
   says its day in an attribute), else on a phone's month the chosen day, else the day last pressed or
   focused, else today, else the day the range is around; the first of those that is drawn.
@@ -1762,7 +1767,7 @@ and its reminder are set afterwards.
 - **Locked, no row opens**: the lock's notice answers.
 
 Names claimed, grepped first: `dag-cal-add*`, `data-dag-cal-add`, `data-dag-cal-add-at`,
-`data-dag-cal-add-words`, `data-dag-cal-add-reads`, `data-dag-cal-add-problem`, `dag-cal-hrs__drawing`,
+`data-dag-cal-add-words`, `data-dag-cal-add-reads`, `dag-cal-hrs__drawing`,
 `data-dag-cal-hrs-drawing`, `data-dag-find-new-event` and
 `data-dag-caught-event`.
 

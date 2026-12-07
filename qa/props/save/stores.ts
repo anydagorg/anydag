@@ -526,20 +526,32 @@ interface Row {
   last: string;
   words: string;
   busy: boolean;
-  problem: string | null;
+}
+
+/** A *Not made* toast the shell shows for the row (`tellRefused`, `capture.tsx`'s `refused`). */
+interface Told {
+  n: number;
+  event: TypedEvent;
+  /** The row that typed it. */
+  seq: number;
 }
 
 /**
- * The Calendar's event row (`src/ui/EventRow.tsx`, `useRow`), transcribed: `type`, `make` and
- * `cancel`, over `makeEvent` (`src/ui/eventMake.ts`), which runs as it is. `useRow` is a hook over
- * React state with no seam of its own, so, like the note, what runs here is a copy the test pins. A
- * row that made its event closes once the listing has it (`setComing`); here it closes when the
- * create lands.
+ * The Calendar's event row (`src/ui/EventRow.tsx`, `useRow`), transcribed: `open`, `type`, `make`,
+ * the range changing, and the toast a refusal is said in, with its *Try again* (`capture.tsx`), over
+ * `makeEvent` (`src/ui/eventMake.ts`), which runs as it is. `useRow` is a hook over React state with
+ * no seam of its own, so, like the note, what runs here is a copy the test pins. A row that made its
+ * event closes once the listing has it (`setComing`); here it closes when the create lands.
  */
 export class EventRowLoop {
-  row: Row | null = { seq: 1, day: "2031-03-12", last: "2031-03-12", words: "", busy: false, problem: null };
+  row: Row | null = { seq: 1, day: "2031-03-12", last: "2031-03-12", words: "", busy: false };
   /** The name of the event the row made, once it has. */
   made: string | null = null;
+  toasts: Told[] = [];
+  private seq = 1;
+  private n = 0;
+  /** `told.current`: takes back the toast of the row's last refusal. */
+  private toldBack = () => {};
 
   constructor(private readonly makeEvent: (event: TypedEvent) => Promise<Made>) {}
 
@@ -548,8 +560,46 @@ export class EventRowLoop {
     return this.row !== null && !this.row.busy;
   }
 
+  /** `open`, on a page with no row: a row in flight keeps its place. */
+  open(): void {
+    if (this.row?.busy) return;
+    this.row = { seq: ++this.seq, day: "2031-03-12", last: "2031-03-12", words: this.row?.words ?? "", busy: false };
+  }
+
   type(words: string): void {
-    this.row = this.row && { ...this.row, words, problem: null };
+    this.row = this.row && { ...this.row, words };
+  }
+
+  /** Creates still out: each is answered by a file or a toast, whatever became of its row. */
+  out: TypedEvent[] = [];
+
+  /** The titles the toasts of a create that did not land still show. */
+  told(): string[] {
+    return this.toasts.map((t) => t.event.title);
+  }
+
+  private async send(event: TypedEvent): Promise<Made> {
+    this.out = [...this.out, event];
+    try {
+      return await this.makeEvent(event);
+    } finally {
+      this.out = this.out.filter((e) => e !== event);
+    }
+  }
+
+  /** The range or the view changed: `useEffect(() => setRow(null), [of.first, of.last, of.view])`. */
+  leaveRange(): void {
+    this.row = null;
+  }
+
+  private tell(event: TypedEvent, seq: number): () => void {
+    const n = ++this.n;
+    this.toasts = [...this.toasts, { n, event, seq }];
+    return () => this.drop(n);
+  }
+
+  private drop(n: number): void {
+    this.toasts = this.toasts.filter((t) => t.n !== n);
   }
 
   /** `make`. */
@@ -558,26 +608,36 @@ export class EventRowLoop {
     if (!was || was.busy) return;
     const event = typedEvent(was.words, was.day, was.last);
     if (!event) return;
-    this.row = { ...was, busy: true, problem: null };
-    const made = await this.makeEvent(event);
-    if ("error" in made) {
-      const r = this.row;
-      this.row = r?.seq === was.seq ? { ...r, busy: false, problem: made.error } : r;
-    } else {
+    this.toldBack();
+    this.row = { ...was, busy: true };
+    const made = await this.send(event);
+    if (!("error" in made)) {
       this.made = made.name;
-      this.row = null;
+      if (this.row?.seq === was.seq) this.row = null;
+      return;
     }
+    const r = this.row;
+    this.row = r?.seq === was.seq ? { ...r, busy: false } : r;
+    this.toldBack = this.tell(event, was.seq);
+  }
+
+  /** A toast's *Try again*: the row's Enter while the row stands, else the toast's own make (`makeOn`). */
+  async retry(t: Told): Promise<void> {
+    this.drop(t.n);
+    if (this.row?.seq === t.seq) return this.make();
+    const made = await this.send(t.event);
+    if ("error" in made) this.tell(t.event, t.seq);
+    else this.made = made.name;
   }
 
   stand(): Stand {
-    if (!this.row) return "saved";
-    if (this.row.busy) return "saving";
-    return this.row.problem ? "failed" : "saved";
+    if (this.row?.busy) return "saving";
+    return this.toasts.length ? "failed" : "saved";
   }
 
   describe(): string {
     return this.row
-      ? `row "${this.row.words}"${this.row.busy ? " busy" : ""}${this.row.problem ? ` problem: ${this.row.problem}` : ""}`
-      : `closed, made ${this.made}`;
+      ? `row "${this.row.words}"${this.row.busy ? " busy" : ""}, told ${JSON.stringify(this.told())}`
+      : `closed, made ${this.made}, told ${JSON.stringify(this.told())}`;
   }
 }

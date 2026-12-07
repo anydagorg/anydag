@@ -114,7 +114,7 @@ says something worked when it did not. A problem you cannot fix is prevented, no
 - **Checked by:** B3 — the failure-state matrix, held by `check:states` (#833).
 - **Properties:** PR16.
 - **Journeys:** every journey that writes.
-- **Open at baseline:** a silent limbo after a refused save (SM-SAVE, #583); a new event's refusal under its row (#983, #984).
+- **Open at baseline:** a silent limbo after a refused save (SM-SAVE, #583); a new event's refusal under its row (#983, #984, both fixed: the *Not made* toast).
 
 ## P8 Refuse, never coerce
 
