@@ -74,6 +74,7 @@ interface Real {
 class Broken extends Error {
   readonly requests: Logged[];
   readonly steps: string[];
+  readonly marks: Set<string>;
   /** Whether another writer had deleted the file. */
   readonly gone: boolean;
   /** Whether the screen showed exactly what the file held. */
@@ -88,6 +89,7 @@ class Broken extends Error {
   ) {
     super(message);
     this.requests = [...r.server.log];
+    this.marks = new Set(r.store.marks);
     this.steps = [...m.steps];
     this.gone = r.server.text === null;
     this.same = !r.left && r.store.shown() === r.server.text;
@@ -302,7 +304,9 @@ afterEach(() => {
 const puts = (e: Broken) => e.requests.filter((l) => l.op === "put").map((l) => l.status);
 /** #588's look: a note's *Keep mine* that met a 409, and the person's text gone with it. */
 const midConflict = (e: Broken) =>
-  e.kind === "note" && e.property === "P1" && e.steps.includes("keepMine") && puts(e).at(-1) === 409;
+  e.kind === "note" &&
+  e.property === "P1" &&
+  ((e.steps.includes("keepMine") && puts(e).at(-1) === 409) || e.marks.has("adopted mid-conflict"));
 /** A merge that landed: a 409, then the merged text written. */
 const merged = (e: Broken) => puts(e).some((st, i, all) => st === 409 && all[i + 1] === 200);
 
@@ -326,11 +330,6 @@ const HELD: { finding: string; holds(e: Broken): boolean }[] = [
      *Keep mine* then meets a 409 and drops the question. */
     finding: "#588",
     holds: midConflict,
-  },
-  {
-    /* F-12 (#884): the note's merge adopts the merged text over whatever was typed while the save was out. */
-    finding: "F-12",
-    holds: (e) => e.kind === "note" && e.property === "P1" && merged(e),
   },
   {
     /* F-13 (#885): an outside write whose read gets no answer leaves the note on the old text, saying nothing. */
@@ -501,10 +500,18 @@ const PINS: Record<string, string[]> = {
     'setStatus((st) => (st.kind === "failed" ? { kind: "ready" } : st));',
     "if (!put.conflict) return failed(put);",
     "const merged = merge3(h.text, text, theirs.text);",
-    'setStatus({ kind: "conflict", theirs: heldOf(theirs.text, theirs.base), mine: text });',
+    "if (merged === null) return ask(theirs, text);",
+    'setStatus({ kind: "conflict", theirs: heldOf(theirs.text, theirs.base), mine: onScreenRef.current() ?? sent });',
     "const second = await putNote(name, merged, theirs.base);",
     "if (!second.ok) return failed(second);",
-    "adopt(merged, second.base);",
+    "landed(text, merged, second.base);",
+    /* landed: what was typed while the merge was out is folded onto it (#884) */
+    "if (!now || typed === sent) return adopt(merged, base);",
+    "const folded = merge3(sent, typed, merged);",
+    'setStatus({ kind: "conflict", theirs: heldOf(merged, base), mine: typed });',
+    "adopt(folded, base);",
+    "if (held.current) held.current = { ...held.current, text: merged };",
+    "if (!timer.current) timer.current = setTimeout(() => void again.current(false), WRITE_AFTER_MS);",
     /* adopt: the editor is made to hold the new body, whatever was typed into it */
     "const next = plan(l, ed.document(), h.body);",
     "ed.apply(next.steps);",
@@ -658,10 +665,19 @@ describe("findings", () => {
       /* Typed and left before the debounce: the write sent as it goes gets no answer, and the keeper says so. */
       model(kind, order(1, 2, 3, 4, 5, 6, 7, 8), [type(0), leave()], ["drop"]));
   }
-  finding("F-12", 884, "what is typed into a note while a save that merges is out is kept", () =>
-    /* P1: the merge's \`adopt\` puts the merged text over the editor, and m3 was typed after the save left. */
-    replay("P1", "note", order(1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 7, 13, 14), [type(1), tick(1_000), outside(0), type(0)]),
-  );
+  it("F-12 (#884) what is typed into a note while a save that merges is out is kept", () =>
+    /* m3 is typed after the save left and before its 409 merges: it is folded onto the merge and saved
+       next, where \`adopt\` used to put the merged text over it (fixed by #884). */
+    model("note", order(1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 7, 13, 14), [type(1), tick(1_000), outside(0), type(0)], []));
+  it("F-12 (#884) what is typed into a note while a save that then asks is out is what Keep mine writes", () =>
+    /* m4 is typed after the save left; the 409 cannot merge, and the question's "mine" was the text the
+       save sent, so *Keep mine* wrote it without m4. Mine is the editor as it is now. */
+    model(
+      "note",
+      order(1, 2, 3, 4, 5, 6, 7, 9, 8, 10, 11, 12, 13, 14, 15, 17, 18, 16, 19, 20, 21, 22),
+      [useTheirs(), outside(0), type(0), outside(0), tick(250), type(0), keepMine()],
+      [],
+    ));
   finding("F-13", 885, "a note whose re-read after an outside write fails says it may be out of date", () =>
     /* P3: the third outside write's read is answered 500; the note keeps the second's text and says nothing. */
     replay(

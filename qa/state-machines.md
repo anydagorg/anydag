@@ -170,8 +170,8 @@ failure-state matrix (`e2e/failure-states.spec.ts`, the cell named).
 | `writing` | type | `writing` | what was typed is the next write | held (model) | held (model) | held (model) |
 | `writing` | 200 | `clean`, or `dirty` if typed meanwhile | — | held | held | held |
 | `writing` | 200, but the answer is lost | `failed` → `writing` | the retry meets its own text as a 409 and merges to it | held (model) | held (model) | held (model) |
-| `writing` | 409, the merge succeeds | `clean` | both kept, what was typed meanwhile too | **broken F-12** #884 (typed meanwhile dropped by `adopt`); **F-14** #886 (the failed notice stays up) | held (model: folded with `merge3`) | held (model) |
-| `writing` | 409, the merge fails | `conflict` | both versions on screen, and the form not editable | held (the editor is not `editable`) | **broken** #584 (the form stays editable; edits made then are dropped) | **broken** #584 |
+| `writing` | 409, the merge succeeds | `clean` | both kept, what was typed meanwhile too | held (model; F-12 fixed by #884: what was typed meanwhile is folded onto the merge and saved next); **F-14** #886 (the failed notice stays up) | held (model: folded with `merge3`) | held (model) |
+| `writing` | 409, the merge fails | `conflict` | both versions on screen, and the form not editable; *mine* is what the editor holds when the 409 answers | held (the editor is not `editable`; *mine* since #884) | **broken** #584 (the form stays editable; edits made then are dropped) | **broken** #584 |
 | `writing` | 400, 413 | `failed` | the one form, what was typed kept | held (matrix *refused*) | **broken** #583 (silent: stuck "saving") | **broken** #583 (matrix *refused*) |
 | `writing` | 404 | `deleted` | the one form | **broken** #450 | **broken** #583 | **broken** #583 |
 | `writing` | 5xx, no answer | `failed` (retrying) | the one form; sent again with backoff; what was typed kept | held (matrix *server gone*) | **broken** #849 (a line of its own, not the one form) | **broken** #849 |
@@ -783,5 +783,5 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 
 **Where the three editors differ** (Q7 of #814): SM-SAVE's per-editor columns. The quiz and the table
 share `DocFileController` and break together (#583, #584, #606, #848, #849); the note's own copy of the
-loop breaks in other cells (#450, #588, #853, F-12 to F-15). Only F-16 and F-60 (fixed, #923) broke all three. Every
+loop breaks in other cells (#450, #588, #853, F-12 (fixed) to F-15). Only F-16 and F-60 (fixed, #923) broke all three. Every
 difference is filed.
