@@ -116,6 +116,11 @@ distinct official mark any more — use a concept glyph for those.
 `dir=TB` or `dir=LR` on a group sets which way the cards inside it run; leave it off and they follow
 the diagram.
 
+A group's id is in the cards' namespace, since an edge may end on either: a group, or a card, whose
+id a card or a group already has is `E_DUPLICATE_ID`, and the later one is not drawn. What a refused
+group holds is kept, in the group around it. A lane whose id a lane already has is `E_DUPLICATE_ID`
+too, and its steps join the first lane of that id.
+
 ## Edges
 
     <ref> <arrow> <ref> ["label"] ["second label"] [quiet]

@@ -533,11 +533,24 @@ function parseNode(cur: Cursor, ctx: Ctx, kindWord: Token): void {
     }
   }
 
-  if (ctx.graph.nodes.some((n) => n.id === node.id)) {
-    err(ctx, idTok, CODES.E_DUPLICATE_ID, `duplicate id \`${node.id}\``);
-    return;
-  }
+  if (taken(ctx, idTok)) return;
   ctx.graph.nodes.push(node);
+}
+
+/**
+ * Whether a card or a group already has this id, said as `E_DUPLICATE_ID` on the id when one does.
+ *
+ * Cards and groups share one namespace because an edge may end on either, and the layout keys them in
+ * one map. A group that took a card's id, or its own enclosing group's, parsed clean and then made
+ * ELK throw, or made the layout follow a group that was its own parent for ever (#980, #981). The
+ * later declaration is the one refused, as it always was between two cards.
+ */
+function taken(ctx: Ctx, idTok: Token): boolean {
+  const id = idTok.value;
+  const card = ctx.graph.nodes.some((n) => n.id === id);
+  if (!card && !ctx.graph.groups.some((g) => g.id === id)) return false;
+  err(ctx, idTok, CODES.E_DUPLICATE_ID, `duplicate id \`${id}\`: a ${card ? "card" : "group"} already has it`);
+  return true;
 }
 
 function parseGroup(cur: Cursor, ctx: Ctx, word: Token): void {
@@ -551,29 +564,33 @@ function parseGroup(cur: Cursor, ctx: Ctx, word: Token): void {
   const texts = strings(cur, 2);
   const mods = modifiers(cur, ctx);
 
-  ctx.graph.groups.push({
-    id: idTok.value,
-    label: texts[0]?.value ?? idTok.value,
-    sublabel: texts[1]?.value,
-    hue: mods.hue,
-    level: ctx.groups.length,
-    parent: ctx.groups[0],
-    shape: word.value === "system" ? "system" : "group",
-    dir: mods.extra.dir === "TB" ? "DOWN" : mods.extra.dir === "LR" ? "RIGHT" : undefined,
-    x: mods.x,
-    y: mods.y,
-    w: mods.w,
-    h: mods.h,
-    line: word.line,
-  });
+  /* A group whose id is taken is not drawn, and what it holds is kept, in the group around it — where
+     it was written, rather than in a box of the same name somewhere else. */
+  const fresh = !taken(ctx, idTok);
+  if (fresh)
+    ctx.graph.groups.push({
+      id: idTok.value,
+      label: texts[0]?.value ?? idTok.value,
+      sublabel: texts[1]?.value,
+      hue: mods.hue,
+      level: ctx.groups.length,
+      parent: ctx.groups[0],
+      shape: word.value === "system" ? "system" : "group",
+      dir: mods.extra.dir === "TB" ? "DOWN" : mods.extra.dir === "LR" ? "RIGHT" : undefined,
+      x: mods.x,
+      y: mods.y,
+      w: mods.w,
+      h: mods.h,
+      line: word.line,
+    });
 
   if (!cur.eat("punct", "{")) {
     err(ctx, cur.peek(), CODES.E_EXPECTED_BRACE, "expected `{` after a group");
     return;
   }
-  ctx.groups.unshift(idTok.value);
+  if (fresh) ctx.groups.unshift(idTok.value);
   parseBlock(cur, ctx, true);
-  ctx.groups.shift();
+  if (fresh) ctx.groups.shift();
 }
 
 function parseLane(cur: Cursor, ctx: Ctx, word: Token): void {
@@ -587,12 +604,17 @@ function parseLane(cur: Cursor, ctx: Ctx, word: Token): void {
   const texts = strings(cur, 1);
   const mods = modifiers(cur, ctx);
 
-  ctx.graph.lanes.push({
-    id: idTok.value,
-    label: texts[0]?.value ?? idTok.value,
-    hue: mods.hue,
-    line: word.line,
-  });
+  /* A lane written twice is one band, not two (#446): the second is `E_DUPLICATE_ID`, and its steps
+     join the first, rather than leaving it empty above a second band of the same name. */
+  if (ctx.graph.lanes.some((l) => l.id === idTok.value))
+    err(ctx, idTok, CODES.E_DUPLICATE_ID, `duplicate id \`${idTok.value}\`: a lane already has it`);
+  else
+    ctx.graph.lanes.push({
+      id: idTok.value,
+      label: texts[0]?.value ?? idTok.value,
+      hue: mods.hue,
+      line: word.line,
+    });
 
   if (!cur.eat("punct", "{")) {
     err(ctx, cur.peek(), CODES.E_EXPECTED_BRACE, "expected `{` after a lane");

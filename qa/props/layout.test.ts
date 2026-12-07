@@ -233,23 +233,31 @@ describe("findings", () => {
     expect(Object.keys(one.layout.kind === "graph" ? one.layout.nodes : {})).toEqual(["n0", "n1"]);
   });
 
-  finding("F-90", 980, "no group is its own parent, which the layout would follow for ever", () => {
-    const g = parseDiagram("arch", 'group a "A" {\n  group a "A2" {\n    service x\n  }\n}\nservice y\ny --> x')!;
-    /* Actual: no diagnostic, the inner `a` has the parent `a`, and `layoutGraph` never returns. Asked of
-       the parse, because a test cannot interrupt that loop. */
+  it("F-90 (#980) a group nested in a group of its own id is a diagnostic, and the layout returns", async () => {
+    const src = 'group a "A" {\n  group a "A2" {\n    service x\n  }\n}\nservice y\ny --> x';
+    const g = parseDiagram("arch", src)!;
     expect(g.groups.filter((x) => x.parent === x.id)).toEqual([]);
+    /* Actual, before: no diagnostic, the inner `a` had the parent `a`, and `layoutGraph` never returned. */
+    const one = await lay("arch", { src, dir: undefined, box: { w: 480, h: 320 } }, paperTheme);
+    expect(one.errors).toEqual(["E_DUPLICATE_ID@2"]);
+    expect(Object.keys(one.layout.kind === "graph" ? one.layout.nodes : {}).sort()).toEqual(["x", "y"]);
+    expect(one.layout.kind === "graph" && one.layout.edges.length).toBe(1);
   });
 
-  finding("F-91", 981, "a card and a group with one id do not make the layout throw", async () => {
+  it("F-91 (#981) a card and a group with one id are a diagnostic, and the layout does not throw", async () => {
     const src = 'group a "A" {\n  service x\n}\nservice a\nx --> a';
-    /* Actual: ELK says UnsupportedGraphException, and nothing was reported. */
-    await expect(lay("arch", { src, dir: undefined, box: { w: 480, h: 320 } }, paperTheme)).resolves.toBeDefined();
+    /* Actual, before: ELK said UnsupportedGraphException, and nothing was reported. The card is the
+       second declaration of `a`, so it is the one refused; the edge then names the group that holds
+       `x`, which is `E_OWN_GROUP`. */
+    const one = await lay("arch", { src, dir: undefined, box: { w: 480, h: 320 } }, paperTheme);
+    expect(one.errors).toEqual(["E_DUPLICATE_ID@4", "E_OWN_GROUP@5"]);
+    expect(Object.keys(one.layout.kind === "graph" ? one.layout.nodes : {})).toEqual(["x"]);
   });
 
-  it("a card with its group's id is still a card: the line to its neighbour is drawn", async () => {
+  it("a card with its group's id is a diagnostic, and the group's box holds its other cards", async () => {
     const src = 'group api "API" {\n  service api "API"\n  db store "Store"\n}\napi --> store';
     const one = await lay("arch", { src, dir: undefined, box: { w: 480, h: 320 } }, paperTheme);
-    expect(one.errors).toEqual([]);
-    expect(one.layout.kind === "graph" && one.layout.edges.length).toBe(1);
+    expect(one.errors).toEqual(["E_DUPLICATE_ID@2", "E_OWN_GROUP@5"]);
+    expect(Object.keys(one.layout.kind === "graph" ? one.layout.nodes : {})).toEqual(["store"]);
   });
 });
