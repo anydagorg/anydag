@@ -427,6 +427,7 @@ the page does) found F-48.
 | F-46 | PR18 | A vault path too long for the disk is a 500 | swallowed failure | low | #913 |
 | F-47 | PR18 | A folder made where a file is, or a name through a file, is a 500 | swallowed failure | low | #914 |
 | F-48 | PR19 | A task set to a project no note has: the route writes it, `task_set` refuses it | wrong state allowed | low | #918 |
+| F-72 | SM-SAVE | *Keep mine* on a note's conflict whose file was then deleted leaves it failed for good, not saying the file is gone | wrong state | minor | #961 |
 
 ### F-40 — Two writes to an event at once under one base both land
 
@@ -489,3 +490,10 @@ the page does) found F-48.
 - **Expected:** the two answer alike. **Actual:** the route writes `project: Launch`, a project no note has; the tool refuses "no project `Launch`". A page whose picker is stale writes it.
 - **Where:** `server/routes/docs.ts`, `/__board/task`, writes `project` as given; `server/mcp/tools.ts`, `projectLine`, resolves it first.
 - **Test:** `qa/server/mcp.test.ts` › *F-48*; the PR19 run keeps the sequence out (`projectGone`). **Issue:** #918.
+
+### F-72 — *Keep mine* on a conflict whose file was then deleted leaves the note failed for good
+
+- **Steps:** another writer changes a note twice, so it asks (a conflict); the person types, picks *Use theirs*, and time passes; another writer deletes the file; the person picks *Keep mine* and types once more. Found by the nightly's deep run (seed `1014508386`, 5059 cases in).
+- **Expected:** the note says its file is gone, with Restore or Save as a new note (#926), as it does when the file is deleted without a conflict. **Actual:** *Keep mine* writes with the old base: 409, then 404, then 404 on the next typing. The page stays "failed, not retrying" with the server healthy.
+- **Where:** the note's save loop, the answer to a write made from a conflict's *Keep mine* (compare #450, fixed by #853, which handled the plain save's 404).
+- **Test:** `qa/props/save-model.test.ts` › *F-72*; the property skips this look (`HELD`). **Issue:** #961.

@@ -309,6 +309,12 @@ const HELD: { finding: string; holds(e: Broken): boolean }[] = [
     finding: "F-16",
     holds: (e) => e.property === "P3" && e.stand === "saved" && !e.gone && e.steps.includes("useTheirs"),
   },
+  {
+    /* F-72 (#961): *Keep mine* on a conflict whose file was then deleted is refused 404, and the note stays
+       "failed, not retrying" instead of saying the file is gone. */
+    finding: "F-72",
+    holds: (e) => e.kind === "note" && e.property === "P4" && e.stand === "failed" && e.gone && puts(e).at(-1) === 404,
+  },
 ];
 
 describe.each(KINDS)("SM-SAVE, the %s", (kind) => {
@@ -610,6 +616,19 @@ describe("findings", () => {
       tick(50),
       outside(0),
       useTheirs(),
+    ]),
+  );
+  finding("F-72", 961, "Keep mine on a note's conflict whose file was then deleted says the file is gone", () =>
+    /* P4: the *Keep mine* write meets a 409, then a 404 each time; the page stays "failed, not retrying". Seed 1014508386. */
+    replay("P4", "note", order(1, 2, 3, 4, 6, 5, 7, 8, 9, 10, 12, 11, 13, 15, 14, 16, 17, 18, 20, 19, 21, 23, 24, 25, 22, 26), [
+      outside(0),
+      keepMine(),
+      outside(0),
+      type(0),
+      useTheirs(),
+      tick(1_000),
+      remove(),
+      keepMine(),
     ]),
   );
 });
