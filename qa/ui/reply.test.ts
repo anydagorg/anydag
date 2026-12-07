@@ -47,8 +47,8 @@ describe("PR15 a reply lands only on the file it was asked for", () => {
     async () => {
       await fc.assert(
         fc.asyncProperty(fc.scheduler(), fc.array(step, { maxLength: 25 }), async (s, steps) => {
-          /* F-18 and F-19 are held: a board opened in the tab in front lets what is in flight land
-             first (`settled` in `page.ts`). Everything else is drawn as it comes. */
+          /* F-19 is held: a board opened in the tab in front lets what is in flight land first
+             (`settled` in `page.ts`). Everything else is drawn as it comes. */
           const run = await runPage(s, steps, { settled: true });
           expect(told(run)).toEqual({ broken: [], sent: run.sent, words: run.words });
         }),
@@ -83,17 +83,19 @@ describe("findings", () => {
    */
 
   /*
-   * Found at QA_SEED=827 with the steps narrowed to opening, rewrite, accept and replies, after 291
-   * runs, shrunk five times. *Change with AI* is asked on A's `#svc` while C is loading; C's read
-   * answers, then the model's; the preview stands on C's `#svc`, and Accept writes A's draft into C.
+   * Found at QA_SEED=827 after 291 runs, shrunk five times. *Change with AI* is asked on A's `#svc`
+   * while C is loading; C's read answers, then the model's. Fixed by #585: the board switch takes the
+   * question still out with it, so there is no preview on C and Accept writes nothing.
    */
-  finding("F-18", 585, "a rewrite answered after a board switch is not accepted onto the new board", async () => {
-    const run = await replay(
-      [1, 2, 3, 4], // get A, get C, generate (the rewrite), patch C
+  it("F-18 (#585) a rewrite answered after a board switch is not accepted onto the new board", async () => {
+    const run = await runPage(
+      fc.schedulerFor([1, 2, 3]), // get A, get C, generate (the rewrite, aborted)
       [{ k: "reply" }, { k: "open", file: "C", tab: false }, { k: "rewrite" }, { k: "reply" }, { k: "reply" }, { k: "accept" }],
     );
-    expect(run?.broken).toEqual([]);
-    expect(run?.files.C).toBe(boardText("C"));
+    expect(run.broken).toEqual([]);
+    expect(run.sent).not.toContain("POST patch C");
+    expect(run.files.A).toBe(boardText("A"));
+    expect(run.files.C).toBe(boardText("C"));
   });
 
   /*

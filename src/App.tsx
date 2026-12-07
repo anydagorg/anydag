@@ -28,6 +28,7 @@ import {
   useSavedComponents,
   FILE_KINDS,
   type BoardTree,
+  type Doc,
   type FileKind,
   type LoadProblem,
 } from "@/board/useBoard";
@@ -3295,7 +3296,14 @@ function BoardApp({
    * the file was never part of the mechanism.
    */
   const [pending, setPending] = useState(false);
-  const [preview, setPreview] = useState<{ id: string; draft: Draft; lost: string[]; unparsed: boolean } | null>(null);
+  /* `on` is the board the rewrite was asked on: Accept writes there or nowhere (#585). */
+  const [preview, setPreview] = useState<{
+    id: string;
+    draft: Draft;
+    lost: string[];
+    unparsed: boolean;
+    on: Doc | null;
+  } | null>(null);
   const [refusal, setRefusal] = useState<{ message: string; reason?: LlmReason; detail?: DraftDiagnostic[] } | null>(null);
   /* The item a request or a refusal is about, so the toolbar can stand beside it after the
      selection has moved on. */
@@ -3322,6 +3330,7 @@ function BoardApp({
       rewriteCtl.current?.abort();
       const cancel = new AbortController();
       rewriteCtl.current = cancel;
+      const on = editor.ctl.doc();
       setPreview(null);
       setRefusal(null);
       setRunFor(ids[0]!);
@@ -3344,7 +3353,7 @@ function BoardApp({
               detail: out.diagnostics.length ? out.diagnostics : undefined,
             });
           }
-          setPreview({ id: ids[0]!, draft: out.draft, lost: out.lost, unparsed: out.unparsed });
+          setPreview({ id: ids[0]!, draft: out.draft, lost: out.lost, unparsed: out.unparsed, on });
         })
         .catch((e: Error) => {
           if (cancel.signal.aborted) return;
@@ -3369,7 +3378,7 @@ function BoardApp({
      and Accept is still there to try again. */
   const onAccept = useCallback(() => {
     if (!preview) return;
-    void editor.ctl.applyRewrite(preview.id, preview.draft).then((done) => {
+    void editor.ctl.applyRewrite(preview.id, preview.draft, preview.on).then((done) => {
       if (done) {
         /* Both, or a refusal from the attempt before would outlive the proposal it was about and
            the bar would fall back to showing it over a rewrite that has just landed. */
@@ -3552,7 +3561,11 @@ function BoardApp({
   });
   useEffect(() => {
     /* A preview outlives the board it was asked on: switching boards drops it, the way undo's
-       stack does — an answer to a question nobody is asking any more is not worth a card. */
+       stack does — an answer to a question nobody is asking any more is not worth a card. And so
+       does the question still out: its answer would stand on the next board's item with the same
+       id, and Accept would write it there (#585). */
+    rewriteCtl.current?.abort();
+    rewriteCtl.current = null;
     proposed.current?.removeAttribute("data-dag-proposed");
     proposed.current = null;
     setPreview(null);
