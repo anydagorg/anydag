@@ -19,7 +19,7 @@
  * which shakes the top bar's *Read only* pill rather than letting a press do nothing silently.
  */
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { readPref, writeLocal } from "./prefs";
 
@@ -51,13 +51,100 @@ export function lockedAffordance(locked: boolean): {
 }
 
 export function isLocked(): boolean {
-  return readPref(LOCKED) === "1";
+  return !closing && readPref(LOCKED) === "1";
 }
 
 export function setLocked(on: boolean): void {
   if (on === isLocked()) return;
+  if (on) locking();
   writeLocal(LOCKED, on ? "1" : null);
+  was = on;
   dispatchEvent(new CustomEvent(LOCK_CHANGED, { detail: on }));
+}
+
+/* ---------------------------------------------------------------- what was typed before the lock */
+
+/**
+ * **What was being typed when the lock arrives is written, not dropped** (#848). The lock is about
+ * what happens next: a card's text, a panel field, a table cell, a quiz field or a name typed before
+ * it is the person's, as a note's pending text is (its save asks no lock). Each of those editors
+ * registers how to finish what it holds with {@link useBeforeLock}, and is called here, before the
+ * page hears the lock and draws its read-only half — which closes the card, the panel, the cell and
+ * the name box, and draws a quiz as its sheet. While they run, {@link isLocked} still says no, so the
+ * write goes the way leaving the field would have sent it, through the same floor every write asks.
+ *
+ * The order matters, and is why this is not each editor's own `storage` listener: a lock from another
+ * tab is a `storage` event, and the browser renders React between two listeners of one event. So
+ * every listener this module adds — {@link useLocked}'s, and the one here — hears the change through
+ * {@link heard}, and whichever runs first finishes the typing, once, before any page redraws.
+ */
+const finishers = new Set<() => void>();
+/** The lock as it was last heard; `null` until something listened. */
+let was: boolean | null = null;
+/** How many listeners hear the lock change. While there is one, `was` is what it heard; with none, nobody did. */
+let listening = 0;
+const listen = (): void => {
+  if (listening++ === 0) was = readPref(LOCKED) === "1";
+};
+const unlisten = (): void => {
+  listening -= 1;
+};
+/** The finishers are running: the lock has not arrived yet, as far as a write is concerned. */
+let closing = false;
+
+function locking(): void {
+  closing = true;
+  try {
+    for (const finish of [...finishers]) {
+      try {
+        finish();
+      } catch (e) {
+        /* One editor that failed to finish keeps neither the others nor the lock from happening. */
+        queueMicrotask(() => {
+          throw e;
+        });
+      }
+    }
+  } finally {
+    closing = false;
+  }
+}
+
+/** A change of the lock heard, here or from another tab: when it has just turned on, the typing goes first. */
+function heard(): void {
+  const now = readPref(LOCKED) === "1";
+  const before = was;
+  was = now;
+  if (now && before === false) locking();
+}
+
+const onOtherTab = (e: StorageEvent) => {
+  if (e.key === LOCKED || e.key === null) heard();
+};
+
+/**
+ * Register how to finish what this editor holds when the lock arrives: write the draft, commit the
+ * cell, put the name. Called synchronously, before the page redraws read-only, with
+ * {@link isLocked} still `false`; never for a lock that was already on when the editor opened.
+ */
+export function beforeLock(finish: () => void): () => void {
+  if (finishers.size === 0) {
+    listen();
+    addEventListener("storage", onOtherTab);
+  }
+  finishers.add(finish);
+  return () => {
+    if (!finishers.delete(finish) || finishers.size > 0) return;
+    removeEventListener("storage", onOtherTab);
+    unlisten();
+  };
+}
+
+/** {@link beforeLock} for a component, with the latest `finish` it was rendered with. */
+export function useBeforeLock(finish: () => void): void {
+  const latest = useRef(finish);
+  latest.current = finish;
+  useEffect(() => beforeLock(() => latest.current()), []);
 }
 
 export function toggleLock(): void {
@@ -80,14 +167,23 @@ export function mayEdit(): boolean {
 }
 
 function subscribe(onChange: () => void): () => void {
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === LOCKED || e.key === null) onChange();
+  listen();
+  /* `heard` first: what was being typed is written before this page redraws read-only. */
+  const onLock = () => {
+    heard();
+    onChange();
   };
-  addEventListener(LOCK_CHANGED, onChange);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key !== LOCKED && e.key !== null) return;
+    heard();
+    onChange();
+  };
+  addEventListener(LOCK_CHANGED, onLock);
   addEventListener("storage", onStorage);
   return () => {
-    removeEventListener(LOCK_CHANGED, onChange);
+    removeEventListener(LOCK_CHANGED, onLock);
     removeEventListener("storage", onStorage);
+    unlisten();
   };
 }
 

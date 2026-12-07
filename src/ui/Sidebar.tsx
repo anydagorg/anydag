@@ -141,7 +141,7 @@ import { rowLine } from "@/sync/status";
 import { useSyncStatus } from "@/sync/useSyncStatus";
 import { useSyncWork } from "@/sync/work";
 import { installUpdate, updateWaiting, useUpdates } from "./updates";
-import { LOCK_HINT, lockedAffordance, refuseLocked, useLocked } from "@/settings/lock";
+import { LOCK_HINT, lockedAffordance, refuseLocked, useBeforeLock, useLocked } from "@/settings/lock";
 import { useFeatures } from "@/features";
 import { dragRoom } from "./giveWay";
 import {
@@ -3201,6 +3201,11 @@ function NameBox({
   }, []);
   const v = text.trim();
   const wrong = v && v !== value ? check(v) : null;
+  /* The lock closes the box, and blur would abandon it: a name typed before the lock is put, as
+     Enter would put it (#848). One that would be refused is left as it was. */
+  useBeforeLock(() => {
+    if (v && v !== value && !wrong) onDone(v);
+  });
   return (
     <span className="dag-sidebar__namebox">
       <input

@@ -11,6 +11,7 @@ import { removeEdge } from "@/dsl/restate";
 import { fromMermaid } from "@/dsl/from-mermaid";
 import { detectMermaid } from "@/dsl/mermaid";
 
+import { useBeforeLock } from "@/settings/lock";
 import { RepairBox } from "@/ui/Problems";
 import type { Problem } from "@/ui/problemList";
 
@@ -121,6 +122,16 @@ export function Inspector({
   }, [item.body]);
 
   useEffect(() => () => flush(), [flush]);
+
+  /* The lock closes the panel (#848). Before it does, what was typed is written as leaving would
+     write it: the field with the caret is left — a property line is written on its blur — and the
+     source box's draft goes now rather than at the end of its quarter second, when it would be refused. */
+  const root = useRef<HTMLElement>(null);
+  useBeforeLock(() => {
+    const at = document.activeElement;
+    if (at instanceof HTMLElement && root.current?.contains(at)) at.blur();
+    flush();
+  });
 
   const onChange = (body: string) => {
     setDraft(body);
@@ -246,7 +257,7 @@ export function Inspector({
   const showSource = !links && !prose && !diagram;
 
   return (
-    <aside className="dag-inspector" data-dag-inspector="" aria-label={`Edit ${item.id}`}>
+    <aside ref={root} className="dag-inspector" data-dag-inspector="" aria-label={`Edit ${item.id}`}>
       <header className="dag-inspector__head">
         <span className="dag-inspector__type" data-dag-inspector-type={item.type}>
           {itemName(item.type)}
