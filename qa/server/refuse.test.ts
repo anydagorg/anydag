@@ -822,9 +822,8 @@ describe("findings", () => {
       ["/__board/patch?name=b", { ops: [42] }, "ops[0]"],
     ] as const) {
       const { a, before, bytes } = await post(at, body);
-      expect(`${a.status} ${JSON.stringify(a.body)}`, `${at} ${JSON.stringify(body)}`).toMatch(
-        new RegExp(`^400 \\{"error":"\`${field.replace(/[[\]]/g, "\\$&")}\` is `),
-      );
+      const got = `${a.status} ${said(a)}`;
+      expect(got.startsWith(`400 \`${field}\` is `), `${at} ${JSON.stringify(body)} → ${got}`).toBe(true);
       expect(bytes, `${at} ${JSON.stringify(body)} wrote`).toEqual(before);
     }
   });
