@@ -435,9 +435,13 @@ test("at 800px the panel is a drawer over the page, closed by Escape or a press 
   /* The page keeps the whole window; the drawer lies over its right edge. */
   await expect.poll(() => widthOf(page, ".dag-docs__pages")).toBe(800);
   await expect.poll(() => widthOf(page, ".dag-viewport")).toBe(800);
-  const box = (await frame(page).boundingBox())!;
-  expect(Math.round(box.x + box.width)).toBe(800);
-  expect(Math.round(box.width)).toBe(360);
+  /* The panel arrives by sliding in (`dag-arrive-right`): its box is its own only once that has finished. */
+  await expect
+    .poll(async () => {
+      const box = (await frame(page).boundingBox())!;
+      return [Math.round(box.x + box.width), Math.round(box.width)];
+    })
+    .toEqual([800, 360]);
 
   /* Escape from inside it closes it, and the focus goes back to the button that opens it. */
   await page.locator("[data-dag-sidepanel-grip]").focus();

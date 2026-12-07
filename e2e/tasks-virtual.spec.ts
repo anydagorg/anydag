@@ -73,6 +73,10 @@ test("a long list draws only the rows in view, and every task still counts", asy
 });
 
 test("J walks past the rows that were drawn, and the focused row survives a scroll", async ({ page }) => {
+  /* Each J is about 50 ms of the page's own work on a 400-row list (a plain key is 1 ms), so eighty of
+     them are seven seconds on a laptop and past thirty on a loaded CI runner: the test is slow by
+     what it asks, and gets the time that takes (#952). */
+  test.slow();
   await openList(page);
   await row(page, 0).locator("[data-dag-task-open]").focus();
   /* Eighty rows on is past the window drawn when the list opened. */
