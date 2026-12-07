@@ -167,9 +167,9 @@ server, the page and the CLI share; the spec is *Turning into another kind* in
   under it. A project made a task again leaves its tasks naming it, said under their *Project* row.
 - **`POST /__board/turn {name, to, base?, week?}`** (`server/routes/turn.ts`; `week` is a note
   dropped on *This week*, *The keys and the drags*) and the MCP tool
-  `turn_into {name, to}`. The note's first read is held to `base` when one is sent — a stale one is a
-  409 with the text that won — and a conflict after it is recomputed, `/__board/task`'s way; each
-  sub-task is written under its own sha1, and one that kept changing is answered in `missed`, the
+  `turn_into {name, to}`. With a `base` the note is written once over that text — a stale one, before
+  the write or while it lands, is a 409 with the text that won (#907) — and with none a conflict is
+  recomputed, `/__board/task`'s way; each sub-task is written under its own sha1, and one that kept changing is answered in `missed`, the
   tag rename's rule. A project's name another project has is refused (`project-name-taken`). **A
   conversion that would not take is refused before a byte is written** (#815): the route holds what
   `turnInto` returns to the kind asked for, and a note whose frontmatter YAML cannot read
@@ -1591,6 +1591,10 @@ Eighteen things are load-bearing:
   - An occurrence's **date** is what `skip:` names and what `until:` is compared with.
     An `until:` before the start is therefore no occurrence at all: a file written by hand that way
     is read as a series on no day, and every writer refuses to make one (#818, `untilProblem`).
+- **A write under a `base` is never redone** (#907). `POST /__board/event {name, …, base?}` with a
+  `base` is one conditional write over that text (`writeEdit` in `server/http.ts`, a hand-over's way
+  too): a file that moved, before the request or while it ran, is a 409 with the `base` and `text`
+  that won. With none, the lines are recomputed over whatever beat them.
 - **Moving or changing one occurrence asks *this one* or *all*.** On the calendar, an occurrence
   (`CalItem.occurrence`, its series in `CalItem.series`, `name` the series' file — so a click opens the
   series) is dragged in a month like any event, and **where it is let go a menu asks** — `ScopeMenu`, the item
@@ -1603,7 +1607,8 @@ Eighteen things are load-bearing:
   titled as the series and named `<title> <date>`, its `project:` line kept so it stays in the series'
   project (#719) — and then **the series with the date in its
   `skip:`, over the sha1 it read**. If that second write is refused the server deletes the copy and
-  answers 409, *nothing was written*; if even that fails it says, in words, which two files to look
+  answers 409, *nothing was written*, with the series' `base` and `text` as they are now; if even
+  that fails it says, in words, which two files to look
   at. The page shows a refusal in a toast (`data-dag-calendar-refused`). In MCP, `event_set` takes
   `scope: "this" | "all"` — **required when the event repeats** — and `date` for *this one*;
   `event_create` takes `repeat` and `until`, and `event_list` reports `repeat` (rule, `until`,

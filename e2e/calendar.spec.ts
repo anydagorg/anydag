@@ -432,6 +432,36 @@ test("a time typed first is the event's, on the day pressed; 3 things to buy is 
   expect(read("3 things to buy")).toMatch(joined("kind: event\\nstart: 2031-03-12\\n"));
 });
 
+test("a create that did not land keeps the row and its words and says why, and Enter again makes it (#611)", async ({ page }) => {
+  await week(page);
+  await pressDay(page, "2031-03-12");
+  await rowOn(page, "2031-03-12");
+  await rowWords(page).fill("9:00 Launch");
+  const create = (url: URL) => url.pathname === "/__board/create";
+  const problem = page.locator("[data-dag-cal-add-problem]");
+
+  /* Refused in the server's words, and then no server at all. */
+  await page.route(create, (route) => route.fulfill({ status: 400, json: { error: "That name is refused." } }));
+  await rowWords(page).press("Enter");
+  await expect(problem).toHaveText("That name is refused.");
+  await expect(rowWords(page)).toHaveValue("9:00 Launch");
+  await page.unroute(create);
+  await page.route(create, (route) => route.abort("connectionrefused"));
+  await rowWords(page).press("Enter");
+  await expect(problem).toHaveText("The server did not answer. Try again.");
+  await rowOn(page, "2031-03-12");
+  await expect(rowWords(page)).toHaveValue("9:00 Launch");
+  expect(read("Launch")).toBe("");
+
+  await page.unroute(create);
+  await rowWords(page).press("Enter");
+  await expect(made(page, "Launch")).toBeFocused();
+  await expect(newRow(page)).toHaveCount(0);
+  expect(read("Launch")).toContain("start: 2031-03-12T09:00");
+  /* Chromium prints each of the two failed requests in its own words. */
+  problems = problems.filter((p) => !p.startsWith("Failed to load resource"));
+});
+
 test("a row left empty makes no file, Escape leaves nothing, and a row with a name stays", async ({ page }) => {
   await week(page);
   /* Nothing in hand and today elsewhere: the day the week is around. */
