@@ -128,6 +128,10 @@ export function Inspector({
   }, [item.body]);
 
   useEffect(() => () => flush(), [flush]);
+  /* Undo and Redo send what is typed before they choose (#603): pressed inside the quarter second,
+     they took back the edit before this one, and this one's write then cleared the redo stack. */
+  const { holdDraft } = editor;
+  useEffect(() => holdDraft(flush), [holdDraft, flush]);
 
   /* The lock closes the panel (#848). Before it does, what was typed is written as leaving would
      write it: the field with the caret is left — a property line is written on its blur — and the

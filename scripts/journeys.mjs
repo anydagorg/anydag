@@ -213,6 +213,7 @@ export const JOURNEYS = {
       "board-not-saved.spec.ts",
       "pointercancel.spec.ts",
       "undo-burst.spec.ts",
+      "undo-panel.spec.ts",
     ],
     qa: ["qa/ui/reply.test.ts", "qa/props/files.test.ts"],
     bar: { B1: true },

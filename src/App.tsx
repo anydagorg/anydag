@@ -4010,6 +4010,7 @@ function BoardApp({
               toBoard={editor.toBoard}
               onChange={(id, body, on) => void editor.setBody(id, body, on)}
               onDone={editor.stopWriting}
+              holdDraft={editor.holdDraft}
             />
           ) : null}
 

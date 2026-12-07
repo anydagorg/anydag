@@ -668,6 +668,13 @@ export interface Editor {
    */
   setBody(id: string, body: string, on?: Doc | null, leaving?: boolean): Promise<boolean>;
   /**
+   * A writer that holds a typed edit back before sending it (the panel's and a card's debounce)
+   * says so here: `flush` sends it at once, and Undo and Redo call it before they choose, so the
+   * edit is an entry like any other and never the reason the one before it is taken back (#603).
+   * Returns the way to let go.
+   */
+  holdDraft(flush: () => void): () => void;
+  /**
    * Change several things about an item at once — its type, its body, its fence attributes.
    *
    * One op, so one history entry: converting a Mermaid paste changes all three and a person
@@ -1039,7 +1046,7 @@ export function useEditor({
 
   /* ---- writing ---- */
 
-  const commit = useCallback(
+  const send = useCallback(
     async (ops: PatchOp[], key?: string, on?: Doc | null, leaving?: boolean): Promise<boolean> => {
       /* The lock's floor: whatever got this far without being refused stops here. */
       if (lockedRef.current) return refuseLocked();
@@ -1058,6 +1065,12 @@ export function useEditor({
       return true;
     },
     [history],
+  );
+  /* Held (`History.hold`, #603): an undo pressed while this is out waits for it to land. */
+  const commit = useCallback(
+    (ops: PatchOp[], key?: string, on?: Doc | null, leaving?: boolean): Promise<boolean> =>
+      history.hold(send(ops, key, on, leaving)),
+    [history, send],
   );
 
   /**
@@ -1106,7 +1119,7 @@ export function useEditor({
   /** A whole version of the file: the write, its undo entry, and the sentence when it is refused. */
   const putText = useCallback(
     async (text: string): Promise<string | null> => {
-      const w = await handleRef.current.put(text);
+      const w = await history.hold(handleRef.current.put(text));
       if (!w) return "the file changed underneath. Try again";
       history.push(w.before, w.after);
       setTick((t) => t + 1);
@@ -4102,6 +4115,7 @@ export function useEditor({
     (id: string, body: string, on?: Doc | null, leaving?: boolean) => commit([{ id, body }], `body:${id}`, on, leaving),
     [commit],
   );
+  const holdDraft = useCallback((flush: () => void) => history.draft(flush), [history]);
   const setAttrs = useCallback(
     (id: string, attrs: Record<string, AttrValue | null>) =>
       void commit([{ id, attrs }], `attrs:${id}:${Object.keys(attrs).join(",")}`),
@@ -4681,6 +4695,7 @@ export function useEditor({
     close,
     leave,
     setBody,
+    holdDraft,
     setAttrs,
     setMeta,
     repair,
