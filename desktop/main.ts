@@ -24,7 +24,8 @@ import { homeDir } from "../server/home";
 import { stopChild, watchChild } from "./child";
 import { channelFeed, RELEASES } from "./feed";
 import { forward } from "./forward";
-import { serverHasStarted } from "./launch";
+import { deadlineFor, startedPort, startUntilUp } from "./launch";
+import { startingPage } from "./starting";
 import { createUpdates, isUpdateChannel, type UpdateChannel, type Updates, versionChannel } from "./updates";
 
 /* -- what the app ships, and where it finds it --------------------------------------------- */
@@ -126,7 +127,8 @@ let launchFolder: string | null = null;
 /** Spawn `anydag-server.mjs` with Electron's own binary as Node — one runtime shipped, no Node of
  *  its own. `--no-page` because this process serves `dist/` itself; `--port 0` because the system
  *  picks, and the server says the number back on stdout and in its server.json — which is believed
- *  only for this child (`launch.ts`), never for a file an earlier server left behind. */
+ *  only for this child (`launch.ts`), never for a file an earlier server left behind. A start that
+ *  fails throws, with its child stopped. */
 async function startServer(folder: string | null): Promise<void> {
   serverToken = randomBytes(32).toString("base64url");
   const args: string[] = [serverBundle()];
@@ -152,25 +154,100 @@ async function startServer(folder: string | null): Promise<void> {
   me.stderr?.setEncoding("utf8");
   me.stderr?.on("data", (chunk: string) => console.error(`anydag-server: ${chunk}`));
   /* Each handler is about `me`, the child it was set on: a restart's old server that reports its exit
-     after the new one is up is not the server going (#629, `desktop/child.ts`). */
+     after the new one is up is not the server going (#629, `desktop/child.ts`). Nor is the exit of one
+     that never got up: that is a failed start, which the wait below reports. */
+  let up = false;
   watchChild(
     me,
     () => child,
     (code, signal) => {
-      if (quitting) return;
+      if (quitting || !up) return;
       console.error(`anydag: the server went (${code ?? signal}) — leaving with it.`);
       child = null;
       app.quit();
     },
-    (e) => {
-      console.error(`anydag: could not spawn the server: ${e.message}`);
-      if (!quitting && !SMOKE) dialog.showErrorBox("AnyDag", `The server could not start:\n${e.message}`);
-      app.quit();
+  );
+  const translated = app.runningUnderARM64Translation;
+  const since = Date.now();
+  try {
+    serverPort = await startedPort(me, { token: serverToken, home: homeDir(), timeoutMs: deadlineFor(translated) });
+  } catch (e) {
+    /* A silent child is not left running: it could still open the vault behind the person's back. */
+    await stopServer();
+    throw e;
+  }
+  up = true;
+  say(`the server said its port after ${((Date.now() - since) / 1000).toFixed(1)} s${translated ? " (translated)" : ""}`);
+}
+
+/* -- starting, and a start that failed ------------------------------------------------------ */
+
+/** How long a start may take before a window says so: a healthy one is over by then, and a window that
+ *  only flashes by tells nobody anything. */
+const STARTING_AFTER_MS = 1_500;
+
+let startingWindow: BrowserWindow | null = null;
+
+function showStarting(restart: boolean): void {
+  if (quitting || (startingWindow && !startingWindow.isDestroyed())) return;
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 850,
+    title: "AnyDag",
+    show: false,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  startingWindow = win;
+  win.once("ready-to-show", () => win.show());
+  /* As `createWindow` does: a hidden window may never paint. */
+  win.webContents.once("did-finish-load", () => win.show());
+  void win.loadURL(startingPage({ restart, translated: app.runningUnderARM64Translation }));
+  say("still starting — saying so in a window");
+}
+
+/** Only once there is another window, or a restart is over: with none left, the app quits. */
+function closeStarting(): void {
+  const win = startingWindow;
+  startingWindow = null;
+  if (win && !win.isDestroyed()) win.destroy();
+}
+
+/**
+ * Start the server, saying so while it is slow, and when it fails say that with a next step: *Try
+ * again* or *Quit* (#935). `false` when the app is leaving instead. The smoke run has nobody to ask.
+ */
+function startOrAsk(folder: string | null, restart: boolean): Promise<boolean> {
+  return startUntilUp(
+    async () => {
+      const slow = setTimeout(() => showStarting(restart), STARTING_AFTER_MS);
+      try {
+        await startServer(folder);
+      } finally {
+        clearTimeout(slow);
+      }
+    },
+    async (why) => {
+      /* Quit while it was starting: the stopped child is not a failure to report. */
+      if (quitting) return false;
+      if (SMOKE) throw why;
+      console.error(`anydag: ${why.message}`);
+      const options: Electron.MessageBoxOptions = {
+        type: "error",
+        message: restart ? "AnyDag's server did not start again" : "AnyDag could not start",
+        detail: `${why.message[0].toUpperCase()}${why.message.slice(1)}.\n\nYour files are as you left them.`,
+        buttons: ["Try again", "Quit"],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      };
+      const owner = startingWindow ?? BrowserWindow.getFocusedWindow();
+      const { response } = await (owner ? dialog.showMessageBox(owner, options) : dialog.showMessageBox(options));
+      if (response === 0 && !quitting) return true;
+      quitting = true;
+      app.exit(1);
+      return false;
     },
   );
-  const port = await serverHasStarted(me.stdout, { pid: me.pid, token: serverToken, home: homeDir() });
-  if (!port) throw new Error("the server never said its port (20 s)");
-  serverPort = port;
 }
 
 /**
@@ -191,7 +268,8 @@ function restartServer(): Promise<void> {
       /* not answering: start it on the launch folder alone */
     }
     await stopServer();
-    await startServer(launchFolder);
+    if (!(await startOrAsk(launchFolder, true))) return;
+    closeStarting();
     for (const folder of open) {
       if (folder === launchFolder) continue;
       await net
@@ -202,6 +280,9 @@ function restartServer(): Promise<void> {
         })
         .catch(() => undefined);
     }
+    /* A deep link that arrived while there was no server. */
+    if (coldLink) handleInvocation([coldLink]);
+    coldLink = null;
   })().finally(() => {
     restarting = null;
   });
@@ -213,11 +294,13 @@ function restartServer(): Promise<void> {
  * the server going. Closing the channel is the server's own `quit` (`server/main.ts`) on every
  * system; SIGTERM is the same on the two that have one, for a server started before it listened to
  * the channel. Two seconds to leave, then SIGKILL — and the stop waits for that exit too, at most two
- * more, so a restart spawns the next server after the old one is gone (`stopChild`).
+ * more, so a restart spawns the next server after the old one is gone (`stopChild`). Its port is
+ * nobody's from here on, whatever the next start does.
  */
 async function stopServer(): Promise<void> {
   const said = child;
   child = null;
+  serverPort = 0;
   if (said) await stopChild(said);
 }
 
@@ -451,12 +534,16 @@ function createWindow(vaultId: string, search: string): BrowserWindow {
   win.on("closed", () => {
     if (windows.get(vaultId) === win) windows.delete(vaultId);
   });
-  win.once("ready-to-show", () => win.show());
+  win.once("ready-to-show", () => {
+    win.show();
+    closeStarting();
+  });
   /* A window that never paints never fires `ready-to-show` — and a hidden window is throttled,
      so nothing paints. The page landing is the other place the window becomes visible. */
   win.webContents.once("did-finish-load", () => {
     if (!win.isVisible() && !win.isDestroyed()) win.show();
     win.focus();
+    closeStarting();
   });
   void win.loadURL(appUrl(search));
   return win;
@@ -608,7 +695,9 @@ function trusted(request: Request): boolean {
 async function handleProtocol(request: Request): Promise<Response> {
   const url = new URL(request.url);
   if (isApiPath(url.pathname) && !trusted(request)) return new Response("not from the page", { status: 403 });
-  if (serverPort > 0 && isApiPath(url.pathname)) {
+  if (isApiPath(url.pathname)) {
+    /* Between a stop and a start there is no server, and no page to hand out in its place. */
+    if (serverPort === 0) return new Response("anydag: the server is not answering", { status: 502 });
     try {
       /* Not `net.fetch`: Chromium's six connections to a host, and a stream the page closed that was
          never let go, are what blanked a note and froze the sidebar (#123) — see `forward.ts`. */
@@ -797,9 +886,9 @@ async function runSmoke(win: BrowserWindow): Promise<void> {
     if (board === null) say(`no board file in \`${launchFolder}\` — the bare page is what is waited on`);
   }
   const url = appUrl(board === null ? "" : `?board=${encodeURIComponent(board)}`);
-  /* Generous: a cold x64 build under Rosetta spends most of a minute being translated. A healthy
-     run leaves the moment the page says it is drawn. */
-  const deadline = Date.now() + 90_000;
+  /* Generous: a cold x64 build under Rosetta draws its first page while still being translated — about
+     a minute of the nightly's 3 min 8 s. A healthy run leaves the moment the page says it is drawn. */
+  const deadline = Date.now() + (app.runningUnderARM64Translation ? 240_000 : 90_000);
   let ready: string | null = null;
   try {
     await win.loadURL(url);
@@ -827,6 +916,7 @@ async function runSmoke(win: BrowserWindow): Promise<void> {
 
 app.on("second-instance", (_event, argv) => {
   if (serverPort > 0) handleInvocation(argv);
+  else startingWindow?.show();
 });
 /* macOS gives a deep link as an event, never an argv — and a cold one arrives before the server
    has said its port, so it is kept for `whenReady` rather than dropped. */
@@ -844,6 +934,11 @@ app.on("window-all-closed", () => {
 app.on("activate", () => {
   /* The dock icon is there again: the vault-less window comes back. */
   if (SMOKE) return;
+  /* No server yet: a window now would have nothing behind it. */
+  if (serverPort === 0) {
+    startingWindow?.show();
+    return;
+  }
   openTarget({ vault: null, rest: new URLSearchParams(), doc: false });
 });
 
@@ -1074,7 +1169,7 @@ async function whenReady(): Promise<void> {
      `safeStorage`, which throws before ready — and `storeKey` then fell back to writing the home
      secret merely encoded, on every first launch. Windows and the scheme's handler need it too. */
   await app.whenReady();
-  await startServer(launchFolder);
+  if (!(await startOrAsk(launchFolder, false))) return;
   /* Before any window: the page asks for the state as it loads. */
   makeUpdates();
 
@@ -1101,6 +1196,7 @@ async function whenReady(): Promise<void> {
     return;
   }
   const link = coldLink ?? process.argv.find((a) => typeof a === "string" && a.startsWith(`${SCHEME}://`));
+  coldLink = null;
   const target = link ? deepTargetOf(link) : null;
   if (target) openTarget(target);
   else if (launchFolder) {

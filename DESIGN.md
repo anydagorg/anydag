@@ -1356,6 +1356,11 @@ could not be read says so in the same place in the alert role, with *Try again* 
 the same way at its own width. A read that fails before the app mounts — the saved settings — is one toast, told once. A
 state's own `h1` is the page's one title; a state inside a page that already has one is an `h2`.
 
+**The desktop app starting slowly** says it in the same form, in a window of its own before there is
+a page to say it in (`desktop/starting.ts`): the heading and one sentence in the Paper theme the
+system asks for, no actions and no spinner. A start that fails is the system's own dialog, with *Try
+again* and *Quit*.
+
 **A failed file's header says what was asked for** (#860, decision 3.2: *a header holds where you
 are*). A board, note, quiz or table that could not be opened keeps the page header, and the header
 names the file as it was asked for — its path as the page's query gave it — and carries the `⋯`.
