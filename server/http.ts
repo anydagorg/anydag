@@ -52,9 +52,11 @@ export async function bodyOf(c: Context): Promise<Record<string, unknown>> {
 
 /**
  * The JSON body read through its schema (`server/schema/`), the one the OpenAPI document is generated
- * from: `bodyOf`, then each field by the route's own check, which refuses as the route did. A field's
- * reader throws its `Http` itself, so the first refusal in the order the fields are declared is the
- * one sent; an issue zod finds on its own (none of `field`'s) is a 400 with zod's sentence.
+ * from: `bodyOf`; then every field's type, a field of a type its schema does not take a 400 naming it
+ * (`body` in `server/schema/fields.ts`); then each field by the route's own check, which refuses as the
+ * route did. A field's reader throws its `Http` itself, so the first refusal in the order the fields
+ * are declared is the one sent; an issue zod finds on its own (none of `field`'s) is a 400 with zod's
+ * sentence.
  */
 export async function bodyAs<S extends z.ZodType>(c: Context, schema: S): Promise<z.output<S>> {
   const raw = await bodyOf(c);

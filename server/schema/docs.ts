@@ -101,7 +101,7 @@ export const RenameBody = body(
     name: name(),
     kind: kindOf("Which kind; left out, a board."),
     to: kept(
-      z.string(),
+      z.string().nullable(),
       "The new name; left out or `null`, the same name (a copy is numbered). Only a board lives under `components/`.",
     ),
   },

@@ -103,7 +103,7 @@ the same workers, which have already imported what it imports — the server, th
 | `server/events.test.ts` | event inputs and *this one* through the routes; F-08, fixed | J-EVENTS |
 | `ui/window-row.test.ts` | the window row folded on a phone; F-10, fixed | J-SHELL |
 | `server/stale.test.ts` | PR14: every write route that takes a `base`, two at once against both orders, a stale write a 409 with the winner's text; F-40, F-41, F-42 | J-TASKS, J-EVENTS, J-NOTES |
-| `server/refuse.test.ts` | PR18: every write route's body generated from its OpenAPI schema and bent off it, R1–R5; F-43 to F-47 | — |
+| `server/refuse.test.ts` | PR18: every write route's body generated from its OpenAPI schema and bent off it, R1–R5, and every field of each sent as each type it does not take; F-43 to F-47 | — |
 | `server/mcp.test.ts` | PR19: the same op sequences through the routes and through the MCP tools, the same refusals and files ; F-48 | — |
 | `ui/reply.test.ts` | PR15: a reply lands only on the file it was asked for. The page's board and tab stores in jsdom (`ui/page.ts`), with the scheduler choosing the order of the answers; F-18–F-22 | J-BOARDS, J-SHELL |
 | `props/files.test.ts` | PR12 every kind reads the same in its canonical form, reads back the same, and a no-op writer leaves every byte; PR13 a board edit touches only its span (CRLF, mixed endings, a mark); F-32 | J-FILES, J-CANVAS |
@@ -237,9 +237,9 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-40 | #907 | `server/stale.test.ts` | `it.fails` |
 | F-41 | #908 | `server/stale.test.ts` | `it.fails` |
 | F-42 | #909 | `server/stale.test.ts` | `it.fails` |
-| F-43 | #910 | `server/refuse.test.ts` | `it.fails` |
+| F-43 | #910 | `server/refuse.test.ts` | fixed (#910's PR): a plain test with #425's and #556's cases, PR18 asks a 400 naming the field, and a sweep sends every field each other type |
 | F-44 | #911 | `server/refuse.test.ts` | `it.fails` |
-| F-45 | #912 | `server/refuse.test.ts` | `it.fails` |
+| F-45 | #912 | `server/refuse.test.ts` | fixed (#910's PR): a plain test, and `UNLISTED_400` is gone from the PR18 run |
 | F-46 | #913 | `server/refuse.test.ts` | `it.fails` |
 | F-47 | #914 | `server/refuse.test.ts` | `it.fails` |
 | F-48 | #918 | `server/mcp.test.ts` | `it.fails` |
