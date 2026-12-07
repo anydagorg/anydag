@@ -220,6 +220,7 @@ jobs:
   # typescript-eslint's three promise rules (`eslint.config.mjs`) over one program that includes
   # `e2e/` and `desktop/`, which no `tsc` step checks. About 40 s, so it is a job of its own beside the
   # fast tier rather than a step in it, and not in the commit hook.
+  # Its heap limit is in the script (`package.json`, #1031), so this job gets the same as the hook.
   promises:
     name: promises
     runs-on: ubuntu-latest

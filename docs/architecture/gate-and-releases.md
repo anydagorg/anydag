@@ -246,7 +246,10 @@ fails on a file it would change, so run `npm run format` before committing (or l
 Biome extension do it). A whole-tree reformat is its own commit, listed in `.git-blame-ignore-revs`. `npm run lint:promises` is typescript-eslint's
 three promise rules (`no-floating-promises`, `no-misused-promises`, `await-thenable`) over one program
 that includes `e2e/` and `desktop/`, which no `tsc` step checks — about 27 s, so it is CI's `promises`
-job and the pre-push hook's, not the commit hook's. Biome's own promise rules are not used: they infer types without `tsc`, and
+job and the pre-push hook's, not the commit hook's. It runs under `node --max-old-space-size=6144` (#1031): the
+whole-tree program peaks at about 2.7 GB of heap (3.2 GB resident, measured December 2026) and dies under a 2 GB
+limit, which is what Node chose by default on the machine #1031 failed on; the script carries the limit, so CI's job and the hook get it with no `NODE_OPTIONS`.
+Raise it with the measurement when the tree outgrows it. Biome's own promise rules are not used: they infer types without `tsc`, and
 missed an unawaited `fs.readFile()` while flagging correct code. **knip** (`knip.jsonc`) holds the count
 of unused files, exports and dependencies at zero; each exception in it says why.
 

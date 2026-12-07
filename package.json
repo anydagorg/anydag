@@ -52,7 +52,7 @@
     "report:duplication": "node scripts/check-duplication.mjs --report",
     "report:complexity": "node scripts/check-complexity.mjs --report",
     "lint": "biome lint .",
-    "lint:promises": "eslint .",
+    "lint:promises": "node --max-old-space-size=6144 node_modules/eslint/bin/eslint.js .",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "knip": "knip",
