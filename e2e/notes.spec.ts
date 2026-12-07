@@ -741,6 +741,167 @@ test("renaming the open note from the sidebar follows it, and deleting it leaves
   await expect(page.locator("[data-dag-welcome]")).toBeVisible({ timeout: 10_000 });
 });
 
+/*
+ * #607: the open note renamed or moved from the sidebar. The page is keyed by name, so it used to
+ * remount under the new one, and whatever it held — a save in flight, one waiting on its retry, a
+ * question not answered — went to the old name, which answered 404, or was dropped.
+ */
+
+/** Every `put` the page sends, by the name it is sent to, beside the moves, in the order sent. */
+function writesOf(page: Page): string[] {
+  const seen: string[] = [];
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.pathname === "/__board/put") seen.push(`put ${url.searchParams.get("name")}`);
+    else if (/^\/__board\/(rename|retitle|mvdir)$/.test(url.pathname)) seen.push("move");
+  });
+  return seen;
+}
+
+/** Rename a row of the sidebar from its `⋯`: a file's, or a folder's. */
+async function renameRow(page: Page, row: string, more: string, to: string) {
+  await openSidebar(page);
+  await clickOnHover(page, row, `[data-dag-sidebar-more="${more}"]`);
+  await page.locator('[data-dag-sidebar-menu-item="rename"]').click();
+  await page.locator("[data-dag-sidebar-name]").fill(to);
+  await page.keyboard.press("Enter");
+}
+
+/** Hold the first `put` unanswered; resolves once it is out, with what lets it go. */
+async function holdFirstPut(page: Page): Promise<{ sent: Promise<void>; release(): void }> {
+  let release = () => {};
+  const held = new Promise<void>((ok) => (release = ok));
+  let arrived = () => {};
+  const sent = new Promise<void>((ok) => (arrived = ok));
+  let puts = 0;
+  await page.route("**/__board/put?*", async (route) => {
+    if (puts++ === 0) {
+      arrived();
+      await held;
+    }
+    await route.fallback();
+  });
+  return { sent, release };
+}
+
+test("a save in flight when the open note is renamed from the sidebar lands in the renamed file (#607)", async ({ page }) => {
+  const writes = writesOf(page);
+  const put = await holdFirstPut(page);
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(" Typed before the rename.");
+  await put.sent;
+
+  await renameRow(page, `[data-dag-sidebar-file="${name}"]`, name, `${name}-renamed`);
+  /* A fix that saves first is waiting on the held request. */
+  await page.waitForTimeout(500);
+  put.release();
+
+  const renamed = path.join(DIR, `${name}-renamed.note.md`);
+  made.push(renamed);
+  await expect.poll(() => fs.existsSync(renamed), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain("Typed before the rename.");
+  await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 5_000 }).toBe(`${name}-renamed`);
+  /* The page kept its editor and holds the text, and what is typed next goes to the new name. */
+  await endOf(page, "Typed before the rename.");
+  await page.keyboard.type(" And after.");
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain("Typed before the rename. And after.");
+  expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${name}`);
+});
+
+test("a save waiting on its retry when the open note is moved into a folder goes to the moved file (#607)", async ({ page }) => {
+  const folder = `${name}-dir`;
+  fs.mkdirSync(path.join(DIR, folder), { recursive: true });
+  const writes = writesOf(page);
+  /* The old name never takes a save: one waiting on its retry must not end there, or nowhere. */
+  let refused = 0;
+  await page.route("**/__board/put?*", (route) =>
+    new URL(route.request().url()).searchParams.get("name") === name
+      ? (refused++, route.fulfill({ status: 503, body: "restarting" }))
+      : route.fallback(),
+  );
+  try {
+    await open(page);
+    await endOf(page, "The last paragraph.");
+    await page.keyboard.type(" Kept through the move.");
+    await expect(page.locator("[data-dag-note-failed]")).toBeVisible();
+
+    await openSidebar(page);
+    await clickOnHover(page, `[data-dag-sidebar-file="${name}"]`, `[data-dag-sidebar-more="${name}"]`);
+    await page.locator('[data-dag-sidebar-menu-item="move"]').click();
+    await page.locator("[data-dag-sidebar-move-to]").selectOption(folder);
+
+    const moved = path.join(DIR, folder, `${name}.note.md`);
+    await expect.poll(() => fs.existsSync(moved), { timeout: 10_000 }).toBe(true);
+    await expect
+      .poll(() => fs.readFileSync(moved, "utf8"), { timeout: 20_000 })
+      .toContain("The last paragraph. Kept through the move.");
+    expect(fs.readFileSync(moved, "utf8")).toBe(
+      NOTE.replace("The last paragraph.", "The last paragraph. Kept through the move."),
+    );
+    await expect(page.locator("[data-dag-note-failed]")).toHaveCount(0);
+    expect(refused).toBeGreaterThan(0);
+    expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${name}`);
+  } finally {
+    fs.rmSync(path.join(DIR, folder), { recursive: true, force: true });
+  }
+  problems = problems.filter((p) => !/status of 503/.test(p));
+});
+
+test("a save in flight when the open note's folder is renamed from the sidebar lands in the note's new place (#607)", async ({
+  page,
+}) => {
+  const folder = `${name}-dir`;
+  const inner = `${folder}/inner`;
+  fs.mkdirSync(path.join(DIR, folder), { recursive: true });
+  fs.writeFileSync(path.join(DIR, folder, "inner.note.md"), NOTE);
+  const writes = writesOf(page);
+  const put = await holdFirstPut(page);
+  try {
+    await open(page, inner);
+    await endOf(page, "The last paragraph.");
+    await page.keyboard.type(" Typed before the folder moved.");
+    await put.sent;
+
+    await renameRow(page, `[data-dag-sidebar-folder="${folder}"]`, folder, `${folder}-renamed`);
+    await page.waitForTimeout(500);
+    put.release();
+
+    const moved = path.join(DIR, `${folder}-renamed`, "inner.note.md");
+    await expect.poll(() => fs.existsSync(moved), { timeout: 10_000 }).toBe(true);
+    await expect.poll(() => fs.readFileSync(moved, "utf8"), { timeout: 10_000 }).toContain("Typed before the folder moved.");
+    await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 5_000 }).toBe(`${folder}-renamed/inner`);
+    expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${inner}`);
+  } finally {
+    fs.rmSync(path.join(DIR, folder), { recursive: true, force: true });
+    fs.rmSync(path.join(DIR, `${folder}-renamed`), { recursive: true, force: true });
+  }
+});
+
+test("a question not answered when the open note is renamed from the sidebar is still asked, and 'keep mine' writes the renamed file (#607)", async ({
+  page,
+}) => {
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(" Mine.");
+  fs.writeFileSync(file, NOTE.replace("The last paragraph.", "The last paragraph, theirs."));
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible({ timeout: 10_000 });
+
+  await renameRow(page, `[data-dag-sidebar-file="${name}"]`, name, `${name}-renamed`);
+  const renamed = path.join(DIR, `${name}-renamed.note.md`);
+  made.push(renamed);
+  await expect.poll(() => fs.existsSync(renamed), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 5_000 }).toBe(`${name}-renamed`);
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible();
+  await expect(block(page, "The last paragraph. Mine.")).toBeVisible();
+
+  await page.locator("[data-dag-note-keep]").click();
+  await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain("The last paragraph. Mine.");
+  expect(fs.existsSync(file)).toBe(false);
+  problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
 test("space O opens find and run while the caret is not in the text, and is a space while it is", async ({ page }) => {
   await open(page);
   await endOf(page, "The second paragraph.");

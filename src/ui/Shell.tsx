@@ -90,6 +90,7 @@ import { useShellCommands } from "./shellCommands";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
 import { NotRenamedNotices, type NotRenamed } from "./NotRenamed";
 import { UnsavedNotices } from "./UnsavedNotices";
+import { carried, movedTo } from "./carry";
 import { ToastHost } from "./Toast";
 import { TelemetryPrompt } from "@/telemetry/Prompt";
 import { leaveGoneVault } from "@/sync/work";
@@ -832,7 +833,15 @@ export function Shell({
         /* The title is written, and the name follows it where the store settles it — so what is
            open follows too, and a favourite, exactly as a rename always has. */
         const done = guess({ op: "title", kind, name, title });
-        void retitleFileSaying(name, title, kind).then((made) => {
+        /* A note open on a page is carried across it (`carry.ts`, #607): what it holds is written first. */
+        void carried(
+          (n) => kind === "note" && n === name,
+          () =>
+            retitleFileSaying(name, title, kind).then((made) => ({
+              result: made,
+              moved: movedTo(name, "name" in made ? made.name : null),
+            })),
+        ).then((made) => {
           done("name" in made);
           /* A rename that did not land says so, and keeps the title typed for *Try again* (#852). */
           if ("error" in made)
@@ -903,7 +912,10 @@ export function Shell({
       },
       move(kind, name, folder) {
         const done = guess({ op: "move", kind, from: name, to: filedIn(name, folder) });
-        return moveBoard(name, folder, kind).then((made) => {
+        return carried(
+          (n) => kind === "note" && n === name,
+          () => moveBoard(name, folder, kind).then((made) => ({ result: made, moved: movedTo(name, made) })),
+        ).then((made) => {
           done(made !== null);
           if (!made) return false;
           moved({ kind: "file", file: kind, from: name, to: made });
@@ -920,7 +932,13 @@ export function Shell({
           const into = [...had].filter((f) => f === path || f.startsWith(`${path}/`)).map((f) => rebase(f, path, to));
           return into.length ? new Set([...had, ...into]) : had;
         });
-        return moveFolder(path, to).then((got) => {
+        const under = (f: string) => f.startsWith(`${path}/`);
+        return carried(under, () =>
+          moveFolder(path, to).then((got) => ({
+            result: got,
+            moved: (n: string) => ("error" in got || !under(n) ? null : rebase(n, path, got.folder)),
+          })),
+        ).then((got) => {
           done(!("error" in got));
           /* Refused: what the server said, which the sidebar says under the tree. */
           if ("error" in got) return got.error;
