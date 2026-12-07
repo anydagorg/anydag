@@ -50,9 +50,22 @@
   .dag-projectpage .dag-tasks-new:focus-within .dag-tasks-new__hint { display: none; }
 }
 
-/* As a board (#732) its columns stand in the same column of the page, scrolling sideways, each as
-   tall as what it holds up to most of the window, past which its cards scroll in it. */
+/* As a board (#732) its columns scroll sideways, each as tall as what it holds up to most of the
+   window, past which its cards scroll in it. */
 .dag-projectpage > .dag-tasks__columns { flex: none; min-height: 240px; max-height: max(360px, 70vh); padding: 12px 16px 12px 20px; }
+/* On a wide page the board leaves the reading column for the page's whole width (#994); the title and
+   the goal above it keep the column. The note's view is the container, so `100cqi` is the page less
+   its scrollbar, and a flex item wider than its column, centred, reaches out of both sides alike. */
+.dag-note-view:has(.dag-projectpage > .dag-tasks__columns) { container: dag-projectview / inline-size; }
+@container dag-projectview (min-width: 720px) {
+  .dag-projectpage:has(> .dag-tasks__columns) { align-self: center; width: 100cqi; margin-inline: 0; }
+}
+@container dag-projectpage (min-width: 720px) {
+  .dag-projectpage > .dag-tasks__columns { padding-inline: 12px; }
+  .dag-projectpage .dag-tasks__column:not([data-folded]) { flex: 0 0 var(--chrome-board-column); min-width: 0; max-width: none; }
+  .dag-projectpage > .dag-projectpage__said,
+  .dag-projectpage > .dag-projectpage__none { padding-inline: 12px; }
+}
 /* A card brought into view clears the selection's bar, which lies over the foot of the page. */
 .dag-projectpage .dag-tasks__card { scroll-margin-bottom: 64px; }
 @container dag-projectpage (max-width: 539px) {

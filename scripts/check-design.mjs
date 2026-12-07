@@ -496,6 +496,15 @@ for (const reader of COLUMN_READERS)
   if (!rules.some((r) => r.selector === reader && /max-width\s*:\s*var\(--chrome-column\)/.test(r.decls)))
     columnProblems.push(`${reader} does not read the reading column (max-width: var(--chrome-column))`);
 
+/* A list drawn as a board is the page that does not read it (#994): its columns are one set width,
+   `--chrome-board-column`, on the Tasks page and on a project's alike (*A list drawn as a board*). */
+const BOARD_COLUMN_READERS = [".dag-tasks__column:not([data-folded])", ".dag-projectpage .dag-tasks__column:not([data-folded])"];
+if (!rules.some((r) => r.selector === ":root" && /--chrome-board-column\s*:/.test(r.decls)))
+  columnProblems.push("--chrome-board-column is not declared in src/styles/chrome/");
+for (const reader of BOARD_COLUMN_READERS)
+  if (!rules.some((r) => r.selector === reader && /flex\s*:\s*0 0 var\(--chrome-board-column\)/.test(r.decls)))
+    columnProblems.push(`${reader} does not read the board's column width (flex: 0 0 var(--chrome-board-column))`);
+
 /* ---- A project wears no colour (#728, decision T7.2) ---- */
 
 /*
@@ -1301,7 +1310,8 @@ if (keptProblems.length) {
 if (columnProblems.length) {
   console.error(`${columnProblems.length} reading column problem(s):\n`);
   for (const p of columnProblems) console.error(`  ${p}`);
-  console.error("\nText pages share one column, written once as --chrome-column (DESIGN.md, *Home*).");
+  console.error("\nText pages share one column, written once as --chrome-column (DESIGN.md, *Home*), and a board of");
+  console.error("tasks has one width a column, --chrome-board-column (*A list drawn as a board*).");
   process.exit(1);
 }
 /*

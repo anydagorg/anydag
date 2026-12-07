@@ -1298,6 +1298,11 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-tasks__cards .dag-tasks__add-row { padding: 6px 8px; background: var(--dag-color-card); border: 1px solid var(--dag-color-outline); border-radius: var(--dag-ui-radius-control); }
 .dag-tasks__cards .dag-tasks__add-problem { padding: 0 6px 4px; }
 .dag-tasks[data-dag-tasks="board"] > .dag-tasks__bulk { flex: none; margin: 0 auto 12px; }
+/* On a wide page an open column is a set width (#994), however many there are: the board runs from the
+   page's left gutter and scrolls sideways past the right one, and no column is squeezed to fit. */
+@container dag-tasks (min-width: 720px) {
+  .dag-tasks__column:not([data-folded]) { flex: 0 0 var(--chrome-board-column); min-width: 0; max-width: none; }
+}
 /* On a narrow page the columns stay side by side and scroll, one nearly filling the page with the
    next one's edge in sight; a card in the hand scrolls them from the side. */
 @container dag-tasks (max-width: 719px) {
