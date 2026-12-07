@@ -222,9 +222,9 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | SM-SAVE | #583, #584, #588, #450 | `props/save-model.test.ts` | `it.fails`, filed before the model found them; #450 is fixed (#853), its replay a plain `it` |
 | F-18 | #585 | `ui/reply.test.ts` | `it.fails` |
 | F-19 | #586 | `ui/reply.test.ts` | `it.fails` |
-| F-20 | #587 | `ui/reply.test.ts` | `it.fails` |
+| F-20 | #587 | `ui/reply.test.ts` | fixed (#970): a plain test |
 | F-21 | #589 | `ui/reply.test.ts` | `it.fails` |
-| F-22 | #882 | `ui/reply.test.ts` | `it.fails` |
+| F-22 | #882 | `ui/reply.test.ts` | fixed (#970): a plain test, with a Generate answered while the next board loads |
 | F-23 | #893 | `props/grammar.test.ts` | fixed (#969): a plain test, and G1–G3 take a stray `}` |
 | F-24 | #895 | `props/layout.test.ts` | `it.fails` |
 | F-25 | #896 | `props/layout.test.ts` | `it.fails` |
@@ -256,13 +256,14 @@ nothing. `ui/reply.test.ts` drives every place listed here except App's own line
   frames are keyed by the tab's id (`App.tsx`, `frames`). Switching tabs unmounts a board page,
   because only notes are kept live behind. An unmount aborts the rewrite and a Generate, and the
   panel flushes through its own page, so a tab switch with anything in flight holds in the model.
-- **The document is `useBoard`'s `name`, and nothing else carries it.** Each render's `send` captures
-  its `name`, so a write goes to the name of the render that queued it. `held` (the version, so the
-  base) and `board` outlive a name change until the next read answers, and the page goes on drawing
-  the old board meanwhile (`App.tsx` shows its loading card only when there is no board). `named`
-  answers "is this still the page's name?", but only the 404 asks it. The 200 and the 409 adopt
-  under the captured name (F-20). An edit made while the next board loads is sent there with the
-  old base (F-22).
+- **The document is a `Doc`** (`useBoard.ts`; F-20 and F-22, fixed by #970). A read adopts one —
+  the name, the version, the queue — and `board` draws it; a name change keeps the last one drawn,
+  and the page's document, until the next read answers (`App.tsx` shows its loading card only when
+  there is no board), so an edit made meanwhile is that board's. A write takes the `Doc` it was
+  queued on and goes to its name with its version; its answers, the 200's and the 409's, are that
+  board's, drawn only while it is still the page's, and handed back for an undo entry only then.
+  `handle.doc()` is the page's now. The same file read again, or the same id read under a new name
+  (a rename), is the same `Doc`.
 - **The editor resolves late.** `useEditor`'s `boardRef` and `handleRef` are whatever is newest.
   `acceptDraft`, `applyRewrite` and `setBody` find the item and the handle when they run, not when
   they were asked. Its reset on a board change is an effect on `board?.name`, so it runs only once

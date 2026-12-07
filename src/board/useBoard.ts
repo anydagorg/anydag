@@ -59,6 +59,40 @@ interface Write {
   after: Version;
 }
 
+/**
+ * **Which board an edit is about** (#882, #587, #589; *Where a board's identity lives* in
+ * `qa/README.md`).
+ *
+ * The page's name is not it. Opening another board in the same tab changes the name at once, and the
+ * last board stays drawn, and editable, until the next one's text arrives; a write sent, a pending
+ * edit flushed or an answer landed in that time was resolved against whatever the page held when it
+ * ran, and so was written into the board switched to. A `Doc` is one board as this page read it: the
+ * board `board` draws, the version a write to it is based on, and the writes queued on it. An edit
+ * takes the document it was made on (`doc()`), and keeps it: its write goes to that board, with that
+ * board's base, whatever the page is on by then. Its answer is drawn only while that board is still
+ * the page's — otherwise it is that board's on disk, and nothing on the page.
+ *
+ * The same file read again is the same document, and so is the same id under a new name: a rename
+ * takes the writes queued on it to the name it has now.
+ */
+interface Doc {
+  /** The name a write to it goes to: the one it was read under, or the one a rename gave it. */
+  readonly name: string;
+  /** One number per document this page has held, for what must start again on another (a React key). */
+  readonly key: number;
+}
+
+/** A document as `useBoard` holds it. */
+interface Held extends Doc {
+  name: string;
+  /** The store's id for it, which a rename keeps; `null` when the read did not say. */
+  id: string | null;
+  /** The version its next write is based on: the last one read or written, here. */
+  version: Version | null;
+  /** The writes queued on it and not yet answered, each as the text it will leave (`ahead`). */
+  pending: ((text: string) => string | null)[];
+}
+
 /** What `send` hands a notice's buttons: send the edit again from the version it was made on, or over theirs. */
 interface Redoing {
   again(from: Version | null): void;
@@ -67,6 +101,16 @@ interface Redoing {
 
 /** What turns a payload written against one text into one for another; `mine` wins where the two overlap. */
 type Rebase = (from: string, onto: string, mine?: boolean) => object | null;
+
+/** What a write is besides its payload. */
+interface WriteBy {
+  /** What a notice's buttons do with it (#846); only a patch has any. */
+  redo?: Redo;
+  /** Set when this is a notice's button, not the caller's own write: the version the edit was made on, and whether it is to win where it meets theirs. */
+  again?: { from: Version | null; mine: boolean };
+  /** The document the edit was made on; the page's now when it is not said. */
+  on?: Doc | null;
+}
 
 /*
  * What the person can do about a write that did not land (#846). Only a patch has any: `redo` is
@@ -130,13 +174,24 @@ export interface BoardHandle {
   problem: LoadProblem | null;
   /** Ask for the board again — the unreachable state's *Try again*. */
   reload(): void;
-  /** Change items. Resolves to what was written, or `null` when the edit could not be applied. */
-  patch(ops: PatchOp[], redo?: Redo): Promise<Write | null>;
+  /**
+   * Change items. Resolves to what was written, or `null` when the edit could not be applied — or
+   * when it was, to `on`, after the page moved to another board: it is that board's then, not this
+   * page's to record.
+   *
+   * `on` is the document the edit was made on, for an edit that is sent later than it was made (the
+   * panel's debounce, a prompt card's text); by default, the page's document now.
+   */
+  patch(ops: PatchOp[], redo?: Redo, on?: Doc | null): Promise<Write | null>;
   /** Replace the whole file — the undo path. Same contract as `patch`. */
-  put(text: string): Promise<Write | null>;
+  put(text: string, on?: Doc | null): Promise<Write | null>;
   /** The version this client currently holds, or `null` before the first load. */
   current(): Version | null;
   /**
+   * The document the page holds now — the one `board` draws, and the one an edit made now is about —
+   * or `null` before the first load (see {@link Doc}).
+   */
+  doc(): Doc | null;
   /**
    * The board as the newest version **parsed** it, or `null` before the first load.
    *
@@ -175,33 +230,35 @@ export function useBoard(name: string | null): BoardHandle {
      change on the feed that a dead server will never send. */
   const [attempt, setAttempt] = useState(0);
   /* A ref, not state: a write must read the version as of the moment it is called, and a value
-     captured in a render closure is one HMR push out of date exactly when it matters. */
-  const held = useRef<Version | null>(null);
+     captured in a render closure is one HMR push out of date exactly when it matters. The document
+     the page holds, with its version and its queue (`Doc`). */
+  const doc = useRef<Held | null>(null);
+  const docs = useRef(0);
   /* `board` for everything that has to agree with the newest file rather than the last render —
-     `latest()`. Set with `held` in `adopt`, before the state update. */
+     `latest()`. Set with the document's version in `land`, before the state update. */
   const newest = useRef<Board | null>(null);
-  /* The writes the queue has not answered yet, each as the text it will leave (`ahead`), and the
-     one parse of that text. A queue belongs to the board it was written for. */
-  const pending = useRef<((text: string) => string | null)[]>([]);
+  /* The one parse of the text the page's queue will leave (`ahead`). */
   const aheadCache = useRef<{ name: string; text: string; board: Board } | null>(null);
   /* The name this hook is on now, for a write's answer that arrives after it moved to another. */
   const named = useRef(name);
   named.current = name;
 
-  const adopt = useCallback((boardName: string, v: Version) => {
+  /* A version of `d`: what its next write is based on, and — while `d` is the page's document —
+     what the page draws. A version of a board the page has left is that board's, and nothing here. */
+  const land = useCallback((d: Held, v: Version) => {
+    d.version = v;
+    if (doc.current !== d) return;
     try {
-      const parsed = parseBoard(boardName, v.text);
-      held.current = v;
+      const parsed = parseBoard(d.name, v.text);
       newest.current = parsed;
       setBoard(parsed);
       setProblem(null);
     } catch (e) {
       /* The bytes arrived and the board could not become one: unreadable, and *Open as text* has
          something to show. A defect in the parser must not be reported as a dead server. */
-      held.current = v;
       newest.current = null;
       /* Nothing a gesture builds on an unreadable board can be applied to it either. */
-      pending.current = [];
+      d.pending = [];
       aheadCache.current = null;
       setBoard(null);
       setProblem({
@@ -213,18 +270,43 @@ export function useBoard(name: string | null): BoardHandle {
     }
   }, []);
 
+  /* A read of `boardName` answered: from now on it is the page's document. The same file read again
+     (the feed, *Try again*) is the document the page holds, and so is the same id under another name
+     (a rename); anything else is a new document, and what was queued on the last goes on to the
+     board it was made on. */
+  const adopt = useCallback(
+    (boardName: string, v: Version, id?: string | null) => {
+      const was = doc.current;
+      if (was && (was.name === boardName || (id && was.id === id))) {
+        was.name = boardName;
+        if (id) was.id = id;
+      } else {
+        aheadCache.current = null;
+        doc.current = { name: boardName, key: ++docs.current, id: id ?? null, version: null, pending: [] };
+      }
+      land(doc.current!, v);
+    },
+    [land],
+  );
+
+  /* The page has no document: nothing is drawn from one, and an edit has none to go to. */
+  const drop = useCallback(() => {
+    doc.current = null;
+    newest.current = null;
+    aheadCache.current = null;
+  }, []);
+
   useEffect(() => {
     setDocId(null);
-    /* A render still showing the previous name's board must not be what a selection is held to,
-       and a queued write (with the parse of the text it will leave) belongs to the board it was
-       written for. */
+    /* A render still showing the previous name's board must not be what a selection is held to.
+       The board itself stays drawn until the next one is read, and stays the page's document: an
+       edit made on it meanwhile is its own, and goes to it (#882). */
     newest.current = null;
-    pending.current = [];
     aheadCache.current = null;
     if (!name) {
       setBoard(null);
       setProblem(null);
-      held.current = null;
+      drop();
       return;
     }
     let live = true;
@@ -257,10 +339,12 @@ export function useBoard(name: string | null): BoardHandle {
             message: data.error ?? `the server answered ${r.status}`,
             ...(r.status === 404 ? {} : { code: CODES.EB_UNREADABLE }),
           });
+          /* The last board is not drawn any more, so nothing is made on it either. */
+          drop();
           setBoard(null);
           return;
         }
-        adopt(name, { text: data.text ?? "", base: data.base ?? "" });
+        adopt(name, { text: data.text ?? "", base: data.base ?? "" }, data.id);
       })
       .catch((e: Error) =>
         live ? setProblem({ reason: "unreachable", message: e.message, code: CODES.EB_UNREADABLE }) : undefined,
@@ -269,7 +353,7 @@ export function useBoard(name: string | null): BoardHandle {
     return () => {
       live = false;
     };
-  }, [name, adopt, attempt]);
+  }, [name, adopt, drop, attempt]);
 
   useEffect(() => {
     if (!name) return;
@@ -278,16 +362,14 @@ export function useBoard(name: string | null): BoardHandle {
       if (!concerns(change, name)) return;
       if (change.sha1 === null) {
         setProblem({ reason: "missing", message: `\`${name}\` was deleted` });
-        held.current = null;
-        newest.current = null;
-        pending.current = [];
-        aheadCache.current = null;
+        if (doc.current?.name === name) drop();
         return;
       }
       /* The version this client already holds — its own write, echoed back by the feed — is not a
          change, and re-parsing it would churn every memo on the page. This is the whole reason the
          sha1 travels rather than only the name. */
-      if (held.current && held.current.base === change.sha1) return;
+      const now = doc.current;
+      if (now?.name === name && now.version?.base === change.sha1) return;
       /* The text is not on the feed, so somebody else's write is one fetch away. That is a round
          trip a person never waits for — their own edits come back on the write's own response —
          and it is what keeps every tab from being sent every board's bytes on every change.
@@ -298,14 +380,14 @@ export function useBoard(name: string | null): BoardHandle {
          while the read was out asks again on what it holds now — one more read, never an older
          board. */
       const ask = async (): Promise<void> => {
-        const sent = held.current;
+        const sent = doc.current?.version;
         const r = await fetch(`/__board/get?name=${encodeURIComponent(name)}`);
         if (!live || !r.ok) return;
-        const data = (await r.json()) as { text?: string; base?: string };
+        const data = (await r.json()) as { text?: string; base?: string; id?: string };
         if (!live) return;
-        if ((held.current?.base ?? null) !== (sent?.base ?? null)) return ask();
+        if ((doc.current?.version?.base ?? null) !== (sent?.base ?? null)) return ask();
         setProblem(null);
-        adopt(name, { text: data.text ?? "", base: data.base ?? "" });
+        adopt(name, { text: data.text ?? "", base: data.base ?? "" }, data.id);
       };
       void ask().catch(() => undefined);
     });
@@ -314,6 +396,20 @@ export function useBoard(name: string | null): BoardHandle {
       off();
     };
   }, [name, adopt]);
+
+  /* **A 404 is the file gone from under the page**, and the page must say so rather than snap the
+     edit back without a word: a folder moved by another program reached the page as nothing at all,
+     and every edit after it was a silent 404 (#403). The feed says it too, now; this is for whatever
+     it does not — and only while the page is still on the board the write went to, and on its name,
+     since a write in flight across one of the app's own renames answers 404 for the old name. */
+  const gone = useCallback(
+    (d: Held) => {
+      if (doc.current !== d || named.current !== d.name) return;
+      drop();
+      setProblem({ reason: "missing", message: `\`${d.name}\` is not there any more` });
+    },
+    [drop],
+  );
 
   /*
    * One write, one retry, then yield.
@@ -351,9 +447,16 @@ export function useBoard(name: string | null): BoardHandle {
    * (collided), through `redo`; the edit is sent again from the version it was typed over, so a body
    * is still rebased and never overwrites the other writer's line. Nothing here closes a card or
    * resets a field: the text stays where it was typed until the person chooses.
+   *
+   * **A write is about the document it was made on, `d`, start to end** (`Doc`): it goes to that
+   * board's name, with the version that board last had here, and every answer — the 200's text, the
+   * 409's — is that board's version. The page draws it only while `d` is still the page's
+   * document; a write that crossed a board switch lands on the board it was made on and is not
+   * handed back, since the undo it would make and the selection it would set are another page's.
    */
   const send = useCallback(
     async (
+      d: Held,
       route: string,
       payload: object,
       rebase: Rebase | undefined,
@@ -364,11 +467,10 @@ export function useBoard(name: string | null): BoardHandle {
       sent: Version | null,
       mine?: boolean,
     ): Promise<Write | null> => {
-      if (!name) return null;
       const post = async (against: Version | null, what: object): Promise<Response | null> => {
         let response: Response;
         try {
-          response = await fetch(`/__board/${route}?name=${encodeURIComponent(name)}`, {
+          response = await fetch(`/__board/${route}?name=${encodeURIComponent(d.name)}`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ base: against?.base, ...what }),
@@ -386,7 +488,7 @@ export function useBoard(name: string | null): BoardHandle {
 
       const refused = async (r: Response): Promise<void> => {
         const stale = (await r.json()) as { base?: string; text?: string };
-        if (stale.text !== undefined) adopt(name, { text: stale.text, base: stale.base ?? "" });
+        if (stale.text !== undefined) land(d, { text: stale.text, base: stale.base ?? "" });
       };
 
       let before = sent;
@@ -397,7 +499,7 @@ export function useBoard(name: string | null): BoardHandle {
         if (!rebase) return null;
         /* The retry is against what the server said, and that is what the edit is recorded
            against — an undo must put *that* back, not the version this client held before. */
-        before = held.current;
+        before = d.version;
         const again = sent && before ? rebase(sent.text, before.text, mine) : payload;
         if (!again) {
           sayProblem(collidedNotice(redo, sent, payload));
@@ -411,19 +513,8 @@ export function useBoard(name: string | null): BoardHandle {
           return null;
         }
       }
-      /* **A 404 is the file gone from under the page**, and the page must say so rather than snap the
-         edit back without a word: a folder moved by another program reached the page as nothing at
-         all, and every edit after it was a silent 404 (#403). The feed says it too, now; this is for
-         whatever it does not — and only while the page is still on the name the write went to, since
-         a write in flight across one of the app's own renames answers 404 for the old name. */
       if (r.status === 404) {
-        if (named.current === name) {
-          held.current = null;
-          newest.current = null;
-          pending.current = [];
-          aheadCache.current = null;
-          setProblem({ reason: "missing", message: `\`${name}\` is not there any more` });
-        }
+        gone(d);
         return null;
       }
       if (!r.ok || !before) return null;
@@ -431,10 +522,10 @@ export function useBoard(name: string | null): BoardHandle {
       const after = { text: done.text ?? "", base: done.base ?? "" };
       /* The result, straight from the server, rather than three or four frames later by way of
          the watcher: an edit should look done the moment it is. */
-      if (done.text !== undefined) adopt(name, after);
-      return { before, after };
+      if (done.text !== undefined) land(d, after);
+      return doc.current === d ? { before, after } : null;
     },
-    [name, adopt],
+    [land, gone],
   );
 
   /*
@@ -455,21 +546,16 @@ export function useBoard(name: string | null): BoardHandle {
     payload: object,
     rebase: Rebase | undefined,
     step: (text: string) => string | null,
-    redo?: Redo,
-    again?: { from: Version | null; mine: boolean },
+    by?: WriteBy,
   ) => Promise<Write | null> = useCallback(
-    (
-      route: string,
-      payload: object,
-      rebase: Rebase | undefined,
-      step: (text: string) => string | null,
-      redo?: Redo,
-      /** Set when this is a notice's button, not the caller's own write: the version the edit was made on, and whether it is to win where it meets theirs. */
-      again?: { from: Version | null; mine: boolean },
-    ): Promise<Write | null> => {
-      pending.current = [...pending.current, step];
+    (route, payload, rebase, step, { redo, again, on }: WriteBy = {}): Promise<Write | null> => {
+      /* An edit with no document to go to — before the first read, or after the file went — is not
+         sent: a write with no base is one the server cannot refuse. */
+      const d = (on ?? doc.current) as Held | null;
+      if (!d) return Promise.resolve(null);
+      d.pending = [...d.pending, step];
       const settle = () => {
-        pending.current = pending.current.filter((s) => s !== step);
+        d.pending = d.pending.filter((s) => s !== step);
       };
       /* A notice's buttons (#846). *Try again* is the same edit, rebased from the version it was made
          on if the file has moved; *Keep mine* is the same, with the edit winning where it met theirs —
@@ -479,16 +565,18 @@ export function useBoard(name: string | null): BoardHandle {
       const redoing: Redoing | undefined = redo
         ? {
             again: (from) => {
-              if (named.current === name && redo.allowed()) void write(route, payload, rebase, step, redo, { from, mine: false });
+              if (doc.current === d && redo.allowed())
+                void write(route, payload, rebase, step, { redo, again: { from, mine: false }, on: d });
             },
             keep: (from) => {
-              if (named.current === name && redo.allowed()) void write(route, payload, rebase, step, redo, { from, mine: true });
+              if (doc.current === d && redo.allowed())
+                void write(route, payload, rebase, step, { redo, again: { from, mine: true }, on: d });
             },
           }
         : undefined;
       const run = queue.current.then(async () => {
         try {
-          const w = await send(route, payload, rebase, redoing, again ? again.from : held.current, again?.mine);
+          const w = await send(d, route, payload, rebase, redoing, again ? again.from : d.version, again?.mine);
           if (w && again !== undefined) redo?.landed(w);
           return w;
         } finally {
@@ -504,7 +592,7 @@ export function useBoard(name: string | null): BoardHandle {
   );
 
   const patch = useCallback(
-    (ops: PatchOp[], redo?: Redo): Promise<Write | null> => {
+    (ops: PatchOp[], redo?: Redo, on?: Doc | null): Promise<Write | null> => {
       if (ops.length === 0) return Promise.resolve(null);
       /* What the write will actually send: the ops as written, then the rebased ones after a 409 —
          so `ahead` describes the file the queue will leave, not the one the page first asked for. */
@@ -522,25 +610,30 @@ export function useBoard(name: string | null): BoardHandle {
           const next = applyPatch(text, live);
           return next.ok ? next.text : null;
         },
-        redo,
+        { redo, on },
       );
     },
     [write],
   );
-  const put = useCallback((text: string): Promise<Write | null> => write("put", { text }, undefined, () => text), [write]);
-  const current = useCallback(() => held.current, []);
+  const put = useCallback(
+    (text: string, on?: Doc | null): Promise<Write | null> => write("put", { text }, undefined, () => text, { on }),
+    [write],
+  );
+  const current = useCallback(() => doc.current?.version ?? null, []);
+  const docNow = useCallback((): Doc | null => doc.current, []);
   const latest = useCallback(() => newest.current, []);
   /* The queue's own reading, parsed once per text: a key handler asks for it before anything
      else, and the same text is asked for again by the gesture that key begins. With nothing
      queued it is `latest()` — the newest adoption, which is one render ahead of `board` (#461). */
   const ahead = useCallback((): { text: string; board: Board } | null => {
-    if (!held.current || !name) return null;
-    if (pending.current.length === 0) {
+    const d = doc.current;
+    if (!d?.version) return null;
+    if (d.pending.length === 0) {
       const board = newest.current;
-      return board ? { text: held.current.text, board } : null;
+      return board ? { text: d.version.text, board } : null;
     }
-    let text = held.current.text;
-    for (const step of pending.current) {
+    let text = d.version.text;
+    for (const step of d.pending) {
       const next = step(text);
       /* A step that will not apply is a write the server will refuse; the last text one of them
          did apply is the honest answer rather than a guess at what it meant. */
@@ -548,11 +641,11 @@ export function useBoard(name: string | null): BoardHandle {
       text = next;
     }
     const kept = aheadCache.current;
-    if (kept?.name === name && kept.text === text) return kept;
-    const board = parseBoard(name, text);
-    aheadCache.current = { name, text, board };
+    if (kept?.name === d.name && kept.text === text) return kept;
+    const board = parseBoard(d.name, text);
+    aheadCache.current = { name: d.name, text, board };
     return aheadCache.current;
-  }, [name]);
+  }, []);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
   return {
@@ -563,6 +656,7 @@ export function useBoard(name: string | null): BoardHandle {
     patch,
     put,
     current,
+    doc: docNow,
     latest,
     ahead,
     docId,
