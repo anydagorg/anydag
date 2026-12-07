@@ -302,11 +302,6 @@ afterEach(() => {
  * `QA_SAVE_FIND=<finding>` holds every one but that one, to see a case of it shrunk.
  */
 const puts = (e: Broken) => e.requests.filter((l) => l.op === "put").map((l) => l.status);
-/** #588's look: a note's *Keep mine* that met a 409, and the person's text gone with it. */
-const midConflict = (e: Broken) =>
-  e.kind === "note" &&
-  e.property === "P1" &&
-  ((e.steps.includes("keepMine") && puts(e).at(-1) === 409) || e.marks.has("adopted mid-conflict"));
 /** A merge that landed: a 409, then the merged text written. */
 const merged = (e: Broken) => puts(e).some((st, i, all) => st === 409 && all[i + 1] === 200);
 
@@ -326,12 +321,6 @@ const HELD: { finding: string; holds(e: Broken): boolean }[] = [
     holds: (e) => e.kind !== "note" && e.property === "P1" && e.stand === "conflict",
   },
   {
-    /* #588: an outside write while a note's conflict is unanswered is adopted over the person's text, and
-     *Keep mine* then meets a 409 and drops the question. */
-    finding: "#588",
-    holds: midConflict,
-  },
-  {
     /* F-13 (#885): an outside write whose read gets no answer leaves the note on the old text, saying nothing. */
     finding: "F-13",
     holds: (e) =>
@@ -344,9 +333,9 @@ const HELD: { finding: string; holds(e: Broken): boolean }[] = [
   },
   {
     /* F-16 (#888): *Use theirs* takes the other writer's text as it was when the conflict was raised, not as the
-       file holds it now, and the page then says nothing (all three kinds). */
+       file holds it now, and the page then says nothing (the quiz and the table; the note's is fixed by #588). */
     finding: "F-16",
-    holds: (e) => e.property === "P3" && e.stand === "saved" && !e.gone && e.steps.includes("useTheirs"),
+    holds: (e) => e.kind !== "note" && e.property === "P3" && e.stand === "saved" && !e.gone && e.steps.includes("useTheirs"),
   },
   {
     /* F-72 (#961): *Keep mine* on a conflict whose file was then deleted is refused 404, and the note stays
@@ -525,6 +514,9 @@ const PINS: Record<string, string[]> = {
     'if (statusRef.current.kind === "conflict") return false;',
     "return mine !== null && mine !== held.current?.text;",
     "if (!got.ok || got.base === held.current?.base) return;",
+    /* a write while the question stands moves its theirs, never the editor (#588) */
+    'if (statusRef.current.kind === "conflict") return askAgain(got);',
+    'st.kind === "conflict" && st.theirs.base !== got.base ? { ...st, theirs: heldOf(got.text, got.base) } : st,',
     "adopt(got.text, got.base);",
     /* the read that opens it: what a page left unsaved is put back (#923) */
     "openRead(name, got.text, got.base);",
@@ -542,9 +534,11 @@ const PINS: Record<string, string[]> = {
     ".then(() => settleUnsaved(entry, held.current === h ? left(true) : null))",
     ".catch(() => settleUnsaved(entry, left(true)));",
     /* keepMine and takeTheirs */
-    "const put = await putNote(nameRef.current, status.mine, status.theirs.base);",
+    "let put = await putNote(nameRef.current, mine, status.theirs.base);",
+    "if (!put.ok && put.conflict) put = await putNote(nameRef.current, mine, put.conflict.base);",
+    "if (!put.ok && put.conflict) return askAgain(put.conflict);",
     'if (!put.ok) return setStatus({ kind: "failed", retrying: false });',
-    "openText(status.mine, put.base);",
+    "openText(mine, put.base);",
     "openText(status.theirs.text, status.theirs.base);",
     /* what takes typing */
     'editable={!locked && status.kind !== "conflict" && status.kind !== "deleted"}',
@@ -632,16 +626,15 @@ describe("findings", () => {
       ]),
     );
   }
-  finding("SM-SAVE", 588, "an outside write while a note's conflict is unanswered keeps the person's text", () =>
-    /* P1: the second outside write is adopted over the editor, and *Keep mine* meets a 409. */
-    replay("P1", "note", order(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 14, 16, 17), [
-      type(0),
-      outside(0),
-      tick(250),
-      outside(0),
-      keepMine(),
-    ]),
-  );
+  it("#588 an outside write while a note's conflict is unanswered keeps the person's text", () =>
+    /* The second outside write used to be adopted over the editor, and *Keep mine* met a 409 and dropped
+       the question. Now it moves the question's theirs, and *Keep mine* writes over the newest file. */
+    model(
+      "note",
+      order(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 14, 16, 17),
+      [type(0), outside(0), tick(250), outside(0), keepMine()],
+      [],
+    ));
   it("#450 a note deleted while its save is out says it was deleted (fixed by #853)", () =>
     /* P4: the save's 404 used to replace "deleted" with "tried again with the next one", and every next save 404ed. */
     model("note", order(1, 2, 3, 4, 5, 6, 7, 8, 9), [type(0), remove()], []));
@@ -699,17 +692,15 @@ describe("findings", () => {
       [outside(0), type(0), tick(16_000), outside(0), tick(50)],
       ["ok", "413"],
     ));
-  finding("F-16", 888, "Use theirs on a note takes the file as it is now, not as it was at the conflict", () =>
-    /* P3: the outside write during the conflict is adopted (#588), and *Use theirs* goes back to the older text. */
-    replay("P3", "note", order(1, 2, 3, 4, 5, 6, 8, 9, 7, 10, 11, 12, 13, 14, 15, 17, 16, 18), [
-      type(2),
-      outside(2),
-      tick(16_000),
-      tick(50),
-      outside(0),
-      useTheirs(),
-    ]),
-  );
+  it("F-16 (#888) Use theirs on a note takes the file as it is now, not as it was at the conflict", () =>
+    /* The outside write during the conflict used to be adopted, and *Use theirs* went back to the older
+       text. Now it moves the question's theirs, which *Use theirs* takes (the note's part, fixed by #588). */
+    model(
+      "note",
+      order(1, 2, 3, 4, 5, 6, 8, 9, 7, 10, 11, 12, 13, 14, 15, 17, 16, 18),
+      [type(2), outside(2), tick(16_000), tick(50), outside(0), useTheirs()],
+      [],
+    ));
   finding("F-72", 961, "Keep mine on a note's conflict whose file was then deleted says the file is gone", () =>
     /* P4: the *Keep mine* write meets a 409, then a 404 each time; the page stays "failed, not retrying". Seed 1014508386. */
     replay("P4", "note", order(1, 2, 3, 4, 6, 5, 7, 8, 9, 10, 12, 11, 13, 15, 14, 16, 17, 18, 20, 19, 21, 23, 24, 25, 22, 26), [
