@@ -16,9 +16,14 @@ import { keepUnsaved, settleUnsaved, takeUnsaved, type Unsaved } from "./unsaved
  * seen, a quarter of a second after the last change; a save that meets a moved text is merged line
  * by line against the text both started from, which succeeds whenever the two edited different
  * lines, and otherwise the page asks — *Keep mine* or *Use theirs* — and writes nothing until it is
- * answered. An outside write with nothing pending is adopted. A save that failed for no reason of its
- * own — a network error, a 5xx — goes again on a backoff; a 4xx other than a 409 is an answer about
- * the request and waits for the next change.
+ * answered, the form drawing what is typed meanwhile (#584). An outside write with nothing pending is
+ * adopted. A save that failed for no reason of its own — a network error, a 5xx — goes again on a
+ * backoff; a 4xx other than a 409 is an answer about the request: the page says the change was not
+ * saved, stops saying it is saving, and the next change tries again (#583). **A 404, or the feed's
+ * delete, is the file gone** (`gone`), pending or not: with nothing pending the page draws the
+ * missing-file card; with something pending it draws `deleted` — what was typed stays on screen,
+ * takes no more edits, and the page offers *Restore* — and when the file is back, from the trash or
+ * written anew, what is on screen is saved over it, merged or asked like any save (`back`).
  *
  * Simpler than a note's in one way that matters: there is no editor holding blocks, so adopting an
  * outside write is replacing a string, and the form redraws from it.
@@ -41,7 +46,9 @@ export type DocFileState =
   | { status: "loading" }
   | { status: "problem"; problem: LoadProblem }
   | { status: "ready"; text: string; saving: boolean; failed: boolean }
-  | { status: "conflict"; text: string; theirs: string };
+  | { status: "conflict"; text: string; theirs: string }
+  /** The file went with a change pending (#583): what is on screen is not on disk, and nothing goes. */
+  | { status: "deleted"; text: string };
 
 const SAVE_MS = 250;
 const RETRY_FIRST_MS = 1_000;
@@ -51,7 +58,9 @@ const KEEPALIVE_MAX = 60_000;
 
 const q = (kind: DocFileKind, name: string) => `name=${encodeURIComponent(name)}&kind=${kind}`;
 
-type Put = { ok: true; base: string } | { ok: false; conflict?: { text: string; base: string }; retry?: boolean };
+type Put =
+  | { ok: true; base: string }
+  | { ok: false; conflict?: { text: string; base: string }; retry?: boolean; missing?: boolean };
 
 async function putDoc(kind: DocFileKind, name: string, text: string, base: string, leaving = false): Promise<Put> {
   try {
@@ -63,6 +72,7 @@ async function putDoc(kind: DocFileKind, name: string, text: string, base: strin
       keepalive: leaving && new Blob([body]).size < KEEPALIVE_MAX,
     });
     if (r.status === 409) return { ok: false, conflict: (await r.json()) as { text: string; base: string } };
+    if (r.status === 404) return { ok: false, missing: true };
     if (!r.ok) return { ok: false, retry: r.status >= 500 };
     return { ok: true, base: ((await r.json()) as { base: string }).base };
   } catch {
@@ -89,6 +99,8 @@ export class DocFileController {
   private failing = false;
   /** The text the person's was edited from, and its sha1, before a conflict moved `saved` to theirs. */
   private from: { text: string; base: string } | null = null;
+  /** The file went (#583): nothing is written until the feed says it is back. */
+  private missing = false;
 
   constructor(
     readonly kind: DocFileKind,
@@ -96,9 +108,13 @@ export class DocFileController {
     private readonly set: (s: DocFileState) => void,
   ) {}
 
-  private show(failed = false): void {
-    if (!this.live || this.conflicted) return;
-    this.set({ status: "ready", text: this.mine, saving: this.pending, failed });
+  /** `refused`: a 4xx that is not a conflict, so nothing is on its way until the next change (#583). */
+  private show(failed = false, refused = false): void {
+    if (!this.live) return;
+    /* While it asks, the form still takes typing, and draws it (#584): the next edit builds on it, and
+     *Keep mine* writes what is on screen. */
+    if (this.conflicted) return void this.set({ status: "conflict", text: this.mine, theirs: this.saved });
+    this.set({ status: "ready", text: this.mine, saving: this.pending && !refused, failed: failed || refused });
   }
 
   /** `opening` is the read that opens the file, which a prefetch may answer; the feed's never is. */
@@ -128,6 +144,7 @@ export class DocFileController {
         return fail({ reason: "unreadable", message: e instanceof Error ? e.message : String(e) });
       }
       if (!this.live || this.pending) return;
+      this.missing = false;
       this.mine = this.saved = got.text;
       this.base = got.base;
       /* What a page left unsaved (#923) is put back as the person's change, measured against the
@@ -155,7 +172,7 @@ export class DocFileController {
   }
 
   change(next: string): void {
-    if (next === this.mine) return;
+    if (next === this.mine || this.missing) return;
     this.mine = next;
     this.pending = true;
     this.show();
@@ -180,32 +197,34 @@ export class DocFileController {
     return next;
   }
 
-  private conflict(text: string, theirs: { text: string; base: string }): false {
+  private conflict(theirs: { text: string; base: string }): false {
     this.from = { text: this.saved, base: this.base };
     this.saved = theirs.text;
     this.base = theirs.base;
     this.conflicted = true;
-    if (this.live) this.set({ status: "conflict", text, theirs: theirs.text });
+    this.show();
     return false;
   }
 
   private async save(leaving: boolean): Promise<boolean> {
-    if (!this.pending || this.conflicted) return !this.pending;
+    if (!this.pending || this.conflicted || this.missing) return !this.pending;
     const text = this.mine;
     let sent = text;
     let result = await putDoc(this.kind, this.name, sent, this.base, leaving);
     if (!result.ok && result.conflict) {
       const theirs = result.conflict;
       const merged = merge3(this.saved, text, theirs.text);
-      if (merged === null) return this.conflict(text, theirs);
+      if (merged === null) return this.conflict(theirs);
       this.saved = theirs.text;
       this.base = theirs.base;
       sent = merged;
       /* Typed into while the request was out: fold that onto the merge rather than drop it. */
       this.mine = this.mine === text ? merged : (merge3(text, this.mine, merged) ?? this.mine);
       result = await putDoc(this.kind, this.name, sent, this.base, leaving);
-      if (!result.ok && result.conflict) return this.conflict(this.mine, result.conflict);
+      if (!result.ok && result.conflict) return this.conflict(result.conflict);
     }
+    /* The feed said the file went while this was out: what it answered changes nothing now. */
+    if (this.missing) return false;
     this.failing = !result.ok;
     if (result.ok) {
       this.saved = sent;
@@ -216,12 +235,49 @@ export class DocFileController {
       if (this.pending && !leaving && this.live && !this.timer) this.schedule(SAVE_MS);
       return !this.pending;
     }
-    if (result.retry && !leaving && this.live) {
-      this.schedule(this.backoff);
-      this.backoff = Math.min(this.backoff * 2, RETRY_LAST_MS);
-      this.show(true);
-    }
+    if (!leaving && this.live) this.failed(result);
     return false;
+  }
+
+  /** A write that did not land: the file gone, refused, or sent again on a backoff. */
+  private failed(result: Put): void {
+    if (result.ok) return;
+    if (result.missing) return void this.gone();
+    if (!result.retry) return void this.show(false, true);
+    this.schedule(this.backoff);
+    this.backoff = Math.min(this.backoff * 2, RETRY_LAST_MS);
+    this.show(true);
+  }
+
+  /**
+   * The file is gone — a save answered 404, or the feed's delete — whatever is pending (#583). With
+   * nothing pending the page draws the missing card. Otherwise what is on screen stays, as `deleted`,
+   * measured against the text it was edited from (a question's *theirs* is dropped with the file); it
+   * is written when the file is back (`back`), and kept by `leave` if the page goes first.
+   */
+  private gone(): false {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    if (this.conflicted && this.from) {
+      this.saved = this.from.text;
+      this.base = this.from.base;
+    }
+    this.conflicted = false;
+    this.failing = false;
+    this.missing = true;
+    if (!this.live) return false;
+    this.set(this.pending ? { status: "deleted", text: this.mine } : { status: "problem", problem: { reason: "missing" } });
+    return false;
+  }
+
+  /** The file is there again: read, or with something pending, saved over — a 409 merges or asks. */
+  private back(): void {
+    this.missing = false;
+    if (!this.pending) return void this.load();
+    this.show();
+    void this.run();
   }
 
   /** Save now, and resolve once the file holds what is on screen. */
@@ -250,10 +306,8 @@ export class DocFileController {
 
   /** An outside write reached the feed: adopt it when nothing of ours is waiting. */
   outside(sha1: string | null): void {
-    if (sha1 === null) {
-      if (!this.pending && this.live) this.set({ status: "problem", problem: { reason: "missing" } });
-      return;
-    }
+    if (sha1 === null) return void this.gone();
+    if (this.missing) return void this.back();
     if (sha1 === this.base || this.pending || this.timer) return;
     void this.load();
   }
@@ -269,9 +323,9 @@ export class DocFileController {
       this.timer = null;
     }
     if (!this.pending) return;
-    const entry = this.left(this.conflicted || this.failing);
+    const entry = this.left(this.conflicted || this.failing || this.missing);
     keepUnsaved(entry);
-    if (this.conflicted) return;
+    if (this.conflicted || this.missing) return;
     void this.run(true).then((ok) => settleUnsaved(entry, ok ? null : this.left(true)));
   }
 
@@ -322,7 +376,7 @@ export function useDocFile(kind: DocFileKind, name: string): DocFile {
   return useMemo(
     () => ({
       state,
-      text: state.status === "ready" || state.status === "conflict" ? state.text : "",
+      text: state.status === "ready" || state.status === "conflict" || state.status === "deleted" ? state.text : "",
       change: (next: string) => file.change(next),
       flush: () => file.flush(),
       keepMine: () => file.keepMine(),

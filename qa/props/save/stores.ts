@@ -93,9 +93,10 @@ class DocFileStore implements Store {
     void this.c.load(false);
   }
 
-  /** The hook's `text`: `state.text` while ready or in conflict, else `""` (`useDocFile`). */
+  /** The hook's `text`: `state.text` while ready, in conflict or deleted, else `""` (`useDocFile`). */
   private text(): string {
-    return this.state.status === "ready" || this.state.status === "conflict" ? this.state.text : "";
+    const s = this.state;
+    return s.status === "ready" || s.status === "conflict" || s.status === "deleted" ? s.text : "";
   }
 
   canType(): boolean {
@@ -117,7 +118,8 @@ class DocFileStore implements Store {
   }
 
   shown(): string | null {
-    return this.canType() ? this.text() : null;
+    /* A file deleted with a change pending is still drawn, read only (#583). */
+    return this.canType() || this.state.status === "deleted" ? this.text() : null;
   }
 
   asking() {
@@ -155,6 +157,8 @@ class DocFileStore implements Store {
         return "problem";
       case "conflict":
         return "conflict";
+      case "deleted":
+        return "deleted";
       case "ready":
         return s.failed ? "failed" : s.saving ? "saving" : "saved";
     }

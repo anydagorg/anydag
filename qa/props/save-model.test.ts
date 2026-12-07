@@ -307,20 +307,6 @@ const merged = (e: Broken) => puts(e).some((st, i, all) => st === 409 && all[i +
 
 const HELD: { finding: string; holds(e: Broken): boolean }[] = [
   {
-    /* #583: a quiz or table save refused with a 4xx that is not a 409 leaves the page saving for good,
-       and the feed's delete is dropped while a change is pending, a conflict included. */
-    finding: "#583",
-    holds: (e) =>
-      e.kind !== "note" &&
-      ((e.stand === "saving" && (e.gone || puts(e).some((st) => st === 400 || st === 413))) || (e.gone && e.stand === "saved")),
-  },
-  {
-    /* #584: while a quiz's or table's conflict bar is up, what is typed is not drawn, and the quiz builds
-       the next edit from the text that is. */
-    finding: "#584",
-    holds: (e) => e.kind !== "note" && e.property === "P1" && e.stand === "conflict",
-  },
-  {
     /* F-13 (#885): an outside write whose read gets no answer leaves the note on the old text, saying nothing. */
     finding: "F-13",
     holds: (e) =>
@@ -564,7 +550,7 @@ const PINS: Record<string, string[]> = {
     "latest.current = file.text;",
     "const before = latest.current;",
     "latest.current = next;",
-    'const ready = file.state.status === "ready" || file.state.status === "conflict";',
+    'const ready = file.state.status === "ready" || file.state.status === "conflict" || gone;',
   ],
 };
 
@@ -607,14 +593,17 @@ async function replay(property: string, kind: Kind, s: fc.Scheduler, list: Step[
 
 describe("findings", () => {
   for (const kind of ["quiz", "table"] as const) {
-    finding("SM-SAVE", 583, `a ${kind} whose file is deleted while its save is out stops saying it is saving`, () =>
-      /* P2: the put is answered 404 and the page stays "ready, saving" for good. */
-      replay("P2", kind, order(1, 2, 3, 4, 5, 6, 7, 8), [type(0), remove()]),
-    );
-    finding("SM-SAVE", 584, `what is typed into a ${kind} while its conflict bar is up is drawn`, () =>
-      /* P1: the edit goes into the controller's hidden \`mine\`; the screen keeps the conflict's text. */
-      replay("P1", kind, order(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12), [type(0), outside(0), tick(16_000), type(0)]),
-    );
+    it(`#583 a ${kind} whose file is deleted while its save is out stops saying it is saving`, () =>
+      /* The put used to be answered 404 and the page stayed "ready, saving" for good. Now the page says the
+         file was deleted, what was typed on screen with *Restore* (fixed by #583). */
+      model(kind, order(1, 2, 3, 4, 5, 6, 7, 8), [type(0), remove()], []));
+    it(`#583 a ${kind} whose save is refused says it was not saved, and the next change saves`, () =>
+      /* A 400 used to leave the page "ready, saving" with nothing on its way. */
+      model(kind, order(1, 2, 3, 4, 5, 6, 7, 8), [type(0), tick(250), tick(50)], ["400"]));
+    it(`#584 what is typed into a ${kind} while its conflict bar is up is drawn`, () =>
+      /* The edit used to go into the controller's hidden \`mine\`, the screen kept the conflict's text,
+         and the next edit was built on that (fixed by #584). */
+      model(kind, order(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12), [type(0), outside(0), tick(16_000), type(0)], []));
     finding("F-16", 888, `Use theirs on a ${kind} takes the file as it is now, not as it was at the conflict`, () =>
       /* P3: another write after the conflict was raised; *Use theirs* draws the older text and says "saved". */
       replay("P3", kind, order(1, 2, 3, 4, 5, 6, 8, 7, 9, 10, 11, 12, 13, 14, 15), [

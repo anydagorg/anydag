@@ -85,7 +85,12 @@ Ten things are load-bearing:
   share): a `put` 250 ms after a change against the sha1 last seen, a 409 merged line by line, *Keep
   mine* or *Use theirs* when both touched one line, a retry on a backoff. **Both are said as the note's
   toasts, in the alert role** (`DocSaveToasts`, #849: `data-dag-doc-failed`, `data-dag-doc-conflict` with
-  `data-dag-doc-keep` and `data-dag-doc-theirs`) — no status line and no box of the page's own. **A page left with
+  `data-dag-doc-keep` and `data-dag-doc-theirs`) — no status line and no box of the page's own. **A save
+  the server refuses is an answer, not a wait** (#583): a 404, or the feed's delete, with a change pending
+  keeps what was typed on screen, read only, with the deleted notice's *Restore*, and saves it over the file
+  when it is back (with nothing pending it is the missing card); any other 4xx says *could not be saved* and
+  stops saying it is saving, and the next change tries again. **While it asks, the grid
+  draws what is typed** (#584), and *Keep mine* writes what is on screen. **A page left with
   text no file has keeps it** — a save that failed, a question unanswered, a write sent on the way out that did
   not land — until the table is opened again, and the shell says so (*Leaving a page that is not saved* in
   `notes.md`, #923). **Undo is a version of the

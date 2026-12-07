@@ -140,8 +140,8 @@ That the note's loop lives only in a component is itself F-17 (#889).
 States: `loading`, `clean`, `dirty` (typed, the 250 ms timer set), `writing`, `failed` (said;
 `retrying` when a timer will send it again), `conflict`, `problem` (the file could not be read),
 `deleted` (the note's; the quiz and the table read a delete as `problem`, *missing*). The audit's
-`limbo` is not a state the code means to have: it is where #583 leaves a quiz or a table, `ready` and
-`saving` for ever.
+`limbo` is not a state the code means to have: it is where #583 left a quiz or a table, `ready` and
+`saving` for ever, until it was fixed.
 
 **Where the three differ, it is a finding.** The last three columns are the result for each editor.
 "model" is #834's model test (`qa/props/save-model.test.ts`, PR #890); "matrix" is #833's
@@ -164,16 +164,16 @@ failure-state matrix (`e2e/failure-states.spec.ts`, the cell named).
 | `dirty` | type | `dirty` | the timer starts again | held | held | held |
 | `dirty` | 250 ms | `writing` | the write carries the base | held | held | held |
 | `dirty` | an outside write | `dirty` | ignored while the timer is set: the save meets it as a 409 and merges | held (model) | held (model) | held (model) |
-| `dirty` | an outside delete | `deleted` | the one form; what was typed kept on screen | **broken** #450 (says "tried again", never deleted) | **broken** #583 (the feed is ignored while pending; the write's 404 leaves it saving) | **broken** #583 (matrix *deleted*) |
+| `dirty` | an outside delete | `deleted` | the one form; what was typed kept on screen | **broken** #450 (says "tried again", never deleted) | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) |
 | `dirty`, `writing` | lock (here or in another tab) | the same, read-only | what was typed is written: neither save asks the lock | held (matrix *locked*) | **broken** #848 (the field being typed is dropped) | **broken** #848 (the cell being typed is dropped) |
 | `dirty` | leave | gone | the pending text is written on the way out (`pagehide`, unmount, `keepalive`), and kept until that write answers; said when it did not land (#923) | held (model) | held (model) | held (model) |
 | `writing` | type | `writing` | what was typed is the next write | held (model) | held (model) | held (model) |
 | `writing` | 200 | `clean`, or `dirty` if typed meanwhile | — | held | held | held |
 | `writing` | 200, but the answer is lost | `failed` → `writing` | the retry meets its own text as a 409 and merges to it | held (model) | held (model) | held (model) |
 | `writing` | 409, the merge succeeds | `clean` | both kept, what was typed meanwhile too | held (model; F-12 fixed by #884: what was typed meanwhile is folded onto the merge and saved next); **F-14** #886 (the failed notice stays up) | held (model: folded with `merge3`) | held (model) |
-| `writing` | 409, the merge fails | `conflict` | both versions on screen, and the form not editable; *mine* is what the editor holds when the 409 answers | held (the editor is not `editable`; *mine* since #884) | **broken** #584 (the form stays editable; edits made then are dropped) | **broken** #584 |
-| `writing` | 400, 413 | `failed` | the one form, what was typed kept | held (matrix *refused*) | **broken** #583 (silent: stuck "saving") | **broken** #583 (matrix *refused*) |
-| `writing` | 404 | `deleted` | the one form | **broken** #450 | **broken** #583 | **broken** #583 |
+| `writing` | 409, the merge fails | `conflict` | both versions on screen, and the form not editable; *mine* is what the editor holds when the 409 answers | held (the editor is not `editable`; *mine* since #884) | held (model, fixed #584: the form stays editable and draws what is typed, and *Keep mine* writes it) | held (model, fixed #584: the form stays editable and draws what is typed, and *Keep mine* writes it) |
+| `writing` | 400, 413 | `failed` | the one form, what was typed kept | held (matrix *refused*) | held (model, fixed #583: *could not be saved*, not saving; the next change tries again) | held (model, fixed #583: *could not be saved*, not saving; the next change tries again) |
+| `writing` | 404 | `deleted` | the one form | **broken** #450 | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) | held (model, fixed #583: deleted, what was typed on screen, read only, with *Restore*; saved when the file is back) |
 | `writing` | 5xx, no answer | `failed` (retrying) | the one form; sent again with backoff; what was typed kept | held (matrix *server gone*) | **broken** #849 (a line of its own, not the one form) | **broken** #849 |
 | `writing` | an outside write | `writing` | ignored: the write's own answer (a 409) carries it | held (model) | held (model) | held (model) |
 | `writing` | leave | gone | the write in flight finishes; anything typed after it goes too, and is kept until it lands (#923) | held (model) | held (model) | held (model) |
@@ -181,11 +181,11 @@ failure-state matrix (`e2e/failure-states.spec.ts`, the cell named).
 | `failed` | type | `dirty` | the next save carries both | held (model) | held (model) | held (model) |
 | `failed` | an outside write | `failed` | ignored: what was typed is pending, and the next save merges | held (fixed F-15, #887: the editor holds text no save wrote, so the page saves instead of adopting, and the 409 merges or asks) | held (model: `pending` holds the feed off) | held (model) |
 | `failed`, `conflict` | leave (open another file in the tab, close the tab or the window) | gone | asked first, or kept: the text is not on disk | held (model, F-60 fixed by #923: kept, said by the shell's notice, put back when the file is opened again) | held (model) | held (model) |
-| `conflict` | type | — | cannot happen: the form is not editable | held | **broken** #584 (it is editable) | **broken** #584 |
+| `conflict` | type | — | cannot happen: the form is not editable; or, where it is, what is typed is drawn and written by *Keep mine* | held | held (model, fixed #584: what is typed is drawn, and *Keep mine* writes it) | held (model, fixed #584: what is typed is drawn, and *Keep mine* writes it) |
 | `conflict` | Keep mine | `writing` | mine written over the base theirs had | held (model) | held (model) | held (model) |
 | `conflict` | Use theirs | `clean` | the file as it is now | held (fixed F-16 for the note by #588: the question's theirs follows the file) | **broken F-16** #888 | **broken F-16** #888 |
 | `conflict` | an outside write | `conflict` | the newer text is what *Keep mine* is measured against | held (fixed #588: the write moves the question's theirs, never the editor; *Keep mine* writes over the newest file) | held (model: `pending` holds the feed off) | held (model) |
-| `conflict` | an outside delete | `conflict` | the question stays; *Keep mine* then answers 404 and says the file is gone, mine on screen | not run | not run | not run |
+| `conflict` | an outside delete | `conflict` | the question stays; *Keep mine* then answers 404 and says the file is gone, mine on screen | not run | held (model, #583: deleted, mine on screen with *Restore*) | held (model, #583: deleted, mine on screen with *Restore*) |
 | `conflict` | 250 ms, a write's answer | — | cannot happen: no write goes while the question is open | — | — | — |
 | `deleted` | type | `deleted` | what is typed stays on screen; the page offers to save it as a new file | **broken** #853 (says "not saved anywhere", no next step) | — (no such state) | — |
 
@@ -782,6 +782,6 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 | F-71 | F | P7 | a failed read of the chat list is drawn as no chats yet | minor | #937 |
 
 **Where the three editors differ** (Q7 of #814): SM-SAVE's per-editor columns. The quiz and the table
-share `DocFileController` and break together (#583, #584, #606, #848, #849); the note's own copy of the
+share `DocFileController` and break together (#583 and #584, both fixed, #606, #848, #849); the note's own copy of the
 loop breaks in other cells (#450, #588 (fixed), #853, F-12 (fixed), F-13, F-14, F-15 (fixed)). Only F-16 (the note's fixed by #588) and F-60 (fixed, #923) broke all three. Every
 difference is filed.

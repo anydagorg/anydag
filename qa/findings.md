@@ -321,7 +321,10 @@ test names its issue.
 Found by `qa/props/save-model.test.ts`, the model of SM-SAVE (see `README.md`, *SM-SAVE*), each the case
 fast-check shrank to, replayed literally in the file's `findings` block; the issues carry the steps,
 the cause and the test. The model also found four bugs filed before it: #583 and #584 (quiz and
-table), #588 and #450 (note); their replays are there too. #450 is fixed by #853 (a note's save that
+table), #588 and #450 (note); their replays are there too. #583 and #584 are fixed (#583's PR): a quiz's or
+table's save refused 404, or the feed's delete with a change pending, keeps what was typed on screen, read only,
+with *Restore*, and saves it when the file is back; any other 4xx says the change was not saved; and the form
+draws what is typed while it asks. #450 is fixed by #853 (a note's save that
 meets the file gone no longer replaces the deleted notice), and its replay is a plain test. F-12 is fixed (#884): what
 was typed while the merging save was out is folded onto the merge and saved next, and a conflict's *mine* is the
 editor as it is when the 409 answers; both replays are plain tests. #588 is fixed: an outside write while a note asks moves the question's *theirs* and never the editor, and
