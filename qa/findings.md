@@ -26,6 +26,8 @@ test names its issue.
 
 | ID | Journey | Finding | Class | Severity | Issue |
 |---|---|---|---|---|---|
+| F-90 | J-DIAGRAM | A group nested in a group of its own id, with an edge into it, loops the layout for ever | crash (a hang) | critical | #980 |
+| F-91 | J-DIAGRAM | A card and a group with one id parse clean, then the layout throws | swallowed failure | major | #981 |
 | F-32 | J-BOARDS | A move by position (`md-1` after `md-2`, cards with no `#id`) lands the card after the wrong one | wrong state | major | #901 |
 | F-30 | J-FILES | Redo does nothing after Undo on a file with CRLF or a byte-order mark | wrong state | minor | #899 |
 | F-31 | J-VAULT | The first listing of a vault with a duplicated id rewrites a file: opening writes | file bytes changed on open | minor | #900 |
@@ -52,7 +54,7 @@ test names its issue.
 | F-14 | J-NOTES | A save that lands through the merge leaves "could not be saved" up | wrong state | minor | #886 |
 | F-17 | J-NOTES, J-EVENTS | The note's save loop and the event row run only inside React components, out of a Node test's reach | testability | minor | #889 |
 | F-23 | J-DIAGRAM | A stray `}` in a `chart` or a `sequence` loops forever and runs the process out of memory | crash (a hang) | critical | #893, fixed (#969) |
-| F-26 | J-DIAGRAM | An edge from a card to its own group parses clean, then the layout throws and the item shows ELK's message | swallowed failure | major | #897 |
+| F-26 | J-DIAGRAM | An edge from a card to its own group parses clean, then the layout throws and the item shows ELK's message | swallowed failure | major | #897, fixed (#897's PR) |
 | F-24 | J-DIAGRAM | A fork or join bar in an `activity` is drawn through a card between its branches | layout | low | #895 |
 | F-25 | J-DIAGRAM | A timeline entry with a title past three lines is drawn under the entry in the next row | layout | low | #896 |
 | F-27 | J-DIAGRAM | A chart too narrow for its bars draws the bars of neighbouring categories on top of each other | layout | low | #902 |
@@ -216,7 +218,28 @@ test names its issue.
 - **Class / severity:** swallowed failure / major — the diagram is not drawn.
 - **Test:** `qa/props/layout.test.ts` › *F-26*.
 - **Where:** `src/layout/elk.ts`, where a cross-boundary edge is hoisted to the nearest pair of sibling ancestors: when one end is the other's ancestor there is no such pair.
-- **Issue:** #897.
+- **Issue:** #897, fixed by its pull request: the parser says `E_OWN_GROUP` on the line, and the layout leaves the edge
+  out. F-26 is a plain test, and L0–L3 write the case instead of skipping it.
+
+### F-90 — A group nested in a group of its own id hangs the layout
+
+- **Journey:** J-DIAGRAM (found while fixing #897).
+- **Steps:** an `arch` fence `group a "A" {` / `group a "A2" {` / `service x` / `}` / `}` / `service y` / `y --> x`.
+- **Expected:** a diagnostic and the rest drawn. **Actual:** no diagnostic, the inner group is its own parent, and `layoutGraph` never returns: the page freezes.
+- **Class / severity:** crash (a hang) / critical.
+- **Test:** `qa/props/layout.test.ts` › *F-90*, asked of the parse so that it does not hang.
+- **Where:** `chainOf` in `src/layout/elk.ts`; `parseGroup` takes an id already taken (#446).
+- **Issue:** #980.
+
+### F-91 — A card and a group with one id throw in the layout
+
+- **Journey:** J-DIAGRAM (found while fixing #897).
+- **Steps:** an `arch` fence `group a "A" {` / `service x` / `}` / `service a` / `x --> a`.
+- **Expected:** a diagnostic, or the edge drawn. **Actual:** no diagnostic; `layoutGraph` rejects with ELK's `UnsupportedGraphException`.
+- **Class / severity:** swallowed failure / major.
+- **Test:** `qa/props/layout.test.ts` › *F-91*.
+- **Where:** `src/layout/elk.ts` keys cards and groups by id in one map; no duplicate check between the two (#446).
+- **Issue:** #981.
 
 ### F-27 — A chart too narrow for its bars overlaps them
 

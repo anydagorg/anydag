@@ -5,6 +5,7 @@ import { detectMermaid } from "./mermaid";
 import { isKindAlias, nearest, suggestHue, suggestIcon, suggestKind, suggestPicture } from "./suggest";
 import {
   emptyGraph,
+  holdsEnd,
   HUE_ORDER,
   type Diagnostic,
   type DiagramType,
@@ -72,7 +73,7 @@ export interface Ctx {
   groups: string[];
   lane?: string;
   /** Edge refs are resolved after the whole source is read, so an edge may precede its nodes. */
-  pendingRefs: { ref: Ref; raw: string; line: number }[];
+  pendingRefs: { ref: Ref; raw: string; line: number; col: number }[];
   /**
    * Ids that a statement tried to declare and failed to.
    *
@@ -307,9 +308,9 @@ export function namespaced(cur: Cursor, v: Token): string {
   return value;
 }
 
-function makeRef(ctx: Ctx, raw: string, line: number): Ref {
-  const ref: Ref = { node: raw };
-  ctx.pendingRefs.push({ ref, raw, line });
+function makeRef(ctx: Ctx, t: Token): Ref {
+  const ref: Ref = { node: t.value };
+  ctx.pendingRefs.push({ ref, raw: t.value, line: t.line, col: t.col });
   return ref;
 }
 
@@ -353,6 +354,27 @@ function resolveRefs(ctx: Ctx): void {
   }
 }
 
+/**
+ * An edge that runs between a thing and a group that holds it (`holdsEnd`), reported at the end that
+ * names the group. The edge stays in the model, as an edge to nothing does: the statement is the
+ * author's, `edgeAt` counts the edges on a line, and `layoutGraph` is what leaves it out.
+ */
+function reportOwnGroup(ctx: Ctx): void {
+  const colOf = new Map(ctx.pendingRefs.map((p) => [p.ref, p.col]));
+  for (const e of ctx.graph.edges) {
+    const held = holdsEnd(ctx.graph, e);
+    if (!held) continue;
+    const { group, member } = held;
+    ctx.diag.push({
+      line: e.line,
+      col: colOf.get(e.from.node === group ? e.from : e.to),
+      code: CODES.E_OWN_GROUP,
+      message: `\`${member}\` is inside \`${group}\`, so there is no line to draw between them. Join it to something outside \`${group}\`, or delete the line.`,
+      severity: "error",
+    });
+  }
+}
+
 /** `a & b & c` — several sources or targets in one statement. */
 function refList(cur: Cursor, ctx: Ctx): { refs: Ref[]; ok: boolean } {
   const refs: Ref[] = [];
@@ -363,7 +385,7 @@ function refList(cur: Cursor, ctx: Ctx): { refs: Ref[]; ok: boolean } {
       return { refs, ok: false };
     }
     cur.next();
-    refs.push(makeRef(ctx, t.value, t.line));
+    refs.push(makeRef(ctx, t));
     if (!cur.eat("punct", "&")) return { refs, ok: true };
   }
 }
@@ -382,7 +404,7 @@ function parseEdge(cur: Cursor, ctx: Ctx, first?: Token): boolean {
   const startTok = first ?? cur.peek();
   let left = first
     ? (() => {
-        const refs = [makeRef(ctx, first.value, first.line)];
+        const refs = [makeRef(ctx, first)];
         while (cur.eat("punct", "&")) {
           const t = cur.peek();
           if (t.kind !== "word") {
@@ -390,7 +412,7 @@ function parseEdge(cur: Cursor, ctx: Ctx, first?: Token): boolean {
             return refs;
           }
           cur.next();
-          refs.push(makeRef(ctx, t.value, t.line));
+          refs.push(makeRef(ctx, t));
         }
         return refs;
       })()
@@ -903,6 +925,7 @@ export function parseWith(dialect: Dialect, src: string, layout?: "fixed"): Grap
 
   parseBlock(cur, ctx, false);
   resolveRefs(ctx);
+  reportOwnGroup(ctx);
   /* After `finalize`, not before: a dialect's fix-ups often need the derived properties — the ERD
      resolves `fk=<group>` to that group's hue, and a group without an explicit `hue=` does not have
      one until `finalize` hands it the next in the theme's order. */

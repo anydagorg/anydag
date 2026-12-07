@@ -135,6 +135,9 @@ the diagram.
 | `..>` | dashed, open arrow (depends on) |
 | `\|\|--o{` etc. | ER cardinalities: `\|` one, `o{` many, `..` dashed |
 
+An edge cannot join a card or a group to a group that holds it, at any depth: `n0 --> g0` with `n0`
+inside `g0` is `E_OWN_GROUP`, and the line is not drawn. The box already says that `n0` is in `g0`.
+
 `[*]` is the start pseudostate as a source and the end as a target. In `state` and `activity`
 `start <id>` and `end <id>` declare the same two with an id of their own.
 

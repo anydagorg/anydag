@@ -11,6 +11,7 @@ import {
   removeLinkLine,
   wholeCard,
 } from "@/edit/connect";
+import { parseDiagram } from "@/dsl/parse";
 
 /**
  * Drawing a link with the pointer, minus the pointer.
@@ -63,6 +64,13 @@ describe("connectable", () => {
   it("refuses an item to itself, and a card to itself", () => {
     expect(connectable({ item: "a" }, { item: "a" })).toBe(false);
     expect(connectable({ item: "d", node: "db" }, { item: "d", node: "db" })).toBe(false);
+  });
+
+  it("refuses a card to a boundary that holds it, and allows one that does not (#897)", () => {
+    const graph = parseDiagram("arch", 'group a "A" {\n  group b "B" {\n    service x\n  }\n}\ngroup c "C" {\n  service y\n}');
+    const x = { item: "d", node: "x" };
+    for (const held of ["a", "b"]) expect(connectable(x, { item: "d", node: held, boundary: true }, graph)).toBe(false);
+    expect(connectable(x, { item: "d", node: "c", boundary: true }, graph)).toBe(true);
   });
 
   it("allows two items, and two cards in one diagram", () => {
