@@ -3984,9 +3984,10 @@ function BoardApp({
           ) : null}
           {writingItem && board ? (
             <CardText
-              key={writingItem.id}
+              key={`${editor.ctl.doc()?.key ?? 0}:${writingItem.id}`}
               item={writingItem}
               boardName={board.name}
+              on={editor.ctl.doc()}
               scheme={theme.color.scheme === "dark" ? "dark" : "light"}
               toBoard={editor.toBoard}
               onChange={editor.setBody}

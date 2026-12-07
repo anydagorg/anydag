@@ -75,7 +75,7 @@ interface Write {
  * The same file read again is the same document, and so is the same id under a new name: a rename
  * takes the writes queued on it to the name it has now.
  */
-interface Doc {
+export interface Doc {
   /** The name a write to it goes to: the one it was read under, or the one a rename gave it. */
   readonly name: string;
   /** One number per document this page has held, for what must start again on another (a React key). */

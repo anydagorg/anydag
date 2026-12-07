@@ -26,7 +26,7 @@ import {
   type DiagramType,
   type ItemType,
 } from "@/board/types";
-import { assertNever, type BoardHandle, type FileKind, type Redo } from "@/board/useBoard";
+import { assertNever, type BoardHandle, type Doc, type FileKind, type Redo } from "@/board/useBoard";
 import { DRAG_SLOP, type Point, type Rect } from "@/canvas/geometry";
 import type { Tool, ViewportHandle } from "@/canvas/Viewport";
 
@@ -447,6 +447,11 @@ export interface EditorCtl {
    */
   write(id: string, next: { body?: string; as?: DiagramType | null }): Promise<void>;
   /**
+   * The board an edit made now is about (`Doc` in `useBoard.ts`): what a write sent later than it was
+   * made — a debounce, a model's answer — carries, so it goes to that board and to no other.
+   */
+  doc(): Doc | null;
+  /**
    * Ask the dev server for the diagram a prompt card describes. A clean answer is put where the card
    * is before this resolves, and the card is gone; anything else comes back for the card to show.
    * The model is whichever the settings card names, read at the moment of the press.
@@ -676,8 +681,11 @@ export interface Editor {
   close(): void;
   /** Give the focus back to the board from the panel, leaving the panel open. */
   leave(): void;
-  /** The editor panel's writes: coalesced in the history under the item's key. */
-  setBody(id: string, body: string): void;
+  /**
+   * The editor panel's writes: coalesced in the history under the item's key. `on` is the board the
+   * body was typed on, for a write the panel sends later (#589); the page's now when it is not said.
+   */
+  setBody(id: string, body: string, on?: Doc | null): void;
   /**
    * Change several things about an item at once — its type, its body, its fence attributes.
    *
@@ -1051,7 +1059,7 @@ export function useEditor({
   /* ---- writing ---- */
 
   const commit = useCallback(
-    async (ops: PatchOp[], key?: string): Promise<boolean> => {
+    async (ops: PatchOp[], key?: string, on?: Doc | null): Promise<boolean> => {
       /* The lock's floor: whatever got this far without being refused stops here. */
       if (lockedRef.current) return refuseLocked();
       /* A notice's *Try again* and *Keep mine* land later, outside this call (#846): the entry
@@ -1060,7 +1068,7 @@ export function useEditor({
         history.push(w.before, w.after, key);
         setTick((t) => t + 1);
       };
-      const w = await handleRef.current.patch(ops, { landed, allowed: () => !lockedRef.current || refuseLocked() });
+      const w = await handleRef.current.patch(ops, { landed, allowed: () => !lockedRef.current || refuseLocked() }, on);
       if (!w) {
         setOverrides(new Map());
         return false;
@@ -3588,6 +3596,7 @@ export function useEditor({
       sendToBack: held(sendToBack, undefined),
       pickEdge,
       write: held(writePrompt, Promise.resolve()),
+      doc: () => handleRef.current.doc(),
       generate: generateFor,
       accept: held(acceptDraft, Promise.resolve(false)),
       rewrite,
@@ -4160,13 +4169,18 @@ export function useEditor({
     history.clear();
     setSelected(new Set());
     setEditing(null);
+    /* A card open as rich text is another board's card now, whatever its id. */
+    setWriting(null);
     clearPick();
     setTick((t) => t + 1);
   }, [board?.name, history, clearPick]);
 
   /* ---- the editor panel's writes ---- */
 
-  const setBody = useCallback((id: string, body: string) => void commit([{ id, body }], `body:${id}`), [commit]);
+  const setBody = useCallback(
+    (id: string, body: string, on?: Doc | null) => void commit([{ id, body }], `body:${id}`, on),
+    [commit],
+  );
   const setAttrs = useCallback(
     (id: string, attrs: Record<string, AttrValue | null>) =>
       void commit([{ id, attrs }], `attrs:${id}:${Object.keys(attrs).join(",")}`),

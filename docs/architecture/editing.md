@@ -147,15 +147,17 @@ Eight things about that are load-bearing:
   250 ms, and a second write out before the first one's answer used to 409 against the page's own
   edit — harmless while the retry re-sent the body, a refused keystroke once it merges.
 - **An edit is about the board it was made on, not the board the page is on when it is sent**
-  (`Doc` in `useBoard.ts`; #587, #882). Opening another board in the same tab changes the page's
+  (`Doc` in `useBoard.ts`; #587, #882, #589). Opening another board in the same tab changes the page's
   name at once, and the last board stays drawn, and editable, until the next one's text arrives;
   anything sent or answered in that time used to be resolved against whatever the page held then,
   and was written into the board switched to. A `Doc` is one board as the page read it — its name,
   its version and its queue — and `handle.doc()` is the one an edit made now is about. A write takes
   it when it is queued, goes to its name with its base, and its answers (the 200's text, the 409's)
   are that board's version; the page draws them, and `patch` hands them back for an undo entry, only
-  while that board is still the page's. `patch` and `put` take a `Doc` for an edit sent later than it
-  was made. The same file read again is the same `Doc`, and so is the same id read under a new name
+  while that board is still the page's. What is sent later than it is made carries its `Doc` from when
+  it was made (`patch` and `put` take one): the panel's pending body (`Inspector`, #589) and an `md`
+  card's (`CardText`, keyed by its board, and let go with `writing` when the board changes). The same
+  file read again is the same `Doc`, and so is the same id read under a new name
   (a rename): what was queued on it goes to the name it has now.
 - **Undo is a version of the file, not an inverse op.** `src/edit/history.ts` keeps the text from
   before and after each edit and `POST /__board/put` puts one back — under the same `base` rule,
