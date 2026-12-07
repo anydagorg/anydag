@@ -377,7 +377,7 @@ const PHONE_PAGES = [
   { what: "the calendar", url: "/?calendar=month&date=2031-03-15" },
   { what: "the Graph", url: "/?graph=1" },
   { what: "a board", url: () => `/?board=${name("a")}` },
-  { what: "a note", url: () => `/?board=${name("idea")}` },
+  { what: "a note", url: () => `/?note=${name("idea")}` },
   { what: "Settings", url: "/?settings=1" },
 ];
 for (const p of PHONE_PAGES) {

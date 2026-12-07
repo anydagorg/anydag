@@ -74,19 +74,25 @@ test("a long list draws only the rows in view, and every task still counts", asy
 
 test("J walks past the rows that were drawn, and the focused row survives a scroll", async ({ page }) => {
   await openList(page);
-  await row(page, 0).locator("[data-dag-task-open]").focus();
-  /* Eighty rows on is past the window drawn when the list opened. */
-  for (let i = 0; i < 80; i++) await page.keyboard.press("j");
-  await expect.poll(() => focused(page)).toBe(task(80));
-  await expect(row(page, 80)).toBeInViewport();
+  /* The last row drawn when the list opened is where J has to leave the DOM: the rows are the tasks in
+     order from the first, so it is the one numbered one less than how many there are. Walking there
+     from the first would be eighty presses of about 50 ms each on a laptop and past the test's limit
+     on a loaded runner (#952, #958). */
+  const last = (await page.locator("[data-dag-task-row]").count()) - 1;
+  expect(last).toBeGreaterThan(20);
+  await expect(row(page, last + 1)).toHaveCount(0);
+  await row(page, last).locator("[data-dag-task-open]").focus();
+  await page.keyboard.press("j");
+  await expect.poll(() => focused(page)).toBe(task(last + 1));
+  await expect(row(page, last + 1)).toBeInViewport();
 
   /* Scrolled to the end, far from it: the focused row stays in the DOM, and the next key brings the
      list back to the row after it. */
   await page.locator("main.dag-tasks").evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
-  await expect(row(page, 80)).toHaveCount(1);
+  await expect(row(page, last + 1)).toHaveCount(1);
   await page.keyboard.press("j");
-  await expect.poll(() => focused(page)).toBe(task(81));
-  await expect(row(page, 81)).toBeInViewport();
+  await expect.poll(() => focused(page)).toBe(task(last + 2));
+  await expect(row(page, last + 2)).toBeInViewport();
 });

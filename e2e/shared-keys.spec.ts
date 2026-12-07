@@ -206,6 +206,8 @@ test("one Escape closes one thing: a tooltip, then the tray, then the selection"
   await viewport(page).focus();
   await page.keyboard.press("Control+k");
   await expect(find(page)).toBeVisible();
+  /* The dialog takes the focus in an effect after it is drawn; a key sent before then goes to the board. */
+  await expect(page.locator("[data-dag-find-input]")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(find(page)).toHaveCount(0);
   await expect(page.locator("[data-dag-library]")).toBeVisible();
