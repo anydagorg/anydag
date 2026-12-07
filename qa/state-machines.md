@@ -290,29 +290,32 @@ States: `idle`, `running`, `failed` (a reason; with a draft, *Insert anyway*), `
 ## B — a pointer gesture
 
 Journey: J-CANVAS. `docs/architecture/editing.md`, `editing-drag.md`; `src/edit/useEditor.ts` (the
-item move and the card move), `src/edit/drag.ts`, `src/ui/pointerDrag.ts` (the tray and lists).
+item move and the card move), `src/edit/gesture.ts` (how a gesture ends), `src/edit/drag.ts`,
+`src/ui/pointerDrag.ts` (the tray and lists).
 
 **Where the state is held.** In no store: each gesture is a closure the press makes. The item move's
-`moved`, `at` and `pinched`, the card move's `moved`, `over` and `cancelled`, and `startDrag`'s
-`moved` and `armed` are its locals; `armGesture` holds the listeners.
+`moved` and `at`, the card move's `moved` and `over`, and `startDrag`'s `moved` and `armed` are its
+locals; `armGesture` (`src/edit/gesture.ts`) holds the listeners and says how the gesture ended —
+`release`, `escape` or `cancel` — and only a `release` writes (#598). Every board gesture is armed
+there: the item move, a resize, a group resize, a connect, a bend, a hanging link's stub, the `+`.
 
-States: `pressed`, `dragging`, `tap`, `dropped`, `cancelled`, `pinched`. Escape cancels a card or
-message drag only: the item move listens for no key, so Escape is ignored there and the move lands on
-release (the audit guessed otherwise).
+States: `pressed`, `dragging`, `tap`, `dropped`, `cancelled`, `pinched`. Escape cancels every board
+gesture, the item move included since #598 (it used to listen for no key, and the move landed on
+release).
 
 | From | Event | To | Expected | Result |
 |---|---|---|---|---|
 | `pressed` | move under the slop | `pressed` | nothing painted | not run |
 | `pressed` | move past the slop | `dragging` | the item or card follows | held (`e2e/edit.spec.ts` *a drag pins the item it moved…*; `e2e/select.spec.ts` *dragging one selected item moves every selected item…*) |
 | `pressed` | pointer up | `tap` | a click, no write | held (`e2e/edit.spec.ts` *a click is not a drag*) |
-| `pressed` | `pointercancel` | `tap` | no write | not run |
+| `pressed` | `pointercancel` | `cancelled` | no write, no click eaten | held (`test/gesture.test.ts`) |
 | `pressed`, `dragging` | Escape, a card or message drag | `cancelled` | put back, nothing written | held from `dragging` (`e2e/drag.spec.ts` *escape mid-drag abandons it and writes nothing*); from `pressed` not run |
-| `pressed`, `dragging` | Escape, an item move | as it is | ignored: the item move takes no key; Escape is the selection's | not run |
+| `pressed`, `dragging` | Escape, an item move | `cancelled` | the item goes back; no write; the selection stays | not run |
 | `pressed`, `dragging` | a pinch, an item move | `pinched` | the item goes back; no write | not run |
 | `dragging` | another move | `dragging` | — | held (*dragging one selected item…*) |
 | `dragging` | pointer up | `dropped` | one write: `x=`/`y=`, or a structural line for a card | held (`e2e/edit.spec.ts` *a drag pins…*; `e2e/drag.spec.ts` *a step dropped on another band…*) |
-| `dragging` | `pointercancel`, an item or card move | `cancelled` | nothing written | **broken** #598 (both moves send `pointercancel` to the handler that writes) |
-| `dragging` | a pinch, a card move | `cancelled` | nothing written | **broken** #598 (the card move hears no pinch; the browser's cancel takes the write path) |
+| `dragging` | `pointercancel`, an item or card move, a resize, a connect | `cancelled` | put back, nothing written | held (`e2e/pointercancel.spec.ts`), fixed #598 |
+| `dragging` | a pinch, a card move | `cancelled` | nothing written | held for the browser's cancel (`test/gesture.test.ts`), fixed #598 |
 | `dragging` | `pointercancel`, a tray or list drag | `cancelled` | nothing dropped | not run (`pointerDrag.ts` drops only on `pointerup`) |
 | `pressed`, `dragging` | a second press | — | cannot happen: one gesture at a time | — |
 | `tap`, `dropped`, `cancelled`, `pinched` | press | `pressed` | a new gesture | not run |

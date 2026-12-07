@@ -35,6 +35,7 @@ import { svgToPng } from "@/export/png";
 import { fileStem, saveFile } from "@/export/save";
 import { escapeLayer, type EscapeLayer } from "@/ui/escape";
 import { openTemplates } from "@/ui/templates";
+import { armGesture, eatClick, onRelease, type GestureEnd } from "@/edit/gesture";
 import { bindingFor, CHORD_MS, LEADER_CODE, topicKeyFor, WHICHKEY_MS, type Command } from "@/edit/bindings";
 
 import { renameItemId, renameNodeLinks } from "@/board/rename";
@@ -332,37 +333,11 @@ function nameableUnder(el: Element | null): { id: string; what: Renaming["what"]
   return null;
 }
 
-/**
- * A pointer gesture's four listeners, and the Escape that abandons it.
- *
- * `move` paints the gesture, `up` finishes it, and `cancel` is the gesture's own flag, set before
- * `up` so the release Escape ends writes nothing. Escape is captured, because the board's own key
- * handler would take the key first and read it as "let go of the pick", which is the one thing
- * that must not happen mid-gesture.
- */
-function armGesture(move: (e: PointerEvent) => void, up: () => void, cancel: () => void): void {
-  const off = () => {
-    removeEventListener("pointermove", move);
-    removeEventListener("pointerup", release);
-    removeEventListener("pointercancel", release);
-    removeEventListener("keydown", onKey, true);
-  };
-  const onKey = (ev: KeyboardEvent) => {
-    if (ev.key !== "Escape") return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    cancel();
-    off();
-    up();
-  };
-  const release = () => {
-    off();
-    up();
-  };
-  addEventListener("pointermove", move);
-  addEventListener("pointerup", release);
-  addEventListener("pointercancel", release);
-  addEventListener("keydown", onKey, true);
+/** A line pulled into `.dag-guides` — a connect, a stub, a hanging link — is over: take it down. */
+function dropLine(mark: (el: HTMLElement | null) => void, overlay: SVGElement | null): void {
+  delete document.documentElement.dataset.dagConnecting;
+  mark(null);
+  if (overlay) overlay.innerHTML = "";
 }
 
 /** The methods `Item` calls. One object, never recreated. */
@@ -1975,8 +1950,7 @@ export function useEditor({
         mark(hit ?? own);
       };
 
-      let cancelled = false;
-      const onUp = () => {
+      const onUp = (how: GestureEnd) => {
         mark(null);
         delete document.documentElement.dataset.dagNodeDrag;
         card.style.transform = "";
@@ -1984,9 +1958,9 @@ export function useEditor({
         card.style.opacity = "";
         card.style.zIndex = "";
         if (tools) tools.style.translate = "";
-        if (!moved || cancelled) return;
+        if (!moved || how !== "release") return;
         /* Eat the click that ends the drag, so releasing over a card does not re-pick it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         /* Read the item again: the board is one round trip stale after a write, and a drag can
            follow one closely enough to matter. */
         const cur = bodyOf(id);
@@ -2006,9 +1980,7 @@ export function useEditor({
         if (next !== null) writeShifted(cur, next.body, next.shift);
       };
 
-      armGesture(onMove, onUp, () => {
-        cancelled = true;
-      });
+      armGesture(onMove, onUp);
       return true;
     },
     [bodyOf, laidOutIn, writeShifted],
@@ -2051,7 +2023,6 @@ export function useEditor({
       };
 
       let moved = false;
-      let cancelled = false;
       let at = { x: 0, y: 0 };
       let to: string | null = null;
       let ghost: SVGSVGElement | null = null;
@@ -2089,12 +2060,12 @@ export function useEditor({
         mark(to ? diagram.querySelector<HTMLElement>(`[data-dag-node="${CSS.escape(to)}"]`) : null);
       };
 
-      const onUp = () => {
+      const onUp = (how: GestureEnd) => {
         mark(null);
         ghost?.remove();
         delete document.documentElement.dataset.dagDrawing;
-        if (!moved || cancelled || !to) return;
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        if (!moved || how !== "release" || !to) return;
+        eatClick();
         /* The board is one round trip stale after a write, so the body is read again here. */
         const cur = bodyOf(id);
         const made = cur && drawMessage(cur.body, from, to, slotAt(laid.rows ?? [], at.y));
@@ -2105,9 +2076,7 @@ export function useEditor({
         setRenaming({ item: id, id: made.id, what: "edge", seg: 0, text: "message", body: made.body });
       };
 
-      armGesture(onMove, onUp, () => {
-        cancelled = true;
-      });
+      armGesture(onMove, onUp);
       return true;
     },
     [bodyOf, laidOutIn, writeBody],
@@ -2492,15 +2461,11 @@ export function useEditor({
         if (overlay) overlay.innerHTML = connectSvg(from, toBoard(ev.clientX, ev.clientY), "e", over !== null, dotR);
       };
 
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
-        removeEventListener("keydown", onKey, true);
-        delete document.documentElement.dataset.dagConnecting;
-        mark(null);
-        if (overlay) overlay.innerHTML = "";
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+      /* Only a release reattaches, or picks the edge; Escape and a cancel abandon it (#598). */
+      const onUp = (how: GestureEnd) => {
+        dropLine(mark, overlay);
+        if (how !== "release") return;
+        eatClick();
         if (!moved) return pickEdgeIn(id, at.edge);
         if (over === null) return;
         const cur = bodyOf(id);
@@ -2508,18 +2473,7 @@ export function useEditor({
         if (cur && next) writeBody(cur, next);
       };
 
-      const onKey = (ev: KeyboardEvent) => {
-        if (ev.key !== "Escape") return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        over = null;
-        onUp();
-      };
-
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
-      addEventListener("keydown", onKey, true);
+      armGesture(onMove, onUp);
       return true;
     },
     [bodyOf, toBoard, pickEdgeIn, writeBody],
@@ -2858,21 +2812,11 @@ export function useEditor({
         previewLinks(parts.map((p) => [p.id, { x: p.from.x + at.dx, y: p.from.y + at.dy }] as const));
       };
 
-      /* A second finger makes the gesture a pinch (`Viewport`): the item goes back where it was and
-         nothing is written. */
-      let pinched = false;
-      const onPinch = () => {
-        pinched = true;
-        for (const p of parts) p.el.style.transform = `translate(${p.from.x}px, ${p.from.y}px)`;
-        onUp();
-      };
-      document.addEventListener("dag:pinch", onPinch);
-
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
-        document.removeEventListener("dag:pinch", onPinch);
+      /* Ended by anything but a release — a second finger making it a pinch (`Viewport`), Escape,
+         the browser's own `pointercancel` — the items go back where they were and nothing is
+         written (#598). */
+      const onUp = (how: GestureEnd) => {
+        document.removeEventListener("dag:pinch", stop);
         clearGuides(overlay);
         previewLinks(null);
         delete document.documentElement.dataset.dagDragging;
@@ -2882,14 +2826,17 @@ export function useEditor({
            re-rendered where it now belongs before the browser gets a frame — the same handover an
            item's own `transform` makes one line up. */
         for (const c of carried) c.style.translate = "";
-        if (pinched) return;
+        if (how !== "release") {
+          for (const p of parts) p.el.style.transform = `translate(${p.from.x}px, ${p.from.y}px)`;
+          return;
+        }
         if (!moved) {
           /* A plain click on one of several selected items picks that one out. */
           if (!e.shiftKey && was.has(id) && was.size > 1) setSelected(new Set([id]));
           return;
         }
         /* Eat the click that ends a drag, so releasing over a link does not follow it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         const moves = new Map<string, Point>();
         for (const p of parts) moves.set(p.id, { x: p.from.x + at.dx, y: p.from.y + at.dy });
         void move(moves);
@@ -2902,9 +2849,8 @@ export function useEditor({
        * `click` that ends the gesture goes to it instead of to whatever was under the pointer, so
        * a link inside a note stops working.
        */
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
+      const stop = armGesture(onMove, onUp);
+      document.addEventListener("dag:pinch", stop);
       return true;
     };
 
@@ -3009,10 +2955,14 @@ export function useEditor({
         el.style.width = `${w}px`;
         el.style.height = `${h}px`;
       };
+      /* Not let go: the box goes back to where it was drawn, and nothing is written (#598). */
+      const putBack = () => {
+        clearGuides(overlay);
+        el.style.height = "";
+        el.style.transform = `translate(${from.x}px, ${from.y}px)`;
+        el.style.width = `${from.w}px`;
+      };
       const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
         clearGuides(overlay);
         el.style.height = "";
         const attrs: Record<string, AttrValue | null> = {};
@@ -3108,9 +3058,7 @@ export function useEditor({
         if (attrs.x !== undefined) ops.push(...pins([id]));
         void commit(ops);
       };
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
+      armGesture(onMove, onRelease(onUp, putBack));
     };
 
     /*
@@ -3229,13 +3177,14 @@ export function useEditor({
         }
         previewLinks(members.map((m) => [m.id, placeMember(m, g0, g1)] as const));
       };
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
+      /* Every member's painting goes back however it ended; only a release writes (#598). */
+      const putBack = () => {
         clearGuides(overlay);
         previewLinks(null);
         restore();
+      };
+      const onUp = () => {
+        putBack();
         if (g1.x === g0.x && g1.y === g0.y && g1.w === g0.w && g1.h === g0.h) return;
         const ops: PatchOp[] = [];
         const o = new Map<string, Override>();
@@ -3265,9 +3214,7 @@ export function useEditor({
         if (ops.some((op) => "attrs" in op && op.attrs && "x" in op.attrs)) ops.push(...pins([...inGroup]));
         void commit(ops);
       };
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
+      armGesture(onMove, onRelease(onUp, putBack));
     };
 
     /**
@@ -3332,36 +3279,18 @@ export function useEditor({
         if (overlay) overlay.innerHTML = connectSvg(from, at, side, over !== null, dotR);
       };
 
-      const onUp = (ev?: PointerEvent) => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
-        removeEventListener("keydown", onKey, true);
-        delete document.documentElement.dataset.dagConnecting;
-        mark(null);
-        if (overlay) overlay.innerHTML = "";
+      /* Escape abandons it, and a cancel does too (`gesture.ts`): only a release links. */
+      const onUp = (how: GestureEnd, ev: PointerEvent | null) => {
+        dropLine(mark, overlay);
+        if (how === "cancel") return;
         /* Eat the click that ends the gesture, or the release over an item selects it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         /* Read at release, where the person's hand is, rather than at the press: shift to join a bus,
            alt to carry a chain on. Neither is written anywhere until then. */
-        if (over)
-          addLink(source, over, ev?.type === "pointerup" ? (ev.shiftKey ? "bus" : ev.altKey ? "chain" : undefined) : undefined);
+        if (how === "release" && over) addLink(source, over, ev?.shiftKey ? "bus" : ev?.altKey ? "chain" : undefined);
       };
 
-      /* Escape abandons it. Captured, because the board's own key handler would take the key first
-         and read it as "clear the selection". */
-      const onKey = (ev: KeyboardEvent) => {
-        if (ev.key !== "Escape") return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        over = null;
-        onUp();
-      };
-
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
-      addEventListener("keydown", onKey, true);
+      armGesture(onMove, onUp);
     };
 
     /**
@@ -3421,23 +3350,18 @@ export function useEditor({
         previewBend({ id, at });
       };
 
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
+      const onUp = (how: GestureEnd) => {
         delete document.documentElement.dataset.dagBending;
         previewBend(null);
-        if (!moved || !at) return;
+        if (how !== "release" || !moved || !at) return;
         /* Eat the click that ends the drag, or the release counts as a second press on the handle
            and the double-click that straightens is one press closer than it should be. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         const spot = linkAt(id);
         if (spot) void commit([{ id: spot.fence.id, body: replaceLine(spot.fence.body, spot.line, setLinkVia(spot.src, at)) }]);
       };
 
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
+      armGesture(onMove, onUp);
     };
 
     /**
@@ -3490,16 +3414,12 @@ export function useEditor({
         if (overlay) overlay.innerHTML = connectSvg(from, toBoard(ev.clientX, ev.clientY), side, over !== null, dotR);
       };
 
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
-        removeEventListener("keydown", onKey, true);
-        delete document.documentElement.dataset.dagConnecting;
-        mark(null);
-        if (overlay) overlay.innerHTML = "";
+      /* Only a release reattaches, or picks the link; Escape and a cancel abandon it (#598). */
+      const onUp = (how: GestureEnd) => {
+        dropLine(mark, overlay);
+        if (how !== "release") return;
         /* Eat the click that ends the gesture, or the release over an item selects it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         if (!moved) return pickLink(id);
         if (!over) return;
         /* Read again at the release: the board is one round trip stale after a write. */
@@ -3509,18 +3429,7 @@ export function useEditor({
         if (spot && next !== null) void commit([{ id: spot.fence.id, body: replaceLine(spot.fence.body, spot.line, next) }]);
       };
 
-      const onKey = (ev: KeyboardEvent) => {
-        if (ev.key !== "Escape") return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        over = null;
-        onUp();
-      };
-
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
-      addEventListener("keydown", onKey, true);
+      armGesture(onMove, onUp);
     };
 
     const straightenLink: EditorCtl["straightenLink"] = (id) => {
@@ -3547,19 +3456,16 @@ export function useEditor({
       const onMove = (ev: PointerEvent) => {
         if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) >= DRAG_SLOP) moved = true;
       };
-      const onUp = () => {
-        removeEventListener("pointermove", onMove);
-        removeEventListener("pointerup", onUp);
-        removeEventListener("pointercancel", onUp);
+      /* Only a release makes the card: a cancelled press, or Escape, makes nothing (#598). */
+      const onUp = (how: GestureEnd) => {
+        if (how !== "release") return;
         /* Eat the click that ends the gesture, or the release selects whatever is under it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
+        eatClick();
         growFrom(side, moved);
       };
       void id;
       void el;
-      addEventListener("pointermove", onMove);
-      addEventListener("pointerup", onUp);
-      addEventListener("pointercancel", onUp);
+      armGesture(onMove, onUp);
     };
 
     /** The `+` on a mindmap topic: a press, and the topic is made when the button is let go. */
@@ -3567,13 +3473,17 @@ export function useEditor({
       if (e.button !== 0) return;
       e.stopPropagation();
       e.preventDefault();
-      const onUp = () => {
-        removeEventListener("pointerup", onUp);
-        /* Eat the click that ends the gesture, or the release selects whatever is under it. */
-        addEventListener("click", (c) => c.stopPropagation(), { capture: true, once: true });
-        growTopicFrom(as);
-      };
-      addEventListener("pointerup", onUp);
+      /* Only a release makes the topic: a cancelled press left armed made one on the next release
+         anywhere on the page (#598). */
+      armGesture(
+        () => {},
+        (how) => {
+          if (how !== "release") return;
+          /* Eat the click that ends the gesture, or the release selects whatever is under it. */
+          eatClick();
+          growTopicFrom(as);
+        },
+      );
     };
 
     const rename: EditorCtl["rename"] = (id, el) => {

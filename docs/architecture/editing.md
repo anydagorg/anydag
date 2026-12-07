@@ -10,6 +10,13 @@ those is a write to the board file**, and that is the whole design: there is no 
 is not also in the document Claude reads. `src/edit/useEditor.ts` turns gestures and keys into ops;
 `src/board/patch.ts` turns ops into the smallest change to the file that means the same thing.
 
+**Only a release writes.** A pointer gesture paints while the button is down and commits once, on
+`pointerup`. Escape abandons it, and so does `pointercancel` — the browser taking the pointer away
+for a touch scroll, a pinch, a pen out of range — which puts the painting back and writes nothing.
+`armGesture` in `src/edit/gesture.ts` holds the listeners for every board gesture and hands each one
+how it ended; seven of them once let a cancel take the write path (#598), so a new gesture is armed
+there rather than with its own `pointerup` and `pointercancel`.
+
 | Do | Writes |
 |---|---|
 | tap or hold `space`, then a letter | nothing by itself — it opens a chord, and the letter is what acts; the whole set is `src/edit/bindings.ts` |
