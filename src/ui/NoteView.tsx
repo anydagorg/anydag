@@ -183,7 +183,9 @@ async function fetchNote(name: string, opening = false): Promise<NoteRead> {
  * network, or a 5xx — which is what the dev proxy answers while the api restarts. A 4xx other than
  * a 409 is an answer about the request, and sending it again gets the same one.
  */
-type Put = { ok: true; base: string } | { ok: false; conflict?: { text: string; base: string }; retry?: boolean };
+type Put =
+  | { ok: true; base: string }
+  | { ok: false; conflict?: { text: string; base: string }; retry?: boolean; missing?: boolean };
 
 /**
  * How long a save that failed waits before it goes again, doubling from the first to the last. The
@@ -216,6 +218,7 @@ async function putNote(name: string, text: string, base: string, leaving = false
       keepalive: leaving && new Blob([body]).size < KEEPALIVE_MAX,
     });
     if (r.status === 409) return { ok: false, conflict: (await r.json()) as { text: string; base: string } };
+    if (r.status === 404) return { ok: false, missing: true };
     if (!r.ok) return { ok: false, retry: r.status >= 500 };
     return { ok: true, base: ((await r.json()) as { base: string }).base };
   } catch {
@@ -1249,11 +1252,14 @@ export function NoteView({
        names the newest base (#588). Met again, the question stands, asked about that newest text. */
     if (!put.ok && put.conflict) put = await putNote(nameRef.current, mine, put.conflict.base);
     if (!put.ok && put.conflict) return askAgain(put.conflict);
-    if (!put.ok) return setStatus({ kind: "failed", retrying: false });
+    /* The file went while the question stood (F-72, #961): the deleted notice says so, with *Restore*
+       and *Save as a new note*, and a failure never puts "not saved" over it. */
+    if (!put.ok && put.missing) return gone();
+    if (!put.ok) return setStatus((st) => (st.kind === "deleted" ? st : { kind: "failed", retrying: false }));
     /* Reopened on what was just written, so the span map and the next save start from the file as it now is. */
     openText(mine, put.base);
     setStatus({ kind: "ready" });
-  }, [status, openText, askAgain]);
+  }, [status, openText, askAgain, gone]);
 
   const takeTheirs = useCallback(() => {
     if (status.kind !== "conflict") return;

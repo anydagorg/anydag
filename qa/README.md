@@ -94,7 +94,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/front.test.ts` | where frontmatter ends; F-05, fixed | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
-| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders, with the page left and opened again; #583 (fixed), #584 (fixed), #588 (fixed), #450 (fixed), F-12 (fixed), F-13, F-14, F-15 (fixed), F-16 (the note's fixed), F-60 (fixed), F-72 | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
+| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders, with the page left and opened again; #583 (fixed), #584 (fixed), #588 (fixed), #450 (fixed), F-12 (fixed), F-13, F-14, F-15 (fixed), F-16 (the note's fixed), F-60 (fixed), F-72 (fixed) | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
 | `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11 and F-23, fixed | J-DIAGRAM |
 | `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27 | J-DIAGRAM |
@@ -243,7 +243,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-46 | #913 | `server/refuse.test.ts` | `it.fails` |
 | F-47 | #914 | `server/refuse.test.ts` | `it.fails` |
 | F-48 | #918 | `server/mcp.test.ts` | `it.fails` |
-| F-72 | #961 | `props/save-model.test.ts` | `it.fails` |
+| F-72 | #961 | `props/save-model.test.ts` | fixed (#961): a plain test, the nightly's case |
 
 ## Where a board's identity lives (PR15)
 
@@ -315,7 +315,7 @@ P1, P2 and P4 on the same server: #611 does not reproduce there.
 
 A case that breaks a property the way a held finding does is skipped (`HELD`, with `fc.pre`), so the
 property runs past it; `QA_SAVE_FIND=<finding>` holds every one but that one, to see it shrunk. The
-gate's 100 cases reach F-13 and F-14; F-16 and F-72 need the deep run's count.
+gate's 100 cases reach F-13 and F-14; F-16 needs the deep run's count.
 
 ## The phase 2 tests
 
