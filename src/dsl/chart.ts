@@ -255,13 +255,13 @@ export function parseChart(src: string): ChartModel {
     }
     if (t.kind === "eof") return;
     push({ line: t.line, col: t.col, code: CODES.E_UNEXPECTED, message: `unexpected \`${t.value}\``, severity: "error" });
-    cur.skipStatement();
+    cur.skipStatement(false);
     cur.skipSeps();
   };
 
   /** Give up on this line. */
   const abandon = (): void => {
-    cur.skipStatement();
+    cur.skipStatement(false);
     cur.skipSeps();
   };
 

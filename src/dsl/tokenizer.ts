@@ -286,8 +286,15 @@ export class Cursor {
     return this.eat("word", value) !== null;
   }
 
-  /** Skip to the next statement boundary — how a parser recovers from a bad line. */
-  skipStatement(): void {
+  /**
+   * Skip to the next statement boundary — how a parser recovers from a bad line.
+   *
+   * A `}` met at depth 0 closes a block the *caller* opened, so by default it is left for the caller to
+   * take. A grammar with no blocks (`chart`, `sequence`) has nobody to take it, and a loop that
+   * recovers with this would meet the same `}` for ever: it passes `stopAtBrace: false`, and the stray
+   * brace is skipped with the rest of its statement.
+   */
+  skipStatement(stopAtBrace = true): void {
     let depth = 0;
     while (!this.done) {
       const t = this.peek();
@@ -297,8 +304,8 @@ export class Cursor {
       }
       if (t.kind === "punct" && t.value === "{") depth++;
       if (t.kind === "punct" && t.value === "}") {
-        if (depth === 0) return;
-        depth--;
+        if (depth === 0 && stopAtBrace) return;
+        if (depth > 0) depth--;
       }
       this.next();
     }
