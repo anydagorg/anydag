@@ -379,15 +379,8 @@ const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 
  * Run `steps` on a fresh window and vault, the scheduler choosing which held answer each `reply`
  * lets go; then every answer still held, the debounce, and the window closed. The property is read
  * after every step.
- *
- * **`settled`** narrows one step: opening another board *in the tab in front* first lets every held
- * answer come back and the debounce fire, and then lets the new board's read come back, before the
- * next step. That is the one move PR15's open finding needs — F-19 (#586) — so the gate's
- * property keeps looking everywhere else: a
- * tab switch with anything in flight, answers in any order on one board, writes racing writes, Escape.
- * The pull request that fixes the last of them drops it.
  */
-export async function runPage(s: fc.Scheduler, steps: readonly Step[], { settled = false } = {}): Promise<Run> {
+export async function runPage(s: fc.Scheduler, steps: readonly Step[]): Promise<Run> {
   const vault = new Vault();
   const rig: Rig = { vault, page: null, on: null, loaded: false, wanted: null };
   const words: string[] = [];
@@ -472,13 +465,7 @@ export async function runPage(s: fc.Scheduler, steps: readonly Step[], { settled
     const other = holding(tabs, place, tabs.active);
     if (other) tabs = activate(setPlace(tabs, other.id, place), other.id);
     else if (tab) tabs = openTab(tabs, place, tabId());
-    else if (settled) {
-      /* F-19, held: see `settled` above. */
-      await drain();
-      tabs = setPlace(tabs, activeTab(tabs).id, place);
-      draw();
-      return drain();
-    } else tabs = setPlace(tabs, activeTab(tabs).id, place);
+    else tabs = setPlace(tabs, activeTab(tabs).id, place);
     return draw();
   };
 

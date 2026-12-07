@@ -147,7 +147,7 @@ Eight things about that are load-bearing:
   250 ms, and a second write out before the first one's answer used to 409 against the page's own
   edit — harmless while the retry re-sent the body, a refused keystroke once it merges.
 - **An edit is about the board it was made on, not the board the page is on when it is sent**
-  (`Doc` in `useBoard.ts`; #587, #882, #589, #585). Opening another board in the same tab changes the page's
+  (`Doc` in `useBoard.ts`; #587, #882, #589, #585, #586). Opening another board in the same tab changes the page's
   name at once, and the last board stays drawn, and editable, until the next one's text arrives;
   anything sent or answered in that time used to be resolved against whatever the page held then,
   and was written into the board switched to. A `Doc` is one board as the page read it — its name,
@@ -158,7 +158,10 @@ Eight things about that are load-bearing:
   it was made (`patch` and `put` take one): the panel's pending body (`Inspector`, #589) and an `md`
   card's (`CardText`, keyed by its board, and let go with `writing` when the board changes). A
   rewrite's question is aborted when the board changes, and Accept passes the board it was asked on
-  to `applyRewrite`, which refuses on another (#585). The same file read again is the same `Doc`, and so is the same id read under a new name
+  to `applyRewrite`, which refuses on another (#585). A prompt card's live half is keyed by its board,
+  so the card of the same id on the next board is another card: the last one unmounts, aborting its
+  Generate, its typed text goes to its own board, and `generate` puts an answer down only on the
+  board it was asked on (#586). The same file read again is the same `Doc`, and so is the same id read under a new name
   (a rename): what was queued on it goes to the name it has now.
 - **Undo is a version of the file, not an inverse op.** `src/edit/history.ts` keeps the text from
   before and after each edit and `POST /__board/put` puts one back — under the same `base` rule,

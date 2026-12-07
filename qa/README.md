@@ -222,7 +222,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | SM-SAVE | #583, #584, #588, #450 | `props/save-model.test.ts` | `it.fails`, filed before the model found them; #450 is fixed (#853), its replay a plain `it` |
 | F-60 | #923 | `props/save-model.test.ts` | fixed (#923): three plain tests a kind, the page left after a refused save, mid-conflict and with a write that gets no answer |
 | F-18 | #585 | `ui/reply.test.ts` | fixed (#972): a plain test |
-| F-19 | #586 | `ui/reply.test.ts` | `it.fails` |
+| F-19 | #586 | `ui/reply.test.ts` | fixed (#974): a plain test, and PR15's property runs every board switch as it comes |
 | F-20 | #587 | `ui/reply.test.ts` | fixed (#970): a plain test |
 | F-21 | #589 | `ui/reply.test.ts` | fixed (#971): a plain test |
 | F-22 | #882 | `ui/reply.test.ts` | fixed (#970): a plain test, with a Generate answered while the next board loads |
@@ -247,9 +247,9 @@ issue number. It never writes a secret or a path outside the vault into an issue
 
 ## Where a board's identity lives (PR15)
 
-What tells a request or a pending edit which board it is about, today. Written for the fixes of
-F-18 to F-22 (#585, #586, #587, #589, #882) and for machines A, SM-TABS and SM-PANEL; it decides
-nothing. `ui/reply.test.ts` drives every place listed here except App's own lines, which
+What tells a request or a pending edit which board it is about: a `Doc` (`src/board/useBoard.ts`),
+the board an edit was made on, which it keeps until its answer lands. Written for the fixes of F-18 to
+F-22 (#585, #586, #587, #589, #882), all fixed, and for machines A, SM-TABS and SM-PANEL. `ui/reply.test.ts` drives every place listed here except App's own lines, which
 `ui/page.ts` transcribes (#883).
 
 - **The tab (SM-TABS) holds a place, not a document.** A tab is `board=A` (`src/ui/tabs/model.ts`).
@@ -273,9 +273,11 @@ nothing. `ui/reply.test.ts` drives every place listed here except App's own line
   and the `Doc` it was asked on (F-18, fixed by #972). The board-switch effect aborts the request as
   well as clearing the preview, and Accept passes the `Doc` to `applyRewrite`, which refuses once the
   page is on another board.
-- **Machine A, a prompt card:** `PromptItem` holds its request in the card, which is keyed by its
-  id alone. A same-id card on the next board is the same component, and it aborts only on unmount
-  (F-19).
+- **Machine A, a prompt card:** `PromptItem` holds its request in the card. The item is keyed by its
+  id alone, and the live card inside it by its `Doc` too, so a same-id card on the next board is
+  another card: the last one unmounts, aborting its Generate, and its typed text is written to the
+  board it was typed on. `generate` puts an answer down only on the board it was asked on (F-19,
+  fixed by #974).
 - **SM-PANEL:** `Inspector`'s pending edit is `{ id, body, on }`, `on` the `Doc` its first keystroke
   was typed on (F-21, fixed by #971). It is flushed by the debounce, or on unmount, through
   `editor.setBody(id, body, on)`, so to that board whatever the page is on by then. The panel stays

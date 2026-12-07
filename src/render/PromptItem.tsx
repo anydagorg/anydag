@@ -49,7 +49,10 @@ export function PromptItem({ item, ctl, selected }: { item: BoardItem; ctl: Edit
      about the card is written, so turning the feature back on finds it as it was. */
   const on = useAi().prompts;
   if (!ctl || !on) return <StillPrompt item={item} />;
-  return <LivePrompt item={item} ctl={ctl} selected={selected} />;
+  /* A card is keyed by its id alone, and ids repeat across boards: the card with this id on the board
+     opened next is another card. Keyed by the board too, the last one's goes, and with it its request
+     and its words, which belong to the board they were made on (#586). */
+  return <LivePrompt key={ctl.doc()?.key ?? 0} item={item} ctl={ctl} selected={selected} />;
 }
 
 /** The card read-only: a snapshot's, a view's, and every card's with prompt cards turned off. */
@@ -82,16 +85,19 @@ function LivePrompt({ item, ctl, selected }: { item: BoardItem; ctl: EditorCtl; 
 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);
+  /* The board this card is on (it is drawn again on another): what is typed into it is written
+     there, even when the write is the flush of a card the page has just left. */
+  const [board] = useState(() => ctl.doc());
   /* The last write this card made, so a Generate can wait for it: the answer is put down against the
      file, and a replacement racing the text it replaces is a 409 and a retry for nothing. */
   const writing = useRef<Promise<void>>(Promise.resolve());
   const flush = useCallback((): Promise<void> => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
-    if (pending.current !== null) writing.current = ctl.write(item.id, { body: pending.current });
+    if (pending.current !== null) writing.current = ctl.write(item.id, { body: pending.current }, board);
     pending.current = null;
     return writing.current;
-  }, [ctl, item.id]);
+  }, [ctl, item.id, board]);
   useEffect(() => () => void flush(), [flush]);
 
   /* An empty card that has just been selected — dropped from the library, or added with `P` — wants
@@ -218,7 +224,7 @@ function LivePrompt({ item, ctl, selected }: { item: BoardItem; ctl: EditorCtl; 
           title="Which kind of diagram, or let the model choose"
           aria-label="Diagram type"
           onChange={(e) => {
-            writing.current = ctl.write(item.id, { as: (e.target.value || null) as DiagramType | null });
+            writing.current = ctl.write(item.id, { as: (e.target.value || null) as DiagramType | null }, board);
           }}
         >
           <option value="">Any type</option>
