@@ -497,6 +497,42 @@ test("two writers on the same block are asked, and 'use theirs' takes theirs", a
   problems = problems.filter((p) => !/status of 409/.test(p));
 });
 
+/** A conflict on the last paragraph, then the file written again while the question stands, read by the page. */
+async function writtenWhileAsked(page: Page, again: string): Promise<void> {
+  await open(page);
+  await endOf(page, "The last paragraph.");
+  await page.keyboard.type(" Mine.");
+  fs.writeFileSync(file, NOTE.replace("The last paragraph.", "The last paragraph, theirs."));
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible({ timeout: 10_000 });
+  const reread = page.waitForResponse((r) => r.url().includes("/__board/get?"), { timeout: 10_000 });
+  fs.writeFileSync(file, again);
+  await reread;
+  /* The person's text is still what the editor holds, and the question still stands. */
+  await expect(block(page, "The last paragraph. Mine.")).toBeVisible();
+  await expect(page.locator("[data-dag-note-conflict]")).toBeVisible();
+}
+
+test("an outside write while a note asks keeps the person's text, and 'keep mine' writes it over the newest file (#588)", async ({
+  page,
+}) => {
+  const again = NOTE.replace("The last paragraph.", "The last paragraph, theirs again.");
+  await writtenWhileAsked(page, again);
+  await page.locator("[data-dag-note-keep]").click();
+  await expect.poll(read, { timeout: 10_000 }).toBe(NOTE.replace("The last paragraph.", "The last paragraph. Mine."));
+  await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
+  problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
+test("an outside write while a note asks is what 'use theirs' takes (#588, F-16)", async ({ page }) => {
+  const again = NOTE.replace("The last paragraph.", "The last paragraph, theirs again.");
+  await writtenWhileAsked(page, again);
+  await page.locator("[data-dag-note-theirs]").click();
+  await expect(page.locator("[data-dag-note-conflict]")).toHaveCount(0);
+  await expect(block(page, "The last paragraph, theirs again.")).toBeVisible();
+  expect(read()).toBe(again);
+  problems = problems.filter((p) => !/status of 409/.test(p));
+});
+
 test("a note left while it asks keep mine or use theirs keeps the text, says so, and asks again when opened (#923)", async ({
   page,
 }) => {

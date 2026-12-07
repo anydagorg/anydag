@@ -389,11 +389,23 @@ class NoteLoop implements Store {
   keepMine(): void {
     const status = this.status;
     if (status.kind !== "conflict") return;
-    void putNote(this.name, status.mine, status.theirs.base).then((put) => {
+    const mine = status.mine;
+    void (async () => {
+      let put = await putNote(this.name, mine, status.theirs.base);
+      /* #588: mine goes over the file as it is now; met again, the question stands about the newest text. */
+      if (!put.ok && put.conflict) put = await putNote(this.name, mine, put.conflict.base);
+      if (!put.ok && put.conflict) return this.askAgain(put.conflict);
       if (!put.ok) return void (this.status = { kind: "failed", retrying: false });
-      this.openText(status.mine, put.base);
+      this.openText(mine, put.base);
       this.status = { kind: "ready" };
-    });
+    })();
+  }
+
+  /** `askAgain`: a write while the question stands moves its *theirs*, never the editor (#588). */
+  private askAgain(got: { text: string; base: string }) {
+    const st = this.status;
+    if (st.kind === "conflict" && st.theirs.base !== got.base)
+      this.status = { ...st, theirs: { text: got.text, base: got.base } };
   }
 
   /** `takeTheirs`. */
@@ -459,6 +471,7 @@ class NoteLoop implements Store {
     void fetchNote(this.name)
       .then((got) => {
         if (!got.ok || got.base === this.held?.base) return;
+        if (this.status.kind === "conflict") return this.askAgain(got);
         if (this.timer || this.writing) return;
         if (this.unsavedHere()) return void this.flush();
         this.adopt(got.text, got.base);

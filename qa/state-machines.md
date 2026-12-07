@@ -183,8 +183,8 @@ failure-state matrix (`e2e/failure-states.spec.ts`, the cell named).
 | `failed`, `conflict` | leave (open another file in the tab, close the tab or the window) | gone | asked first, or kept: the text is not on disk | held (model, F-60 fixed by #923: kept, said by the shell's notice, put back when the file is opened again) | held (model) | held (model) |
 | `conflict` | type | — | cannot happen: the form is not editable | held | **broken** #584 (it is editable) | **broken** #584 |
 | `conflict` | Keep mine | `writing` | mine written over the base theirs had | held (model) | held (model) | held (model) |
-| `conflict` | Use theirs | `clean` | the file as it is now | **broken F-16** #888 (the file as it was at the conflict) | **broken F-16** #888 | **broken F-16** #888 |
-| `conflict` | an outside write | `conflict` | the newer text is what *Keep mine* is measured against | **broken** #588 (Keep mine 409s, mine lost) | held (model: `pending` holds the feed off) | held (model) |
+| `conflict` | Use theirs | `clean` | the file as it is now | held (fixed F-16 for the note by #588: the question's theirs follows the file) | **broken F-16** #888 | **broken F-16** #888 |
+| `conflict` | an outside write | `conflict` | the newer text is what *Keep mine* is measured against | held (fixed #588: the write moves the question's theirs, never the editor; *Keep mine* writes over the newest file) | held (model: `pending` holds the feed off) | held (model) |
 | `conflict` | an outside delete | `conflict` | the question stays; *Keep mine* then answers 404 and says the file is gone, mine on screen | not run | not run | not run |
 | `conflict` | 250 ms, a write's answer | — | cannot happen: no write goes while the question is open | — | — | — |
 | `deleted` | type | `deleted` | what is typed stays on screen; the page offers to save it as a new file | **broken** #853 (says "not saved anywhere", no next step) | — (no such state) | — |
@@ -783,5 +783,5 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 
 **Where the three editors differ** (Q7 of #814): SM-SAVE's per-editor columns. The quiz and the table
 share `DocFileController` and break together (#583, #584, #606, #848, #849); the note's own copy of the
-loop breaks in other cells (#450, #588, #853, F-12 (fixed), F-13, F-14, F-15 (fixed)). Only F-16 and F-60 (fixed, #923) broke all three. Every
+loop breaks in other cells (#450, #588 (fixed), #853, F-12 (fixed), F-13, F-14, F-15 (fixed)). Only F-16 (the note's fixed by #588) and F-60 (fixed, #923) broke all three. Every
 difference is filed.

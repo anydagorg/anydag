@@ -47,7 +47,7 @@ test names its issue.
 | F-22 | J-BOARDS | An edit made while the next board loads is sent to it with the old board's base, rebased, and written into it | async result on the wrong document | high | #882, fixed (#970) |
 | F-12 | J-NOTES | What is typed into a note while a save that merges is out is dropped by the merge's `adopt` | data loss | major | #884, fixed (#884's PR): folded onto the merge with `merge3` and saved next, or asked |
 | F-15 | J-NOTES | After a save that failed and is not retried, an outside write replaces the note's unsaved text | data loss | major | #887 (#588 is the conflict state), fixed (#887's PR): the write is not adopted over text no save has written; the page saves, and the 409 merges or asks |
-| F-16 | J-NOTES, J-TABLES, J-QUIZZES | *Use theirs* shows the file as it was at the conflict, not as it is now, and says nothing | wrong state | minor | #888 |
+| F-16 | J-NOTES, J-TABLES, J-QUIZZES | *Use theirs* shows the file as it was at the conflict, not as it is now, and says nothing | wrong state | minor | #888; the note's fixed (#588's PR): an outside write while it asks moves the question's theirs |
 | F-13 | J-NOTES | A note whose re-read after an outside write fails keeps the old text without a word | swallowed failure | minor | #885 (#606 is the quiz's opposite) |
 | F-14 | J-NOTES | A save that lands through the merge leaves "could not be saved" up | wrong state | minor | #886 |
 | F-17 | J-NOTES, J-EVENTS | The note's save loop and the event row run only inside React components, out of a Node test's reach | testability | minor | #889 |
@@ -324,7 +324,8 @@ the cause and the test. The model also found four bugs filed before it: #583 and
 table), #588 and #450 (note); their replays are there too. #450 is fixed by #853 (a note's save that
 meets the file gone no longer replaces the deleted notice), and its replay is a plain test. F-12 is fixed (#884): what
 was typed while the merging save was out is folded onto the merge and saved next, and a conflict's *mine* is the
-editor as it is when the 409 answers; both replays are plain tests. F-15 is fixed (#887): an outside write that lands while the editor holds text no
+editor as it is when the 409 answers; both replays are plain tests. #588 is fixed: an outside write while a note asks moves the question's *theirs* and never the editor, and
+*Keep mine* writes over the newest file; that also fixes F-16 for the note. F-15 is fixed (#887): an outside write that lands while the editor holds text no
 save has written is not adopted; the page saves, and the save merges with it or asks. #611 does not reproduce: #809 replaced
 the New event card with the event row, which keeps its words and says why.
 

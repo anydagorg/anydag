@@ -1121,6 +1121,14 @@ export function NoteView({
     return mine !== null && mine !== held.current?.text;
   }, []);
 
+  /** A question is about the file as it is now: an outside write while it stands moves what *Use
+      theirs* takes and the base *Keep mine* writes over, and never the editor, which holds mine (#588). */
+  const askAgain = useCallback((got: { text: string; base: string }) => {
+    setStatus((st) =>
+      st.kind === "conflict" && st.theirs.base !== got.base ? { ...st, theirs: heldOf(got.text, got.base) } : st,
+    );
+  }, []);
+
   /* The other writer. Its own echo is dropped by sha1, as `useBoard` drops a board's. */
   useEffect(() => {
     if (snapshot) return;
@@ -1139,6 +1147,7 @@ export function NoteView({
       void fetchNote(nameRef.current)
         .then((got) => {
           if (!got.ok || got.base === held.current?.base) return;
+          if (statusRef.current.kind === "conflict") return askAgain(got);
           if (timer.current || writing.current) return;
           if (unsavedHere()) return void flush(false);
           adopt(got.text, got.base);
@@ -1146,7 +1155,7 @@ export function NoteView({
         /* The next change asks again; the page keeps the text it has. */
         .catch(() => undefined);
     });
-  }, [name, snapshot, adopt, gone, unsavedHere, flush]);
+  }, [name, snapshot, adopt, gone, unsavedHere, flush, askAgain]);
 
   /* Two frames: the first is the one the text is drawn in, and the editor is mounted once it is on
      screen. A tab in the background draws no frames, so a timer stands behind them. */
@@ -1234,12 +1243,17 @@ export function NoteView({
 
   const keepMine = useCallback(async () => {
     if (status.kind !== "conflict") return;
-    const put = await putNote(nameRef.current, status.mine, status.theirs.base);
+    const mine = status.mine;
+    let put = await putNote(nameRef.current, mine, status.theirs.base);
+    /* Mine goes over the file as it is now, whatever moved since the question was asked: the 409
+       names the newest base (#588). Met again, the question stands, asked about that newest text. */
+    if (!put.ok && put.conflict) put = await putNote(nameRef.current, mine, put.conflict.base);
+    if (!put.ok && put.conflict) return askAgain(put.conflict);
     if (!put.ok) return setStatus({ kind: "failed", retrying: false });
     /* Reopened on what was just written, so the span map and the next save start from the file as it now is. */
-    openText(status.mine, put.base);
+    openText(mine, put.base);
     setStatus({ kind: "ready" });
-  }, [status, openText]);
+  }, [status, openText, askAgain]);
 
   const takeTheirs = useCallback(() => {
     if (status.kind !== "conflict") return;
