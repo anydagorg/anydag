@@ -447,6 +447,7 @@ the page does) found F-48.
 | F-46 | PR18 | A vault path too long for the disk is a 500 | swallowed failure | low | #913 |
 | F-47 | PR18 | A folder made where a file is, or a name through a file, is a 500 | swallowed failure | low | #914 |
 | F-48 | PR19 | A task set to a project no note has: the route writes it, `task_set` refuses it | wrong state allowed | low | #918 |
+| F-100 | PR18 | A name that is a key of `Object.prototype` (`valueOf`) is a 500 on `retitle` and `project/rename` | swallowed failure | low | #988 |
 | F-72 | SM-SAVE | *Keep mine* on a note's conflict whose file was then deleted leaves it failed for good, not saying the file is gone | wrong state | minor | #961, fixed (#961's PR): a 404 on *Keep mine* is the file gone, and "failed" never covers "deleted" |
 
 ### F-40 — Two writes to an event at once under one base both land
@@ -512,6 +513,13 @@ the page does) found F-48.
 - **Expected:** the two answer alike. **Actual:** the route writes `project: Launch`, a project no note has; the tool refuses "no project `Launch`". A page whose picker is stale writes it.
 - **Where:** `server/routes/docs.ts`, `/__board/task`, writes `project` as given; `server/mcp/tools.ts`, `projectLine`, resolves it first.
 - **Test:** `qa/server/mcp.test.ts` › *F-48*; the PR19 run keeps the sequence out (`projectGone`). **Issue:** #918.
+
+### F-100 — A document named like a key of `Object.prototype` is a 500
+
+- **Steps:** `retitle {name: "valueOf", title: "A title"}`; `project/rename {name: "valueOf", to: "Notes/z"}`. Found at `QA_RUNS=10000 QA_SEED=108655541`.
+- **Expected:** a 404 in words, nothing written. **Actual:** 500, `TypeError: name.trim is not a function`.
+- **Where:** `tree.projects[name]` and `tree.titles[name]` read as plain objects (`server/projects.ts`, `server/routes/docs.ts`): `valueOf` is found on the prototype, and `retitle` reaches `keepingMembers` before reading the document.
+- **Test:** `qa/server/refuse.test.ts` › *F-100*; the PR18 run holds the two routes off such names (`protoName`). **Issue:** #988.
 
 ### F-72 — *Keep mine* on a conflict whose file was then deleted leaves the note failed for good
 

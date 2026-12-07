@@ -18,9 +18,10 @@
  * or is not set (`sync/pair`, `feedback`) — the route's row lists it (`answers.setup.ts` holds that),
  * and it is held as a refusal: in words, with no byte written.
  *
- * Three findings are held in the run, each tested on its own at the foot of this file: F-44 (a name
- * left out is a 404, not a 400), F-46 (a vault path too long for the disk is a 500) and F-47 (a folder
- * made where a file is, or a name through a file, is a 500). What the run still holds of those cases is
+ * Four findings are held in the run, each tested on its own at the foot of this file: F-44 (a name
+ * left out is a 404, not a 400), F-46 (a vault path too long for the disk is a 500), F-47 (a folder
+ * made where a file is, or a name through a file, is a 500) and F-100 (a name that is a key of
+ * `Object.prototype` is a 500 on two routes). What the run still holds of those cases is
  * said where it does. F-43 (a field of the wrong type read as text, #910) and F-45 (a 400 five rows did
  * not list, #912) are fixed, and their tests are plain ones.
  *
@@ -544,12 +545,19 @@ async function one(route: string, b: Bend): Promise<void> {
       case "huge":
         if (a.status >= 400) refused(what, a, before, s);
         return;
-      case "wrong-type":
-        /* Refused before anything reads the body, whatever else it says: a 400 that names the field. */
+      case "wrong-type": {
+        /* Refused before anything reads the body, whatever else the body says: a 400 that names the
+           field. Only a refusal of the address itself comes first — the document `?name` names is not
+           there — and the same request with the field of its type is refused alike. */
         refused(what, a, before, s);
-        expect(a.status, `${what}: a field of the wrong type is refused ${a.status}, not 400`).toBe(400);
-        expect(said(a), `${what}: the refusal does not name the field`).toContain(`\`${b.field}`);
+        if (a.status === 400 && said(a).includes(`\`${b.field}`)) return;
+        const plain = await unbent(b.plain);
+        expect(
+          `${plain.a.status} ${said(plain.a)}`,
+          `${what}: a field of the wrong type is refused ${a.status} "${said(a)}", not a 400 naming it, and unbent it is not`,
+        ).toBe(`${a.status} ${said(a)}`);
         return;
+      }
       case "missing":
       case "not-json": {
         refused(what, a, before, s);
@@ -603,6 +611,12 @@ const throughAFile = (route: string, b: Bend): boolean => {
     ].includes(route) && values.some((v) => v.startsWith("f.pdf/"))
   );
 };
+
+/** F-100: a name that is a key of `Object.prototype` (`valueOf`) read as a project the vault has. */
+const protoName = (route: string, b: Bend): boolean =>
+  (route === "POST /__board/retitle" || route === "POST /__board/project/rename") &&
+  typeof b.body.name === "string" &&
+  b.body.name in Object.prototype;
 
 /** Routes a finding keeps out of the run below, each held in its own test. */
 const HELD: Record<string, string> = {};
@@ -715,8 +729,8 @@ describe("PR18: routes refuse, and never coerce", () => {
            500 in the nightly). */
         await fc.assert(
           fc.asyncProperty(bends(route, schema), (b) => {
-            /* F-46 and F-47, held in their findings below. */
-            fc.pre(!tooLong(route, b) && !throughAFile(route, b));
+            /* F-46, F-47 and F-100, held in their findings below. */
+            fc.pre(!tooLong(route, b) && !throughAFile(route, b) && !protoName(route, b));
             return one(route, b);
           }),
           { numRuns: runs(0.05) },
@@ -815,6 +829,13 @@ describe("findings", () => {
     }
   });
 
+  it("what the page and the MCP tools send is of its schema's type: `/__board/generate` with no model chosen", async () => {
+    /* The page's settings and the MCP tool's choice say `null` for a provider, a model or a level not
+       chosen (`src/settings/store.ts`), and that body is sent as it is. */
+    const { a } = await post("/__board/generate", { prompt: "a box", provider: null, model: null, reasoning: null });
+    expect(`${a.status} ${JSON.stringify(a.body)}`).not.toMatch(/^400 \{"error":"`(provider|model|reasoning)` is /);
+  });
+
   finding(
     "F-44",
     911,
@@ -874,6 +895,20 @@ describe("findings", () => {
       ] as const) {
         const { a, before, bytes } = await post(at, body);
         expect(a.status, `${at} ${JSON.stringify(body)} → ${JSON.stringify(a.body)}`).toBeLessThan(500);
+        expect(bytes, `${at} ${JSON.stringify(body)} wrote`).toEqual(before);
+      }
+    }),
+  );
+
+  finding("F-100", 988, "a name that is a key of `Object.prototype` and no document is a 404, not a 500", () =>
+    quiet(async () => {
+      for (const [at, body] of [
+        ["/__board/retitle", { name: "valueOf", title: "A title" }],
+        ["/__board/retitle", { name: "constructor", kind: "note", title: "x" }],
+        ["/__board/project/rename", { name: "valueOf", to: "Notes/z" }],
+      ] as const) {
+        const { a, before, bytes } = await post(at, body);
+        expect(a.status, `${at} ${JSON.stringify(body)} → ${JSON.stringify(a.body)}`).toBe(404);
         expect(bytes, `${at} ${JSON.stringify(body)} wrote`).toEqual(before);
       }
     }),

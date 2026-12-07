@@ -242,6 +242,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-45 | #912 | `server/refuse.test.ts` | fixed (#910's PR): a plain test, and `UNLISTED_400` is gone from the PR18 run |
 | F-46 | #913 | `server/refuse.test.ts` | `it.fails` |
 | F-47 | #914 | `server/refuse.test.ts` | `it.fails` |
+| F-100 | #988 | `server/refuse.test.ts` | `it.fails` |
 | F-48 | #918 | `server/mcp.test.ts` | `it.fails` |
 | F-72 | #961 | `props/save-model.test.ts` | fixed (#961): a plain test, the nightly's case |
 
