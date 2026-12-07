@@ -681,7 +681,7 @@ The queue of answers:
 | `sending` | another answer, 400 ms | `sending` | ignored: one batch at a time; the next follows | not run |
 | `retrying` | the backoff, a new answer | `sending` | — | not run |
 | `queued`, `retrying` | `pagehide` | `sending` | sent with `keepalive` | not run |
-| `sending` | `pagehide`, a restart into an update | `sending` | the batch out is waited for, and what is behind it sent | **broken F-66** #932 (`flush` returns while one is out; the update goes on) |
+| `sending` | `pagehide`, a restart into an update | `sending` | the batch out is waited for, and what is behind it sent | held (`test/practice-queue.test.ts`): the restart waits for the batch out, sends it again if it failed, and sends what is behind it; `pagehide` sends what is behind it at once with `keepalive`, and every batch goes with `keepalive`; F-66 #932, fixed |
 | `queued`, `sending`, `retrying` | reload with nothing sent | `lost` | — | by design for a reload that `pagehide` covers; see F-66 for the batch in flight |
 
 The record, on the server (`test/server/practice.test.ts`, all held):
@@ -778,7 +778,7 @@ cell above names an issue that was open before, or a finding of #834 or #835.
 | F-63 | SM-TABS | P6, P7 | a failed read or write of the kept tabs loses them without a word | minor | #929 |
 | F-64 | SM-PANEL | P6 | a panel draft is dropped when the window closes or its item is deleted elsewhere | minor | #930 |
 | F-65 | SM-PRACTICE | P6, P7 | one deleted quiz drops every practice answer in the batch, and the run says they went into Mistakes | minor | #931, fixed: the route records the rest and names the quiz in `gone`; each answer's promise says what became of it, and the end says what was not recorded |
-| F-66 | SM-PRACTICE | P6 | answers being sent when the app restarts into an update or the page closes are lost | minor | #932 |
+| F-66 | SM-PRACTICE | P6 | answers being sent when the app restarts into an update or the page closes are lost | minor | #932, fixed: the batch out is a promise every way out waits for; `pagehide` sends the rest beside it, and every batch is `keepalive` |
 | F-67 | SM-PRACTICE | P7 | a Mistakes run leaves out a quiz whose read failed without a word | minor | #933 |
 | F-68 | SM-PRACTICE | P6 | a quiz's title changed elsewhere restarts the run and loses its answers | minor | #934 |
 | F-69 | SM-UPDATER | P7 | a server restart that never reports its port leaves the app open with no server and no word | minor | #935, fixed |

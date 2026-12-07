@@ -81,6 +81,11 @@ Eighteen things are load-bearing:
   records the answers to every quiz the vault lists and names the rest in `gone` (a 404 only when it
   lists none). `answer()` returns a promise of the answer's fate — `recorded`, `gone` or `refused` —
   and the run's end counts only what was recorded and says, in a sentence of its own, what was not.
+- **A batch out is waited for, never skipped** (#932). The batch being sent is a promise, and every
+  way out waits for it: a run's end before it opens Mistakes, and the app restarting into an update
+  (`registerPendingWrites`), which also sends it again if it failed and then sends what is behind it.
+  `pagehide` cannot wait, so it sends everything still queued at once, beside the batch out, and every
+  batch goes with `keepalive` while it fits, so the one out survives the page too.
 - **A run asks what the quiz said when it started**, and the Mistakes run reads the pool once and
   again only on Again — both move under every answer, and a run that followed them would restart
   itself.
