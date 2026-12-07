@@ -31,7 +31,8 @@ Fifteen things are load-bearing:
   with no id of its own is still written as given, and so is a text that says `id:` itself.
 - **A file moved outside the app keeps its id**, because the id is in it; the index learns the new
   path from the watcher or the next scan. Two files with one id — a copy made in a file manager —
-  leave it with the older by created date, and the copy is given a new one.
+  leave it with the older by created date, and the copy is given a new one — in the index only, until
+  something links the copy; a vault that syncs writes it at once (#900).
 - **An export no longer needs an envelope.** The id used to live in the store, so an export wrote
   `id:` into a frontmatter and the import took it out again (`src/board/envelope.ts`); it is in the
   file now, and the module is what is left of that.

@@ -44,7 +44,10 @@ Nine things are load-bearing:
   text again. **SQLite is never in the vault**, because a sync tool copies
   a database while it is written.
 - **Frontmatter wins.** Two files with one id — a copy made in a file manager — keep it for the
-  older by created date, and the copy is given a new id, written into it. A file moved outside the
+  older by created date, and the copy is given a new id: the index's until something links the copy,
+  which writes it in (`mintRow`), since opening a vault never writes a byte of it (#900). A vault that
+  syncs writes it at the listing, as every device does alike (*Two devices settle a duplicate id the
+  same way* in `sync.md`). A file moved outside the
   app keeps its id and the index learns the new path from the watcher.
 - **A folder that went says each document in it went.** A folder moved or removed by another program
   is one watcher event at the folder's own path and none at the files inside it, so the feed only

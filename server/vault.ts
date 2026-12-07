@@ -1101,6 +1101,8 @@ export class Vault {
     if (this.syncing) return;
     this.syncing = true;
     this.home.set(`syncs:${this.id}`, "1");
+    // A duplicate's fix the index held is now the file's: the next listing walks, and writes it.
+    this.kept = null;
   }
 
   private synced(): boolean {
@@ -1114,6 +1116,17 @@ export class Vault {
     // would not do — it never looks at a document that did not move.
     if (this.held && !on) this.kept = null;
     this.held = on;
+  }
+
+  /**
+   * Whether a duplicate id's fix is written into the copy at the listing. Not in a vault that does
+   * not sync: the fix is the index's until something links the copy (`mintRow`), since opening a vault
+   * writes no byte of it (#900). A vault that syncs writes it, as every device does alike, or each
+   * would go on carrying the copy under the original's id — once sync's first download has every
+   * file (`holdFixes`).
+   */
+  private writesFixes(): boolean {
+    return !this.held && this.synced();
   }
 
   /** When `file` was born: what sync adopted for it, else the disk's birth (`seen`, when a listing read it). */
@@ -1136,7 +1149,8 @@ export class Vault {
    * truth: an id in a frontmatter or a `.anydag/files/` record wins; a file with none
    * keeps the provisional id the index gave its path, or is given one; two files claiming one id
    * leave it with the one the index already knew there, or the older, and the other is given a new
-   * one — written into it, and said on the console.
+   * one, said on the console — the index's until something links it, or written into it at once in
+   * a vault that syncs (#900).
    */
   private reconcile(docs: Listed[], fronts: Map<string, Front>): Map<string, DocRow> {
     const r = this.reconciler(docs, fronts);
@@ -1264,6 +1278,7 @@ export class Vault {
     const out = new Map<string, DocRow>();
     const claimed = new Map<string, Listed>();
     const fixes: { listed: Listed; id: string }[] = [];
+    const retaken = new Set<string>();
 
     const claim = (d: Listed, id: string): boolean => {
       const other = claimed.get(id);
@@ -1291,15 +1306,19 @@ export class Vault {
       const older = co !== cd ? co < cd : other.file.toLowerCase() < d.file.toLowerCase();
       const keepOther = known === other.file.toLowerCase() || (known !== d.file.toLowerCase() && older);
       const loser = keepOther ? d : other;
-      if (!keepOther) claimed.set(id, d);
-      fixes.push({
-        listed: loser,
-        id: derivedId(
-          id,
-          loser.file,
-          (x) => (byId.has(x) && byId.get(x)!.path.toLowerCase() !== loser.file.toLowerCase()) || claimed.has(x),
-        ),
-      });
+      // The loser's own step already wrote the id's row at its path; the winner's must write it back.
+      if (!keepOther) {
+        claimed.set(id, d);
+        retaken.add(id);
+      }
+      const fixed = derivedId(
+        id,
+        loser.file,
+        (x) => (byId.has(x) && byId.get(x)!.path.toLowerCase() !== loser.file.toLowerCase()) || claimed.has(x),
+      );
+      // Claimed, so the row a held fix left in the index is not dropped and given again every listing.
+      claimed.set(fixed, loser);
+      fixes.push({ listed: loser, id: fixed });
       return !keepOther;
     };
 
@@ -1330,7 +1349,14 @@ export class Vault {
           minted: 1,
           title: d.kind === "file" ? (fileIds.get(own)?.title ?? null) : null,
         };
-        if (!was || was.path !== next.path || was.minted !== 1 || was.kind !== next.kind || was.title !== next.title)
+        if (
+          retaken.delete(own) ||
+          !was ||
+          was.path !== next.path ||
+          was.minted !== 1 ||
+          was.kind !== next.kind ||
+          was.title !== next.title
+        )
           this.home.putDoc(next);
         out.set(d.file, next);
         return;
@@ -1358,9 +1384,10 @@ export class Vault {
       this.home.dropDoc(vault, r.id);
     };
 
+    const write = this.writesFixes();
     const fix = (): void => {
       for (const { listed, id } of fixes) {
-        console.warn(`anydag: ${listed.file} carried an id another file has; it is ${id} now`);
+        warnFix(listed.file, id, write, byPath);
         const row: DocRow = {
           vault,
           id,
@@ -1371,7 +1398,7 @@ export class Vault {
           title: null,
         };
         this.home.putDoc(row);
-        if (this.held) {
+        if (!write) {
           out.set(listed.file, row);
           continue;
         }
@@ -2996,6 +3023,12 @@ async function streamInto(file: string, source: AsyncIterable<Uint8Array>): Prom
     fs.createWriteStream(file, { flags: "wx" }),
   );
   return `${size}:${hash.digest("hex")}`;
+}
+
+/** Say a duplicate's fix on the console: when it is written, and the first time the index holds it. */
+function warnFix(file: string, id: string, written: boolean, byPath: Map<string, DocRow>): void {
+  if (written || byPath.get(file.toLowerCase())?.id !== id)
+    console.warn(`anydag: ${file} carried an id another file has; it is ${id} now`);
 }
 
 /** The sha1 of a file's bytes, read a chunk at a time and never held whole. */

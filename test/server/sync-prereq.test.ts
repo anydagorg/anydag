@@ -99,6 +99,26 @@ describe("duplicate ids", () => {
     const first = derivedId("abcdefghjk", "b.md");
     expect(derivedId("abcdefghjk", "b.md", (x) => x === first)).not.toBe(first);
   });
+  // #900: a copy made in a file manager keeps its original's id, and opening the vault wrote a new
+  // one into the copy. In a vault that does not sync, the fix is the index's until something links it.
+  it("a vault that does not sync lists a duplicate without writing it; a link writes the fix", async () => {
+    const e = env();
+    write(e.root, "a.md", DUP("A"));
+    write(e.root, "b.md", DUP("B"));
+    await e.vault.tree();
+    await e.vault.tree();
+    expect(readText(e.root, "a.md")).toBe(DUP("A"));
+    expect(readText(e.root, "b.md")).toBe(DUP("B"));
+    const fixed = derivedId("abcdefghjk", "b.md");
+    expect(e.home.docByPath(e.vault.id, "a.md")?.id).toBe("abcdefghjk");
+    expect(e.home.docByPath(e.vault.id, "b.md")).toMatchObject({ id: fixed, minted: 0 });
+    expect(await e.vault.resolve(fixed)).toEqual({ name: "b", kind: "note" });
+    expect(await e.vault.ident("b", "note")).toBe(fixed);
+    expect(frontId(readText(e.root, "b.md"))).toBe(fixed);
+    expect(readText(e.root, "a.md")).toBe(DUP("A"));
+    await e.vault.tree();
+    expect(e.home.docByPath(e.vault.id, "b.md")).toMatchObject({ id: fixed, minted: 1 });
+  });
   it("holdFixes keeps the fix out of the file until released", async () => {
     const e = env();
     write(e.root, "a.md", DUP("A"));

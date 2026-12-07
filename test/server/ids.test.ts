@@ -266,7 +266,7 @@ describe("a file with an id the index has never seen", () => {
 });
 
 describe("two files with one id", () => {
-  it("the older by created date keeps it and the copy is given a new one, written in", async () => {
+  it("the older by created date keeps it and the copy is given a new one, written in when linked", async () => {
     const name = await env.vault.create("original", "note", "# O\n");
     const id = (await env.vault.ident(name, "note"))!;
     await sleep(1100);
@@ -286,13 +286,19 @@ describe("two files with one id", () => {
     expect(tree.ids.original).toBe(id);
     expect(validId(tree.ids["a copy"])).toBe(true);
     expect(tree.ids["a copy"]).not.toBe(id);
-    expect(frontId(readText(env.root, "a copy.md"))).toBe(tree.ids["a copy"]);
+    // Opening writes nothing (#900): the copy's new id is the index's until something links it.
+    expect(frontId(readText(env.root, "a copy.md"))).toBe(id);
     expect(frontId(readText(env.root, "original.md"))).toBe(id);
     expect(logged.some((l) => l.includes("a copy.md"))).toBe(true);
     // Stable on the next listing, and each resolves to itself.
     const again = await env.vault.tree();
     expect(again.ids).toEqual(tree.ids);
     expect(await env.vault.resolve(id)).toEqual({ name: "original", kind: "note" });
+    expect(await env.vault.resolve(tree.ids["a copy"]!)).toEqual({ name: "a copy", kind: "note" });
+    // Linked, the copy is given its id in its file.
+    expect(await env.vault.ident("a copy", "note")).toBe(tree.ids["a copy"]);
+    expect(frontId(readText(env.root, "a copy.md"))).toBe(tree.ids["a copy"]);
+    expect((await env.vault.tree()).ids).toEqual(tree.ids);
   });
 
   it("the file the index already knew there keeps it, whichever sorts first", async () => {
@@ -302,7 +308,8 @@ describe("two files with one id", () => {
     const tree = await env.vault.tree();
     expect(tree.ids.zeta).toBe(id);
     expect(tree.ids.alpha).not.toBe(id);
-    expect(frontId(readText(env.root, "alpha.md"))).toBe(tree.ids.alpha);
+    expect(frontId(readText(env.root, "alpha.md"))).toBe(id);
+    expect((await env.vault.tree()).ids).toEqual(tree.ids);
   });
 
   it("a duplicate made through the app is a new document at once", async () => {

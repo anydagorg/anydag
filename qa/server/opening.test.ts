@@ -10,7 +10,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
-import { finding } from "../finding";
 import { type Vault, vault } from "../props/vault-gen";
 import { sha1 } from "../../server/vault";
 import { LIMIT, runs } from "../runs";
@@ -56,7 +55,7 @@ describe("opening a vault", () => {
     "PR11a adds only `.anydag/vault.json` and changes no file",
     () => {
       fc.assert(
-        fc.property(vault(), (v) => {
+        fc.property(vault(7, { copies: true }), (v) => {
           const opened = folderOf(v);
           /* What was written, and the folders it is in: no file of it may be different, and nothing else may be there. */
           const had = new Map<string, string>();
@@ -81,7 +80,7 @@ describe("opening a vault", () => {
     "PR11b no read route changes a byte or adds a file",
     async () => {
       await fc.assert(
-        fc.asyncProperty(vault(), async (v) => {
+        fc.asyncProperty(vault(7, { copies: true }), async (v) => {
           const s = await open(v.files);
           const before = s.snapshot();
           for (const at of reads(v)) {
@@ -101,7 +100,7 @@ describe("opening a vault", () => {
 
 /* -- findings ---------------------------------------------------------------------------------- */
 
-finding("F-31", 900, "listing a vault changes no file, even when two notes carry one id", async () => {
+it("F-31 (#900) listing a vault changes no file, even when two notes carry one id", async () => {
   /* A copy made in a file manager keeps the id of the note it was copied from. */
   const note = (title: string) => Buffer.from(`---\nid: 0123456789\n---\n\n# ${title}\n`, "utf8");
   const s = await open([

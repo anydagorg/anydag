@@ -30,7 +30,7 @@ test names its issue.
 | F-91 | J-DIAGRAM | A card and a group with one id parse clean, then the layout throws | swallowed failure | major | #981, fixed (#980's PR) |
 | F-32 | J-BOARDS | A move by position (`md-1` after `md-2`, cards with no `#id`) lands the card after the wrong one | wrong state | major | #901, fixed (#901's PR) |
 | F-30 | J-FILES | Redo does nothing after Undo on a file with CRLF or a byte-order mark | wrong state | minor | #899 |
-| F-31 | J-VAULT | The first listing of a vault with a duplicated id rewrites a file: opening writes | file bytes changed on open | minor | #900 |
+| F-31 | J-VAULT | The first listing of a vault with a duplicated id rewrites a file: opening writes | file bytes changed on open | minor | #900, fixed |
 | F-03 | J-CONVERT | *Turn into* a note whose frontmatter YAML does not read says "Turned into a task" and leaves a note | swallowed failure | medium | #815, fixed (#845) |
 | F-05 | J-NOTES | A note whose properties Obsidian emptied (`---\n---`) hides its text up to the first `---` rule | data hidden (file corruption on read) | medium | #816, fixed (#867) (#394, #460 are the BOM half) |
 | F-07 | J-TABLES | Deleting a table's last column deletes every row; the confirm says only "and 2 values" | data loss | medium | #817, fixed (#844) |
@@ -328,8 +328,8 @@ test names its issue.
 - **Steps:** two notes with `id: 0123456789` (a copy made in a file manager); open the vault, list it.
 - **Expected:** no file of the person's changes. **Actual:** the copy gets a new id, written into it, on the first listing.
 - **Class / severity:** file bytes changed on open / minor. It also makes a listing before and after a rebuilt index differ (a task's `changed`), which PR21 would otherwise report.
-- **Test:** `qa/server/opening.test.ts` › *F-31*; the generator's `copies` option (off) makes such vaults.
-- **Issue:** #900.
+- **Test:** `qa/server/opening.test.ts` › *F-31*; the generator's `copies` option makes such vaults, and PR11a and PR11b turn it on.
+- **Issue:** #900, fixed: the copy's new id is the index's until something links it; a vault that syncs still writes it.
 
 ### F-10 — "3 open" on a phone counts tabs, beside "All tasks"
 
