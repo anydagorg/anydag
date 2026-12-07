@@ -321,7 +321,8 @@ function nodeBlocks(n: RootContent | BlockContent, ctx: Ctx): NoteBlock[] {
     case "table":
       return [tableBlock(n, ctx)];
     /* A definition is how a reference link finds its URL; it is kept as written, and drawn as the
-       line it is, because BlockNote has nowhere else to hold it. */
+       line it is, because BlockNote has nowhere else to hold it. Typed in, it is written back as a
+       definition, not escaped into words (`definitionMd`, #423). */
     default:
       return [{ type: "paragraph", content: [run(src(ctx, n), {})] }];
   }
@@ -746,16 +747,49 @@ function toMdast(blocks: NoteBlock[]): RootContent[] {
       }
       default: {
         /* A paragraph, and anything the schema should never have held, as its words — and an empty
-           paragraph as `&nbsp;`, the one form of an empty line Markdown keeps (`BLANK`). */
-        const para = inlineMd(b.content);
-        if (para.length) out.push({ type: "paragraph", children: para });
-        else if (blank(b)) out.push({ type: "paragraph", children: [{ type: "html", value: BLANK }] });
+           paragraph as `&nbsp;`, the one form of an empty line Markdown keeps (`BLANK`). A paragraph
+           that is a definition line is written as one (`definitionMd`). */
+        const para = paragraphMd(b);
+        if (para) out.push(para);
       }
     }
     /* Markdown cannot nest a block under a paragraph or a heading; BlockNote can. Un-nested, in order. */
     if (b.children?.length) out.push(...toMdast(nested(b)));
   }
   return out;
+}
+
+/** A paragraph's node: a definition line as it is, its words, an empty line as `BLANK`, or nothing. */
+function paragraphMd(b: NoteBlock): RootContent | null {
+  const def = definitionMd(b);
+  if (def !== null) return { type: "html", value: def };
+  const para = inlineMd(b.content);
+  if (para.length) return { type: "paragraph", children: para };
+  return blank(b) ? { type: "paragraph", children: [{ type: "html", value: BLANK }] } : null;
+}
+
+const DEFINITIONS = new Set(["definition", "footnoteDefinition"]);
+
+/**
+ * A paragraph that says nothing but definitions — `[id]: https://… "Title"`, `[^1]: The text.` — as
+ * the lines it says, or null. A definition is read as a paragraph of its own text (`nodeBlocks`), so
+ * a person can type in it; written back as a paragraph, the house form escaped it into words
+ * (`\[r1]: https\://…`) and every `[text][r1]` that used it lost its URL (#423). So a paragraph
+ * whose unmarked text reads back as definitions alone is written as that text, each line's trailing
+ * spaces dropped (they mean nothing to a definition, and would be written as `&#x20;`). A paragraph
+ * with a mark in it, or whose text is no longer a definition, is words, as before.
+ */
+function definitionMd(b: NoteBlock): string | null {
+  if (b.type !== "paragraph" || !Array.isArray(b.content) || !b.content.length) return null;
+  let text = "";
+  for (const c of b.content) {
+    /* A link is its words: the editor turns a URL typed into the line into one. */
+    const runs = c.type === "text" ? [c] : c.type === "link" ? c.content : null;
+    if (!runs || runs.some((r) => Object.values(r.styles ?? {}).some(Boolean))) return null;
+    text += plainOf(runs);
+  }
+  text = text.replace(/[ \t]+$/gm, "").trim();
+  return text.startsWith("[") && isDefinitions(text) ? text : null;
 }
 
 /**
@@ -1066,14 +1100,7 @@ export function saved(loaded: Loaded, doc: NoteBlock[]): { body: string; loaded:
     const prev = parts[i - 1];
     let gap: string;
     if (i === 0) gap = p.at === 0 ? (p.unit === undefined ? loaded.lead.replace(/[ \t]+$/, "") : loaded.lead) : mark;
-    else if (p.at !== undefined && prev.at !== undefined && p.at === prev.at + 1) {
-      /* Two blocks that still stand where they were keep the bytes between them — the previous one's
-         line ending included, CRLF or not (#416) — whether or not either was typed into. A rewritten
-         block starts at the start of its line, in the house form. */
-      gap = loaded.units[p.at].gap;
-      if (p.unit === undefined) gap = gap.replace(/[ \t]+$/, "");
-      if (p.unit === undefined || prev.unit === undefined) gap = parted(gap);
-    } else gap = "\n\n";
+    else gap = between(loaded, prev, p);
     body += gap + p.text;
     units.push({ ids: p.ids, source: p.text, gap, canon: p.canon, json: p.json });
   });
@@ -1081,6 +1108,44 @@ export function saved(loaded: Loaded, doc: NoteBlock[]): { body: string; loaded:
   const tail = last.at !== undefined && last.at === loaded.units.length - 1 ? loaded.tail : "\n";
   body += tail;
   return { body, loaded: { units, lead: units[0].gap, tail } };
+}
+
+interface Part {
+  text: string;
+  unit?: number;
+  at?: number;
+}
+
+/**
+ * What goes between two parts of a save. Two blocks that still stand where they were keep the bytes
+ * between them — the previous one's line ending included, CRLF or not (#416) — whether or not either
+ * was typed into. A rewritten block starts at the start of its line, in the house form.
+ */
+function between(loaded: Loaded, prev: Part, p: Part): string {
+  if (p.at === undefined || prev.at === undefined || p.at !== prev.at + 1) return "\n\n";
+  let gap = loaded.units[p.at].gap;
+  if (p.unit === undefined) gap = gap.replace(/[ \t]+$/, "");
+  if ((p.unit === undefined || prev.unit === undefined) && !joins(prev, p, gap)) gap = parted(gap);
+  return gap;
+}
+
+/**
+ * Whether a rewritten definition may keep the one line ending between it and its neighbour: a run of
+ * definitions is written one to a line, and a blank line typed into one of them would change a line
+ * nobody touched (#423). Only when the two read back as the same blocks either way — a definition
+ * cannot interrupt a paragraph, so one under a paragraph's last line still needs the blank line.
+ */
+function joins(prev: Part, p: Part, gap: string): boolean {
+  const rewritten = [prev, p].filter((x) => x.unit === undefined);
+  if (!rewritten.every((x) => isDefinitions(x.text))) return false;
+  const read = (g: string) => JSON.stringify(mdToBlocks(prev.text + g + p.text).map((b) => ({ ...b, id: undefined })));
+  return read(gap) === read(parted(gap));
+}
+
+/** Text that reads as nothing but definitions. */
+function isDefinitions(text: string): boolean {
+  const read = (parser.parse(text) as Root).children;
+  return read.length > 0 && read.every((n) => DEFINITIONS.has(n.type));
 }
 
 /**

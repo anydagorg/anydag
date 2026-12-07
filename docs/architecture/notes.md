@@ -32,7 +32,7 @@ rename's relink — so a writer never puts a `kind:` line into text the page dra
 grows a frontmatter above the rule instead. A board, a quiz and a table find theirs the same way
 (#643): the format has one frontmatter rule.
 
-Ten things are load-bearing:
+Twelve things are load-bearing:
 
 - **An edit rewrites only the blocks it touched.** `load` records, for each top-level mdast node, its
   source bytes, the whitespace before it and the ids of the blocks it became; `settle` records what
@@ -203,6 +203,15 @@ Ten things are load-bearing:
   as the entity, and a paragraph holding only U+00A0 typed as the character is still that character.
   `test/note-markdown.test.ts`'s *empty lines* holds the round trip, the edges and the untouched
   file; `e2e/notes.spec.ts` holds the issue's steps.
+- **A definition line typed in stays a definition** (#423). `[id]: https://… "Title"` and `[^1]: …`
+  are read as a paragraph of their own text, because BlockNote has nowhere else to hold them, so a
+  person can type in one. Written back as a paragraph, the house form escaped it into words
+  (`\[r1]: https\://…&#x20;`) and every `[text][r1]` that used it lost its URL. Now `definitionMd`
+  writes a paragraph whose unmarked text (a link the editor made of a URL counts as its words) reads
+  back as definitions alone as that text, each line's trailing spaces dropped; a line that is no
+  longer one, or carries a mark, is words as before. The line ending beside it is kept rather than
+  parted into a blank line when the two read back the same either way (`joins`), so the definition
+  under it is not moved. *a definition typed in* in `test/note-markdown.test.ts` holds it.
 
 **A note exports from the top bar** — a PDF through the browser's print, or its own
 `.note.md` — and a PDF is the file drawn read-only, never the editor's DOM; see *Import and export*.
