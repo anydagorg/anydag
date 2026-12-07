@@ -95,15 +95,22 @@ test("a calendar added in Settings draws its events on the calendar, and removin
   await expect(pane.locator(`[data-dag-calendars-row]`, { hasText: name })).toHaveCount(0);
   await expect(pane.locator("[data-dag-calendars-address]")).toHaveAttribute("type", "password");
 
-  /* A calendar file, read once. */
+  /*
+   * A calendar file, read once. The file stays until its row is drawn (#953): the browser is handed
+   * the path, not the bytes, and reads it when the page asks `File.text()`, after `setInputFiles`
+   * returns — removed before that, the page rightly says it could not be read and adds nothing.
+   */
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-ics-"));
   const file = path.join(dir, "team.ics");
   fs.writeFileSync(file, ics(name));
-  await pane.locator("[data-dag-calendars-address]").fill("");
-  await pane.locator("[data-dag-calendars-file-input]").setInputFiles(file);
-  fs.rmSync(dir, { recursive: true, force: true });
   const row = pane.locator("[data-dag-calendars-row]", { hasText: name });
-  await expect(row).toBeVisible();
+  try {
+    await pane.locator("[data-dag-calendars-address]").fill("");
+    await pane.locator("[data-dag-calendars-file-input]").setInputFiles(file);
+    await expect(row).toBeVisible();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
   await expect(row).toContainText("From a file, read");
   await page.keyboard.press("Escape");
 
