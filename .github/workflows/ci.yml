@@ -5,8 +5,11 @@
 #   and GitHub's merge queue       Linux, when something it is made of changed; the queue's group is
 #                                  measured from its base to its head, all its pull requests at once
 #   push to develop                fast tier
-#   release/**, hotfix/**          fast tier + the desktop app on Linux, Windows and macOS — on a push,
-#   and a pull request into main   on a pull request into them, and on any pull request into main
+#   release/**, hotfix/**          fast tier + the desktop app — on a push, on a pull request into
+#   and a pull request into main   them, and on any pull request into main
+#
+# **Linux only for now** (#1021): AnyDag ships for Linux alone until macOS and Windows come back in a
+# later wave, so `all` below is Linux too. To bring them back, put their runners back in `all`.
 #   nightly and release            everything: `nightly.yml` and `release.yml`, which call the same
 #                                  reusable workflows (`checks.yml`, `desktop-build.yml`, `e2e.yml`)
 #
@@ -97,7 +100,7 @@ jobs:
           REF: ${{ github.ref_name }}
           DESKTOP: ${{ steps.filter.outputs.desktop }}
         run: |
-          all='["ubuntu-latest","windows-latest","macos-latest"]'
+          all='["ubuntu-latest"]'   # Linux only for now (#1021); was also windows-latest, macos-latest
           linux='["ubuntu-latest"]'
           os=""
           BASE="${BASE#refs/heads/}"

@@ -32,7 +32,7 @@ between, a stamp the core kept that the TypeScript lister holds nothing for, the
 worker thread, and `/__board/list` and `/__board/index` — over fixtures with CRLF, a byte-order
 mark, mixed-case suffixes, hidden and refused names, links in and out, names that sort differently
 in UTF-16 and UTF-8, a name and a text that are not UTF-8, and a file and a folder nobody may read.
-CI's `core` job runs it on Linux and macOS with `ANYDAG_CORE=on`, where a missing binding fails
+CI's `core` job runs it on Linux with `ANYDAG_CORE=on` (macOS too once it ships again, #1021), where a missing binding fails
 rather than skips, and on Linux runs the store's whole suite with every listing the core's.
 
 **The core is also held to the file-format spec**, not only to the TypeScript (#703).
