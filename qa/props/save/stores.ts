@@ -441,6 +441,12 @@ class NoteLoop implements Store {
     this.status = { kind: "deleted" };
   }
 
+  /** `unsavedHere`. */
+  private unsavedHere(): boolean {
+    if (this.status.kind === "conflict") return false;
+    return this.editor !== null && this.editor !== this.held?.text;
+  }
+
   /** The `onNote` listener. */
   feed(sha1: string | null): void {
     if (sha1 === null) return void this.gone();
@@ -448,10 +454,13 @@ class NoteLoop implements Store {
     /* The file coming back while the page says it is gone is its own *Restore* or *Save as a new note*'s to read. */
     if (this.status.kind === "deleted") return;
     if (this.timer || this.writing) return;
+    /* A save that failed and is not tried again: one now merges this change, or asks (#887). */
+    if (this.unsavedHere()) return void this.flush();
     void fetchNote(this.name)
       .then((got) => {
         if (!got.ok || got.base === this.held?.base) return;
         if (this.timer || this.writing) return;
+        if (this.unsavedHere()) return void this.flush();
         this.adopt(got.text, got.base);
       })
       .catch(() => undefined);

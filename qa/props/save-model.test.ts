@@ -343,12 +343,6 @@ const HELD: { finding: string; holds(e: Broken): boolean }[] = [
     holds: (e) => e.kind === "note" && e.stand === "failed" && e.same && merged(e),
   },
   {
-    /* F-15 (#887): after a save that failed and is not retried — a 400 or 413, or a merge whose second write met
-       another 409 — an outside write is adopted over the note's unsaved text. */
-    finding: "F-15",
-    holds: (e) => e.kind === "note" && e.property === "P1" && e.stand === "failed" && !midConflict(e),
-  },
-  {
     /* F-16 (#888): *Use theirs* takes the other writer's text as it was when the conflict was raised, not as the
        file holds it now, and the page then says nothing (all three kinds). */
     finding: "F-16",
@@ -526,6 +520,10 @@ const PINS: Record<string, string[]> = {
     'if (statusRef.current.kind === "deleted") return;',
     "if (change.sha1 === held.current?.base) return;",
     "if (timer.current || writing.current) return;",
+    /* the editor holding what no save carries: a save now, never an adopt over it (#887) */
+    "if (unsavedHere()) return void flush(false);",
+    'if (statusRef.current.kind === "conflict") return false;',
+    "return mine !== null && mine !== held.current?.text;",
     "if (!got.ok || got.base === held.current?.base) return;",
     "adopt(got.text, got.base);",
     /* the read that opens it: what a page left unsaved is put back (#923) */
@@ -692,16 +690,15 @@ describe("findings", () => {
     /* P4: a lost answer, then a 400; the next save merges and lands, and "could not be saved" stays up. */
     replay("P4", "note", order(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12), [type(1), useTheirs()], ["lost", "400"]),
   );
-  finding("F-15", 887, "an outside write after a note save failed keeps the person's unsaved text", () =>
-    /* P1: the save is refused 413; the next outside write is adopted over m2, which no save holds. */
-    replay(
-      "P1",
+  it("F-15 (#887) an outside write after a note save failed keeps the person's unsaved text", () =>
+    /* The save is refused 413; the next outside write used to be adopted over m2, which no save held.
+       Now a save goes instead, meets it as a 409, and merges or asks (fixed by #887). */
+    model(
       "note",
       order(1, 2, 3, 4, 6, 5, 8, 7, 9, 10, 11, 12, 13, 15, 16, 14, 17),
       [outside(0), type(0), tick(16_000), outside(0), tick(50)],
       ["ok", "413"],
-    ),
-  );
+    ));
   finding("F-16", 888, "Use theirs on a note takes the file as it is now, not as it was at the conflict", () =>
     /* P3: the outside write during the conflict is adopted (#588), and *Use theirs* goes back to the older text. */
     replay("P3", "note", order(1, 2, 3, 4, 5, 6, 8, 9, 7, 10, 11, 12, 13, 14, 15, 17, 16, 18), [
