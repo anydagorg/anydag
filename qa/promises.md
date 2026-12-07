@@ -103,7 +103,7 @@ closed card or a lost server.
 - **Checked by:** B3 (the failure states keep what was typed), B2.
 - **Properties:** PR6, PR16, PR17.
 - **Journeys:** J-FILES, J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS.
-- **Open at baseline:** #583 (a refused save drops quiz edits), #611 (a refused event loses its title).
+- **Open at baseline:** #583 (a refused save drops quiz edits), #984 (a new event refused after the range changed is lost).
 
 ## P7 Every problem is told, with a next step
 
@@ -114,7 +114,7 @@ says something worked when it did not. A problem you cannot fix is prevented, no
 - **Checked by:** B3 — the failure-state matrix, held by `check:states` (#833).
 - **Properties:** PR16.
 - **Journeys:** every journey that writes.
-- **Open at baseline:** a silent limbo after a refused save (SM-SAVE, #583).
+- **Open at baseline:** a silent limbo after a refused save (SM-SAVE, #583); a new event's refusal under its row (#983, #984).
 
 ## P8 Refuse, never coerce
 
