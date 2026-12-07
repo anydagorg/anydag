@@ -272,30 +272,34 @@ const docOps: fc.Arbitrary<Op>[] = [
     .map(([name, to]) => same(`board_mvdir ${name} → ${to}`, "/__board/mvdir", { name, to }, "board_mvdir", { name, to })),
 ];
 
-/** The newest trash entry, as each side's own listing says it. */
-const newest = async (s: Server): Promise<Json | undefined> => {
+/**
+ * One trash entry, the same on both sides: the first by what it is and holds. Not the newest — a
+ * `deleted` time is to the second, and the two sides run the same ops at different moments, so two
+ * deletes that share a second on one side can straddle one on the other, and each side would then
+ * act on a different entry (#967, seed 1111268464).
+ */
+const first = async (s: Server): Promise<Json | undefined> => {
   const entries = (((await s.get("/__board/trash")).body as Json).entries ?? []) as Json[];
-  /* Two deleted in one second: told apart the same way on both sides, by what each is and holds. */
   const key = (e: Json) => `${e.kind}:${e.name}:${JSON.stringify(e.holds ?? null)}`;
-  return [...entries].sort((x, y) => String(y.deleted).localeCompare(String(x.deleted)) || key(x).localeCompare(key(y)))[0];
+  return [...entries].sort((x, y) => key(x).localeCompare(key(y)))[0];
 };
 
 const trashOps: fc.Arbitrary<Op>[] = [
   fc.constant(
     op(
-      "trash_restore newest",
+      "trash_restore first",
       ["POST /__board/trash/restore"],
-      async (p) => p.call("POST", "/__board/trash/restore", { id: (await newest(p.s))?.id ?? "none" }),
-      async (a) => a.tool("trash_restore", { id: (await newest(a.s))?.id ?? "none" }),
+      async (p) => p.call("POST", "/__board/trash/restore", { id: (await first(p.s))?.id ?? "none" }),
+      async (a) => a.tool("trash_restore", { id: (await first(a.s))?.id ?? "none" }),
     ),
   ),
   fc.constant(
     op(
-      "trash_delete newest",
+      "trash_delete first",
       ["POST /__board/trash/delete"],
-      async (p) => p.call("POST", "/__board/trash/delete", { id: (await newest(p.s))?.id ?? "none" }),
+      async (p) => p.call("POST", "/__board/trash/delete", { id: (await first(p.s))?.id ?? "none" }),
       async (a) => {
-        const e = await newest(a.s);
+        const e = await first(a.s);
         return a.tool("trash_delete", { id: e?.id ?? "none", confirm: e?.name ?? "" });
       },
     ),
