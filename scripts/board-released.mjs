@@ -5,7 +5,7 @@
  *
  *   node scripts/board-released.mjs [--tag vX.Y.Z] [--dry-run]
  *
- * The board ("Anydag Project", user project #3) has a *Dev* column between *In Review* and *Done*:
+ * The board ("AnyDag", the anydagorg organization's project #1) has a *Dev* column between *In Review* and *Done*:
  * `project-status.yml` puts an issue there when it closes as completed, and this script, which
  * `release.yml` runs after a stable release, moves it on to *Done* once its fix is in that release.
  * It looks at every card whose issue is closed as completed and whose status is *Dev* or *Done*, and
@@ -18,7 +18,7 @@
  * `--tag` names the release; without it, the newest stable tag (`vX.Y.Z`, no pre-release word).
  * It needs the tag's history (`fetch-depth: 0` in a workflow), and a token that can write to the
  * project: `PROJECT_TOKEN` in CI, the maintainer's `gh` login by hand. `PROJECT_OWNER` and
- * `PROJECT_NUMBER` name the board (`mouhcineToumi`, 3); `GITHUB_REPOSITORY` the repository whose
+ * `PROJECT_NUMBER` name the board (`anydagorg`, 1); `GITHUB_REPOSITORY` the repository whose
  * cards it moves, else the one `gh` sees here.
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -64,7 +64,7 @@ export function cardOf(node, repository) {
 }
 
 const PROJECT = `query ($owner: String!, $number: Int!, $endCursor: String) {
-  user(login: $owner) {
+  organization(login: $owner) {
     projectV2(number: $number) {
       id
       field(name: "Status") { ... on ProjectV2SingleSelectField { id options { id name } } }
@@ -102,19 +102,19 @@ function main(argv) {
   const at = argv.indexOf("--tag");
   const tag = at >= 0 ? argv[at + 1] : newestStable(git(["tag", "--list", "v*"]).split("\n"));
   if (!tag) throw new Error("no stable tag (vX.Y.Z) to measure against; pass --tag");
-  const owner = process.env.PROJECT_OWNER || "mouhcineToumi";
-  const number = process.env.PROJECT_NUMBER || "3";
+  const owner = process.env.PROJECT_OWNER || "anydagorg";
+  const number = process.env.PROJECT_NUMBER || "1";
   const repository = process.env.GITHUB_REPOSITORY || JSON.parse(gh(["repo", "view", "--json", "nameWithOwner"])).nameWithOwner;
   const tagged = Date.parse(git(["log", "-1", "--format=%cI", `${tag}^{commit}`]));
 
   const pages = JSON.parse(
     gh(["api", "graphql", "--paginate", "--slurp", "-f", `query=${PROJECT}`, "-F", `owner=${owner}`, "-F", `number=${number}`]),
   );
-  const project = pages[0].data.user.projectV2;
+  const project = pages[0].data.organization.projectV2;
   const option = Object.fromEntries(project.field.options.map((o) => [o.name, o.id]));
   if (!option[DEV] || !option[DONE]) throw new Error(`the board's Status field has no "${DEV}" or "${DONE}" option`);
   const cards = pages
-    .flatMap((p) => p.data.user.projectV2.items.nodes)
+    .flatMap((p) => p.data.organization.projectV2.items.nodes)
     .map((n) => cardOf(n, repository))
     .filter(Boolean);
 
