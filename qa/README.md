@@ -223,7 +223,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-18 | #585 | `ui/reply.test.ts` | `it.fails` |
 | F-19 | #586 | `ui/reply.test.ts` | `it.fails` |
 | F-20 | #587 | `ui/reply.test.ts` | fixed (#970): a plain test |
-| F-21 | #589 | `ui/reply.test.ts` | `it.fails` |
+| F-21 | #589 | `ui/reply.test.ts` | fixed (#PR2): a plain test |
 | F-22 | #882 | `ui/reply.test.ts` | fixed (#970): a plain test, with a Generate answered while the next board loads |
 | F-23 | #893 | `props/grammar.test.ts` | fixed (#969): a plain test, and G1–G3 take a stray `}` |
 | F-24 | #895 | `props/layout.test.ts` | `it.fails` |
@@ -274,9 +274,11 @@ nothing. `ui/reply.test.ts` drives every place listed here except App's own line
 - **Machine A, a prompt card:** `PromptItem` holds its request in the card, which is keyed by its
   id alone. A same-id card on the next board is the same component, and it aborts only on unmount
   (F-19).
-- **SM-PANEL:** `Inspector`'s pending edit is `{ id, body }`, with no document. It is flushed by the
-  debounce, or on unmount, through `editor.setBody`, and so through the newest handle. The panel stays
-  mounted across a switch until `editing` is let go (F-21).
+- **SM-PANEL:** `Inspector`'s pending edit is `{ id, body, on }`, `on` the `Doc` its first keystroke
+  was typed on (F-21, fixed by #PR2). It is flushed by the debounce, or on unmount, through
+  `editor.setBody(id, body, on)`, so to that board whatever the page is on by then. The panel stays
+  mounted across a switch until `editing` is let go. An `md` card open as rich text (`CardText`) holds
+  the `Doc` it was opened on the same way, is keyed by it, and `writing` is let go on a board change.
 
 ## SM-SAVE — the save loop (#834)
 

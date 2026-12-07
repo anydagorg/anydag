@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 
 import type { BoardItem } from "@/board/types";
+import type { Doc } from "@/board/useBoard";
 import { CardFieldEditor } from "@/blocks";
 import type { Point } from "@/canvas/geometry";
 import { ownAssets } from "@/render/assets";
@@ -47,6 +48,7 @@ const OURS =
 export function CardText({
   item,
   boardName,
+  on,
   scheme,
   toBoard,
   onChange,
@@ -54,9 +56,11 @@ export function CardText({
 }: {
   item: BoardItem;
   boardName: string;
+  /** The board the card is open on (`Doc`): what is typed is written there, even by the flush of a card the page has left (#589). */
+  on: Doc | null;
   scheme: "light" | "dark";
   toBoard(clientX: number, clientY: number): Point;
-  onChange(id: string, body: string): void;
+  onChange(id: string, body: string, on: Doc | null): void;
   onDone(): void;
 }) {
   const [placed, setPlaced] = useState<Placed | null>(null);
@@ -64,6 +68,7 @@ export function CardText({
   const box = useRef<HTMLDivElement>(null);
   const pending = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [doc] = useState(on);
   const latest = useRef({ id: item.id, onChange, onDone });
   latest.current = { id: item.id, onChange, onDone };
 
@@ -104,8 +109,8 @@ export function CardText({
     timer.current = null;
     const md = pending.current;
     pending.current = null;
-    if (md !== null) latest.current.onChange(latest.current.id, md);
-  }, []);
+    if (md !== null) latest.current.onChange(latest.current.id, md, doc);
+  }, [doc]);
 
   const done = useCallback(() => {
     flush();
