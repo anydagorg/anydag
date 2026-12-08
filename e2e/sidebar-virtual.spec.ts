@@ -20,8 +20,7 @@ import { openSidebar } from "./sidebar";
  *   <parent>/target/                      a folder that is listed *after* all of them
  *
  * which puts the drop target after the last of them and the rows to be dragged beside it, and the
- * top of the list five thousand rows away from both. Neither is at the end of the tree: other specs'
- * folders and files are listed after `<parent>`.
+ * top of the list five thousand rows away from both.
  *
  * **The walk by key has a folder of its own, of a few hundred** (#1070). What it checks needs rows
  * outside the window, not five thousand of them, and every press is a draw of the window: a few
@@ -188,10 +187,10 @@ test.describe("in a folder of five thousand", () => {
     const onto = folderRow(`${parent}/target`);
     await expect(page.locator(from)).toHaveCount(0);
     await expect(page.locator(onto)).toHaveCount(0);
-    /* Scrolled to by a row of the folder, never to the end of the tree: what is listed after `target` is
-       other specs' folders and files, as many as they have just then, and they pushed row 4,990 above the
-       view, where a press lands on nothing (#1081). Row 4,988 near the top leaves both rows clear of the
-       tree's edges too, where a drag held scrolls the list under the pointer. */
+    /* Scrolled to by a row of the folder, never to the end of the tree: whatever is listed after `target`
+       pushes row 4,990 up by as much, and above the view a press lands on nothing (#1081). Row 4,988 near
+       the top leaves both rows clear of the tree's edges, where a drag held scrolls the list under the
+       pointer. */
     await scrollTo(page, 100, 4_988);
     await expect(page.locator(from)).toBeInViewport({ ratio: 1 });
     await expect(page.locator(onto)).toBeInViewport({ ratio: 1 });
