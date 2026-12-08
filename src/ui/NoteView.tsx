@@ -483,6 +483,10 @@ export function NoteView({
   const held = useRef<Held | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const writing = useRef<Promise<void> | null>(null);
+  /* How many changes the outside-write listener has heard: only a read begun for the latest is taken
+     in (#1002). Two changes close together are two reads, and an answer can come back after a later
+     one's — adopted then, the older text replaced the newer on the page, and nothing read it again. */
+  const outsideReads = useRef(0);
   /** The wait before the next retry of a failed save; back to the first on any save that lands. */
   const backoff = useRef(RETRY_FIRST_MS);
   /* Whether the last save that had something to write landed: a task's log line follows only a
@@ -1186,11 +1190,28 @@ export function NoteView({
     setStatus({ kind: "deleted" });
   }, []);
 
+  /** The answer to the outside-write listener's read number `read`: taken in only while it is the latest. */
+  const took = useCallback(
+    (read: number, got: NoteRead) => {
+      if (read !== outsideReads.current) return;
+      if (!got.ok || got.base === held.current?.base) return;
+      if (statusRef.current.kind === "conflict") return askAgain(got);
+      if (timer.current || writing.current) return;
+      if (unsavedHere()) return void flush(false);
+      adopt(got.text, got.base);
+    },
+    [adopt, askAgain, unsavedHere, flush],
+  );
+
   /* The other writer. Its own echo is dropped by sha1, as `useBoard` drops a board's. */
   useEffect(() => {
     if (snapshot) return;
     return onNote((change) => {
       if (!concerns(change, nameRef.current) || change.name === movingFrom.current) return;
+      /* Any later change voids a read still out for an earlier one (#1002): whatever this one does
+         about the file — reads it, leaves it to the save in flight, or is the page's own echo — says
+         more about what it holds now than that answer can. */
+      const read = ++outsideReads.current;
       if (change.sha1 === null) return gone();
       if (change.sha1 === held.current?.base) return;
       /* The file coming back while the page says it is gone is this page's own *Restore* or *Save as a
@@ -1201,18 +1222,12 @@ export function NoteView({
       /* The editor holds what no save is carrying — one that failed and is not tried again (#887): a
          save now meets this change as a 409 and merges it, or asks; it is never put over the text. */
       if (unsavedHere()) return void flush(false);
+      /* The next change asks again; the page keeps the text it has. */
       void fetchNote(nameRef.current)
-        .then((got) => {
-          if (!got.ok || got.base === held.current?.base) return;
-          if (statusRef.current.kind === "conflict") return askAgain(got);
-          if (timer.current || writing.current) return;
-          if (unsavedHere()) return void flush(false);
-          adopt(got.text, got.base);
-        })
-        /* The next change asks again; the page keeps the text it has. */
+        .then((got) => took(read, got))
         .catch(() => undefined);
     });
-  }, [name, snapshot, adopt, gone, unsavedHere, flush, askAgain]);
+  }, [name, snapshot, took, gone, unsavedHere, flush]);
 
   /* Two frames: the first is the one the text is drawn in, and the editor is mounted once it is on
      screen. A tab in the background draws no frames, so a timer stands behind them. */
