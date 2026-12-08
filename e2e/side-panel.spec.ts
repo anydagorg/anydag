@@ -73,6 +73,20 @@ async function rightPanels(page: Page): Promise<{ what: string; x: number; width
   );
 }
 
+/**
+ * Answers every listing this page asks for with the first one, so no row of its tree moves again.
+ * The other workers make and remove their folders at the vault's top level, and one that sorts above
+ * moves every row by one: the pointer is then on another row than the one it was put on, which is
+ * not hovered and rightly reads no transition (#1069).
+ */
+async function holdListing(page: Page): Promise<void> {
+  let first: Promise<{ status: number; headers: Record<string, string>; body: Buffer }> | undefined;
+  await page.route("**/__board/list*", async (route) => {
+    first ??= route.fetch().then(async (r) => ({ status: r.status(), headers: r.headers(), body: await r.body() }));
+    await route.fulfill(await first);
+  });
+}
+
 const widthOf = async (page: Page, selector: string): Promise<number> =>
   Math.round((await page.locator(selector).boundingBox())!.width);
 
@@ -164,6 +178,7 @@ test("a tab or a file row changes at once; only a hover fill fades", async ({ pa
    * only a row that is merely hovered reads the fast duration.
    */
   await page.setViewportSize({ width: 1440, height: 900 });
+  await holdListing(page);
   await board(page, true);
 
   const current = page.locator(".dag-sidebar__row--on").first();
@@ -177,6 +192,8 @@ test("a tab or a file row changes at once; only a hover fill fades", async ({ pa
   await other.click({ modifiers: ["Control"] });
   const selected = page.locator('.dag-sidebar__line[aria-selected="true"] > .dag-sidebar__row');
   await expect(selected).toHaveCount(1);
+  /* Still under the pointer, or `0s` would say nothing: a row that is not hovered reads it too. */
+  expect(await selected.evaluate((el) => el.matches(":hover"))).toBe(true);
   expect(await selected.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0s");
 
   /* A tab change: the new front tab is selected and still under the pointer. */
@@ -186,6 +203,7 @@ test("a tab or a file row changes at once; only a hover fill fades", async ({ pa
   await expect(page.locator('[data-dag-item="a"]')).toBeVisible({ timeout: 10_000 });
   const front = page.locator('[data-dag-doctab][aria-selected="true"]');
   await expect(front).toBeVisible();
+  expect(await front.evaluate((el) => el.matches(":hover"))).toBe(true);
   expect(await front.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe("0s");
 });
 
