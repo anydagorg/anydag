@@ -57,9 +57,9 @@ export const CHECKS = ["B1", "B2", "B3", "B4", "B5", "B6"];
 export const JOURNEYS = {
   "J-VAULT": {
     paths: ["server/routes/vaults.ts", "src/vault/**", "src/ui/{Vaults,NoVaultPage,Welcome}.tsx", "core/**", "server/core.ts"],
-    specs: ["vaults.spec.ts", "credential.spec.ts", "vault-open.spec.ts"],
+    specs: ["vaults.spec.ts", "credential.spec.ts", "vault-open.spec.ts", "failure-states.spec.ts"],
     qa: ["qa/props/core-listing.test.ts", "qa/server/opening.test.ts"],
-    bar: { B1: true, B2: 1108, B4: true, B5: 1106, B6: 1112 },
+    bar: { B1: true, B2: 1108, B3: true, B4: true, B5: 1106, B6: 1112 },
   },
   "J-SHELL": {
     paths: [

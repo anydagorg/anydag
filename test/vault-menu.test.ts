@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { HUE_ORDER } from "@/dsl/ir";
-import { Mark, VaultProblem, monogram, shortPath, vaultHue } from "@/ui/Vaults";
+import { Mark, VaultRefused, monogram, shortPath, vaultHue } from "@/ui/Vaults";
 
 /**
  * The vault switcher tells vaults apart. A name's first letter did not: *vault*, *vault-two* and
@@ -55,18 +55,23 @@ describe("a vault's path", () => {
 });
 
 describe("a vault's refusal", () => {
+  const markup = renderToStaticMarkup(
+    createElement(VaultRefused, {
+      title: "Not opened",
+      why: "`/tmp/nope` is not a folder, and `/tmp/other` is not empty",
+      onRetry: () => undefined,
+      onDismiss: () => undefined,
+    }),
+  );
+
   it("draws the server's backticks as inline code", () => {
-    const markup = renderToStaticMarkup(
-      createElement(VaultProblem, { text: "`/tmp/nope` is not a folder, and `/tmp/other` is not empty" }),
-    );
-    expect(markup).toContain("<code>/tmp/nope</code>");
-    expect(markup).toContain("<code>/tmp/other</code>");
+    expect(markup).toContain('<code class="dag-said__code">/tmp/nope</code>');
+    expect(markup).toContain('<code class="dag-said__code">/tmp/other</code>');
     expect(markup).not.toContain("`");
   });
 
-  it("leaves the form's reserved line empty without claiming a problem", () => {
-    const markup = renderToStaticMarkup(createElement(VaultProblem, { text: null, className: "dag-vault__form-error" }));
-    expect(markup).toContain('class="dag-vault__form-error"');
-    expect(markup).not.toContain("data-dag-vault-problem");
+  it("is the one state form, in the alert role, with Try again", () => {
+    expect(markup).toMatch(/<section class="dag-state dag-vault__refused"[^>]*role="alert"/);
+    expect(markup).toContain("Try again");
   });
 });
