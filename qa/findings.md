@@ -529,7 +529,7 @@ the page does) found F-48.
 - **Expected:** a 400 in words. **Actual:** 500 "Internal Server Error" (`ENAMETOOLONG`).
 - **Where:** `server/routes/vaults.ts` stats the path without catching it.
 - **Test:** `qa/server/refuse.test.ts` › *F-46*; kept out of the PR18 run (`tooLong`). **Issue:** #913.
-- **Fixed** (#913's PR): both routes answer 400 *that path is too long*, and `create` takes back the folder it made when the disk takes it and not the vault's file in it. F-46 is a plain test, and `tooLong` is gone.
+- **Fixed** (#913's PR): both routes answer 400 *that path is too long*, and `create` takes back the folder it made when the disk takes it and not the vault's file in it. F-46 is a plain test, and `tooLong` is gone. The same two routes also answered 500 for a NUL byte, no permission, a read-only disk and a link loop (#1122, found by hand): each is a 400 in words now, held by the test beside F-46.
 
 ### F-47 — A folder made where a file is, or a name through a file, is a 500
 

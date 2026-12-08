@@ -22,10 +22,25 @@ const describe = (v: Vault) => ({ id: v.id, name: v.root.split(/[\\/]/).pop() ??
 /** A path as the person typed it: `~` is their home. */
 const expand = (p: string) => (p === "~" || p.startsWith("~/") ? os.homedir() + p.slice(1) : p);
 
-/** Opening or making a folder that failed: a refusal, or a path the disk will not take (#913), is a 400 in words. */
+/** Why the disk will not take a path, by its error's code (#913, #1122). A code not here is the server's fault. */
+const UNUSABLE: Record<string, string> = {
+  ENAMETOOLONG: "that path is too long",
+  EACCES: "no permission for that folder",
+  EPERM: "no permission for that folder",
+  EROFS: "that disk is read-only",
+  ELOOP: "that path is a link that leads back to itself",
+};
+
+/** No path holds a NUL byte: Node refuses one with the code it gives any bad argument, so it is asked for here. */
+function noNul(...paths: string[]): void {
+  if (paths.some((p) => p.includes("\0"))) throw err(400, "a path cannot hold a NUL byte");
+}
+
+/** Opening or making a folder that failed: a refusal, or a path the disk will not take, is a 400 in words. */
 function refuse(e: unknown): never {
   if (e instanceof Refused) throw err(400, e.message);
-  if ((e as NodeJS.ErrnoException).code === "ENAMETOOLONG") throw err(400, "that path is too long");
+  const why = UNUSABLE[(e as NodeJS.ErrnoException).code ?? ""];
+  if (why) throw err(400, why);
   throw e;
 }
 
@@ -52,6 +67,7 @@ export function vaultRoutes(app: Hono, s: Session): void {
 
   app.post("/api/vaults/open", async (c) => {
     const body = await bodyAs(c, OpenVaultBody);
+    noNul(body.path);
     try {
       return c.json({ vault: describe(s.openFolder(expand(body.path.trim()))) });
     } catch (e) {
@@ -61,6 +77,7 @@ export function vaultRoutes(app: Hono, s: Session): void {
 
   app.post("/api/vaults/create", async (c) => {
     const body = await bodyAs(c, CreateVaultBody);
+    noNul(body.parent, body.name);
     try {
       return c.json({ vault: describe(s.createVault(expand(body.parent.trim()), body.name)) });
     } catch (e) {

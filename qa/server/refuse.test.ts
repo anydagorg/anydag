@@ -879,6 +879,93 @@ describe("findings", () => {
       }
     }));
 
+  const DENIED = "no permission for that folder";
+
+  /** A folder of a test's own, with a server beside it: neither opened nor made anything in it, by the end. */
+  const refusing = (fn: (s: Server, own: string) => Promise<void>) =>
+    quiet(async () => {
+      const own = fs.mkdtempSync(path.join(OUTSIDE, "..", "anydag-qa-refused-"));
+      const s = await seeded();
+      try {
+        const listed = (await s.call("GET", "/api/vaults")).body;
+        await fn(s, own);
+        expect((await s.call("GET", "/api/vaults")).body, "opened").toEqual(listed);
+      } finally {
+        await s.close();
+        for (const name of fs.readdirSync(own, { withFileTypes: true }))
+          if (name.isDirectory()) fs.chmodSync(path.join(own, name.name), 0o700);
+        fs.rmSync(own, { recursive: true, force: true });
+      }
+    });
+
+  /** The paths a Linux disk refuses by itself, made in `own`. Root reads and writes whatever a mode says. */
+  const unusable = (own: string): [string, Json, string][] => {
+    if (process.platform !== "linux") return [];
+    const [locked, readonly, loop] = [path.join(own, "locked"), path.join(own, "readonly"), path.join(own, "loop")];
+    const LOOP = "that path is a link that leads back to itself";
+    fs.symlinkSync("loop", loop);
+    const links: [string, Json, string][] = [
+      ["/api/vaults/open", { path: loop }, LOOP],
+      ["/api/vaults/create", { parent: loop, name: "made" }, LOOP],
+    ];
+    if (process.getuid?.() === 0) return links;
+    fs.mkdirSync(locked, { mode: 0o000 });
+    fs.mkdirSync(readonly, { mode: 0o500 });
+    return [
+      ...links,
+      ["/api/vaults/open", { path: `${locked}/in` }, DENIED],
+      ["/api/vaults/create", { parent: `${locked}/in`, name: "made" }, DENIED],
+      ["/api/vaults/open", { path: locked }, DENIED],
+      ["/api/vaults/open", { path: readonly }, DENIED],
+      ["/api/vaults/create", { parent: readonly, name: "made" }, DENIED],
+    ];
+  };
+
+  it("(#1122, fixed) a vault path with a NUL byte, no permission or a link loop is a 400 in words", () =>
+    refusing(async (s, own) => {
+      const NUL = "a path cannot hold a NUL byte";
+      const cases: [string, Json, string][] = [
+        ["/api/vaults/open", { path: `${own}/a\0b` }, NUL],
+        ["/api/vaults/create", { parent: `${own}/a\0b`, name: "made" }, NUL],
+        ["/api/vaults/create", { parent: own, name: "a\0b" }, NUL],
+        ...unusable(own),
+      ];
+      const made = fs.readdirSync(own);
+      for (const [at, body, error] of cases) {
+        const a = await s.call("POST", at, body);
+        expect([a.status, a.body], `${at} ${JSON.stringify(body)}`).toEqual([400, { error }]);
+      }
+      expect(fs.readdirSync(own), "made").toEqual(made);
+      const readonly = path.join(own, "readonly");
+      if (fs.existsSync(readonly)) expect(fs.readdirSync(readonly), "made").toEqual([]);
+    }));
+
+  /* Errors no test can make for real, thrown by the `mkdir` of the new folder or of `.anydag` in it. The
+     second is a share that lets one be made and not the other. */
+  it("(#1122, fixed) a disk's refusal while a vault is made leaves nothing, and another error is a 500", () =>
+    refusing(async (s, own) => {
+      const root = path.join(own, "made");
+      const mkdir = fs.mkdirSync;
+      for (const [code, at, status, answer] of [
+        ["EPERM", root, 400, { error: DENIED }],
+        ["EROFS", root, 400, { error: "that disk is read-only" }],
+        ["EACCES", path.join(root, ".anydag"), 400, { error: DENIED }],
+        ["EIO", root, 500, "Internal Server Error"],
+      ] as const) {
+        const spy = vi.spyOn(fs, "mkdirSync").mockImplementation(((p: string, o?: fs.MakeDirectoryOptions) => {
+          if (p === at) throw Object.assign(new Error(code), { code });
+          return mkdir(p, o);
+        }) as typeof fs.mkdirSync);
+        try {
+          const a = await s.call("POST", "/api/vaults/create", { parent: own, name: "made" });
+          expect([a.status, a.body], code).toEqual([status, answer]);
+        } finally {
+          spy.mockRestore();
+        }
+        expect(fs.readdirSync(own), `${code} made`).toEqual([]);
+      }
+    }));
+
   it("F-47 (#914, fixed) a folder made where a file is, or a name through a file, is refused in words", async () => {
     for (const [at, body, file] of [
       ["/__board/mkdir", { name: "f.pdf" }, "f.pdf"],

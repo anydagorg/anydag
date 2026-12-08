@@ -115,7 +115,9 @@ export const VAULT_ROUTES = [
     tag: "vaults",
     body: { schema: OpenVaultBody },
     answers: { 200: json("The vault.", z.object({ vault: Vault })) },
-    refuses: { 400: "No path, a path too long for the disk, or a folder that cannot be a vault." },
+    refuses: {
+      400: "No path, a path the disk will not take (too long, a NUL byte, no permission, a read-only disk, a link loop), or a folder that cannot be a vault.",
+    },
   }),
   route({
     method: "post",
@@ -125,7 +127,9 @@ export const VAULT_ROUTES = [
     tag: "vaults",
     body: { schema: CreateVaultBody },
     answers: { 200: json("The vault.", z.object({ vault: Vault })) },
-    refuses: { 400: "No parent or name, a path too long for the disk, or a folder that cannot be made or be a vault." },
+    refuses: {
+      400: "No parent or name, a path the disk will not take (too long, a NUL byte, no permission, a read-only disk, a link loop), or a folder that cannot be made or be a vault.",
+    },
   }),
   route({
     method: "post",

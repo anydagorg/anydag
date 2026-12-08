@@ -272,10 +272,15 @@ export class Session {
     try {
       return this.openFolder(root);
     } catch (e) {
-      /* Nothing is left made (#913): at the disk's limit `mkdir` takes the folder and not the vault's
-         file in it. `rmdir` removes only what is empty. */
-      if ((e as NodeJS.ErrnoException).code === "ENAMETOOLONG")
-        for (const dir of [path.join(root, ".anydag"), root]) if (fs.existsSync(dir)) fs.rmdirSync(dir);
+      /* Nothing is left made (#913, #1122): `mkdir` can take the folder and not the vault's file in it,
+         at the disk's path limit or on a share. `rmdir` removes only what is empty. */
+      for (const dir of [path.join(root, ".anydag"), root]) {
+        try {
+          fs.rmdirSync(dir);
+        } catch {
+          /* not made, or not empty: `e` is the error to say */
+        }
+      }
       throw e;
     }
   }
