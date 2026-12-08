@@ -59,7 +59,7 @@ export const JOURNEYS = {
     paths: ["server/routes/vaults.ts", "src/vault/**", "src/ui/{Vaults,NoVaultPage,Welcome}.tsx", "core/**", "server/core.ts"],
     specs: ["vaults.spec.ts", "credential.spec.ts", "vault-open.spec.ts"],
     qa: ["qa/props/core-listing.test.ts", "qa/server/opening.test.ts"],
-    bar: { B1: true, B4: true },
+    bar: { B1: true, B2: 1108, B4: true, B5: 1106 },
   },
   "J-SHELL": {
     paths: [
@@ -112,7 +112,7 @@ export const JOURNEYS = {
       "toast-phone.spec.ts",
     ],
     qa: ["qa/ui/window-row.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1110, B5: 1106, B6: 1112 },
   },
   "J-NOTES": {
     paths: [
@@ -136,7 +136,7 @@ export const JOURNEYS = {
       "failure-states.spec.ts",
     ],
     qa: ["qa/props/front.test.ts", "qa/props/note-body.test.ts", "qa/props/save-model.test.ts"],
-    bar: { B1: true, B2: true, B3: true, B4: true },
+    bar: { B1: true, B2: true, B3: true, B4: true, B5: 1106 },
   },
   "J-DIAGRAM": {
     paths: [
@@ -167,7 +167,8 @@ export const JOURNEYS = {
       "cli.spec.ts",
     ],
     qa: ["qa/props/grammar.test.ts", "qa/props/layout.test.ts"],
-    bar: { B1: true, B2: true, B4: true, B6: true },
+    // B3: the page writes a board only through J-CANVAS's two columns, both green (decided 8 Dec 2026, #1117).
+    bar: { B1: true, B2: true, B3: true, B4: true, B5: 1106, B6: true },
   },
   "J-CANVAS": {
     paths: [
@@ -217,7 +218,7 @@ export const JOURNEYS = {
       "undo-panel.spec.ts",
     ],
     qa: ["qa/ui/reply.test.ts", "qa/props/files.test.ts"],
-    bar: { B1: true, B3: true, B4: true, B6: true },
+    bar: { B1: true, B2: 1108, B3: true, B4: true, B5: 1106, B6: true },
   },
   "J-FILES": {
     paths: [
@@ -229,13 +230,14 @@ export const JOURNEYS = {
     ],
     specs: ["attachments.spec.ts", "folders.spec.ts", "trash.spec.ts", "file-problem.spec.ts"],
     qa: ["qa/props/files.test.ts", "qa/server/files.test.ts", "qa/server/history.test.ts", "qa/server/index.test.ts"],
-    bar: { B1: true, B4: true },
+    bar: { B1: true, B2: 1108, B4: true, B5: 1106 },
   },
   "J-AGENT": {
     paths: ["server/mcp/**", "server/{connect,openapi}.ts", "server/schema/**", "cli/**"],
     specs: ["cli.spec.ts", "agent.spec.ts"],
     qa: ["qa/server/mcp.test.ts", "qa/server/refuse.test.ts", "qa/server/stale.test.ts"],
-    bar: { B1: true, B4: true, B6: true },
+    // B3: PR18 R1–R3 and PR19 M2 — the agent's failure state is a 400 or a refusal in words (decided 8 Dec 2026, #1117).
+    bar: { B1: true, B2: 1108, B3: true, B4: true, B5: 1106, B6: true },
   },
   "J-TASKS": {
     paths: [
@@ -262,31 +264,31 @@ export const JOURNEYS = {
       "phone-controls.spec.ts",
     ],
     qa: ["qa/server/tasks-model.test.ts"],
-    bar: { B1: true, B2: true, B4: true },
+    bar: { B1: true, B2: true, B4: true, B5: 1106, B6: 1112 },
   },
   "J-LINK": {
     paths: ["src/refs/**", "server/{relink,ids}.ts"],
     specs: ["refs.spec.ts", "wikilinks.spec.ts"],
     qa: ["qa/server/renames.test.ts"],
-    bar: { B1: true, B4: true, B6: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: true, B5: 1106, B6: true },
   },
   "J-CONVERT": {
     paths: ["src/note/{turn,convert,kind}.ts", "server/routes/turn.ts", "src/ui/turn.tsx"],
     specs: ["turn.spec.ts"],
     qa: ["qa/props/turn.test.ts", "qa/server/turn.test.ts"],
-    bar: { B1: true, B2: true, B4: true, B6: true },
+    bar: { B1: true, B2: true, B3: 1109, B4: true, B5: 1106, B6: true },
   },
   "J-PLAN": {
     paths: ["src/note/{plan,week}.ts", "server/routes/week.ts", "src/ui/{ThisWeek,TaskPlan}.tsx", "src/ui/weekModel.ts"],
     specs: ["this-week.spec.ts", "task-keys.spec.ts", "calendar-keys.spec.ts"],
     qa: ["qa/server/tasks-model.test.ts"],
-    bar: { B1: true, B2: true, B4: true, B6: true },
+    bar: { B1: true, B2: true, B3: 1109, B4: true, B5: 1106, B6: true },
   },
   "J-PROJECTS": {
     paths: ["src/note/project.ts", "server/routes/projects.ts", "server/projects.ts", "src/ui/{Project,project}*"],
     specs: ["projects.spec.ts"],
     qa: [],
-    bar: { B1: true, B2: true },
+    bar: { B1: true, B2: true, B3: 1109, B4: 1111, B5: 1106 },
   },
   "J-EVENTS": {
     paths: [
@@ -309,13 +311,13 @@ export const JOURNEYS = {
       "reminders.spec.ts",
     ],
     qa: ["qa/props/series.test.ts", "qa/server/events.test.ts"],
-    bar: { B1: true, B2: true, B4: true, B6: true },
+    bar: { B1: true, B2: true, B3: 1109, B4: true, B5: 1106, B6: true },
   },
   "J-TABLES": {
     paths: ["src/table/**", "src/ui/table/**"],
     specs: ["tables.spec.ts", "failure-states.spec.ts"],
     qa: ["qa/props/table-model.test.ts", "qa/props/save-model.test.ts"],
-    bar: { B1: true, B3: true, B4: true, B6: true },
+    bar: { B1: true, B2: 1108, B3: true, B4: true, B5: 1106, B6: true },
   },
   "J-SEARCH": {
     paths: [
@@ -326,7 +328,7 @@ export const JOURNEYS = {
     ],
     specs: ["search.spec.ts", "find-run.spec.ts", "shared-keys.spec.ts"],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1110, B5: 1106, B6: 1113 },
   },
   "J-SETTINGS": {
     paths: [
@@ -348,19 +350,19 @@ export const JOURNEYS = {
       "first-read.spec.ts",
     ],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1110, B5: 1106, B6: 1112 },
   },
   "J-LOCK": {
     paths: ["src/view/**", "src/ui/Lock.tsx", "src/settings/lock.ts"],
     specs: ["lock.spec.ts", "view.spec.ts", "failure-states.spec.ts"],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1110, B5: 1106, B6: 1112 },
   },
   "J-HOME": {
     paths: ["src/ui/{Welcome,Home,TemplatePicker}.tsx", "src/ui/homeLists.ts", "src/note/starters.ts"],
     specs: ["home.spec.ts", "vaults.spec.ts", "templates.spec.ts"],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1111, B5: 1106, B6: 1112 },
   },
   "J-VIEWS": {
     paths: [
@@ -372,7 +374,7 @@ export const JOURNEYS = {
     ],
     specs: ["kept-views.spec.ts"],
     qa: [],
-    bar: { B1: true, B6: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1111, B5: 1106, B6: true },
   },
   "J-CALENDARS": {
     paths: [
@@ -383,13 +385,13 @@ export const JOURNEYS = {
     ],
     specs: ["calendars.spec.ts", "kept-event.spec.ts"],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1111, B5: 1106, B6: 1112 },
   },
   "J-TAGS": {
     paths: ["src/note/tags.ts", "src/ui/tags/**", "src/ui/tagFilter.ts", "server/routes/tags.ts", "server/tags.ts"],
     specs: ["tags.spec.ts", "tag-filter.spec.ts", "tag-manager.spec.ts", "tag-search.spec.ts"],
     qa: [],
-    bar: { B1: true, B6: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1111, B5: 1106, B6: true },
   },
   "J-QUIZZES": {
     paths: ["src/quiz/**", "src/ui/quiz/**", "server/practice.ts"],
@@ -402,7 +404,7 @@ export const JOURNEYS = {
       "failure-states.spec.ts",
     ],
     qa: ["qa/props/save-model.test.ts"],
-    bar: { B1: true, B6: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1111, B5: 1106, B6: true },
   },
   "J-ASSIST": {
     paths: [
@@ -426,25 +428,25 @@ export const JOURNEYS = {
       "assistant-composer.spec.ts",
     ],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B2: 1107, B3: 1107, B4: 1107, B5: 1106, B6: 1107 },
   },
   "J-GRAPH": {
     paths: ["src/graph/**", "src/ui/graph/**", "server/graph.ts"],
     specs: ["graph.spec.ts"],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1110, B5: 1106, B6: 1113 },
   },
   "J-EXPORT": {
     paths: ["src/export/**", "src/ui/Export.tsx", "src/dsl/from-mermaid.ts", "src/files/exportBundle.ts"],
     specs: ["export.spec.ts", "export-menu.spec.ts", "io.spec.ts"],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1111, B5: 1106, B6: 1113 },
   },
   "J-DESKTOP": {
     paths: ["src/ui/updates.ts"],
     specs: ["update.spec.ts"],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B2: 1108, B3: 1109, B4: 1110, B5: 1106, B6: 1112 },
   },
   "J-SYNC": {
     phase: 2,
