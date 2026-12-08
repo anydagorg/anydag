@@ -3,9 +3,9 @@ import os from "node:os";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
-import { expect, type Locator, type Page, type Request, test } from "./fixture";
+import { expect, type FileChooser, type Locator, type Page, type Request, test } from "./fixture";
 import { clickOnHover } from "./hover";
-import { openSettings, openSidebar } from "./sidebar";
+import { openSettings, openSidebar, rowMenu as sidebarRowMenu } from "./sidebar";
 
 /**
  * **Every failure state shows the one form, keeps what was typed, and offers a next step** (#833).
@@ -108,8 +108,8 @@ interface Column {
   theirs?(cell: Cell): string;
   /** `refused`: puts on disk what the real server refuses `text` for, in place of the stubbed 400. */
   refuse?(cell: Cell, text: string): void;
-  /** `deleted`, for a target that is not a file of the vault (a folder to open): removes it, as somebody else would. */
-  gone?(cell: Cell): void;
+  /** `deleted`, for a target that is not a file of the vault (a folder to open, an entry of the trash): makes it go, as somebody else would. */
+  gone?(cell: Cell): void | Promise<void>;
 }
 
 /* ------------------------------------------------------------------------------------- the form */
@@ -704,22 +704,123 @@ const newVault: Column = {
   gone: (cell) => fs.rmSync(notes(cell), { recursive: true }),
 };
 
+/** The system's file picker each upload check has open, from `enter` to `commit`. */
+const pickers = new WeakMap<Page, FileChooser>();
+
+/**
+ * The sidebar's Upload files…: the New menu of the open note's folder, and a file picked in it. What is
+ * chosen is a file on the person's own disk, so what is kept is that file: whole in the vault and
+ * listed, or named by the notice whose *Try again* sends it again. A locked app takes nothing and
+ * writes nothing: the file is still the person's.
+ */
+const upload: Column = {
+  ...rename,
+  name: "upload",
+  setup: ({ dir }) => fs.writeFileSync(path.join(dir, "page.note.md"), "---\ntitle: Page\n---\nA page beside an upload.\n"),
+  isWrite: (r) => post(r, "/__board/file"),
+  file: undefined,
+  holdsListing: false,
+  /* The picker is open while another tab locks the app: the choice is made in it afterwards. */
+  async enter({ page }) {
+    await page.locator("[data-dag-sidebar-new]").click();
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator("[data-dag-sidebar-upload]").click();
+    pickers.set(page, await chooser);
+  },
+  commit: ({ page, dir }) =>
+    pickers.get(page)!.setFiles({
+      name: `Typed-${path.basename(dir).slice(-8)}.txt`,
+      mimeType: "text/plain",
+      buffer: Buffer.from("Sent from the disk.\n"),
+    }),
+  async kept({ page, dir, folder }, text) {
+    const name = `${text}.txt`;
+    if (fs.existsSync(path.join(dir, name))) {
+      await expect(page.locator(`[data-dag-sidebar-file="${folder}/${name}"]`)).toBeVisible({ timeout: 2_000 });
+      return;
+    }
+    if (await page.locator("[data-dag-readonly]").isVisible()) return;
+    await expect(page.locator("[data-dag-not-uploaded]", { hasText: name }).locator("[data-dag-not-done-retry]")).toBeVisible({
+      timeout: 2_000,
+    });
+  },
+};
+
+/**
+ * The sidebar's Delete: a row's menu, and Delete in it. The page open is another note, so what is said
+ * is the write's and not the open file's own page. What is kept is the file: where it was and listed,
+ * or in the trash.
+ */
+const trash: Column = {
+  ...rename,
+  name: "trash",
+  setup: ({ dir }) => {
+    fs.writeFileSync(path.join(dir, "page.note.md"), "---\ntitle: Page\n---\nA page to delete.\n");
+    fs.writeFileSync(path.join(dir, "other.note.md"), "---\ntitle: Other\n---\nThe page that is open.\n");
+  },
+  visit: ({ page, folder }) => page.goto(`/?note=${folder}/other`).then(() => undefined),
+  isWrite: (r) => post(r, "/__board/delete"),
+  enter: ({ page, folder }) => sidebarRowMenu(page, `${folder}/page`),
+  commit: ({ page }) => page.locator('[data-dag-sidebar-menu-item="delete"]').click({ timeout: 2_000 }),
+  async kept({ page, dir, folder }) {
+    if (!fs.existsSync(path.join(dir, "page.note.md"))) return;
+    await expect(page.locator(`[data-dag-sidebar-file="${folder}/page"]`)).toBeVisible({ timeout: 2_000 });
+  },
+};
+
+const trashRow = (page: Page, folder: string) => page.locator(`[data-dag-trash-entry="${folder}/page"]`);
+
+/** The trash's entry for the check's note, as the server lists it, or none. */
+async function entryOf({ page, folder }: Cell): Promise<{ id: string } | undefined> {
+  const { entries } = (await (await page.request.get("/__board/trash")).json()) as { entries: { id: string; name: string }[] };
+  return entries.find((e) => e.name === `${folder}/page`);
+}
+
+/**
+ * The Trash page's Restore on a note sent there. What is kept is the file: back in the vault, or still
+ * in the trash and listed. One somebody else deleted for good is not this page's to keep.
+ */
+const restore: Column = {
+  journey: "J-FILES",
+  name: "restore",
+  setup: ({ dir }) => fs.writeFileSync(path.join(dir, "page.note.md"), "---\ntitle: Page\n---\nA page to restore.\n"),
+  async visit(cell) {
+    const { page, folder } = cell;
+    /* A run before this one, or a retry, left its entry under the same name: only that exact name goes. */
+    for (let had = await entryOf(cell); had; had = await entryOf(cell))
+      expect((await page.request.post("/__board/trash/delete", { data: { id: had.id } })).ok()).toBe(true);
+    const sent = await page.request.post("/__board/delete", { data: { name: `${folder}/page`, kind: "note" } });
+    expect(sent.ok(), "the note is in the trash").toBe(true);
+    await page.goto("/?trash=1");
+  },
+  settle: ({ page, folder }) => expect(trashRow(page, folder)).toBeVisible({ timeout: 15_000 }),
+  isRead: (url) => url.pathname === "/__board/trash",
+  isWrite: (r) => post(r, "/__board/trash/restore"),
+  enter: ({ page, folder }) => trashRow(page, folder).hover(),
+  commit: ({ page, folder }) => trashRow(page, folder).locator("[data-dag-trash-restore]").click({ timeout: 2_000 }),
+  /* Deleted for good elsewhere. The page's own read of the trash is left unanswered, or the row would
+     go before it is pressed (`holdsListing`'s reason, #942). */
+  async gone(cell) {
+    const entry = await entryOf(cell);
+    expect(entry, "the note is in the trash").toBeDefined();
+    await cell.page.route(
+      (url) => url.pathname === "/__board/trash",
+      () => undefined,
+    );
+    const done = await cell.page.request.post("/__board/trash/delete", { data: { id: entry!.id } });
+    expect(done.ok(), "deleted for good").toBe(true);
+  },
+  async kept(cell) {
+    if (fs.existsSync(path.join(cell.dir, "page.note.md")) || !(await entryOf(cell))) return;
+    await expect(trashRow(cell.page, cell.folder)).toBeVisible({ timeout: 2_000 });
+  },
+};
+
 const COLUMNS: readonly Column[] = [
-  note,
-  boardInPlace,
-  boardPanel,
-  table,
-  quiz,
-  task,
-  event,
-  project,
-  settings,
-  rename,
-  move,
+  ...[note, boardInPlace, boardPanel, table, quiz, task, event, project, settings, rename, move],
   ...taskWrites,
-  openFolder,
-  openListed,
-  newVault,
+  ...[openFolder, openListed, newVault],
+  ...[upload, trash, restore],
 ];
 
 /* ----------------------------------------------------------------------------------- the known */
@@ -767,6 +868,10 @@ const NOT_A_CELL: Record<string, string> = {
   "J-VAULT · open a listed vault · locked": NO_VAULT_LOCK,
   "J-VAULT · new vault · stale": "a new vault is a new folder: its write carries no base, so it cannot be stale",
   "J-VAULT · new vault · locked": NO_VAULT_LOCK,
+  "J-FILES · upload · stale": "an upload is a new file: its write carries no base, so it cannot be stale",
+  "J-FILES · upload · deleted": "an upload has no file to be deleted until it is made",
+  "J-FILES · trash · stale": "a delete names a file and does not write its text: it carries no base",
+  "J-FILES · restore · stale": "a restore names an entry of the trash: it carries no base",
 };
 
 /* ---------------------------------------------------------------------------------- the checks */

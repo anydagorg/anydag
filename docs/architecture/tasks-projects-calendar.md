@@ -917,7 +917,7 @@ BOM, an empty log, a file with no heading and a `## Log` inside a fence.
   last and the page adopts it as any outside write, typing in the description not lost. A line that
   did not land is said by the one toast (below) and the words stay.
 - **A write of a task that did not land is the one toast** (#1115): `NotDoneToast` (`NotMade.tsx`),
-  in the alert role with *Try again* — a state, priority or date from a row (`Not changed:`, or
+  in the alert role with *Try again*, which a locked app refuses and keeps the toast — a state, priority or date from a row (`Not changed:`, or
   `Not moved to Done:` for a card of the board, which goes back), a line of the log from the page or
   from `L` (`Not added to the log:`), and a relation from the picker. The picker alone has a second
   answer: a task that cannot be picked (`code: "cycle"` or `"no-task"`) is said under its list,

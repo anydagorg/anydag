@@ -347,15 +347,15 @@ export interface SidebarFiles {
   newFile(kind: TextKind | "task" | "event", folder: string, title?: string): Promise<string | null>;
   /**
    * Upload files from the computer into a folder: each becomes an attachment, listed here
-   * like any other file. Resolves to the sentences for any the server — or its upload limits —
-   * refused, which the column says under the tree.
+   * like any other file. One the server — or its upload limits — refused is said in a toast with
+   * *Try again* (`Shell`, #1114).
    */
   upload(
     files: readonly File[],
     folder: string,
     /** How many have been sent, after each one: the column's count and bar (#665). */
     onProgress?: (done: number, total: number) => void,
-  ): Promise<string[]>;
+  ): Promise<void>;
   /** Change a note's status or due date, make it a task, or make it a plain note again. */
   task(name: string, change: TaskChange): void;
   /** Move an event, make a note one, or make it a plain note again. */
@@ -738,9 +738,8 @@ export function Sidebar({
   useEffect(() => void loadVaults(), []);
   /* What a move to another vault was refused with, said under the tree until the next one. */
   const [moveProblem, setMoveProblem] = useState<string | null>(null);
-  /* Uploads: how many are on their way, and what the last lot was refused with. */
+  /* Uploads: how many are on their way. */
   const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
-  const [uploadProblems, setUploadProblems] = useState<string[]>([]);
   /* The last create the server refused, in its own words, shown under the tree. A locked app
      says it through the lock's notice and Unlock instead, so this stays empty there. */
   const [createProblems, setCreateProblems] = useState<string[]>([]);
@@ -752,12 +751,8 @@ export function Sidebar({
     (list: readonly File[], folder: string) => {
       if (!list.length) return;
       if (lockedRef.current) return void refuseLocked();
-      setUploadProblems([]);
       setUploading({ done: 0, total: list.length });
-      void files
-        .upload(list, folder, (done, total) => setUploading({ done, total }))
-        .then((errors) => setUploadProblems(errors))
-        .finally(() => setUploading(null));
+      void files.upload(list, folder, (done, total) => setUploading({ done, total })).finally(() => setUploading(null));
     },
     [files],
   );
@@ -1250,7 +1245,6 @@ export function Sidebar({
     ]);
     setWorking(null);
     setSel(left.length ? new Set(left.map((t) => ("folder" in t ? folderKey(t.folder) : keyOf(t)))) : NO_KEYS);
-    setBulkProblems(left.length ? [`${counted(left.length, ["item", "items"])} could not be moved to the trash.`] : []);
   };
 
   /**
@@ -2151,11 +2145,6 @@ export function Sidebar({
           data={{ "data-dag-sidebar-uploading": uploading.done }}
         />
       ) : null}
-      {uploadProblems.map((problem) => (
-        <p key={problem} className="dag-sidebar__none" role="alert" data-dag-sidebar-upload-problem="">
-          <Said text={problem} />
-        </p>
-      ))}
       {createProblems.map((problem) => (
         <p key={problem} className="dag-sidebar__none" role="alert" data-dag-sidebar-create-problem="">
           <Said text={problem} />
@@ -2235,12 +2224,9 @@ export function Sidebar({
                the reason for them. */
             if (what === "delete") {
               settle(key);
-              const said = menuLine.type === "folder" ? nameOfFolder(where) : `“${labelOf(menuLine.entry)}”`;
               setBulkProblems([]);
-              /* A refusal is said under the tree, as a move's is: there is no question left on screen to say it in. */
-              void files
-                .trash([menuLine.type === "folder" ? { folder: where } : { kind: menuLine.entry.kind, name: where }])
-                .then((left) => left.length && setBulkProblems([`${said} could not be moved to the trash.`]));
+              /* A refusal is `Shell`'s to say: there is no question left on screen to say it in. */
+              void files.trash([menuLine.type === "folder" ? { folder: where } : { kind: menuLine.entry.kind, name: where }]);
               return;
             }
             if (what === "download" && menuLine.type === "file") {

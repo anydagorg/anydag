@@ -1,5 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 
+import { Said } from "@/files/Said";
+import { isLocked, refuseLocked } from "@/settings/lock";
 import { Button } from "@/ui/controls";
 
 import { Toast, ToastName, ToastWords } from "./Toast";
@@ -8,8 +10,10 @@ import { Toast, ToastName, ToastWords } from "./Toast";
  * A write that did not land, said under a page that still stands (#665, #208): a toast in the alert
  * role, *<lead> <name>. <why>*, with *Try again* and a ×. `name` is shown as the capture's names are
  * (it gives way in the middle). `why` is `boardCall`'s sentence: the server's own for a refusal, the
- * app's for a server that did not answer. `data` carries the hooks the suite finds the toast and its
- * button by.
+ * app's for a server that did not answer. A `why` that names the thing itself, in backticks, is the
+ * whole line, since a name said twice leaves no room for the first. *Try again* while the app is locked
+ * is refused by the lock and keeps the toast, so what it would send is not dropped. `data` carries the
+ * hooks the suite finds the toast and its button by.
  */
 export function NotDoneToast({
   icon,
@@ -31,23 +35,31 @@ export function NotDoneToast({
   onRetry(): void;
   onDismiss(): void;
 }) {
+  const named = why.includes(`\`${name}\``);
   return (
     <Toast
       icon={icon}
       tone="danger"
       role="alert"
       {...data}
-      title={`${lead}: ${name}. ${why}`}
+      title={named ? why : `${lead}: ${name}. ${why}`}
       onDismiss={onDismiss}
       actions={
-        <Button size="sm" {...retryData} onClick={onRetry}>
+        <Button size="sm" {...retryData} onClick={() => (isLocked() ? void refuseLocked() : onRetry())}>
           Try again
         </Button>
       }
     >
-      <ToastWords>{`${lead}: `}</ToastWords>
-      <ToastName text={name} />
-      <ToastWords>{`. ${why}`}</ToastWords>
+      {named ? null : (
+        <>
+          <ToastWords>{`${lead}: `}</ToastWords>
+          <ToastName text={name} />
+        </>
+      )}
+      <ToastWords>
+        {named ? null : ". "}
+        <Said text={why} />
+      </ToastWords>
     </Toast>
   );
 }

@@ -1628,11 +1628,18 @@ export interface TrashEntry {
 
 /**
  * Move a file to the trash — what Delete does. Resolves to the entry it made, which is what
- * an Undo restores, or `null` when it was refused.
+ * an Undo restores, or the sentence saying why it was not moved (#1114).
  */
-export const deleteBoard = async (name: string, kind: FileKind = "board"): Promise<TrashEntry | null> => {
+export const deleteBoardSaying = async (name: string, kind: FileKind = "board"): Promise<TrashEntry | { error: string }> => {
   const done = await boardCall<{ trash?: TrashEntry }>("delete", { name, kind });
-  return done.ok ? (done.data.trash ?? null) : null;
+  if (!done.ok) return { error: done.error };
+  return done.data.trash ?? { error: "The server did not say what it moved. Try again." };
+};
+
+/** The same, for a caller that only asks whether it went: the entry, or `null`. */
+export const deleteBoard = async (name: string, kind: FileKind = "board"): Promise<TrashEntry | null> => {
+  const got = await deleteBoardSaying(name, kind);
+  return "error" in got ? null : got;
 };
 
 /**
@@ -1680,13 +1687,18 @@ export interface RemovedFolder {
 
 /**
  * Move a folder to the trash: an empty one, or with `recursive` the folder and everything in it, as
- * one entry. `null` when it was refused. The answer lists what went, which is what the
+ * one entry. The sentence saying why when it was refused. The answer lists what went, which is what the
  * caller lets go of: its own tree is one round trip stale, and a second writer may have put something
  * in the folder since.
  */
-export const deleteFolder = async (name: string, recursive = false): Promise<RemovedFolder | null> => {
+export const deleteFolder = async (
+  name: string,
+  recursive = false,
+): Promise<(RemovedFolder & { trash: TrashEntry }) | { error: string }> => {
   const done = await boardCall<RemovedFolder>("rmdir", recursive ? { name, recursive: true } : { name });
-  return done.ok ? toldTheList(done.data) : null;
+  if (!done.ok) return { error: done.error };
+  const { trash } = toldTheList(done.data);
+  return trash ? { ...done.data, trash } : { error: "The server did not say what it moved. Try again." };
 };
 
 /**

@@ -1,4 +1,4 @@
-import { PanelLeft } from "lucide-react";
+import { CircleAlert, PanelLeft } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -25,7 +25,7 @@ import {
   createFile,
   createFolder,
   createNote,
-  deleteBoard,
+  deleteBoardSaying,
   deleteFolder,
   duplicateBoard,
   everyFile,
@@ -84,6 +84,7 @@ import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFi
 import type { PlaceId } from "./places";
 import { useCapture } from "./capture";
 import { keptPlace, type KeptPlace, type TaskPlaceId, type TasksPlace } from "./taskPlaces";
+import { NotDoneToast } from "./NotMade";
 import { TrashNotice, type Gone } from "./TrashNotice";
 import { TurnNotice } from "./turn";
 import { useShellCommands } from "./shellCommands";
@@ -97,7 +98,7 @@ import { leaveGoneVault } from "@/sync/work";
 import { SyncWorkNotice } from "@/sync/WorkNotice";
 import { SettingsUnread } from "./SettingsUnread";
 import type { NewTab } from "./tabs/intent";
-import { ancestors, follow, freeName, keyOf, leaf, parentOf, rebase, type Change } from "./tree";
+import { ancestors, counted, follow, freeName, keyOf, leaf, parentOf, rebase, type Change } from "./tree";
 
 /**
  * What the sidebar is doing, for the one other place that has to know: the toolbar, which keeps
@@ -173,6 +174,14 @@ export interface SidebarControl {
 export const SidebarContext = createContext<SidebarControl | null>(null);
 
 const NO_TAGS: readonly string[] = [];
+
+/** What the *Not moved to the trash* toast says: what stayed, named by the one thing or counted, or `null` when it all went. */
+function stayed(n: number, things: readonly Thing[], titles: Readonly<Record<string, string>>, why: string) {
+  const first = things[0];
+  if (!first) return null;
+  const one = "folder" in first ? leaf(first.folder) : (titles[first.name] ?? leaf(first.name));
+  return { n, things, why, name: things.length > 1 ? counted(things.length, ["item", "items"]) : one };
+}
 
 /** The sidebar's control, or `null` where there is none — a snapshot draws no sidebar. */
 export function useSidebar(): SidebarControl | null {
@@ -535,6 +544,11 @@ export function Shell({
   /* Renames that did not land, each with the title that was typed and the reason (#852). */
   const [notRenamed, setNotRenamed] = useState<readonly NotRenamed[]>([]);
   const renamedN = useRef(0);
+  /* Uploads and moves to the trash that did not land, each with what *Try again* sends (#1114). */
+  const [notUploaded, setNotUploaded] = useState<readonly { n: number; file: File; folder: string; why: string }[]>([]);
+  const [notTrashed, setNotTrashed] = useState<ReturnType<typeof stayed>>(null);
+  const notDoneN = useRef(0);
+  const dropNotUploaded = useCallback((n: number) => setNotUploaded((had) => had.filter((x) => x.n !== n)), []);
 
   /* What the server says this build may show of itself — sync, the logs question, Send feedback.
      One answer at boot (`src/features.ts`); a build without it draws nothing of those, and here is
@@ -792,9 +806,13 @@ export function Shell({
         /* Into the folder asked for, which is opened so the rows appear where they were dropped
 . Nothing is opened for them: an upload is filing something away, and the page
            somebody is working on stays theirs. */
-        const { done, errors } = await uploadFiles(list, folder, onProgress);
+        const { done, failed } = await uploadFiles(list, folder, onProgress);
         if (done.length && folder) setFolders((had) => (had.has(folder) ? had : new Set([...had, ...ancestors(`${folder}/x`)])));
-        return errors;
+        if (failed.length)
+          setNotUploaded((had) => [
+            ...had,
+            ...failed.map(({ file, error }) => ({ n: ++notDoneN.current, file, folder, why: error })),
+          ]);
       },
       task(name, change) {
         /* The list hears it through the change feed like any other write, and redraws the row. */
@@ -859,6 +877,7 @@ export function Shell({
            notice's Undo, which puts each back where it was. */
         const left: Thing[] = [];
         const gone: Gone[] = [];
+        let why = "";
         const was = openKind ? opened[openKind] : null;
         /* Every row goes at once, and comes back if the server refuses it. */
         const guesses = things.map((t) =>
@@ -868,8 +887,9 @@ export function Shell({
           if ("folder" in t) {
             const path = t.folder;
             const went = await deleteFolder(path, true);
-            guesses[i](Boolean(went?.trash));
-            if (!went?.trash) {
+            guesses[i](!("error" in went));
+            if ("error" in went) {
+              why = went.error;
               left.push(t);
               continue;
             }
@@ -888,9 +908,10 @@ export function Shell({
             if (wasOpen) open(wasOpen.kind, null, { replace: true });
             gone.push({ entry: went.trash, favourites: favs, open: wasOpen });
           } else {
-            const entry = await deleteBoard(t.name, t.kind);
-            guesses[i](entry !== null);
-            if (!entry) {
+            const entry = await deleteBoardSaying(t.name, t.kind);
+            guesses[i](!("error" in entry));
+            if ("error" in entry) {
+              why = entry.error;
               left.push(t);
               continue;
             }
@@ -902,6 +923,7 @@ export function Shell({
           }
         }
         if (gone.length) setTrashed((had) => ({ gone, n: (had?.n ?? 0) + 1 }));
+        setNotTrashed(stayed(++notDoneN.current, left, titles, why));
         return left;
       },
       move(kind, name, folder) {
@@ -1017,7 +1039,7 @@ export function Shell({
     return {
       ...raw,
       newFile: held(raw.newFile, refusedCreate),
-      upload: held(raw.upload, () => Promise.resolve([])),
+      upload: held(raw.upload, () => Promise.resolve()),
       task: held(raw.task, () => undefined),
       event: held(raw.event, () => undefined),
       project: held(raw.project, refusedCreate),
@@ -1351,6 +1373,39 @@ export function Shell({
             onRetry={(s) => retitle(s.kind, s.name, s.title)}
             onDrop={(n) => setNotRenamed((had) => had.filter((s) => s.n !== n))}
           />
+          {/* An upload or a move to the trash that did not land, and *Try again* (#1114). */}
+          {notUploaded.map((s) => (
+            <NotDoneToast
+              key={s.n}
+              icon={CircleAlert}
+              lead="Not uploaded"
+              name={s.file.name}
+              why={s.why}
+              data={{ "data-dag-not-uploaded": "" }}
+              retryData={{ "data-dag-not-done-retry": "" }}
+              onRetry={() => {
+                dropNotUploaded(s.n);
+                void files.upload([s.file], s.folder);
+              }}
+              onDismiss={() => dropNotUploaded(s.n)}
+            />
+          ))}
+          {notTrashed ? (
+            <NotDoneToast
+              key={notTrashed.n}
+              icon={CircleAlert}
+              lead="Not moved to the trash"
+              name={notTrashed.name}
+              why={notTrashed.why}
+              data={{ "data-dag-not-trashed": "" }}
+              retryData={{ "data-dag-not-done-retry": "" }}
+              onRetry={() => {
+                setNotTrashed(null);
+                void files.trash(notTrashed.things);
+              }}
+              onDismiss={() => setNotTrashed(null)}
+            />
+          ) : null}
           {/* What a note, a quiz or a table was left holding that no file has, and *Open* (#923). */}
           <UnsavedNotices titles={titles} onOpen={onOpen} />
           <KeptViewLayers

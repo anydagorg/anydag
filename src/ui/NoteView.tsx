@@ -1368,7 +1368,8 @@ export function NoteView({
   const attach = useCallback(async (files: readonly File[]) => {
     const name = nameRef.current;
     const folder = name.includes("/") ? name.slice(0, name.lastIndexOf("/")) : "";
-    const { done, errors } = await uploadFiles(files, folder);
+    const { done, failed } = await uploadFiles(files, folder);
+    const errors = failed.map((f) => f.error);
     setAttachProblems(errors);
     return [...done.map((f) => ({ id: f.id, title: f.title ?? f.name })), ...errors.map((error) => ({ error }))];
   }, []);
