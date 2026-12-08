@@ -54,31 +54,85 @@ async function open(page: Page, board = `${parent}/plan`): Promise<void> {
   await openSidebar(page);
 }
 
-/** A row's `⋯`, then one item of its menu. The tools are there on hover and focus alone. */
+/**
+ * A row's `⋯`, then one item of its menu. The tools are there on hover and focus alone.
+ *
+ * **The item is clicked only in this row's own menu** (`data-dag-sidebar-menu` names its row), and
+ * the pair is retried until it is: a row shifting under the pointer between the hover and the click
+ * opens a neighbour's menu or none, and *Move* in a neighbour's menu moves the neighbour.
+ */
 async function menu(page: Page, row: string, more: string, item: string): Promise<void> {
-  await clickOnHover(page, row, `[data-dag-sidebar-more="${more}"]`);
-  await page.locator(`[data-dag-sidebar-menu-item="${item}"]`).click();
+  const mine = page.locator(`[data-dag-sidebar-menu="${more}"]`);
+  await expect(async () => {
+    if (!(await mine.isVisible())) await clickOnHover(page, row, `[data-dag-sidebar-more="${more}"]`);
+    await mine.locator(`[data-dag-sidebar-menu-item="${item}"]`).click({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
+/** A point on the page's top bar, right of the sidebar: no drop target, and never a row that moves. */
+const LET_GO = { x: 700, y: 20 };
+
+/**
+ * Press a row and pick it up — that row and no other — and answer where it was pressed.
+ *
+ * **Pressed only when the pointer is over it, and kept only when it is the row lifted**, because the
+ * rows move under the pointer: the other workers make and delete their own folders at the top level
+ * of this same tree, and one appearing above ours between reading the row's box and pressing shifts
+ * every row by one. The press then picked up a neighbour — in one nightly, another test's whole
+ * folder, which the drop below then moved into this test's `b`, failing both (#963, #964). So the
+ * point is asked what is under it before the button goes down, and a press that lifted anything else
+ * is let go over the top bar, where letting go moves nothing, and made again.
+ */
+async function pickUp(page: Page, from: string): Promise<{ x: number; y: number }> {
+  let at = { x: 0, y: 0 };
+  let pressed = false;
+  await expect(async () => {
+    if (pressed) {
+      await page.mouse.move(LET_GO.x, LET_GO.y, { steps: 3 });
+      await page.mouse.up();
+      pressed = false;
+    }
+    /* Into view and measured in one call, without waiting for the row to be still, which with rows
+       coming and going above it it seldom is for long: what is under the pointer is checked below,
+       and that is the proof. */
+    at = await page.locator(from).evaluate(
+      (el) => {
+        el.scrollIntoView({ block: "center" });
+        const r = el.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      },
+      null,
+      { timeout: 1_000 },
+    );
+    await page.mouse.move(at.x, at.y);
+    expect(await page.evaluate(({ x, y, sel }) => !!document.elementFromPoint(x, y)?.closest(sel), { ...at, sel: from })).toBe(
+      true,
+    );
+    await page.mouse.down();
+    pressed = true;
+    /* Past the slop, so the press is a drag before it is anywhere near a target. */
+    await page.mouse.move(at.x + 12, at.y, { steps: 3 });
+    await expect(page.locator(`${from}[data-dag-sidebar-lifted]`)).toHaveCount(1, { timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+  return at;
 }
 
 /**
  * Drag one row onto another.
  *
- * **Aimed again until the target is marked**, because the rows move under the pointer: eight
- * workers make and delete their own folders at the top of this same list all the time, and one
- * appearing above ours shifts every row down by one while the drag is in the air. A drop that
- * missed would land on whatever row slid into the target's place. `CLAUDE.md` records the same
- * hazard for the search's hover controls; this is it for a drag.
+ * **Picked up only when it is the row lifted, and aimed again until the target is marked**, because
+ * the rows move under the pointer at both ends (`pickUp`): a folder appearing above ours shifts every
+ * row down by one while the drag is in the air, and a drop that missed would land on whatever row
+ * slid into the target's place. What is dropped on is what was marked last, so the mark is the
+ * proof. `CLAUDE.md` records the same hazard for the search's hover controls; this is it for a drag.
  */
 async function drag(page: Page, from: string, onto: string): Promise<void> {
-  await page.locator(from).scrollIntoViewIfNeeded();
-  const a = (await page.locator(from).boundingBox())!;
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  /* Past the slop, so the press is a drag before it is anywhere near the target. */
-  await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2, { steps: 3 });
+  await pickUp(page, from);
   await expect(async () => {
+    /* One move, as soon as the box is read: the longer the pointer takes to get there, the likelier
+       the row has moved on by the time it does. */
     const b = (await page.locator(onto).boundingBox())!;
-    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 });
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await expect(page.locator(`${onto}[data-dag-sidebar-over]`)).toHaveCount(1, { timeout: 500 });
   }).toPass({ timeout: 10_000 });
   await page.mouse.up();
@@ -144,11 +198,8 @@ test("a board moved to the folder it is already in is left alone", async ({ page
   await menu(page, fileRow(moved), moved, "move");
   await page.locator("[data-dag-sidebar-move-to]").selectOption(`${parent}/b`);
 
-  await page.locator(fileRow(moved)).scrollIntoViewIfNeeded();
-  const a = (await page.locator(fileRow(moved)).boundingBox())!;
+  await pickUp(page, fileRow(moved));
   const b = (await page.locator(folderRow(`${parent}/b`)).boundingBox())!;
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
   /* Every worker's vault is a folder at the top level, so the rows can move under a held pointer
      while another worker makes or removes one (#493). The check is made with the pointer on the
@@ -286,25 +337,17 @@ test("a folder dragged onto another moves in whole", async ({ page }) => {
   expect(there(parent, "c")).toBe(false);
 });
 
-/** A point on the page's top bar, right of the sidebar: no drop target, and never a row that moves. */
-const LET_GO = { x: 700, y: 20 };
-
 test("a dragged row rides beside the pointer, and the row it came from fades until it is let go", async ({ page }) => {
   fs.mkdirSync(at(parent, "c"), { recursive: true });
   fs.writeFileSync(at(parent, "c", "deep.board.md"), BOARD);
   await open(page);
-  const from = page.locator(folderRow(`${parent}/c`));
-  await from.scrollIntoViewIfNeeded();
-  const a = (await from.boundingBox())!;
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2 + 6, { steps: 3 });
+  const a = await pickUp(page, folderRow(`${parent}/c`));
   const ghost = page.locator("[data-dag-sidebar-ghost]");
   await expect(ghost).toHaveText("c");
   await expect(page.locator(`${folderRow(`${parent}/c`)}[data-dag-sidebar-lifted]`)).toHaveCount(1);
   /* It follows the pointer, a move for a move. */
   const before = (await ghost.boundingBox())!;
-  await page.mouse.move(a.x + a.width / 2 + 52, a.y + a.height / 2 + 6, { steps: 3 });
+  await page.mouse.move(a.x + 52, a.y, { steps: 3 });
   const after = (await ghost.boundingBox())!;
   expect(Math.round(after.x - before.x)).toBe(40);
   /* Let go over the top bar, which is nowhere to go — and is still there when the rows around it have
@@ -593,11 +636,8 @@ test("a selection let go on a board places a card for every file in it, in one w
   await expect(picked(page)).toHaveCount(3);
 
   const before = fs.readFileSync(at(parent, "plan.board.md"), "utf8");
-  const a = (await page.locator(fileRow(`${parent}/idea`)).boundingBox())!;
   const v = (await page.locator(".dag-viewport").boundingBox())!;
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(a.x + a.width / 2 + 12, a.y + a.height / 2, { steps: 3 });
+  await pickUp(page, fileRow(`${parent}/idea`));
   await page.mouse.move(v.x + v.width / 2, v.y + v.height / 2, { steps: 8 });
   await expect(page.locator(".dag-viewport[data-dag-drop-file]")).toHaveCount(1);
   await page.mouse.up();
