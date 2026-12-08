@@ -369,7 +369,12 @@ says which one it closes.
 The first screen before there is a vault at all is `src/ui/Welcome.tsx`'s `NoVault`:
 the recent list, *Open folder…* and *Create vault*, each opening a form that names itself —
 **Open a vault** or **Create a vault** — with its labels above their fields and one filled primary
-action. A refusal from the server is drawn under the form without moving its buttons.
+action. **An open or a create that did not land is the one state form** (`VaultRefused`, #1116) where
+it was asked for — under the form's buttons, under the recent list, in the switcher's menu or Home's
+section — with the server's words, *Try again* and *Dismiss*, and what was typed still in its
+fields; a server that did not answer is said in the app's words (`src/vault/api.ts`). Not a toast:
+the words name whole paths, which one line would cut off. A recent list that could not be read says
+so on the picker, with *Try again*, rather than drawing a page with no vaults.
 
 | Route | Does |
 |---|---|

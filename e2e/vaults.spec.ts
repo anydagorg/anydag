@@ -614,6 +614,12 @@ test(
     expect(Math.abs(after!.y - before!.y)).toBeLessThan(0.5);
     expect(Math.abs(after!.height - before!.height)).toBeLessThan(0.5);
 
+    /* Try again asks for the same vault again, from what the fields still hold. */
+    const again = page.waitForRequest("**/api/vaults/create");
+    await page.locator("[data-dag-vault-retry]").click();
+    expect((await again).postDataJSON()).toEqual({ parent: "/home/someone", name: `First run ${id}` });
+    await expect(page.locator("[data-dag-vault-problem]")).toContainText("already holds a vault");
+
     /* Escape lets go of the form, and the card goes back to its chooser title. */
     await name.focus();
     await page.keyboard.press("Escape");
@@ -623,6 +629,34 @@ test(
     expect(heard.filter((line) => !line.includes("/api/vaults/create"))).toEqual([]);
   },
 );
+
+/** A list that failed used to draw the picker as if no vault had ever been opened (#1116). */
+test("a vault list that could not be read says so, and Try again lists it", onServerDefault, async ({ page }) => {
+  const recent = {
+    id: "r1",
+    name: "Recent one",
+    path: "/nowhere/recent-one",
+    opened: "2026-01-01T00:00:00Z",
+    open: false,
+    default: false,
+    missing: false,
+  };
+  let answers = false;
+  await page.route("**/api/vaults", (route) =>
+    answers
+      ? route.fulfill({ json: { vaults: [recent], home: "/home/someone" } })
+      : route.fulfill({ status: 500, json: { error: "e2e: unreadable" } }),
+  );
+  await page.goto("/");
+  const unlisted = page.locator("[data-dag-vault-unlisted]");
+  await expect(unlisted).toContainText("could not be listed");
+  /* The list asks once more as it is drawn: that read must have failed too, or it, not the button, lists them. */
+  await page.waitForLoadState("networkidle");
+  answers = true;
+  await unlisted.locator("[data-dag-vault-retry]").click();
+  await expect(page.locator('[data-dag-vault="r1"]')).toBeEnabled();
+  await expect(unlisted).toHaveCount(0);
+});
 
 test("the create form tabs through its fields, Browse, Cancel, then Create", onServerDefault, async ({ page }) => {
   await page.addInitScript(() => {

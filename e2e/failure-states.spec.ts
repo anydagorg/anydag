@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
@@ -19,9 +20,9 @@ import { openSettings, openSidebar } from "./sidebar";
  * | row | how it is injected |
  * |---|---|
  * | `first read` | the read that opens the page answers 500, every time |
- * | `refused` | every write answers 400 with an `error`. A 413 takes the same branch in every client (`!r.ok`, not a 5xx), so 400 stands for both |
+ * | `refused` | every write answers 400 with an `error`. A 413 takes the same branch in every client (`!r.ok`, not a 5xx), so 400 stands for both. A column the server can be made to refuse says how instead (`refuse`) |
  * | `stale` | as the first write leaves the page, the file on disk is rewritten in the same place, so the real server answers 409 with text that cannot be merged |
- * | `deleted` | between typing and the write, the file goes to the trash through the server (`/__board/delete`), as another tab or an agent would send it |
+ * | `deleted` | between typing and the write, the file goes to the trash through the server (`/__board/delete`), as another tab or an agent would send it. A column whose target is not such a file says how it goes (`gone`) |
  * | `server gone` | every request to the server is aborted (`connectionrefused`), the rejection a stopped server gives `fetch` |
  * | `locked` | between typing and the write, another tab of this browser locks the app (`dag:locked` and its `storage` event) |
  *
@@ -52,7 +53,8 @@ import { openSettings, openSidebar } from "./sidebar";
  * journey map (#828) can pick them out with `--grep`. The spec belongs to the full suite, not
  * `@smoke`: it is fifty-odd pages failed on purpose.
  *
- * One folder per check, removed by its full name (`CLAUDE.md`, *Things that will bite*).
+ * One folder per check, removed by its full name (`CLAUDE.md`, *Things that will bite*). A vault's
+ * check has a second, outside the suite's vault, and every vault under it is taken off the list.
  */
 
 type Row = "first read" | "refused" | "stale" | "deleted" | "server gone" | "locked";
@@ -71,7 +73,7 @@ interface Column {
   /** The column's name in a cell's title. */
   name: string;
   /** Writes the files the column opens, before the page does. */
-  setup(cell: Cell): void;
+  setup(cell: Cell): void | Promise<void>;
   /** Goes to the page, without waiting for anything on it. */
   visit(cell: Cell): Promise<void>;
   /** Waits until the page can be typed in. */
@@ -104,6 +106,10 @@ interface Column {
   file?(cell: Cell): { path: string; name: string; kind: string };
   /** `stale`: the other writer's text, changing the same place the person is typing. */
   theirs?(cell: Cell): string;
+  /** `refused`: puts on disk what the real server refuses `text` for, in place of the stubbed 400. */
+  refuse?(cell: Cell, text: string): void;
+  /** `deleted`, for a target that is not a file of the vault (a folder to open): removes it, as somebody else would. */
+  gone?(cell: Cell): void;
 }
 
 /* ------------------------------------------------------------------------------------- the form */
@@ -581,6 +587,123 @@ const taskWrites: readonly Column[] = [
   },
 ];
 
+/* Opening a vault and making one (#1116), on the first page of all: the picker, with no vault open. */
+
+/** The check's own folder for vaults, outside the suite's: a folder inside a vault is refused. */
+const vaultsOf = (folder: string) => path.join(fs.realpathSync(os.tmpdir()), `anydag-${folder}`);
+const notes = ({ folder }: Cell) => path.join(vaultsOf(folder), "notes");
+const listed = ({ folder }: Cell) => path.join(vaultsOf(folder), "listed");
+const NOTE = "# Page\n\nA note in a folder that is not open.\n";
+
+/** A folder the disk will not take (#1122): a link that leads back to itself. */
+function linkToItself(at: string): void {
+  fs.rmSync(at, { recursive: true, force: true });
+  fs.symlinkSync(at, at);
+}
+
+/** Nothing was written into the folder that was to be opened (P2). */
+function untouched(cell: Cell): void {
+  if (!fs.lstatSync(notes(cell), { throwIfNoEntry: false })?.isDirectory()) return;
+  expect(fs.readdirSync(notes(cell)), "nothing was added to the folder").toEqual(["page.md"]);
+  expect(fs.readFileSync(path.join(notes(cell), "page.md"), "utf8"), "nothing in it was changed").toBe(NOTE);
+}
+
+const picker = {
+  journey: "J-VAULT",
+  async setup(cell: Cell) {
+    fs.rmSync(vaultsOf(cell.folder), { recursive: true, force: true });
+    fs.mkdirSync(notes(cell), { recursive: true });
+    fs.writeFileSync(path.join(notes(cell), "page.md"), NOTE);
+    /* The picker is the page of a server with no vault open, which the suite's never is: the server's
+       own list, each vault in it said to be closed. A row's failure is routed after this, and wins. */
+    await cell.page.route(
+      (url) => url.pathname === "/api/vaults",
+      async (route) => {
+        const response = await route.fetch();
+        const got = (await response.json()) as { vaults: object[] };
+        await route.fulfill({
+          response,
+          json: { ...got, vaults: got.vaults.map((v) => ({ ...v, open: false, default: false })) },
+        });
+      },
+    );
+  },
+  /* A vault named and left empty, so neither the fixture's pin nor this browser's last one fills it in. */
+  visit: ({ page }: Cell) => page.goto("/?vault=").then(() => undefined),
+  settle: ({ page }: Cell) => expect(page.locator("[data-dag-novault]")).toBeVisible(),
+  isRead: (url: URL) => url.pathname === "/api/vaults",
+};
+
+/** The picker's *Open folder…*: a path typed, and Enter. */
+const openFolder: Column = {
+  ...picker,
+  name: "open a folder",
+  isWrite: (r) => post(r, "/api/vaults/open"),
+  async enter(cell) {
+    await cell.page.locator("[data-dag-welcome-open-folder]").click();
+    await cell.page.locator("[data-dag-vault-open-path]").fill(notes(cell));
+  },
+  commit: ({ page }) => page.locator("[data-dag-vault-open-path]").press("Enter"),
+  async kept(cell) {
+    await expect(cell.page.locator("[data-dag-vault-open-path]")).toHaveValue(notes(cell), { timeout: 2_000 });
+    untouched(cell);
+  },
+  refuse: (cell) => linkToItself(notes(cell)),
+  gone: (cell) => fs.rmSync(notes(cell), { recursive: true }),
+};
+
+const listedRow = (cell: Cell) =>
+  cell.page.locator("[data-dag-vault-recent] [data-dag-vault]").filter({ has: cell.page.locator(`[title="${listed(cell)}"]`) });
+
+/** The picker's list of vaults opened before: one is chosen. */
+const openListed: Column = {
+  ...picker,
+  name: "open a listed vault",
+  async setup(cell) {
+    await picker.setup(cell);
+    const { request } = cell.page;
+    const made = await request.post("/api/vaults/create", { data: { parent: vaultsOf(cell.folder), name: "listed" } });
+    expect(made.ok(), "the vault is made").toBe(true);
+    const { vault } = (await made.json()) as { vault: { id: string } };
+    /* The suite's own is the server's default again, and this one stays on the list, closed. */
+    await request.post("/api/vaults/open", { data: { path: fs.realpathSync(BOARDS) } });
+    expect((await request.post("/api/vaults/close", { data: { id: vault.id } })).ok(), "the vault is closed").toBe(true);
+  },
+  /* The list is asked for once more as it is drawn: a folder removed before that answer would grey the row. */
+  async settle(cell) {
+    await expect(listedRow(cell)).toBeEnabled();
+    await cell.page.waitForLoadState("networkidle");
+  },
+  isWrite: (r) => post(r, "/api/vaults/open"),
+  enter: (cell) => expect(listedRow(cell)).toBeEnabled(),
+  commit: (cell) => listedRow(cell).click(),
+  kept: (cell) => expect(listedRow(cell)).toBeVisible({ timeout: 2_000 }),
+  refuse: (cell) => linkToItself(listed(cell)),
+  gone: (cell) => fs.rmSync(listed(cell), { recursive: true }),
+};
+
+/** The picker's *Create vault…*: a name, the folder it goes in, and Enter. */
+const newVault: Column = {
+  ...picker,
+  name: "new vault",
+  isWrite: (r) => post(r, "/api/vaults/create"),
+  async enter(cell, text) {
+    await cell.page.locator("[data-dag-welcome-create-vault]").click();
+    await cell.page.locator("[data-dag-vault-create-name]").fill(text);
+    await cell.page.locator("[data-dag-vault-create-parent]").fill(notes(cell));
+  },
+  commit: ({ page }) => page.locator("[data-dag-vault-create-name]").press("Enter"),
+  async kept(cell, text) {
+    await expect(cell.page.locator("[data-dag-vault-create-name]")).toHaveValue(text, { timeout: 2_000 });
+    await expect(cell.page.locator("[data-dag-vault-create-parent]")).toHaveValue(notes(cell), { timeout: 2_000 });
+    const made = path.join(notes(cell), text);
+    expect(fs.existsSync(made) ? fs.readdirSync(made) : [], "no vault was made").toEqual([]);
+  },
+  /* A folder of that name is there already. */
+  refuse: (cell, text) => fs.mkdirSync(path.join(notes(cell), text)),
+  gone: (cell) => fs.rmSync(notes(cell), { recursive: true }),
+};
+
 const COLUMNS: readonly Column[] = [
   note,
   boardInPlace,
@@ -594,6 +717,9 @@ const COLUMNS: readonly Column[] = [
   rename,
   move,
   ...taskWrites,
+  openFolder,
+  openListed,
+  newVault,
 ];
 
 /* ----------------------------------------------------------------------------------- the known */
@@ -610,6 +736,13 @@ const KNOWN: Record<string, string> = {
 /** Why a task's one-line writes have no `stale` row. */
 const NO_BASE =
   "the write names a task and carries no base: the server writes its line over the text that is there (`recompute`)";
+
+/** Why a vault's pages have no `locked` row. */
+const NO_VAULT_LOCK =
+  "the picker has no vault open: the lock has no files to keep there, draws no *Read only* pill, and opening or making a vault asks no lock (`lock.md`)";
+
+/** Why opening a vault has no `stale` row. */
+const OPENS_ONLY = "opening names a folder and writes none of its files: it carries no base";
 
 /** The cells that are not drawn, and why: a row that cannot happen to that column. */
 const NOT_A_CELL: Record<string, string> = {
@@ -628,6 +761,12 @@ const NOT_A_CELL: Record<string, string> = {
   "J-TASKS · task relation · stale": NO_BASE,
   "J-TASKS · task log · stale": NO_BASE,
   "J-TASKS · task log, from the list · stale": NO_BASE,
+  "J-VAULT · open a folder · stale": OPENS_ONLY,
+  "J-VAULT · open a folder · locked": NO_VAULT_LOCK,
+  "J-VAULT · open a listed vault · stale": OPENS_ONLY,
+  "J-VAULT · open a listed vault · locked": NO_VAULT_LOCK,
+  "J-VAULT · new vault · stale": "a new vault is a new folder: its write carries no base, so it cannot be stale",
+  "J-VAULT · new vault · locked": NO_VAULT_LOCK,
 };
 
 /* ---------------------------------------------------------------------------------- the checks */
@@ -644,7 +783,18 @@ test.beforeEach(({ page }, info) => {
   page.on("pageerror", (e) => problems.push(String(e)));
 });
 
-test.afterEach(({}, info) => {
+/** Takes every vault under the check's own folder for them off the server's list, then removes the folder. */
+async function forgetVaults(page: Page, root: string): Promise<void> {
+  if (!fs.existsSync(root)) return;
+  await page.goto("about:blank");
+  const { vaults } = (await (await page.request.get("/api/vaults")).json()) as { vaults: { id: string; path: string }[] };
+  for (const v of vaults.filter((v) => v.path.startsWith(`${root}${path.sep}`)))
+    await page.request.post("/api/vaults/close", { data: { id: v.id, forget: true } });
+  fs.rmSync(root, { recursive: true, force: true });
+}
+
+test.afterEach(async ({ page }, info) => {
+  if (path.basename(dir).startsWith("e2e-failure-")) await forgetVaults(page, vaultsOf(path.basename(dir)));
   /* Only the folder this check made, by its full name. */
   if (path.basename(dir).startsWith("e2e-failure-")) fs.rmSync(dir, { recursive: true, force: true });
   dir = "";
@@ -668,7 +818,7 @@ const toServer = (url: URL) => url.pathname.startsWith("/__board/") || url.pathn
 const typed = (info: { testId: string }) => `Typed-${info.testId.slice(-8)}`;
 
 /** Puts the row's failure in place: before `enter` for the server's answers, between `enter` and `commit` for the rest. */
-async function inject(column: Column, row: Row, cell: Cell): Promise<void> {
+async function inject(column: Column, row: Row, cell: Cell, text: string): Promise<void> {
   const { page } = cell;
   switch (row) {
     case "first read":
@@ -678,6 +828,7 @@ async function inject(column: Column, row: Row, cell: Cell): Promise<void> {
           route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "e2e: unreadable" }) }),
       );
     case "refused":
+      if (column.refuse) return column.refuse(cell, text);
       return page.route(toServer, (route) =>
         column.isWrite(route.request())
           ? route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "e2e: refused" }) })
@@ -695,6 +846,7 @@ async function inject(column: Column, row: Row, cell: Cell): Promise<void> {
       });
     }
     case "deleted": {
+      if (column.gone) return column.gone(cell);
       const file = column.file!(cell);
       const gone = await page.request.post("/__board/delete", { data: { name: file.name, kind: file.kind } });
       expect(gone.ok(), "the file went to the trash").toBe(true);
@@ -720,7 +872,7 @@ const AFTER_A_WRITE = 500;
 async function run(column: Column, row: Row, cell: Cell, text: string): Promise<void> {
   const { page } = cell;
   if (row === "first read") {
-    await inject(column, row, cell);
+    await inject(column, row, cell, text);
     await column.arrange?.(cell);
     await column.visit(cell);
     await column.look?.(cell);
@@ -730,7 +882,7 @@ async function run(column: Column, row: Row, cell: Cell, text: string): Promise<
   await column.visit(cell);
   await column.settle(cell);
   const between = row === "deleted" || row === "locked";
-  if (!between) await inject(column, row, cell);
+  if (!between) await inject(column, row, cell, text);
   await column.enter(cell, text);
   /* What an editor that writes as it is typed in had saved before the file went: the trash has it. A quiz's field
      writes about a second after the last key, a second and a half on a loaded runner: a wait of 1.5 s was a toss-up
@@ -738,6 +890,7 @@ async function run(column: Column, row: Row, cell: Cell, text: string): Promise<
      and is only as long as that for a column that writes as it is typed in. */
   const saved =
     row === "deleted" &&
+    column.file !== undefined &&
     (await expect
       .poll(() => fs.readFileSync(column.file!(cell).path, "utf8").includes(text), {
         timeout: column.writesAsTyped ? 4_000 : 1_500,
@@ -770,7 +923,7 @@ async function run(column: Column, row: Row, cell: Cell, text: string): Promise<
   }
   const sent = held ? page.waitForRequest((r) => column.isWrite(r), { timeout: 3_000 }).catch(() => undefined) : undefined;
   try {
-    if (between) await inject(column, row, cell);
+    if (between) await inject(column, row, cell, text);
     /* A commit the failed page no longer offers is not a failure of the check: what matters is what it says. */
     await column.commit(cell).catch(() => undefined);
     await sent;
@@ -789,12 +942,12 @@ for (const column of COLUMNS) {
   for (const row of ROWS) {
     const title = `${column.journey} · ${column.name} · ${row}`;
     if (title in NOT_A_CELL) continue;
-    if ((row === "stale" && !column.theirs) || (row === "deleted" && !column.file)) continue;
+    if ((row === "stale" && !column.theirs) || (row === "deleted" && !column.file && !column.gone)) continue;
     test(title, async ({ page }, info) => {
       const issue = KNOWN[title];
       test.fail(Boolean(issue), issue);
       const cell: Cell = { page, dir, folder: path.basename(dir) };
-      column.setup(cell);
+      await column.setup(cell);
       await run(column, row, cell, typed(info));
     });
   }

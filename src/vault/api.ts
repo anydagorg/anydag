@@ -34,11 +34,14 @@ export interface Removed {
   folders: string[];
 }
 
+/** The browser's own words for a request that got no answer (*Failed to fetch*) are not a sentence for a person. */
+const unanswered = (): never => {
+  throw new Error("The server did not answer.");
+};
+
 async function call<T>(path: string, body?: unknown): Promise<T> {
-  const r = await fetch(path, {
-    method: body === undefined ? "GET" : "POST",
-    ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-  });
+  const post = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, body === undefined ? { method: "GET" } : post).catch(unanswered);
   const data = (await r.json().catch(() => ({}))) as Record<string, unknown>;
   if (!r.ok) throw new Error(typeof data.error === "string" ? data.error : `that did not work (${r.status})`);
   return data as T;
@@ -48,11 +51,18 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 
 let list: Vault[] | null = null;
 let homeDir = "";
+/** Whether the last ask for the list failed, so an empty page does not read as "no vaults". */
+let unread = false;
 const listeners = new Set<() => void>();
 
 function set(next: Vault[], home?: string): void {
   list = next;
+  unread = false;
   if (home !== undefined) homeDir = home;
+  tell();
+}
+
+function tell(): void {
   for (const l of listeners) l();
 }
 
@@ -61,6 +71,9 @@ export const vaultsNow = (): Vault[] | null => list;
 
 /** The person's home folder on the machine the server is on — where a new vault is offered. */
 export const homeNow = (): string => homeDir;
+
+/** Whether the last ask for the list failed. */
+export const vaultsUnread = (): boolean => unread;
 
 export function subscribeVaults(onChange: () => void): () => void {
   listeners.add(onChange);
@@ -74,6 +87,8 @@ export async function loadVaults(): Promise<Vault[] | null> {
     set(got.vaults, got.home);
     return list;
   } catch {
+    unread = true;
+    tell();
     return list;
   }
 }

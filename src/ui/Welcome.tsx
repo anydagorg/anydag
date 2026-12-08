@@ -6,7 +6,7 @@ import { lockedAffordance, refuseLocked, setLocked } from "@/settings/lock";
 import { Button } from "@/ui/controls";
 
 import { StateForm } from "./StateForm";
-import { CreateVaultForm, OpenFolderForm, RecentVaults, pickFolder, enterPath } from "./Vaults";
+import { CreateVaultForm, OpenFolderForm, RecentVaults, pickFolder, enterPath, useOpening } from "./Vaults";
 
 /** Lucide at one size and weight, stated once. */
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -112,18 +112,14 @@ export function EmptyBoard({
  */
 export function NoVault() {
   const [asking, setAsking] = useState<"open" | "create" | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const opening = useOpening();
 
   async function open() {
-    setProblem(null);
+    opening.clear();
     const picked = await pickFolder();
     if (picked === undefined) return setAsking("open");
     if (picked === null) return;
-    try {
-      await enterPath(picked);
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : "That did not work.");
-    }
+    opening.run(() => enterPath(picked));
   }
 
   return (
@@ -158,11 +154,7 @@ export function NoVault() {
         ) : asking === "create" ? (
           <CreateVaultForm onCancel={() => setAsking(null)} />
         ) : null}
-        {problem ? (
-          <p className="dag-vault__problem" role="alert" data-dag-vault-problem="">
-            {problem}
-          </p>
-        ) : null}
+        {opening.refused}
         <RecentVaults />
       </StateForm>
     </div>

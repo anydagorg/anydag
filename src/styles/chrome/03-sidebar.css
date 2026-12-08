@@ -674,6 +674,11 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-vault__namebox .dag-sidebar__name-input { height: 30px; font-family: var(--dag-font-sans); font-size: var(--chrome-text-md); }
 .dag-vault__problem { margin: 4px 8px; font-size: var(--chrome-text-sm); line-height: 1.4; color: var(--dag-color-dangerText); overflow-wrap: anywhere; }
 .dag-vault__problem code { font-family: var(--dag-font-mono); font-size: var(--chrome-text-xs); color: var(--dag-color-ink); }
+/* An open or a create that did not land, and a list that could not be read: the state form at the
+   size of the menu or the form it is said in. */
+.dag-state.dag-vault__refused { gap: var(--dag-ui-space-1); padding: var(--dag-ui-space-2) var(--dag-ui-space-2) var(--dag-ui-space-1); }
+.dag-vault__refused .dag-state__title { font-size: var(--chrome-text-md); line-height: var(--dag-ui-leading-title); }
+.dag-vault__refused .dag-state__sentence { font-size: var(--chrome-text-sm); line-height: 1.4; overflow-wrap: anywhere; }
 .dag-vault__line { display: flex; align-items: center; gap: 2px; }
 .dag-vault__line > .dag-vault__item { flex: 1; min-width: 0; }
 .dag-vault__item:disabled { color: var(--dag-color-muted); cursor: default; }
@@ -687,8 +692,7 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 /*
  * The two first-run forms. The card centres its prose, but a label is not prose: it starts at its
  * field's left edge and sits directly above the control it names, so the two fields read as a form
- * rather than as two captions. The error is always in the flow with its line reserved, so a refusal
- * from the server never moves the actions under the person's pointer.
+ * rather than as two captions.
  */
 .dag-vault__form { display: flex; flex-direction: column; gap: 8px; width: 100%; box-sizing: border-box; padding: 4px 8px 6px; text-align: left; }
 .dag-vault__form label { display: flex; flex-direction: column; gap: 4px; font-size: var(--chrome-text-md); font-weight: var(--dag-ui-weight-strong); color: var(--dag-color-slate); }
@@ -698,7 +702,6 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
 .dag-vault__field-row { display: flex; align-items: center; gap: 6px; }
 .dag-vault__field-row > .dag-sidebar__name-input { flex: 1; min-width: 0; }
 .dag-vault__form-acts { display: flex; gap: 6px; justify-content: flex-end; }
-.dag-vault__form-error { min-height: 17px; margin: 0; font-size: var(--chrome-text-sm); line-height: 1.4; color: var(--dag-color-dangerText); }
 /* The page when no vault is open: the picker alone, on the paper. */
 /* With no vault open the page is the one state form (#665), at the top of the reading column
    where the vault's files would begin. It has no header, so the form is all the page. */

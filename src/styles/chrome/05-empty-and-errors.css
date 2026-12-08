@@ -153,7 +153,6 @@
 }
 .dag-home__lockedline { margin: 0; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
 
-.dag-home .dag-vault__problem { margin: var(--dag-ui-space-2) var(--dag-ui-space-2) 0; }
 @media (max-width: 719px) {
   .dag-welcome__act--tile { width: 100%; min-height: 52px; flex-direction: row; gap: 10px; justify-content: flex-start; }
   .dag-welcome__act--tile kbd { display: none; }

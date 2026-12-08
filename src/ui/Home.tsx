@@ -28,7 +28,7 @@ import { StateForm } from "./StateForm";
 import { TaskGlyph, overdueText } from "./TaskGlyph";
 import { middle } from "./tabs/intent";
 import { openTemplates } from "./templates";
-import { OpenFolderForm, enterPath, pickFolder } from "./Vaults";
+import { OpenFolderForm, enterPath, pickFolder, useOpening } from "./Vaults";
 
 /** Lucide at one size and weight, stated once. */
 const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round" } as const;
@@ -386,17 +386,13 @@ function Start({
  */
 function Elsewhere() {
   const [asking, setAsking] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const opening = useOpening();
   async function open() {
-    setProblem(null);
+    opening.clear();
     const picked = await pickFolder();
     if (picked === undefined) return setAsking(true);
     if (picked === null) return;
-    try {
-      await enterPath(picked);
-    } catch (error) {
-      setProblem(error instanceof Error ? error.message : "That did not work.");
-    }
+    opening.run(() => enterPath(picked));
   }
   const made = useId();
   const labelId = `dag-home-elsewhere-${made.replace(/:/g, "")}`;
@@ -424,11 +420,7 @@ function Elsewhere() {
         />
       </ul>
       {asking ? <OpenFolderForm onCancel={() => setAsking(false)} /> : null}
-      {problem ? (
-        <p className="dag-vault__problem" role="alert" data-dag-vault-problem="">
-          {problem}
-        </p>
-      ) : null}
+      {opening.refused}
     </section>
   );
 }
