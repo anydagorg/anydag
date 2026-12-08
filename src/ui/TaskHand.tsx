@@ -1,19 +1,19 @@
 import { CircleAlert, MessageSquare, Sparkles, Undo2, Reply } from "lucide-react";
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { listChats } from "@/assistant/api";
 import { defaultChoice } from "@/assistant/Composer";
 import { openChat } from "@/assistant/panelState";
 import { useModels } from "@/assistant/useChat";
 import { boardCall } from "@/board/useBoard";
-import { ASSISTANT, cameBackIn, holderWords } from "@/note/handoff";
-import { finished, type Task } from "@/note/task";
+import { ASSISTANT, holderWords } from "@/note/handoff";
+import { cameBackIn, finished, type Task } from "@/note/task";
 import { useAi } from "@/settings/useAi";
 import { useSettings } from "@/settings/useSettings";
 
 import { Button, TextField } from "./controls";
 import { Dialog } from "./Dialog";
-import { LineItem, LineWord, shutMenu } from "./FileLine";
+import { LineFact, LineItem, LineWord, shutMenu } from "./FileLine";
 import { TasksMenu, under, type MenuRow } from "./TasksMenu";
 import { Toast } from "./Toast";
 
@@ -25,9 +25,13 @@ import { Toast } from "./Toast";
  * draws it from there: the mark turns while an agent works the task (`worked`), and a task back In
  * review says *Waiting for you*.
  *
- * **With no model set up, *Hand to* says what is missing and writes nothing**: the Assistant turned
- * off in Settings, or no provider this machine can run, is said before any request, and the server
- * refuses the same with its own sentence (`no-model`) when the page could not tell.
+ * **With the Assistant switched off, nothing offers it** (#1075, `aiSwitch.ts`: off means gone): no
+ * *Hand to the Assistant*, no *Hand to* word, no *Open the chat*, and no *Send back…* that would go
+ * to it. What is not the Assistant's stays: *Take back*, and *Send back…* to an agent outside the app.
+ *
+ * **With no model set up, *Hand to* says what is missing and writes nothing**: no provider this
+ * machine can run is said before any request, and the server refuses the same with its own sentence
+ * (`no-model`) when the page could not tell. A hand-over asked for as the switch went off says that.
  */
 
 const ICON = { size: 14, strokeWidth: 2, "aria-hidden": true } as const;
@@ -36,10 +40,9 @@ const ICON = { size: 14, strokeWidth: 2, "aria-hidden": true } as const;
 type Said = string | null;
 
 /** What the page can say of handing a task to the Assistant before it asks: nothing in the way, or what is missing. */
-function useHandReady(): string | null {
-  const ai = useAi();
+function useHandReady(assistant: boolean): string | null {
   const models = useModels();
-  if (!ai.assistant) return "The Assistant is turned off in Settings → AI. Turn it on to hand a task to it.";
+  if (!assistant) return "The Assistant is turned off in Settings → AI. Turn it on to hand a task to it.";
   if (models && !models.some((m) => m.available)) {
     const why = models.find((m) => m.why)?.why;
     return `No model is set up${why ? `: ${why}` : ""}. Set one up in Settings → AI, and hand it over again.`;
@@ -58,7 +61,8 @@ async function chatOf(name: string): Promise<string | null> {
  * page read the task at, when it holds one: a stale one is refused and nothing is written.
  */
 export function useHand() {
-  const ready = useHandReady();
+  const { assistant } = useAi();
+  const ready = useHandReady(assistant);
   const models = useModels();
   const pref = useSettings().assistant;
 
@@ -111,64 +115,72 @@ export function useHand() {
     return null;
   }, []);
 
-  return { ready, hand, takeBack, sendBack, showChat };
+  return { assistant, ready, hand, takeBack, sendBack, showChat };
 }
 
 /**
  * The rows a task's menu holds for handing it over (#733): *Hand to the Assistant* for a task of the
  * person's that is not finished, and *Send back…* too when it is In review; *Open the chat* and *Take
- * back from …* for a task an agent holds. `came` is who it came back from, when the caller knows.
+ * back from …* for a task an agent holds. With the Assistant off (`on.assistant`), the rows that are
+ * its own are not there (#1075). `came` is who it came back from, when the caller has read the log;
+ * else the listing's `cameFrom` says it.
  */
 export function handRows(
   task: Task,
-  on: { ready: string | null; hand(): void; takeBack(): void; sendBack(): void; showChat(): void },
+  on: { assistant: boolean; ready: string | null; hand(): void; takeBack(): void; sendBack(): void; showChat(): void },
   came?: string,
 ): MenuRow[] {
-  if (task.who)
-    return [
-      { kind: "rule", key: "hand" },
-      ...(task.who === ASSISTANT
-        ? [
-            {
-              key: "hand-chat",
-              label: "Open the chat",
-              icon: <MessageSquare {...ICON} />,
-              data: { "data-dag-task-menu-hand": "chat" },
-              onPick: on.showChat,
-            } satisfies MenuRow,
-          ]
-        : []),
-      {
-        key: "hand-back",
-        label: `Take back from ${holderWords(task.who)}`,
-        icon: <Undo2 {...ICON} />,
-        data: { "data-dag-task-menu-hand": "back" },
-        onPick: on.takeBack,
-      },
-    ];
-  if (finished(task.state)) return [];
+  const rows = task.who ? heldRows(task.who, on) : finished(task.state) ? [] : ownRows(task, on, came);
+  return rows.length ? [{ kind: "rule", key: "hand" }, ...rows] : [];
+}
+
+/** The rows for a task an agent holds. */
+function heldRows(who: string, on: Parameters<typeof handRows>[1]): MenuRow[] {
   return [
-    { kind: "rule", key: "hand" },
+    ...(who === ASSISTANT && on.assistant
+      ? [
+          {
+            key: "hand-chat",
+            label: "Open the chat",
+            icon: <MessageSquare {...ICON} />,
+            data: { "data-dag-task-menu-hand": "chat" },
+            onPick: on.showChat,
+          } satisfies MenuRow,
+        ]
+      : []),
     {
+      key: "hand-back",
+      label: `Take back from ${holderWords(who)}`,
+      icon: <Undo2 {...ICON} />,
+      data: { "data-dag-task-menu-hand": "back" },
+      onPick: on.takeBack,
+    },
+  ];
+}
+
+/** The rows for a task of the person's that is not finished. */
+function ownRows(task: Task, on: Parameters<typeof handRows>[1], came?: string): MenuRow[] {
+  const rows: MenuRow[] = [];
+  if (on.assistant)
+    rows.push({
       key: "hand-to",
       label: "Hand to the Assistant",
       icon: <Sparkles {...ICON} />,
       hint: on.ready ? "Not set up" : undefined,
       data: { "data-dag-task-menu-hand": "assistant" },
       onPick: on.hand,
-    },
-    ...(task.state === "in-review"
-      ? [
-          {
-            key: "hand-send",
-            label: came ? `Send back to ${holderWords(came)}…` : "Send back…",
-            icon: <Reply {...ICON} />,
-            data: { "data-dag-task-menu-hand": "send" },
-            onPick: on.sendBack,
-          } satisfies MenuRow,
-        ]
-      : []),
-  ];
+    });
+  /* A task whose log names nobody is sent back to the Assistant (`sendBack`), so off leaves no row. */
+  const to = came ?? task.cameFrom;
+  if (task.state === "in-review" && (on.assistant || (to && to !== ASSISTANT)))
+    rows.push({
+      key: "hand-send",
+      label: came ? `Send back to ${holderWords(came)}…` : "Send back…",
+      icon: <Reply {...ICON} />,
+      data: { "data-dag-task-menu-hand": "send" },
+      onPick: on.sendBack,
+    });
+  return rows;
 }
 
 /**
@@ -274,10 +286,27 @@ export interface HandLine {
   prepare(): Promise<string | null>;
 }
 
+/** What the *who* word says, and what it is called. */
+function whoWords(who: string | undefined, came: string | undefined): { words: string; label: string } {
+  if (who) return { words: `With ${holderWords(who)}`, label: `Handed to ${holderWords(who)}` };
+  if (came) return { words: `Back from ${holderWords(came)}`, label: `Came back from ${holderWords(came)}` };
+  return { words: "Hand to", label: "Hand to" };
+}
+
+/** Who a task came back from, said and not pressed: the Assistant is off and nothing else is offered. */
+function CameFact({ from }: { from: string }) {
+  return (
+    <LineItem hook="who">
+      <LineFact data-dag-fileline-who="">{`Back from ${holderWords(from)}`}</LineFact>
+    </LineItem>
+  );
+}
+
 /**
  * The property line's *who* word (#733): *Hand to*, quiet, on a task of the person's that is not
  * finished; *With the Assistant* (or the agent's name) while one has it; *Back from the Assistant*
- * on a task that came back. Pressed, it opens the menu the row's `⋯` holds for the same.
+ * on a task that came back. Pressed, it opens the menu the row's `⋯` holds for the same. With the
+ * Assistant off and nothing to press, there is no *Hand to*, and who it came back from is a fact.
  */
 export function HandWord({ task, line, editable }: { task: Task; line: HandLine; editable: boolean }) {
   const actions = useHand();
@@ -293,6 +322,7 @@ export function HandWord({ task, line, editable }: { task: Task; line: HandLine;
   const rows = handRows(
     task,
     {
+      assistant: actions.assistant,
       ready: actions.ready,
       hand: () => void run(async () => actions.ready ?? actions.hand(line.name, { base: await line.prepare() })),
       takeBack: () => void run(() => actions.takeBack(line.name)),
@@ -301,14 +331,15 @@ export function HandWord({ task, line, editable }: { task: Task; line: HandLine;
     },
     came,
   ).filter((r) => r.kind !== "rule");
+  if (!actions.assistant && !rows.length) return came ? <CameFact from={came} /> : null;
 
-  const words: ReactNode = task.who ? `With ${holderWords(task.who)}` : came ? `Back from ${holderWords(came)}` : "Hand to";
+  const { words, label } = whoWords(task.who, came);
   return (
     <LineItem hook="who">
       <LineWord
         ref={word}
         data-dag-fileline-who={task.who ?? ""}
-        aria-label={task.who ? `Handed to ${holderWords(task.who)}` : came ? `Came back from ${holderWords(came)}` : "Hand to"}
+        aria-label={label}
         aria-expanded={menu !== null}
         disabled={!editable || !rows.length}
         unset={!task.who && !came}
@@ -325,7 +356,9 @@ export function HandWord({ task, line, editable }: { task: Task; line: HandLine;
           rows={rows}
           label={`${line.title}: hand to`}
           opener={menu.opener}
-          footer={actions.ready && !task.who ? <span data-dag-hand-missing="">{actions.ready}</span> : undefined}
+          footer={
+            actions.assistant && actions.ready && !task.who ? <span data-dag-hand-missing="">{actions.ready}</span> : undefined
+          }
           data={{ "data-dag-hand-menu": "" }}
           onClose={() => shutMenu(menu.opener, () => setMenu(null))}
         />

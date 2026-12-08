@@ -625,11 +625,16 @@ over is a task with a `who:`, and every page that draws it reads that.
 - **With no model set up, *Hand to* says what is missing and writes nothing**: the menu's foot says
   it (`data-dag-hand-missing`) and the row's hint is *Not set up*; a refusal from the server is a
   toast (`data-dag-hand-notice`).
+- **With the Assistant switched off, nothing offers it** (off means gone): no *Hand to* word, no
+  *Hand to the Assistant*, no *Open the chat*, and no *Send back…* on a task that came back from it
+  or from nobody. *Take back* stays, and so does *Send back…* to an agent outside the app. Who a task
+  came back from is still said, as a fact on the property line when there is nothing to press.
 - **The page never writes a hand-over**: it asks the server (`POST /__board/task/hand`, `/take`,
   `/back`), which writes the `who:`, the state and the log's lines in one write, as it does for an
   agent outside the app.
 - `npm run check:design` holds it: the mark turns by `worked` on every page that draws it, at
-  `--motion-turn`, with no colour, stopped by reduced motion; the property line draws *Hand to*; and
+  `--motion-turn`, with no colour, stopped by reduced motion; the property line draws *Hand to*; the
+  hand-over reads the Assistant's switch; and
   the page hands a task over through the three routes and never writes one itself.
 
 ### The keys and the drags

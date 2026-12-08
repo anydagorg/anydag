@@ -434,8 +434,9 @@ Twelve things are load-bearing:
   `dag:task-panel`, this browser's — a task's Details is open until it is folded. The steps (*2 of 13*) are the order the Tasks page last drew,
   kept in `taskModel.ts` for this place, or — opened from anywhere else — the open tasks in the page's
   default order.
-- **The listing carries four facts that are never a line in the file**: `doneOn`, the day a done
-  task was finished (*This week* below); `items`, the check items
+- **The listing carries five facts that are never a line in the file**: `doneOn`, the day a done
+  task was finished (*This week* below); `cameFrom`, who a task back In review came back from (*A task
+  handed to an agent* below); `items`, the check items
   the body ticks of all it has (`- [ ]`, `1. [x]`, as remark's GFM reads one, and none inside a code
   fence); `body`, whether there is any text under the frontmatter; and `changed`, the file's own
   modified time, which Order still sorts by. `taskFactsOf` counts the first two in `src/note/task.ts`, `indexedTask` puts them
@@ -973,6 +974,10 @@ the app or by hand in an editor reads the same.
   the chat* while the Assistant holds it. The page writes none of it: it flushes the task's own save
   first, then sends the route with the `base` it holds. What the person sees is in `DESIGN.md`
   (*A task handed to an agent*).
+- **The Assistant's switch** (`aiSwitch.ts`, #1075): `handRows` is the one list every row, card and
+  property-line menu draws, and `useHand().assistant` is what it is told. Off, only *Take back* and
+  *Send back…* to an outside agent are left. A row has no log to read, so the listing carries
+  `cameFrom` (`indexedTask`: a task In review with no `who:`), which says who *Send back…* would go to.
 
 Names claimed, grepped first: `POST /__board/task/take`, `/task/back`, `/task/hand`, the MCP tools
 `task_take` and `task_hand_back`, `who: assistant`, `data-dag-task-glyph-turning`,

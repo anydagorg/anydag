@@ -17,7 +17,7 @@
  *
  * No browser, no React, no `@/` aliases: the server, the CLI and the conformance suite bundle this.
  */
-import { logOf, logText, withLogEntry, type LogEntry } from "./log";
+import { logText, withLogEntry } from "./log";
 import { taskLogWords } from "./tasklog";
 import { finished, taskOf, withTask, type Task } from "./task";
 
@@ -77,27 +77,6 @@ export function handedBack(text: string, entry: HandEntry): string | undefined {
   const change = finished(was.state) ? { who: null } : { state: "in-review" as const, who: null };
   return withAppLines(withTask(withOwnLine(text, entry), change), was, entry.at);
 }
-
-const BACK_FROM = /^Back from (.+)$/;
-const HANDED_TO = /^Handed to .+$/;
-
-/**
- * Who a task last came back from, read off its log: the agent of its last `Back from …` line, when
- * no `Handed to …` follows it. This is who *Send back* hands it to again. `undefined` for a task
- * that never was handed, or is handed now.
- */
-function cameBackFrom(log: readonly LogEntry[] | undefined): string | undefined {
-  for (let i = (log?.length ?? 0) - 1; i >= 0; i--) {
-    const words = log![i]!.text;
-    const back = BACK_FROM.exec(words);
-    if (back) return back[1]!.trim();
-    if (HANDED_TO.test(words)) return undefined;
-  }
-  return undefined;
-}
-
-/** {@link cameBackFrom} for a whole text: its log, read. */
-export const cameBackIn = (text: string): string | undefined => cameBackFrom(logOf(text));
 
 /** The longest line a report is written as: a log line is read at a glance, the chat holds the rest. */
 export const REPORT_MAX = 280;

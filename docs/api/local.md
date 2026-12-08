@@ -3216,6 +3216,7 @@ A note that is a task — its frontmatter says `kind: task` — with what the li
 | `body` | `true` | no | Present when the note has a body under its frontmatter. |
 | `changed` | number | no | The file's modified time, in ms. |
 | `doneOn` | string | no | The day a done task was finished, `YYYY-MM-DD`, off its log's last change of state (#726). |
+| `cameFrom` | string | no | For a task In review and handed to nobody, the agent it came back from, off its log's last `Back from` line (#1075). |
 
 <a id="schema-project"></a>
 
