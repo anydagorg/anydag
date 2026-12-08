@@ -10,6 +10,7 @@ import { expect, test, type Page } from "./fixture";
  * line and in a row's menu; the mark turns while it is worked, and stops with reduced motion; the task
  * comes back In review saying *Waiting for you*; *Take back* stops the work; *Send back…* returns it
  * to whoever had it with a line; and with no model, *Hand to* says what is missing and writes nothing.
+ * With the Assistant switched off, no menu and no page offers it (#1075).
  *
  * Against the **fake harness** (`ANYDAG_CHAT_FAKE=1`, `assistant.spec.ts`): the task's text is the
  * turn's script, so a description of `wait` is a turn that works until it is stopped. A server that
@@ -220,3 +221,83 @@ test("with no model set up, Hand to says what is missing and changes nothing", a
   await expect(page.locator("[data-dag-hand-notice]")).toContainText("No model is set up");
   expect(read("pricing")).toBe(text);
 });
+
+/** The Assistant's own switch turned off, the master on, before any page of the check loads. */
+async function assistantOff(page: Page) {
+  /* Not on `about:blank`, where the end of a check goes and storage is refused. */
+  await page.addInitScript(() => {
+    if (location.protocol !== "about:")
+      localStorage.setItem("dag:ai", JSON.stringify({ features: { ai: true, assistant: false } }));
+  });
+}
+
+const came = (who: string) => `## Log\n- 2026-12-01 09:00  Handed to ${who}\n- 2026-12-01 10:00  Back from ${who}\n`;
+
+/** One task of each shape whose menu differs: the person's own, held by the Assistant, and back from each. */
+const EVERY = {
+  own: `${FRONT("Draft the pricing page", ["number: 1", "state: todo"])}Three sections.\n`,
+  held: `${FRONT("Write the long report", ["number: 2", "state: in-progress", "who: assistant"])}Long.\n`,
+  mine: `${FRONT("Cut the bundle", ["number: 3", "state: in-review"])}Half.\n\n${came("assistant")}`,
+  theirs: `${FRONT("Fix the build", ["number: 4", "state: in-review"])}Green.\n\n${came("codex")}`,
+  review: `${FRONT("Read the draft", ["number: 5", "state: in-review"])}Mine.\n`,
+};
+
+/** The hand-over's rows a row's menu holds, and the menu shut again. */
+async function rowOffers(page: Page, name: string) {
+  await rowMenu(page, name);
+  const menu = page.locator(`[data-dag-task-menu="${name}"]`);
+  const got = await menu
+    .locator("[data-dag-task-menu-hand]")
+    .evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-task-menu-hand")));
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  return got;
+}
+
+for (const on of [false, true])
+  test(`with the Assistant ${on ? "on, a task offers it" : "off, no task menu or page offers it"}`, async ({ page }) => {
+    if (!on) await assistantOff(page);
+    const ws = await tasksPage(page, EVERY, "own");
+
+    expect(await rowOffers(page, "own")).toEqual(on ? ["assistant"] : []);
+    expect(await rowOffers(page, "held")).toEqual(on ? ["chat", "back"] : ["back"]);
+    expect(await rowOffers(page, "mine")).toEqual(on ? ["assistant", "send"] : []);
+    expect(await rowOffers(page, "theirs")).toEqual(on ? ["assistant", "send"] : ["send"]);
+    expect(await rowOffers(page, "review")).toEqual(on ? ["assistant", "send"] : []);
+
+    /* The task's own page: the property line's word, and what it opens. */
+    const who = page.locator("[data-dag-fileline-who]");
+    const open = async (name: string) => {
+      await page.goto(`/?note=${name}&vault=${ws}`);
+      await expect(page.locator("[data-dag-fileline-status]")).toBeVisible({ timeout: 15_000 });
+    };
+    const offers = async () => {
+      await who.click();
+      const rows = page.locator("[data-dag-hand-menu] [data-dag-task-menu-hand]");
+      await expect(rows.first()).toBeVisible();
+      const got = await rows.evaluateAll((els) => els.map((el) => el.getAttribute("data-dag-task-menu-hand")));
+      await expect(page.locator("[data-dag-hand-missing]")).toHaveCount(0);
+      return got;
+    };
+
+    await open("own");
+    if (on) {
+      await expect(who).toHaveText("Hand to");
+      expect(await offers()).toEqual(["assistant"]);
+    } else {
+      await expect(who).toHaveCount(0);
+    }
+
+    await open("held");
+    await expect(who).toHaveText("With the Assistant");
+    expect(await offers()).toEqual(on ? ["chat", "back"] : ["back"]);
+
+    await open("mine");
+    await expect(who).toHaveText("Back from the Assistant");
+    if (on) expect(await offers()).toEqual(["assistant", "send"]);
+    else expect(await who.evaluate((el) => el.tagName)).not.toBe("BUTTON");
+
+    await open("theirs");
+    await expect(who).toHaveText("Back from codex");
+    expect(await offers()).toEqual(on ? ["assistant", "send"] : ["send"]);
+  });

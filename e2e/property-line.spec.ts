@@ -17,6 +17,9 @@ import { suiteVault } from "./vault";
  * Every file lives in a folder of this check's own, cleaned up by name (`details.spec.ts`).
  */
 
+/* The line's *Hand to* is the Assistant's, and AI is off unless a check asks (#1066, #1075). */
+test.use({ ai: true });
+
 let folder = "";
 const name = (file: string) => `${folder}/${file}`;
 const at = (file: string) => path.join(BOARDS, folder, file);

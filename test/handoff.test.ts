@@ -5,19 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import {
-  ASSISTANT,
-  cameBackIn,
-  handedBack,
-  handedTo,
-  holderWords,
-  REPORT_MAX,
-  reportOf,
-  stoppedWords,
-  worked,
-} from "../src/note/handoff";
+import { ASSISTANT, handedBack, handedTo, holderWords, REPORT_MAX, reportOf, stoppedWords, worked } from "../src/note/handoff";
 import { logOf } from "../src/note/log";
-import { taskOf } from "../src/note/task";
+import { cameBackIn, indexedTask, taskOf } from "../src/note/task";
 
 const at = "2026-12-06 09:10";
 const TODO = "---\ntitle: Draft the pricing page\nkind: task\nnumber: 28\nstate: todo\n---\nThree sections.\n";
@@ -77,6 +67,14 @@ describe("cameBackIn and worked", () => {
     expect(cameBackIn(TODO)).toBeUndefined();
     expect(cameBackIn(handed)).toBeUndefined();
     expect(cameBackIn(handedBack(handed, { at })!)).toBe("codex");
+  });
+
+  it("is carried by the listing only for a task back In review, so a row knows where Send back goes", () => {
+    const back = handedBack(handedTo(TODO, "codex", { at })!, { at })!;
+    expect(indexedTask(back)?.cameFrom).toBe("codex");
+    expect(indexedTask(handedTo(back, "codex", { at })!)?.cameFrom).toBeUndefined();
+    expect(indexedTask(back.replace("state: in-review", "state: todo"))?.cameFrom).toBeUndefined();
+    expect(indexedTask(TODO.replace("state: todo", "state: in-review"))?.cameFrom).toBeUndefined();
   });
 
   it("turns only while an agent holds it In progress", () => {

@@ -85,9 +85,10 @@ export interface Task extends TaskFacts, TaskRelations {
 /**
  * What the listing knows of a task beside its frontmatter, **and never a line in the file** (#311):
  * how many check items its body ticks of how many it has, whether it has a body at all, when
- * the file last changed and, for a done task, the day it was finished (#726). `items` and `body` are
- * counted from the text by {@link taskFactsOf} and the day is read off its log by {@link doneDayOf};
- * `changed` is the file's own modified time, in ms, which only the server's stat knows. Each is
+ * the file last changed, for a done task the day it was finished (#726) and, for a task back In
+ * review, who it came back from (#1075). `items` and `body` are counted from the text by
+ * {@link taskFactsOf}, the day and who are read off its log by {@link doneDayOf} and
+ * {@link cameBackIn}; `changed` is the file's own modified time, in ms, which only the server's stat knows. Each is
  * absent when there is nothing to say — no check items, no body, a task the page made a moment ago —
  * so a quick task is `{state, number}` and nothing more, and `withTask` never writes any of them.
  */
@@ -97,6 +98,8 @@ export interface TaskFacts {
   changed?: number;
   /** The day a done task was finished, `YYYY-MM-DD`, off the state's lines in its log ({@link doneDayOf}). */
   doneOn?: string;
+  /** Who a task In review and handed to nobody came back from ({@link cameBackIn}): who *Send back…* hands it to. */
+  cameFrom?: string;
 }
 
 /**
@@ -306,6 +309,25 @@ export function doneDayOf(text: string): string | undefined {
   return to === STATE_LABEL.done ? at?.slice(0, 10) : undefined;
 }
 
+const BACK_FROM = /^Back from (.+)$/;
+const HANDED_TO = /^Handed to .+$/;
+
+/**
+ * Who a task last came back from, as its log says it (#733): the agent of its last `Back from …`
+ * line, when no `Handed to …` follows it. This is who *Send back* hands it to again. `undefined`
+ * for a task that never was handed, or is handed now.
+ */
+export function cameBackIn(text: string): string | undefined {
+  const log = logOf(text) ?? [];
+  for (let i = log.length - 1; i >= 0; i--) {
+    const words = log[i]!.text;
+    const back = BACK_FROM.exec(words);
+    if (back) return back[1]!.trim();
+    if (HANDED_TO.test(words)) return undefined;
+  }
+  return undefined;
+}
+
 /**
  * A task as the listing carries it: {@link taskOf} and {@link taskFactsOf} together, with the time
  * the file last changed when the caller knows it. `undefined` for a note that is not a task.
@@ -319,10 +341,12 @@ export function indexedTaskOfFront(text: string, front: FrontRead, changed?: num
   const task = taskOfFront(front);
   if (!task) return undefined;
   const doneOn = task.state === "done" ? doneDayOf(text) : undefined;
+  const cameFrom = task.state === "in-review" && !task.who ? cameBackIn(text) : undefined;
   return {
     ...task,
     ...taskFactsIn(text, front.block),
     ...(doneOn ? { doneOn } : {}),
+    ...(cameFrom ? { cameFrom } : {}),
     ...(changed ? { changed: Math.round(changed) } : {}),
   };
 }

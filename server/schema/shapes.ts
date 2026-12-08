@@ -43,6 +43,10 @@ export const Task = named(
       "The day a done task was finished, `YYYY-MM-DD`, off its log's last change of state (#726).",
       z.string().optional(),
     ),
+    cameFrom: about(
+      "For a task In review and handed to nobody, the agent it came back from, off its log's last `Back from` line (#1075).",
+      z.string().optional(),
+    ),
   }),
 );
 

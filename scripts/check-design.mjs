@@ -1200,6 +1200,8 @@ const handProblems = [];
     if (!/turning=\{worked\(/.test(read(file))) handProblems.push(`${file} turns the mark by something other than worked()`);
   if (!/<HandWord\b/.test(read("src/ui/TaskPanel.tsx"))) handProblems.push("a task's property line has no Hand to word");
   const hand = read("src/ui/TaskHand.tsx");
+  if (!/\buseAi\(\)/.test(hand) || !/on\.assistant/.test(hand))
+    handProblems.push("the hand-over does not follow the Assistant's switch");
   for (const route of ["task/hand", "task/back", "task/take"])
     if (!hand.includes(`"${route}"`)) handProblems.push(`the page does not hand a task over through /__board/${route}`);
   if (/\b(?:withTask|handedTo|handedBack|withLogEntry)\(/.test(hand)) handProblems.push("the page writes a hand-over itself");

@@ -379,6 +379,8 @@ stored, and finds the AI features gone until they turn the master on.
   rewrite in flight is cancelled and its dialog shut; the quiz editor's *Generate flashcards* and its
   panel; the window row's *Assistant* and the Assistant's tenancy of the side panel, which is shut, not
   only hidden (it has had no sidebar row since #669). `?chat=` with the Assistant off names no page, and home is drawn.
+  Handing a task to the Assistant goes with it (#1075, *A task handed to an agent* in
+  `tasks-projects-calendar.md`).
 - **The chords go with their feature.** `AI_COMMAND` in `src/edit/bindings.ts` names the commands
   that belong to one (`prompt`, `assistant`); `bindingFor` answers nothing for them while it is off,
   and the which-key overlay and the list of shortcuts drop their rows.

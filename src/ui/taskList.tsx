@@ -1010,6 +1010,7 @@ export function useTaskPickers(writes: TaskWrites) {
   const [handSaid, setHandSaid] = useState<string | null>(null);
   const handing = (row: Row): MenuRow[] =>
     handRows(row.task, {
+      assistant: hand.assistant,
       ready: hand.ready,
       hand: () => void hand.hand(row.name).then(setHandSaid),
       takeBack: () => void hand.takeBack(row.name).then(setHandSaid),
