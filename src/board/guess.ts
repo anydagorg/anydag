@@ -18,6 +18,7 @@
  */
 
 import type { Task } from "../note/task";
+import { nameMap } from "./nameMap";
 import type { BoardTree, FileKind } from "./useBoard";
 
 /* `ui/tree.ts`'s two, restated rather than imported upward into the board layer. */
@@ -120,7 +121,7 @@ function renamed(t: Mutable, kind: FileKind, from: string, to: string | null): v
   for (const key of MAPS) {
     const map = t[key] as Record<string, unknown> | undefined;
     if (!map || !(from in map)) continue;
-    const next: Record<string, unknown> = { ...map };
+    const next = nameMap(map);
     if (to !== null) next[to] = next[from];
     delete next[from];
     (t as Record<string, unknown>)[key] = next;
@@ -137,8 +138,8 @@ function added(t: Mutable, g: Guess & { op: "add" }): void {
   const list = LISTS[g.kind];
   if (t[list].includes(g.name)) return;
   t[list] = [...t[list], g.name];
-  t.titles = { ...t.titles, [g.name]: g.title };
-  if (g.task) t.tasks = { ...t.tasks, [g.name]: g.task };
+  t.titles = nameMap(t.titles, { [g.name]: g.title });
+  if (g.task) t.tasks = nameMap(t.tasks, { [g.name]: g.task });
 }
 
 function apply(t: Mutable, g: Guess): void {
@@ -157,7 +158,7 @@ function apply(t: Mutable, g: Guess): void {
       return;
     case "title":
       if (!t[LISTS[g.kind]].includes(g.name)) return;
-      t.titles = { ...t.titles, [g.name]: g.title };
+      t.titles = nameMap(t.titles, { [g.name]: g.title });
       return;
     case "folder-move":
       /* A folder is never merged into one that exists — the server refuses it — and guessing it

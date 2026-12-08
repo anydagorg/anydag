@@ -14,6 +14,8 @@
 
 import { DEFAULT_TYPES } from "./uploads";
 
+export { nameMap } from "../src/board/nameMap";
+
 export type TextKind = "board" | "note" | "quiz" | "table";
 export type Kind = TextKind | "file";
 
@@ -182,14 +184,6 @@ export function titleName(title: string, folder = ""): string {
   const leaf = cleanSegment(title.replace(/\//g, "-")) || "Untitled";
   return folder ? `${folder}/${leaf}` : leaf;
 }
-
-/**
- * A map keyed by document names, a copy of `from` when given. It has no prototype, so a name that is a
- * key of `Object.prototype` is a name like any other: `valueOf` is not found until a document is called
- * that, and one called `__proto__` is kept (#988).
- */
-/* The literal, not `Object.assign` onto `Object.create(null)`: that copy is half as slow again on 50,000 names. */
-export const nameMap = <T extends object>(from?: T): T => ({ __proto__: null, ...from }) as unknown as T;
 
 /** A name's last segment — what a file nobody titled is called. */
 export const leafOf = (name: string): string => name.slice(name.lastIndexOf("/") + 1);

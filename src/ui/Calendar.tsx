@@ -29,6 +29,7 @@ import {
   type RefObject,
 } from "react";
 
+import { nameMap } from "@/board/nameMap";
 import { setEvent, setOccurrence, type BoardTree } from "@/board/useBoard";
 import { allEdit, type EventEdit } from "@/calendar/eventEdit";
 import {
@@ -411,9 +412,9 @@ export function CalendarView({
     const names = Object.keys(pending);
     const asked = Object.entries(taskWrites.pending);
     if (!names.length && !asked.length) return list;
-    const tasks = { ...list.tasks };
-    const events = { ...list.events };
-    const projects = { ...list.projects };
+    const tasks = nameMap(list.tasks);
+    const events = nameMap(list.events);
+    const projects = nameMap(list.projects);
     for (const [name, task] of asked) if (tasks[name]) tasks[name] = task;
     for (const name of names) {
       const m = pending[name]!;

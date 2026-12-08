@@ -15,6 +15,7 @@
 
 import { z } from "zod";
 
+import { namedListing, nameMap } from "../../src/board/nameMap";
 import { HUE_ORDER, type Hue } from "../../src/dsl/ir";
 import { eventOf, isDay } from "../../src/note/event";
 import { findView } from "../../src/note/keptview";
@@ -152,7 +153,9 @@ export function makeKit(backend: Backend, readOnly: boolean, home?: string, noFe
     noFetch,
     via: backend.via,
     async api(method, route, o) {
-      return (await send(method, route, o)).json;
+      const { json } = await send(method, route, o);
+      /* A file may be called `constructor`: the listing's maps by name are made with no prototype again (#1118). */
+      return route === "/__board/list" ? namedListing(json as object) : json;
     },
     async bytes(method, route, o) {
       const got = await send(method, route, o, true);
@@ -1904,7 +1907,7 @@ const projectTools: Tool[] = [
       const got = await kit.api("GET", "/__board/list", { vault: v });
       const names = projectNames(got.projects, got.titles);
       const states = new Map<string, TaskState[]>();
-      const taskJoins: Record<string, Joined> = {};
+      const taskJoins = nameMap<Record<string, Joined>>();
       for (const [name, task] of Object.entries<any>(got.tasks)) {
         const join = got.joins?.[name] as Joined | undefined;
         const home = memberOf(join, names);

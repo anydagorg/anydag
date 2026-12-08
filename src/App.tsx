@@ -14,6 +14,7 @@ import {
 import { contentBounds, placeItems } from "@/board/flow";
 import { isDiagramType, isLinkType, type Board, type BoardItem } from "@/board/types";
 import { fileCard, noteCard, toBlueprint, type Component } from "@/board/library";
+import { nameMap } from "@/board/nameMap";
 import type { Draft, DraftDiagnostic } from "@/edit/generate";
 import {
   blankBoardText,
@@ -997,8 +998,8 @@ function useTabFiles({
     setNote(null);
   }, []);
   /* What each file was called, kept past the listing that no longer has it. */
-  const titles = useRef<Record<string, string>>({});
-  titles.current = { ...titles.current, ...list.titles };
+  const titles = useRef(nameMap<Record<string, string>>());
+  titles.current = nameMap(titles.current, list.titles);
 
   useEffect(() => {
     if (snapshot) return;
@@ -2784,10 +2785,10 @@ function NoteApp({
   const projectTasks = useRef<ProjectTasksHandle | null>(null);
   const members = useMemo<ProjectMembers | undefined>(() => {
     if (!project) return undefined;
-    const projects = list.projects[name] ? list.projects : { ...list.projects, [name]: project };
+    const projects = list.projects[name] ? list.projects : nameMap(list.projects, { [name]: project });
     const names = projectNames(projects, list.titles);
     const states: TaskState[] = [];
-    const joins: Record<string, Joined> = {};
+    const joins = nameMap<Record<string, Joined>>();
     for (const [n, t] of Object.entries(list.tasks)) {
       const join = list.joins[n];
       if (!join || memberOf(join, names) !== name) continue;
