@@ -180,6 +180,20 @@ Nine things are load-bearing:
   then hears nothing for good**, so a vault opened as the only other was closed looked watched and
   never changed on the page. Every subscription and unsubscription goes through that file, one at a
   time — no slower, as the backend holds one lock across each.
+- **Every folder watched is watched twice** (`server/watch.ts`, #992). `@parcel/watcher` loses
+  events: its debounce thread copies a watcher's pending events and then clears them under two
+  separate locks, and what the watching thread adds in between is erased (parcel-bundler/watcher#265;
+  the fix, #266, unmerged at 2.6.0, the latest). On a busy machine a write now and then reached
+  neither the feed nor the kept listing — the store's tests timed out on it at random in CI. Each
+  watcher has a list of its own and the lists are drained one after another, so a second watcher on
+  the folder (its list its own because it ignores one more path, which nothing makes) still holds
+  what a drain erased from the first. What one says again of a file that is as it was when the other
+  said it is dropped (`unechoed`), so a listener hears a change once. **A subscription resolves once
+  the first holds**, as soon as one would; the second is started in the same turn. It costs no kernel
+  watch (inotify gives a folder one: 5,000 folders take 5,001 watches either way), and on 20,000
+  folders 78 ms after the first's 756 ms, as it reuses the first's walk, and 4 MB. It works around
+  the library rather than mending it: take it out when a release of `@parcel/watcher` drains its
+  list under one lock.
 - **`/api/auth/me` answers the one local user, always.** The page's account context is a constant;
   there is no sign-in, no session and no share link. Logs are sent only once the person says yes —
   see *Logs*. Feedback leaves only when the person presses Send, through a relay that alone holds a

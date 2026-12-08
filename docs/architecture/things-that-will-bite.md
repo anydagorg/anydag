@@ -988,7 +988,10 @@
   And a folder that goes between the watcher's walk and its watch, or is replaced by a file, fails
   the whole subscription, so `subscribeAt` begins it again (#389). **A subscription asked for as
   the process's last one ends is deaf**: it resolves and hears nothing, so every start and stop goes
-  through `server/watch.ts`, one at a time (#1048).
+  through `server/watch.ts`, one at a time (#1048). **And it loses events**: what arrives while it
+  drains a watcher's list is erased, so a write now and then was said to nobody and a test waiting
+  on the feed timed out at random (#992). The same file watches every folder twice and drops the
+  echo; never call `watcher.subscribe` anywhere else.
 
 - **BlockNote builds a block's ProseMirror node when the schema is made, and calls its `render` for
   more than the editor.** `noteSchema.blockSpecs` are the processed specs, each carrying the node
