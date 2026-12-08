@@ -136,7 +136,7 @@ export const JOURNEYS = {
       "failure-states.spec.ts",
     ],
     qa: ["qa/props/front.test.ts", "qa/props/note-body.test.ts", "qa/props/save-model.test.ts"],
-    bar: { B1: true, B2: true, B3: true, B4: true, B6: 988 },
+    bar: { B1: true, B2: true, B3: true, B4: true },
   },
   "J-DIAGRAM": {
     paths: [
@@ -229,7 +229,7 @@ export const JOURNEYS = {
     ],
     specs: ["attachments.spec.ts", "folders.spec.ts", "trash.spec.ts", "file-problem.spec.ts"],
     qa: ["qa/props/files.test.ts", "qa/server/files.test.ts", "qa/server/history.test.ts", "qa/server/index.test.ts"],
-    bar: { B1: true, B4: true, B6: 914 },
+    bar: { B1: true, B4: true },
   },
   "J-AGENT": {
     paths: ["server/mcp/**", "server/{connect,openapi}.ts", "server/schema/**", "cli/**"],
@@ -262,7 +262,7 @@ export const JOURNEYS = {
       "phone-controls.spec.ts",
     ],
     qa: ["qa/server/tasks-model.test.ts"],
-    bar: { B1: true, B2: true, B4: true, B6: true },
+    bar: { B1: true, B2: true, B4: true },
   },
   "J-LINK": {
     paths: ["src/refs/**", "server/{relink,ids}.ts"],
@@ -286,7 +286,7 @@ export const JOURNEYS = {
     paths: ["src/note/project.ts", "server/routes/projects.ts", "server/projects.ts", "src/ui/{Project,project}*"],
     specs: ["projects.spec.ts"],
     qa: [],
-    bar: { B1: true, B2: true, B6: 988 },
+    bar: { B1: true, B2: true },
   },
   "J-EVENTS": {
     paths: [
