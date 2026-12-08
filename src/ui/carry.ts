@@ -1,5 +1,5 @@
 /**
- * A file moved from somewhere else while a page holds it (#607, #1065).
+ * A file moved from somewhere else while a page holds it (#607, #1065, #1068).
  *
  * The sidebar renames and moves files; a page holds what was typed and not written yet — a
  * save on its debounce, one in flight, one waiting on its retry timer, a conflict not yet answered.
@@ -8,7 +8,8 @@
  * here, and whatever moves files asks it to **carry** the move: it writes what it holds first, holds
  * its own queue of writes while the file moves, and then takes the new name and keeps its editor,
  * as a title written on the page itself already does. The old name receives nothing after the move.
- * A note's page (`NoteView`) holds its file this way, and a quiz's or a table's (`useDocFile`).
+ * A note's page (`NoteView`) holds its file this way, a quiz's or a table's (`useDocFile`), and a
+ * board's (`BoardApp`, through `useBoard`'s `hold`): its writes are patches, queued one at a time.
  */
 
 import type { FileKind } from "@/board/useBoard";
