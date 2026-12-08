@@ -2877,7 +2877,8 @@ function RowMenu({
       ref={ref}
       className="dag-sidebar__menu dag-sidebar__menu--row"
       role="menu"
-      data-dag-sidebar-menu=""
+      /* Whose menu it is: a row's path, as its `⋯` names it. */
+      data-dag-sidebar-menu={whereOf(line)}
       style={{ left: pos.x, top: pos.y }}
       onKeyDown={onKey}
     >
