@@ -5,7 +5,7 @@ import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { filterTasks } from "./header";
 import { pageMore } from "./more";
-import { openSidebar } from "./sidebar";
+import { openSidebar, rowMenu } from "./sidebar";
 
 /**
  * *Turn into* (#721): a note, a task, an event and a project become each other in one step, from the
@@ -91,9 +91,7 @@ test("a sidebar row turns a task with two sub-tasks into a project with two task
   await page.goto(`/?note=${grow}`);
   await ready(page);
   await openSidebar(page);
-  const row = page.locator(`[data-dag-sidebar-file="${grow}"]`);
-  await expect(row).toBeVisible({ timeout: 15_000 });
-  await row.click({ button: "right" });
+  await rowMenu(page, grow);
   await page.locator('[data-dag-sidebar-menu-item="turn-project"]').click();
 
   await expect.poll(() => read("grow")).toBe(before.replace("kind: task", "kind: project"));
@@ -141,9 +139,7 @@ test("a note whose properties do not read is not turned, from the More menu or a
 
   /* A sidebar row's menu reaches the same refusal. */
   await openSidebar(page);
-  const row = page.locator(`[data-dag-sidebar-file="${name}"]`);
-  await expect(row).toBeVisible({ timeout: 15_000 });
-  await row.click({ button: "right" });
+  await rowMenu(page, name);
   await page.locator('[data-dag-sidebar-menu-item="turn-project"]').click();
   await expect(refused).toContainText("Not turned into a project: its properties do not read at line 2.");
   await expect(page.locator('[data-dag-turn-notice="project"]')).toHaveCount(0);

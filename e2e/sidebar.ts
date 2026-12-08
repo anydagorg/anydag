@@ -20,6 +20,27 @@ export async function openSidebar(page: Page): Promise<void> {
   }).toPass({ timeout: 15_000 });
 }
 
+/**
+ * Open a file row's own menu in the docked sidebar, and wait for it.
+ *
+ * **From the row, never from a point on the screen.** The other workers' specs make and remove
+ * their `e2e-…` folders at the vault's top level while this one runs. One that sorts above the row
+ * moves every row in the tree by one, and at the top of the list nothing is anchored (`anchorTop`,
+ * #1014). A right-click aimed at the row then landed on its neighbour. It opened the folder above's
+ * menu, which has no Turn into, or turned the task below instead (#966). So the row is focused and
+ * `shift+F10` opens its menu, as a keyboard does: the menu is the focused row's, wherever it is drawn.
+ */
+export async function rowMenu(page: Page, name: string): Promise<void> {
+  const row = page.locator(`[data-dag-sidebar-file="${name}"]`);
+  const menu = page.locator("[data-dag-sidebar-menu]");
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  await expect(async () => {
+    await row.focus();
+    await page.keyboard.press("Shift+F10");
+    await expect(menu).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
+}
+
 /** The Settings modal's tabs, by the id `src/settings/tabs.ts` gives each. */
 export type SettingsTab =
   | "appearance"
