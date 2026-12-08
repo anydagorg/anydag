@@ -148,7 +148,11 @@ Fifteen things are load-bearing:
     ←'s parent and the reveal all work from `lines`, `order` and `rowIndex` (key → index) and then
     `focusRow(key)`: scroll it into view (`reveal`), and focus it when it is in the DOM — straight away, or
     on the commit that draws it (`wanted`, honoured once and only within a second, so a row that never
-    comes cannot take the focus later). `querySelector` on a row is only for a row somebody pressed.
+    comes cannot take the focus later). **Home and End ask for the first and the last row, not for a
+    key**: when the commit that would draw it also takes it out of the list — a folder an agent or
+    another tab removed as the key went down — the focus goes to the one that is first or last then,
+    instead of being left behind off the screen (#1070). `querySelector` on a row is only for a row
+    somebody pressed.
   - **Two rows are drawn whatever the window says**: the tab stop (`stopKey`, which is what Tab reaches
     and where the focus is while it is in the tree) and the one a question is open on, which holds a rename
     box with half a name in it. Both keep their offset, so scrolling away from either leaves it where it was.
