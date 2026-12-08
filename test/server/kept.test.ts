@@ -142,6 +142,17 @@ describe("the kept listing", { timeout: EVENT_TEST_MS }, () => {
     await same();
   });
 
+  it("a name that is a key of `Object.prototype` is a name like any other, before and after (#988)", async () => {
+    write(env.root, "__proto__.md", "---\ntitle: Proto\nkind: project\nstate: active\n---\n");
+    const made = await same();
+    expect(made.titles["__proto__"]).toBe("Proto");
+    expect(made.projects["__proto__"]).toBeDefined();
+    expect(made.titles["valueOf"]).toBeUndefined();
+    expect(made.projects["constructor"]).toBeUndefined();
+    fs.rmSync(at("__proto__.md"));
+    expect(Object.keys((await same()).projects)).toEqual([]);
+  });
+
   it("the twin a deleted `plan.md` was hiding is listed in its place", async () => {
     fs.rmSync(at("work/twice.md"));
     const t = await same();

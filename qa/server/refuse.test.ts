@@ -18,12 +18,12 @@
  * or is not set (`sync/pair`, `feedback`) — the route's row lists it (`answers.setup.ts` holds that),
  * and it is held as a refusal: in words, with no byte written.
  *
- * Three findings are held in the run, each tested on its own at the foot of this file: F-44 (a name
- * left out is a 404, not a 400), F-46 (a vault path too long for the disk is a 500) and F-100 (a name
- * that is a key of `Object.prototype` is a 500 on two routes). What the run still holds of those cases
- * is said where it does. F-43 (a field of the wrong type read as text, #910), F-45 (a 400 five rows did
- * not list, #912) and F-47 (a folder made where a file is, or a name through a file, was a 500, #914)
- * are fixed, and their tests are plain ones.
+ * Two findings are held in the run, each tested on its own at the foot of this file: F-44 (a name
+ * left out is a 404, not a 400) and F-46 (a vault path too long for the disk is a 500). What the run
+ * still holds of those cases is said where it does. F-43 (a field of the wrong type read as text, #910),
+ * F-45 (a 400 five rows did not list, #912), F-47 (a folder made where a file is, or a name through a
+ * file, was a 500, #914) and F-100 (a name that is a key of `Object.prototype` was a 500, #988) are
+ * fixed, and their tests are plain ones.
  *
  * fast-check, not Schemathesis: it keeps the property in Node and in the gate, at the gate's count
  * and seed, and it sees what Schemathesis cannot — the vault's bytes before and after, so "no byte
@@ -596,12 +596,6 @@ async function one(route: string, b: Bend): Promise<void> {
 const tooLong = (route: string, b: Bend): boolean =>
   (route === "POST /api/vaults/open" || route === "POST /api/vaults/create") && b.kind === "huge";
 
-/** F-100: a name that is a key of `Object.prototype` (`valueOf`) read as a project the vault has. */
-const protoName = (route: string, b: Bend): boolean =>
-  (route === "POST /__board/retitle" || route === "POST /__board/project/rename") &&
-  typeof b.body.name === "string" &&
-  b.body.name in Object.prototype;
-
 /** Routes a finding keeps out of the run below, each held in its own test. */
 const HELD: Record<string, string> = {};
 
@@ -714,8 +708,8 @@ describe("PR18: routes refuse, and never coerce", () => {
            500 in the nightly). */
         await fc.assert(
           fc.asyncProperty(bends(route, schema), (b) => {
-            /* F-46 and F-100, held in their findings below. */
-            fc.pre(!tooLong(route, b) && !protoName(route, b));
+            /* F-46, held in its finding below. */
+            fc.pre(!tooLong(route, b));
             return one(route, b);
           }),
           { numRuns: runs(0.05) },
@@ -888,17 +882,17 @@ describe("findings", () => {
     }
   });
 
-  finding("F-100", 988, "a name that is a key of `Object.prototype` and no document is a 404, not a 500", () =>
+  it("F-100 (#988, fixed) a name that is a key of `Object.prototype` and no document is a 404, not a 500", () =>
     quiet(async () => {
       for (const [at, body] of [
         ["/__board/retitle", { name: "valueOf", title: "A title" }],
         ["/__board/retitle", { name: "constructor", kind: "note", title: "x" }],
         ["/__board/project/rename", { name: "valueOf", to: "Notes/z" }],
+        ["/__board/project/rename", { name: "__proto__", to: "Notes/z" }],
       ] as const) {
         const { a, before, bytes } = await post(at, body);
         expect(a.status, `${at} ${JSON.stringify(body)} → ${JSON.stringify(a.body)}`).toBe(404);
         expect(bytes, `${at} ${JSON.stringify(body)} wrote`).toEqual(before);
       }
-    }),
-  );
+    }));
 });

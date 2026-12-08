@@ -475,7 +475,7 @@ the page does) found F-48.
 | F-46 | PR18 | A vault path too long for the disk is a 500 | swallowed failure | low | #913 |
 | F-47 | PR18 | A folder made where a file is, or a name through a file, is a 500 | swallowed failure | low | #914, fixed (#914's PR): refused in words, naming the file, with nothing written |
 | F-48 | PR19 | A task set to a project no note has: the route writes it, `task_set` refuses it | wrong state allowed | low | #918 |
-| F-100 | PR18 | A name that is a key of `Object.prototype` (`valueOf`) is a 500 on `retitle` and `project/rename` | swallowed failure | low | #988 |
+| F-100 | PR18 | A name that is a key of `Object.prototype` (`valueOf`) is a 500 on `retitle` and `project/rename` | swallowed failure | low | #988, fixed (#988's PR): the listing's maps by name have no prototype |
 | F-72 | SM-SAVE | *Keep mine* on a note's conflict whose file was then deleted leaves it failed for good, not saying the file is gone | wrong state | minor | #961, fixed (#961's PR): a 404 on *Keep mine* is the file gone, and "failed" never covers "deleted" |
 | F-69 | SM-UPDATER | a server restart that never reports its port leaves the app open on the stopped server's port, with no word | swallowed failure | minor | #935, fixed (#935's PR): the person is asked *Try again* or *Quit*, and the port is forgotten |
 
@@ -549,7 +549,8 @@ the page does) found F-48.
 - **Steps:** `retitle {name: "valueOf", title: "A title"}`; `project/rename {name: "valueOf", to: "Notes/z"}`. Found at `QA_RUNS=10000 QA_SEED=108655541`.
 - **Expected:** a 404 in words, nothing written. **Actual:** 500, `TypeError: name.trim is not a function`.
 - **Where:** `tree.projects[name]` and `tree.titles[name]` read as plain objects (`server/projects.ts`, `server/routes/docs.ts`): `valueOf` is found on the prototype, and `retitle` reaches `keepingMembers` before reading the document.
-- **Test:** `qa/server/refuse.test.ts` › *F-100*; the PR18 run holds the two routes off such names (`protoName`). **Issue:** #988.
+- **Test:** `qa/server/refuse.test.ts` › *F-100*, a plain test. **Issue:** #988. **Fixed:** the listing's maps by name are made
+  with no prototype (`nameMap`, `server/names.ts`), by the walk and by the kept listing's copies, and `protoName` is gone.
 
 ### F-69 — A server restart that never reports its port leaves the app open with no server and no word
 

@@ -14,7 +14,7 @@
 
 import type { DocRow } from "./home";
 import { FRONT_KEYS, type Found, type Listed } from "./listing";
-import { type Kind, leafOf } from "./names";
+import { type Kind, leafOf, nameMap } from "./names";
 import type { Tree } from "./vault";
 
 /** One listed document: where it is, what the listing read of it, and its row. */
@@ -194,7 +194,7 @@ export class KeptListing {
       const field = LIST[kind];
       return (copied[field] ??= [...old[field]]);
     };
-    const keyed = <K extends Keyed>(field: K): Tree[K] => (copied[field] ??= { ...old[field] }) as Tree[K];
+    const keyed = <K extends Keyed>(field: K): Tree[K] => (copied[field] ??= nameMap(old[field])) as Tree[K];
 
     for (const name of this.touched) {
       const want = this.wanted(name);

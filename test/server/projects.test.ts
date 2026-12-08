@@ -277,6 +277,28 @@ describe("POST /__board/task, a task's project", () => {
   });
 });
 
+/* A name is any portable file name, `constructor` and `__proto__` among them (#988). */
+describe("a name that is a key of `Object.prototype`", () => {
+  it("is no project until a note is called that", async () => {
+    for (const name of ["valueOf", "constructor", "__proto__"]) {
+      const { status, body } = await get(`/__board/project?name=${name}`);
+      expect(`${status} ${body.error}`).toBe(`404 no project \`${name}\`: name its note or what it is called`);
+    }
+  });
+
+  it("names a project like any other: read, renamed, its tasks following", async () => {
+    for (const name of ["constructor", "__proto__"]) {
+      write(env.root, `${name}.md`, "---\nkind: project\nstate: active\n---\n");
+      write(env.root, `${name} task.md`, `---\nkind: task\nstate: todo\nproject: ${name}\n---\n`);
+      expect((await get(`/__board/project?name=${name}`)).body.tasks).toHaveLength(1);
+
+      const { status, body } = await post("/__board/project/rename", { name, to: `${name} renamed` });
+      expect(`${status} ${body.error ?? ""}`).toBe("200 ");
+      expect(readText(env.root, `${name} task.md`)).toContain(`project: ${name} renamed\n`);
+    }
+  });
+});
+
 describe("opening a vault with projects", () => {
   it("writes no byte of it", async () => {
     write(env.root, "launch.md", PROJECT);
