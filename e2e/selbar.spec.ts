@@ -172,14 +172,21 @@ test("the toolbar follows the selection through a pan", async ({ page }) => {
   expect(bar0.y + bar0.height).toBeLessThanOrEqual(item0.y);
 
   /* The selection does not move, the view does: a wheel without ctrl moves the paper, and the
-     toolbar moves by exactly what the item did. */
+     toolbar moves by exactly what the item did. Its centre and its bottom edge are what follow: the
+     bar is centred on the selection, and its model chip says "Automatic" until the providers answer
+     and then the model's name, so its width — and its left edge with it — can change under the
+     check without the toolbar having moved at all (#1003). */
+  const mid = (b: { x: number; width: number }) => b.x + b.width / 2;
   await page.mouse.wheel(60, 80);
   await expect.poll(async () => (await page.locator('[data-dag-item="svc"]').boundingBox())!.y).not.toBe(item0.y);
   const item1 = (await page.locator('[data-dag-item="svc"]').boundingBox())!;
   await expect
     .poll(async () => {
       const bar1 = (await page.locator(".dag-selbar").boundingBox())!;
-      return [Math.round(bar1.x - bar0.x - (item1.x - item0.x)), Math.round(bar1.y - bar0.y - (item1.y - item0.y))];
+      return [
+        Math.round(mid(bar1) - mid(bar0) - (item1.x - item0.x)),
+        Math.round(bar1.y + bar1.height - (bar0.y + bar0.height) - (item1.y - item0.y)),
+      ];
     })
     .toEqual([0, 0]);
 });
