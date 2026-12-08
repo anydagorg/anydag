@@ -222,12 +222,13 @@ test("with no model set up, Hand to says what is missing and changes nothing", a
   expect(read("pricing")).toBe(text);
 });
 
-/** The Assistant's switch as the AI tab stores it, on or off before any page of the check loads. */
-async function assistant(page: Page, on: boolean) {
+/** The Assistant's own switch turned off, the master on, before any page of the check loads. */
+async function assistantOff(page: Page) {
   /* Not on `about:blank`, where the end of a check goes and storage is refused. */
-  await page.addInitScript((v) => {
-    if (location.protocol !== "about:") localStorage.setItem("dag:ai", JSON.stringify({ features: { ai: true, assistant: v } }));
-  }, on);
+  await page.addInitScript(() => {
+    if (location.protocol !== "about:")
+      localStorage.setItem("dag:ai", JSON.stringify({ features: { ai: true, assistant: false } }));
+  });
 }
 
 const came = (who: string) => `## Log\n- 2026-12-01 09:00  Handed to ${who}\n- 2026-12-01 10:00  Back from ${who}\n`;
@@ -255,7 +256,7 @@ async function rowOffers(page: Page, name: string) {
 
 for (const on of [false, true])
   test(`with the Assistant ${on ? "on, a task offers it" : "off, no task menu or page offers it"}`, async ({ page }) => {
-    await assistant(page, on);
+    if (!on) await assistantOff(page);
     const ws = await tasksPage(page, EVERY, "own");
 
     expect(await rowOffers(page, "own")).toEqual(on ? ["assistant"] : []);
