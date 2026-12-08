@@ -81,8 +81,9 @@ Pull requests into `develop` must have a Conventional Commit title and close an 
 
 ## A stable release
 
-1. **Check `develop`.** `CI passed` is green on its head and the last nightly published. `VERSION` is the
-   version you are about to release — say `0.2.0`.
+1. **Check `develop`.** `CI passed` is green on its head. `VERSION` is the version you are about to
+   release — say `0.2.0`. No nightly is waited for: the release's own run is the check (*Stable means*
+   in `qa/README.md`).
 2. **Cut the branch.** Actions → *cut-release* → Run workflow (it makes `release/<VERSION>` from
    `develop`'s head and refuses if the branch or the tag exists). By hand:
    ```sh

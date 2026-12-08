@@ -53,16 +53,22 @@ The baseline is done, and the feature freeze ends, when all of these hold:
 
 1. **No open data-loss or `severity: major` bug**, and every open bug names its journey.
 2. **Every journey is baselined** — the 26 of phase 1: B1–B6 pass, or an exception is written.
-3. **Three nightlies in a row are green:** the full e2e suite and the `qa/` suite at its high run
-   counts (10,000 on random seeds). The convergence harness on 10,000 seeds joins in phase 2.
-4. **No open flaky test.**
+3. **The release run is green:** what `release.yml` runs, which includes every e2e spec and every
+   `qa/` property 10,000 times on a random seed. The convergence harness on 10,000 seeds joins in
+   phase 2. No nightly is waited for: one that fails is read, and its cause recorded like any other
+   failure.
+4. **No flaky test hides an app bug that loses data or crashes.** A flake whose cause is the test does
+   not block: it is recorded as an issue (`qa: baseline`, `severity: minor`, the run linked). Until the
+   release is out, nobody runs the suite under load to look for more; one that shows up is recorded,
+   and work moves on.
 5. **The whole-app visual review has no "must fix"** (`scripts/visual-review.mjs --all`).
 
-Then it is tagged as the baseline release, and from then on the release health report says how many
+That release is the baseline release, and from then on the release health report says how many
 journeys are baselined (`docs/metrics/README.md`).
 
 While it is not true, only issues in the *QA baseline* milestone are made `status: ready`: fixes, and the
-QA work. Look and reach (P14, P15) block a release only on a "must fix".
+QA work. **Its scope is frozen:** nothing new joins the baseline release unless it loses data or
+crashes. Look and reach (P14, P15) block a release only on a "must fix".
 
 ## Phase 1 and phase 2
 
