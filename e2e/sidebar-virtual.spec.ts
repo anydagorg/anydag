@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { BOARDS } from "./boards";
@@ -12,23 +13,23 @@ import { openSidebar } from "./sidebar";
  * selection runs across it, a rename box on it survives a scroll, a drop reaches a folder that was
  * scrolled in for it, and the open file's row is shown when it was never drawn.
  *
- * The folder is generated for the run, under one parent named for this worker, and **removed by that
- * exact path** — `rmSync` on a name made by prefix would empty `boards/local/` the day the prefix
- * came out empty, so an empty one is refused before anything is made. The layout is
+ * **Each `describe` has a vault of its own**, made in a temporary directory for it (#1087). The
+ * suite's vault holds what every other worker is writing and removing, and a page lists all of it, a
+ * rename walks all of it and every change is another listing: beside copies of this spec's own
+ * thousands of files, tests ran out of time with the page too busy to answer. Alone in its vault a
+ * test pays for its own files, and no other spec moves a row of its tree. The layout is
  *
- *   <parent>/files/row-0000 … row-4999    five thousand notes: the folder under test
- *   <parent>/target/                      a folder that is listed *after* all of them
+ *   virtual/files/row-0000 … row-4999    five thousand notes: the folder under test
+ *   virtual/target/                      a folder that is listed *after* all of them
+ *   zz-last.md                           the tree's last row, at the top level
  *
  * which puts the drop target after the last of them and the rows to be dragged beside it, and the
- * top of the list five thousand rows away from both. Neither is at the end of the tree: other specs'
- * folders and files are listed after `<parent>`.
+ * top of the list five thousand rows away from both.
  *
- * **The walk by key and the rename box each have a folder of their own, of a few hundred** (#1070,
- * #1087). What they check needs rows outside the window, not five thousand of them, and every file
- * costs time on the development server beside other workers writing and removing thousands: a press
- * is a draw of the window, tens to hundreds of milliseconds there, and a rename lists the whole
- * vault, seconds. A hundred and thirty presses over five thousand did not fit the test's time, and
- * nor did a page opened and a file renamed.
+ * **The walk by key and the rename box are checked on a few hundred** (#1070, #1087). What they check
+ * needs rows outside the window, not five thousand of them, and every file costs time on the
+ * development server: a press is a draw of the window, tens to hundreds of milliseconds there beside
+ * other workers, and a rename lists the whole vault.
  */
 
 const COUNT = 5_000;
@@ -36,26 +37,38 @@ const COUNT = 5_000;
 const FEW = 400;
 const row = (n: number) => `row-${String(n).padStart(4, "0")}`;
 
-let parent = "";
+const parent = "virtual";
+/** The vault of the `describe` that is running: the temporary directory made for it, its root, its id. */
+let made = "";
+let root = "";
+let vault = "";
+/** Its folder under test, `<root>/virtual`. */
 let dir = "";
 
 test.describe.configure({ mode: "serial" });
 
-/** A folder of `count` notes for the checks of one `describe`, made before them and removed after. */
+/** A vault holding a folder of `count` notes, for the checks of one `describe`: made before them and removed after. */
 function folderOf(count: number): void {
-  test.beforeAll(({}, info) => {
-    parent = `e2e-virtual-${info.workerIndex}-${Date.now().toString(36)}`;
-    /* A cleanup that matches by prefix must refuse an empty one. */
-    if (!parent.startsWith("e2e-virtual-") || parent === "e2e-virtual-") throw new Error("no folder name to make");
-    dir = path.join(BOARDS, parent);
+  test.beforeAll(async ({ request }) => {
+    made = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-e2e-virtual-"));
+    root = path.join(made, "vault");
+    dir = path.join(root, parent);
     fs.mkdirSync(path.join(dir, "files"), { recursive: true });
     fs.mkdirSync(path.join(dir, "target"), { recursive: true });
     for (let i = 0; i < count; i++) fs.writeFileSync(path.join(dir, "files", `${row(i)}.md`), `Row ${i}.\n`);
+    fs.writeFileSync(path.join(root, "zz-last.md"), "The last row.\n");
+    const opened = await request.post("/api/vaults/open", { data: { path: root } });
+    expect(opened.ok(), await opened.text()).toBe(true);
+    vault = ((await opened.json()) as { vault: { id: string } }).vault.id;
+    /* Opening a vault makes it the server's default, which is the suite's own: put it back. */
+    await request.post("/api/vaults/open", { data: { path: fs.realpathSync(BOARDS) } });
   });
 
-  test.afterAll(() => {
-    if (dir && dir !== BOARDS && dir.endsWith(parent) && parent.startsWith("e2e-virtual-"))
-      fs.rmSync(dir, { recursive: true, force: true });
+  test.afterAll(async ({ request }) => {
+    if (vault) await request.post("/api/vaults/close", { data: { id: vault, forget: true } });
+    /* The very directory `mkdtemp` answered with, and nothing when it answered with none. */
+    if (made) fs.rmSync(made, { recursive: true, force: true });
+    made = vault = "";
   });
 }
 
@@ -66,16 +79,15 @@ const tree = (page: Page) => page.locator(".dag-sidebar__tree");
 const rowsInDom = (page: Page) => page.locator("[data-dag-sidebar-row]").count();
 
 async function open(page: Page, n: number): Promise<void> {
-  await page.goto(`/?note=${encodeURIComponent(file(n))}`);
+  await page.goto(`/?vault=${vault}&note=${encodeURIComponent(file(n))}`);
   await openSidebar(page);
   /* The list is far longer than the page was ready for: wait for the open row. */
   await expect(page.locator(`${fileRow(file(n))}[aria-current="page"]`)).toHaveCount(1, { timeout: 30_000 });
 }
 
 /**
- * Scroll the tree until row `n` of `files/` is where the open row `from` was, `n - from` rows on. The
- * other specs of the suite add and remove rows above these, so the position is taken from a row that
- * is drawn, never counted from the top.
+ * Scroll the tree until row `n` of `files/` is 100px down the view, counted from the open row `from`,
+ * which is drawn wherever the list is: the position is taken from it, never counted from the top.
  */
 async function scrollTo(page: Page, from: number, n: number): Promise<void> {
   await tree(page).evaluate(
@@ -161,10 +173,10 @@ test.describe("in a folder of five thousand", () => {
     const onto = folderRow(`${parent}/target`);
     await expect(page.locator(from)).toHaveCount(0);
     await expect(page.locator(onto)).toHaveCount(0);
-    /* Scrolled to by a row of the folder, never to the end of the tree: what is listed after `target` is
-       other specs' folders and files, as many as they have just then, and they pushed row 4,990 above the
-       view, where a press lands on nothing (#1081). Row 4,988 near the top leaves both rows clear of the
-       tree's edges too, where a drag held scrolls the list under the pointer. */
+    /* Scrolled to by a row of the folder, never to the end of the tree: whatever is listed after `target`
+       pushes row 4,990 up by as much, and above the view a press lands on nothing (#1081). Row 4,988 near
+       the top leaves both rows clear of the tree's edges, where a drag held scrolls the list under the
+       pointer. */
     await scrollTo(page, 100, 4_988);
     await expect(page.locator(from)).toBeInViewport({ ratio: 1 });
     await expect(page.locator(onto)).toBeInViewport({ ratio: 1 });
@@ -266,8 +278,7 @@ test.describe("walking by key", () => {
     await expect.poll(() => focused(page)).toBe(`folder:${parent}/files`);
     await expect(page.locator(folderRow(`${parent}/files`))).toBeInViewport({ ratio: 1 });
 
-    /* End is the last row of the tree, wherever the tree ends; Home the first. Either can be a row of
-       another worker's folder, removed a moment later with the focus on it, so what is checked is where
+    /* End is the last row of the tree, wherever the tree ends; Home the first. What is checked is where
        the focus **landed**, noted as it did (#1070). */
     await page.evaluate(() => {
       document.addEventListener("focusin", (e) => {
@@ -287,7 +298,7 @@ test.describe("walking by key", () => {
   test("Home goes to the first row when the one that was first leaves as the key is pressed", async ({ page }) => {
     /* A folder of its own that sorts above every other, so Home aims at it. */
     const name = `0-${parent}`;
-    const first = path.join(BOARDS, name);
+    const first = path.join(root, name);
     fs.mkdirSync(first);
     try {
       /* The key goes down between the list without the folder arriving and the page drawing it, which
