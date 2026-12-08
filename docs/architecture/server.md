@@ -161,7 +161,12 @@ Nine things are load-bearing:
   (`Vault.cover`), whose own walk watches everything under it — inotify shares a folder's one watch
   between the two, and lets it go with the last — and every file found once it holds is said as made;
   files only (the folder itself is watched) are said as made at once. A cover lasts until its folder
-  goes or the vault closes. **A subscription is begun again when a folder inside it went between the
+  goes or the vault closes. **A folder made while the watcher starts is covered too** (#992): the
+  watcher walks the vault and only then watches each folder its walk found, so a folder made in
+  between was in no walk and its making reached no watch — nothing written in it was ever heard, and
+  a test that made `w/n` just after the vault began watching waited on the feed for good. The folders
+  are read before the subscription and again once it holds (`Vault.coverMade`), and each new one is
+  given a cover. **A subscription is begun again when a folder inside it went between the
   watcher's walk and its watch** (`subscribeAt`, #389): `@parcel/watcher` fails the whole of it with
   ENOENT (ENOTDIR when a file took its name), which left the vault unwatched and the rejection
   unhandled; the folder's going is its own event, so a second walk without it is all it takes —
