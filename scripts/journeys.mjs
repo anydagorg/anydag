@@ -230,7 +230,7 @@ export const JOURNEYS = {
     ],
     specs: ["attachments.spec.ts", "folders.spec.ts", "trash.spec.ts", "file-problem.spec.ts", "failure-states.spec.ts"],
     qa: ["qa/props/files.test.ts", "qa/server/files.test.ts", "qa/server/history.test.ts", "qa/server/index.test.ts"],
-    bar: { B1: true, B2: 1108, B4: true, B5: 1106, B6: true },
+    bar: { B1: true, B2: 1108, B3: true, B4: true, B5: 1106, B6: true },
   },
   "J-AGENT": {
     paths: ["server/mcp/**", "server/{connect,openapi}.ts", "server/schema/**", "cli/**"],
