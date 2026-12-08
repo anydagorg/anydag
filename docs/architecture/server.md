@@ -146,7 +146,9 @@ Nine things are load-bearing:
   **A restart costs a stat per file, not a read** (#656): what the listing's worker keeps of each
   text's frontmatter is kept in `<home>/fronts.sqlite` too (`server/front-store.ts`), a row per text
   with the stamp — mtime, size, inode — it was read at, written in one transaction per listing on the
-  worker's own connection. Its own file rather than a table in `anydag.sqlite`, so a cold listing's
+  worker's own connection. **The connection stays open between listings** (#1045): closing the last one
+  checkpoints the log and syncs the disk, which, done around every write, was most of what a write to a
+  task cost. Its own file rather than a table in `anydag.sqlite`, so a cold listing's
   50,000 rows never hold the lock the server's thread writes the index under. The first listing of a
   server started again takes each stored front whose stamp still matches and reads the rest — on
   50,000 files 6.7 s became 1.5 s (`limits.md`) — and a row another build cut (the listing worker's
