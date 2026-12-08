@@ -219,6 +219,10 @@ test.beforeEach(({ page }) => {
 });
 
 test.afterEach(async ({ page, request }) => {
+  /* A route handler still asking the server when the test ends throws "Test ended", charged to
+     whichever test the worker runs next (#1089): the vault menu is drawn from the list the page
+     already holds, so its surface is photographed while the menu's own `/api/vaults` is still out. */
+  await page.unrouteAll({ behavior: "wait" });
   if (vaultPath) fs.rmSync(path.join(vaultPath, INBOX_ROW), { force: true });
   if (extra.length) {
     /* Off the page first: closing the vault a tab is in sends it elsewhere. */
