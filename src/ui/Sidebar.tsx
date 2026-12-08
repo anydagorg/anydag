@@ -885,17 +885,17 @@ export function Sidebar({
       listRef.current?.querySelector<HTMLElement>(`[data-dag-sidebar-row][data-dag-sidebar-key="${CSS.escape(key)}"]`) ?? null,
     [],
   );
-  /* A row asked for that was not drawn yet, focused by the commit that draws it — and let go of after a second, so a row that never comes cannot take the focus later. */
-  const wanted = useRef<{ key: string; at: number } | null>(null);
+  /* A row asked for that was not drawn yet, focused by the commit that draws it — and let go of after a second, so a row that never comes cannot take the focus later. `edge` is Home's (0) or End's (-1). */
+  const wanted = useRef<{ key: string; at: number; edge?: 0 | -1 } | null>(null);
   /** Bring a row into view and put the focus on it, whether or not it is in the DOM: the arrows walk `lines`. */
   const focusRow = useCallback(
-    (key: string, block: "nearest" | "center" = "nearest") => {
+    (key: string, block: "nearest" | "center" = "nearest", edge?: 0 | -1) => {
       const i = indexRef.current.get(key);
       if (i === undefined) return;
       reveal(i, block);
       const el = rowFor(key);
       if (el) el.focus({ preventScroll: true });
-      else wanted.current = { key, at: Date.now() };
+      else wanted.current = { key, at: Date.now(), edge };
     },
     [reveal, rowFor],
   );
@@ -904,7 +904,15 @@ export function Sidebar({
     if (!want) return;
     const el = rowFor(want.key);
     if (el) el.focus({ preventScroll: true });
-    if (el || Date.now() - want.at >= 1_000 || !rowIndex.has(want.key)) wanted.current = null;
+    const gone = !rowIndex.has(want.key);
+    if (el || gone || Date.now() - want.at >= 1_000) wanted.current = null;
+    /* Home and End ask for the first and the last row, not for the one that was when the key went
+       down: when the draw that would have shown it also takes it out of the list — a folder an agent
+       or another tab removed as the key was pressed — the focus goes to the one there now (#1070). */
+    if (gone && want.edge !== undefined) {
+      const now = order.at(want.edge);
+      if (now) focusRow(now, "nearest", want.edge);
+    }
   });
 
   /* The open file, brought into view when it changes — but only when it is not already in view.
@@ -992,9 +1000,9 @@ export function Sidebar({
     if (at === -1) return;
     const line = lines[at];
     const clamp = (i: number) => Math.max(0, Math.min(lines.length - 1, i));
-    const go = (i: number) => {
+    const go = (i: number, edge?: 0 | -1) => {
       e.preventDefault();
-      focusRow(order[clamp(i)]!);
+      focusRow(order[clamp(i)]!, "nearest", edge);
     };
     if (line && (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey))) {
       e.preventDefault();
@@ -1017,9 +1025,9 @@ export function Sidebar({
       case "ArrowUp":
         return walk(at - 1);
       case "Home":
-        return go(0);
+        return go(0, 0);
       case "End":
-        return go(lines.length - 1);
+        return go(lines.length - 1, -1);
       case "F2":
         if (!line) return;
         e.preventDefault();

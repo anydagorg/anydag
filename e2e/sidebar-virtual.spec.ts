@@ -272,4 +272,51 @@ test.describe("walking by key", () => {
     await expect(body).toHaveAttribute("data-landed", /^1\.1 of /);
     expect(await rowsInDom(page)).toBeLessThan(150);
   });
+
+  test("Home goes to the first row when the one that was first leaves as the key is pressed", async ({ page }) => {
+    /* A folder of its own that sorts above every other, so Home aims at it. */
+    const name = `0-${parent}`;
+    const first = path.join(BOARDS, name);
+    fs.mkdirSync(first);
+    try {
+      /* The key goes down between the list without the folder arriving and the page drawing it, which
+         no press from out here can be timed to: the page presses it, a few microtasks after the answer
+         is read and before React's next task (#1070). */
+      await page.addInitScript(() => {
+        const json = Response.prototype.json;
+        Response.prototype.json = async function (this: Response) {
+          const data: unknown = await json.call(this);
+          const gone = document.body.dataset.homeWithout;
+          if (gone && this.url.includes("/__board/list") && !JSON.stringify(data).includes(gone)) {
+            delete document.body.dataset.homeWithout;
+            let soon = Promise.resolve();
+            for (let i = 0; i < 10; i++) soon = soon.then(() => {});
+            void soon.then(() =>
+              document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Home", bubbles: true })),
+            );
+          }
+          return data;
+        };
+      });
+      await open(page, WALK / 2);
+      await page.locator(fileRow(file(WALK / 2))).focus();
+      await page.keyboard.press("End");
+      const last = () =>
+        page.evaluate(() => {
+          const item = document.activeElement?.closest('[role="treeitem"]');
+          return item?.getAttribute("aria-level") === "1" ? item.getAttribute("aria-posinset") : null;
+        });
+      await expect.poll(last).not.toBeNull();
+      await expect(page.locator(folderRow(name))).toHaveCount(0);
+
+      await page.evaluate((gone) => {
+        document.body.dataset.homeWithout = gone;
+      }, name);
+      fs.rmdirSync(first);
+      await expect(page.locator("body")).not.toHaveAttribute("data-home-without");
+      await expect.poll(last).toBe("1");
+    } finally {
+      if (fs.existsSync(first)) fs.rmdirSync(first);
+    }
+  });
 });
