@@ -7,6 +7,7 @@
  *   a poll every thirty seconds — a lost poke costs one poll interval, never a change.
  * - **A push** on the vault's raw watcher (`subscribeRaw`), filtered by `syncs()`/`dirSyncs()`,
  *   handed to `engine.heard`, and debounced: two seconds of quiet, ten at most.
+ *   When the watcher may have missed changes (its queue overflowed, #1067), the push scans first.
  *
  * Load-bearing:
  * - **The loop never dies of a failure.** `ES_NETWORK` is `offline`, retried on a backoff; `ES_AUTH`
@@ -234,7 +235,10 @@ export class SyncLoop {
   /** Watch, poke, poll, and catch up — the catch-up is what the promise is. */
   async start(first: First | null = null): Promise<void> {
     this.first = first;
-    this.unwatch = await this.vault.subscribeRaw((rels) => this.changed(rels));
+    this.unwatch = await this.vault.subscribeRaw(
+      (rels) => this.changed(rels),
+      () => this.missed(),
+    );
     if (this.stopped) {
       this.unwatch();
       return;
@@ -385,6 +389,16 @@ export class SyncLoop {
         this.arm();
       },
     );
+  }
+
+  /**
+   * The watcher may have missed changes (#1067): which paths moved is unknown, so the next run scans
+   * the vault first. It waits for the quiet like any push — a missed change comes in a burst.
+   */
+  private missed(): void {
+    if (this.stopped) return;
+    this.wantScan = true;
+    this.arm();
   }
 
   /** Something changed here: say `pending`, and push after the quiet (or at the most). */

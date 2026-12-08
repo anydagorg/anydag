@@ -1126,7 +1126,7 @@ Body (`application/json`): [`TurnIntoBody`](#schema-turnintobody).
 
 ### `GET /__board/events`
 
-**The vault's change feed.** Server-sent events, one `EventSource` per page: `dag:board`, `dag:note`, `dag:quiz`, `dag:table`, `dag:file` for a document (`{name, sha1, title, …}`, `sha1: null` when it went), `dag:boards` when the folders changed, `dag:trash`, `dag:tags`, `dag:vault-sync` with a sync status, and `dag:vault-gone` when the vault was closed. A `: ping` comment every twenty seconds.
+**The vault's change feed.** Server-sent events, one `EventSource` per page: `dag:board`, `dag:note`, `dag:quiz`, `dag:table`, `dag:file` for a document (`{name, sha1, title, …}`, `sha1: null` when it went), `dag:boards` when the folders changed, `dag:trash`, `dag:tags`, `dag:vault-sync` with a sync status, `dag:resume` when the watcher may have missed changes (any file may have moved: ask again for what the page holds), and `dag:vault-gone` when the vault was closed. A `: ping` comment every twenty seconds.
 
 Token: `token` (This launch's token: what `anydag serve` prints, kept in the app's home as `server.json` while it runs), or `cookie` (The token as a browser holds it: set by `/s/<secret>/?token=…`, sent only under that path). Operation id: `events`.
 

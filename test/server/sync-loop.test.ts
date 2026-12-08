@@ -16,9 +16,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../server/app";
 import { Session } from "../../server/context";
 import { Home } from "../../server/home";
+import { SyncEngine } from "../../server/sync/engine";
 import { TUNE } from "../../server/sync/loop";
 import type { SyncDevices, SyncLinked, SyncPaired, SyncRemotes, SyncStatus } from "../../server/sync/types";
 import { Vault, type Change } from "../../server/vault";
+import { OVERFLOW_AT } from "../../server/watch";
 import { bootDatabaseFirst, harness, type Harness } from "../../api/test/helpers";
 import { PROTOCOL, PROTOCOL_HEADER } from "../../api/protocol/wire";
 import { mintPairCode } from "../../api/server/routes/pair";
@@ -416,6 +418,27 @@ describe("linking two vaults through /api/sync", () => {
     await A.call("POST", "/api/sync/now");
     expect(readText(A.env.root, "both.md")).toContain("And B, at once.");
   });
+
+  it.skipIf(OVERFLOW_AT === null)(
+    "a burst the watcher may have missed changes in makes the next push scan first (#1067)",
+    {
+      timeout: 30_000,
+    },
+    async () => {
+      await settled(B, "B");
+      const scans = vi.spyOn(SyncEngine.prototype, "scan");
+      /* Writers' temp names, which never sync: only the burst can wake the loop. */
+      const temps = Array.from({ length: OVERFLOW_AT! }, (_, i) => `.burst${i}.${process.pid}.tmp`);
+      try {
+        for (const t of temps) write(B.env.root, t, "");
+        await until("B to scan", () => scans.mock.calls.length > 0, 15_000);
+        await settled(B, "B");
+      } finally {
+        scans.mockRestore();
+        for (const t of temps) fs.rmSync(path.join(B.env.root, t), { force: true });
+      }
+    },
+  );
 
   it("lists the devices, and a revoked device pauses with a reason", { timeout: 15_000 }, async () => {
     const mine = (await B.call("GET", "/api/sync/devices")).json as SyncDevices;

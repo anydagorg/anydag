@@ -73,7 +73,8 @@ export interface BoardChange {
   tags?: string[];
   /**
    * Not one file's change: the channel was closed while the tab was hidden and has just been opened
-   * again, so any file may have changed. `name` is `""` and `sha1` is `""` — never `null`,
+   * again, or the server's watcher may have missed changes (`dag:resume`, #1067), so any file may
+   * have changed. `name` is `""` and `sha1` is `""` — never `null`,
    * which would read as a deletion — and a listener holding a file checks it with {@link concerns}.
    */
   resume?: true;
@@ -181,6 +182,8 @@ function open(): void {
   source.addEventListener("dag:views", () => {
     for (const listen of [...viewListeners]) listen();
   });
+  /* The server's watcher may have missed changes (#1067): what a resume after a doze says. */
+  source.addEventListener("dag:resume", () => resume());
   source.addEventListener("dag:vault-sync", (e) => {
     let status: SyncStatusPayload;
     try {
@@ -298,6 +301,12 @@ function wake(): void {
   dozing = false;
   if (idle()) return;
   open();
+  resume();
+}
+
+/* Tell every listener that any file may have changed: after a doze, or when the server says its
+   watcher may have missed some. */
+function resume(): void {
   const change: BoardChange = { name: "", sha1: "", resume: true };
   for (const set of [boardListeners, noteListeners, quizListeners, fileListeners, tableListeners])
     for (const listen of [...set]) listen(change);

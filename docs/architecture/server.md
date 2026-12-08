@@ -194,6 +194,30 @@ Nine things are load-bearing:
   folders 78 ms after the first's 756 ms, as it reuses the first's walk, and 4 MB. It works around
   the library rather than mending it: take it out when a release of `@parcel/watcher` drains its
   list under one lock.
+- **A full inotify queue is said, by us** (`server/watch.ts`, #1067). When the queue holds
+  `fs.inotify.max_queued_events` (16,384 by default) events nobody has read — the server stopped or
+  starved while a checkout, an unpack or a sync lands — the kernel drops what comes next and queues
+  one `IN_Q_OVERFLOW`, which `@parcel/watcher` skips without a word (parcel-bundler/watcher#280, open
+  at 2.6.0): 3,616 of 20,000 files made while the process was stopped were never reported, and nothing
+  said so. A queue that overflowed is read at once when its reader runs again, and comes out as one
+  batch the size of the queue over the kernel events each change took — 16,384 empty files, 8,192
+  written ones, 4,096 saved by a rename — so **an eighth of the queue said within a second**
+  (`burst`, `OVERFLOW_AT`) hands the vault's callback `Overflowed`, as the library's own error would
+  be handed. `Vault.missed` then does what a lost event needs: the kept listing goes (the next listing
+  walks), the feed says `missed` — `dag:resume`, on which the page does what it does
+  after a doze: every open file asks again, every list refetches — and the raw channel wakes sync, whose
+  next push scans first. Said at most once in two seconds, and once more after if it came again.
+  **What it costs**: a burst that big with no overflow is taken for one — a walk, a read of what is
+  open, a scan, which that many changes cost anyway. **What it misses**: an overflow of events that
+  come out as fewer than an eighth — the same few files rewritten in turn, thousands of times — which
+  no bulk copy, checkout or sync makes. **Rejected**: a periodic stat of every file against the kept
+  listing (60–100 ms at 50,000 files each time, and a lost change still waits for the next one); a
+  gap after a burst (the drain itself is the burst; the gap says nothing more); compiling the library
+  with parcel-bundler/watcher#280's fix (a maintainer's decision: a toolchain on every machine, job
+  and release). Take it out when a release reports the overflow. **macOS**: FSEvents' "must scan
+  subdirectories" flag is ignored by the library too, but its queue is the system's, not this
+  process's, and drops only under far heavier load; not handled. **Windows**: the library reports a
+  full buffer (`ERROR_NOTIFY_ENUM_DIR`) as an error, which reaches `Vault.missed` the same way.
 - **`/api/auth/me` answers the one local user, always.** The page's account context is a constant;
   there is no sign-in, no session and no share link. Logs are sent only once the person says yes —
   see *Logs*. Feedback leaves only when the person presses Send, through a relay that alone holds a

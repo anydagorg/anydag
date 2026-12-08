@@ -178,6 +178,12 @@ export type Change =
       questions?: number | null;
     }
   | { type: "tree" }
+  /**
+   * The watcher may have missed changes — its queue overflowed (#1067) — so any document may have
+   * moved: whatever holds one asks for it again, and every list is asked for again. The feed's
+   * `dag:resume`.
+   */
+  | { type: "missed" }
   /** `.anydag/tags.json` changed — by sync, by hand or through a tag route: the feed's `dag:tags`. */
   | { type: "tags" }
   /** `.anydag/views.json` changed — a kept view (#731): the feed's `dag:views`. */
@@ -322,6 +328,10 @@ export class Vault {
   private adoptedIds = new Map<string, Map<string, string>>();
   /** The raw channel: every path the watcher reports, for the sync client. */
   private rawListeners = new Set<(rels: string[]) => void>();
+  /** The raw channel's other half: the watcher may have missed changes, so sync scans (#1067). */
+  private rawMissed = new Set<() => void>();
+  /** While set, `missed` was said less than `MISSED_MS` ago; `true` once it has to be said again after. */
+  private missedHeld: { timer: NodeJS.Timeout; again: boolean } | null = null;
   /**
    * Folders under the vault with a watcher of their own beside the vault's, by absolute path: each
    * one made with a folder already in it, which inotify left unwatched (#405, `cover`).
@@ -844,6 +854,40 @@ export class Vault {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * The watcher may have missed changes (#1067): nothing it kept up to date is trusted. The kept
+   * listing goes, so the next listing walks; what a page holds is asked for again (`missed` on the
+   * feed); sync scans the vault. Said at most once in `MISSED_MS`, and once more after if it came
+   * again meanwhile — a long burst can say it several times a second.
+   */
+  private missed(): void {
+    if (!this.stopping) return; // closed: nothing is kept, nobody listens
+    this.kept = null;
+    this.dirty.clear();
+    this.clearedAt = ++this.dirtyAt;
+    /* `present` stays: a document it lacks is said as made when next heard, one it still has is said
+       gone with its folder once more — both harmless, where none would leave a folder's going unsaid. */
+    if (this.missedHeld) {
+      this.missedHeld.again = true;
+      return;
+    }
+    this.emit({ type: "missed" });
+    for (const l of [...this.rawMissed]) {
+      try {
+        l();
+      } catch {
+        /* a listener that threw is its own problem */
+      }
+    }
+    const timer = setTimeout(() => {
+      const again = this.missedHeld?.again;
+      this.missedHeld = null;
+      if (again) this.missed();
+    }, MISSED_MS);
+    timer.unref();
+    this.missedHeld = { timer, again: false };
   }
 
   /** Say that `rel` moved, for the kept listing to look at again. Only while a watcher runs: nothing is kept otherwise. */
@@ -2461,19 +2505,23 @@ export class Vault {
   /**
    * Every path the watcher reports, vault-relative, before any filtering by kind: a second channel
    * on the **same** subscription (never a second watcher on the folder), ended with the vault.
+   * `missed` is called when the watcher may have missed changes, which only a scan finds (#1067).
    */
-  async subscribeRaw(on: (rels: string[]) => void): Promise<() => void> {
+  async subscribeRaw(on: (rels: string[]) => void, missed?: () => void): Promise<() => void> {
     this.rawListeners.add(on);
+    if (missed) this.rawMissed.add(missed);
     if (!this.stopping) this.stopping = this.startWatch();
     try {
       await this.stopping;
     } catch (e) {
       this.rawListeners.delete(on);
+      if (missed) this.rawMissed.delete(missed);
       this.stopping = null;
       throw e;
     }
     return () => {
       this.rawListeners.delete(on);
+      if (missed) this.rawMissed.delete(missed);
     };
   }
 
@@ -2513,6 +2561,9 @@ export class Vault {
     this.emit({ type: "gone" });
     this.listeners.clear();
     this.rawListeners.clear();
+    this.rawMissed.clear();
+    if (this.missedHeld) clearTimeout(this.missedHeld.timer);
+    this.missedHeld = null;
     const stop = this.stopping;
     this.stopping = null;
     this.hear = null;
@@ -2563,9 +2614,9 @@ export class Vault {
     const subscribing = subscribeAt(
       this.root,
       (this.hear = (err, batch) => {
-        // Events were dropped (a queue overflowed): what is kept may be missing some, so walk.
+        // Events were dropped (a queue overflowed, #1067): what is kept may be missing some.
         if (err) {
-          this.kept = null;
+          this.missed();
           return;
         }
         /* What inotify missed inside a folder made just now (#405) is said with what it reported. */
@@ -2819,6 +2870,8 @@ const REFRESH_MAX = 2000;
 const RECORDS = ".anydag/files";
 /** How many moved paths may wait for the next listing before the kept one is dropped for a walk. */
 const DIRTY_MAX = 20_000;
+/** How often the watcher missing changes is said at most (`Vault.missed`): a long burst says it more. */
+const MISSED_MS = 2_000;
 
 /** What `refresh` read of the folders and documents it looked at. */
 interface Reread {
