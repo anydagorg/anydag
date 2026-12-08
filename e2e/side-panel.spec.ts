@@ -53,6 +53,13 @@ const details = (page: Page) => page.locator("[data-dag-windowrow] [data-dag-det
 const assistant = (page: Page) => page.locator("[data-dag-windowrow] [data-dag-assistant-toggle]");
 const inspector = (page: Page) => page.locator(".dag-inspector");
 const chat = (page: Page) => page.locator("[data-dag-assistant-panel]");
+/**
+ * Waits for the panel's entrance to end. An entrance cut short counts as ended: when
+ * `data-dag-arriving` goes before it finishes, the animation is cancelled, the panel is drawn at rest
+ * and `finished` rejects with an AbortError (#1004).
+ */
+const arrived = (page: Page) =>
+  frame(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => undefined))));
 
 /** Every panel that has ever claimed the right edge, as it is drawn now: each one's box. */
 async function rightPanels(page: Page): Promise<{ what: string; x: number; width: number }[]> {
@@ -133,7 +140,7 @@ test("opening the panel lays the page out once, and the panel moves over that on
   await details(page).click();
   await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
   /* Let the entrance finish, then a frame for the ResizeObserver's one answer. */
-  await frame(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await arrived(page);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
   const widths = await page.evaluate(() => {
@@ -243,7 +250,7 @@ test("returning from the Assistant page does not play the arrival", async ({ pag
   await assistant(page).click();
   const panel = page.locator("[data-dag-assistant-panel]");
   await expect(panel).toBeVisible({ timeout: 10_000 });
-  await frame(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await arrived(page);
   await page.evaluate(() => {
     const w = window as unknown as { panelAnimations: string[] };
     w.panelAnimations = [];
@@ -359,6 +366,9 @@ test("on a phone the panel is a sheet over the window, and nothing is left under
   await expect(page.locator('[data-dag-item="a"]')).toBeVisible({ timeout: 10_000 });
   await assistant(page).click();
   await expect(chat(page)).toBeVisible();
+  /* The sheet rises from the foot (`dag-arrive-foot`, 16px) and is visible from its first frame:
+     measured before its entrance ends, it is a few pixels short of the top (#1004). */
+  await arrived(page);
   const box = (await frame(page).boundingBox())!;
   expect([Math.round(box.x), Math.round(box.y), Math.round(box.width), Math.round(box.height)]).toEqual([0, 0, 390, 844]);
   /* The topmost thing at the sheet's corners and middle is the sheet, never a bar drawn over it. */
