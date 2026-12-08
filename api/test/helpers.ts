@@ -9,6 +9,8 @@
  *   docs/architecture/things-that-will-bite.md states about the hosted api's stubs).
  * - **Every answer is held to the OpenAPI document** (`spec.ts`) as the harness hands it back, so
  *   each suite's recorded answers are the document's test too.
+ * - **A file that opens a harness calls `bootDatabaseFirst()`** (#1078), so the worker's one
+ *   `initdb` is never inside a test's five seconds. `harness-boot.test.ts` holds every such file to it.
  * - **The Postgres backend is skipped with a word when no server is named**, and when one is, every
  *   run gets a fresh schema (`search_path` through `pgDb`'s `schema`), dropped at the end, so runs
  *   never see each other's rows.
@@ -18,6 +20,8 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+import { beforeAll } from "vitest";
 
 import { PROTOCOL, PROTOCOL_HEADER } from "../protocol/wire";
 import { createApp } from "../server/app";
@@ -72,6 +76,20 @@ function migratedDump(): Promise<Blob> {
     return dump;
   })();
   return migrated;
+}
+
+/**
+ * Make that dump before the file's first test, in a hook with a limit of its own. The dump is made
+ * by whoever asks first in a worker, and which file that is nobody chooses: `initdb` and the
+ * migrations are about five seconds of CPU, 2.6 s on an idle machine and past five on a busy one, so
+ * inside the first test they timed it out (#1078, #783). Every file calls this itself: this module is
+ * evaluated once per worker (`isolate: false`), so a hook registered here would be the first file's
+ * only. Once the dump exists the hook costs nothing.
+ */
+export function bootDatabaseFirst(): void {
+  beforeAll(async () => {
+    await migratedDump();
+  }, 60_000);
 }
 
 async function openDb(backend: Backend): Promise<{ db: Db; drop: () => Promise<void> }> {

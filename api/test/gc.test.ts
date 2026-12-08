@@ -13,10 +13,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { ChangesResponse } from "../protocol/wire";
 import { collect, diskAge, ORPHAN_MS, PENDING_MS } from "../server/gc";
-import { BACKENDS, call, device, harness, upload, vault, wid, type Harness } from "./helpers";
+import { BACKENDS, bootDatabaseFirst, call, device, harness, upload, vault, wid, type Harness } from "./helpers";
 
 const DAY = 86_400_000;
 const bytes = (text: string) => new Uint8Array(Buffer.from(text));
+
+bootDatabaseFirst();
 
 describe.each(BACKENDS)("the collector on $name", ({ name, skip }) => {
   let h: Harness;

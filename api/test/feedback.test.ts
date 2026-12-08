@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { attachmentUrl, GitHub, GitHubError } from "../server/github";
 import { issueBody, issueTitle } from "../server/routes/feedback";
-import { harness, type Harness } from "./helpers";
+import { bootDatabaseFirst, harness, type Harness } from "./helpers";
 
 /**
  * `POST /v1/feedback`: open, capped, rate-limited, every upload before the issue, and nothing kept.
@@ -101,6 +101,8 @@ const MP4 = new Uint8Array(64).fill(7);
    holds only for the files in a worker's first batch. For any later file it changes nothing, and the
    test gets vitest's 5 s (#945, #236). The same applies to `vi.resetConfig`, so neither is used. */
 const SLOW_MS = 30_000;
+
+bootDatabaseFirst();
 
 let h: Harness | null = null;
 afterEach(async () => {

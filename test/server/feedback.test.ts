@@ -22,7 +22,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../server/app";
 import { Session } from "../../server/context";
 import { feedbackDestination, feedbackEndpoint } from "../../server/feedback";
-import { harness, type Harness } from "../../api/test/helpers";
+import { bootDatabaseFirst, harness, type Harness } from "../../api/test/helpers";
 import { BOARD, makeEnv, NOTE, sweepTemps, write, type Env } from "./helpers";
 
 const FIXTURE = path.join(import.meta.dirname, "..", "fixtures", "feedback.json");
@@ -105,6 +105,8 @@ async function appOf(vars: NodeJS.ProcessEnv) {
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
 }
+
+bootDatabaseFirst();
 
 describe("/api/feedback", () => {
   beforeEach(() => {
