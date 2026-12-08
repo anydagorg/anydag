@@ -981,7 +981,9 @@
   **Its start is a walk and then a watch**, so a folder made between the two was never watched
   either: the folders are read before and after, and each new one is covered (`coverMade`, #992).
   And a folder that goes between the watcher's walk and its watch, or is replaced by a file, fails
-  the whole subscription, so `subscribeAt` begins it again (#389).
+  the whole subscription, so `subscribeAt` begins it again (#389). **A subscription asked for as
+  the process's last one ends is deaf**: it resolves and hears nothing, so every start and stop goes
+  through `server/watch.ts`, one at a time (#1048).
 
 - **BlockNote builds a block's ProseMirror node when the schema is made, and calls its `render` for
   more than the editor.** `noteSchema.blockSpecs` are the processed specs, each carrying the node
