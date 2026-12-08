@@ -22,16 +22,17 @@ import { openSidebar } from "./sidebar";
  * which puts the drop target at the bottom of the list and the rows to be dragged beside it, and the
  * top of the list five thousand rows away from both.
  *
- * **The walk by key has a folder of its own, of a few hundred** (#1070). What it checks needs rows
- * outside the window, not five thousand of them, and every press is a draw of the window: a few
- * milliseconds in the built page, tens to hundreds on the development server beside other workers
- * writing and removing thousands of files. A hundred and thirty presses over five thousand did not
- * fit the test's time there.
+ * **The walk by key and the rename box each have a folder of their own, of a few hundred** (#1070,
+ * #1087). What they check needs rows outside the window, not five thousand of them, and every file
+ * costs time on the development server beside other workers writing and removing thousands: a press
+ * is a draw of the window, tens to hundreds of milliseconds there, and a rename lists the whole
+ * vault, seconds. A hundred and thirty presses over five thousand did not fit the test's time, and
+ * nor did a page opened and a file renamed.
  */
 
 const COUNT = 5_000;
-/** Several windows of rows and no more: what the walk by key is checked on. */
-const WALK = 400;
+/** Several windows of rows and no more: what the walk by key and the rename box are checked on. */
+const FEW = 400;
 const row = (n: number) => `row-${String(n).padStart(4, "0")}`;
 
 let parent = "";
@@ -133,34 +134,6 @@ test.describe("in a folder of five thousand", () => {
     await expect(page.locator(fileRow(file(2_400)))).toHaveCount(0);
   });
 
-  test("a rename box on a row survives scrolling it out of view, and Enter retitles the file", async ({ page }) => {
-    await open(page, 2_500);
-    await page.locator(fileRow(file(2_500))).focus();
-    await page.keyboard.press("F2");
-    const box = page.locator("[data-dag-sidebar-name]");
-    await expect(box).toBeFocused();
-    await box.fill("Half typed");
-
-    /* Scrolled to the top of the tree: the row is thousands of rows outside the window, and its box is
-       still there, with what was typed. */
-    await tree(page).evaluate((el) => {
-      el.scrollTop = 0;
-    });
-    await expect(box).not.toBeInViewport();
-    await expect(box).toHaveCount(1);
-    await expect(box).toHaveValue("Half typed");
-    /* Back to it, and the same box, with what was typed in it. */
-    await box.scrollIntoViewIfNeeded();
-    await expect(box).toBeInViewport();
-    await box.focus();
-    await expect(box).toHaveValue("Half typed");
-
-    await box.press("Enter");
-    /* The title is the name: the file moves to what was typed, in the same folder. */
-    await expect.poll(() => fs.existsSync(path.join(dir, "files", "Half typed.md")), { timeout: 10_000 }).toBe(true);
-    expect(fs.existsSync(path.join(dir, "files", `${row(2_500)}.md`))).toBe(false);
-  });
-
   test("a selection runs from a row to one a screen of rows away, and acts on all of them", async ({ page }) => {
     await open(page, 100);
     /* Two rows picked, the second last: the focus is on it, so the first is drawn only while it is in view. */
@@ -212,13 +185,47 @@ test.describe("in a folder of five thousand", () => {
   });
 });
 
+test.describe("renaming", () => {
+  folderOf(FEW);
+
+  test("a rename box on a row survives scrolling it out of view, and Enter retitles the file", async ({ page }) => {
+    const at = FEW / 2;
+    await open(page, at);
+    await page.locator(fileRow(file(at))).focus();
+    await page.keyboard.press("F2");
+    const box = page.locator("[data-dag-sidebar-name]");
+    await expect(box).toBeFocused();
+    await box.fill("Half typed");
+
+    /* Scrolled to the top of the tree: the row is screens outside the window, the rows around it gone
+       from the page, and its box is still there, with what was typed. */
+    await tree(page).evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await expect(page.locator(fileRow(file(at + 1)))).toHaveCount(0);
+    await expect(box).not.toBeInViewport();
+    await expect(box).toHaveCount(1);
+    await expect(box).toHaveValue("Half typed");
+    /* Back to it, and the same box, with what was typed in it. */
+    await box.scrollIntoViewIfNeeded();
+    await expect(box).toBeInViewport();
+    await box.focus();
+    await expect(box).toHaveValue("Half typed");
+
+    await box.press("Enter");
+    /* The title is the name: the file moves to what was typed, in the same folder. */
+    await expect.poll(() => fs.existsSync(path.join(dir, "files", "Half typed.md")), { timeout: 10_000 }).toBe(true);
+    expect(fs.existsSync(path.join(dir, "files", `${row(at)}.md`))).toBe(false);
+  });
+});
+
 test.describe("walking by key", () => {
-  folderOf(WALK);
+  folderOf(FEW);
   /* A short window draws fewer rows, so there is less to draw at each press and less to walk past. */
   test.use({ viewport: { width: 1600, height: 700 } });
 
   test("the arrows, Home and End walk rows that are not in the DOM", async ({ page }) => {
-    const from = WALK / 2;
+    const from = FEW / 2;
     await open(page, from);
     await page.locator(fileRow(file(from))).focus();
     await expect.poll(() => focused(page)).toBe(`note:${file(from)}`);
@@ -298,8 +305,8 @@ test.describe("walking by key", () => {
           return data;
         };
       });
-      await open(page, WALK / 2);
-      await page.locator(fileRow(file(WALK / 2))).focus();
+      await open(page, FEW / 2);
+      await page.locator(fileRow(file(FEW / 2))).focus();
       await page.keyboard.press("End");
       const last = () =>
         page.evaluate(() => {
