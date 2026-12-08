@@ -227,6 +227,8 @@ Fifteen things are load-bearing:
   `moveFolder` does. A drag or *Move to…* that is refused says them under the tree in the state form
   (*Not moved: <the row>*, `data-dag-sidebar-bulk-problem`) with *Try again* and *Dismiss*; the next
   action on the tree takes it away. The selection's move and the folder's keep their plain line.
+  The open page stays on a file that did not move: `App`'s follow of a renamed file waits for the
+  move's answer (`carrying`) and reads the list again, so a refused guess takes no tab with it.
 - **A folder moves whole, through `/mvdir`.** A name already taken, or a folder into its own
   subtree, is said in the row as it is typed and never sent; the server refuses both anyway, with a
   409 rather than a number, because merging two folders is not a rename. See *Folders* below for

@@ -75,6 +75,21 @@ describe("carried (#607)", () => {
 });
 
 describe("carrying (#1065)", () => {
+  it("counts a move no page holds, until it answers (#631)", async () => {
+    let answer: () => void = () => {};
+    const running = carried(
+      () => false,
+      async () => {
+        await new Promise<void>((ok) => (answer = ok));
+        return { result: null, moved: movedTo("file", "a.png", null) };
+      },
+    );
+    expect(carrying()).not.toBeNull();
+    answer();
+    await running;
+    expect(carrying()).toBeNull();
+  });
+
   it("is nothing while no page is carried, and settles once the move and every page's new name have", async () => {
     const log: string[] = [];
     const off = holdFile(page("a", log));

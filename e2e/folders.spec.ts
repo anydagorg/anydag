@@ -514,6 +514,11 @@ test("a dragged file the server could not move says so under the tree, and nothi
   await expect(said).toContainText("The server could not do that. Try again.");
   expect(there(parent, "plan.board.md")).toBe(true);
   await expect(page.locator(fileRow(`${parent}/plan`))).toHaveCount(1);
+  /* And the open page stays on it. A tab follows a rename it did not make a second after the list says
+     so (`FRONT_FOLLOW_MS`), and the list said so while the move was only a guess: waited out, since
+     what is asserted is that nothing happens. */
+  await page.waitForTimeout(2_000);
+  expect(new URL(page.url()).searchParams.get("board")).toBe(`${parent}/plan`);
   await said.getByRole("button", { name: "Dismiss" }).click();
   await expect(said).toHaveCount(0);
 });

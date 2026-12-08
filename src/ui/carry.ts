@@ -28,7 +28,7 @@ export type Holder = {
 };
 
 const holders = new Set<Holder>();
-/** The carries running now: a page is writing what it holds, or its file is moving. */
+/** The moves running now: a page is writing what it holds, or a file is moving. */
 const running = new Set<Promise<unknown>>();
 
 /** Say this page holds a file, for as long as it does. Returns what takes it away. */
@@ -48,8 +48,8 @@ export async function carried<T>(
   move: () => Promise<{ result: T; moved: Moved }>,
 ): Promise<T> {
   const holding = [...holders].filter((h) => touches(h.name(), h.kind));
-  if (holding.length === 0) return (await move()).result;
-  const carry = across(holding, move);
+  /* Counted as running with no page to carry too: until it answers, the move is only a guess (#631). */
+  const carry = holding.length ? across(holding, move) : move().then((got) => got.result);
   running.add(carry);
   const drop = () => void running.delete(carry);
   void carry.then(drop, drop);
@@ -71,7 +71,7 @@ async function across<T>(holding: Holder[], move: () => Promise<{ result: T; mov
 }
 
 /**
- * Settles once every carry running now has, or `null` when none is. Whatever would move a page to its
+ * Settles once every move running now has, or `null` when none is. Whatever would move a page to its
  * file's new name for it — the tabs, following the listing — waits for this first: the sidebar draws a
  * move before it is made (`guess.ts`), and the page is still writing under the old name (#1065).
  */
