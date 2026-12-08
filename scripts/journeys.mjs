@@ -59,7 +59,7 @@ export const JOURNEYS = {
     paths: ["server/routes/vaults.ts", "src/vault/**", "src/ui/{Vaults,NoVaultPage,Welcome}.tsx", "core/**", "server/core.ts"],
     specs: ["vaults.spec.ts", "credential.spec.ts", "vault-open.spec.ts"],
     qa: ["qa/props/core-listing.test.ts", "qa/server/opening.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B4: true },
   },
   "J-SHELL": {
     paths: [
@@ -136,7 +136,7 @@ export const JOURNEYS = {
       "failure-states.spec.ts",
     ],
     qa: ["qa/props/front.test.ts", "qa/props/note-body.test.ts", "qa/props/save-model.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B2: true, B3: true, B4: true, B6: 988 },
   },
   "J-DIAGRAM": {
     paths: [
@@ -167,7 +167,7 @@ export const JOURNEYS = {
       "cli.spec.ts",
     ],
     qa: ["qa/props/grammar.test.ts", "qa/props/layout.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B2: true, B4: true, B6: true },
   },
   "J-CANVAS": {
     paths: [
@@ -217,7 +217,7 @@ export const JOURNEYS = {
       "undo-panel.spec.ts",
     ],
     qa: ["qa/ui/reply.test.ts", "qa/props/files.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B3: true, B4: true, B6: true },
   },
   "J-FILES": {
     paths: [
@@ -229,13 +229,13 @@ export const JOURNEYS = {
     ],
     specs: ["attachments.spec.ts", "folders.spec.ts", "trash.spec.ts", "file-problem.spec.ts"],
     qa: ["qa/props/files.test.ts", "qa/server/files.test.ts", "qa/server/history.test.ts", "qa/server/index.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B4: true, B6: 914 },
   },
   "J-AGENT": {
     paths: ["server/mcp/**", "server/{connect,openapi}.ts", "server/schema/**", "cli/**"],
     specs: ["cli.spec.ts", "agent.spec.ts"],
     qa: ["qa/server/mcp.test.ts", "qa/server/refuse.test.ts", "qa/server/stale.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B4: true, B6: true },
   },
   "J-TASKS": {
     paths: [
@@ -262,31 +262,31 @@ export const JOURNEYS = {
       "phone-controls.spec.ts",
     ],
     qa: ["qa/server/tasks-model.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B2: true, B4: true, B6: true },
   },
   "J-LINK": {
     paths: ["src/refs/**", "server/{relink,ids}.ts"],
     specs: ["refs.spec.ts", "wikilinks.spec.ts"],
     qa: ["qa/server/renames.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B4: true, B6: true },
   },
   "J-CONVERT": {
     paths: ["src/note/{turn,convert,kind}.ts", "server/routes/turn.ts", "src/ui/turn.tsx"],
     specs: ["turn.spec.ts"],
     qa: ["qa/props/turn.test.ts", "qa/server/turn.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B2: true, B4: true, B6: true },
   },
   "J-PLAN": {
     paths: ["src/note/{plan,week}.ts", "server/routes/week.ts", "src/ui/{ThisWeek,TaskPlan}.tsx", "src/ui/weekModel.ts"],
     specs: ["this-week.spec.ts", "task-keys.spec.ts", "calendar-keys.spec.ts"],
     qa: ["qa/server/tasks-model.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B2: true, B4: true, B6: true },
   },
   "J-PROJECTS": {
     paths: ["src/note/project.ts", "server/routes/projects.ts", "server/projects.ts", "src/ui/{Project,project}*"],
     specs: ["projects.spec.ts"],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B2: true, B6: 988 },
   },
   "J-EVENTS": {
     paths: [
@@ -309,13 +309,13 @@ export const JOURNEYS = {
       "reminders.spec.ts",
     ],
     qa: ["qa/props/series.test.ts", "qa/server/events.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B2: true, B4: true, B6: true },
   },
   "J-TABLES": {
     paths: ["src/table/**", "src/ui/table/**"],
     specs: ["tables.spec.ts", "failure-states.spec.ts"],
     qa: ["qa/props/table-model.test.ts", "qa/props/save-model.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B3: true, B4: true, B6: true },
   },
   "J-SEARCH": {
     paths: [
@@ -372,7 +372,7 @@ export const JOURNEYS = {
     ],
     specs: ["kept-views.spec.ts"],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B6: true },
   },
   "J-CALENDARS": {
     paths: [
@@ -389,7 +389,7 @@ export const JOURNEYS = {
     paths: ["src/note/tags.ts", "src/ui/tags/**", "src/ui/tagFilter.ts", "server/routes/tags.ts", "server/tags.ts"],
     specs: ["tags.spec.ts", "tag-filter.spec.ts", "tag-manager.spec.ts", "tag-search.spec.ts"],
     qa: [],
-    bar: { B1: true },
+    bar: { B1: true, B6: true },
   },
   "J-QUIZZES": {
     paths: ["src/quiz/**", "src/ui/quiz/**", "server/practice.ts"],
@@ -402,7 +402,7 @@ export const JOURNEYS = {
       "failure-states.spec.ts",
     ],
     qa: ["qa/props/save-model.test.ts"],
-    bar: { B1: true },
+    bar: { B1: true, B6: true },
   },
   "J-ASSIST": {
     paths: [
