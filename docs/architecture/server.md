@@ -174,6 +174,12 @@ Nine things are load-bearing:
   unhandled; the folder's going is its own event, so a second walk without it is all it takes —
   once the backend has let the failed walk go, which it does at once when nothing else is watched,
   and keeps by the folder's path while another vault's watcher or a cover holds it.
+- **The watcher's starts and stops take turns** (`server/watch.ts`, #1048). `@parcel/watcher`'s
+  native backend is one for the process and is dropped when its last subscription ends, or when the
+  only one asked for fails; a subscription asked for meanwhile takes the dropped one, **resolves and
+  then hears nothing for good**, so a vault opened as the only other was closed looked watched and
+  never changed on the page. Every subscription and unsubscription goes through that file, one at a
+  time — no slower, as the backend holds one lock across each.
 - **`/api/auth/me` answers the one local user, always.** The page's account context is a constant;
   there is no sign-in, no session and no share link. Logs are sent only once the person says yes —
   see *Logs*. Feedback leaves only when the person presses Send, through a relay that alone holds a

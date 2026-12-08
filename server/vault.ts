@@ -31,7 +31,7 @@ import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { setImmediate as yieldNow } from "node:timers/promises";
 
-import watcher from "@parcel/watcher";
+import type watcher from "@parcel/watcher";
 
 import { canonical } from "../src/board/eol";
 import type { NoteEvent } from "../src/note/event";
@@ -87,6 +87,7 @@ import {
 } from "./names";
 import { DEFAULT_TYPES } from "./uploads";
 import type { SyncStatus } from "./sync/types";
+import { subscribe } from "./watch";
 
 export const sha1 = (text: string | Uint8Array): string => createHash("sha1").update(text).digest("hex");
 
@@ -2904,7 +2905,7 @@ const SUBSCRIBE_TRIES = 6;
 async function subscribeAt(abs: string, on: watcher.SubscribeCallback): Promise<watcher.AsyncSubscription> {
   for (let tries = 1; ; tries++) {
     try {
-      return await watcher.subscribe(abs, on, { ignore: UNWATCHED });
+      return await subscribe(abs, on, { ignore: UNWATCHED });
     } catch (e) {
       /* ENOENT: the folder went. ENOTDIR: a file took its name. Either way it is no folder to watch. */
       const gone = /No such file or directory|Not a directory/.test(String((e as Error)?.message ?? e));
