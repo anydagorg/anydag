@@ -748,6 +748,11 @@
   after the first paint, wiping a pick made in that moment. Both passed alone and failed one run in
   four beside another spec. One listener for the component's life, registered in a
   `useLayoutEffect` and reading a ref, and a reset that skips the list it started with.
+- **A dialog that takes the focus after the paint loses the first key the same way.** A dialog hears
+  Escape only while the focus is inside it, and the frame (`ui/Dialog.tsx`) moved it there in a
+  `useEffect`: drawn first, focused 80 ms later (186 at worst) on a loaded machine, and an Escape in between
+  went to the button that opened it. Settings stayed up in 24 of 200 runs (#1071). It takes the focus
+  in a `useLayoutEffect`; whatever must hear a key on a surface just drawn is set up there.
 - **An embed is a card until the index says what its id is, and a snapshot page has not asked yet.**
   On the editor's page the index is up long before anybody presses Export; under `?snapshot=1`,
   which is how `anydag note export` opens a note, it was not — so the first PDF from a terminal had
