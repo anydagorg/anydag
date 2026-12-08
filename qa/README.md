@@ -94,7 +94,7 @@ the same workers, which have already imported what it imports — the server, th
 | `props/front.test.ts` | where frontmatter ends; F-05, fixed | J-NOTES |
 | `props/note-body.test.ts` | the note editor through headless BlockNote: N1 untouched = same bytes, N2 one paragraph retyped, N3 `merge3` | J-NOTES |
 | `props/table-model.test.ts` | table op sequences against a model, T1–T4; F-06, F-07 (fixed) | J-TABLES |
-| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders, with the page left and opened again; #583 (fixed), #584 (fixed), #588 (fixed), #450 (fixed), F-12 (fixed), F-13, F-14, F-15 (fixed), F-16 (the note's fixed), F-60 (fixed), F-72 (fixed), #984 (fixed) | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
+| `props/save-model.test.ts` | SM-SAVE: the note, quiz and table save loops and the event row against one model, P1–P4, on a fake server whose answers fast-check's scheduler orders, with the page left and opened again; #583 (fixed), #584 (fixed), #588 (fixed), #450 (fixed), F-12 (fixed), F-13, F-14, F-15 (fixed), F-16 (the note's fixed), F-60 (fixed), F-72 (fixed), F-101, #984 (fixed) | J-NOTES, J-TABLES, J-QUIZZES, J-EVENTS |
 | `props/series.test.ts` | repeats against an independent walk, O1–O3, DST | J-EVENTS |
 | `props/grammar.test.ts` | all fourteen types on generated, half-typed sources, G1–G3; F-11 and F-23, fixed | J-DIAGRAM |
 | `props/layout.test.ts` | a source that reads, laid out in Node (ELK and the six other layouts, `TableMeasurer`): the same twice, finite, nothing overlapping, L1–L3; F-24, F-25, F-26, F-27, F-90, F-91 | J-DIAGRAM |
@@ -247,6 +247,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-90 | #980 | `props/layout.test.ts` | fixed (#980): a plain test, which lays the case out as well |
 | F-91 | #981 | `props/layout.test.ts` | fixed (#981): a plain test, with the card named like its own group |
 | F-72 | #961 | `props/save-model.test.ts` | fixed (#961): a plain test, the nightly's case |
+| F-101 | #1103 | `props/save-model.test.ts` | `it.fails`, the nightly's case |
 | F-69 | #935 | `../test/desktop-launch.test.ts` | fixed (#935): a plain test; the shell's finding, so it is held beside the shell's other tests |
 
 ## Where a board's identity lives (PR15)

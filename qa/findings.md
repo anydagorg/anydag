@@ -52,6 +52,7 @@ test names its issue.
 | F-16 | J-NOTES, J-TABLES, J-QUIZZES | *Use theirs* shows the file as it was at the conflict, not as it is now, and says nothing | wrong state | minor | #888; the note's fixed (#588's PR): an outside write while it asks moves the question's theirs |
 | F-13 | J-NOTES | A note whose re-read after an outside write fails keeps the old text without a word | swallowed failure | minor | #885 (#606 is the quiz's opposite) |
 | F-14 | J-NOTES | A save that lands through the merge leaves "could not be saved" up | wrong state | minor | #886 |
+| F-101 | J-NOTES | An outside write just after *Use theirs* or *Keep mine*, while the typing's debounce stands, is skipped: the note says "saved" over older text | wrong state | minor | #1103 |
 | F-17 | J-NOTES, J-EVENTS | The note's save loop and the event row run only inside React components, out of a Node test's reach | testability | minor | #889 |
 | F-23 | J-DIAGRAM | A stray `}` in a `chart` or a `sequence` loops forever and runs the process out of memory | crash (a hang) | critical | #893, fixed (#969) |
 | F-26 | J-DIAGRAM | An edge from a card to its own group parses clean, then the layout throws and the item shows ELK's message | swallowed failure | major | #897, fixed (#897's PR) |
@@ -565,3 +566,10 @@ the page does) found F-48.
 - **Test:** `qa/props/save-model.test.ts` › *F-72*, a plain test. **Issue:** #961. **Fixed:** a 404 on *Keep mine*'s write
   goes to the deleted notice, as a plain save's does, and a write that fails after the feed's delete never
   replaces that notice with "could not be saved".
+
+### F-101 — An outside write just after *Use theirs* is skipped, and the note says "saved" over older text
+
+- **Steps:** the person types and another writer changes the note, so the save meets a 409 and merges. While the merged write is out, the person types on the line the other writer changed: the fold fails, and the page asks. The person picks *Use theirs*, and another writer changes the file before 250 ms pass. Found by the nightly's deep run (seed `1613735532`, 9302 cases in, run 48063528911). A shorter road, with no merge, also reaches it: a plain question, with typing while its save was out.
+- **Expected:** the outside write is read and drawn. **Actual:** the page stays on the older text and says "saved"; no request follows the merged write (P3). Nothing is lost: `held` keeps the older base, so the next save meets a 409 and merges it, or asks.
+- **Where:** `src/ui/NoteView.tsx`. The `onNote` listener skips a change while `timer.current` is set, but `flush` writes nothing when the editor equals `held`. `takeTheirs` and `keepMine` reopen the editor with `openText`, and nothing clears the debounce that the typing before the question set. The lines date from 0.1.0. #975 (the fold's question) made it easier to reach, and it is not a regression from 7–8 December.
+- **Test:** `qa/props/save-model.test.ts` › *F-101*; the property holds the look (`HELD`). **Issue:** #1103.
