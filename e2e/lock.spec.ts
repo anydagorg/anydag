@@ -15,6 +15,9 @@ import { openSidebar } from "./sidebar";
  * Each test writes into a folder of its own, for the suite's eight workers over one `boards/`.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 let folder = "";
 let dir = "";
 let problems: string[] = [];

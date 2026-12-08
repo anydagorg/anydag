@@ -8,6 +8,9 @@ import { openSidebar } from "./sidebar";
  * Home under them said where the person was, wrongly. Back to a place makes that place current.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const places = (page: import("@playwright/test").Page) => page.locator("[data-dag-sidebar-place]");
 const current = (page: import("@playwright/test").Page) => page.locator("[data-dag-sidebar-place][aria-current]");
 

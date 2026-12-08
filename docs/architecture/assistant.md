@@ -23,9 +23,10 @@ or find and run. **Its conversation lives above the panel**: the chat it shows i
 closing it — or Details taking the column — and opening it again on the same document shows the same
 chat, which is read back from the server with any turn still running.
 
-**It can be turned off** from Settings → AI (#296), alone or with every AI feature: the window
-row's *Assistant*, `space A` and the panel go, and `?chat=` opens home. See *Turning AI off* in
-[`settings.md`](settings.md).
+**It is off until a person turns AI on** (#1066): a fresh install has no *Assistant* in the window
+row, `space A` and `Ctrl/⌘+J` do nothing of AnyDag's, find and run does not list it, and `?chat=`
+opens home. Settings → AI's master switch brings it, and it can be turned off again there (#296),
+alone or with every AI feature. See *Turning AI off* in [`settings.md`](settings.md).
 
 **The panel's width is the side panel's** (`src/ui/SidePanel.tsx`, `src/ui/sidePanelWidth.ts`): one
 width for both tenants, 360px by default, pulled at the frame's left edge — a 24px grip, the

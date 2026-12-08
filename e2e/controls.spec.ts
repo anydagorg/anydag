@@ -14,6 +14,9 @@ import { openSettings } from "./sidebar";
  * is a heavier border in place of the ring; the shared controls keep 24, 30 and 44 px.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const BOARD = `---
 title: Controls scratch
 ---

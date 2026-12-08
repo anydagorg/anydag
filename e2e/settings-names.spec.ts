@@ -15,6 +15,9 @@ import { openSettings, settingsTab, type SettingsTab } from "./sidebar";
  * Playwright's own accessible-name computation on every control of every tab.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const DIR = BOARDS;
 
 const BOARD = `---

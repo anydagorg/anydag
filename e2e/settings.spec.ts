@@ -16,6 +16,9 @@ import { openSettings, settingsTab, type SettingsTab } from "./sidebar";
  * board behind it, and that a tab's Reset puts back what that tab shows and nothing else.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const DIR = BOARDS;
 
 const BOARD = `---

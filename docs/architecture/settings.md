@@ -360,8 +360,14 @@ The AI tab opens with **AI features**: a master switch, *Use AI features*, and o
 feature under it — *Prompt cards*, *Change with AI*, *Generate flashcards* and *Assistant* (#296).
 They are the settings object's `features` section, `{ai, prompts, rewrite, flashcards, assistant}`,
 kept in `dag:ai` beside `llm` and `assistant`: the person's, the same in every vault, synced with
-them. Every one defaults to on, so an install that never opens the tab sees nothing change, and a
-missing or junk value reads as on.
+them. **The master is off by default** (#1066) and each feature's own switch is on: a fresh install
+draws no AI entry point, and turning the master on brings all four. A missing or junk value reads as
+that default, and a stored boolean wins over it.
+
+**What an install updated from an earlier version sees** depends on what it had stored. Every write of
+an AI choice stores the whole of `dag:ai`, switches included, so a person who ever picked a model or
+an effort, or touched a switch, since #296 has `ai` stored and keeps it. One who never did has nothing
+stored, and finds the AI features gone until they turn the master on.
 
 - **One rule, one place.** `aiOn(settings, feature)` in `src/settings/aiSwitch.ts` is the master
   *and* the feature's own switch; `useAi()` is the hook over it, and a gesture that is not React — a
@@ -379,13 +385,17 @@ missing or junk value reads as on.
 - **Nothing in a vault is written.** A prompt card already in a board is drawn read-only, as a
   snapshot draws it — what was asked, with no model chip and no Generate — and asks the server for
   nothing. Turning a feature off or on changes the person's preference and no file.
+- **A fresh start is this state** (#1066): the master drawn off, the four switches on and disabled
+  under it, no model group, and no Providers tab.
 - **The model groups follow the features that use them.** *Diagrams and flashcards* is drawn while
   prompt cards, Change with AI or Generate flashcards is on; *Assistant* while the Assistant is. With
   every feature off the tab is the switches alone, and **Providers** is not drawn
   (`drawnGroups`' `ai`), the way the cloud switch hides Sync. The AI tab itself always stays, since
-  it is where the switches are. Reset AI puts the switches back to on with the model choices.
-- **A snapshot reads none of it**, as it reads no preference: `?snapshot=1` draws every feature on,
-  so a picture of a board with a prompt card is the same on every machine.
+  it is where the switches are. Reset AI puts the switches back to their defaults, the master off,
+  with the model choices.
+- **A snapshot reads none of it**, as it reads no preference: `?snapshot=1` has the defaults, and
+  draws a prompt card read-only as every snapshot does, so a picture of a board with one is the same
+  on every machine.
 
 **Deliberately out**: the server refusing model calls when a feature is off — the switches are the
 page's, and the MCP `generate` tool and the CLI are the person's own agent's (`docs/parity.json`);

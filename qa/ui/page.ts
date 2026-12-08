@@ -35,6 +35,7 @@ import type { Draft } from "@/edit/generate";
 import { Inspector } from "@/edit/Inspector";
 import { useEditor, type Editor } from "@/edit/useEditor";
 import { PromptItem } from "@/render/PromptItem";
+import { AI } from "@/settings/prefs";
 import { forgetTab, keptFor } from "@/ui/tabs/keep";
 import { activate, activeTab, fileOf, holding, openTab, setPlace, single, type Tabs } from "@/ui/tabs/model";
 import type { EditorKeep } from "@/edit/useEditor";
@@ -420,6 +421,13 @@ export async function runPage(s: fc.Scheduler, steps: readonly Step[]): Promise<
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   vi.stubGlobal("fetch", fetch);
   document.addEventListener("dag:upload-problem", heard);
+  /* AI is off by default (#1066), and a prompt card off has no Generate to press. */
+  const stored = new Map([[AI, JSON.stringify({ features: { ai: true } })]]);
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => stored.get(k) ?? null,
+    setItem: (k: string, v: string) => void stored.set(k, v),
+    removeItem: (k: string) => void stored.delete(k),
+  });
   const host = document.createElement("div");
   document.body.append(host);
   const root: Root = createRoot(host);

@@ -14,6 +14,9 @@ import { expect, test, type Page, type Route } from "./fixture";
  * Accept and Discard do what `App` says they do.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const DIR = BOARDS;
 
 const BOARD = `\`\`\`arch {#svc x=400 y=400}

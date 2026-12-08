@@ -23,6 +23,10 @@ import { suiteVault } from "./vault";
  * is looked for in, another vault, and the page then 404s on it. {@link scopeRequests} adds the
  * suite's vault to those with the page's own rule (`scopeUrl`, `src/vault/current.ts`).
  *
+ * **A check that uses an AI feature turns AI on beside its own setup**, with `test.use({ ai: true })`:
+ * the master switch is off by default (#1066), so a page the suite opens draws no AI entry point
+ * unless its check asks for them. {@link turnAiOn} is what that does.
+ *
  * Every spec imports `test` and `expect` from here rather than from `@playwright/test`; a spec that
  * takes them from the package has no pin, and the failure above is silent until a loaded machine
  * widens the window.
@@ -56,6 +60,18 @@ function pin(id: string): void {
   history.replaceState(history.state, "", url);
 }
 
+/**
+ * Runs in every page of a context, before the page's own scripts, for a check that said
+ * `test.use({ ai: true })`: turns the AI tab's master switch on, as the tab would have stored it.
+ * Only where nothing has said yet, so a switch the check changes itself survives a reload.
+ */
+function turnAiOn(): void {
+  if (location.protocol !== "http:" && location.protocol !== "https:") return;
+  const had = JSON.parse(localStorage.getItem("dag:ai") ?? "{}") as { features?: { ai?: boolean } };
+  if (had.features?.ai !== undefined) return;
+  localStorage.setItem("dag:ai", JSON.stringify({ ...had, features: { ...had.features, ai: true } }));
+}
+
 /** The calls of an `APIRequestContext` that take an address. */
 const CALLS = ["get", "post", "put", "patch", "delete", "head", "fetch"] as const;
 
@@ -84,14 +100,17 @@ function scopeRequests(api: APIRequestContext, id: string, origin: string | unde
 const optedOut = (annotations: { type: string; description?: string }[]): boolean =>
   annotations.some((a) => a.type === "vault" && a.description === DEFAULT);
 
-export const test = base.extend({
+export const test = base.extend<{ ai: boolean }>({
+  /** Whether this check's pages draw the AI features: off, as a fresh install, unless it says so. */
+  ai: [false, { option: true }],
   /**
    * On `context` rather than on `page`, because a spec that opens a second page of its own
    * (`context.newPage()`) loads it through this one context, and because an init script covers a
    * reload or any other navigation the page makes, not only the `goto` a spec wrote. `page.request`
    * is this context's `request`, so scoping it here covers both.
    */
-  context: async ({ context, request, baseURL }, use, testInfo) => {
+  context: async ({ context, request, baseURL, ai }, use, testInfo) => {
+    if (ai) await context.addInitScript(turnAiOn);
     if (!optedOut(testInfo.annotations)) {
       const id = await suiteVault(request);
       await context.addInitScript(pin, id);

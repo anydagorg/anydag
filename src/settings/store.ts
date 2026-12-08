@@ -95,8 +95,8 @@ export type Settings = {
    * Which AI features are drawn at all (#296). `ai` is the master switch: off, every feature is off
    * whatever its own switch says, and each keeps its value for when the master is turned back on.
    * Off means gone — no button, no shortcut, no page — not greyed out; `aiOn` in `aiSwitch.ts` is
-   * the one reading of the pair. All on by default, so an install that never opens the tab sees
-   * nothing change.
+   * the one reading of the pair. The master is off by default (#1066), so no AI feature is drawn
+   * until a person turns it on; each feature's own switch is on, so the master brings all of them.
    */
   features: {
     ai: boolean;
@@ -117,7 +117,7 @@ export const DEFAULTS: Settings = {
   export: { scale: 2, paper: true, margin: 4 },
   llm: { provider: null, model: null, reasoning: null },
   assistant: { provider: null, model: null },
-  features: { ai: true, prompts: true, rewrite: true, flashcards: true, assistant: true },
+  features: { ai: false, prompts: true, rewrite: true, flashcards: true, assistant: true },
 };
 
 /** A write to any part of the settings object: one section, or several at once. */
@@ -189,7 +189,7 @@ export function normalise(raw: unknown): Settings {
   const l = o.llm ?? {};
   const ast = o.assistant ?? {};
   const f = o.features ?? {};
-  /* A switch is off only when it says so: a missing or junk value is the default, which is on. */
+  /* A switch is what it says only when it says it in a boolean: a missing or junk value is the default. */
   const flag = (v: unknown, fallback: boolean): boolean => (typeof v === "boolean" ? v : fallback);
   const max = p.maxWidth;
   /* A provider this build dropped reads as Automatic, and its model goes with it: a Gemini model
