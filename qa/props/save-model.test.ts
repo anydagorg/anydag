@@ -324,6 +324,16 @@ const HELD: { finding: string; holds(e: Broken): boolean }[] = [
     finding: "F-16",
     holds: (e) => e.kind !== "note" && e.property === "P3" && e.stand === "saved" && !e.gone && e.steps.includes("useTheirs"),
   },
+  {
+    /* F-101 (#1103): typing while the save is out sets the debounce; the save asks, and once the person answers, an
+       outside write is left to that timer's save, which has nothing to write: the note says "saved" over older text. */
+    finding: "F-101",
+    holds: (e) => {
+      const answered = Math.max(e.steps.lastIndexOf("useTheirs"), e.steps.lastIndexOf("keepMine"));
+      const written = e.steps.map((st) => st.startsWith("outside")).lastIndexOf(true);
+      return e.kind === "note" && e.property === "P3" && e.stand === "saved" && !e.gone && answered >= 0 && written > answered;
+    },
+  },
 ];
 
 describe.each(KINDS)("SM-SAVE, the %s", (kind) => {
@@ -740,6 +750,20 @@ describe("findings", () => {
       [type(2), outside(2), tick(16_000), tick(50), outside(0), useTheirs()],
       [],
     ));
+  finding("F-101", 1103, "an outside write just after Use theirs, while the typing's debounce stands, is drawn on the note", () =>
+    /* P3: m3 is typed while the merged write is out; its fold fails, so the page asks, and the debounce m3 set stands.
+     *Use theirs*, then o4: the listener leaves it to that timer, whose save finds nothing to write. */
+    replay("P3", "note", order(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 11, 13, 15, 14, 16, 17, 19, 18, 20, 21, 22, 23), [
+      tick(50),
+      tick(50),
+      type(0),
+      outside(1),
+      tick(1_000),
+      type(1),
+      useTheirs(),
+      outside(0),
+    ]),
+  );
   it("F-72 (#961) Keep mine on a note's conflict whose file was then deleted says the file is gone", () =>
     /* The *Keep mine* write meets a 409, then a 404, after the feed's delete: the page used to stay "failed,
        not retrying" over the deleted notice. Now the 404 is the file gone, and "failed" never covers it. */
