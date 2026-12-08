@@ -110,8 +110,8 @@ test("a drop the server refuses says why at the foot, in its words, and the card
       : route.continue(),
   );
   await drag(page, one, "done");
-  const notice = page.locator("[data-dag-tasks-notice]");
-  await expect(notice).toContainText("Write the copy did not move to Done.");
+  const notice = page.locator("[data-dag-task-refused]");
+  await expect(notice).toContainText("Not moved to Done: Write the copy.");
   await expect(notice).toContainText(said);
   await expect(column(page, "todo").locator(`[data-dag-task-card="${one}"]`)).toBeVisible();
   await expect(column(page, "done").locator(`[data-dag-task-card="${one}"]`)).toHaveCount(0);

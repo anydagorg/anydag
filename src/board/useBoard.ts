@@ -1278,7 +1278,7 @@ export function useSavedComponents(): SavedComponent[] {
  * indistinguishable from one that worked and said nothing, so the sidebar could not tell a person
  * why the row they expected never arrived.
  */
-export type BoardCall<T> = { ok: true; data: T } | { ok: false; error: string };
+export type BoardCall<T> = { ok: true; data: T } | { ok: false; error: string; code?: string };
 
 /** What the server says when it refuses without wording it: its own answer wins when it has one. */
 const refused = (status: number): string =>
@@ -1294,12 +1294,13 @@ export async function boardCall<T extends object = Record<string, unknown>>(
       headers: { "content-type": "application/json" },
       body: JSON.stringify(payload),
     });
-    const body = (await r.json().catch(() => ({}))) as T & { error?: string };
+    const body = (await r.json().catch(() => ({}))) as T & { error?: string; code?: string };
     /* A 4xx is a refusal in the server's own words; a 5xx is a failure, and its body is not a sentence for a person. */
     if (!r.ok)
       return {
         ok: false,
         error: r.status < 500 && typeof body.error === "string" && body.error ? body.error : refused(r.status),
+        ...(typeof body.code === "string" ? { code: body.code } : {}),
       };
     return { ok: true, data: body };
   } catch {
@@ -1513,26 +1514,36 @@ export const planTask = async (name: string, change: PlanChange & { state?: Task
 /**
  * Add one line at the end of a task's log, through `POST /__board/task/log` (#717): the server stamps
  * it in the vault's time zone and appends it, re-reading on a conflict, so nothing else in the file
- * changes. Resolves to whether it landed.
+ * changes. Resolves to `null` once it landed, else to why it did not.
  */
-export const logTask = async (name: string, text: string): Promise<boolean> => (await boardCall("task/log", { name, text })).ok;
+export const logTask = async (name: string, text: string): Promise<string | null> => {
+  const done = await boardCall("task/log", { name, text });
+  return done.ok ? null : done.error;
+};
+
+/** Why a relation was not written: `choice` when it is the task picked that cannot be. */
+export interface RelationRefused {
+  error: string;
+  choice?: boolean;
+}
 
 /**
  * Make a task a sub-task of the task numbered `parent`, or of none (`null`), through
  * `POST /__board/task/parent`; or say which task it waits on through `/__board/task/blocked-by`
- * (#718). Each writes that one line. Resolves to the task as it is now, or to the server's sentence
- * when the write was refused — a loop names its chain, which is what the picker shows.
+ * (#718). Each writes that one line. Resolves to the task as it is now, or to why the write did not
+ * land: `choice` is the server refusing the task picked — a loop, which it names, or a number no task
+ * carries — and anything else is the write itself failing.
  */
 export const setTaskRelation = async (
   name: string,
   relation: "parent" | "blockedBy",
   other: number | null,
-): Promise<{ task: Task } | { error: string }> => {
+): Promise<{ task: Task } | RelationRefused> => {
   const done =
     relation === "parent"
       ? await boardCall<{ task?: Task }>("task/parent", { name, parent: other })
       : await boardCall<{ task?: Task }>("task/blocked-by", { name, by: other });
-  if (!done.ok) return { error: done.error };
+  if (!done.ok) return { error: done.error, choice: done.code === "cycle" || done.code === "no-task" };
   return done.data.task ? { task: done.data.task } : { error: "The task could not be changed. Try again." };
 };
 

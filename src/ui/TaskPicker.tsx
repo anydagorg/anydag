@@ -1,12 +1,14 @@
-import { CircleSlash, Search } from "lucide-react";
+import { CircleSlash, Link2Off, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import type { RelationRefused } from "@/board/useBoard";
 import type { Relation } from "@/note/relations";
 import { numberText } from "@/note/task";
 import { isLocked, refuseLocked } from "@/settings/lock";
 
 import { Dialog } from "./Dialog";
 import { FieldClose, useFieldList } from "./fieldList";
+import { NotDoneToast } from "./NotMade";
 import { TaskGlyph } from "./TaskGlyph";
 import { pickable, type TaskChoice } from "./taskModel";
 
@@ -28,8 +30,9 @@ const WORDS: Record<Relation, { label: string; none: string; placeholder: string
  * no number cannot be named by a line, so only numbered tasks are offered, and never the task
  * itself. A relation already set offers its *No parent* / *Not blocked* row first.
  *
- * Picking writes through `onPick`, which resolves to the server's sentence when it refused — a loop
- * through a chain is refused there, in words that name it — shown under the list, the dialog up.
+ * Picking writes through `onPick`, which resolves to why when it did not, the dialog up. A task that
+ * cannot be picked — a loop through a chain, refused by the server in words that name it — is said
+ * under the list; a write that failed is said by the one toast, with *Try again*.
  */
 export function TaskPicker({
   relation,
@@ -46,12 +49,12 @@ export function TaskPicker({
   now: number | null;
   /** Every task in the vault, this one among them. */
   choices: readonly TaskChoice[];
-  onPick(other: number | null): Promise<string | null>;
+  onPick(other: number | null): Promise<RelationRefused | null>;
   onClose(): void;
 }) {
   const words = WORDS[relation];
   const [typed, setTyped] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<(RelationRefused & { other: number | null }) | null>(null);
   const [busy, setBusy] = useState(false);
   const { field, rows, onField: fieldKeys, onRow } = useFieldList("[data-dag-taskpick]");
 
@@ -70,9 +73,9 @@ export function TaskPicker({
     if (other === now) return onClose();
     setBusy(true);
     setProblem(null);
-    const why = await onPick(other);
+    const refused = await onPick(other);
     setBusy(false);
-    if (why) setProblem(why);
+    if (refused) setProblem({ ...refused, other });
     else onClose();
   };
 
@@ -145,9 +148,9 @@ export function TaskPicker({
                 : `No task's title holds “${typed.trim()}”.`}
           </p>
         ) : null}
-        {problem ? (
+        {problem?.choice ? (
           <p className="dag-panel__empty dag-taskpick__problem" role="alert" data-dag-taskpick-problem="">
-            {problem}
+            {problem.error}
           </p>
         ) : null}
       </div>
@@ -156,6 +159,18 @@ export function TaskPicker({
         {offered.length > SHOWN ? `${SHOWN} of ${offered.length} shown. ` : ""}
         Type a number (#31) or words from a title.
       </p>
+      {problem && !problem.choice ? (
+        <NotDoneToast
+          icon={Link2Off}
+          lead="Not changed"
+          name={of.title}
+          why={problem.error}
+          data={{ "data-dag-taskpick-failed": "" }}
+          retryData={{ "data-dag-taskpick-retry": "" }}
+          onRetry={() => void pick(problem.other)}
+          onDismiss={() => setProblem(null)}
+        />
+      ) : null}
     </Dialog>
   );
 }

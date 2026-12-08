@@ -52,8 +52,6 @@ const ALLOWED = {
   "src/settings/panes/Providers.tsx":
     "a key that was not saved stays in its field, and the provider's row says why in its test line, where the answer to Save is read",
   "src/ui/CalendarCard.tsx": "a refused change is said on the card it was made on (say), and the card keeps its fields",
-  "src/ui/TaskLogLine.tsx":
-    "the log dialog stays open with the line as typed and says, under it, which tasks it was not added to and to try again",
   "src/ui/quiz/GenerateCards.tsx": "the dialog goes back to its ask step with what was asked, and says the error there",
 };
 
