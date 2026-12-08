@@ -18,12 +18,12 @@
  * or is not set (`sync/pair`, `feedback`) — the route's row lists it (`answers.setup.ts` holds that),
  * and it is held as a refusal: in words, with no byte written.
  *
- * Two findings are held in the run, each tested on its own at the foot of this file: F-44 (a name
- * left out is a 404, not a 400) and F-46 (a vault path too long for the disk is a 500). What the run
- * still holds of those cases is said where it does. F-43 (a field of the wrong type read as text, #910),
- * F-45 (a 400 five rows did not list, #912), F-47 (a folder made where a file is, or a name through a
- * file, was a 500, #914) and F-100 (a name that is a key of `Object.prototype` was a 500, #988) are
- * fixed, and their tests are plain ones.
+ * One finding is held in the run, tested on its own at the foot of this file: F-44 (a name left out is a
+ * 404, not a 400). What the run still holds of that case is said where it does. F-43 (a field of the
+ * wrong type read as text, #910), F-45 (a 400 five rows did not list, #912), F-46 (a vault path too long
+ * for the disk was a 500, #913), F-47 (a folder made where a file is, or a name through a file, was a
+ * 500, #914) and F-100 (a name that is a key of `Object.prototype` was a 500, #988) are fixed, and their
+ * tests are plain ones.
  *
  * fast-check, not Schemathesis: it keeps the property in Node and in the gate, at the gate's count
  * and seed, and it sees what Schemathesis cannot — the vault's bytes before and after, so "no byte
@@ -592,10 +592,6 @@ async function one(route: string, b: Bend): Promise<void> {
 
 /* -- the property ------------------------------------------------------------------------------- */
 
-/** F-46: a vault opened or made at a path too long for the disk. */
-const tooLong = (route: string, b: Bend): boolean =>
-  (route === "POST /api/vaults/open" || route === "POST /api/vaults/create") && b.kind === "huge";
-
 /** Routes a finding keeps out of the run below, each held in its own test. */
 const HELD: Record<string, string> = {};
 
@@ -708,8 +704,6 @@ describe("PR18: routes refuse, and never coerce", () => {
            500 in the nightly). */
         await fc.assert(
           fc.asyncProperty(bends(route, schema), (b) => {
-            /* F-46, held in its finding below. */
-            fc.pre(!tooLong(route, b));
             return one(route, b);
           }),
           { numRuns: runs(0.05) },
@@ -849,18 +843,128 @@ describe("findings", () => {
     }
   });
 
-  finding("F-46", 913, "opening or making a vault at a path too long for the disk is refused in words, not a 500", () =>
+  it("F-46 (#913, fixed) opening or making a vault at a path too long for the disk is a 400 in words", () =>
     quiet(async () => {
-      const long = path.join(OUTSIDE, "x".repeat(300));
-      for (const [at, body] of [
-        ["/api/vaults/open", { path: long }],
-        ["/api/vaults/create", { parent: long, name: "made" }],
-      ] as const) {
-        const { a } = await post(at, body);
-        expect(a.status, `${at} → ${JSON.stringify(a.body)}`).toBeLessThan(500);
+      /* A folder of its own: the run above leaves `OUTSIDE` a vault, and nothing is made inside one. */
+      const own = fs.mkdtempSync(path.join(OUTSIDE, "..", "anydag-qa-long-"));
+      /* Linux's limit is 4096 bytes: this parent holds the new folder and not `.anydag/vault.json` in it. */
+      let deep = own;
+      while (deep.length < 3860) deep = path.join(deep, "y".repeat(200));
+      deep = path.join(deep, "z".repeat(4077 - deep.length));
+      const s = await seeded();
+      try {
+        const vaults = async () => (await s.call("GET", "/api/vaults")).body;
+        const listed = await vaults();
+        const long = path.join(own, "x".repeat(300));
+        const cases: [string, Json][] = [
+          ["/api/vaults/open", { path: long }],
+          ["/api/vaults/create", { parent: long, name: "made" }],
+          ["/api/vaults/create", { parent: own, name: "x".repeat(300) }],
+        ];
+        if (process.platform === "linux") {
+          fs.mkdirSync(deep, { recursive: true });
+          cases.push(["/api/vaults/create", { parent: deep, name: "m" }]);
+        }
+        const made = fs.readdirSync(own, { recursive: true });
+        for (const [at, body] of cases) {
+          const a = await s.call("POST", at, body);
+          expect(a.status, `${at} → ${JSON.stringify(a.body)}`).toBe(400);
+          expect(a.body).toEqual({ error: "that path is too long" });
+        }
+        expect(await vaults(), "opened").toEqual(listed);
+        expect(fs.readdirSync(own, { recursive: true }), "made").toEqual(made);
+      } finally {
+        await s.close();
+        fs.rmSync(own, { recursive: true, force: true });
       }
-    }),
-  );
+    }));
+
+  const DENIED = "no permission for that folder";
+
+  /** A folder of a test's own, with a server beside it: neither opened nor made anything in it, by the end. */
+  const refusing = (fn: (s: Server, own: string) => Promise<void>) =>
+    quiet(async () => {
+      const own = fs.mkdtempSync(path.join(OUTSIDE, "..", "anydag-qa-refused-"));
+      const s = await seeded();
+      try {
+        const listed = (await s.call("GET", "/api/vaults")).body;
+        await fn(s, own);
+        expect((await s.call("GET", "/api/vaults")).body, "opened").toEqual(listed);
+      } finally {
+        await s.close();
+        for (const name of fs.readdirSync(own, { withFileTypes: true }))
+          if (name.isDirectory()) fs.chmodSync(path.join(own, name.name), 0o700);
+        fs.rmSync(own, { recursive: true, force: true });
+      }
+    });
+
+  /** The paths a Linux disk refuses by itself, made in `own`. Root reads and writes whatever a mode says. */
+  const unusable = (own: string): [string, Json, string][] => {
+    if (process.platform !== "linux") return [];
+    const [locked, readonly, loop] = [path.join(own, "locked"), path.join(own, "readonly"), path.join(own, "loop")];
+    const LOOP = "that path is a link that leads back to itself";
+    fs.symlinkSync("loop", loop);
+    const links: [string, Json, string][] = [
+      ["/api/vaults/open", { path: loop }, LOOP],
+      ["/api/vaults/create", { parent: loop, name: "made" }, LOOP],
+    ];
+    if (process.getuid?.() === 0) return links;
+    fs.mkdirSync(locked, { mode: 0o000 });
+    fs.mkdirSync(readonly, { mode: 0o500 });
+    return [
+      ...links,
+      ["/api/vaults/open", { path: `${locked}/in` }, DENIED],
+      ["/api/vaults/create", { parent: `${locked}/in`, name: "made" }, DENIED],
+      ["/api/vaults/open", { path: locked }, DENIED],
+      ["/api/vaults/open", { path: readonly }, DENIED],
+      ["/api/vaults/create", { parent: readonly, name: "made" }, DENIED],
+    ];
+  };
+
+  it("(#1122, fixed) a vault path with a NUL byte, no permission or a link loop is a 400 in words", () =>
+    refusing(async (s, own) => {
+      const NUL = "a path cannot hold a NUL byte";
+      const cases: [string, Json, string][] = [
+        ["/api/vaults/open", { path: `${own}/a\0b` }, NUL],
+        ["/api/vaults/create", { parent: `${own}/a\0b`, name: "made" }, NUL],
+        ["/api/vaults/create", { parent: own, name: "a\0b" }, NUL],
+        ...unusable(own),
+      ];
+      const made = fs.readdirSync(own);
+      for (const [at, body, error] of cases) {
+        const a = await s.call("POST", at, body);
+        expect([a.status, a.body], `${at} ${JSON.stringify(body)}`).toEqual([400, { error }]);
+      }
+      expect(fs.readdirSync(own), "made").toEqual(made);
+      const readonly = path.join(own, "readonly");
+      if (fs.existsSync(readonly)) expect(fs.readdirSync(readonly), "made").toEqual([]);
+    }));
+
+  /* Errors no test can make for real, thrown by the `mkdir` of the new folder or of `.anydag` in it. The
+     second is a share that lets one be made and not the other. */
+  it("(#1122, fixed) a disk's refusal while a vault is made leaves nothing, and another error is a 500", () =>
+    refusing(async (s, own) => {
+      const root = path.join(own, "made");
+      const mkdir = fs.mkdirSync;
+      for (const [code, at, status, answer] of [
+        ["EPERM", root, 400, { error: DENIED }],
+        ["EROFS", root, 400, { error: "that disk is read-only" }],
+        ["EACCES", path.join(root, ".anydag"), 400, { error: DENIED }],
+        ["EIO", root, 500, "Internal Server Error"],
+      ] as const) {
+        const spy = vi.spyOn(fs, "mkdirSync").mockImplementation(((p: string, o?: fs.MakeDirectoryOptions) => {
+          if (p === at) throw Object.assign(new Error(code), { code });
+          return mkdir(p, o);
+        }) as typeof fs.mkdirSync);
+        try {
+          const a = await s.call("POST", "/api/vaults/create", { parent: own, name: "made" });
+          expect([a.status, a.body], code).toEqual([status, answer]);
+        } finally {
+          spy.mockRestore();
+        }
+        expect(fs.readdirSync(own), `${code} made`).toEqual([]);
+      }
+    }));
 
   it("F-47 (#914, fixed) a folder made where a file is, or a name through a file, is refused in words", async () => {
     for (const [at, body, file] of [

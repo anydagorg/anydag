@@ -269,7 +269,20 @@ export class Session {
     const nested = this.nesting(root);
     if (nested) throw new Refused(nested);
     fs.mkdirSync(root);
-    return this.openFolder(root);
+    try {
+      return this.openFolder(root);
+    } catch (e) {
+      /* Nothing is left made (#913, #1122): `mkdir` can take the folder and not the vault's file in it,
+         at the disk's path limit or on a share. `rmdir` removes only what is empty. */
+      for (const dir of [path.join(root, ".anydag"), root]) {
+        try {
+          fs.rmdirSync(dir);
+        } catch {
+          /* not made, or not empty: `e` is the error to say */
+        }
+      }
+      throw e;
+    }
   }
 
   /** Why a folder cannot be a vault because of another vault, or null. */

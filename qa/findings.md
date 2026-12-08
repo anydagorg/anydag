@@ -473,7 +473,7 @@ the page does) found F-48.
 | F-43 | PR18 | A body field of the wrong type is read as text and written with (`name: false` makes `false.md`) | input coerced instead of refused | medium | #910, fixed (#990): a field of a type its schema does not take is a 400 naming it, on every route (#425, #556 the same cause) |
 | F-44 | PR18 | A name left out of a body is a 404 for `` or `[object Object]`, not a 400 | input coerced instead of refused | low | #911 |
 | F-45 | PR18 | Five routes answer a 400 their OpenAPI row does not list | wrong contract | low | #912, fixed (#990): every row that reads a JSON body lists its 400 |
-| F-46 | PR18 | A vault path too long for the disk is a 500 | swallowed failure | low | #913 |
+| F-46 | PR18 | A vault path too long for the disk is a 500 | swallowed failure | low | #913, fixed (#913's PR): a 400, *that path is too long*, with nothing opened or made |
 | F-47 | PR18 | A folder made where a file is, or a name through a file, is a 500 | swallowed failure | low | #914, fixed (#914's PR): refused in words, naming the file, with nothing written |
 | F-48 | PR19 | A task set to a project no note has: the route writes it, `task_set` refuses it | wrong state allowed | low | #918 |
 | F-100 | PR18 | A name that is a key of `Object.prototype` (`valueOf`) is a 500 on `retitle` and `project/rename` | swallowed failure | low | #988, fixed (#988's PR): the listing's maps by name have no prototype |
@@ -529,6 +529,7 @@ the page does) found F-48.
 - **Expected:** a 400 in words. **Actual:** 500 "Internal Server Error" (`ENAMETOOLONG`).
 - **Where:** `server/routes/vaults.ts` stats the path without catching it.
 - **Test:** `qa/server/refuse.test.ts` › *F-46*; kept out of the PR18 run (`tooLong`). **Issue:** #913.
+- **Fixed** (#913's PR): both routes answer 400 *that path is too long*, and `create` takes back the folder it made when the disk takes it and not the vault's file in it. F-46 is a plain test, and `tooLong` is gone. The same two routes also answered 500 for a NUL byte, no permission, a read-only disk and a link loop (#1122, found by hand): each is a 400 in words now, held by the test beside F-46.
 
 ### F-47 — A folder made where a file is, or a name through a file, is a 500
 
