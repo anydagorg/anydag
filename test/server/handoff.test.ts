@@ -29,6 +29,17 @@ import { taskOf } from "../../src/note/task";
 import { makeEnv, sweepTemps, write, type Env } from "./helpers";
 
 const TOKEN = "t";
+/**
+ * No coding agent on this machine. With a harness that is not the scripted one, or with none, the
+ * Assistant asks the installed `claude`, `opencode` and `codex` whether they can answer: five
+ * processes one after another on the server's thread, which on a developer's busy machine outlasted a
+ * test's five seconds (#1080). Told where each one is, and that it is not there, it starts none.
+ */
+const NO_CLIS = {
+  ANYDAG_CLAUDE_BIN: "/nonexistent/claude",
+  ANYDAG_OPENCODE_BIN: "/nonexistent/opencode",
+  ANYDAG_CODEX_BIN: "/nonexistent/codex",
+};
 let env: Env;
 let session: Session;
 let assistant: Assistant;
@@ -36,7 +47,7 @@ let server: ServerType;
 let port: number;
 
 async function start(harnesses: Partial<Record<Provider, Harness>>): Promise<void> {
-  session = new Session(env.home, env.vault, "test");
+  session = new Session(env.home, env.vault, "test", { ...process.env, ...NO_CLIS });
   assistant = new Assistant({ session, token: TOKEN, harnesses, scratch: os.tmpdir() });
   const app = createApp({ session, token: TOKEN, page: null, assistant });
   await new Promise<void>((resolve) => {
@@ -312,7 +323,8 @@ describe("a task handed to the Assistant", () => {
     const r = await api("POST", "/__board/task/hand", { name: "Pricing" });
     expect(r.status).toBe(409);
     expect(r.json.code).toBe("no-model");
-    expect(r.json.error).toMatch(/^No model is set up/);
+    /* The why is this file's own, not whatever the machine running it has installed. */
+    expect(r.json.error).toMatch(/^No model is set up: ANYDAG_CLAUDE_BIN .* is not an executable\./);
     expect(bytes("Pricing")).toBe(brief("Three sections.\n"));
     expect((await api("GET", "/__board/chats")).json.chats).toEqual([]);
   });
