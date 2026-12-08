@@ -742,3 +742,59 @@ describe("other calendars (#738)", () => {
     expect(names.filter((n) => n.startsWith("calendar"))).toEqual(["calendar_list", "calendar_range"]);
   });
 });
+
+/* The listing's maps by name, parsed back off the wire: a name `Object.prototype` has is a name like any other (#1118). */
+describe("a name that is a key of `Object.prototype`", () => {
+  const NAMES = ["constructor", "valueOf", "__proto__"];
+  const task = "---\nkind: task\n---\n";
+  const project = (title: string) => `---\ntitle: ${title}\nkind: project\nstate: active\n---\n`;
+
+  it("`task_list` and `project_list` answer when tasks are called that", async () => {
+    for (const name of NAMES) write(env.root, `${name}.md`, task);
+    write(env.root, "Launch.md", project("Launch"));
+    const c = await connect();
+    const listed = await call(c, "task_list");
+    expect(listed.error).toBeUndefined();
+    expect(listed.data.tasks.map((t: any) => [t.name, t.title, t.project, t.milestone]).sort()).toEqual(
+      NAMES.map((n) => [n, n, null, null]).sort(),
+    );
+    const projects = await call(c, "project_list");
+    expect(projects.error).toBeUndefined();
+    expect(projects.data.projects.map((p: any) => [p.name, p.progress.total])).toEqual([["Launch", 0]]);
+  });
+
+  it("and when plain notes are, beside a task", async () => {
+    for (const name of NAMES) write(env.root, `${name}.md`, "Words.\n");
+    write(env.root, "Call.md", task);
+    const c = await connect();
+    expect((await call(c, "task_list")).data.tasks.map((t: any) => t.name)).toEqual(["Call"]);
+    expect((await call(c, "project_list")).data).toEqual({ projects: [] });
+  });
+
+  it("counts a task of each name in its project, and says a milestone it lacks", async () => {
+    write(env.root, "Launch.md", project("Launch"));
+    for (const name of NAMES) write(env.root, `${name}.md`, `${task.slice(0, -4)}project: Launch\nmilestone: Beta\n---\n`);
+    const c = await connect();
+    const [launch] = (await call(c, "project_list")).data.projects;
+    expect(launch.progress.total).toBe(3);
+    expect(launch.problems).toEqual(["3 tasks name the milestone Beta, which Launch does not have."]);
+    expect((await call(c, "project_read", { project: "Launch" })).data.problems).toEqual(launch.problems);
+  });
+
+  it.each(["toString", "constructor", "__proto__"])("finds a project titled `%s` by its title", async (title) => {
+    write(env.root, "Plan.md", project(title));
+    write(env.root, "Call.md", task);
+    const c = await connect();
+    expect((await call(c, "project_set", { project: title, state: "paused" })).error).toBeUndefined();
+    expect(fs.readFileSync(path.join(env.root, "Plan.md"), "utf8")).toContain("state: paused");
+    expect((await call(c, "task_set", { name: "Call", project: title })).error).toBeUndefined();
+    const listed = await call(c, "task_list", { project: title });
+    expect(listed.data.tasks.map((t: any) => [t.name, t.project])).toEqual([["Call", title]]);
+  });
+
+  it("refuses a `project` argument that names none", async () => {
+    write(env.root, "Call.md", task);
+    const c = await connect();
+    for (const name of NAMES) expect((await call(c, "task_list", { project: name })).error).toContain(`no project \`${name}\``);
+  });
+});

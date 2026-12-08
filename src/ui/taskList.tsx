@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from "react";
 
+import { nameMap } from "@/board/nameMap";
 import {
   deleteBoard,
   planTask,
@@ -136,7 +137,7 @@ const same = (a: Task | undefined, b: Task) =>
 
 /** The listing's tasks with what this page has asked for and the list does not say yet. */
 function withPending(tasks: Readonly<Record<string, Task>>, pending: Readonly<Record<string, Task>>): Record<string, Task> {
-  const now: Record<string, Task> = { ...tasks };
+  const now = nameMap<Record<string, Task>>(tasks);
   for (const [name, task] of Object.entries(pending)) if (now[name]) now[name] = task;
   return now;
 }

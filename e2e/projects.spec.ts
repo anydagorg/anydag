@@ -595,3 +595,30 @@ test("a task open beside All tasks is not carried onto Projects", async ({ page 
   await expect(page.locator("[data-dag-taskbeside]")).toHaveCount(0);
   await expect(detailsToggle(page)).toBeDisabled();
 });
+
+/* #1118: the listing's maps are by name, and these three are keys of `Object.prototype`. The name is
+   the vault-relative path, so only a file at the top of the vault has it: only this test writes there. */
+test("All tasks, Projects and a project's page draw files called `constructor`, `valueOf` and `__proto__`", async ({ page }) => {
+  const names = ["constructor", "valueOf", "__proto__"];
+  for (const name of names) {
+    const f = path.join(BOARDS, `${name}.note.md`);
+    fs.writeFileSync(f, "---\nkind: task\nstate: todo\n---\n", { flag: "wx" });
+    made.push(f);
+  }
+  /* Titled like one too, and its one task is in this test's folder. */
+  const project = write("launch", "toString", ["kind: project", "state: active"]);
+  write("copy", "Write the copy", ["kind: task", "state: done", "project: toString"]);
+
+  await page.goto("/?tasks=1");
+  for (const name of names) await expect(page.locator(`[data-dag-task-open="${name}"]`)).toBeVisible({ timeout: 15_000 });
+  await openSidebar(page);
+  await page.locator('[data-dag-sidebar-task-place="projects"]').click();
+  const row = page.locator(`[data-dag-project-row="${project}"]`);
+  await expect(row.locator("[data-dag-project-progress]")).toHaveText("1 of 1 done");
+  await openProject(page, project);
+  await expect(rows(page).locator("[data-dag-task-row]")).toHaveCount(1);
+  /* And a task called one, on its own page. */
+  await page.goto("/?note=constructor");
+  await ready(page);
+  await expect(lineWord(page, "status")).toHaveAttribute("data-dag-fileline-status", "todo");
+});

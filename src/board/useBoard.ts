@@ -7,6 +7,7 @@ import { GUESSED, guessed, shown, tick } from "./guess";
 import { refresher } from "./refresher";
 import type { SavedComponent } from "./library/saved";
 import { locateItems } from "./locate";
+import { namedListing, nameMap } from "./nameMap";
 import { applyPatch, type PatchOp } from "./patch";
 import { parseBoard } from "./parseBoard";
 import { openDoc } from "./prefetch";
@@ -884,7 +885,7 @@ export interface BoardTree {
   sizes: Readonly<Record<string, number>>;
 }
 
-const NO_BOARDS: BoardTree = {
+const NO_BOARDS: BoardTree = namedListing<BoardTree>({
   loaded: false,
   fresh: false,
   boards: [],
@@ -904,7 +905,7 @@ const NO_BOARDS: BoardTree = {
   tables: [],
   files: [],
   sizes: {},
-};
+});
 
 /** The lists of names a tree holds, one per kind — what `namesOf` and `everyFile` read. */
 export type KindLists = Pick<BoardTree, "boards" | "notes" | "quizzes" | "tables" | "files">;
@@ -981,35 +982,39 @@ const joinedOf = (kind: FileKind, change: BoardChange): Joined | undefined | fal
 
 /** `map` with `name` set to `value`, or taken out when it is `undefined`: a copy, as React's state wants. */
 function put<T>(map: Readonly<Record<string, T>>, name: string, value: T | undefined): Record<string, T> {
-  const out = { ...map };
+  const out = nameMap<Record<string, T>>(map);
   if (value === undefined) delete out[name];
   else out[name] = value;
   return out;
 }
 
-/** A listing as the server sent it, or as this browser kept it, with every field it lacks made empty. */
-function treeOf(d: Partial<BoardTree>, fresh: boolean): BoardTree {
+/**
+ * A listing as the server sent it, or as this browser kept it, with every field it lacks made empty —
+ * the one place the page's maps by name are made, with no prototype (`namedListing`, #1118).
+ */
+export function treeOf(d: Partial<BoardTree>, fresh: boolean): BoardTree {
+  const named = namedListing(d) as BoardTree;
   return {
     loaded: true,
     fresh,
     boards: d.boards ?? [],
     folders: d.folders ?? [],
     notes: d.notes ?? [],
-    titles: d.titles ?? {},
-    tasks: d.tasks ?? {},
-    projects: d.projects ?? {},
-    joins: d.joins ?? {},
-    events: d.events ?? {},
-    tags: d.tags ?? {},
+    titles: named.titles,
+    tasks: named.tasks,
+    projects: named.projects,
+    joins: named.joins,
+    events: named.events,
+    tags: named.tags,
     templates: d.templates ?? null,
     ...(typeof d.taskFolder === "string" ? { taskFolder: d.taskFolder } : {}),
-    created: d.created ?? {},
-    ids: d.ids ?? {},
+    created: named.created,
+    ids: named.ids,
     quizzes: d.quizzes ?? [],
-    questions: d.questions ?? {},
+    questions: named.questions,
     tables: d.tables ?? [],
     files: d.files ?? [],
-    sizes: d.sizes ?? {},
+    sizes: named.sizes,
   };
 }
 
@@ -1174,23 +1179,23 @@ export function useBoardList(who: string | null = null): BoardList {
       )
         return;
       setTree((was) => {
-        const titles = { ...was.titles };
+        const titles = nameMap(was.titles);
         if (title === undefined) delete titles[change.name];
         else titles[change.name] = title;
-        const tasks = { ...was.tasks };
+        const tasks = nameMap(was.tasks);
         if (task === undefined) delete tasks[change.name];
         else tasks[change.name] = task;
-        const projects = { ...was.projects };
+        const projects = nameMap(was.projects);
         if (project === undefined) delete projects[change.name];
         else projects[change.name] = project;
         const joins = put(was.joins, change.name, joined);
-        const events = { ...was.events };
+        const events = nameMap(was.events);
         if (event === undefined) delete events[change.name];
         else events[change.name] = event;
-        const questions = { ...was.questions };
+        const questions = nameMap(was.questions);
         if (asks === undefined) delete questions[change.name];
         else questions[change.name] = asks;
-        const tagged = { ...was.tags };
+        const tagged = nameMap(was.tags);
         if (tags === undefined) delete tagged[change.name];
         else tagged[change.name] = tags;
         return { ...was, titles, tasks, projects, joins, events, questions, tags: tagged };

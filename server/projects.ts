@@ -32,7 +32,7 @@ import { retitleViewProjects } from "../src/note/keptview";
 import { inTemplates } from "../src/note/template";
 import type { Session } from "./context";
 import { Http, err, recompute } from "./http";
-import { leafOf } from "./names";
+import { leafOf, nameMap } from "./names";
 import type { Tree } from "./vault";
 import { followViews } from "./views";
 
@@ -170,7 +170,7 @@ export function projectAnswer(tree: Tree, name: string): ProjectAnswer {
   const project = tree.projects[name]!;
   const names = namesOf(tree);
   const tasks: ProjectTask[] = [];
-  const taskJoins: Record<string, NonNullable<Tree["joins"][string]>> = {};
+  const taskJoins = nameMap<Tree["joins"]>();
   for (const [member, join] of Object.entries(tree.joins)) {
     const task = tree.tasks[member];
     if (!task || memberOf(join, names) !== name) continue;

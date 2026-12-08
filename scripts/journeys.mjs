@@ -288,7 +288,7 @@ export const JOURNEYS = {
     paths: ["src/note/project.ts", "server/routes/projects.ts", "server/projects.ts", "src/ui/{Project,project}*"],
     specs: ["projects.spec.ts"],
     qa: [],
-    bar: { B1: true, B2: true, B3: 1109, B4: 1111, B5: 1106 },
+    bar: { B1: true, B2: true, B3: 1109, B4: 1111, B5: 1106, B6: true },
   },
   "J-EVENTS": {
     paths: [
