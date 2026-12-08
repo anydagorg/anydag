@@ -844,14 +844,14 @@ export function NoteView({
     [askAgain, unsavedHere, flush, adopt],
   );
   const appendLog = useCallback(
-    async (lines: readonly string[]): Promise<boolean> => {
-      let ok = true;
+    async (lines: readonly string[]): Promise<string | null> => {
+      let refused: string | null = null;
       await serial(async () => {
         const name = nameRef.current;
-        for (const line of lines) ok = (await logTask(name, line)) && ok;
+        for (const line of lines) refused = (await logTask(name, line)) ?? refused;
         await readBack(name);
       });
-      return ok;
+      return refused;
     },
     [serial, readBack],
   );
@@ -1127,7 +1127,7 @@ export function NoteView({
         return LOCK_HINT;
       }
       await flush(false);
-      return (await appendLog([text])) ? null : "The line was not added: the server refused it. Try again.";
+      return appendLog([text]);
     },
     [flush, appendLog],
   );

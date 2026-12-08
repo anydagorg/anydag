@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { NotebookPen, Plus } from "lucide-react";
 import { useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { BoardTree } from "@/board/useBoard";
@@ -10,6 +10,7 @@ import { LOCK_HINT } from "@/settings/lock";
 import { middle } from "@/ui/tabs/intent";
 
 import { ListRow } from "./ListRow";
+import { NotDoneToast } from "./NotMade";
 import { StatusButton } from "./TaskGlyph";
 import type { ParentLine } from "./TaskPanel";
 
@@ -92,8 +93,9 @@ function SectionHead({ id, children, count }: { id: string; children: ReactNode;
 
 /**
  * A field at the foot of a section that adds one thing on Enter: a sub-task's title, a line of the
- * log. Escape empties it, then leaves it. What the server refused is said under it, and the words
- * stay so nothing typed is lost.
+ * log. Escape empties it, then leaves it. What did not land is said by `problem`, under the field
+ * unless it says otherwise, and the words stay so nothing typed is lost. The words are the section's,
+ * which keeps the field drawn while it holds any: a lock that arrives takes no typing with it.
  */
 function AddField({
   label,
@@ -102,6 +104,9 @@ function AddField({
   editable,
   locked,
   icon,
+  text,
+  setText,
+  problem = underField,
   onAdd,
 }: {
   label: string;
@@ -110,10 +115,12 @@ function AddField({
   editable: boolean;
   locked: boolean;
   icon?: ReactNode;
+  text: string;
+  setText(next: string): void;
+  problem?(why: string, text: string, retry: () => void, dismiss: () => void): ReactNode;
   /** Resolves to why it was refused, or `null` once it landed. */
   onAdd(text: string): Promise<string | null>;
 }) {
-  const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
   const submit = async () => {
@@ -155,14 +162,37 @@ function AddField({
           {...hook}
         />
       </label>
-      {refused ? (
-        <p className="dag-tasksec__refused" role="alert" data-dag-tasksec-refused="">
-          {refused}
-        </p>
-      ) : null}
+      {refused
+        ? problem(
+            refused,
+            text,
+            () => void submit(),
+            () => setRefused(null),
+          )
+        : null}
     </div>
   );
 }
+
+const underField = (why: string) => (
+  <p className="dag-tasksec__refused" role="alert" data-dag-tasksec-refused="">
+    {why}
+  </p>
+);
+
+/** A line the log did not take: the one toast, with *Try again*, the words still in the field. */
+const lineNotAdded = (why: string, text: string, retry: () => void, dismiss: () => void) => (
+  <NotDoneToast
+    icon={NotebookPen}
+    lead="Not added to the log"
+    name={text.trim()}
+    why={why}
+    data={{ "data-dag-tasklog-problem": "" }}
+    retryData={{ "data-dag-tasklog-retry": "" }}
+    onRetry={retry}
+    onDismiss={dismiss}
+  />
+);
 
 /**
  * The sub-tasks as rows (`ListRow`, the one list row): the mark, which finishes or reopens that task,
@@ -186,7 +216,9 @@ export function SubtaskSection({
 }) {
   const { rows, count } = subtasks;
   const id = useId();
-  if (!rows.length && locked) return null;
+  const [text, setText] = useState("");
+  const noField = locked && !text;
+  if (!rows.length && noField) return null;
   return (
     <section className="dag-tasksec" aria-labelledby={id} data-dag-subtasks={rows.length}>
       <SectionHead id={id} count={count ? `${count.done} of ${count.total}` : undefined}>
@@ -236,8 +268,10 @@ export function SubtaskSection({
           ))}
         </ul>
       ) : null}
-      {locked ? null : (
+      {noField ? null : (
         <AddField
+          text={text}
+          setText={setText}
           label="Add a sub-task"
           placeholder="Add a sub-task"
           hook={{ "data-dag-subtask-add": "" }}
@@ -282,7 +316,9 @@ export function TaskLogSection({
 }) {
   const entries: LogEntry[] = useMemo(() => (log ? (logOf(log) ?? []) : []), [log]);
   const id = useId();
-  if (!entries.length && locked) return null;
+  const [text, setText] = useState("");
+  const noField = locked && !text;
+  if (!entries.length && noField) return null;
   return (
     <section className="dag-tasksec dag-tasklog" aria-labelledby={id} data-dag-tasklog={entries.length}>
       <SectionHead id={id}>Log</SectionHead>
@@ -302,8 +338,11 @@ export function TaskLogSection({
           ))}
         </ol>
       ) : null}
-      {locked ? null : (
+      {noField ? null : (
         <AddField
+          text={text}
+          setText={setText}
+          problem={lineNotAdded}
           label="Add a line to the log"
           placeholder="Add a line"
           hook={{ "data-dag-tasklog-add": "" }}

@@ -472,7 +472,129 @@ const move: Column = {
   },
 };
 
-const COLUMNS: readonly Column[] = [note, boardInPlace, boardPanel, table, quiz, task, event, project, settings, rename, move];
+/* A task's other writes (#1115): its state from its menu, a line of its log, and a relation. */
+
+/** A task, and one for it to wait on, named by the check's own folder so the picker finds only that one. */
+const waitedOn = (folder: string) => `Waited on ${folder}`;
+const choreRow = ({ page, folder }: Cell) => page.locator(`[data-dag-task-row="${folder}/chore"]`);
+const choreFile = ({ dir }: Cell) => path.join(dir, "chore.note.md");
+
+/** Nothing of the write is in the file; one somebody else sent to the trash is not there to read. */
+function unwritten(cell: Cell, line: string): void {
+  if (fs.existsSync(choreFile(cell))) expect(fs.readFileSync(choreFile(cell), "utf8"), "nothing was written").not.toContain(line);
+}
+
+const chore = {
+  journey: "J-TASKS",
+  setup: ({ dir, folder }: Cell) => {
+    const text = (title: string, number: number) =>
+      `---\ntitle: ${title}\nkind: task\nnumber: ${number}\nstate: todo\n---\n\nWhat there is to do.\n`;
+    fs.writeFileSync(path.join(dir, "chore.note.md"), text("Chore", 88_001));
+    fs.writeFileSync(path.join(dir, "other.note.md"), text(waitedOn(folder), 88_002));
+  },
+  file: (cell: Cell) => ({ path: choreFile(cell), name: `${cell.folder}/chore`, kind: "note" }),
+};
+
+/** All tasks, with the task's row on it. */
+const onItsRow = {
+  ...chore,
+  visit: ({ page }: Cell) => page.goto("/?tasks=1").then(() => undefined),
+  settle: (cell: Cell) => expect(choreRow(cell)).toBeVisible({ timeout: 15_000 }),
+  isRead: (url: URL) => url.pathname === "/__board/list",
+};
+
+/** The row's menu, opened by its `⋯`. */
+const rowMenu = async (cell: Cell) => {
+  await choreRow(cell).hover();
+  await cell.page.locator(`[data-dag-task-more="${cell.folder}/chore"]`).click();
+};
+
+const taskWrites: readonly Column[] = [
+  /* The state, picked in the row's menu. What was chosen is kept by the notice's *Try again*; the row says what the file says. */
+  {
+    ...onItsRow,
+    name: "task state",
+    isWrite: (r) => post(r, "/__board/task"),
+    async enter(cell) {
+      await rowMenu(cell);
+      await expect(cell.page.locator('[data-dag-task-menu-status="done"]')).toBeVisible();
+    },
+    commit: ({ page }) => page.locator('[data-dag-task-menu-status="done"]').click(),
+    async kept(cell) {
+      if (!fs.existsSync(choreFile(cell))) return;
+      await expect(choreRow(cell).locator("[data-dag-task-status]")).toHaveAttribute("data-dag-task-status", "todo", {
+        timeout: 2_000,
+      });
+      unwritten(cell, "state: done");
+    },
+  },
+  /* A relation: *Blocked by…*, the other task typed in the picker, and Enter. */
+  {
+    ...onItsRow,
+    name: "task relation",
+    isWrite: (r) => post(r, "/__board/task/blocked-by"),
+    async enter(cell) {
+      await rowMenu(cell);
+      await cell.page.locator('[data-dag-task-menu-relation="blocked-by"]').click();
+      await cell.page.locator("[data-dag-taskpick-field]").fill(waitedOn(cell.folder));
+      await expect(cell.page.locator('[data-dag-taskpick="88002"]')).toBeVisible();
+    },
+    commit: ({ page }) => page.locator("[data-dag-taskpick-field]").press("Enter"),
+    async kept(cell) {
+      await expect(cell.page.locator("[data-dag-taskpick-field]")).toHaveValue(waitedOn(cell.folder), { timeout: 2_000 });
+      unwritten(cell, "blocked-by:");
+    },
+  },
+  /* A line of the log, typed on the task's page. */
+  {
+    ...chore,
+    name: "task log",
+    visit: ({ page, folder }) => page.goto(`/?note=${folder}/chore`).then(() => undefined),
+    async settle({ page }) {
+      await ready(page);
+      await expect(page.locator("[data-dag-tasklog-add]")).toBeVisible();
+    },
+    isRead: (url) => getsKind(url, "note"),
+    isWrite: (r) => post(r, "/__board/task/log"),
+    enter: ({ page }, text) => page.locator("[data-dag-tasklog-add]").fill(text),
+    commit: ({ page }) => page.locator("[data-dag-tasklog-add]").press("Enter"),
+    async kept(cell, text) {
+      await expect(cell.page.locator("[data-dag-tasklog-add]")).toHaveValue(text, { timeout: 2_000 });
+      unwritten(cell, text);
+    },
+  },
+  /* The same line, typed over the list: `L` on the task's row. */
+  {
+    ...onItsRow,
+    name: "task log, from the list",
+    isWrite: (r) => post(r, "/__board/task/log"),
+    async enter({ page, folder }, text) {
+      await page.locator(`[data-dag-task-open="${folder}/chore"]`).focus();
+      await page.keyboard.press("l");
+      await page.locator("[data-dag-tasklog-field]").fill(text);
+    },
+    commit: ({ page }) => page.locator("[data-dag-tasklog-field]").press("Enter"),
+    async kept(cell, text) {
+      await expect(cell.page.locator("[data-dag-tasklog-field]")).toHaveValue(text, { timeout: 2_000 });
+      unwritten(cell, text);
+    },
+  },
+];
+
+const COLUMNS: readonly Column[] = [
+  note,
+  boardInPlace,
+  boardPanel,
+  table,
+  quiz,
+  task,
+  event,
+  project,
+  settings,
+  rename,
+  move,
+  ...taskWrites,
+];
 
 /* ----------------------------------------------------------------------------------- the known */
 
@@ -484,6 +606,10 @@ const KNOWN: Record<string, string> = {
   "J-SETTINGS · Settings · refused": "#616: a refused preferences save is treated as saved",
   "J-SETTINGS · Settings · server gone": "#616: a refused preferences save is treated as saved",
 };
+
+/** Why a task's one-line writes have no `stale` row. */
+const NO_BASE =
+  "the write names a task and carries no base: the server writes its line over the text that is there (`recompute`)";
 
 /** The cells that are not drawn, and why: a row that cannot happen to that column. */
 const NOT_A_CELL: Record<string, string> = {
@@ -498,6 +624,10 @@ const NOT_A_CELL: Record<string, string> = {
     "the lock keeps the vault's files; Settings stays open and working while it is on (`lock.md`)",
   "J-FILES · rename · stale": "a rename names a file and does not write its text: it carries no base",
   "J-FILES · move · stale": "a move names a file and does not write its text: it carries no base",
+  "J-TASKS · task state · stale": NO_BASE,
+  "J-TASKS · task relation · stale": NO_BASE,
+  "J-TASKS · task log · stale": NO_BASE,
+  "J-TASKS · task log, from the list · stale": NO_BASE,
 };
 
 /* ---------------------------------------------------------------------------------- the checks */

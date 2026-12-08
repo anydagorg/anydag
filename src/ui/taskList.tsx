@@ -11,7 +11,15 @@ import {
   type RefObject,
 } from "react";
 
-import { deleteBoard, planTask, setTask, setTaskRelation, type BoardTree, type TrashEntry } from "@/board/useBoard";
+import {
+  deleteBoard,
+  planTask,
+  setTask,
+  setTaskRelation,
+  type BoardTree,
+  type RelationRefused,
+  type TrashEntry,
+} from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
 import { planChangeFor, type PlanChange, type PlanNow } from "@/note/plan";
 import { folderOf, memberOf, type Project } from "@/note/project";
@@ -26,11 +34,12 @@ import {
   type TaskChange,
   type TaskState,
 } from "@/note/task";
-import { refuseLocked, useLocked } from "@/settings/lock";
+import { isLocked, mayEdit, refuseLocked, useLocked } from "@/settings/lock";
 
 import { Button } from "./controls";
 import { escapeFor } from "./escape";
 import { NewTaskDialog, type NewTaskDraft } from "./NewTask";
+import { NotDoneToast } from "./NotMade";
 import { tagMatches, type TagFilter } from "./tagFilter";
 import type { Split } from "./TaskBeside";
 import { useNewTaskCommand, useTaskCommands } from "./taskCommands";
@@ -178,15 +187,26 @@ interface Notice {
   undo?: () => void;
 }
 
+/** A change that did not land: what was not done to which task, why, and the same write again. */
+interface Failed {
+  lead: string;
+  name: string;
+  why: string;
+  retry(): void;
+}
+
 /**
  * Every change these pages make: shown at once, let go of when the list agrees, put back if the write
- * was refused. A check also holds its row where it was, with an Undo, until its toast goes.
+ * was refused, which the one toast says with *Try again*. A check also holds its row where it was, with
+ * an Undo, until its toast goes. **Each write asks the lock here** (#624): a menu, a toast's Undo or a
+ * date picker opened before the lock keeps its closures, and the floor is what holds then.
  */
 export function useTaskWrites(list: BoardTree) {
   /* What this page has asked for and the list does not say yet, by name. */
   const [pending, setPending] = useState<Record<string, Task>>({});
   const [settling, setSettling] = useState<Settling | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [failed, setFailed] = useState<Failed | null>(null);
   const { weekStart } = usePlanNow();
   /* The tasks as the page has them now, for a move's writes and its Undo made later (#729). */
   const latest = useRef(list);
@@ -202,6 +222,7 @@ export function useTaskWrites(list: BoardTree) {
   }, [list.tasks]);
 
   const send = useCallback(async (name: string, want: Task, write: () => Promise<Task | null | undefined>) => {
+    if (isLocked()) return refuseLocked() || undefined;
     setPending((had) => ({ ...had, [name]: want }));
     const got = await write();
     setPending((had) => {
@@ -213,10 +234,25 @@ export function useTaskWrites(list: BoardTree) {
     });
     return got;
   }, []);
-  const change = useCallback(
-    (row: Row, next: TaskChange, refused?: (said: string) => void) =>
+  /* *Try again* of a change that failed: it stays up while the app is locked, which refuses it. */
+  const fail = useCallback((lead: string, name: string, why: string, again: () => void) => {
+    const retry = () => {
+      if (!mayEdit()) return;
+      setFailed(null);
+      again();
+    };
+    setFailed({ lead, name, why, retry });
+  }, []);
+  const write = useCallback(
+    (row: Row, next: TaskChange, refused: (said: string) => void) =>
       send(row.name, changedTask(row.task, next, today()), () => setTask(row.name, next, refused)),
     [send],
+  );
+  const change = useCallback(
+    function change(row: Row, next: TaskChange, lead = "Not changed"): Promise<Task | null | undefined> {
+      return write(row, next, (why) => fail(lead, row.title, why, () => void change(row, next, lead)));
+    },
+    [write, fail],
   );
   /* The columns and the groups take a handler that returns nothing; the answer arrives through `pending`. */
   const onChange = useCallback(
@@ -271,6 +307,7 @@ export function useTaskWrites(list: BoardTree) {
      goes, or a card dropped on a board's column (#732), which is `moved` there at once. */
   const onCheck = useCallback(
     (row: Row, to: TaskState, moved?: boolean) => {
+      if (!mayEdit()) return;
       setSettling((had) => ({
         name: row.name,
         title: row.title,
@@ -278,11 +315,8 @@ export function useTaskWrites(list: BoardTree) {
         to,
         moved,
       }));
-      /* A card that had moved at once goes back, and says why in the words of what refused it. */
-      const said = moved
-        ? (why: string) => setNotice({ text: `${row.title} did not move to ${STATE_LABEL[to]}. ${why}` })
-        : undefined;
-      void change(row, { state: to }, said).then((got) => {
+      /* A card that had moved at once goes back, and the toast says where it did not go. */
+      void change(row, { state: to }, moved ? `Not moved to ${STATE_LABEL[to]}` : undefined).then((got) => {
         /* Refused: there is nothing to undo, and the task goes back by itself. */
         if (got === undefined) setSettling((had) => (had?.name === row.name ? null : had));
       });
@@ -292,17 +326,21 @@ export function useTaskWrites(list: BoardTree) {
 
   /* One change to several tasks: a write each, and a word at the foot for the ones refused. */
   const changeAll = useCallback(
-    async (targets: Row[], next: TaskChange) => {
+    async function changeAll(targets: Row[], next: TaskChange): Promise<void> {
+      if (!mayEdit()) return;
       if (targets.length === 1) return void change(targets[0]!, next);
-      const got = await Promise.all(targets.map((r) => change(r, next)));
-      const refused = got.filter((g) => !g).length;
-      if (refused) setNotice({ text: `${refused} of ${targets.length} tasks could not be changed. Try again.` });
+      let why = "";
+      const got = await Promise.all(targets.map((r) => write(r, next, (said) => (why = said))));
+      const left = targets.filter((_, i) => !got[i]);
+      if (left.length && why)
+        fail("Not changed", `${left.length} of ${targets.length} tasks`, why, () => void changeAll(left, next));
     },
-    [change],
+    [change, write, fail],
   );
   /* A project is a line (#719): putting tasks in one writes each one's `project:` line, and no file moves. */
   const moveAll = useCallback(
     async (targets: Row[], project: string | null) => {
+      if (!mayEdit()) return;
       const called = project ? (list.titles[project] ?? leaf(project)) : null;
       const moving = targets.filter((r) => (r.project?.name ?? null) !== project);
       const got = await Promise.all(moving.map((r) => setTask(r.name, { project: called, milestone: null })));
@@ -333,7 +371,7 @@ export function useTaskWrites(list: BoardTree) {
    */
   const move = useCallback(
     async (verdict: Verdict | null, held: readonly Row[] = []): Promise<void> => {
-      if (!verdict) return;
+      if (!verdict || !mayEdit()) return;
       setSettling(null);
       if (isRefused(verdict)) return setNotice({ text: verdict.refused });
       const [first, ...rest] = verdict.writes;
@@ -360,7 +398,8 @@ export function useTaskWrites(list: BoardTree) {
       });
       const text = movedWords(verdict.said, moved, verdict.writes.length);
       if (!moved.done) return setNotice({ text });
-      setNotice({ text, undo: () => void moved.undo().then((left) => left && setNotice({ text: leftWords(left) })) });
+      const undo = () => void moved.undo().then((left) => left && setNotice({ text: leftWords(left) }));
+      setNotice({ text, undo: () => void (mayEdit() && undo()) });
     },
     [answer, send, landed, weekStart],
   );
@@ -374,6 +413,8 @@ export function useTaskWrites(list: BoardTree) {
     setSettling,
     notice,
     setNotice,
+    failed,
+    setFailed,
     change,
     onChange,
     plan,
@@ -902,10 +943,10 @@ function RelationPicker({
     [list.tasks, list.titles, held],
   );
   /* Several: what dropping them on that task would do, writes and refusals alike. */
-  const under = async (other: number | null): Promise<string | null> => {
+  const under = async (other: number | null): Promise<RelationRefused | null> => {
     const parent = choices.find((c) => c.task.number === other);
     const verdict = parent ? dropOf(held!, { kind: "task", ...parent }, now, list.tasks) : null;
-    if (verdict && isRefused(verdict)) return verdict.refused;
+    if (verdict && isRefused(verdict)) return { error: verdict.refused, choice: true };
     void writes.move(verdict, held!);
     return null;
   };
@@ -920,7 +961,7 @@ function RelationPicker({
           ? under
           : async (other) => {
               const got = await setTaskRelation(row.name, relation, other);
-              if ("error" in got) return got.error;
+              if ("error" in got) return got;
               writes.landed(row.name, got.task);
               return null;
             }
@@ -1131,6 +1172,18 @@ export function TaskLayers<M extends UpMenu>({
         <NewTaskDialog initial={{ ...dialog.draft, title: "" }} projects={projects} onClose={dialog.onClose} onMade={onMade} />
       ) : null}
       {writes.logging ? <TaskLogLine writes={writes} /> : null}
+      {writes.failed ? (
+        <NotDoneToast
+          icon={CircleAlert}
+          lead={writes.failed.lead}
+          name={writes.failed.name}
+          why={writes.failed.why}
+          data={{ "data-dag-task-refused": "" }}
+          retryData={{ "data-dag-task-retry": "" }}
+          onRetry={writes.failed.retry}
+          onDismiss={() => writes.setFailed(null)}
+        />
+      ) : null}
       <TaskToasts writes={writes} byName={byName} />
     </>
   );

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { BOARDS, openSearch } from "./boards";
 import { lineWord } from "./fileline";
-import { expect, test, type Page } from "./fixture";
+import { expect, test, type Page, type Route } from "./fixture";
 import { filterTasks, openTaskFilter, shutTaskFilter, tasksLayout } from "./header";
 import { pageMore } from "./more";
 import { openSidebar } from "./sidebar";
@@ -1156,4 +1156,83 @@ test("a note with only a status is a note, and opening it writes nothing", async
   await ready(page);
   await expect(page.locator("[data-dag-taskbar]")).toHaveCount(0);
   expect(read("old")).toBe(before);
+});
+
+/* #624: what was open when the lock arrived still asks it before it writes. */
+test("a dialog or a menu open when the app locks cannot write, and does once it is unlocked", async ({ page }, info) => {
+  const title = `Locked ${info.testId}`;
+  const top = path.join(BOARDS, "Tasks", `${title}.md`);
+  made.push(top);
+  const pill = page.locator("[data-dag-readonly]");
+  const lock = async () => {
+    await page.keyboard.press("Control+Shift+L");
+    await expect(pill).toHaveAttribute("data-dag-readonly", "on");
+  };
+  const unlock = async () => {
+    await page.keyboard.press("Control+Shift+L");
+    await expect(pill).toHaveCount(0);
+  };
+
+  const row = write("menu", "Pick me", ["kind: task", "state: todo"]);
+  const before = read("menu");
+  await tasksPage(page, row);
+  await page.keyboard.press("c");
+  await page.locator("[data-dag-task-dialog-title]").fill(title);
+  await lock();
+  await page.locator("[data-dag-task-dialog-create]").click();
+  await expect(page.locator("[data-dag-task-dialog-title]")).toHaveValue(title);
+  await expect(page.locator("[data-dag-task-dialog-readonly]")).toBeVisible();
+  await expect(page.locator("[data-dag-readonly-shake]")).toBeVisible();
+  expect(fs.existsSync(top)).toBe(false);
+  await unlock();
+  await page.locator("[data-dag-task-dialog-create]").click();
+  await expect.poll(() => fs.existsSync(top)).toBe(true);
+  /* The file is there before the page has its answer: until the dialog goes, the page behind is inert. */
+  await expect(page.locator("[data-dag-task-dialog]")).toHaveCount(0);
+
+  /* The status, priority, due date and project menus, each opened before the lock. */
+  const open = () => page.locator(`[data-dag-task-open="${row}"]`).focus();
+  for (const [key, pick] of [
+    ["s", '[data-dag-task-menu-status="done"]'],
+    ["p", '[data-dag-task-menu-priority="high"]'],
+    ["d", '[data-dag-task-menu-due="today"]'],
+    ["m", '[data-dag-task-menu-project=""]'],
+  ] as const) {
+    await open();
+    await page.keyboard.press(key);
+    await expect(page.locator(pick)).toBeVisible();
+    await lock();
+    await page.locator(pick).click();
+    await expect(page.locator("[data-dag-readonly-shake]")).toBeVisible();
+    await expect(page.locator(`[data-dag-task-row="${row}"] [data-dag-task-status]`)).toHaveAttribute(
+      "data-dag-task-status",
+      "todo",
+    );
+    expect(read("menu")).toBe(before);
+    await unlock();
+  }
+  await open();
+  await page.keyboard.press("s");
+  await page.locator('[data-dag-task-menu-status="done"]').click();
+  await expect.poll(() => read("menu")).toContain("\nstate: done\n");
+});
+
+/* #1115: a change the server refused is said by the one toast, whose Try again makes it. */
+test("a state the server refused is said with Try again, which writes it", async ({ page }) => {
+  expected = [/status of 400/];
+  const row = write("again", "Send the invoice", ["kind: task", "state: todo"]);
+  await tasksPage(page, row);
+  const refuse = (route: Route) =>
+    route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "e2e: refused" }) });
+  await page.route("**/__board/task*", refuse);
+  await page.locator(`[data-dag-task-row="${row}"]`).hover();
+  await page.locator(`[data-dag-task-more="${row}"]`).click();
+  await page.locator('[data-dag-task-menu-status="in-progress"]').click();
+  const toast = page.locator("[data-dag-task-refused]");
+  await expect(toast).toContainText("Not changed: Send the invoice. e2e: refused");
+  expect(read("again")).toContain("\nstate: todo\n");
+  await page.unroute("**/__board/task*", refuse);
+  await toast.locator("[data-dag-task-retry]").click();
+  await expect.poll(() => read("again")).toContain("\nstate: in-progress\n");
+  await expect(toast).toHaveCount(0);
 });

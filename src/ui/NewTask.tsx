@@ -15,7 +15,7 @@ import {
   type Priority,
   type TaskState,
 } from "@/note/task";
-import { LOCK_HINT, refuseLocked } from "@/settings/lock";
+import { LOCK_HINT, mayEdit, refuseLocked, useLocked } from "@/settings/lock";
 
 import { Button, IconButton } from "./controls";
 import { Dialog } from "./Dialog";
@@ -384,7 +384,8 @@ export function TaskDialogHead({
  * The New task dialog: a title, a description, the four pills, and *Keep this open for the next
  * one*. Enter in the title makes it (ctrl+Enter anywhere), *Create and open* opens it as a press on
  * its row does — beside the list where there is room (#727). The description is the note's body,
- * written as it is typed — Markdown, the note's own.
+ * written as it is typed — Markdown, the note's own. Locked while it is up (#624), it says it is read
+ * only, makes nothing and keeps what was typed.
  */
 export function NewTaskDialog({
   initial,
@@ -403,11 +404,13 @@ export function NewTaskDialog({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const title = useRef<HTMLInputElement>(null);
+  const locked = useLocked();
+  const blocked = locked ? { "data-dag-readonly-blocked": "", title: LOCK_HINT } : {};
 
   useEffect(() => title.current?.focus(), []);
 
   const make = async (open: boolean) => {
-    if (!draft.title.trim() || busy) return;
+    if (!draft.title.trim() || busy || !mayEdit()) return;
     setBusy(true);
     setProblem(null);
     const made = await makeTask(draft, projects, description);
@@ -468,6 +471,11 @@ export function NewTaskDialog({
             {problem}
           </p>
         ) : null}
+        {locked ? (
+          <p className="dag-task-dialog__readonly" role="status" data-dag-task-dialog-readonly="">
+            {LOCK_HINT}
+          </p>
+        ) : null}
       </div>
       <footer className="dag-settings__foot dag-task-dialog__foot">
         <label className="dag-task-dialog__keep">
@@ -475,12 +483,13 @@ export function NewTaskDialog({
           Keep this open for the next one
         </label>
         <span className="dag-toolbar__spacer" />
-        <Button data-dag-task-dialog-open="" disabled={busy || !draft.title.trim()} onClick={() => void make(true)}>
+        <Button data-dag-task-dialog-open="" {...blocked} disabled={busy || !draft.title.trim()} onClick={() => void make(true)}>
           Create and open
         </Button>
         <Button
           variant="primary"
           data-dag-task-dialog-create=""
+          {...blocked}
           disabled={busy || !draft.title.trim()}
           onClick={() => void make(false)}
         >

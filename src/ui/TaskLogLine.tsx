@@ -1,23 +1,27 @@
+import { NotebookPen } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { logTask } from "@/board/useBoard";
+import { isLocked, refuseLocked } from "@/settings/lock";
 
 import { Dialog } from "./Dialog";
 import { FieldClose } from "./fieldList";
+import { NotDoneToast } from "./NotMade";
 import type { TaskWrites } from "./taskList";
 
 /**
  * **`L`: a line for the log** (#729, decision T6.0), typed over the list for the task in hand or for
  * every task of the selection, and appended by `POST /__board/task/log` — the log's one write, which
  * adds the line at the file's end. Enter adds it; Escape leaves with nothing written. A task that
- * refused keeps the dialog up, with the words still there and only those left to ask again.
+ * refused keeps the dialog up, with the words still there and only those left to ask again, and the
+ * one toast says why. Locked while it is up, Enter is refused and the words stay.
  */
 export function TaskLogLine({ writes }: { writes: TaskWrites }) {
   const logging = writes.logging!;
   const [rows, setRows] = useState(logging.rows);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [refused, setRefused] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ about: string; why: string } | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const about = rows.length === 1 ? rows[0]!.title : `${rows.length} tasks`;
 
@@ -33,14 +37,15 @@ export function TaskLogLine({ writes }: { writes: TaskWrites }) {
   const add = async () => {
     const line = text.trim();
     if (!line || busy) return;
+    if (isLocked()) return void refuseLocked();
     setBusy(true);
     setRefused(null);
-    const done = await Promise.all(rows.map((r) => logTask(r.name, line).catch(() => false)));
-    const left = rows.filter((_, i) => !done[i]);
+    const said = await Promise.all(rows.map((r) => logTask(r.name, line)));
+    const left = rows.filter((_, i) => said[i] !== null);
     setBusy(false);
     if (left.length) {
       setRows(left);
-      setRefused(`The line could not be added to ${left.length === 1 ? left[0]!.title : `${left.length} tasks`}. Try again.`);
+      setRefused({ about: left.length === 1 ? left[0]!.title : `${left.length} tasks`, why: said.find((s) => s !== null)! });
       return;
     }
     close();
@@ -77,9 +82,16 @@ export function TaskLogLine({ writes }: { writes: TaskWrites }) {
         <FieldClose onClose={close} />
       </div>
       {refused ? (
-        <p className="dag-panel__empty dag-taskpick__problem" role="alert" data-dag-tasklog-problem="">
-          {refused}
-        </p>
+        <NotDoneToast
+          icon={NotebookPen}
+          lead="Not added to the log"
+          name={refused.about}
+          why={refused.why}
+          data={{ "data-dag-tasklog-problem": "" }}
+          retryData={{ "data-dag-tasklog-retry": "" }}
+          onRetry={() => void add()}
+          onDismiss={() => setRefused(null)}
+        />
       ) : null}
       <p className="dag-panel__count">Enter adds it, with today’s date.</p>
     </Dialog>
