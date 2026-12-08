@@ -282,10 +282,13 @@ test("an event's when opens a card whose names act on the control beside them, a
   const when = lineWord(page, "when");
   await expect(when).toHaveAttribute("data-dag-fileline-when", "timed", { timeout: 15_000 });
 
-  /* The word is a control: the keyboard opens its card, and the focus goes to the card's first control. */
+  /* The word is a control: the keyboard opens its card, and the focus goes to the card's first control.
+     It is drawn refused while the text is read-only and the editor is still loading, and a refused
+     button does not take the focus — `focus()` does not wait for it the way a click does (#985). */
+  await expect(when).toBeEnabled();
   await page.keyboard.press("Shift");
   await when.focus();
-  expect(await when.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+  await expect(when).not.toHaveCSS("box-shadow", "none");
   await page.keyboard.press("Enter");
   const card = page.locator('[data-dag-fileline-card="when"]');
   await expect(card).toBeVisible();
