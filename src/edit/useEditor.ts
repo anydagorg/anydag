@@ -674,6 +674,8 @@ export interface Editor {
    * Returns the way to let go.
    */
   holdDraft(flush: () => void): () => void;
+  /** Send what every held draft holds, now: what the page writes before the sidebar moves its board (#1068). */
+  sendDrafts(): void;
   /**
    * Change several things about an item at once — its type, its body, its fence attributes.
    *
@@ -4118,6 +4120,7 @@ export function useEditor({
     [commit],
   );
   const holdDraft = useCallback((flush: () => void) => history.draft(flush), [history]);
+  const sendDrafts = useCallback(() => history.sendDrafts(), [history]);
   const setAttrs = useCallback(
     (id: string, attrs: Record<string, AttrValue | null>) =>
       void commit([{ id, attrs }], `attrs:${id}:${Object.keys(attrs).join(",")}`),
@@ -4704,6 +4707,7 @@ export function useEditor({
     leave,
     setBody,
     holdDraft,
+    sendDrafts,
     setAttrs,
     setMeta,
     repair,

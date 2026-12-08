@@ -119,7 +119,7 @@ export class History {
   step(dir: "undo" | "redo", page: Mover): Promise<void> {
     /* What is typed and not sent goes now, so it is a write like the others, and the edit before
        it is never the one taken back (#603). */
-    for (const flush of [...this.drafts]) flush();
+    this.sendDrafts();
     const before = [this.moving, ...this.writes];
     const run = Promise.allSettled(before).then(async () => {
       const current = page.current();
@@ -150,6 +150,15 @@ export class History {
   draft(flush: () => void): () => void {
     this.drafts.add(flush);
     return () => void this.drafts.delete(flush);
+  }
+
+  /**
+   * Send what every draft holds now. Undo and Redo do it before they choose (#603), and the page
+   * before the sidebar moves its board (#1068): each draft's write is queued on the board as it is
+   * called, so what waits for the board's queue waits for it too.
+   */
+  sendDrafts(): void {
+    for (const flush of [...this.drafts]) flush();
   }
 
   /** Break a coalescing run: the next write with the same key starts a fresh entry. */

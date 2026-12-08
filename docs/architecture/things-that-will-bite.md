@@ -748,6 +748,11 @@
   after the first paint, wiping a pick made in that moment. Both passed alone and failed one run in
   four beside another spec. One listener for the component's life, registered in a
   `useLayoutEffect` and reading a ref, and a reset that skips the list it started with.
+- **A dialog that takes the focus after the paint loses the first key the same way.** A dialog hears
+  Escape only while the focus is inside it, and the frame (`ui/Dialog.tsx`) moved it there in a
+  `useEffect`: drawn first, focused 80 ms later (186 at worst) on a loaded machine, and an Escape in between
+  went to the button that opened it. Settings stayed up in 24 of 200 runs (#1071). It takes the focus
+  in a `useLayoutEffect`; whatever must hear a key on a surface just drawn is set up there.
 - **An embed is a card until the index says what its id is, and a snapshot page has not asked yet.**
   On the editor's page the index is up long before anybody presses Export; under `?snapshot=1`,
   which is how `anydag note export` opens a note, it was not — so the first PDF from a terminal had
@@ -981,7 +986,9 @@
   **Its start is a walk and then a watch**, so a folder made between the two was never watched
   either: the folders are read before and after, and each new one is covered (`coverMade`, #992).
   And a folder that goes between the watcher's walk and its watch, or is replaced by a file, fails
-  the whole subscription, so `subscribeAt` begins it again (#389).
+  the whole subscription, so `subscribeAt` begins it again (#389). **A subscription asked for as
+  the process's last one ends is deaf**: it resolves and hears nothing, so every start and stop goes
+  through `server/watch.ts`, one at a time (#1048).
 
 - **BlockNote builds a block's ProseMirror node when the schema is made, and calls its `render` for
   more than the editor.** `noteSchema.blockSpecs` are the processed specs, each carrying the node

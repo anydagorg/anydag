@@ -211,6 +211,7 @@ export const JOURNEYS = {
       "timeline-panel.spec.ts",
       "failure-states.spec.ts",
       "board-not-saved.spec.ts",
+      "board-carry.spec.ts",
       "pointercancel.spec.ts",
       "undo-burst.spec.ts",
       "undo-panel.spec.ts",

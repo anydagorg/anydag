@@ -181,6 +181,19 @@ Eight things about that are load-bearing:
   Generate, its typed text goes to its own board, and `generate` puts an answer down only on the
   board it was asked on (#586). The same file read again is the same `Doc`, and so is the same id read under a new name
   (a rename): what was queued on it goes to the name it has now.
+- **A rename or move of the open board from the sidebar carries its `Doc`** (#1068, the note's #607,
+  the quiz's and table's #1065; `src/ui/carry.ts`). A row's Rename or Move to…, or its folder renamed
+  or moved, used to move the file under a write still on its way: the `patch` reached the server
+  after the move, under the old name, which answered 404, and `gone` let it go without a word — the
+  page was about to follow — so the edit was taken back. `BoardApp` says it holds the board
+  (`holdFile`, kind `board`), and the move asks it first: every draft is sent (`sendDrafts`, the
+  panel's and a card's debounce, the drafts Undo sends too), and `useBoard`'s `hold` waits until the
+  queue is answered — under the old name, before the file moves — then holds the queue behind the
+  move. Given the new name, the `Doc` takes it, reads the file there (a rename wrote its `title:`, so
+  the held writes go on that version rather than meeting it as a 409), and the queue goes on to the
+  new name. Until the page follows, the feed's word about the old name — the board gone, an echo of
+  a write made before the move — is the move's own and is not heard. No write reaches the old name
+  after the move, and the page keeps its `Doc` when it follows (`e2e/board-carry.spec.ts`).
 - **Undo is a version of the file, not an inverse op.** `src/edit/history.ts` keeps the text from
   before and after each edit and `POST /__board/put` puts one back — under the same `base` rule,
   and with one more check on top: an entry whose *after* is no longer what the file holds is not
