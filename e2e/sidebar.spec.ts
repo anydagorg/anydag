@@ -73,7 +73,9 @@ test.use({
 /** Open a board as a person would find it: with no remembered choice about the sidebar. */
 async function fresh(page: Page, url = `/?board=${board()}`): Promise<void> {
   await page.goto(url);
-  if (url.includes("board=")) await ready(page);
+  /* A page's first load on a cold dev server compiles it and takes longer than an assertion's five
+     seconds (#1071), so a document is waited for until it says it is drawn. */
+  if (url.includes("board=") || url.includes("note=")) await ready(page);
 }
 
 test("it is open by default, and one key puts it away and remembers", { tag: "@smoke" }, async ({ page }) => {
@@ -791,6 +793,35 @@ test("Settings is reached from a note, which had no way to", async ({ page }) =>
   await page.locator("[data-dag-settings-toggle]").click();
   await expect(page.locator("[data-dag-settings]")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
+});
+
+/* #1071: the dialog was drawn a frame before it took the focus, so an Escape pressed in that frame
+   went to the button behind it and nothing happened. The key is pressed from inside the page, in
+   the commit that draws the dialog, because no press from outside can be timed into one frame. The
+   module is held back until after the click, which is when React draws the dialog this way. */
+test("Escape closes Settings from the moment it is drawn", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/src/settings/Settings.tsx*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.querySelector("[data-dag-settings]")) return;
+      observer.disconnect();
+      document.documentElement.dataset.escapePressed = "1";
+      document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await fresh(page, `/?note=${note()}`);
+  await expect(page.locator("[data-dag-note-view]")).toBeVisible();
+  await page.locator("[data-dag-settings-toggle]").click();
+  release();
+  await expect(page.locator("html")).toHaveAttribute("data-escape-pressed", "1");
   await expect(page.locator("[data-dag-settings]")).toHaveCount(0);
 });
 
