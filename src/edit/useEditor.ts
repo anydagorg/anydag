@@ -786,6 +786,8 @@ export function useEditor({
   );
   const [editing, setEditing] = useState<string | null>(null);
   const [writing, setWriting] = useState<string | null>(null);
+  const writingRef = useRef(writing);
+  writingRef.current = writing;
   /* The link picked on the canvas. Not part of `selected`: a link is not an item — it cannot be
      moved, resized, grouped or copied — and widening the selection to hold two kinds of thing
      would put a `typeof` in every place that reads it. */
@@ -4413,6 +4415,11 @@ export function useEditor({
              clear what is selected underneath. One order, the window's (`ui/escape.ts`), rather than
              handlers racing on the window. */
           if (escapeOver(escapeLayer(e), take, onSettingsRef.current, onTrayEscapeRef.current)) return;
+          /* A card's text open over the board is the innermost thing held on it. Its editor takes
+             its own Escape, but only once the focus is in it, and that lands a frame or more after
+             the box is drawn (`CardText`): a press in between reached this chain, let go of the
+             selection under the card and left the card open (#1001). */
+          if (writingRef.current) return (take(), stopWriting());
           /* The pick before the selection: it is the innermost thing that is held, so it is the
              first thing let go. A second Escape does what one always did. The panel is not in the
              chain (#681): docked, Escape never closes it, and as a drawer the window does. */
@@ -4623,6 +4630,7 @@ export function useEditor({
     saveAsComponent,
     selectAll,
     sendToBack,
+    stopWriting,
     tidyUp,
     toggleHidden,
     undo,
