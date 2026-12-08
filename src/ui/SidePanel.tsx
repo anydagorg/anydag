@@ -2,6 +2,8 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
+  type AnimationEvent as ReactAnimationEvent,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -67,6 +69,18 @@ export function SidePanel({
   /* The last width settled, so a held arrow key takes every repeat rather than re-reading a render. */
   const settled = useRef(width);
   settled.current = width;
+  /*
+   * `arriving` is true for the one render the tenant opens in; the entrance it starts is held until
+   * it ends. Dropped on the next render, the attribute would cancel the animation half way, and any
+   * render of the shell inside those 200ms (a reply, a resize) snapped the panel to its place (#1004).
+   * Closing ends it too, so the next opening starts it again.
+   */
+  const [entering, setEntering] = useState(false);
+  if (arriving && !entering) setEntering(true);
+  if (tenant === null && entering) setEntering(false);
+  const onEntered = (e: ReactAnimationEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget) setEntering(false);
+  };
 
   /* One landing for the drag and the keys: the value the next reload reads is the value drawn. */
   const settle = useCallback(
@@ -178,7 +192,8 @@ export function SidePanel({
       className="dag-sidepanel"
       data-dag-sidepanel={tenant ?? undefined}
       data-dag-sidepanel-at={tenant === null ? undefined : at}
-      data-dag-arriving={arriving ? "" : undefined}
+      data-dag-arriving={arriving || entering ? "" : undefined}
+      onAnimationEnd={onEntered}
       hidden={tenant === null}
       style={{ "--sidepanel-w": `${width}px` } as CSSProperties}
     >
