@@ -926,4 +926,6 @@ on the old name `FRONT_FOLLOW_MS` after the listing said otherwise. The listing 
 one, guesses on top (`guess.ts`), so it shows a sidebar move before the move is made; while the page
 is carried across that move (`src/ui/carry.ts`) — still writing what it holds under the old name — the
 second starts only once `carrying()` settles (#1065). Moved earlier, the page remounted on a name that
-did not exist yet, read it as a 404, and lost what it was writing.
+did not exist yet, read it as a 404, and lost what it was writing. The pages that hold their file this
+way are a note's, a quiz's, a table's and a board's (#1068: its patches, queued one at a time, and the
+panel's and a card's draft; *editing.md*, the `Doc`).

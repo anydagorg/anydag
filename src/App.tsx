@@ -210,7 +210,7 @@ import { answer, flush as flushAnswers, readPractice, usePractice } from "@/ui/q
 import { Runner, Sheet, type RunQuestion } from "@/ui/quiz/Runner";
 import { useQuizFile } from "@/ui/quiz/useQuizFile";
 import { useDocFile } from "@/ui/docFile";
-import { carrying } from "@/ui/carry";
+import { carrying, holdFile } from "@/ui/carry";
 import { NotePrint } from "@/view/NotePrint";
 import { leaf } from "@/ui/tree";
 import { hrefFor, useIndex } from "@/refs/useIndex";
@@ -3250,6 +3250,28 @@ function BoardApp({
     keep: editorKeep,
   });
   const { places, selected, editing, ctl } = editor;
+
+  /*
+   * **The sidebar moving this board** (#1068, the note's #607 and the quiz's and table's #1065): a
+   * rename from its row, a move into another folder, its folder renamed or moved (`src/ui/carry.ts`).
+   * The page is asked first: what a draft holds is sent — the panel's and a card's debounce — and
+   * every write queued is answered under the old name; the writes after it are held while the file
+   * moves, and go to the new name once the document has taken it (`useBoard`'s `hold`). The page
+   * keeps its document across it, and follows to the new name as the tabs move it.
+   */
+  const { hold: holdBoard, doc: boardDoc } = handle;
+  const { sendDrafts } = editor;
+  useEffect(() => {
+    if (snapshot) return;
+    return holdFile({
+      kind: "board",
+      name: () => boardDoc()?.name ?? "",
+      hold() {
+        sendDrafts();
+        return holdBoard();
+      },
+    });
+  }, [snapshot, holdBoard, boardDoc, sendDrafts]);
 
   /*
    * A sidebar row let go over this canvas: its card, placed where the pointer was — the

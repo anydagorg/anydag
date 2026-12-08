@@ -288,6 +288,14 @@ export interface BoardHandle {
    * first load. What an export carries and what a reference to this board names.
    */
   docId: string | null;
+  /**
+   * **The sidebar moving this board** (#1068, `src/ui/carry.ts`): resolves once every write queued
+   * on the page's document has been answered, under the name it had, and holds the writes queued
+   * after it. The function it resolves to is given the name the file has now (`null`: it stayed);
+   * the document takes it and reads the file there, and only then do the held writes go — to the new
+   * name, on the version the move left. The old name is sent nothing after the move.
+   */
+  hold(): Promise<(to: string | null) => Promise<void>>;
 }
 
 export function useBoard(name: string | null): BoardHandle {
@@ -310,6 +318,11 @@ export function useBoard(name: string | null): BoardHandle {
   /* The name this hook is on now, for a write's answer that arrives after it moved to another. */
   const named = useRef(name);
   named.current = name;
+  /* The name the sidebar is moving the page's document away from, or has (#1068): what the change
+     feed says about it is the move's own doing, or an echo of a write made before it — the board
+     deleted is the move, and a version to read is one the document has read where it went. Until
+     the page follows. */
+  const movedFrom = useRef<string | null>(null);
 
   /* A version of `d`: what its next write is based on, and — while `d` is the page's document —
      what the page draws. A version of a board the page has left is that board's, and nothing here. */
@@ -366,6 +379,7 @@ export function useBoard(name: string | null): BoardHandle {
 
   useEffect(() => {
     setDocId(null);
+    movedFrom.current = null;
     /* A render still showing the previous name's board must not be what a selection is held to.
        The board itself stays drawn until the next one is read, and stays the page's document: an
        edit made on it meanwhile is its own, and goes to it (#882). */
@@ -423,11 +437,35 @@ export function useBoard(name: string | null): BoardHandle {
     };
   }, [name, adopt, drop, attempt]);
 
+  /* The text is not on the feed, so somebody else's write is one fetch away. That is a round
+     trip a person never waits for — their own edits come back on the write's own response —
+     and it is what keeps every tab from being sent every board's bytes on every change.
+     **The answer is only adopted if the page still holds the version this read was asked on.**
+     A read issued for an earlier change can come back after this page's own write adopted a
+     newer text: adopting it put the board back one version, and the selection rule that only
+     names what exists then dropped ids the write had just selected (#461). A page that moved
+     while the read was out asks again on what it holds now — one more read, never an older
+     board. Nor is it asked of a name the document is being carried away from (#1068). */
+  const reread = useCallback(
+    async (boardName: string, live: () => boolean): Promise<void> => {
+      if (movedFrom.current === boardName) return;
+      const sent = doc.current?.version;
+      const r = await fetch(`/__board/get?name=${encodeURIComponent(boardName)}`);
+      if (!live() || !r.ok) return;
+      const data = (await r.json()) as { text?: string; base?: string; id?: string };
+      if (!live()) return;
+      if ((doc.current?.version?.base ?? null) !== (sent?.base ?? null)) return reread(boardName, live);
+      setProblem(null);
+      adopt(boardName, { text: data.text ?? "", base: data.base ?? "" }, data.id);
+    },
+    [adopt],
+  );
+
   useEffect(() => {
     if (!name) return;
     let live = true;
     const off = onBoard((change) => {
-      if (!concerns(change, name)) return;
+      if (!concerns(change, name) || movedFrom.current === name) return;
       if (change.sha1 === null) {
         setProblem({ reason: "missing", message: `\`${name}\` was deleted` });
         if (doc.current?.name === name) drop();
@@ -438,41 +476,24 @@ export function useBoard(name: string | null): BoardHandle {
          sha1 travels rather than only the name. */
       const now = doc.current;
       if (now?.name === name && now.version?.base === change.sha1) return;
-      /* The text is not on the feed, so somebody else's write is one fetch away. That is a round
-         trip a person never waits for — their own edits come back on the write's own response —
-         and it is what keeps every tab from being sent every board's bytes on every change.
-         **The answer is only adopted if the page still holds the version this read was asked on.**
-         A read issued for an earlier change can come back after this page's own write adopted a
-         newer text: adopting it put the board back one version, and the selection rule that only
-         names what exists then dropped ids the write had just selected (#461). A page that moved
-         while the read was out asks again on what it holds now — one more read, never an older
-         board. */
-      const ask = async (): Promise<void> => {
-        const sent = doc.current?.version;
-        const r = await fetch(`/__board/get?name=${encodeURIComponent(name)}`);
-        if (!live || !r.ok) return;
-        const data = (await r.json()) as { text?: string; base?: string; id?: string };
-        if (!live) return;
-        if ((doc.current?.version?.base ?? null) !== (sent?.base ?? null)) return ask();
-        setProblem(null);
-        adopt(name, { text: data.text ?? "", base: data.base ?? "" }, data.id);
-      };
-      void ask().catch(() => undefined);
+      void reread(name, () => live).catch(() => undefined);
     });
     return () => {
       live = false;
       off();
     };
-  }, [name, adopt]);
+  }, [name, drop, reread]);
 
   /* **A 404 is the file gone from under the page**, and the page must say so rather than snap the
      edit back without a word: a folder moved by another program reached the page as nothing at all,
      and every edit after it was a silent 404 (#403). The feed says it too, now; this is for whatever
-     it does not — and only while the page is still on the board the write went to, and on its name,
-     since a write in flight across one of the app's own renames answers 404 for the old name. */
+     it does not — and only while the page is still on the board the write went to: a write that
+     crossed a switch to another board is that board's. The app's own renames and moves carry the
+     document (`hold`, #1068), so none of its writes is sent to the name a move took away; the page is
+     on the old name only until it follows the move. */
   const gone = useCallback(
     (d: Held) => {
-      if (doc.current !== d || named.current !== d.name) return;
+      if (doc.current !== d || (named.current !== d.name && named.current !== movedFrom.current)) return;
       drop();
       setProblem({ reason: "missing", message: `\`${d.name}\` is not there any more` });
     },
@@ -727,6 +748,43 @@ export function useBoard(name: string | null): BoardHandle {
   }, []);
   const reload = useCallback(() => setAttempt((n) => n + 1), []);
 
+  const hold = useCallback(async (): Promise<(to: string | null) => Promise<void>> => {
+    /* What is queued goes first, to the name the file has now: the queue grows while it is waited
+       on — a draft sent, a gesture's commit — and the move waits for that too. */
+    let ran: Promise<unknown>;
+    do {
+      ran = queue.current;
+      await ran;
+    } while (ran !== queue.current);
+    const d = doc.current;
+    let open: () => void = () => {};
+    const moving = new Promise<void>((ok) => (open = ok));
+    queue.current = queue.current.then(() => moving);
+    if (d) movedFrom.current = d.name;
+    return async (to) => {
+      try {
+        if (!d || !to || to === d.name) return void (movedFrom.current = null);
+        d.name = to;
+        /* The move may have written the file — a rename writes its `title:` — so the version the
+           next write is based on is read where the file is now; a write held meanwhile is a patch,
+           by item, and goes on it rather than meeting it as a 409. Not read, the write meets it as
+           one and is rebased like any other writer's. */
+        try {
+          const r = await fetch(`/__board/get?name=${encodeURIComponent(to)}`);
+          if (r.ok) {
+            const data = (await r.json()) as { text?: string; base?: string; id?: string };
+            if (data.id) d.id = data.id;
+            land(d, { text: data.text ?? "", base: data.base ?? "" });
+          }
+        } catch {
+          /* The write after it says what the server does. */
+        }
+      } finally {
+        open();
+      }
+    };
+  }, [land]);
+
   return {
     board,
     error: problem ? (problem.message ?? "the file could not be loaded") : null,
@@ -739,6 +797,7 @@ export function useBoard(name: string | null): BoardHandle {
     latest,
     ahead,
     docId,
+    hold,
   };
 }
 
