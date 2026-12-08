@@ -222,8 +222,13 @@ Fifteen things are load-bearing:
   *Not renamed: <the title typed>. <why>* with *Try again* (`NotRenamed.tsx`, `data-dag-rename-refused`,
   the shape of the quick capture's *Not made*). The typed title is kept in the toast and in its retry,
   which asks for the same title again. The page header's title uses the same `retitle`, so it says it
-  too. A single-file move (#631) still says nothing: `move` answers a boolean with no reason, and the
-  bulk move says its problems under the tree.
+  too.
+  **So is a single file's move (#631).** `move` answers `null` or the server's own words, as
+  `moveFolder` does. A drag or *Move to…* that is refused says them under the tree in the state form
+  (*Not moved: <the row>*, `data-dag-sidebar-bulk-problem`) with *Try again* and *Dismiss*; the next
+  action on the tree takes it away. The selection's move and the folder's keep their plain line.
+  The open page stays on a file that did not move: `App`'s follow of a renamed file waits for the
+  move's answer (`carrying`) and reads the list again, so a refused guess takes no tab with it.
 - **A folder moves whole, through `/mvdir`.** A name already taken, or a folder into its own
   subtree, is said in the row as it is typed and never sent; the server refuses both anyway, with a
   409 rather than a number, because merging two folders is not a rename. See *Folders* below for

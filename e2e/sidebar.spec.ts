@@ -1122,6 +1122,35 @@ test("one New control names every kind, and a refused create says why under the 
   expect(fs.readdirSync(path.join(BOARDS, folder, "inner")).filter((f) => f.endsWith(".board.md"))).toEqual(["plan.board.md"]);
 });
 
+test("a refused move says why under the tree instead of snapping back in silence", async ({ page }) => {
+  const a = `${folder}/A`;
+  const b = `${folder}/B`;
+  /* Two projects called by one file name, made on disk: moving either is the server's own refusal
+     (#719), with nothing stubbed. A taken file name alone is not one — a move numbers it. */
+  const leaf = `Launch-${id}`;
+  for (const dir of [a, b]) {
+    fs.mkdirSync(path.join(BOARDS, dir), { recursive: true });
+    fs.writeFileSync(path.join(BOARDS, `${dir}/${leaf}.note.md`), "---\nkind: project\n---\n");
+  }
+
+  await fresh(page, `/?note=${a}/${leaf}`);
+  await clickOnHover(page, `[data-dag-sidebar-file="${a}/${leaf}"]`, `[data-dag-sidebar-more="${a}/${leaf}"]`);
+  await page.locator('[data-dag-sidebar-menu-item="move"]').click();
+  await page.locator("[data-dag-sidebar-move-to]").selectOption(b);
+
+  const said = page.locator("[data-dag-sidebar-bulk-problem]");
+  await expect(said).toContainText(`A project is called ${leaf} already`);
+  await expect(fileRow(page, `${a}/${leaf}`)).toBeVisible();
+  expect(fs.existsSync(path.join(BOARDS, `${a}/${leaf}.note.md`))).toBe(true);
+
+  /* *Try again* asks for the same move, which lands once the name is free. */
+  fs.rmSync(path.join(BOARDS, `${b}/${leaf}.note.md`));
+  await expect(fileRow(page, `${b}/${leaf}`)).toHaveCount(0);
+  await said.locator("[data-dag-sidebar-move-retry]").click();
+  await expect.poll(() => fs.existsSync(path.join(BOARDS, `${b}/${leaf}.note.md`))).toBe(true);
+  await expect(said).toHaveCount(0);
+});
+
 test("a snapshot draws no sidebar and no shell around the page", async ({ page }) => {
   await page.goto(`/?board=${board()}`);
   await page.evaluate(() => localStorage.removeItem("dag:sidebar"));

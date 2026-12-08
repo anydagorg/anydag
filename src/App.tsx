@@ -1020,6 +1020,8 @@ function useTabFiles({
   );
 
   const checking = useRef(new Set<string>());
+  const listNow = useRef(list);
+  listNow.current = list;
   useEffect(() => {
     if (snapshot || !list.fresh) return;
     const restored = new Set(restoredTabs);
@@ -1042,7 +1044,9 @@ function useTabFiles({
           const moving = carrying();
           if (moving) return void moving.then(later);
           const now = tabById(tabsNow(), f.id);
-          if (now && now.place === was && active.current === f.id && placeOf(location.search) === was) moveTo(f.id, f.place);
+          /* And the list still says so: a move the server refused was only ever its guess (#631). */
+          const still = reconcile(tabsNow(), tabFiles, listNow.current).follow.some((g) => g.id === f.id && g.place === f.place);
+          if (still && now?.place === was && active.current === f.id && placeOf(location.search) === was) moveTo(f.id, f.place);
         }, FRONT_FOLLOW_MS);
       later();
     }

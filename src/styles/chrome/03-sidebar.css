@@ -512,8 +512,18 @@ html[data-dag-sidebar-drag] * { cursor: grabbing !important; }
  */
 .dag-sidebar__failed { margin: 4px 0 10px; padding-block: var(--dag-ui-space-2); }
 /* A column is not a page: the heading says the state at the size of the rows' own text. */
-.dag-sidebar__failed .dag-state__title { font-size: var(--chrome-text-md); line-height: var(--dag-ui-leading-title); }
-.dag-sidebar__failed .dag-state__sentence { font-size: var(--chrome-text-sm); line-height: 1.4; }
+.dag-sidebar__failed .dag-state__title,
+.dag-sidebar__refused .dag-state__title { font-size: var(--chrome-text-md); line-height: var(--dag-ui-leading-title); }
+.dag-sidebar__failed .dag-state__sentence,
+.dag-sidebar__refused .dag-state__sentence { font-size: var(--chrome-text-sm); line-height: 1.4; }
+/* A refused move (#631): the same form under the tree, set off from the rows as the lines there are.
+   It keeps its height — the tree above is what gives way — and a long path wraps rather than leaves. */
+.dag-sidebar__refused {
+  flex: none;
+  margin: 6px 4px 4px;
+  border-top: 1px solid var(--dag-color-outline);
+  overflow-wrap: anywhere;
+}
 .dag-sidebar__tree[data-dag-sidebar-stale] > [role="tree"] > .dag-sidebar__line { opacity: 0.55; }
 
 .dag-sidebar__account-wrap { position: relative; margin-top: 4px; }

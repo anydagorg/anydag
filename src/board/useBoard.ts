@@ -1461,8 +1461,7 @@ export function createFile(kind: TextKind, name: string, text?: string): Promise
   }
 }
 
-const renameBoard = (name: string, to: string, kind: FileKind = "board"): Promise<string | null> =>
-  nameFrom("rename", { name, to, kind });
+const renameBoard = (name: string, to: string, kind: FileKind = "board"): Promise<Made> => made("rename", { name, to, kind });
 
 /**
  * Call a file something: its `title:` is set, and — with `follow`, which is what the
@@ -1695,8 +1694,8 @@ export const moveFolder = async (name: string, to: string): Promise<{ folder: st
   }
 };
 
-/** Move a board into a folder, or out to the top level with `""` — a rename of its full name. */
-export const moveBoard = async (name: string, folder: string, kind: FileKind = "board"): Promise<string | null> => {
+/** Move a board into a folder, or out to the top level with `""` — a rename of its full name. A refusal says why (#631). */
+export const moveBoard = (name: string, folder: string, kind: FileKind = "board"): Promise<Made> => {
   const leaf = name.slice(name.lastIndexOf("/") + 1);
   return renameBoard(name, folder ? `${folder}/${leaf}` : leaf, kind);
 };
