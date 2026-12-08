@@ -72,7 +72,8 @@ Twelve things are load-bearing:
   the caret stays — outside the undo history, so ctrl+Z never takes back the other writer's edit. A
   save that meets a moved text is merged with `merge3` against the text both started from, which
   succeeds whenever the two edited different lines; otherwise the page asks, *Keep mine* or *Use
-  theirs*, and writes nothing until it is answered. **What was typed while that save was out is not
+  theirs*, and writes nothing until it is answered: raising the question drops the 250 ms debounce that typing
+  set while the save was out, and `flush` returns while the page asks (#1105, F-102; #1103, F-101). **What was typed while that save was out is not
   dropped** (#884, F-12): the merged text goes into the editor folded, with `merge3`, onto the editor
   as it is now, and the next save writes it — measured against the editor rather than the text the
   save sent, so the block being typed in keeps its place unless the other writer changed it too; and a

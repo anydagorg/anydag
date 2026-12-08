@@ -637,6 +637,18 @@ export function NoteView({
   );
 
   /**
+   * No write goes while the page asks (#1105, #1103): a debounce that typing set while the save was
+   * out is dropped when the save ends in the question. Left standing, it wrote *mine* over the other
+   * writer's text before the person answered, and after the answer it made the outside-write
+   * listener skip a change that its save, with nothing to write, never met.
+   */
+  const hush = useCallback(() => {
+    if (!timer.current) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+
+  /**
    * A merged text the file now holds at `base`, put into the editor. **What was typed while the save
    * and the merged write were out is folded onto it, not dropped** (#884, F-12): `adopt` keeps only
    * the blocks the editor still holds unchanged, so a block typed into since `sent` was read would be
@@ -656,6 +668,7 @@ export function NoteView({
       const folded = merge3(sent, typed, merged);
       if (folded === null) {
         held.current = heldOf(merged, base);
+        hush();
         setStatus({ kind: "conflict", theirs: heldOf(merged, base), mine: typed });
         return;
       }
@@ -664,14 +677,18 @@ export function NoteView({
       if (held.current) held.current = { ...held.current, text: merged };
       if (!timer.current) timer.current = setTimeout(() => void again.current(false), WRITE_AFTER_MS);
     },
-    [adopt],
+    [adopt, hush],
   );
 
   /** Both writers changed the same lines: ask. Mine is the editor as it is now, with what was typed
       while the save was out (#884), not only the text the save sent. */
-  const ask = useCallback((theirs: { text: string; base: string }, sent: string) => {
-    setStatus({ kind: "conflict", theirs: heldOf(theirs.text, theirs.base), mine: onScreenRef.current() ?? sent });
-  }, []);
+  const ask = useCallback(
+    (theirs: { text: string; base: string }, sent: string) => {
+      hush();
+      setStatus({ kind: "conflict", theirs: heldOf(theirs.text, theirs.base), mine: onScreenRef.current() ?? sent });
+    },
+    [hush],
+  );
 
   /* One write at a time: a second one against the base the first is about to move is a 409 by construction. */
   const serial = useCallback((run: () => Promise<void>): Promise<void> => {
@@ -697,7 +714,8 @@ export function NoteView({
         const h = held.current;
         /* Read when the save runs, not when it was asked for: a title written in between moved the file. */
         const name = nameRef.current;
-        if (!ed || !l || !h) return;
+        /* While the page asks, the question is answered by *Keep mine* or *Use theirs*, never by a save. */
+        if (!ed || !l || !h || statusRef.current.kind === "conflict") return;
         const next = saved(l, ed.document());
         const text = textOf(h, next.body);
         if (text === h.text) return;

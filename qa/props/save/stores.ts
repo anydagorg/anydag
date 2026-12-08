@@ -291,6 +291,13 @@ class NoteLoop implements Store {
     }
   }
 
+  /** `hush`: no write goes while the page asks (#1105, #1103), so the debounce typing set is dropped. */
+  private hush(): void {
+    if (!this.timer) return;
+    clearTimeout(this.timer);
+    this.timer = null;
+  }
+
   /** `landed`: what was typed while the merging save was out is folded onto the merge (#884). */
   private landed(sent: string, merged: string, base: string) {
     const typed = this.editor;
@@ -298,6 +305,7 @@ class NoteLoop implements Store {
     const folded = merge3(sent, typed, merged);
     if (folded === null) {
       this.held = { text: merged, base };
+      this.hush();
       this.status = { kind: "conflict", theirs: { text: merged, base }, mine: typed };
       return;
     }
@@ -326,6 +334,7 @@ class NoteLoop implements Store {
       const h = this.held;
       const text = this.editor;
       if (text === null || !h) return;
+      if (this.status.kind === "conflict") return;
       if (text === h.text) return;
       const failed = (p: Put) => {
         const retry = !p.ok && p.retry === true && !leaving;
@@ -347,6 +356,7 @@ class NoteLoop implements Store {
       const theirs = put.conflict;
       const merged = merge3(h.text, text, theirs.text);
       if (merged === null) {
+        this.hush();
         this.status = { kind: "conflict", theirs, mine: this.editor ?? text };
         return;
       }
