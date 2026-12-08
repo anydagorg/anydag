@@ -413,6 +413,44 @@ test("an outside write to a note of one paragraph lands, and leaving does not pu
   expect(read()).toBe("---\ntitle: One line\n---\nWritten elsewhere.\n\nAnd a second.\n");
 });
 
+test("of two outside writes close together, the newer stays on the page when the older one's read answers last (#1002)", async ({
+  page,
+}) => {
+  await open(page);
+  await expect(block(page, "The last paragraph.")).toBeVisible();
+  /* The page's reads of the first write are answered only once the second write is on the page. */
+  let release = () => {};
+  const released = new Promise<void>((r) => (release = r));
+  let holding = true;
+  let held = 0;
+  const answered: Promise<unknown>[] = [];
+  await page.route(
+    (url) => url.pathname === "/__board/get" && url.searchParams.get("name") === name,
+    async (route) => {
+      if (!holding) return route.continue();
+      held++;
+      const res = await route.fetch();
+      const body = await res.text();
+      await released;
+      answered.push(route.fulfill({ response: res, body }));
+    },
+  );
+  fs.writeFileSync(file, read().replace("The last paragraph.", "The last paragraph, first."));
+  await expect.poll(() => held).toBeGreaterThan(0);
+  /* Long enough for a second reader of the same change to have asked too. */
+  await page.waitForTimeout(300);
+  holding = false;
+  fs.writeFileSync(file, read().replace("The last paragraph, first.", "The last paragraph, second."));
+  await expect(block(page, "The last paragraph, second.")).toBeVisible({ timeout: 10_000 });
+  release();
+  await expect.poll(() => answered.length).toBe(held);
+  await Promise.all(answered);
+  /* The answers have been handled once the page has drawn two frames after them. */
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expect(block(page, "The last paragraph, second.")).toBeVisible();
+  await expect(page.locator(".bn-block-content", { hasText: "The last paragraph, first." })).toHaveCount(0);
+});
+
 test("two writers on different blocks are merged", { tag: "@smoke" }, async ({ page }) => {
   await open(page);
   await endOf(page, "The second paragraph.");
