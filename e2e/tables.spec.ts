@@ -6,6 +6,7 @@ import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
 import { openDisplay } from "./header";
 import { openMore, pageMore } from "./more";
+import { holdFirstPut, renameRow, writesOf } from "./moves";
 import { openSidebar } from "./sidebar";
 import { suiteVault } from "./vault";
 
@@ -641,4 +642,148 @@ test("a CSV imported onto a board becomes a table, and its card is placed", asyn
   } finally {
     await page.request.post(`/__board/delete?vault=${await suiteVault(page.request)}`, { data: { name: leaf, kind: "table" } });
   }
+});
+
+/*
+ * #1065: the open table renamed or moved from the sidebar, the note's #607 one kind over. The page was
+ * keyed by name, so it remounted under the new one, and what it held — a save in flight, one waiting
+ * on its retry, a question not answered — went to the old name, which answered 404, or was dropped.
+ */
+
+/** Mark the grid as drawn now, so a remount — which draws a new one — is seen. */
+const markGrid = (page: Page) =>
+  page.evaluate(() => {
+    (window as unknown as { grid?: Element | null }).grid = document.querySelector("[data-dag-grid-wrap]");
+  });
+const sameGrid = (page: Page) =>
+  page.evaluate(() => {
+    const grid = (window as unknown as { grid?: Element | null }).grid;
+    return Boolean(grid?.isConnected) && grid === document.querySelector("[data-dag-grid-wrap]");
+  });
+
+/** Type `value` into a cell of the first tab, and leave it with Enter. */
+async function typeIn(page: Page, at: string, value: string) {
+  await page.locator(`[data-dag-grid-at="${at}"]`).click();
+  await page.keyboard.type(value);
+  await page.keyboard.press("Enter");
+}
+
+test("a save in flight when the open table is renamed from the sidebar lands in the renamed file (#1065)", async ({ page }) => {
+  const name = write("pipeline");
+  const writes = writesOf(page);
+  const put = await holdFirstPut(page);
+  await open(page, name);
+  await markGrid(page);
+  await typeIn(page, "1:1", "450");
+  await put.sent;
+
+  await renameRow(page, `[data-dag-sidebar-file="${name}"]`, name, "pipeline-renamed");
+  /* A fix that saves first is waiting on the held request. */
+  await page.waitForTimeout(500);
+  put.release();
+
+  const renamed = path.join(dir, "pipeline-renamed.table.md");
+  await expect.poll(() => fs.existsSync(renamed), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain("| Globex {#rglob} | 450 |");
+  await expect.poll(() => new URL(page.url()).searchParams.get("table"), { timeout: 5_000 }).toBe(`${folder}/pipeline-renamed`);
+  /* The page kept its grid, and what is typed next goes to the new name. */
+  expect(await sameGrid(page)).toBe(true);
+  await typeIn(page, "0:1", "1201");
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain("| Acme {#racme} | 1201 |");
+  expect(fs.readFileSync(renamed, "utf8")).toContain("| Globex {#rglob} | 450 |");
+  expect(fs.existsSync(tableFile("pipeline"))).toBe(false);
+  expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${name}`);
+});
+
+test("a save waiting on its retry when the open table is moved into a folder goes to the moved file (#1065)", async ({
+  page,
+}) => {
+  const name = write("pipeline");
+  const sub = `${folder}/sub`;
+  fs.mkdirSync(path.join(dir, "sub"), { recursive: true });
+  const writes = writesOf(page);
+  /* The old name never takes a save: one waiting on its retry must not end there, or nowhere. */
+  let refused = 0;
+  await page.route("**/__board/put?*", (route) =>
+    new URL(route.request().url()).searchParams.get("name") === name
+      ? (refused++, route.fulfill({ status: 503, body: "restarting" }))
+      : route.fallback(),
+  );
+  await open(page, name);
+  await markGrid(page);
+  await typeIn(page, "1:1", "450");
+  await expect(page.locator("[data-dag-doc-failed]")).toBeVisible();
+
+  await openSidebar(page);
+  await clickOnHover(page, `[data-dag-sidebar-file="${name}"]`, `[data-dag-sidebar-more="${name}"]`);
+  await page.locator('[data-dag-sidebar-menu-item="move"]').click();
+  await page.locator("[data-dag-sidebar-move-to]").selectOption(sub);
+
+  const moved = path.join(dir, "sub", "pipeline.table.md");
+  await expect.poll(() => fs.existsSync(moved), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => fs.readFileSync(moved, "utf8"), { timeout: 10_000 }).toContain("| Globex {#rglob} | 450 |");
+  expect(fs.readFileSync(moved, "utf8")).toBe(TABLE.replace("| Globex {#rglob} | 300 |", "| Globex {#rglob} | 450 |"));
+  await expect.poll(() => new URL(page.url()).searchParams.get("table"), { timeout: 5_000 }).toBe(`${sub}/pipeline`);
+  await expect(page.locator("[data-dag-doc-failed]")).toHaveCount(0);
+  expect(await sameGrid(page)).toBe(true);
+  expect(refused).toBeGreaterThan(0);
+  expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${name}`);
+  problems = problems.filter((p) => !/status of 503/.test(p));
+});
+
+test("a save in flight when the open table's folder is renamed from the sidebar lands in the table's new place (#1065)", async ({
+  page,
+}) => {
+  const sub = `${folder}/sub`;
+  fs.mkdirSync(path.join(dir, "sub"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "sub", "pipeline.table.md"), TABLE);
+  const name = `${sub}/pipeline`;
+  const writes = writesOf(page);
+  const put = await holdFirstPut(page);
+  await open(page, name);
+  await markGrid(page);
+  await typeIn(page, "1:1", "450");
+  await put.sent;
+
+  await renameRow(page, `[data-dag-sidebar-folder="${sub}"]`, sub, "sub-renamed");
+  await page.waitForTimeout(500);
+  put.release();
+
+  const moved = path.join(dir, "sub-renamed", "pipeline.table.md");
+  await expect.poll(() => fs.existsSync(moved), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => fs.readFileSync(moved, "utf8"), { timeout: 10_000 }).toContain("| Globex {#rglob} | 450 |");
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("table"), { timeout: 5_000 })
+    .toBe(`${folder}/sub-renamed/pipeline`);
+  expect(await sameGrid(page)).toBe(true);
+  expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${name}`);
+});
+
+test("a question not answered when the open table is renamed from the sidebar is still asked, and 'keep mine' writes the renamed file (#1065)", async ({
+  page,
+}) => {
+  const name = write("pipeline");
+  const put = await holdFirstPut(page);
+  await open(page, name);
+  await typeIn(page, "1:1", "450");
+  await put.sent;
+  /* The other writer changes the same row while the save is out: it meets a 409 that cannot merge. */
+  fs.writeFileSync(tableFile("pipeline"), TABLE.replace("| Globex {#rglob} | 300 |", "| Globex {#rglob} | 333 |"));
+  put.release();
+  await expect(page.locator("[data-dag-doc-conflict]")).toBeVisible({ timeout: 10_000 });
+
+  await renameRow(page, `[data-dag-sidebar-file="${name}"]`, name, "pipeline-renamed");
+  const renamed = path.join(dir, "pipeline-renamed.table.md");
+  await expect.poll(() => fs.existsSync(renamed), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => new URL(page.url()).searchParams.get("table"), { timeout: 5_000 }).toBe(`${folder}/pipeline-renamed`);
+  await expect(page.locator("[data-dag-doc-conflict]")).toBeVisible();
+  await expect(page.locator('[data-dag-grid-at="1:1"]')).toHaveText("450");
+
+  await page.locator("[data-dag-doc-keep]").click();
+  await expect(page.locator("[data-dag-doc-conflict]")).toHaveCount(0);
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain("| Globex {#rglob} | 450 |");
+  /* Keep mine kept the rename's title too: the move's line is merged into what is on screen. */
+  expect(fs.readFileSync(renamed, "utf8")).toContain("title: pipeline-renamed");
+  expect(fs.existsSync(tableFile("pipeline"))).toBe(false);
+  problems = problems.filter((p) => !/status of 409/.test(p));
 });

@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { concerns, onQuiz, onTable } from "@/board/events";
 import { openDoc } from "@/board/prefetch";
 import type { LoadProblem } from "@/board/useBoard";
 import { merge3 } from "@/note/merge";
+import { holdFile } from "./carry";
 import { registerPendingWrites } from "./pendingWrites";
 import { keepUnsaved, settleUnsaved, takeUnsaved, type Unsaved } from "./unsaved";
 
@@ -33,10 +34,16 @@ import { keepUnsaved, settleUnsaved, takeUnsaved, type Unsaved } from "./unsaved
  * at once when the save had already failed or the page was asking. The page that opens the file
  * next takes it back and saves it from the text it was edited from (`load`).
  *
- * **A controller per name, not a tangle of callbacks.** A save schedules a retry and a retry is a
+ * **A rename or move from the sidebar carries the page** (#1065, the note's #607): the controller says
+ * it holds its file (`holdFile`, `src/ui/carry.ts`). Asked to carry a move, it writes what it holds,
+ * holds every save behind the move — and drops the change feed's word about the old name, which is the
+ * move's — then takes the new name (`rebind`), and the hook keeps it when the page is opened there.
+ * A save waiting on its retry goes at once to the new name; a question stays asked, about the moved file.
+ *
+ * **A controller per file, not a tangle of callbacks.** A save schedules a retry and a retry is a
  * save; written as `useCallback`s the two refer to each other through a ref somebody forgets to keep
  * current. `DocFileController` is a plain object whose methods can call each other, made once per
- * name, and the hook is only its lifecycle and its state.
+ * file it opens — kept across a move it carried — and the hook is only its lifecycle and its state.
  */
 
 /** The kinds whose page edits the whole text through this — a note has its own, with an editor in it. */
@@ -55,6 +62,9 @@ const RETRY_FIRST_MS = 1_000;
 const RETRY_LAST_MS = 15_000;
 /** `keepalive`'s ceiling, the note's: a larger request is refused before it is sent. */
 const KEEPALIVE_MAX = 60_000;
+
+/** One per controller: what a page keys its own state by, which a carried move keeps. */
+let made = 0;
 
 const q = (kind: DocFileKind, name: string) => `name=${encodeURIComponent(name)}&kind=${kind}`;
 
@@ -101,10 +111,14 @@ export class DocFileController {
   private from: { text: string; base: string } | null = null;
   /** The file went (#583): nothing is written until the feed says it is back. */
   private missing = false;
+  /** The sidebar is moving the file (#1065): every save waits for it, and the feed is not heard. */
+  private moving: Promise<void> | null = null;
+  readonly key = ++made;
 
   constructor(
     readonly kind: DocFileKind,
-    readonly name: string,
+    /** Where the file is: changed only by a move this controller carried (`hold`). */
+    public name: string,
     private readonly set: (s: DocFileState) => void,
   ) {}
 
@@ -187,9 +201,9 @@ export class DocFileController {
     }, ms);
   }
 
-  /** One write in flight at a time, the next waiting behind it. */
+  /** One write in flight at a time, the next waiting behind it — and behind a move, while one runs. */
   run(leaving = false): Promise<boolean> {
-    const next = (this.writing ?? Promise.resolve(true)).then(() => this.save(leaving));
+    const next = (this.writing ?? Promise.resolve(true)).then(() => this.moving).then(() => this.save(leaving));
     this.writing = next;
     void next.finally(() => {
       if (this.writing === next) this.writing = null;
@@ -306,10 +320,70 @@ export class DocFileController {
 
   /** An outside write reached the feed: adopt it when nothing of ours is waiting. */
   outside(sha1: string | null): void {
+    /* While the file moves, the old name's delete is the move's own doing, and `rebind` reads the new one. */
+    if (this.moving) return;
     if (sha1 === null) return void this.gone();
     if (this.missing) return void this.back();
     if (sha1 === this.base || this.pending || this.timer) return;
     void this.load();
+  }
+
+  /**
+   * Carry a move of the file (`carry.ts`): write what is held, then hold every save — one typed
+   * meanwhile, one waiting on its retry — until the move has run. The function this resolves to is
+   * given the name the file has now (`null`: it stayed), and resolves once the controller holds it
+   * there. A save that could not land under the old name, refused or failed, is still pending, and
+   * goes to the new one; a question stays asked, and *Keep mine* writes the moved file.
+   */
+  async hold(): Promise<(to: string | null) => Promise<void>> {
+    await this.flush();
+    let release: () => void = () => {};
+    const moving = new Promise<void>((ok) => (release = ok));
+    this.moving = moving;
+    return async (to) => {
+      try {
+        if (to && to !== this.name) await this.rebind(to);
+      } finally {
+        if (this.moving === moving) this.moving = null;
+        release();
+      }
+      /* What waited on its retry, or was typed during the move, goes now rather than after a backoff. */
+      if (this.pending && !this.conflicted && !this.missing && this.live) {
+        if (this.timer) {
+          clearTimeout(this.timer);
+          this.timer = null;
+        }
+        this.backoff = RETRY_FIRST_MS;
+        void this.run();
+      }
+    };
+  }
+
+  /**
+   * The file is at `to` now: every request goes there, and the file as the move left it is read. A
+   * rename writes the `title:` line, so the text may have moved: with nothing pending it is taken; a
+   * change pending is merged with it line by line, and written over its sha1; a question asks about it
+   * (*Use theirs* takes it, *Keep mine* writes over its sha1, the move's line merged into mine).
+   */
+  private async rebind(to: string): Promise<void> {
+    this.name = to;
+    let got: { text: string; base: string } | null = null;
+    try {
+      const r = await fetch(`/__board/get?${q(this.kind, to)}`);
+      if (r.ok) got = (await r.json()) as { text: string; base: string };
+    } catch {
+      /* Not read: the next save meets the moved file as a 409, and the feed's next word adopts it. */
+    }
+    if (!got || got.base === this.base || this.missing) return;
+    /* What the move wrote — a rename's `title:` — goes into what is on screen: taken with nothing
+       pending, merged into a change pending or a question's mine, so neither takes it back. */
+    const ours = this.pending || this.conflicted ? merge3(this.saved, this.mine, got.text) : got.text;
+    /* Mine and the move's line touch one line: the save meets it as a 409 and asks, as for any writer. */
+    if (ours === null && !this.conflicted) return;
+    if (ours !== null) this.mine = ours;
+    this.saved = got.text;
+    this.base = got.base;
+    this.show();
   }
 
   /**
@@ -337,6 +411,8 @@ export class DocFileController {
 }
 
 export interface DocFile {
+  /** Which controller this is: the same across a move it carried, a new one for another file. */
+  key: number;
   state: DocFileState;
   /** The text now, whatever the save is doing. `""` before it has loaded. */
   text: string;
@@ -352,7 +428,16 @@ export interface DocFile {
 
 export function useDocFile(kind: DocFileKind, name: string): DocFile {
   const [state, setState] = useState<DocFileState>({ status: "loading" });
-  const file = useMemo(() => new DocFileController(kind, name, setState), [kind, name]);
+  /* A controller that carried its file to this name is the page's still (#1065): opening the new name
+     after the move finds it holding the file there, with what it held, rather than starting again. */
+  const last = useRef<DocFileController | null>(null);
+  const file = useMemo(() => {
+    const was = last.current;
+    return was && was.kind === kind && was.name === name ? was : new DocFileController(kind, name, setState);
+  }, [kind, name]);
+  useEffect(() => {
+    last.current = file;
+  }, [file]);
 
   useEffect(() => {
     file.live = true;
@@ -364,17 +449,20 @@ export function useDocFile(kind: DocFileKind, name: string): DocFile {
     const leave = () => file.leave();
     addEventListener("pagehide", leave);
     const unregister = registerPendingWrites(() => file.flush());
+    const unhold = holdFile({ kind, name: () => file.name, hold: () => file.hold() });
     return () => {
+      unhold();
       unregister();
       off();
       removeEventListener("pagehide", leave);
       file.leave();
       file.live = false;
     };
-  }, [file]);
+  }, [file, kind]);
 
   return useMemo(
     () => ({
+      key: file.key,
       state,
       text: state.status === "ready" || state.status === "conflict" || state.status === "deleted" ? state.text : "",
       change: (next: string) => file.change(next),

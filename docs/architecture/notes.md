@@ -234,8 +234,10 @@ Five things about it:
   rename or move run inside `carried`: the page writes what it holds, holds its queue while the file
   moves (so the change feed's word about the old name is its own doing), then takes the new name
   through `rebind` — the step the title's rename uses — and calls `onRenamed`, so the key is kept
-  before the sidebar opens the new name. The old name receives no write after the move. A quiz's or a
-  table's file (`useDocFile`) is not carried yet.
+  before the sidebar opens the new name. The old name receives no write after the move. A quiz's and
+  a table's page are carried the same way (#1065, `useDocFile` in `tables.md`). The tab in front
+  does not follow the sidebar's guess of the move while a carry runs (`carrying()`, *Where the tabs
+  are kept, and their files* in `sidebar.md`). A board is not carried yet (#1068).
 - **The rename is one more write in the note's queue** (`serial`): what was typed goes first, and
   what `/retitle` wrote is taken as the held text when only the frontmatter moved — never merged.
   A note with no frontmatter grows a block right against its first line, and a line merge reads that

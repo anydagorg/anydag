@@ -209,6 +209,8 @@ import { closeAssistant, toggleAssistant, usePanel } from "@/assistant/panelStat
 import { answer, flush as flushAnswers, readPractice, usePractice } from "@/ui/quiz/practice";
 import { Runner, Sheet, type RunQuestion } from "@/ui/quiz/Runner";
 import { useQuizFile } from "@/ui/quiz/useQuizFile";
+import { useDocFile } from "@/ui/docFile";
+import { carrying } from "@/ui/carry";
 import { NotePrint } from "@/view/NotePrint";
 import { leaf } from "@/ui/tree";
 import { hrefFor, useIndex } from "@/refs/useIndex";
@@ -1032,10 +1034,17 @@ function useTabFiles({
          itself, keeping its editor, and the listing can land before that answer does. Only an
          address still on the old name a moment later — a rename made elsewhere — is moved here. */
       const was = tabById(tabsNow(), f.id)?.place;
-      setTimeout(() => {
-        const now = tabById(tabsNow(), f.id);
-        if (now && now.place === was && active.current === f.id && placeOf(location.search) === was) moveTo(f.id, f.place);
-      }, FRONT_FOLLOW_MS);
+      const later = () =>
+        setTimeout(() => {
+          /* The sidebar draws a move before it is made, while it carries the page across it
+             (`carry.ts`): the page writes what it holds under the old name first, and follows once the
+             file has moved. Its moment starts then (#1065). */
+          const moving = carrying();
+          if (moving) return void moving.then(later);
+          const now = tabById(tabsNow(), f.id);
+          if (now && now.place === was && active.current === f.id && placeOf(location.search) === was) moveTo(f.id, f.place);
+        }, FRONT_FOLLOW_MS);
+      later();
     }
     for (const m of missing) {
       const quiet = restored.has(m.id);
@@ -2505,10 +2514,13 @@ function TableApp({
   const snapshot = query.get("snapshot") === "1";
   const { openBrowser, cards } = usePageChrome({ query, setQuery, list, open, table: name });
   const onTab = useCallback((tab: string | null) => setQuery("tab", tab), [setQuery]);
+  /* Keyed by the file rather than the name: a move from the sidebar carries the file, and the page (#1065). */
+  const file = useDocFile("table", name);
   return (
     <TablePage
-      key={name}
+      key={file.key}
       name={name}
+      file={file}
       list={list}
       tab={query.get("tab")}
       onTab={onTab}

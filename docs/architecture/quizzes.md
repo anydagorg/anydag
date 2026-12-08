@@ -91,6 +91,10 @@ Eighteen things are load-bearing:
   itself. `Runner` takes any new array of questions for a new round, so a quiz's run builds
   its questions from that text and the quiz's name alone: a `title:` or an id changed elsewhere reaches
   the header and `record`, not the round (#934).
+- **The file is kept by `useDocFile`**, the controller a table's page shares (`src/ui/docFile.ts`; its
+  saves, questions and refusals are in `tables.md`), and so is carried across a rename or move from the
+  sidebar the same way (#1065): what the page holds is written before the file moves, and the page
+  follows the new name without starting again.
 - **The form shows no Markdown, and BlockNote never reads or writes a byte of it.** Every field is
   drawn read-only (`QuizMarkdown`) until it is clicked or tabbed to; then one `FieldEditor`
   (`src/blocks/FieldEditor.tsx`, lazy) is mounted in its place — one on the page at a time, so a

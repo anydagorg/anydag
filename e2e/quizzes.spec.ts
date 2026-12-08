@@ -4,6 +4,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test, type Locator, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
+import { holdFirstPut, renameRow, writesOf } from "./moves";
 import { openSettings, openSidebar } from "./sidebar";
 
 /**
@@ -599,4 +600,133 @@ test("the sidebar's New quiz makes one and opens it, and Quizzes opens the Quizz
   await expect(box).toHaveValue("Untitled");
   await box.press("Escape");
   await expect(page.locator("[data-dag-quiz-first]")).toContainText("No questions yet");
+});
+
+/*
+ * #1065: the open quiz renamed or moved from the sidebar, the note's #607 one kind over. What the page
+ * held — a save in flight, one waiting on its retry, a question not answered — went to the old name,
+ * which answered 404, or was dropped.
+ */
+
+const PROMPT = "## Which fields decide visibility? {#qvis}";
+const TYPED = "## Which two fields decide a row's visibility? {#qvis}";
+
+/** Retype the second question's prompt in the form. */
+async function retype(page: Page) {
+  await openCard(page, "qvis");
+  await open(page.locator('[data-dag-quiz-question="qvis"] [data-dag-quiz-prompt]'));
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("Which two fields decide a row's visibility?");
+}
+
+test("a save in flight when the open quiz is renamed from the sidebar lands in the renamed file (#1065)", async ({ page }) => {
+  const name = write("pg");
+  const writes = writesOf(page);
+  const put = await holdFirstPut(page);
+  await page.goto(`/?quiz=${name}`);
+  await retype(page);
+  await put.sent;
+
+  await renameRow(page, `[data-dag-sidebar-file="${name}"]`, name, "pg-renamed");
+  /* A fix that saves first is waiting on the held request. */
+  await page.waitForTimeout(500);
+  put.release();
+
+  const renamed = path.join(dir, "pg-renamed.quiz.md");
+  await expect.poll(() => fs.existsSync(renamed), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain(TYPED);
+  await expect.poll(() => new URL(page.url()).searchParams.get("quiz"), { timeout: 5_000 }).toBe(`${folder}/pg-renamed`);
+  /* What is changed next goes to the new name. */
+  await openCard(page, "qvac");
+  await open(page.locator('[data-dag-quiz-question="qvac"] [data-dag-quiz-prompt]'));
+  await page.keyboard.press("End");
+  await page.keyboard.type(" And after.");
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain("reclaim? And after.");
+  expect(fs.readFileSync(renamed, "utf8")).toContain(TYPED);
+  expect(fs.existsSync(quizFile("pg"))).toBe(false);
+  expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${name}`);
+});
+
+test("a save waiting on its retry when the open quiz is moved into a folder goes to the moved file (#1065)", async ({ page }) => {
+  const name = write("pg");
+  const sub = `${folder}/sub`;
+  fs.mkdirSync(path.join(dir, "sub"), { recursive: true });
+  const writes = writesOf(page);
+  /* The old name never takes a save: one waiting on its retry must not end there, or nowhere. */
+  let refused = 0;
+  await page.route("**/__board/put?*", (route) =>
+    new URL(route.request().url()).searchParams.get("name") === name
+      ? (refused++, route.fulfill({ status: 503, body: "restarting" }))
+      : route.fallback(),
+  );
+  await page.goto(`/?quiz=${name}`);
+  await retype(page);
+  await expect(page.locator("[data-dag-doc-failed]")).toBeVisible();
+
+  await openSidebar(page);
+  await clickOnHover(page, `[data-dag-sidebar-file="${name}"]`, `[data-dag-sidebar-more="${name}"]`);
+  await page.locator('[data-dag-sidebar-menu-item="move"]').click();
+  await page.locator("[data-dag-sidebar-move-to]").selectOption(sub);
+
+  const moved = path.join(dir, "sub", "pg.quiz.md");
+  await expect.poll(() => fs.existsSync(moved), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => fs.readFileSync(moved, "utf8"), { timeout: 10_000 }).toContain(TYPED);
+  expect(fs.readFileSync(moved, "utf8")).not.toContain(PROMPT);
+  await expect.poll(() => new URL(page.url()).searchParams.get("quiz"), { timeout: 5_000 }).toBe(`${sub}/pg`);
+  await expect(page.locator("[data-dag-doc-failed]")).toHaveCount(0);
+  expect(refused).toBeGreaterThan(0);
+  expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${name}`);
+  problems = problems.filter((p) => !/status of 503/.test(p));
+});
+
+test("a save in flight when the open quiz's folder is renamed from the sidebar lands in the quiz's new place (#1065)", async ({
+  page,
+}) => {
+  const sub = `${folder}/sub`;
+  fs.mkdirSync(path.join(dir, "sub"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "sub", "pg.quiz.md"), QUIZ);
+  const name = `${sub}/pg`;
+  const writes = writesOf(page);
+  const put = await holdFirstPut(page);
+  await page.goto(`/?quiz=${name}`);
+  await retype(page);
+  await put.sent;
+
+  await renameRow(page, `[data-dag-sidebar-folder="${sub}"]`, sub, "sub-renamed");
+  await page.waitForTimeout(500);
+  put.release();
+
+  const moved = path.join(dir, "sub-renamed", "pg.quiz.md");
+  await expect.poll(() => fs.existsSync(moved), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => fs.readFileSync(moved, "utf8"), { timeout: 10_000 }).toContain(TYPED);
+  await expect.poll(() => new URL(page.url()).searchParams.get("quiz"), { timeout: 5_000 }).toBe(`${folder}/sub-renamed/pg`);
+  expect(writes.slice(writes.indexOf("move"))).not.toContain(`put ${name}`);
+});
+
+test("a question not answered when the open quiz is renamed from the sidebar is still asked, and 'keep mine' writes the renamed file (#1065)", async ({
+  page,
+}) => {
+  const name = write("pg");
+  const put = await holdFirstPut(page);
+  await page.goto(`/?quiz=${name}`);
+  await retype(page);
+  await put.sent;
+  /* The other writer changes the same prompt while the save is out: it meets a 409 that cannot merge. */
+  fs.writeFileSync(quizFile("pg"), QUIZ.replace(PROMPT, "## Which columns decide visibility? {#qvis}"));
+  put.release();
+  await expect(page.locator("[data-dag-doc-conflict]")).toBeVisible({ timeout: 10_000 });
+
+  await renameRow(page, `[data-dag-sidebar-file="${name}"]`, name, "pg-renamed");
+  const renamed = path.join(dir, "pg-renamed.quiz.md");
+  await expect.poll(() => fs.existsSync(renamed), { timeout: 10_000 }).toBe(true);
+  await expect.poll(() => new URL(page.url()).searchParams.get("quiz"), { timeout: 5_000 }).toBe(`${folder}/pg-renamed`);
+  await expect(page.locator("[data-dag-doc-conflict]")).toBeVisible();
+
+  await page.locator("[data-dag-doc-keep]").click();
+  await expect(page.locator("[data-dag-doc-conflict]")).toHaveCount(0);
+  await expect.poll(() => fs.readFileSync(renamed, "utf8"), { timeout: 10_000 }).toContain(TYPED);
+  /* Keep mine kept the rename's title too: the move's line is merged into what is on screen. */
+  expect(fs.readFileSync(renamed, "utf8")).toContain("title: pg-renamed");
+  expect(fs.existsSync(quizFile("pg"))).toBe(false);
+  problems = problems.filter((p) => !/status of 409/.test(p));
 });

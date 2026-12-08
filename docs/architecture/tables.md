@@ -93,7 +93,13 @@ Ten things are load-bearing:
   draws what is typed** (#584), and *Keep mine* writes what is on screen. **A page left with
   text no file has keeps it** — a save that failed, a question unanswered, a write sent on the way out that did
   not land — until the table is opened again, and the shell says so (*Leaving a page that is not saved* in
-  `notes.md`, #923). **Undo is a version of the
+  `notes.md`, #923). **A rename or move from the sidebar carries the page** (#1065, the note's #607):
+  the controller says it holds its file (`holdFile`, `src/ui/carry.ts`), writes what it holds before
+  the file moves, holds every save — and the feed's delete of the old name — until it has, then takes
+  the new name (`rebind`), merging in the `title:` line a rename wrote. `useDocFile` keeps a controller
+  whose name is the one opened, and `TableApp` holds it and keys `TablePage` by its `key`, so the grid,
+  its undo and its selection stay; another table is a new controller and a new page. A save waiting on
+  its retry goes to the new name at once, and a question stays asked, about the moved file. **Undo is a version of the
   file** — `History` from `src/edit/`, holding texts rather than sha1s — and a stack whose top is not
   what the page holds, because another writer's change was adopted, is dropped rather than applied.
 - **A card reads the table's text once, however many show it.** `useTableText` in

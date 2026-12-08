@@ -919,3 +919,11 @@ The tab the address named is never dropped quietly, for the same reason: a link 
 gone draws the page that says so, not some other tab. No request is made to ask about a missing
 file, so a listing a round trip behind costs nothing; a tab whose file was never seen by id (one
 made a moment ago) is left alone until it has been. `e2e/doctabs-restore.spec.ts` holds this.
+
+**The tab in front follows a second late, and never during a carry.** Its page follows a rename it
+made itself (a note's title), keeping its editor, so the tab is moved only when the address is still
+on the old name `FRONT_FOLLOW_MS` after the listing said otherwise. The listing it reads is the drawn
+one, guesses on top (`guess.ts`), so it shows a sidebar move before the move is made; while the page
+is carried across that move (`src/ui/carry.ts`) — still writing what it holds under the old name — the
+second starts only once `carrying()` settles (#1065). Moved earlier, the page remounted on a name that
+did not exist yet, read it as a 404, and lost what it was writing.

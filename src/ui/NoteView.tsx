@@ -888,6 +888,7 @@ export function NoteView({
   useEffect(() => {
     if (snapshot) return;
     return holdFile({
+      kind: "note",
       name: () => nameRef.current,
       async hold() {
         await flush(false);
