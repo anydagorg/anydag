@@ -19,7 +19,7 @@ import { openSidebar } from "./sidebar";
  *   <parent>/files/row-0000 … row-4999    five thousand notes: the folder under test
  *   <parent>/target/                      a folder that is listed *after* all of them
  *
- * which puts the drop target at the bottom of the list and the rows to be dragged beside it, and the
+ * which puts the drop target after the last of them and the rows to be dragged beside it, and the
  * top of the list five thousand rows away from both.
  *
  * **The walk by key has a folder of its own, of a few hundred** (#1070). What it checks needs rows
@@ -183,14 +183,17 @@ test.describe("in a folder of five thousand", () => {
 
   test("a file dragged from the end of the folder is dropped on the folder listed after it", async ({ page }) => {
     await open(page, 100);
-    /* The bottom of the list: the last rows of `files/` are drawn now and were not a moment ago. */
-    await tree(page).evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
     const from = fileRow(file(4_990));
     const onto = folderRow(`${parent}/target`);
-    await expect(page.locator(from)).toHaveCount(1);
-    await expect(page.locator(onto)).toBeInViewport();
+    await expect(page.locator(from)).toHaveCount(0);
+    await expect(page.locator(onto)).toHaveCount(0);
+    /* Scrolled to by a row of the folder, never to the end of the tree: whatever is listed after `target`
+       pushes row 4,990 up by as much, and above the view a press lands on nothing (#1081). Row 4,988 near
+       the top leaves both rows clear of the tree's edges, where a drag held scrolls the list under the
+       pointer. */
+    await scrollTo(page, 100, 4_988);
+    await expect(page.locator(from)).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(onto)).toBeInViewport({ ratio: 1 });
 
     const a = (await page.locator(from).boundingBox())!;
     await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
