@@ -379,7 +379,8 @@ export interface SidebarFiles {
    * and the window says so with an Undo. Resolves to what could not go, which stays selected.
    */
   trash(things: readonly Thing[]): Promise<Thing[]>;
-  move(kind: FileKind, name: string, folder: string): Promise<boolean>;
+  /** One file into `folder` (`""`, the top level): `null` once it has moved, or what to say when it was refused. */
+  move(kind: FileKind, name: string, folder: string): Promise<string | null>;
   /**
    * A folder renamed or moved with everything under it: `to` is the whole new path. Resolves `null`
    * once it has moved, or what to say when it was refused.
@@ -414,6 +415,9 @@ type Mode =
  * because what goes can be restored. One question at a time across the two: opening either lets go of the other.
  */
 type Bulk = null | { kind: "menu"; at: { x: number; y: number } } | { kind: "move" } | { kind: "transfer" };
+
+/** What a refused single-file move is headed with under the tree, and its way back to the same move. */
+type Retry = { title: string; again(): void };
 
 /** One thing the sidebar moves to the trash: a file, or a folder with everything in it. */
 export type Thing = { kind: FileKind; name: string } | { folder: string };
@@ -626,7 +630,9 @@ export function Sidebar({
   const [bulk, setBulk] = useState<Bulk>(null);
   /* What a bulk action is doing, said in the bar while it runs; and what it could not do, after. */
   const [working, setWorking] = useState<string | null>(null);
-  const [bulkProblems, setBulkProblems] = useState<string[]>([]);
+  /* `retry` is a single file's refused move (#631); setting the problems again, as every action does, drops it. */
+  const [{ problems: bulkProblems, retry }, setProblems] = useState<{ problems: string[]; retry?: Retry }>({ problems: [] });
+  const setBulkProblems = useCallback((problems: string[], retry?: Retry) => setProblems({ problems, retry }), []);
 
   /* Every file of every kind — `everyFile`, so a kind added to `FILE_KINDS` is listed here with no
      line of this changed, and a quiz is not missing from the tree the way it was from `boards + notes`. */
@@ -1162,7 +1168,7 @@ export function Sidebar({
     }
     for (const e of p.files) {
       if (parentOf(e.name) === into) continue;
-      if (!(await files.move(e.kind, e.name, into))) {
+      if ((await files.move(e.kind, e.name, into)) !== null) {
         missed.push(`${labelOf(e)} could not be moved.`);
         left.add(keyOf(e));
       }
@@ -1184,6 +1190,19 @@ export function Sidebar({
     const problem = await files.moveFolder(from, to);
     setWorking(null);
     if (problem) setBulkProblems([problem]);
+  };
+
+  /**
+   * One file moved, by a drag or Move to… (#631). A refusal is said under the tree in the server's
+   * words, in the one state form (#665), whose *Try again* asks for the same move.
+   */
+  const moveOneFile = async (e: Entry, into: string) => {
+    if (lockedRef.current) return void refuseLocked();
+    setBulkProblems([]);
+    const problem = await files.move(e.kind, e.name, into);
+    /* A lock that came on meanwhile says so itself, with its own Unlock. */
+    if (problem && !lockedRef.current)
+      setBulkProblems([problem], { title: `Not moved: ${labelOf(e)}`, again: () => void moveOneFile(e, into) });
   };
 
   /** The selection moved to another vault (the transfer), one thing at a time; what was refused stays selected. */
@@ -1381,7 +1400,7 @@ export function Sidebar({
           dragged.current = true;
           if (group) void moveChosen(to);
           else if (line.type === "folder") void moveOneFolder(from, filedAt(from, to));
-          else void files.move(line.entry.kind, from, to);
+          else void moveOneFile(line.entry, to);
         },
         /* A finger held still: the row joins the selection, and a move from here
          carries the selection it joined — lifting the finger instead leaves it begun. */
@@ -1907,7 +1926,7 @@ export function Sidebar({
                       if (into === here) return;
                       if (line.type === "folder") {
                         if (!known.has(filedAt(where, into))) void moveOneFolder(where, filedAt(where, into));
-                      } else void files.move(line.entry.kind, where, into);
+                      } else void moveOneFile(line.entry, into);
                     }}
                   >
                     <option value="">(top level)</option>
@@ -2092,11 +2111,27 @@ export function Sidebar({
           }}
         />
       ) : null}
-      {bulkProblems.map((problem) => (
-        <p key={problem} className="dag-sidebar__none" role="alert" data-dag-sidebar-bulk-problem="">
-          {problem}
-        </p>
-      ))}
+      {bulkProblems.map((problem) =>
+        retry ? (
+          <StateForm
+            key={problem}
+            heading="h2"
+            title={retry.title}
+            sentence={problem}
+            role="alert"
+            className="dag-panel__state dag-sidebar__refused"
+            actions={[
+              { label: "Try again", onClick: retry.again, data: { "data-dag-sidebar-move-retry": "" } },
+              { label: "Dismiss", onClick: () => setBulkProblems([]) },
+            ]}
+            data={{ "data-dag-sidebar-bulk-problem": "" }}
+          />
+        ) : (
+          <p key={problem} className="dag-sidebar__none" role="alert" data-dag-sidebar-bulk-problem="">
+            {problem}
+          </p>
+        ),
+      )}
       {linked ? (
         <p className="dag-sidebar__none" role="status" data-dag-sidebar-linked={linked}>
           Link copied

@@ -483,7 +483,6 @@ const COLUMNS: readonly Column[] = [note, boardInPlace, boardPanel, table, quiz,
 const KNOWN: Record<string, string> = {
   "J-SETTINGS · Settings · refused": "#616: a refused preferences save is treated as saved",
   "J-SETTINGS · Settings · server gone": "#616: a refused preferences save is treated as saved",
-  "J-FILES · move · refused": "#631: a refused single-file move says nothing",
 };
 
 /** The cells that are not drawn, and why: a row that cannot happen to that column. */

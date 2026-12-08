@@ -90,7 +90,7 @@ import { useShellCommands } from "./shellCommands";
 import { TagPopover, type Tagging } from "./tags/TagPopover";
 import { NotRenamedNotices, type NotRenamed } from "./NotRenamed";
 import { UnsavedNotices } from "./UnsavedNotices";
-import { carried, movedTo } from "./carry";
+import { carried, carriedFile } from "./carry";
 import { ToastHost } from "./Toast";
 import { TelemetryPrompt } from "@/telemetry/Prompt";
 import { leaveGoneVault } from "@/sync/work";
@@ -835,14 +835,7 @@ export function Shell({
         const done = guess({ op: "title", kind, name, title });
         /* A note, quiz or table open on a page is carried across it (`carry.ts`, #607, #1065): what
            it holds is written first. */
-        void carried(
-          (n, k) => k === kind && n === name,
-          () =>
-            retitleFileSaying(name, title, kind).then((made) => ({
-              result: made,
-              moved: movedTo(kind, name, "name" in made ? made.name : null),
-            })),
-        ).then((made) => {
+        void carriedFile(kind, name, () => retitleFileSaying(name, title, kind)).then((made) => {
           done("name" in made);
           /* A rename that did not land says so, and keeps the title typed for *Try again* (#852). */
           if ("error" in made)
@@ -913,16 +906,14 @@ export function Shell({
       },
       move(kind, name, folder) {
         const done = guess({ op: "move", kind, from: name, to: filedIn(name, folder) });
-        return carried(
-          (n, k) => k === kind && n === name,
-          () => moveBoard(name, folder, kind).then((made) => ({ result: made, moved: movedTo(kind, name, made) })),
-        ).then((made) => {
-          done(made !== null);
-          if (!made) return false;
-          moved({ kind: "file", file: kind, from: name, to: made });
+        return carriedFile(kind, name, () => moveBoard(name, folder, kind)).then((made) => {
+          done("name" in made);
+          /* Refused: what the server said, which the sidebar says under the tree (#631). */
+          if ("error" in made) return made.error;
+          moved({ kind: "file", file: kind, from: name, to: made.name });
           if (folder) setFolders((had) => (had.has(folder) ? had : new Set([...had, ...ancestors(`${folder}/x`)])));
-          if (isOpen(kind, name)) open(kind, made, { replace: true });
-          return true;
+          if (isOpen(kind, name)) open(kind, made.name, { replace: true });
+          return null;
         });
       },
       moveFolder(path, to) {
@@ -1020,7 +1011,6 @@ export function Shell({
       <A extends unknown[], R>(f: (...a: A) => R, refused: (...a: A) => R) =>
       (...a: A): R =>
         isLocked() ? (refuseLocked(), refused(...a)) : f(...a);
-    const no = () => Promise.resolve(false);
     /* A locked create says why through the lock's own notice and `Unlock`, so it does not also
        put a second sentence under the tree. */
     const refusedCreate = () => Promise.resolve<string | null>(null);
@@ -1036,7 +1026,7 @@ export function Shell({
       duplicate: held(raw.duplicate, () => undefined),
       /* Nothing went, so everything asked for is what is left — and stays selected. */
       trash: held(raw.trash, (things) => Promise.resolve([...things])),
-      move: held(raw.move, no),
+      move: held(raw.move, () => Promise.resolve("Read only: unlock to move it.")),
       moveFolder: held(raw.moveFolder, () => Promise.resolve("Read only: unlock to move it.")),
       transfer: held(raw.transfer, () => Promise.resolve("Read only: unlock to move it.")),
     };

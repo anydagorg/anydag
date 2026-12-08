@@ -12,7 +12,7 @@
  * board's (`BoardApp`, through `useBoard`'s `hold`): its writes are patches, queued one at a time.
  */
 
-import type { FileKind } from "@/board/useBoard";
+import type { FileKind, Made } from "@/board/useBoard";
 
 /** What the move did: the name a file of a kind now has, or `null` when it was not moved. */
 export type Moved = (name: string, kind: FileKind) => string | null;
@@ -84,3 +84,10 @@ export const movedTo =
   (kind: FileKind, from: string, to: string | null): Moved =>
   (name, k) =>
     k === kind && name === from ? to : null;
+
+/** `carried` for one file a route renames: it answers the name the file has now, or why it did not. */
+export const carriedFile = (kind: FileKind, from: string, rename: () => Promise<Made>): Promise<Made> =>
+  carried(
+    (n, k) => k === kind && n === from,
+    () => rename().then((made) => ({ result: made, moved: movedTo(kind, from, "name" in made ? made.name : null) })),
+  );
