@@ -833,13 +833,14 @@ export function Shell({
         /* The title is written, and the name follows it where the store settles it — so what is
            open follows too, and a favourite, exactly as a rename always has. */
         const done = guess({ op: "title", kind, name, title });
-        /* A note open on a page is carried across it (`carry.ts`, #607): what it holds is written first. */
+        /* A note, quiz or table open on a page is carried across it (`carry.ts`, #607, #1065): what
+           it holds is written first. */
         void carried(
-          (n) => kind === "note" && n === name,
+          (n, k) => k === kind && n === name,
           () =>
             retitleFileSaying(name, title, kind).then((made) => ({
               result: made,
-              moved: movedTo(name, "name" in made ? made.name : null),
+              moved: movedTo(kind, name, "name" in made ? made.name : null),
             })),
         ).then((made) => {
           done("name" in made);
@@ -913,8 +914,8 @@ export function Shell({
       move(kind, name, folder) {
         const done = guess({ op: "move", kind, from: name, to: filedIn(name, folder) });
         return carried(
-          (n) => kind === "note" && n === name,
-          () => moveBoard(name, folder, kind).then((made) => ({ result: made, moved: movedTo(name, made) })),
+          (n, k) => k === kind && n === name,
+          () => moveBoard(name, folder, kind).then((made) => ({ result: made, moved: movedTo(kind, name, made) })),
         ).then((made) => {
           done(made !== null);
           if (!made) return false;

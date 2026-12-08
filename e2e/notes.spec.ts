@@ -4,6 +4,7 @@ import path from "node:path";
 import { BOARDS, findFile, findIn } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
+import { holdFirstPut, renameRow, writesOf } from "./moves";
 import { newFile, openSidebar } from "./sidebar";
 
 /**
@@ -784,43 +785,6 @@ test("renaming the open note from the sidebar follows it, and deleting it leaves
  * remount under the new one, and whatever it held — a save in flight, one waiting on its retry, a
  * question not answered — went to the old name, which answered 404, or was dropped.
  */
-
-/** Every `put` the page sends, by the name it is sent to, beside the moves, in the order sent. */
-function writesOf(page: Page): string[] {
-  const seen: string[] = [];
-  page.on("request", (r) => {
-    const url = new URL(r.url());
-    if (url.pathname === "/__board/put") seen.push(`put ${url.searchParams.get("name")}`);
-    else if (/^\/__board\/(rename|retitle|mvdir)$/.test(url.pathname)) seen.push("move");
-  });
-  return seen;
-}
-
-/** Rename a row of the sidebar from its `⋯`: a file's, or a folder's. */
-async function renameRow(page: Page, row: string, more: string, to: string) {
-  await openSidebar(page);
-  await clickOnHover(page, row, `[data-dag-sidebar-more="${more}"]`);
-  await page.locator('[data-dag-sidebar-menu-item="rename"]').click();
-  await page.locator("[data-dag-sidebar-name]").fill(to);
-  await page.keyboard.press("Enter");
-}
-
-/** Hold the first `put` unanswered; resolves once it is out, with what lets it go. */
-async function holdFirstPut(page: Page): Promise<{ sent: Promise<void>; release(): void }> {
-  let release = () => {};
-  const held = new Promise<void>((ok) => (release = ok));
-  let arrived = () => {};
-  const sent = new Promise<void>((ok) => (arrived = ok));
-  let puts = 0;
-  await page.route("**/__board/put?*", async (route) => {
-    if (puts++ === 0) {
-      arrived();
-      await held;
-    }
-    await route.fallback();
-  });
-  return { sent, release };
-}
 
 test("a save in flight when the open note is renamed from the sidebar lands in the renamed file (#607)", async ({ page }) => {
   const writes = writesOf(page);
