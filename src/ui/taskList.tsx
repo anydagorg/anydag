@@ -1,5 +1,15 @@
 import { Circle, CircleAlert, CircleCheck, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type RefObject,
+} from "react";
 
 import { deleteBoard, planTask, setTask, setTaskRelation, type BoardTree, type TrashEntry } from "@/board/useBoard";
 import type { Spot } from "@/calendar/menu";
@@ -719,7 +729,9 @@ export function usePageKeys(p: PageKeys) {
   const now = useRef(p);
   now.current = p;
   useNewTaskCommand(now);
-  useEffect(() => {
+  /* Listening from the commit, not after the paint: a passive effect can run a frame after the page
+     is drawn, and a key pressed on a page already drawn — N the moment a board appears — was lost (#993). */
+  useLayoutEffect(() => {
     const leader = { current: false };
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (now.current.off) return;
