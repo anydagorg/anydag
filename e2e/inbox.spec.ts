@@ -64,6 +64,32 @@ async function idOf(page: Page, name: string): Promise<string> {
 
 const thisWeek = () => weekHolding(day(0), 1);
 
+/**
+ * The header's count, held to the vault: `N to decide`, where N is how many tasks the server lists in
+ * state Inbox. The count is the whole vault's, and the suite runs wide over one `boards/` — this
+ * file's other tests, `tasks.spec.ts` and `task-capture.spec.ts` make and answer Inbox tasks while
+ * this one runs — so a fixed number is a guess about other workers (#955). Both sides are read again
+ * until they agree, the page being one round trip behind the server. A row just answered keeps its
+ * place for its Undo; were it still counted, the page would stay one above the server and never agree.
+ */
+async function expectCountHeldToVault(page: Page, atLeast: number) {
+  await expect
+    .poll(async () => {
+      const list = (await (await page.request.get("/__board/list")).json()) as {
+        notes: string[];
+        tasks: Record<string, { state?: string }>;
+      };
+      const listed = new Set(list.notes);
+      const inbox = Object.entries(list.tasks).filter(([name, t]) => listed.has(name) && t.state === "inbox").length;
+      const shown = await page
+        .locator("[data-dag-tasks-count]")
+        .textContent({ timeout: 1_000 })
+        .catch(() => null);
+      return inbox >= atLeast && shown === `${inbox} to decide`;
+    })
+    .toBe(true);
+}
+
 async function inboxPage(page: Page, expectRow: string) {
   await page.goto("/?tasks=inbox");
   await expect(page.locator(`[data-dag-task-row="${expectRow}"]`)).toBeVisible({ timeout: 15_000 });
@@ -79,7 +105,7 @@ test("Inbox lists the captured tasks and each answer leaves the row with an Undo
   /* The place says what it is, and how much it holds; nothing in another state is here. */
   const header = page.locator("[data-dag-pageheader]");
   await expect(header).toContainText("Inbox");
-  await expect(page.locator("[data-dag-tasks-count]")).toHaveText("2 to decide");
+  await expectCountHeldToVault(page, 2);
   await expect(page.locator(`[data-dag-task-row="${other}"]`)).toBeVisible();
   await expect(page.locator(`[data-dag-task-row="${elsewhere}"]`)).toHaveCount(0);
   await expect(page.locator(`[data-dag-task-row="${later}"]`)).toHaveCount(0);
@@ -108,7 +134,7 @@ test("Inbox lists the captured tasks and each answer leaves the row with an Undo
   await expect.poll(() => read("captured")).toContain(`\nstate: todo\nweek: ${thisWeek()}\n`);
   await expect.poll(() => writes).toEqual(["/__board/task/plan"]);
   /* The count is what is still to decide, though the row keeps its place for its Undo. */
-  await expect(page.locator("[data-dag-tasks-count]")).toHaveText("1 to decide");
+  await expectCountHeldToVault(page, 1);
   /* The row stays where it was with its Undo until the toast goes. */
   await expect(row).toBeVisible();
   await undo();
