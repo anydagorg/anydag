@@ -15,7 +15,13 @@
  * Its own file beside `anydag.sqlite` rather than a table in it, as `parse.sqlite` is: the listing's
  * worker writes it on a connection of its own, and a cold listing's 50,000 rows held in one write there
  * would keep the server's thread — whose `Home` writes the index synchronously — waiting on the lock.
- * Opened for a listing's read or write and closed after it, so no handle outlives the listing.
+ *
+ * **Its connection stays open between listings** (#1045). Closing the last connection to a database
+ * checkpoints its log, syncs both files and deletes the log, and the next commit syncs a new one: opened
+ * and closed around each write, a listing that changed one front waited on the disk several times — most
+ * of what a write to a task cost, and seconds of it while another program was writing to the same disk.
+ * One connection per thread, to the home it was last asked for; a file deleted or replaced under it is
+ * opened again.
  *
  * Plain Node only: it is bundled into the listing's worker.
  */
@@ -49,10 +55,40 @@ function codeOf(): string {
 /** A front as it is stored: every field but the stamp, which has a column of its own. */
 type Stored = Omit<Front, "stamp">;
 
-/** `home`'s `fronts.sqlite`, made — or emptied and made again, when another shape — if it must be. */
-function open(home: string): DatabaseSync {
+/** The connection kept open: its database file, and which file on disk that was when it was opened. */
+let held: { file: string; at: string; db: DatabaseSync } | null = null;
+
+/** The file `file` names now — its device and inode — or `null` for none. */
+function identity(file: string): string | null {
+  const st = fs.statSync(file, { throwIfNoEntry: false });
+  return st ? `${st.dev}:${st.ino}` : null;
+}
+
+/** Close the connection kept, if there is one: the next question opens its file again. */
+function shut(): void {
+  const was = held;
+  held = null;
+  try {
+    was?.db.close();
+  } catch {
+    /* closed already */
+  }
+}
+
+/** The connection to `home`'s `fronts.sqlite`: the one kept, while it is still that file, else one opened now. */
+function connect(home: string): DatabaseSync {
+  const file = path.join(home, "fronts.sqlite");
+  if (held && held.file === file && held.at === identity(file)) return held.db;
+  shut();
+  const db = open(home, file);
+  held = { file, at: identity(file)!, db };
+  return db;
+}
+
+/** `file`, `home`'s `fronts.sqlite`, made — or emptied and made again, when another shape — if it must be. */
+function open(home: string, file: string): DatabaseSync {
   fs.mkdirSync(home, { recursive: true });
-  const db = new DatabaseSync(path.join(home, "fronts.sqlite"));
+  const db = new DatabaseSync(file);
   try {
     db.exec(
       "pragma journal_mode = wal; pragma busy_timeout = 5000; pragma synchronous = normal; pragma journal_size_limit = 8388608;",
@@ -108,22 +144,17 @@ function rootOf(db: DatabaseSync, root: string): number {
   return Number(db.prepare("insert into roots (root, code) values (?, ?) returning id").get(root, code)!.id);
 }
 
-/** `run` on `home`'s store, closed after; what goes wrong is said and is `fallback` — the store is a cache. */
+/**
+ * `run` on `home`'s store; what goes wrong is said and is `fallback` — the store is a cache. A connection
+ * something went wrong on is closed, so no statement or transaction of it is left behind.
+ */
 function using<T>(home: string, what: string, fallback: T, run: (db: DatabaseSync) => T): T {
-  let db: DatabaseSync;
   try {
-    db = open(home);
+    return run(connect(home));
   } catch (e) {
     console.warn(`anydag: ${what}: ${(e as Error)?.message ?? e}`);
+    shut();
     return fallback;
-  }
-  try {
-    return run(db);
-  } catch (e) {
-    console.warn(`anydag: ${what}: ${(e as Error)?.message ?? e}`);
-    return fallback;
-  } finally {
-    db.close();
   }
 }
 
