@@ -157,6 +157,31 @@ test("opening the panel lays the page out once, and the panel moves over that on
   expect(new Set(widths).size).toBe(1);
 });
 
+test("a file arriving in the vault during the slide-in does not cut it short", async ({ page }) => {
+  /*
+   * The vault's list answering again re-renders the shell. That render used to take
+   * `data-dag-arriving` off half way, which cancelled the entrance and made the wait on it throw
+   * (#1040). `arrived()` counts a cancelled entrance as ended, so only this check sees one.
+   */
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await board(page, true);
+  /* An entrance long enough for the write below to land inside it on any machine. */
+  await page.addStyleTag({ content: ".dag-sidepanel[data-dag-arriving] { animation-duration: 600s; }" });
+  await details(page).click();
+  await expect(frame(page)).toHaveAttribute("data-dag-sidepanel", "details");
+  const entrance = await frame(page).evaluateHandle((el) => el.getAnimations()[0]!);
+  expect(await entrance.evaluate((a) => a.playState)).toBe("running");
+
+  fs.writeFileSync(path.join(BOARDS, folder, "b.board.md"), "---\ntitle: B\n---\n");
+  /* Its row in the sidebar is the render having happened. */
+  await expect(page.locator(`[data-dag-sidebar-file="${name("b")}"]`)).toBeVisible({ timeout: 10_000 });
+  expect(await entrance.evaluate((a) => a.playState)).toBe("running");
+
+  /* Its own end is what takes the attribute off. */
+  await entrance.evaluate((a) => a.finish());
+  await expect(frame(page)).not.toHaveAttribute("data-dag-arriving");
+});
+
 test("a tab or a file row changes at once; only a hover fill fades", async ({ page }) => {
   /*
    * Decisions 6.0 and 6.1: the 120ms fill is under the pointer. The transition belongs to `:hover`,
