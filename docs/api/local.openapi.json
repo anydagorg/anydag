@@ -2818,7 +2818,7 @@
             }
           },
           "400": {
-            "description": "No path, or a folder that cannot be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
+            "description": "No path, a path too long for the disk, or a folder that cannot be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2911,7 +2911,7 @@
             }
           },
           "400": {
-            "description": "No parent or name, or a folder that cannot be made or be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
+            "description": "No parent or name, a path too long for the disk, or a folder that cannot be made or be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written.",
             "content": {
               "application/json": {
                 "schema": {

@@ -59,7 +59,7 @@ export const JOURNEYS = {
     paths: ["server/routes/vaults.ts", "src/vault/**", "src/ui/{Vaults,NoVaultPage,Welcome}.tsx", "core/**", "server/core.ts"],
     specs: ["vaults.spec.ts", "credential.spec.ts", "vault-open.spec.ts"],
     qa: ["qa/props/core-listing.test.ts", "qa/server/opening.test.ts"],
-    bar: { B1: true, B2: 1108, B4: true, B5: 1106 },
+    bar: { B1: true, B2: 1108, B4: true, B5: 1106, B6: 1112 },
   },
   "J-SHELL": {
     paths: [

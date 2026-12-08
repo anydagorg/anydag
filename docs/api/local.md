@@ -236,7 +236,7 @@ Body (`application/json`): [`OpenVaultBody`](#schema-openvaultbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { vault: [`Vault`](#schema-vault) } | The vault. |
-| 400 | [`Refusal`](#schema-refusal) | No path, or a folder that cannot be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
+| 400 | [`Refusal`](#schema-refusal) | No path, a path too long for the disk, or a folder that cannot be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |
@@ -255,7 +255,7 @@ Body (`application/json`): [`CreateVaultBody`](#schema-createvaultbody).
 | Status | Body | Description |
 |---|---|---|
 | 200 | { vault: [`Vault`](#schema-vault) } | The vault. |
-| 400 | [`Refusal`](#schema-refusal) | No parent or name, or a folder that cannot be made or be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
+| 400 | [`Refusal`](#schema-refusal) | No parent or name, a path too long for the disk, or a folder that cannot be made or be a vault. A body that is not a JSON object, or a field of a type its schema does not take, which the refusal names (`` `to` is a string, not a number ``): nothing is read or written. |
 | 401 | [`Refusal`](#schema-refusal) | The request did not carry this launch's token (`X-AnyDag-Token`, or the cookie under `/s/<secret>/`): `{code: "token"}`. |
 | 403 | [`Refusal`](#schema-refusal) | A chat's tools asked for something the chat may not reach: `chat-refused`, `not-granted`, `read-only`, or `declined` when the person said no. A write whose only credential is the cookie came from another origin: `origin`. |
 | 409 | [`Refusal`](#schema-refusal) | A request carrying `X-AnyDag-Chat` for a chat with no turn running: `{code: "no-turn"}`. |

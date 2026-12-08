@@ -22,6 +22,13 @@ const describe = (v: Vault) => ({ id: v.id, name: v.root.split(/[\\/]/).pop() ??
 /** A path as the person typed it: `~` is their home. */
 const expand = (p: string) => (p === "~" || p.startsWith("~/") ? os.homedir() + p.slice(1) : p);
 
+/** Opening or making a folder that failed: a refusal, or a path the disk will not take (#913), is a 400 in words. */
+function refuse(e: unknown): never {
+  if (e instanceof Refused) throw err(400, e.message);
+  if ((e as NodeJS.ErrnoException).code === "ENAMETOOLONG") throw err(400, "that path is too long");
+  throw e;
+}
+
 /** Carry one document into another vault — its id and created date with it — and remove it here. */
 async function carry(from: Vault, to: Vault, name: string, kind: Kind, created: string | undefined): Promise<string> {
   const id = (await from.peekId(name, kind)) ?? undefined;
@@ -48,8 +55,7 @@ export function vaultRoutes(app: Hono, s: Session): void {
     try {
       return c.json({ vault: describe(s.openFolder(expand(body.path.trim()))) });
     } catch (e) {
-      if (e instanceof Refused) throw err(400, e.message);
-      throw e;
+      refuse(e);
     }
   });
 
@@ -58,8 +64,7 @@ export function vaultRoutes(app: Hono, s: Session): void {
     try {
       return c.json({ vault: describe(s.createVault(expand(body.parent.trim()), body.name)) });
     } catch (e) {
-      if (e instanceof Refused) throw err(400, e.message);
-      throw e;
+      refuse(e);
     }
   });
 
