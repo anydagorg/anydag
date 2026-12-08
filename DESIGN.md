@@ -492,8 +492,9 @@ Changing from one to the other keeps the Filter, and the task that had the focus
   whole, and the project's name gives way first. **No state mark**: the column says the state.
 - **A card is moved by dragging it to a column, or by `S` and a number** with no drag; the arrows
   walk the cards and cross the columns, and the focus goes with a card the keys moved. A drop offers
-  Undo, and so does `S` and a number on one card. **A drop the server refuses says why**, at the
-  foot and in the server's own words, and the card is back in its column. A column that would take the card says so with the accent's tint, a heavier outline and a
+  Undo, and so does `S` and a number on one card. **A drop the server refuses says why**, in the one
+  toast with *Try again* and the server's own words, and the card is back in its column — as a state,
+  a line of the log or a relation that did not land is said from anywhere on a task screen (#1115). A column that would take the card says so with the accent's tint, a heavier outline and a
   tick (`data-dag-tasks-over`), never a tint alone.
 - **A card keeps a row's states by its own means**: selected is a fill, an outline and a tick; the
   focus is the one ring around the whole card; and, as in a row, **only *Overdue*, *Waiting for you*
@@ -585,7 +586,8 @@ panel stays Details or the Assistant.
   (*The property line*); the description in the note's editor; the sub-tasks as list rows
   (`dag-tasksec`, `data-dag-subtask`) with a field to add one (`data-dag-subtask-add`); then the log
   (`dag-tasklog`), the day then the words, a line the app wrote in `slate` and one a person or an
-  agent wrote in `ink`, with a field to add a line (`data-dag-tasklog-add`). A section's heading is
+  agent wrote in `ink`, with a field to add a line (`data-dag-tasklog-add`). A line that did not
+  land is the *Not added to the log* toast, the words still in the field. A section's heading is
   its name in `ink`, strong, what it holds quiet after it.
 - **The log is never the editor's**: the page cuts the file in three (`logParts`, `src/note/log.ts`)
   and hands the editor the description alone, so typing never rewrites the frontmatter or the log. A

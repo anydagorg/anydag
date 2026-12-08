@@ -24,7 +24,10 @@ The things that are load-bearing:
   note's title and bars, the table's `write` and `restore`, the Shell's `files` (wrapped the same
   way, `trash` among them), the sidebar's bulk moves, the Vault pane's delete and sweep, and the
   trash's restore, delete for good and empty (`post` in `src/ui/trashApi.ts`, which the trash
-  notice's Undo goes through too). The drawing is what a
+  notice's Undo goes through too), and a task page's writes (`useTaskWrites` in
+  `src/ui/taskList.tsx`, the hand-over's `useHand`, the New task dialog and the log's `L` line):
+  a menu, a dialog or a toast opened before the lock keeps its closures, so asking when it was
+  opened is not enough (#624). The New task dialog covers the pill, so it says it is read only too. The drawing is what a
   person sees; the floor is what holds when a key, a menu or a test reaches a write anyway.
 - **The lock is shown once, and a refusal draws attention to it.** `refuseLocked()` is the call, and
   it returns `false` so a write that answers with whether it landed can return it. It shakes the
@@ -62,7 +65,10 @@ The things that are load-bearing:
   is the module's, not each editor's own listener: a lock from another tab is a `storage` event,
   and the browser renders React between two of its listeners, so every listener in `lock.ts`
   (`useLocked`'s included) calls `heard()` first, and whichever runs first finishes the typing, once.
-  Only a lock turning on finishes anything; an editor opened while locked is never asked.
+  Only a lock turning on finishes anything; an editor opened while locked is never asked. A field
+  that writes only on Enter is not finished by the lock: the New task dialog and the log's line keep
+  what was typed, and a task page's *Add a line* and *Add a sub-task* stay drawn, read-only, while
+  they hold words.
 - **A lock is heard past `Item`'s memo by a hook, and by a prop where the page draws.** The board page
   passes `locked` to `useEditor`, `Item` (in its comparator) and `SelectionBar`; a task card on a board
   sits inside a memoised item and reads `useLocked()` itself, which a URL test like `mayWrite()` could

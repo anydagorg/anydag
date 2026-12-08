@@ -1094,6 +1094,8 @@ button.dag-tasks__pri:focus-visible { box-shadow: var(--focus-ring); }
 .dag-task-dialog__title:focus,
 .dag-task-dialog__description:focus { outline: none; }
 .dag-task-dialog__body .dag-tasks__add-problem { padding: 0; }
+/* Read only while the dialog is up (#624): nothing failed, so it is not danger's colour. */
+.dag-task-dialog__readonly { margin: 0; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); }
 .dag-task-dialog__foot { align-items: center; gap: 8px; margin: 0; padding: 12px 18px; border-top: 1px solid var(--dag-color-outlineSoft); }
 .dag-task-dialog__keep { display: inline-flex; align-items: center; gap: 8px; font-size: var(--chrome-text-sm); color: var(--dag-color-slate); cursor: pointer; }
 

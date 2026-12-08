@@ -264,7 +264,7 @@ export const JOURNEYS = {
       "phone-controls.spec.ts",
     ],
     qa: ["qa/server/tasks-model.test.ts"],
-    bar: { B1: true, B2: true, B4: true, B5: 1106, B6: 1112 },
+    bar: { B1: true, B2: true, B3: true, B4: true, B5: 1106, B6: 1112 },
   },
   "J-LINK": {
     paths: ["src/refs/**", "server/{relink,ids}.ts"],

@@ -10,6 +10,7 @@ import { ASSISTANT, holderWords } from "@/note/handoff";
 import { cameBackIn, finished, type Task } from "@/note/task";
 import { useAi } from "@/settings/useAi";
 import { useSettings } from "@/settings/useSettings";
+import { isLocked, LOCK_HINT, refuseLocked } from "@/settings/lock";
 
 import { Button, TextField } from "./controls";
 import { Dialog } from "./Dialog";
@@ -68,6 +69,8 @@ export function useHand() {
 
   const hand = useCallback(
     async (name: string, o: { text?: string; base?: string | null } = {}): Promise<Said> => {
+      /* A menu opened before the lock keeps its rows (#624): the pill answers. */
+      if (isLocked()) return refuseLocked() || null;
       if (ready) return ready;
       const choice = models ? defaultChoice(models, pref) : null;
       const got = await boardCall<{ chat?: { id: string } }>("task/hand", {
@@ -85,6 +88,7 @@ export function useHand() {
 
   /** Taken back from whoever has it: In review, and the Assistant's turn on it stopped. */
   const takeBack = useCallback(async (name: string): Promise<Said> => {
+    if (isLocked()) return refuseLocked() || null;
     const got = await boardCall("task/back", { name });
     return got.ok ? null : got.error;
   }, []);
@@ -95,6 +99,8 @@ export function useHand() {
    */
   const sendBack = useCallback(
     async (name: string, line: string, o: { base?: string | null } = {}): Promise<Said> => {
+      /* Said in the dialog too, which stays up with the line as typed. */
+      if (isLocked()) return refuseLocked() || LOCK_HINT;
       const r = await fetch(`/__board/get?name=${encodeURIComponent(name)}&kind=note`).catch(() => null);
       const read = r?.ok ? ((await r.json()) as { text: string; base: string }) : null;
       if (!read) return "The task could not be read. Try again.";
