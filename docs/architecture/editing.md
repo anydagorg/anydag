@@ -795,6 +795,11 @@ a press anywhere outside the box and its menus, closes it.
   rectangle, growing down while somebody types; the card under it is redrawn from the file.
 - **Each change is the panel's write**: `setBody`, 250 ms after the last keystroke, under the
   `body:<id>` key, so one sitting is one undo, sealed when the box closes.
+- **Escape closes the box wherever the focus is.** The editor takes its own Escape, but the caret
+  reaches it a frame or more after the box is drawn (`CardText` focuses it once it is placed), and
+  a press in that gap reached the board's chain: it let go of the selection under the card and left
+  the card open (#1001). So the board's Escape asks first whether a card's text is open, and closes
+  it — the innermost thing held — before the pick or the selection.
 - **A card just made is not in the board yet** (one round trip stale): `write` opens on the id, and
   the page mounts the box when the card arrives.
 - **The editor's chunk is fetched the first time a card is opened**, and handed over in the render
