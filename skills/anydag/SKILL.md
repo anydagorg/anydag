@@ -394,7 +394,8 @@ diagram around it. One shape alone in a fence *is* the item: its words go inside
 `edges` fence may name the fence's own id (`api.svc --> db`), and a line meets its outline rather
 than the box around it.
 
-The panel opens on **Generate** — the prompt card, below — then **Shapes**, **Objects** and
+The panel opens on **Generate** — the prompt card, below, only while the person has AI features on,
+which is off by default — then **Shapes**, **Objects** and
 **Charts**: the `sketch` vocabulary; the pictures, one `figure` each, on shelves (*Drawn*,
 *Essentials*, then every emoji by what it is); then a working chart of each of the four forms plus
 a bare `series` and `slice` to append to a chart that already exists. *Yours*, *Notes*,
@@ -407,7 +408,9 @@ says how many it left out (`objects`), and `?q=` searches them with everything e
 **A `prompt` fence is a person's request, not content.** It holds a description of a diagram; the
 person presses Generate and a model on the dev server replaces the card with the diagram. If you
 find one on a board, leave it for them — or, if they ask you to draw it, write the diagram yourself
-and delete the card, which is exactly the edit Generate would have made. Never hand-edit a card's
+and delete the card, which is exactly the edit Generate would have made. The app's AI features are off
+until the person turns them on (Settings → AI): until then the card is drawn read-only, with no
+Generate, so do not leave one for them to run. Never hand-edit a card's
 body into DSL in place: it is not parsed as a diagram and will not draw as one.
 
 ## Writing a note
@@ -743,7 +746,8 @@ training, a drill. It is strict Markdown:
       > Multi-version concurrency control: each transaction reads a snapshot, so readers never
       > block writers.
 
-- **A person can have a model write flashcards in the app**: the quiz page's *Generate flashcards*
+- **A person can have a model write flashcards in the app**, once they have turned AI features on
+  (Settings → AI; off by default): the quiz page's *Generate flashcards*
   takes a topic or one of their notes, shows the cards with a box each, and adds only the ones kept.
   You write cards yourself — from a note you read with `note_read`, with `quiz_question_set` — and
   `generate` with `kind: "flashcards"` is for when the person asks for *their* model to do it; show

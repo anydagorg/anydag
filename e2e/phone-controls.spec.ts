@@ -17,6 +17,9 @@ import { suiteVault } from "./vault";
  * pressing it.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 let folder = "";
 const name = (file: string) => `${folder}/${file}`;
 

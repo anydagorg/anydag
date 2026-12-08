@@ -14,6 +14,9 @@ import { expect, test, type Page } from "./fixture";
  * under it at almost every zoom, which is the check a screenshot of one zoom would miss.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const DIR = BOARDS;
 
 const BOARD = `---

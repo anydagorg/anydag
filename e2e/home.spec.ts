@@ -20,6 +20,9 @@ import { suiteVault } from "./vault";
  * (`e2e/vault.ts`).
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const BOARD = `---
 title: Home plan
 ---

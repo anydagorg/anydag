@@ -27,6 +27,9 @@ import { lead } from "./keys";
  * One board per test, because the suite runs in parallel and the canvas writes to disk.
  */
 
+/* AI is off by default (#1066): the whole set of chords includes the AI features'. */
+test.use({ ai: true });
+
 const DIR = BOARDS;
 
 const BOARD = `---

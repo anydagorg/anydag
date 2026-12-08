@@ -264,9 +264,10 @@ async function boardReady(page: Page): Promise<void> {
 async function withSidebar(page: Page, listed = "Launch plan"): Promise<void> {
   await openSidebar(page);
   await expect(page.locator(`[data-dag-sidebar-file="${listed}"]`)).toBeVisible({ timeout: 15_000 });
-  /* The window row's Assistant arrives with the app's answer; a surface caught before it is a
-     surface missing a button. */
-  await expect(page.locator("[data-dag-assistant-toggle]")).toBeVisible({ timeout: 15_000 });
+  /* The window row arrives with the app's answer; a surface caught before it is a surface missing
+     its buttons. And no Assistant among them: AI is off by default (#1066). */
+  await expect(page.locator("[data-dag-details-toggle]")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-assistant-toggle]")).toHaveCount(0);
 }
 
 /** Takes focus off whatever has it, so a focus ring is not part of a page's picture. */
@@ -594,7 +595,6 @@ const PANES: SettingsTab[] = [
   "appearance",
   "calendar",
   "quizzes",
-  "providers",
   "vault-general",
   "vault-files",
   "tags",
@@ -605,22 +605,30 @@ const PANES: SettingsTab[] = [
   "about",
 ];
 
-for (const theme of THEMES) {
-  for (const tab of PANES) {
-    test(`settings › ${tab} · ${theme}`, async ({ page }) => {
-      /* From a board: what Settings shows over one is the same as anywhere (#670). */
-      await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
-      await boardReady(page);
-      await openSettings(page);
-      await settingsTab(page, tab);
-      const pane = page.locator(`[data-dag-settings-pane="${tab}"]`);
-      /* Off the tab button and its focus ring, onto the pane's blank top, as `settings.spec.ts` does. */
-      const box = (await pane.boundingBox())!;
-      await page.mouse.click(box.x + box.width / 2, box.y + 4);
-      await shot(page, pane, `settings-${tab}-${theme}`);
-    });
-  }
+function settingsPane(tab: SettingsTab, theme: Theme): void {
+  test(`settings › ${tab} · ${theme}`, async ({ page }) => {
+    /* From a board: what Settings shows over one is the same as anywhere (#670). */
+    await go(page, theme, `board=${encodeURIComponent("Launch plan")}`);
+    await boardReady(page);
+    await openSettings(page);
+    await settingsTab(page, tab);
+    const pane = page.locator(`[data-dag-settings-pane="${tab}"]`);
+    /* Off the tab button and its focus ring, onto the pane's blank top, as `settings.spec.ts` does. */
+    const box = (await pane.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + 4);
+    await shot(page, pane, `settings-${tab}-${theme}`);
+  });
 }
+
+for (const theme of THEMES) {
+  for (const tab of PANES) settingsPane(tab, theme);
+}
+
+/* Providers is a tab only while an AI feature is on, and AI is off by default (#1066). */
+test.describe("with AI on", () => {
+  test.use({ ai: true });
+  for (const theme of THEMES) settingsPane("providers", theme);
+});
 
 /* ── Dialogs, menus and the one question the app asks ───────────────────────────────────────── */
 

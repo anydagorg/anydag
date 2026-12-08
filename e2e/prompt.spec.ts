@@ -15,6 +15,9 @@ import { settingsTab } from "./sidebar";
  * server's half with a scripted model; `scripts/generate.mjs` is how a real one is tried.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const DIR = BOARDS;
 
 const BOARD = `---

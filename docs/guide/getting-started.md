@@ -69,8 +69,7 @@ sidebar.
 The **sidebar** on the left holds everything:
 
 - **Search** finds any note, board, quiz or table by its name *and* by the words inside it.
-- **Tasks**, **Calendar**, **Quizzes** and **Assistant** are pages that gather things from the whole
-  vault.
+- **Tasks**, **Calendar** and **Quizzes** are pages that gather things from the whole vault.
 - **Files** is your folder, as a tree. Use **+** to make a note, board, quiz, table or task, or drag
   files from your computer onto a folder to upload them.
 - **Trash** holds what you deleted, for thirty days.
@@ -84,7 +83,7 @@ Most shortcuts start with **Space**: tap it, then a letter.
 | Keys | Does |
 |---|---|
 | `space O` | search |
-| `space A` | open the Assistant beside the page |
+| `space A` | open the Assistant beside the page, with [AI turned on](ai.md) |
 | `space ?` | list every shortcut |
 | `ctrl+,` | Settings |
 | `ctrl+shift+L` | lock the app read-only, so nothing changes by accident |

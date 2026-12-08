@@ -20,6 +20,9 @@ import { openSettings, settingsTab, type SettingsTab } from "./sidebar";
  * ratio say less about the token than about the fade.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const BOARD = `---
 title: Settings contrast scratch
 ---

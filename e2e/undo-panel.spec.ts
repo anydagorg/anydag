@@ -17,6 +17,9 @@ import { expect, test, type Page } from "./fixture";
  * One board per test: the suite runs in parallel and these write to disk.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const BOARD = `---
 title: Undo panel
 ---

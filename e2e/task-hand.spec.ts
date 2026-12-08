@@ -20,6 +20,9 @@ import { expect, test, type Page } from "./fixture";
  * makes lives in that vault, so closing it takes the chat too.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 let id = "";
 let root = "";
 let made: string[] = [];
