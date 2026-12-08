@@ -1,4 +1,16 @@
-import { Check, FileText, Folder, GraduationCap, RotateCcw, Table2, Trash2, Workflow, X, type LucideIcon } from "lucide-react";
+import {
+  Check,
+  CircleAlert,
+  FileText,
+  Folder,
+  GraduationCap,
+  RotateCcw,
+  Table2,
+  Trash2,
+  Workflow,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { onTrash } from "@/board/events";
@@ -7,7 +19,7 @@ import { FileIcon as AttachmentIcon } from "@/files/FileIcon";
 import { lockedAffordance, refuseLocked, setLocked, useLocked } from "@/settings/lock";
 
 import { ListRow } from "./ListRow";
-import { NotDoneToast } from "./NotDone";
+import { NotDoneToast } from "./NotMade";
 import { daysLeft, deleteForever, emptyTrash, readTrash, restoreFromTrash, type TrashList } from "./trashApi";
 import { PageLoading, StateForm } from "./StateForm";
 import type { PageHeader } from "./Toolbar";
@@ -368,10 +380,12 @@ export function TrashView({
           {notRestored.map(({ entry, why }) => (
             <NotDoneToast
               key={entry.id}
-              data-dag-not-restored={entry.name}
-              did="Not restored"
+              icon={CircleAlert}
+              lead="Not restored"
               name={nameOf(entry)}
               why={why}
+              data={{ "data-dag-not-restored": entry.name }}
+              retryData={{ "data-dag-not-done-retry": "" }}
               onRetry={() => void restore(entry)}
               onDismiss={() => dropNotRestored(entry.id)}
             />

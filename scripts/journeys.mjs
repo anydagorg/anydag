@@ -225,7 +225,7 @@ export const JOURNEYS = {
       "src/files/**",
       "server/routes/{files,folders,trash}.ts",
       "server/{trash,uploads,fetch}.ts",
-      "src/ui/{Trash,TrashNotice,FileProblem,NotDone}.tsx",
+      "src/ui/{Trash,TrashNotice,FileProblem,NotMade}.tsx",
       "src/ui/trashApi.ts",
     ],
     specs: ["attachments.spec.ts", "folders.spec.ts", "trash.spec.ts", "file-problem.spec.ts", "failure-states.spec.ts"],
@@ -243,7 +243,7 @@ export const JOURNEYS = {
     paths: [
       "src/note/{task,tasklog,taskview,relations,handoff,log}.ts",
       "src/ui/{Task,task}*",
-      "src/ui/{Inbox,NewTask,capture,PlaceTasks,TasksBar,TasksMenu,Tasks,EffortPicker}.tsx",
+      "src/ui/{Inbox,NewTask,NotMade,capture,PlaceTasks,TasksBar,TasksMenu,Tasks,EffortPicker}.tsx",
       "src/ui/{useTaskBoard,useTaskDrag}.ts",
       "server/routes/{relations,handoff}.ts",
       "server/{handoff,tasknumber}.ts",

@@ -112,7 +112,8 @@ test("a drop the server refuses says why at the foot, in its words, and the card
   await drag(page, one, "done");
   const notice = page.locator("[data-dag-task-refused]");
   await expect(notice).toContainText("Not moved to Done: Write the copy.");
-  await expect(notice).toContainText(said);
+  /* `Said` draws the backticked name as code: the words are the server's, the ticks are not drawn. */
+  await expect(notice).toContainText(said.replaceAll("`", ""));
   await expect(column(page, "todo").locator(`[data-dag-task-card="${one}"]`)).toBeVisible();
   await expect(column(page, "done").locator(`[data-dag-task-card="${one}"]`)).toHaveCount(0);
   expect(read("one")).toContain("\nstate: todo\n");

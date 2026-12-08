@@ -1,4 +1,4 @@
-import { PanelLeft } from "lucide-react";
+import { CircleAlert, PanelLeft } from "lucide-react";
 import {
   createContext,
   useCallback,
@@ -84,7 +84,7 @@ import { SIDEBAR_MAX, SIDEBAR_MIN, SIDEBAR_W, Sidebar, folderKey, type SidebarFi
 import type { PlaceId } from "./places";
 import { useCapture } from "./capture";
 import { keptPlace, type KeptPlace, type TaskPlaceId, type TasksPlace } from "./taskPlaces";
-import { NotDoneToast } from "./NotDone";
+import { NotDoneToast } from "./NotMade";
 import { TrashNotice, type Gone } from "./TrashNotice";
 import { TurnNotice } from "./turn";
 import { useShellCommands } from "./shellCommands";
@@ -548,6 +548,7 @@ export function Shell({
   const [notUploaded, setNotUploaded] = useState<readonly { n: number; file: File; folder: string; why: string }[]>([]);
   const [notTrashed, setNotTrashed] = useState<ReturnType<typeof stayed>>(null);
   const notDoneN = useRef(0);
+  const dropNotUploaded = useCallback((n: number) => setNotUploaded((had) => had.filter((x) => x.n !== n)), []);
 
   /* What the server says this build may show of itself — sync, the logs question, Send feedback.
      One answer at boot (`src/features.ts`); a build without it draws nothing of those, and here is
@@ -1376,22 +1377,32 @@ export function Shell({
           {notUploaded.map((s) => (
             <NotDoneToast
               key={s.n}
-              data-dag-not-uploaded=""
-              did="Not uploaded"
+              icon={CircleAlert}
+              lead="Not uploaded"
               name={s.file.name}
               why={s.why}
-              onRetry={() => void files.upload([s.file], s.folder)}
-              onDismiss={() => setNotUploaded((had) => had.filter((x) => x.n !== s.n))}
+              data={{ "data-dag-not-uploaded": "" }}
+              retryData={{ "data-dag-not-done-retry": "" }}
+              onRetry={() => {
+                dropNotUploaded(s.n);
+                void files.upload([s.file], s.folder);
+              }}
+              onDismiss={() => dropNotUploaded(s.n)}
             />
           ))}
           {notTrashed ? (
             <NotDoneToast
               key={notTrashed.n}
-              data-dag-not-trashed=""
-              did="Not moved to the trash"
+              icon={CircleAlert}
+              lead="Not moved to the trash"
               name={notTrashed.name}
               why={notTrashed.why}
-              onRetry={() => void files.trash(notTrashed.things)}
+              data={{ "data-dag-not-trashed": "" }}
+              retryData={{ "data-dag-not-done-retry": "" }}
+              onRetry={() => {
+                setNotTrashed(null);
+                void files.trash(notTrashed.things);
+              }}
               onDismiss={() => setNotTrashed(null)}
             />
           ) : null}

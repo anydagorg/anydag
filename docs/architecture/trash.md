@@ -23,7 +23,7 @@ kind, or a folder with everything in it — moves the thing to the vault's trash
 | `POST /__board/trash/restore` `{id}` | the entry as it landed: its `name` numbered when the old one was taken since |
 | `POST /__board/trash/delete` `{id}` · `POST /__board/trash/empty` `{ids?}` | for good: `{id}` · `{ids}` — with `ids`, only those: the page and the CLI send what their question counted, so an entry trashed while it was asked stays (#925) |
 
-**A write that did not land is a toast with *Try again*** (#1114, `src/ui/NotDone.tsx`, in the alert
+**A write that did not land is a toast with *Try again*** (#1114, `NotDoneToast` in `src/ui/NotMade.tsx`, in the alert
 role, until it is answered or put away): *Not moved to the trash: Plan. <why>* for the sidebar's
 delete, whose row comes back, and *Not restored: Plan. <why>* for the page's Restore. A refused upload
 is the same toast, *Not uploaded* (`attachments.md`). **The Trash page's own read** that fails is the

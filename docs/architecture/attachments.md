@@ -61,7 +61,7 @@ Ten things are load-bearing:
   received raises as well (`useBoard`, *Editing*). The event carries a string, or an `UploadProblem` (`src/files/problem.ts`):
   a sentence with its next step — *Try again*, *Keep mine*, *Copy my text* — which is a toast that stays until it is answered (#846).
 - **The sidebar's refused upload keeps the file** (#1114): *Not uploaded: Budget.xlsx. <why>*, a toast
-  a file, with *Try again* that sends that file to the same folder (`NotDone.tsx`, `Shell`, which holds
+  a file, with *Try again* that sends that file to the same folder (`NotDoneToast` in `NotMade.tsx`; `Shell` holds
   it while the sidebar is put away).
 - **A reference is an id**, as to anything: a rename or a move changes no file that names it, and one
   stored file serves every note and board that does. `attachmentOf` in `src/render/assets.ts` is how
