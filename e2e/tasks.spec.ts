@@ -471,6 +471,35 @@ test("a week and a day: carried over and left this week are read, never written,
     );
 });
 
+test("a task's page saves its next change over the log line the last one left, however late the page reads it back (#1005)", async ({
+  page,
+}) => {
+  const thisWeek = weekHolding(day(0), 1);
+  const name = write("slow", "Ship the slow one", ["kind: task", "state: todo"]);
+  await page.goto(`/?note=${name}`);
+  await ready(page);
+  /* The page's reads of the file come back late, as under a loaded machine: the log line the server
+     appends after a change is in the file well before the page has read it back. */
+  await page.route(/\/__board\/get\?/, async (route) => {
+    await new Promise((r) => setTimeout(r, 1_500));
+    await route.continue();
+  });
+  const puts: number[] = [];
+  page.on("response", (r) => {
+    if (/\/__board\/put\?/.test(r.url())) puts.push(r.status());
+  });
+  const bar = page.locator("[data-dag-taskbar]");
+  await bar.locator("[data-dag-taskbar-week]").click();
+  await page.locator('[data-dag-task-menu-week="this"]').click();
+  await expect.poll(() => read("slow")).toMatch(/\n- [\d-]+ [\d:]+ {2}Planned for the week of [^\n]+\n$/);
+  /* The line is in the file: the next change goes now, and is saved over it, not into a 409. */
+  await bar.locator("[data-dag-taskbar-day]").click();
+  await page.locator('[data-dag-task-menu-day="today"]').click();
+  await expect.poll(() => read("slow")).toContain(`\nweek: ${thisWeek}\nday: ${day(0)}\n`);
+  expect(read("slow")).toMatch(/Planned for the week of [^\n]+\n$/);
+  expect(puts).not.toContain(409);
+});
+
 test("a task's page: its properties beside the text, what links here, its project line, the panel folded, and the steps through the list", async ({
   page,
 }, info) => {
