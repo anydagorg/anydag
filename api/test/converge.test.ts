@@ -12,7 +12,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import * as merge from "../../server/sync/merge";
-import { harness, type Harness } from "./helpers";
+import { bootDatabaseFirst, harness, type Harness } from "./helpers";
 import { describeFailure, runSeed, type SeedResult } from "./harness/run";
 import { World, type Dev } from "./harness/world";
 
@@ -20,6 +20,8 @@ const ONE = process.env.ANYDAG_API_SEED;
 const COUNT = Number(process.env.ANYDAG_API_SEEDS ?? 10) || 10;
 const FIRST = Number(process.env.ANYDAG_API_SEED_FROM ?? 1) || 1;
 const SEEDS = ONE !== undefined ? [Number(ONE)] : Array.from({ length: COUNT }, (_, i) => FIRST + i);
+
+bootDatabaseFirst();
 
 let h: Harness;
 beforeAll(async () => {

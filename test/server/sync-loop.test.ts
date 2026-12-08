@@ -19,7 +19,7 @@ import { Home } from "../../server/home";
 import { TUNE } from "../../server/sync/loop";
 import type { SyncDevices, SyncLinked, SyncPaired, SyncRemotes, SyncStatus } from "../../server/sync/types";
 import { Vault, type Change } from "../../server/vault";
-import { harness, type Harness } from "../../api/test/helpers";
+import { bootDatabaseFirst, harness, type Harness } from "../../api/test/helpers";
 import { PROTOCOL, PROTOCOL_HEADER } from "../../api/protocol/wire";
 import { mintPairCode } from "../../api/server/routes/pair";
 import { makeEnv, NOTE, readText, write, type Env } from "./helpers";
@@ -32,6 +32,8 @@ interface App {
   s: Session;
   call(method: string, route: string, body?: unknown): Promise<{ status: number; json: any }>;
 }
+
+bootDatabaseFirst();
 
 let h: Harness;
 let server: ServerType;

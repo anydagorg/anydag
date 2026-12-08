@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { LogStore } from "../server/routes/logs";
-import { call, harness, type Harness } from "./helpers";
+import { bootDatabaseFirst, call, harness, type Harness } from "./helpers";
 
 /**
  * `POST /v1/logs`: open, cleaned again, kept as one file a day, and dropped rather than refused when
@@ -20,6 +20,8 @@ const tidy = { name: "feature.use", at: "2026-11-06T11:59:00Z", props: { what: "
    the test fails, and `afterEach` closes a database still opening (#1052). The limit is on the
    `describe` and on the hook, as in `feedback.test.ts`, for the reason given there (#234, #945). */
 const SLOW_MS = 30_000;
+
+bootDatabaseFirst();
 
 let h: Harness | null = null;
 afterEach(async () => {
