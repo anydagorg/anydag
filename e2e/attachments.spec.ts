@@ -189,8 +189,29 @@ test("a type this server does not take is refused where it was dropped, and noth
   await openSidebar(page);
   await expect(page.locator(`[data-dag-sidebar-folder="${folder}"]`)).toBeVisible({ timeout: 10_000 });
   await drop(page, `[data-dag-sidebar-folder="${folder}"]`, [file("setup.exe", "application/octet-stream", SHEET)]);
-  await expect(page.locator("[data-dag-sidebar-upload-problem]")).toContainText(".exe files cannot be uploaded here");
+  await expect(page.locator("[data-dag-not-uploaded]")).toContainText(".exe files cannot be uploaded here");
   expect(fs.readdirSync(dir)).toEqual([]);
+});
+
+test("an upload the server did not take keeps the file for Try again", async ({ page }) => {
+  await page.goto("/");
+  await openSidebar(page);
+  await expect(page.locator(`[data-dag-sidebar-folder="${folder}"]`)).toBeVisible({ timeout: 10_000 });
+  await page.route(
+    "**/__board/file?*",
+    (r) => r.fulfill({ status: 400, contentType: "application/json", body: '{"error":"no"}' }),
+    {
+      times: 1,
+    },
+  );
+  await drop(page, `[data-dag-sidebar-folder="${folder}"]`, [file("Budget.xlsx", "application/octet-stream", SHEET)]);
+  const said = page.locator("[data-dag-not-uploaded]");
+  await expect(said).toContainText("Not uploaded: Budget.xlsx. no");
+  await said.locator("[data-dag-not-done-retry]").click();
+  await expect(said).toHaveCount(0);
+  await expect.poll(() => fs.readdirSync(dir)).toEqual(["Budget.xlsx"]);
+  /* Chromium's own line for the refusal this test asked for. */
+  problems = problems.filter((p) => !p.includes("status of 400"));
 });
 
 test("a file dropped into a note is kept beside it and embedded there: a picture drawn, a PDF a card that previews in place", async ({

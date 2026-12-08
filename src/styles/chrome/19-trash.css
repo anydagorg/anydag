@@ -95,6 +95,8 @@
 .dag-trash__ask--row { margin: 0; padding: 2px 4px 2px 10px; font-size: var(--chrome-text-sm); }
 .dag-trash__said { margin: 0 0 12px; padding-inline: 6px; font-size: var(--chrome-text-md); color: var(--dag-color-slate); }
 .dag-trash__said--problem { color: var(--dag-color-dangerText); }
+/* A refresh that failed, said over the rows it kept (#634). */
+.dag-trash__stale { margin-bottom: 24px; }
 
 /* One heading per day, saying the two dates every row of it used to repeat; the rows under it are
    list rows (`ListRow`, #664) with no rules between them — the mark, the name, what it was and where,

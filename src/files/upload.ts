@@ -91,18 +91,18 @@ export async function uploadFiles(
   folder = "",
   /** Called after each file, so a list with a length can show a count and a bar (#665). */
   onProgress?: (done: number, total: number) => void,
-): Promise<{ done: Uploaded[]; errors: string[] }> {
+): Promise<{ done: Uploaded[]; failed: { file: File; error: string }[] }> {
   const done: Uploaded[] = [];
-  const errors: string[] = [];
+  const failed: { file: File; error: string }[] = [];
   let sent = 0;
   for (const f of files) {
     const got = await uploadFile(f, folder);
-    if ("error" in got) errors.push(got.error);
+    if ("error" in got) failed.push({ file: f, error: got.error });
     else done.push(got);
     sent += 1;
     onProgress?.(sent, files.length);
   }
-  return { done, errors };
+  return { done, failed };
 }
 
 /**

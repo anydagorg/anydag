@@ -7,6 +7,7 @@ import { FileIcon as AttachmentIcon } from "@/files/FileIcon";
 import { lockedAffordance, refuseLocked, setLocked, useLocked } from "@/settings/lock";
 
 import { ListRow } from "./ListRow";
+import { NotDoneToast } from "./NotDone";
 import { daysLeft, deleteForever, emptyTrash, readTrash, restoreFromTrash, type TrashList } from "./trashApi";
 import { PageLoading, StateForm } from "./StateForm";
 import type { PageHeader } from "./Toolbar";
@@ -191,6 +192,9 @@ export function TrashView({
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   /* What was just put back, and where — said at the top with a way to open it; or what went wrong. */
   const [said, setSaid] = useState<{ back?: TrashEntry; problem?: string } | null>(null);
+  /* Restores that did not land, each said in a toast with *Try again* (#1114). */
+  const [notRestored, setNotRestored] = useState<readonly { entry: TrashEntry; why: string }[]>([]);
+  const dropNotRestored = (id: string) => setNotRestored((had) => had.filter((x) => x.entry.id !== id));
   /* Read only: the trash is listed and filtered, and nothing in it is restored or deleted. */
   const locked = useLocked();
 
@@ -224,10 +228,11 @@ export function TrashView({
     });
 
   const restore = async (e: TrashEntry) => {
+    dropNotRestored(e.id);
     working(e.id, true);
     const back = await restoreFromTrash(e.id);
     working(e.id, false);
-    if (typeof back === "string") setSaid({ problem: back });
+    if (typeof back === "string") setNotRestored((had) => [...had, { entry: e, why: back }]);
     else {
       setSaid({ back });
       /* The list hears it through the feed too; told here so a row the person pressed goes now. */
@@ -347,6 +352,30 @@ export function TrashView({
               {said.problem}
             </p>
           ) : null}
+
+          {/* A refresh that failed keeps the rows, and says they may be old (#634). */}
+          {failed && list ? (
+            <StateForm
+              heading="h2"
+              title="The trash could not be read"
+              sentence="What is listed here may be out of date."
+              actions={[{ label: "Try again", onClick: () => void load() }]}
+              role="alert"
+              data={{ "data-dag-trash-stale": "" }}
+              className="dag-trash__state dag-trash__stale"
+            />
+          ) : null}
+          {notRestored.map(({ entry, why }) => (
+            <NotDoneToast
+              key={entry.id}
+              data-dag-not-restored={entry.name}
+              did="Not restored"
+              name={nameOf(entry)}
+              why={why}
+              onRetry={() => void restore(entry)}
+              onDismiss={() => dropNotRestored(entry.id)}
+            />
+          ))}
 
           <TrashState
             failed={failed}

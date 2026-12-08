@@ -267,10 +267,18 @@ test("a folder that could not go to the trash says so, keeps everything, and lea
     r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"boom"}' }),
   );
   await menu(page, folderRow(parent), parent, "delete");
-  await expect(page.locator("[data-dag-sidebar-bulk-problem]")).toContainText(`“${parent}” could not be moved to the trash.`);
+  const said = page.locator("[data-dag-not-trashed]");
+  await expect(said).toContainText(`Not moved to the trash: ${parent}. The server could not do that.`);
   await expect(page.locator("[data-dag-trash-notice]")).toHaveCount(0);
   expect(there(parent, "plan.board.md")).toBe(true);
   await expect(page).toHaveURL(new RegExp(`board=${parent}`));
+
+  /* *Try again* moves what did not go. */
+  await page.unroute("**/__board/rmdir*");
+  await said.locator("[data-dag-not-done-retry]").click();
+  await expect(page.locator("[data-dag-trash-notice]")).toBeVisible();
+  await expect(said).toHaveCount(0);
+  expect(there(parent, "plan.board.md")).toBe(false);
 });
 
 test("a favourite inside a deleted folder goes with it, one outside stays, and Undo brings it back", async ({ page }) => {

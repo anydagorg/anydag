@@ -23,6 +23,13 @@ kind, or a folder with everything in it — moves the thing to the vault's trash
 | `POST /__board/trash/restore` `{id}` | the entry as it landed: its `name` numbered when the old one was taken since |
 | `POST /__board/trash/delete` `{id}` · `POST /__board/trash/empty` `{ids?}` | for good: `{id}` · `{ids}` — with `ids`, only those: the page and the CLI send what their question counted, so an entry trashed while it was asked stays (#925) |
 
+**A write that did not land is a toast with *Try again*** (#1114, `src/ui/NotDone.tsx`, in the alert
+role, until it is answered or put away): *Not moved to the trash: Plan. <why>* for the sidebar's
+delete, whose row comes back, and *Not restored: Plan. <why>* for the page's Restore. A refused upload
+is the same toast, *Not uploaded* (`attachments.md`). **The Trash page's own read** that fails is the
+state form with *Try again*; one that fails with rows already drawn keeps them and says over them that
+they may be out of date, and the next read that answers clears it (#634).
+
 `server/vault.ts` owns it (`trash`, `trashFolder`, `trashList`, `restore`, `forget`), `server/trash.ts`
 the days and the answer's shape, `server/routes/trash.ts` the four routes. Nine things are
 load-bearing:
@@ -67,7 +74,8 @@ and is for good: the trash is the app's. The skill says so.
 Names claimed, grepped first: `dag-trash*`, `dag-app--trash`, `data-dag-trash*` (the notice keeps
 `data-dag-trash-notice`; its box is the toast's now, and `dag-trash-notice*` and `--trash-notice-left`
 are retired), `data-dag-sidebar-trash`, `data-dag-setting-trash-days`, the event
-`dag:trash` (in `test/prefs.test.ts`'s list), and the query key `trash`.
+`dag:trash` (in `test/prefs.test.ts`'s list), and the query key `trash`; `data-dag-not-trashed`, `data-dag-not-restored` and
+`data-dag-not-done-retry`.
 
 **Out, and why:** opening a trashed document read-only — the page lists, restores
 and deletes; items deleted on a board's canvas (undo is a version of the file, and already brings

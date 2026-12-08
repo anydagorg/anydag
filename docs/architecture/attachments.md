@@ -20,7 +20,7 @@ opened at `?file=<name>`.
 | Export | a board or a note that names an attachment or a pasted picture saves as `<name>.zip` |
 | Settings → Export | the largest file and the types this server takes, read-only |
 
-Nine things are load-bearing:
+Ten things are load-bearing:
 
 - **A pasted image is an attachment too.** It is kept in
   the vault's attachments folder like any upload (`storePasted` in `server/routes/files.ts`), so one
@@ -60,6 +60,9 @@ Nine things are load-bearing:
   `UploadNotice` — a toast a refusal, in the app's one stack (#208) — off the `dag:upload-problem` document event, which a board write the server never
   received raises as well (`useBoard`, *Editing*). The event carries a string, or an `UploadProblem` (`src/files/problem.ts`):
   a sentence with its next step — *Try again*, *Keep mine*, *Copy my text* — which is a toast that stays until it is answered (#846).
+- **The sidebar's refused upload keeps the file** (#1114): *Not uploaded: Budget.xlsx. <why>*, a toast
+  a file, with *Try again* that sends that file to the same folder (`NotDone.tsx`, `Shell`, which holds
+  it while the sidebar is put away).
 - **A reference is an id**, as to anything: a rename or a move changes no file that names it, and one
   stored file serves every note and board that does. `attachmentOf` in `src/render/assets.ts` is how
   an image fence's `src` becomes `/__board/file?id=`; `ownAssets` is the one place a page decides
@@ -100,7 +103,7 @@ Names claimed, grepped first: `dag-file*`, `dag-pdf*`, `dag-embed--file`, `dag-e
 `dag-blocks-drop`, `dag-sidebar-files`, `data-dag-file*`, `data-dag-pdf*`,
 `data-dag-embed-download`, `data-dag-embed-kind`, `data-dag-embed-picture`, `data-dag-embed-preview`,
 `data-dag-embed-previewing`, `data-dag-note-drop`, `data-dag-note-upload-problem`,
-`data-dag-sidebar-upload*`, `data-dag-sidebar-uploading`, `data-dag-unlink*`,
+`data-dag-sidebar-upload*`, `data-dag-sidebar-uploading`, `data-dag-not-uploaded`, `data-dag-unlink*`,
 `data-dag-upload-problem`, `data-dag-ref-kind`, `data-dag-setting-upload-max`,
 `data-dag-setting-upload-types`, the events `dag:file` and `dag:upload-problem` (in
 `test/prefs.test.ts`'s list), and the query key `file`.
