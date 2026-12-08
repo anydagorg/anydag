@@ -141,7 +141,13 @@ test("a selection snaps as one box", async ({ page }) => {
   await page.mouse.click(b.x + 30, b.y + 10);
   await page.keyboard.up("Shift");
   await drag(page, "a", 5, 200);
-  await expect.poll(() => pos("a").x, { timeout: 5_000 }).toBe(0);
-  expect(pos("b").x).toBe(280);
-  expect(pos("b").y).toBe(pos("a").y);
+  /* A starts at x=0, so a poll on A's x alone is satisfied by the seeded file and waits for nothing
+     (#965). Wait for the one write that moves both: 5 right lands on Loose's left edge at 0 (the
+     grid would say 8), 200 down is on the grid, and B keeps its 280. */
+  await expect
+    .poll(() => [pos("a"), pos("b")], { timeout: 5_000 })
+    .toEqual([
+      { x: 0, y: 200 },
+      { x: 280, y: 200 },
+    ]);
 });
