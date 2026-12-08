@@ -978,6 +978,8 @@
   starts on a new one too late to see inside it**: `mkdir -p a/b` left `a/b` unwatched until a
   restart, and nothing written there reached an open page (#405). A folder reported made is looked
   into (`Vault.inside`), and one holding a folder gets a subscription of its own (`Vault.cover`).
+  **Its start is a walk and then a watch**, so a folder made between the two was never watched
+  either: the folders are read before and after, and each new one is covered (`coverMade`, #992).
   And a folder that goes between the watcher's walk and its watch, or is replaced by a file, fails
   the whole subscription, so `subscribeAt` begins it again (#389).
 

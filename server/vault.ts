@@ -2557,6 +2557,8 @@ export class Vault {
     this.hearing = new Promise((ok) => {
       heard = ok;
     });
+    /* The folders there before the watcher's walk, which it is sure to have seen (#992). */
+    const before = INOTIFY ? await foldersUnder(this.root) : null;
     const subscribing = subscribeAt(
       this.root,
       (this.hear = (err, batch) => {
@@ -2667,6 +2669,7 @@ export class Vault {
     try {
       sub = await subscribing;
       this.watching = true;
+      if (before) await this.coverMade(before);
     } finally {
       heard();
     }
@@ -2758,6 +2761,25 @@ export class Vault {
         },
       );
     this.covers.set(abs, p);
+  }
+
+  /**
+   * Cover each folder made while the watcher started (#992). On Linux `@parcel/watcher` walks the
+   * vault and only then watches each folder its walk found: a folder made in between is in no walk
+   * and its making reached no watch, so it was never watched and nothing written in it was ever
+   * heard. `before` is every folder there before the walk began; each one there now that was not —
+   * the topmost of them — gets a watcher of its own, whose files are said as made once it holds. One
+   * made after the watch began is covered too: it is watched twice, and its files are said twice.
+   */
+  private async coverMade(before: ReadonlySet<string>): Promise<void> {
+    const made = [...(await foldersUnder(this.root))].filter((abs) => !before.has(abs));
+    const fresh = new Set(made);
+    const top = made.filter((abs) => {
+      for (let up = path.dirname(abs); up.length > this.root.length; up = path.dirname(up)) if (fresh.has(up)) return false;
+      return true;
+    });
+    for (const abs of top) this.cover(abs);
+    await Promise.all(top.flatMap((abs) => this.covers.get(abs) ?? []));
   }
 
   /** Let go of the covers at or under `abs` — every one, with `null`. */
@@ -2891,6 +2913,32 @@ async function subscribeAt(abs: string, on: watcher.SubscribeCallback): Promise<
       await new Promise((ok) => setTimeout(ok, 25 * tries));
     }
   }
+}
+
+/**
+ * Every folder under the vault's root, absolute, that its watcher watches — all but `UNWATCHED`, as
+ * `@parcel/watcher`'s own walk; links are not followed. Read a folder at a time, handing the thread
+ * back between them.
+ */
+async function foldersUnder(root: string): Promise<Set<string>> {
+  const skip = new Set(UNWATCHED.map((rel) => path.join(root, rel)));
+  const out = new Set<string>();
+  const walk = async (dir: string): Promise<void> => {
+    let ents: fs.Dirent[];
+    try {
+      ents = await fs.promises.readdir(dir, { withFileTypes: true });
+    } catch {
+      return; // gone meanwhile: its going is its own event
+    }
+    for (const d of ents) {
+      const at = path.join(dir, d.name);
+      if (!d.isDirectory() || skip.has(at)) continue;
+      out.add(at);
+      await walk(at);
+    }
+  };
+  await walk(root);
+  return out;
 }
 
 /** Every file under the folder `abs`, absolute, outside what the vault ignores; links are not followed. */

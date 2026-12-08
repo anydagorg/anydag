@@ -322,6 +322,40 @@ describe("a folder that goes while the watcher starts (#389)", { timeout: EVENT_
   }, 60_000);
 });
 
+describe("a folder made while the watcher starts (#992)", { timeout: EVENT_TEST_MS }, () => {
+  /* On Linux the watcher walks the vault and then watches each folder it found: a folder made in
+     between was in no walk, and its making reached no watch, so nothing written in it was heard. */
+  it("is watched, and what was written in it is said", async () => {
+    await env.vault.close();
+    const root = fs.mkdtempSync(path.join(path.dirname(env.root), "anydag-vault-"));
+    try {
+      /* A walk and a watch of 2000 folders: long enough for the folders below to land in between. */
+      for (let i = 0; i < 2000; i++) fs.mkdirSync(path.join(root, `d${i}`));
+      for (let round = 0; round < 8; round++) {
+        const v = new Vault(root, env.home);
+        try {
+          const watching = v.watch();
+          const made: string[] = [];
+          for (let n = 0; n < 20; n++) {
+            await sleep(1);
+            write(root, `new${round}-${n}/a/early.board.md`, BOARD);
+            made.push(`new${round}-${n}/a`);
+          }
+          await watching;
+          const f = await listen(v);
+          for (const dir of made) write(root, `${dir}/later.board.md`, BOARD);
+          for (const dir of made) await until(() => f.docs(`${dir}/later`).length, EVENT_MS, `a change in ${dir}`);
+          f.stop();
+        } finally {
+          await v.close();
+        }
+      }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }, 120_000);
+});
+
 describe("note changes", { timeout: EVENT_TEST_MS }, () => {
   it("a note's write says it is a note and carries its title", async () => {
     const name = await env.vault.create("n", "note", "---\ntitle: Before\n---\n# N\n");
