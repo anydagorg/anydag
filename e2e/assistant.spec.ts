@@ -22,6 +22,9 @@ import { openSidebar } from "./sidebar";
  * it would change which that is. Every note a check makes is named for this run and removed after.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 test.describe.configure({ mode: "serial" });
 
 const run = Date.now().toString(36);

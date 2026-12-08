@@ -15,6 +15,9 @@ import { expect, test, type Page } from "./fixture";
  * harness — resizing runs no model.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const panelOf = (page: Page) => page.locator("[data-dag-assistant-panel]");
 const gripOf = (page: Page) => page.locator("[data-dag-sidepanel-grip]");
 

@@ -17,6 +17,9 @@ import { settingsTab, type SettingsTab } from "./sidebar";
  * and Agent access's command are the two that used to be wide enough to try.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const PHONE = { width: 390, height: 844 };
 
 const BOARD = `---

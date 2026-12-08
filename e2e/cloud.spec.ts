@@ -25,6 +25,9 @@ import { openSettings, openSidebar } from "./sidebar";
  * on, so its absence is a fact about the gate, not about the feature.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const BOARD = "---\ntitle: Cloud scratch\n---\n\n```md {#one x=0 y=0 w=320}\nA note.\n```\n";
 
 let name = "";

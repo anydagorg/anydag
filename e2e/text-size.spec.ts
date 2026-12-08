@@ -20,6 +20,9 @@ import { openSettings, openSidebar, settingsTab, type SettingsTab } from "./side
  * reading by eye; the baselines are the Docker image's and none of these is one.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 const BOARD = `---
 title: Text size scratch
 ---

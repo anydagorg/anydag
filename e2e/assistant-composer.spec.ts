@@ -12,6 +12,9 @@ import { expect, test, type Locator, type Page } from "./fixture";
  * the check measures each word's box against the button's.
  */
 
+/* AI is off by default (#1066): these checks use it. */
+test.use({ ai: true });
+
 interface Model {
   id: string;
   label: string;
