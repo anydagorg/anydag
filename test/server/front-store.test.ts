@@ -13,7 +13,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { createApp } from "../../server/app";
 import { Session } from "../../server/context";
+import { loadFronts, saveFronts } from "../../server/front-store";
 import { Home } from "../../server/home";
+import type { Front } from "../../server/listing";
 import { Vault } from "../../server/vault";
 import { BOARD, NOTE, PDF, QUIZ, TABLE, makeEnv, sweepTemps, write, type Env } from "./helpers";
 
@@ -204,6 +206,28 @@ describe("the stored fronts", () => {
     expect(paths).toContain("moved-task.md");
     expect(paths).not.toContain("work/deep/task.md");
     expect(paths).not.toContain("drill.quiz.md");
+  });
+
+  it("a write goes on the connection the last one left open, and a file deleted under it is made again", () => {
+    // The store asked directly, on a home no vault lists: a watched vault answers from its kept listing.
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "anydag-home-"));
+    const log = path.join(home, "fronts.sqlite-wal");
+    const save = (file: string): void => saveFronts(home, env.root, [[file, { stamp: "1:1:1" } as Front]], []);
+    try {
+      save("a.md");
+      // Closing the last connection checkpoints the log and deletes it, syncing the disk each time (#1045).
+      expect(fs.existsSync(log)).toBe(true);
+      save("b.md");
+      expect(fs.existsSync(log)).toBe(true);
+      expect([...loadFronts(home, env.root).keys()].sort()).toEqual(["a.md", "b.md"]);
+
+      for (const f of fs.readdirSync(home)) fs.rmSync(path.join(home, f));
+      save("c.md");
+      expect(fs.existsSync(path.join(home, "fronts.sqlite"))).toBe(true);
+      expect([...loadFronts(home, env.root).keys()]).toEqual(["c.md"]);
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it("a row another build cut is not trusted", async () => {
