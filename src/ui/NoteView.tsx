@@ -793,6 +793,48 @@ export function NoteView({
   );
 
   /**
+   * A task's log lines (#717, #727), appended by the server, and the file they leave taken as this
+   * page's own — in the queue, behind the save they follow and ahead of the next. Left to the
+   * outside-write listener, the page held the base before the line for one round trip, and a second
+   * bar pressed in it saved over that stale base: a 409 the merge took back, but a 409 (#1005). Only
+   * the log moved, which the editor never holds, so the text and its base are taken as they are and
+   * the frontmatter the page holds now kept. Anything else that moved is adopted here as the listener
+   * would, since the listener holds off while this is in the queue and so has let it go.
+   */
+  const readBack = useCallback(
+    async (name: string) => {
+      const got = await fetchNote(name).catch(() => null);
+      const h = held.current;
+      if (!got?.ok || !h || name !== nameRef.current || got.base === h.base) return;
+      if (statusRef.current.kind === "conflict") return askAgain(got);
+      const filed = splitNote(h.text).front;
+      const next = heldOf(got.text, got.base, h.front);
+      if (next.body === h.body && splitNote(got.text).front === filed) {
+        held.current = next;
+        setLog(next.log);
+        return;
+      }
+      /* A save is on its way (a bar pressed meanwhile, or typing): it meets this as a 409 and merges it. */
+      if (timer.current || h.front !== filed) return;
+      if (unsavedHere()) return void flush(false);
+      adopt(got.text, got.base);
+    },
+    [askAgain, unsavedHere, flush, adopt],
+  );
+  const appendLog = useCallback(
+    async (lines: readonly string[]): Promise<boolean> => {
+      let ok = true;
+      await serial(async () => {
+        const name = nameRef.current;
+        for (const line of lines) ok = (await logTask(name, line)) && ok;
+        await readBack(name);
+      });
+      return ok;
+    },
+    [serial, readBack],
+  );
+
+  /**
    * Name the note: `/retitle` with `follow`, the sidebar's own call, so the `title:` line
    * is written and the file's name follows it in one store step. The page makes it rather than the
    * field calling the route, because the page holds the text the route rewrites — anything waiting
@@ -900,10 +942,10 @@ export function NoteView({
       held.current = { ...h, front };
       tellTags(front);
       void flush(false).then(async () => {
-        if (words && saveLanded.current) await logTask(nameRef.current, words);
+        if (words && saveLanded.current) await appendLog([words]);
       });
     },
-    [flush, projects, projectIndex, tellTags],
+    [flush, projects, projectIndex, tellTags, appendLog],
   );
 
   /* Whether there is room for the panel beside the text: a narrow window folds it by itself. */
@@ -943,11 +985,10 @@ export function NoteView({
         /* A note made a task is no event, so an event's bar gives way to the task's. */
         tellEvent(eventOf(front));
         /* The log's line for a change of state or owner (#717) once the change is in the file: the
-           server appends it, an outside write this page adopts like any other, and the line is never
+           server appends it, the page takes the file it leaves (`appendLog`), and the line is never
            in the editor's way — the frontmatter this page writes is not where it goes. */
         void flush(false).then(async () => {
-          if (!saveLanded.current) return;
-          for (const w of words) await logTask(nameRef.current, w);
+          if (saveLanded.current && words.length) await appendLog(words);
         });
       };
       const h = held.current;
@@ -961,7 +1002,7 @@ export function NoteView({
       }
       apply(change);
     },
-    [flush, tell, tellEvent],
+    [flush, tell, tellEvent, appendLog],
   );
 
   /** A project's lines changed from this page: `changeTask`'s path, for `kind:`, `state:`, `target:` and `milestones:`. */
@@ -1053,7 +1094,7 @@ export function NoteView({
   /**
    * A line typed into the log's field (#727): what is waiting to be saved goes first, then the server
    * appends the line at the end of the file (`POST /__board/task/log`, the agent's `task_log`), and the
-   * page adopts it as it adopts any outside write. The editor never holds the log, so the line is
+   * page takes the file it leaves (`appendLog`). The editor never holds the log, so the line is
    * never in its way.
    */
   const addLogLine = useCallback(
@@ -1063,9 +1104,9 @@ export function NoteView({
         return LOCK_HINT;
       }
       await flush(false);
-      return (await logTask(nameRef.current, text)) ? null : "The line was not added: the server refused it. Try again.";
+      return (await appendLog([text])) ? null : "The line was not added: the server refused it. Try again.";
     },
-    [flush],
+    [flush, appendLog],
   );
 
   /**

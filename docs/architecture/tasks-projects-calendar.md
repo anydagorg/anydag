@@ -788,8 +788,11 @@ line for each entry, a local date and time with no zone in the vault's time zone
   when it goes. Moving the file is no move, and **a project renamed is no move either**: a project is
   its note, and `/__board/project/rename` rewriting its tasks' lines writes no log line. **The task's
   own page** writes its frontmatter itself (above), so once that save has landed it asks
-  `POST /__board/task/log` for the line, and adopts the server's append like any outside write — the
-  line is never in the editor's way.
+  `POST /__board/task/log` for the line — in the page's write queue, then reads the file back and
+  takes its text and sha1 as its own (`appendLog`), and the line is never in the editor's way. Left
+  to the outside-write listener, the page held the sha1 before the line for one round trip, and a
+  second bar pressed in it saved over that stale base: a 409 the merge took back, which Chromium
+  still logs (#1005).
 - **`POST /__board/task/log {name, text}`** is a person's or an agent's line, stamped by the server;
   `task_log` is the MCP tool, and its line is the file's last exactly as a typed one is. A blank text,
   or a note that is not a task, is a 400. On a task's page the person types a line in the log's
