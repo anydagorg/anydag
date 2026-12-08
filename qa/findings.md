@@ -473,7 +473,7 @@ the page does) found F-48.
 | F-44 | PR18 | A name left out of a body is a 404 for `` or `[object Object]`, not a 400 | input coerced instead of refused | low | #911 |
 | F-45 | PR18 | Five routes answer a 400 their OpenAPI row does not list | wrong contract | low | #912, fixed (#990): every row that reads a JSON body lists its 400 |
 | F-46 | PR18 | A vault path too long for the disk is a 500 | swallowed failure | low | #913 |
-| F-47 | PR18 | A folder made where a file is, or a name through a file, is a 500 | swallowed failure | low | #914 |
+| F-47 | PR18 | A folder made where a file is, or a name through a file, is a 500 | swallowed failure | low | #914, fixed (#914's PR): refused in words, naming the file, with nothing written |
 | F-48 | PR19 | A task set to a project no note has: the route writes it, `task_set` refuses it | wrong state allowed | low | #918 |
 | F-100 | PR18 | A name that is a key of `Object.prototype` (`valueOf`) is a 500 on `retitle` and `project/rename` | swallowed failure | low | #988 |
 | F-72 | SM-SAVE | *Keep mine* on a note's conflict whose file was then deleted leaves it failed for good, not saying the file is gone | wrong state | minor | #961, fixed (#961's PR): a 404 on *Keep mine* is the file gone, and "failed" never covers "deleted" |
@@ -534,7 +534,8 @@ the page does) found F-48.
 - **Steps:** `mkdir {name: "f.pdf"}` where `f.pdf` is a file; `mkdir`, `mvdir`, `create`, `rename` to `f.pdf/x`.
 - **Expected:** a 409 in words, as `mvdir {to: "f.pdf"}` already gives. **Actual:** 500 (`EEXIST`, `ENOTDIR`).
 - **Where:** `server/routes/folders.ts` and the store's writes do not catch either.
-- **Test:** `qa/server/refuse.test.ts` › *F-47*; kept out of the PR18 run (`throughAFile`). **Issue:** #914.
+- **Test:** `qa/server/refuse.test.ts` › *F-47*, a plain test now, and `throughAFile` is gone from the PR18 run. **Issue:** #914.
+- **Fixed** (#914's PR): the store checks for a file in the way before it makes a folder (`makeDirs`, `server/vault.ts`) and refuses with `` `f.pdf` is a file `` (a 409 from `mvdir`, a 400 elsewhere). A name read through a file is not there: a 404, where `lstat`'s `ENOTDIR` was a 500 too.
 
 ### F-48 — A task set to a project no note has: the route writes it, `task_set` refuses it
 

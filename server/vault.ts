@@ -383,7 +383,7 @@ export class Vault {
   private confine(out: string, rel: string): void {
     const real = (this.realRoot ??= fs.realpathSync(this.root));
     let probe = out;
-    while (probe !== this.root && !fs.lstatSync(probe, { throwIfNoEntry: false })) probe = path.dirname(probe);
+    while (probe !== this.root && !entryAt(probe)) probe = path.dirname(probe);
     if (probe === this.root) return;
     const st = fs.lstatSync(probe);
     let resolved: string;
@@ -405,6 +405,15 @@ export class Vault {
 
   private rel(abs: string): string {
     return path.relative(this.root, abs).split(path.sep).join("/");
+  }
+
+  /** `mkdir -p` of a folder in the vault, refused in words where a file is in the way (#914). */
+  private makeDirs(dir: string): void {
+    for (let at = dir; at !== this.root; at = path.dirname(at)) {
+      const st = fs.statSync(at, { throwIfNoEntry: false });
+      if (st && !st.isDirectory()) throw new Refused(`\`${this.rel(at)}\` is a file`);
+    }
+    fs.mkdirSync(dir, { recursive: true });
   }
 
   private component(name: string): string | null {
@@ -1641,7 +1650,7 @@ export class Vault {
     const settled = comp !== null ? this.uniqueComponent(stem) : unique(stem, (n) => this.taken(n));
     const file = this.fileOf(settled, kind);
     const abs = this.writeAt(file);
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    this.makeDirs(path.dirname(abs));
     if (comp !== null) {
       const body = canonical(text);
       writeAtomic(abs, body);
@@ -1700,7 +1709,7 @@ export class Vault {
         : unique(stem, (n) => this.taken(n));
     const target = kind === "note" ? settled + from.slice(name.length) : this.fileOf(settled, kind);
     const toAbs = this.writeAt(target);
-    fs.mkdirSync(path.dirname(toAbs), { recursive: true });
+    this.makeDirs(path.dirname(toAbs));
     const row = this.rowHere(name, kind);
 
     if (kind === "file") {
@@ -1771,7 +1780,7 @@ export class Vault {
   async mkdir(name: string): Promise<string> {
     const stem = this.folder(name);
     if (!stem) throw new Refused(`not a folder name \`${name}\``);
-    fs.mkdirSync(this.writeAt(stem), { recursive: true });
+    this.makeDirs(this.writeAt(stem));
     return stem;
   }
 
@@ -1822,7 +1831,7 @@ export class Vault {
     const dstAbs = this.writeAt(dst);
     if (!isDir(srcAbs)) throw new NotFound(`no folder \`${src}\``);
     if (!same(src, dst) && (exists(dstAbs) || this.caseTwin(dst))) throw new Refused(`\`${dst}\` already exists`);
-    fs.mkdirSync(path.dirname(dstAbs), { recursive: true });
+    this.makeDirs(path.dirname(dstAbs));
     moveFile(srcAbs, dstAbs);
     const prefix = `${src}/`.toLowerCase();
     this.home.tx(() => {
@@ -2167,7 +2176,7 @@ export class Vault {
       if (!isDir(src)) throw new NotFound(`\`${entry.name}\` has nothing left to restore`);
       settled = unique(entry.name, (n) => exists(this.abs(n)) || this.caseTwin(n));
       const dst = this.writeAt(settled);
-      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      this.makeDirs(path.dirname(dst));
       moveFile(src, dst);
       const moved = (n: string): string => settled + n.slice(entry.name.length);
       const was = entry.holds ?? emptyRemoved();
@@ -2195,7 +2204,7 @@ export class Vault {
       settled = kind === "file" ? uniqueFile(entry.name, (n) => this.taken(n)) : unique(entry.name, (n) => this.taken(n));
       const target = kind === "file" ? settled : settled + file.slice(entry.name.length);
       const dst = this.writeAt(target);
-      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      this.makeDirs(path.dirname(dst));
       moveFile(src, dst);
       const images = this.trashSource(entry, assetsPrefix(entry.name));
       if (isDir(images)) fs.cpSync(images, this.writeAt(assetsPrefix(settled)), { recursive: true });
@@ -2238,7 +2247,7 @@ export class Vault {
     const asked = fileNameFrom(name, this.types);
     if (!asked) throw new Refused(`not a file name \`${name}\``);
     const dir = path.dirname(this.writeAt(asked));
-    fs.mkdirSync(dir, { recursive: true });
+    this.makeDirs(dir);
     const tmp = path.join(dir, `.${path.basename(asked)}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
     let settled: string;
     let digest: string;
@@ -2934,6 +2943,16 @@ const isFile = (abs: string): boolean => !!fs.statSync(abs, { throwIfNoEntry: fa
 /** What `present` holds for a listing: each document's path lowercased, to its spelling on disk. */
 const presentOf = (docs: readonly Listed[]): Map<string, string> => new Map(docs.map((d) => [d.file.toLowerCase(), d.file]));
 const isDir = (abs: string): boolean => !!fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory();
+
+/** `lstat`, or nothing there — which a path through a file is too, where `lstat` throws instead. */
+function entryAt(abs: string): fs.Stats | undefined {
+  try {
+    return fs.lstatSync(abs, { throwIfNoEntry: false });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOTDIR") return undefined;
+    throw e;
+  }
+}
 
 /** Linux, whose inotify watches each folder on its own rather than a whole tree (#405, `Vault.inside`). */
 const INOTIFY = process.platform === "linux";

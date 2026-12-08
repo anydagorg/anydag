@@ -241,7 +241,7 @@ issue number. It never writes a secret or a path outside the vault into an issue
 | F-44 | #911 | `server/refuse.test.ts` | `it.fails` |
 | F-45 | #912 | `server/refuse.test.ts` | fixed (#990): a plain test, and `UNLISTED_400` is gone from the PR18 run |
 | F-46 | #913 | `server/refuse.test.ts` | `it.fails` |
-| F-47 | #914 | `server/refuse.test.ts` | `it.fails` |
+| F-47 | #914 | `server/refuse.test.ts` | fixed (#914): a plain test, and `throughAFile` is gone from the PR18 run |
 | F-100 | #988 | `server/refuse.test.ts` | `it.fails` |
 | F-48 | #918 | `server/mcp.test.ts` | `it.fails` |
 | F-90 | #980 | `props/layout.test.ts` | fixed (#980): a plain test, which lays the case out as well |
