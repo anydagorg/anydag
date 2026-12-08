@@ -427,8 +427,10 @@ describe("linking two vaults through /api/sync", () => {
     async () => {
       await settled(B, "B");
       const scans = vi.spyOn(SyncEngine.prototype, "scan");
-      /* Writers' temp names, which never sync: only the burst can wake the loop. */
-      const temps = Array.from({ length: OVERFLOW_AT! }, (_, i) => `.burst${i}.${process.pid}.tmp`);
+      /* Writers' temp names, which never sync: only the burst can wake the loop. Half as many again as
+         it takes (#1128): the burst is counted from the first watcher, which loses an event now and then
+         (#992), so a burst of exactly `OVERFLOW_AT` can be heard one short and never said. */
+      const temps = Array.from({ length: Math.ceil(OVERFLOW_AT! * 1.5) }, (_, i) => `.burst${i}.${process.pid}.tmp`);
       try {
         for (const t of temps) write(B.env.root, t, "");
         await until("B to scan", () => scans.mock.calls.length > 0, 15_000);
