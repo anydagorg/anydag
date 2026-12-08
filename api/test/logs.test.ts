@@ -16,11 +16,16 @@ const env = { version: "0.1.0", shell: "browser", os: "linux", arch: "x64", loca
 const batch = (events: unknown[]) => ({ v: 1, env, events });
 const tidy = { name: "feature.use", at: "2026-11-06T11:59:00Z", props: { what: "tidy" } };
 
+/* Each test opens its own PGlite database, which takes seconds on a busy machine: past vitest's five
+   the test fails, and `afterEach` closes a database still opening (#1052). The limit is on the
+   `describe` and on the hook, as in `feedback.test.ts`, for the reason given there (#234, #945). */
+const SLOW_MS = 30_000;
+
 let h: Harness | null = null;
 afterEach(async () => {
   await h?.close();
   h = null;
-});
+}, SLOW_MS);
 
 const lines = (hh: Harness, day = "2026-11-06") =>
   fs
@@ -29,7 +34,7 @@ const lines = (hh: Harness, day = "2026-11-06") =>
     .split("\n")
     .map((l) => JSON.parse(l) as Record<string, unknown>);
 
-describe("/v1/logs", () => {
+describe("/v1/logs", { timeout: SLOW_MS }, () => {
   it("takes a batch with no token and keeps each event cleaned, with nothing about the request", async () => {
     h = await harness();
     const res = await call(h, "POST", "/v1/logs", {
