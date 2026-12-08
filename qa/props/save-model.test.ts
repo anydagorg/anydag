@@ -22,6 +22,9 @@
  *  P4 no state is entered and never left: with the server healthy again, a person who answers the
  *     conflict with *Keep mine* (or presses *Try again*) and types once more ends saved, or on the card
  *     of a file that is gone.
+ *  P5 what *Use theirs* takes stays taken: at a stop, every other writer's token in the text the
+ *     person took is in the file, unless the file was deleted — no write goes while the page asks
+ *     (#1105).
  *
  * The Calendar's event row, which saves once through `/__board/create`, is held to P1, P2 and P4 on the
  * same server further down; the findings the model made are at the foot, each the case it shrank to.
@@ -59,6 +62,8 @@ const append = (line: number, token: string) => (text: string) => {
 interface Model {
   /** What the person typed and still means: every token, until *Use theirs* gives it up. */
   typed: Set<string>;
+  /** The other writers' tokens the person took with *Use theirs*: the file keeps them (P5). */
+  theirs: Set<string>;
   n: number;
   steps: string[];
 }
@@ -131,8 +136,12 @@ function kept(m: Model, r: Real): void {
   fail("P1", `typed ${lost.join(", ")} is nowhere: not in the file, the trash, the screen or the conflict view`, m, r);
 }
 
-/** P2 and P3, at a stop. */
+/** P2, P3 and P5, at a stop. */
 function stopped(m: Model, r: Real): void {
+  /* P5: what *Use theirs* took is in the file, unless another writer deleted it (#1105). */
+  const file = r.server.text;
+  const dropped = file === null ? [] : [...m.theirs].filter((t) => !has(file, t));
+  if (dropped.length) fail("P5", `the other writer's ${dropped.join(", ")}, taken with Use theirs, is not in the file`, m, r);
   if (r.left) {
     /* No page: what it left that the file does not hold is said by the shell's notice (#923). */
     const quiet = unsavedNow().find((u) => !u.said && u.text !== r.server.text);
@@ -187,8 +196,9 @@ const useTheirs = () =>
   step("useTheirs", (m, r) => {
     const asking = r.left ? null : r.store.asking();
     if (!asking) return;
-    /* The person gives up what the other writer's text does not hold. */
+    /* The person gives up what the other writer's text does not hold, and takes what it does. */
     for (const t of m.typed) if (!has(asking.theirs, t)) m.typed.delete(t);
+    for (const t of asking.theirs.match(/(?<=\s)o\d+(?=\s|$)/g) ?? []) m.theirs.add(t);
     r.store.useTheirs();
   });
 /** The person leaves the page: another file opened in its tab, or the tab closed (#923). */
@@ -256,7 +266,7 @@ async function model(kind: Kind, s: fc.Scheduler, list: Iterable<Step>, planned:
     r.store.open();
     await settle(s);
     server.healthy = false;
-    const m: Model = { typed: new Set(), n: 0, steps: [] };
+    const m: Model = { typed: new Set(), theirs: new Set(), n: 0, steps: [] };
     await fc.scheduledModelRun(s, () => ({ model: m, real: r }), list);
     /* A stop: every request answered, as drawn, every timer run. */
     await settle(s);
@@ -324,21 +334,11 @@ const HELD: { finding: string; holds(e: Broken): boolean }[] = [
     finding: "F-16",
     holds: (e) => e.kind !== "note" && e.property === "P3" && e.stand === "saved" && !e.gone && e.steps.includes("useTheirs"),
   },
-  {
-    /* F-101 (#1103): typing while the save is out sets the debounce; the save asks, and once the person answers, an
-       outside write is left to that timer's save, which has nothing to write: the note says "saved" over older text. */
-    finding: "F-101",
-    holds: (e) => {
-      const answered = Math.max(e.steps.lastIndexOf("useTheirs"), e.steps.lastIndexOf("keepMine"));
-      const written = e.steps.map((st) => st.startsWith("outside")).lastIndexOf(true);
-      return e.kind === "note" && e.property === "P3" && e.stand === "saved" && !e.gone && answered >= 0 && written > answered;
-    },
-  },
 ];
 
 describe.each(KINDS)("SM-SAVE, the %s", (kind) => {
   it(
-    "holds P1–P4 over every order of answers, outside writes and edits",
+    "holds P1–P5 over every order of answers, outside writes and edits",
     async () => {
       await fc.assert(
         fc.asyncProperty(fc.scheduler(), steps, answers, (s, list, planned) =>
@@ -507,6 +507,7 @@ const PINS: Record<string, string[]> = {
     "if (!r.ok) return { ok: false, retry: r.status >= 500 };",
     'if (r.status === 404) return { ok: false, problem: { reason: "missing" }, again: false };',
     /* flush */
+    'if (!ed || !l || !h || statusRef.current.kind === "conflict") return;',
     "if (text === h.text) return;",
     "const retry = !p.ok && p.retry === true && !leaving;",
     'setStatus((st) => (st.kind === "deleted" ? st : { kind: "failed", retrying: retry }));',
@@ -524,10 +525,14 @@ const PINS: Record<string, string[]> = {
     /* landed: what was typed while the merge was out is folded onto it (#884) */
     "if (!now || typed === sent) return adopt(merged, base);",
     "const folded = merge3(sent, typed, merged);",
+    "hush();",
     'setStatus({ kind: "conflict", theirs: heldOf(merged, base), mine: typed });',
     "adopt(folded, base);",
     "if (held.current) held.current = { ...held.current, text: merged };",
     "if (!timer.current) timer.current = setTimeout(() => void again.current(false), WRITE_AFTER_MS);",
+    /* hush: no write goes while the page asks (#1105, #1103) */
+    "const hush = useCallback(() => {",
+    "if (!timer.current) return;",
     /* adopt: the editor is made to hold the new body, whatever was typed into it */
     "const next = plan(l, ed.document(), h.body);",
     "ed.apply(next.steps);",
@@ -750,20 +755,26 @@ describe("findings", () => {
       [type(2), outside(2), tick(16_000), tick(50), outside(0), useTheirs()],
       [],
     ));
-  finding("F-101", 1103, "an outside write just after Use theirs, while the typing's debounce stands, is drawn on the note", () =>
-    /* P3: m3 is typed while the merged write is out; its fold fails, so the page asks, and the debounce m3 set stands.
-     *Use theirs*, then o4: the listener leaves it to that timer, whose save finds nothing to write. */
-    replay("P3", "note", order(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 11, 13, 15, 14, 16, 17, 19, 18, 20, 21, 22, 23), [
-      tick(50),
-      tick(50),
-      type(0),
-      outside(1),
-      tick(1_000),
-      type(1),
-      useTheirs(),
-      outside(0),
-    ]),
-  );
+  it("F-101 (#1103) an outside write just after Use theirs, while the typing's debounce stood, is drawn on the note", () =>
+    /* m3 is typed while the merged write is out; its fold fails, so the page asks. The debounce m3 set used to stand,
+       and after *Use theirs* the listener left o4 to that timer, whose save found nothing to write. Now the question
+       drops the debounce (fixed by #1105's change). */
+    model(
+      "note",
+      order(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 11, 13, 15, 14, 16, 17, 19, 18, 20, 21, 22, 23),
+      [tick(50), tick(50), type(0), outside(1), tick(1_000), type(1), useTheirs(), outside(0)],
+      [],
+    ));
+  it("#1105 a note asking after a failed fold writes nothing until the person answers, and Use theirs keeps theirs", () =>
+    /* P5: m3 is typed on o2's line while the merged write is out; the fold fails, so the page asks, with \`held\` at the
+       file's current base. The debounce m3 set used to fire while the question stood and write mine over o2 with a
+       200; *Use theirs* then said "saved" over a file without o2. */
+    model(
+      "note",
+      order(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 11, 13, 15, 14, 16, 17, 19, 18),
+      [tick(50), tick(50), type(0), outside(1), tick(1_000), type(1), tick(50), tick(1_000), useTheirs()],
+      [],
+    ));
   it("F-72 (#961) Keep mine on a note's conflict whose file was then deleted says the file is gone", () =>
     /* The *Keep mine* write meets a 409, then a 404, after the feed's delete: the page used to stay "failed,
        not retrying" over the deleted notice. Now the 404 is the file gone, and "failed" never covers it. */

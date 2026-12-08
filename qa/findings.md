@@ -52,7 +52,8 @@ test names its issue.
 | F-16 | J-NOTES, J-TABLES, J-QUIZZES | *Use theirs* shows the file as it was at the conflict, not as it is now, and says nothing | wrong state | minor | #888; the note's fixed (#588's PR): an outside write while it asks moves the question's theirs |
 | F-13 | J-NOTES | A note whose re-read after an outside write fails keeps the old text without a word | swallowed failure | minor | #885 (#606 is the quiz's opposite) |
 | F-14 | J-NOTES | A save that lands through the merge leaves "could not be saved" up | wrong state | minor | #886 |
-| F-101 | J-NOTES | An outside write just after *Use theirs* or *Keep mine*, while the typing's debounce stands, is skipped: the note says "saved" over older text | wrong state | minor | #1103 |
+| F-101 | J-NOTES | An outside write just after *Use theirs* or *Keep mine*, while the typing's debounce stands, is skipped: the note says "saved" over older text | wrong state | minor | #1103, fixed (#1105's PR): the question drops the debounce |
+| F-102 | J-NOTES | While a note asks after a failed fold, the typing's debounce writes *mine* over the other writer's line, and *Use theirs* says "saved" over a file without it | data loss | major | #1105, fixed (#1105's PR): no write goes while the page asks |
 | F-17 | J-NOTES, J-EVENTS | The note's save loop and the event row run only inside React components, out of a Node test's reach | testability | minor | #889 |
 | F-23 | J-DIAGRAM | A stray `}` in a `chart` or a `sequence` loops forever and runs the process out of memory | crash (a hang) | critical | #893, fixed (#969) |
 | F-26 | J-DIAGRAM | An edge from a card to its own group parses clean, then the layout throws and the item shows ELK's message | swallowed failure | major | #897, fixed (#897's PR) |
@@ -573,4 +574,13 @@ the page does) found F-48.
 - **Steps:** the person types and another writer changes the note, so the save meets a 409 and merges. While the merged write is out, the person types on the line the other writer changed: the fold fails, and the page asks. The person picks *Use theirs*, and another writer changes the file before 250 ms pass. Found by the nightly's deep run (seed `1613735532`, 9302 cases in, run 48063528911). A shorter road, with no merge, also reaches it: a plain question, with typing while its save was out.
 - **Expected:** the outside write is read and drawn. **Actual:** the page stays on the older text and says "saved"; no request follows the merged write (P3). Nothing is lost: `held` keeps the older base, so the next save meets a 409 and merges it, or asks.
 - **Where:** `src/ui/NoteView.tsx`. The `onNote` listener skips a change while `timer.current` is set, but `flush` writes nothing when the editor equals `held`. `takeTheirs` and `keepMine` reopen the editor with `openText`, and nothing clears the debounce that the typing before the question set. The lines date from 0.1.0. #975 (the fold's question) made it easier to reach, and it is not a regression from 7–8 December.
-- **Test:** `qa/props/save-model.test.ts` › *F-101*; the property holds the look (`HELD`). **Issue:** #1103.
+- **Test:** `qa/props/save-model.test.ts` › *F-101*, a plain test. **Issue:** #1103. **Fixed** with #1105's PR: the page drops
+  the debounce when a save ends in the question (`hush`, in `landed` and `ask`), so after the answer no timer stands and
+  the listener reads the outside write.
+
+### F-102 — While a note asks after a failed fold, the debounce writes *mine* over the other writer's line
+
+- **Steps:** the person types and another writer changes a different line, so the save meets a 409 and merges. While the merged write is out, the person types on the line the other writer changed: the fold fails (#975), and the page asks, with `held` at the file's current base. A moment later the debounce that typing set runs. Found while finding F-101's cause, and checked against the model.
+- **Expected:** nothing is written while the page asks (`state-machines.md`, `conflict` × 250 ms: cannot happen). **Actual:** the debounce's save writes *mine* with the current base, a 200: the other writer's `o2` is gone from the file before the person answers, and *Use theirs* then says "saved" over a file without it. The plain question, raised by `ask` on the first 409, was safe only because `held` kept the older base.
+- **Where:** `src/ui/NoteView.tsx`, `landed`'s `folded === null` branch, which left `timer.current` standing. Introduced by 48d41cef (#975). The model missed it: P1 tracks only what the person typed, and a page that asks is one of P3's forms.
+- **Test:** `qa/props/save-model.test.ts` › *#1105*, a plain test, and the model's new **P5**: at a stop, every other writer's token the person took with *Use theirs* is in the file. **Issue:** #1105. **Fixed** with it: the question drops the debounce, and `flush` writes nothing while the page asks.
