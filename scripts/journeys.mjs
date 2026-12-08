@@ -136,7 +136,7 @@ export const JOURNEYS = {
       "failure-states.spec.ts",
     ],
     qa: ["qa/props/front.test.ts", "qa/props/note-body.test.ts", "qa/props/save-model.test.ts"],
-    bar: { B1: true, B2: true, B3: true, B4: true, B5: 1106 },
+    bar: { B1: true, B2: true, B3: true, B4: true, B5: 1106, B6: true },
   },
   "J-DIAGRAM": {
     paths: [

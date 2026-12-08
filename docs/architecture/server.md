@@ -117,6 +117,9 @@ Nine things are load-bearing:
   the index holds at another path — waits for a listing (`row`), off this thread; a rename or a trash
   that meets one walks here (`rowHere`), so the name it settled on cannot be taken in between. The id
   answered is the one the next listing gives the file — see `given` in *Things that will bite*.
+- **The listing's maps by name have no prototype** (`nameMap`, `server/names.ts`; #988): a document may be
+  called `valueOf` or `__proto__`, and a plain object answers for the first with a function and loses the
+  second. A copy of one is made the same way — `{ ...map }` gives the prototype back.
 - **A warm listing costs what changed, not what the vault holds** (#280). `anydag serve` — and so the
   desktop app — watches each vault from the moment it opens it (`Session.watchVaults`), and while the
   watcher runs `Vault` keeps its last listing (`server/kept.ts`): every document with its stat,
