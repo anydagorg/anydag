@@ -23,7 +23,7 @@ does about it.
 | `api/protocol/logs.ts` | what an anonymous log may hold: `EVENTS`, `scrub`, `cleanEvent` and `cleanBatch` (see [`logs.md`](logs.md)) |
 | `api/server/` | the server: `anydag-api serve`, the routes under `/v1`, `Meta` (`meta/pg.ts`) and `DiskBlobs`, pairing, quotas and the history allowance, the usage ledger, `/metrics`, the collector (`gc.ts`), the admin CLI (`cli.ts`), the feature switches |
 | `server/sync/engine.ts` | one pull, push or resync at a time: decisions per key, merges, conflict copies, renames recognised |
-| `server/sync/loop.ts` · `link.ts` | one loop per linked vault (catch-up, poke or a 30 s poll, a 2 s/10 s debounce on raw watcher events that are not sync's own writes) · pair, link, unlink, devices |
+| `server/sync/loop.ts` · `link.ts` | one loop per linked vault (catch-up, poke or a 30 s poll, a 2 s/10 s debounce on raw watcher events that are not sync's own writes, and a scan before the push when the watcher may have missed changes, #1067) · pair, link, unlink, devices |
 | `server/sync/echo.ts` | what the engine last wrote at each path, so the watcher's report of it wakes nothing |
 | `server/routes/sync.ts` | `GET /api/sync`, `POST /api/sync/{pair,link,unlink,now}`, `GET /api/sync/{remotes,devices}`, `POST /api/sync/devices/revoke` — the contract is `server/sync/types.ts` |
 | `src/sync/` · `src/settings/panes/Sync.tsx` | the status hook, the calls, and the link that outlives Settings (`work.ts`, `WorkNotice.tsx`) · Settings → Sync |

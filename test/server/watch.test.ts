@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { subscribe } from "../../server/watch";
+import { burst, DRAIN_MS, subscribe } from "../../server/watch";
 import { EVENT_MS, EVENT_TEST_MS, until } from "./helpers";
 
 const made: string[] = [];
@@ -55,5 +55,28 @@ describe("a subscription asked for while the last one goes", { timeout: EVENT_TE
       await hears(dir, () => n, round);
       await sub.unsubscribe();
     }
+  });
+});
+
+/* What a queue that overflowed comes out as (#1067): `most` events or more said within `DRAIN_MS`. */
+describe("a burst", () => {
+  it("is as many events as a full queue's share, said within the drain's time", () => {
+    let now = 0;
+    const full = burst(100, () => now);
+    expect(full(60)).toBe(false);
+    now += DRAIN_MS / 2;
+    expect(full(40)).toBe(true);
+  });
+
+  it("is not events spread past the drain's time, and counts afresh after each", () => {
+    let now = 0;
+    const full = burst(100, () => now);
+    for (let i = 0; i < 10; i++) {
+      expect(full(60)).toBe(false);
+      now += DRAIN_MS + 1;
+    }
+    expect(full(100)).toBe(true);
+    expect(full(99)).toBe(false);
+    expect(full(1)).toBe(true);
   });
 });

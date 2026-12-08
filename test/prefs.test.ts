@@ -148,6 +148,9 @@ const EVENTS = new Set([
   "dag:tags",
   /* The vault's kept views changed: the change feed's event (#731). */
   "dag:views",
+  /* The server's watcher may have missed changes (#1067): the change feed's event, which every
+     listener hears as a resume after a doze. */
+  "dag:resume",
   /* A file was turned into another kind (#721): `Shell`'s notice says so and offers its Undo. */
   "dag:turned",
   /* The server no longer lets this page in — `anydag serve` restarted under it (#402): the page

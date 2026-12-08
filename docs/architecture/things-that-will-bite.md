@@ -991,7 +991,11 @@
   through `server/watch.ts`, one at a time (#1048). **And it loses events**: what arrives while it
   drains a watcher's list is erased, so a write now and then was said to nobody and a test waiting
   on the feed timed out at random (#992). The same file watches every folder twice and drops the
-  echo; never call `watcher.subscribe` anywhere else.
+  echo; never call `watcher.subscribe` anywhere else. **And a full inotify queue is silent**: the
+  library skips the overflow, so changes past 16,384 unread events were lost and nothing said so
+  (#1067). The same file takes a burst of an eighth of the queue within a second for an overflow and
+  hands the callback `Overflowed`; whatever handles a watcher's error must do what `Vault.missed` does
+  — trust nothing kept, tell the page (`dag:resume`), have sync scan — not only drop the listing.
 
 - **BlockNote builds a block's ProseMirror node when the schema is made, and calls its `render` for
   more than the editor.** `noteSchema.blockSpecs` are the processed specs, each carrying the node
