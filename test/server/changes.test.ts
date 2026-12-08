@@ -3,9 +3,11 @@ import "./sqlite-shim";
 import fs from "node:fs";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import watcher from "@parcel/watcher";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { type Change, Vault } from "../../server/vault";
+import { unechoed } from "../../server/watch";
 import {
   BOARD,
   EVENT_MS,
@@ -354,6 +356,61 @@ describe("a folder made while the watcher starts (#992)", { timeout: EVENT_TEST_
       fs.rmSync(root, { recursive: true, force: true });
     }
   }, 120_000);
+});
+
+describe("an event a watcher loses (#992)", { timeout: EVENT_TEST_MS }, () => {
+  /* `@parcel/watcher` copies a watcher's pending events and then clears them under two locks, and
+     what arrives in between is erased (parcel-bundler/watcher#265): "timed out waiting for a change
+     to plan". The window is too narrow to hit on purpose, so the loss is made here — the first
+     watcher of the folder never hears of that document. */
+  it("a write is still said, by the folder's other watcher", async () => {
+    await env.vault.close();
+    const subscribe = watcher.subscribe;
+    const asked: Promise<unknown>[] = [];
+    const v = new Vault(env.root, env.home);
+    const spy = vi.spyOn(watcher, "subscribe").mockImplementation((dir, on, opts) => {
+      if (dir !== v.root) return subscribe(dir, on, opts);
+      const deaf: typeof on = (err, events) =>
+        on(
+          err,
+          events.filter((e) => !e.path.endsWith("plan.board.md")),
+        );
+      const sub = subscribe(dir, asked.length ? on : deaf, opts);
+      asked.push(sub);
+      return sub;
+    });
+    try {
+      const name = await v.create("plan", "board", BOARD);
+      const f = await listen(v);
+      /* The vault hears once its first watcher holds, and this is about the other: it is asked for by
+         then, and may not hold yet on a busy machine. */
+      await Promise.all(asked);
+      const cur = (await v.read(name))!;
+      const after = await v.write(name, "board", `${cur.text}\nmore\n`, cur.base);
+      await until(() => f.docs(name).find((d) => d.sha1 === after.base), EVENT_MS, "a change to plan");
+    } finally {
+      spy.mockRestore();
+      await v.close();
+    }
+  });
+
+  it("an event both watchers heard is said once, and again when the file has moved on", () => {
+    const file = write(env.root, "twice.board.md", BOARD);
+    const batches: string[][] = [];
+    const heard = unechoed((_err, events) => batches.push(events.map((e) => e.type)));
+    heard(0)(null, [{ type: "create", path: file }]);
+    heard(1)(null, [{ type: "create", path: file }]);
+    expect(batches).toEqual([["create"]]);
+    /* The one's next batch is news whatever the file: only the other's can be an echo of it. */
+    heard(1)(null, [{ type: "update", path: file }]);
+    fs.writeFileSync(file, `${BOARD}more\n`);
+    heard(0)(null, [{ type: "update", path: file }]);
+    expect(batches).toEqual([["create"], ["update"], ["update"]]);
+    fs.rmSync(file);
+    heard(1)(null, [{ type: "delete", path: file }]);
+    heard(0)(null, [{ type: "delete", path: file }]);
+    expect(batches).toEqual([["create"], ["update"], ["update"], ["delete"]]);
+  });
 });
 
 describe("note changes", { timeout: EVENT_TEST_MS }, () => {
