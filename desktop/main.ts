@@ -15,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, type ChildProcess } from "node:child_process";
 
-import { app, BrowserWindow, dialog, ipcMain, net, Notification, protocol, safeStorage, shell } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, protocol, safeStorage, shell } from "electron";
 import { autoUpdater } from "electron-updater";
 
 /* The one module the shell borrows from the server: where `~/.anydag/` is, so the keys, the
@@ -25,6 +25,7 @@ import { stopChild, watchChild } from "./child";
 import { channelFeed, RELEASES } from "./feed";
 import { forward } from "./forward";
 import { deadlineFor, startedPort, startUntilUp } from "./launch";
+import { hidesMenuBar, menuTemplate } from "./menu";
 import { startingPage } from "./starting";
 import { createUpdates, isUpdateChannel, type UpdateChannel, type Updates, versionChannel } from "./updates";
 
@@ -462,7 +463,7 @@ app.on("web-contents-created", (_event, contents) => {
     }
     /* A same-scheme target is the page's own popup — the `?view=1` page, say. */
     if (url.startsWith(`${SCHEME}://app/`)) {
-      return { action: "allow", overrideBrowserWindowOptions: { autoHideMenuBar: !app.isPackaged } };
+      return { action: "allow" };
     }
     return { action: "deny" };
   });
@@ -484,6 +485,20 @@ app.on("web-contents-created", (_event, contents) => {
   /* No webviews: the renderer embeds nothing but the page's own surfaces. */
   contents.on("will-attach-webview", (event) => event.preventDefault());
 });
+
+/* No window draws a menu bar on Windows and Linux (#1153): the menu is set once, and every window —
+   a vault's, the starting one, a page's own popup — hides its bar the moment it is made. Alt does not
+   bring it back (`autoHideMenuBar` stays off), in a dev run too. The accelerators go on working with
+   the bar hidden; `desktop/menu.ts` says which and why. */
+app.on("browser-window-created", (_event, win) => {
+  if (hidesMenuBar(process.platform)) win.setMenuBarVisibility(false);
+});
+
+/** Before any window: a window made first would be drawn with Electron's default bar. */
+function setAppMenu(): void {
+  const template = menuTemplate({ platform: process.platform, packaged: app.isPackaged });
+  if (template) Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
 
 function createWindow(vaultId: string, search: string): BrowserWindow {
   const win = new BrowserWindow({
@@ -521,9 +536,10 @@ function createWindow(vaultId: string, search: string): BrowserWindow {
     if (command === "browser-backward") win.webContents.send("history:go", "back");
     else if (command === "browser-forward") win.webContents.send("history:go", "forward");
   });
-  /* Ctrl/⌘+W closes the window in the menu Electron gives every window, and a menu's accelerator
+  /* Ctrl/⌘+W closes the window in Electron's default menu (macOS keeps it), and a menu's accelerator
      wins over the page. The page's tabs own it (`src/ui/tabs/keys.ts`): taken here before the menu
-     sees it, and sent on. Closing the window stays where it was, in the title bar and the app menu. */
+     sees it, and sent on. Closing the window stays where it was, in the title bar and, on macOS,
+     the app menu. */
   win.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown" || input.alt || input.shift) return;
     const mod = process.platform === "darwin" ? input.meta && !input.control : input.control && !input.meta;
@@ -1169,6 +1185,7 @@ async function whenReady(): Promise<void> {
      `safeStorage`, which throws before ready — and `storeKey` then fell back to writing the home
      secret merely encoded, on every first launch. Windows and the scheme's handler need it too. */
   await app.whenReady();
+  setAppMenu();
   if (!(await startOrAsk(launchFolder, false))) return;
   /* Before any window: the page asks for the state as it loads. */
   makeUpdates();

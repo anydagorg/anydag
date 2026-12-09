@@ -118,9 +118,12 @@ the page `paper100`, and a selected list row draws its outline and its tick in t
 ### The task screens
 
 What each task surface wears (#734, decisions T7.0 to T7.2 of the design refresh; drawn in
-`docs/design-refresh/tasks/07-colour/colour.html`). No role is added and no theme value changed.
-**Only what is overdue has a hue** beside the accent, and **a project is its name and has no
-colour**, so the page reads the same in the two Neutrals, state for state.
+`docs/design-refresh/tasks/07-colour/colour.html`), **with T7.1 amended by #1152**: the seven state
+marks and the Urgent and High priorities have hues, as Linear's marks do. **Nine roles are added to
+every theme** (`stateInbox`, `stateBacklog`, `stateTodo`, `stateInProgress`, `stateInReview`,
+`stateDone`, `stateCancelled`, `priorityUrgent`, `priorityHigh`) and no existing value changed.
+Beside the accent and those marks, **only what is overdue has a hue**, and **a project is its name and
+has no colour**. The shapes still tell the states apart in greyscale: the hue is a second cue.
 
 | On the task screens | Role | Drawn by |
 |---|---|---|
@@ -133,15 +136,25 @@ colour**, so the page reads the same in the two Neutrals, state for state.
 | A target that would refuse a drag | a dashed `slate` outline, and the reason in words | `data-dag-taskdrop`, `dag-taskghost` |
 | The row the keys are on | the `accent` ring | `dag-listrow__main` |
 | *New task* | `accent` with `card` text, the one strong shape | `dag-button--primary` |
-| The seven state marks, the priority's bars, the week's bar and the check items' | `slate`: shape and length only | `dag-task-glyph`, `dag-task-priority`, `dag-tasks__bar-fill` |
+| The seven state marks | one role each (below), and a mark never reads another state's | `dag-task-glyph[data-status]` |
+| The priority's bars | Urgent `priorityUrgent`, High `priorityHigh`; Medium and Low `slate`, and a bar not filled `outline` | `dag-task-priority[data-priority]` |
+| The week's bar and the check items' | `slate`: length only | `dag-tasks__bar-fill` |
 | A title | `ink` | `dag-tasks__title`, `dag-tasks__card-title` |
 | A fact, a number, a date, a project's name, the app's lines in a log | `slate` | `dag-voice-fact`, `dag-tasks__num`, `dag-task-due`, `dag-project-chip` |
 | *Overdue* | `dangerText`, heavy, first in its band | `data-overdue`, `data-late`, `data-dag-fileline-due` |
 | *Waiting for you*, *Blocked by* | `ink`, heavy: it needs you, and nothing failed | `dag-tasks__waiting`, `dag-tasks__blocked` |
 | A finished row or card | `slate` words, a row's mark filled | `dag-tasks__row`, `dag-tasks__card`, `data-done` |
 
-- **No state, priority, project or bar has a hue**: done is not green and urgent is not red. Each is
-  told by a mark's shape, a count of bars, a word or a length.
+- **The state marks.** Inbox, Backlog and Cancelled are a quiet grey (`stateInbox`, `stateBacklog`,
+  `stateCancelled`), Todo is ink (`stateTodo`), In progress is amber (`stateInProgress`), In review is
+  blue (`stateInReview`) and Done is green (`stateDone`), its disc filled. Each theme holds all nine
+  to **3:1 against `paper` and `paper100`** (`check:theme`), because a mark is a control a person has
+  to find. The mark takes the hue wherever it is drawn (a row, a card, the calendar, a note's task
+  line, a tab, a menu), as one component draws them all; a finished row's words stay `slate`.
+- **Urgent is red and High is orange** (`priorityUrgent`, `priorityHigh`); Medium and Low stay slate.
+  How many bars are filled still says the level.
+- **A bar and a project have no hue**: the week's bar, the check items' and a project's are slate,
+  told by length, and a project is told by its word.
 - **The accent appears on a task screen only** on *New task*, a focus ring, a selection (a row, a card,
   a menu's tick), a drop target and a link. A filter's field in use (`dag-tasks__chip`) is a choice,
   not a selection, so it is `paper200`; a task just made is marked in `paper200` too, and fades.
@@ -150,9 +163,9 @@ colour**, so the page reads the same in the two Neutrals, state for state.
 - **A tag keeps its dot** (`dag-tag__dot`): the hue is the tag's, chosen for it (#327), and says
   nothing about a state or a project.
 - `npm run check:design` holds this: no rule for a part of a task screen reads a theme colour with a
-  hue other than the accent and `dangerText`, nor a tag's own hue or a tint; the accent is on
+  hue other than the accent, `dangerText` and a mark's own role (read by that mark's rule alone), nor a tag's own hue or a tint; the accent is on
   a focus ring, a drop target, a menu's tick or a selected card; `dangerText` is on an overdue date or a failure; and
-  each surface above reads its role. The calendar's task marks are slate by the same rules; the rest
+  each surface above reads its role. The calendar's task marks wear their states' hues by the same rules; the rest
   of its colour is in [The calendar's surfaces](#the-calendars-surfaces), below.
 
 ### The calendar's surfaces
@@ -1803,7 +1816,8 @@ sheet. A chord is never typed into a label.
   **half** for In progress, **three quarters** for In review, **full** for Done, and **struck**
   through for Cancelled. It is one inline SVG in `currentColor`, not a Lucide glyph, and nothing in
   it has a hue of its own (`test/task-marks.test.ts`; `e2e/tasks.spec.ts` tells the seven apart in
-  greyscale, in one ink). All seven are `slate` (#734, T7.1): no state is told by a colour. Never a
+  greyscale, in one ink). Each wears its state's hue (#1152, T7.1 as amended; #734 had all seven slate),
+  a second cue beside the shape: *The task screens*. Never a
   word in its place where a row has room only for the mark: the state's name is its tooltip and its
   label. The mark is the task's checkbox; a finished task's row is quiet, never struck through.
 - **A file wears one mark in a row and in a tab** (#862). The sidebar's tree and the window row's
