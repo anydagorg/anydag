@@ -418,11 +418,15 @@ function inWindow(iso, fromMs, toMs) {
   return ms > fromMs && ms <= toMs;
 }
 
+/* Every pull request a metric reads is fetched in full: the release window (since the previous
+   stable tag) and the rolling week, whichever reaches further back. A release more than a week
+   after the last one read pull requests that were never fetched, and crashed on `pr.runs` (#1161). */
+const FETCH_FROM_MS = Math.min(FROM_MS, ROLLING_FROM_MS);
 const relevantPulls = pulls.filter(
   (p) =>
-    inWindow(p.mergedAt, ROLLING_FROM_MS, TO_MS) ||
-    inWindow(p.closedAt, ROLLING_FROM_MS, TO_MS) ||
-    inWindow(p.createdAt, ROLLING_FROM_MS, TO_MS),
+    inWindow(p.mergedAt, FETCH_FROM_MS, TO_MS) ||
+    inWindow(p.closedAt, FETCH_FROM_MS, TO_MS) ||
+    inWindow(p.createdAt, FETCH_FROM_MS, TO_MS),
 );
 
 await pool(relevantPulls, 4, async (pr) => {
