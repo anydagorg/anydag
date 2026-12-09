@@ -8,10 +8,10 @@ decided, why, and what was rejected. Nothing below a line marked **Open** is dec
 |---|---|---|
 | 1 | Brief and audit | **Agreed** 3 December 2026 |
 | 2 | Information architecture | **Agreed** 3 December 2026 |
-| 3 | The shell skeleton | **Agreed** 3 December 2026 |
+| 3 | The shell skeleton | **Agreed** 3 December 2026; 3.0 and 3.2 **amended** 9 December 2026 by 3.5 (#1150) |
 | 4 | Key screens in greyscale | **Agreed** 3 December 2026 |
 | 5 | Components, density and type | **Agreed** 3 December 2026 |
-| 6 | Motion and interaction detail | **Agreed** 3 December 2026 |
+| 6 | Motion and interaction detail | **Agreed** 3 December 2026; F6 in 6.0 **amended** 9 December 2026 by 6.4 (#1150) |
 | 7 | Colour, onto the three themes | **Agreed** 3 December 2026 |
 | 8 | A monochrome theme | **Agreed** 4 December 2026 |
 
@@ -198,6 +198,9 @@ four decisions and raised no objection to what was proposed as common ground, so
 
 ### 3.0 The regions
 
+**Amended by 3.5** (#1150): the page header is drawn only on the Calendar and the Tasks pages, and
+the window row loses *Details*.
+
 **Decided.** The window has these regions and no others. Sizes are working numbers until depth 5.
 
 | Region | Holds | Belongs to | Working size |
@@ -233,6 +236,9 @@ with twelve fields does not fit one.
 **Accepted cost.** Details and the Assistant are never side by side.
 
 ### 3.2 Two rows above every page: the window's, then the page's
+
+**Amended by 3.5** (#1150): two rows only above the Calendar and the Tasks pages; one, the window
+row, above every other page.
 
 **Decided.** A window row and a page header, on every page, at any number of tabs. The window row
 holds only the window's things. The page header holds only the page's, always in one order: where
@@ -278,6 +284,61 @@ covers what is being edited. *A rail* of place marks under 1280 px: a third side
 unlabelled marks depth 2 turned down.
 
 **Accepted cost.** The sidebar moves without being asked, once, when a panel opens on a laptop.
+
+### 3.5 The bar under the tabs goes, but on the Calendar and the Tasks pages
+
+**Amends 3.0 and 3.2. Asked for by the maintainer in #1150, 9 December 2026.** It was not presented
+as a fork: the issue is the brief, and what it left open is chosen here and said in the pull request.
+
+**Decided.** Only the Calendar and the Tasks pages (This week, Inbox, All tasks, a kept view and
+Projects) keep the page header, as 3.2 drew it. Every other page has no bar under the tab row, and
+what its header held goes to one of three places, chosen by what the page is:
+
+| Page | Where its controls are | What that holds |
+|---|---|---|
+| A board | **the corner**: floating buttons over the canvas, side by side at its top right | its backlinks when it has any, Export, More |
+| A note, a task, an event, a project, a quiz, an attachment, a chat | **the corner**, the same group at the page's top right; a reading page starts its first line under it | what the header held but the title and the folders: backlinks, a task's place in its list, Export, Display, the main action (*Practice*, *New task*, *New chat*), More |
+| The Graph | **the corner, folded into one button** that opens it as a floating menu | the counts, *Find a file*, Display's options and More's rows |
+| Quizzes, a practice run, the Trash, Search | **the page's head**: the first line of the page's own column, with no fill and no rule | the filter, Display, *New*, *Empty trash*, the query and its kinds, a run's count, *About* and way out |
+| A table | **the head, at the end of its facts line** (*10 rows*) | backlinks, Export, Display, *New row*, More |
+| Home | nowhere | its header said *Home* and held only *Lock: read only*, which find and run and `Ctrl/⌘+Shift+L` already have |
+
+- **The title leaves the page.** The tab already says it. A note's title is in its text, as before; a
+  board, a table and a quiz are named in their tab and, while being renamed, in a box at the head of
+  their controls (More's *Rename*, and a file just made from the sidebar arrives with it open).
+- **Why each place.** A board and the Graph are a canvas with no first line, so their controls float.
+  A note, a quiz, an attachment and a chat are a column with room either side on a laptop, so the
+  corner sits there, and the page starts its first line under it so nothing is covered at rest. A
+  table already has a line of its own above the grid (how many rows it shows), and its controls end
+  that line: a corner there covered the description under it. A listing page's filter and *New* act
+  on the list, so they head it.
+- **The folders leave the page.** The sidebar marks the open file in its tree, and on a phone the
+  sidebar is one press away, as 3.4 already had it.
+- **The window row loses *Details*.** Details still opens by `Ctrl/⌘+Shift+\` and from a row in More
+  on every page that has one. The window row's end keeps *Assistant*, and the lock's *Read only* and
+  *Unlock* move there: the lock is the vault's, not a page's, and it needs a place every page has now
+  that most pages have no header.
+- **A floating control has a name and a tooltip**, the zoom bar's surface (`card`, an `outline`
+  border, the raised elevation), and the corner of what it floats over: 12px in from the page's top
+  and right edges, the zoom bar's inset.
+- **Under 720px** the corner's controls are 44px, Export folds into More as it did, a popover hangs
+  from the corner inside the 16px gutters, and the page's head wraps.
+
+**Why.** The header on a board was a 40px row for two buttons, under a tab that already said the
+board's name; on a note, a table and a quiz it said the name a second time above the page that says it
+too. A corner gives the canvas its whole height back and reads as the page's, where the window row's
+end would read as the window's. A listing page's filter and *New* are about the list under them, so
+they sit on top of it. The Calendar's range and the Tasks pages' views are the page's subject and its
+way of looking, so they keep the bar that holds them in one line.
+
+**Rejected.** *A slimmer header* (32px with no title): still a row of height for two buttons. *The
+page's controls at the window row's end* (Arc, Chrome): the window row is the window's (3.2), and the
+page's controls would sit away from the page and change with every tab. *A head line on every page*:
+a board has no column to hold it, and a note's text would start lower than it does now.
+
+**Accepted cost.** A board's, a table's and a quiz's name is drawn only in its tab. The folders are
+only in the sidebar. A floating group covers the corner of what scrolls under it. *Details* has no
+button of its own, so it is found in More or by its chord.
 
 ## Depth 4: the key screens
 
@@ -468,7 +529,7 @@ Nothing here adds a duration to the two `DESIGN.md` has.
 | The page under a panel | It does not animate its own width. The panel moves and the page is redrawn once at its new size. |
 | The keys every page shares | `Ctrl/⌘+K` find and run (6.2). `Ctrl/⌘+\` the sidebar, as now. `Ctrl/⌘+Shift+\` Details, new. `Ctrl/⌘+J` the Assistant, new. `Ctrl/⌘+,` Settings and the tab keys, as now. `F6` and `Shift+F6` the next region and the one before, new. |
 | Escape | Closes one thing at a time, innermost first: a menu, popover or tooltip; find and run or a dialog; the dock's tray; the side panel when it is a drawer; then what is selected. A docked side panel is not closed by Escape. |
-| F6 | Walks the regions in reading order: sidebar, window row, page header, page, side panel. The focus lands on the region's current thing. A closed region is skipped. |
+| F6 | Walks the regions in reading order: sidebar, window row, page header, page, side panel. The focus lands on the region's current thing. A closed region is skipped. **Amended by 6.4** (#1150): the third region is the page's controls, wherever 3.5 put them. |
 | Small rules | Nothing opens under the pointer but a tooltip. Shown on hover means shown on focus, and always drawn where there is no pointer. Details follows what is selected and never opens by itself. A thing leaves the way it came. The focus goes back to what opened the thing that closed. Reduced motion turns movement off, as now. |
 
 ### 6.1 Arrivals move, and nothing else
@@ -512,6 +573,23 @@ and it still could not work in a note. *Retire it*: a learnt vocabulary and the 
 teaches it thrown away, and about fifteen chords needing modifiers the browser does not use.
 
 **Accepted cost.** Two vocabularies, with a clear line between them.
+
+### 6.4 F6 walks the page's controls wherever they are
+
+**Amends 6.0's F6 row, with 3.5. #1150, 9 December 2026.**
+
+**Decided.** F6 still walks five regions in reading order: sidebar, window row, the page's
+controls, page, side panel. The third is the page header on the Calendar and the Tasks pages, the
+corner on a document and the Graph, and the head on a listing page; it lands on the first control
+in it, or on the Graph's one button. A page with none of them (Home) skips the region, as a closed one
+is skipped.
+
+**Why.** A keyboard user reached a board's Export and More with one F6 from the tabs; a corner
+floating over the board keeps that, instead of making them Tab through the dock and the canvas.
+
+**Rejected.** *Four regions*, with the corner part of the page: the page's region lands on its
+current thing (the board, the note's text), so the corner would be reached only by Tab from there,
+after everything else on the page.
 
 ## Depth 7: colour, onto the three themes
 
