@@ -9,8 +9,8 @@ every gesture on the canvas is a write to it; these are the other thing — pref
 window that no board should carry. `src/settings/store.ts` owns the keys, `Settings.tsx` the modal,
 `tabs.ts` its tabs and `panes/` one file per tab. `saved.ts` is the one announcement a write makes and
 `feedback.tsx` turns it into the tick beside a row, the modal's single polite live region, and the
-toast a reset raises. The gear at the
-sidebar's foot or `ctrl+,` opens it on the last tab this browser had open, the vault switcher's
+toast a reset raises. The *Settings* row of the vault's
+menu (decision 9.1) or `ctrl+,` opens it on the last tab this browser had open, the vault switcher's
 *Vault settings…* on *This vault → General*, and a board's `space ?` (and the dock's `⋯`, and find
 and run's *Keyboard shortcuts*) on *You → Keyboard shortcuts*. It is the one door to all of it
 (*Settings* in `DESIGN.md`, which `check:design` holds).
@@ -104,6 +104,11 @@ is away so a place added later is drawn by default. The column's own `⋯` write
 read it through `usePref`, so the two cannot disagree. A place put away still opens from find and
 run. It is in the person's half of `PREF_KEYS`, so it follows them to another browser, and it is
 never written into the vault: opening a vault still writes no byte of it.
+
+**Which of the sidebar's sections are folded is the person's too (#995).** `dag:sidebar-folded` is a
+comma list of what is folded — `places`, `favourites`, `files` — so a section added later is open by
+default. A section's label folds it (`data-dag-sidebar-fold`); `src/ui/sections.ts` reads and writes
+it through `usePref`. It is in the person's half of `PREF_KEYS`, and never written into the vault.
 
 **Tasks' places and pins are the person's too (#724).** `dag:tasks-open` says whether the Tasks row
 is unfolded to its places — `"0"` is closed, and absent is open, so the week and its count are in

@@ -15,6 +15,7 @@ import {
   RECENT_FILES,
   SETTINGS_TAB,
   PLACES_AWAY,
+  SECTIONS_FOLDED,
   SIDEBAR_FOLDERS,
   SIDEBAR_HIDDEN,
   STAMP,
@@ -303,6 +304,10 @@ describe("the preference list", () => {
     expect(PREF_KEYS as readonly string[]).toContain(TASKS_PINS);
     expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(TASKS_PINS);
     expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(TASKS_PINS);
+    /* Which sections are folded to their label is the column's shape too (#995). */
+    expect(PREF_KEYS as readonly string[]).toContain(SECTIONS_FOLDED);
+    expect(ACCOUNT_PREF_KEYS as readonly string[]).toContain(SECTIONS_FOLDED);
+    expect(VAULT_PREF_KEYS as readonly string[]).not.toContain(SECTIONS_FOLDED);
   });
 
   it("has no duplicates, because a key adopted twice is a key written twice", () => {

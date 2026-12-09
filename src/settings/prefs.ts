@@ -86,6 +86,14 @@ export const PLACES_AWAY = "dag:sidebar-places";
  */
 export const TASKS_OPEN = "dag:tasks-open";
 /**
+ * Which of the sidebar's sections are folded to their label (#995, decision 9.1): a comma list of
+ * `places`, `favourites` and `files`, stored as what is folded so a section added later is open by
+ * default. **The person's, in every vault, and in `PREF_KEYS`**, `TASKS_OPEN`'s reason: the column's
+ * shape is how this person works. `src/ui/sections.ts` owns the list and the reading; a snapshot
+ * reads none of it.
+ */
+export const SECTIONS_FOLDED = "dag:sidebar-folded";
+/**
  * The projects pinned under Tasks (#724, decision T4.1): a JSON list of `{kind, id}`, stored by the
  * project note's id as the listing reports it, so a rename or a move keeps the row. **The person's,
  * in every vault, and in `PREF_KEYS`**, `PLACES_AWAY`'s reason — which shortcuts somebody keeps is
@@ -290,6 +298,7 @@ export const PREF_KEYS = [
   SIDEBAR_WIDTH,
   PLACES_AWAY,
   TASKS_OPEN,
+  SECTIONS_FOLDED,
   TASKS_PINS,
   FAVOURITES,
   CALENDAR_HIDE,

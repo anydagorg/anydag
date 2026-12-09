@@ -1,0 +1,67 @@
+/* The sidebar, sectioned (#995). Every column is drawn at its real size, 1 px to 1 px: 272 wide and as
+   tall as a laptop's window. No hue. Sizes are the agreed ones: a 30 px row at 13 px (5.1), an 11 px
+   heavy quiet label with 12 px above it (5.2), a 40 px head beside the window row (3.2). */
+.cols { display: flex; flex-wrap: wrap; gap: 28px 24px; align-items: flex-start; margin-top: 18px; }
+.cols > div { width: 272px; min-width: 0; }
+.cols .note { font-size: 13.5px; }
+.cols h4 { min-height: 38px; }
+.shot { display: block; width: 272px; height: 800px; border: 1px solid var(--line); border-radius: 10px; filter: grayscale(1); }
+
+.x { position: relative; display: flex; flex-direction: column; width: 272px; overflow: hidden; background: var(--fill-1);
+  border: 1px solid var(--line); border-radius: 10px; font: 400 13px/18px var(--sans); color: var(--fg); }
+.x.w232 { width: 232px; }
+.x svg { flex: none; color: var(--soft); }
+.x .hd { display: flex; align-items: center; gap: 2px; height: 40px; flex: none; padding: 0 8px; }
+.x .ib { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 7px; }
+.x .ib.on { background: var(--fill-2); }
+.x .ib.on svg { color: var(--fg); }
+.x .vt { display: flex; align-items: center; gap: 6px; height: 28px; min-width: 0; padding: 0 6px; border-radius: 7px; font-weight: 600; }
+.x .vt.on { background: var(--fill-2); }
+.x .vt .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.x .av { display: grid; place-items: center; width: 20px; height: 20px; flex: none; border: 1px solid var(--fill-3); border-radius: 5px;
+  font: 600 9.5px/1 var(--sans); color: var(--soft); background: var(--surface); }
+.x .lk { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
+.x .lk i { width: 18px; height: 18px; border: 1.75px solid var(--fg); border-radius: 5px; }
+.x .gap { flex: 1; }
+.x .bd { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.x .fx { flex: none; }
+.x .tr { flex: 1; min-height: 0; overflow: hidden; }
+.x .lab { display: flex; align-items: center; gap: 4px; height: 16px; margin: 12px 8px 4px; padding: 0 8px;
+  font: 600 11px/16px var(--sans); color: var(--soft); flex: none; }
+.x .lab:first-child { margin-top: 4px; }
+.x .lab svg { width: 12px; height: 12px; }
+.x .lab .q { font-weight: 400; margin-left: 2px; }
+.x .lab .end { margin-left: auto; display: flex; gap: 2px; }
+.x .lab.hov { background: var(--fill-2); border-radius: 5px; color: var(--fg); }
+.x .lab.stuck { margin: 0; height: 28px; padding: 0 16px; background: var(--fill-1); box-shadow: 0 1px 0 var(--line); }
+.x .r { display: flex; align-items: center; gap: 8px; height: 30px; flex: none; margin: 0 8px; padding: 0 8px; border-radius: 7px; white-space: nowrap; min-width: 0; }
+.x .r .g { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.x .r .n { margin-left: auto; color: var(--soft); font-size: 12px; }
+.x .r.cur { background: var(--fill-2); font-weight: 600; }
+.x .r.cur svg { color: var(--fg); }
+.x .r.sub { padding-left: 32px; }
+.x .r .tw { width: 16px; display: grid; place-items: center; flex: none; margin-right: -4px; }
+.x .r .tw svg { width: 13px; height: 13px; }
+.x .r .tw.end { margin: 0 0 0 auto; }
+.x .well { margin: 0 8px; padding: 4px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; flex: none; }
+.x .well .r { margin: 0 4px; }
+.x .ft { display: flex; align-items: center; gap: 2px; height: 40px; flex: none; padding: 0 8px; }
+.x .ft .vt { font-weight: 400; }
+.x .fold { margin: 4px 8px 0; padding: 0 8px; color: var(--soft); font-size: 12px; }
+
+/* Over the column: a menu, a tooltip. A menu's rows are sidebar rows (5.0). */
+.x .menu { position: absolute; z-index: 2; width: 240px; padding: 4px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 12px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+.x .menu .r { margin: 0; }
+.x .menu .lab { margin: 6px 0 2px; }
+.x .menu .lab:first-child { margin-top: 4px; }
+.x .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.x .menu .r.q { color: var(--soft); font-size: 12px; }
+.x kbd { font: 400 11px/16px var(--sans); color: var(--soft); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; background: var(--surface); }
+.x .r kbd:first-of-type { margin-left: auto; }
+.x .tip { position: absolute; z-index: 2; padding: 3px 8px; border-radius: 6px; background: var(--strong); color: var(--on-strong); font-size: 12px; white-space: nowrap; }
+.x .tip kbd { color: inherit; background: transparent; border-color: currentColor; opacity: 0.8; }
+
+.bud { font-size: 13px; }
+.bud td, .bud th { padding: 5px 10px 5px 0; }
+.bud td:not(:first-child), .bud th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -1,4 +1,14 @@
-import { ChevronRight, EyeOff, MoreHorizontal, PencilLine, PinOff, Trash2, type LucideIcon } from "lucide-react";
+import {
+  Briefcase,
+  ChevronRight,
+  EyeOff,
+  Layers,
+  MoreHorizontal,
+  PencilLine,
+  PinOff,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent, ReactNode, RefObject } from "react";
 
 import { IconButton } from "./controls";
@@ -175,9 +185,10 @@ function PlaceMenu({ menu, place, onAway }: { menu: RefObject<HTMLDivElement | n
 }
 
 /**
- * One place inside Tasks (#724, decision T4.1): its name, indented under the Tasks row, and the
- * count beside it when the place has one. It is a row of the same height and voice as a place, with
- * no mark: the indent is what says it is inside one, as the drawing does.
+ * One place inside Tasks (#724, decision T4.1): its mark and its name, indented under the Tasks row,
+ * and the count beside it when the place has one. It is a row of the same height and voice as a
+ * place; the indent is what says it is inside one. Every row of the column has a mark (#995): the
+ * four are `TASK_PLACES`' own.
  */
 export function TaskPlaceRow({
   place,
@@ -191,6 +202,7 @@ export function TaskPlaceRow({
   count: number | null;
   onOpen(): void;
 }) {
+  const Icon = place.icon;
   return (
     <div className="dag-sidebar__line dag-sidebar__line--place">
       <button
@@ -201,6 +213,7 @@ export function TaskPlaceRow({
         title={place.label}
         onClick={onOpen}
       >
+        <Icon {...ICON} aria-hidden="true" />
         <span>{place.label}</span>
         {count ? (
           <span className="dag-sidebar__badge" data-dag-sidebar-task-count={place.id} aria-label={`${count} ${place.count}`}>
@@ -228,6 +241,7 @@ interface PinnedAct {
  * nothing is not drawn at all.
  */
 function PinnedRow({
+  icon: Mark,
   title,
   current,
   data,
@@ -237,6 +251,8 @@ function PinnedRow({
   acts,
   onOpen,
 }: {
+  /** Its mark: a project's briefcase, as the tree draws it, or a kept view's stack (#995). */
+  icon: LucideIcon;
   title: string;
   current: boolean;
   /** The row's, its `⋯`'s and its menu's attributes, which the suite finds them by. */
@@ -266,6 +282,7 @@ function PinnedRow({
         onClick={onOpen}
         {...menuTriggers(setOpen)}
       >
+        <Mark {...ICON} aria-hidden="true" />
         <span>{title}</span>
       </button>
       <span className="dag-sidebar__tools">
@@ -340,6 +357,7 @@ export function PinnedTaskRow({
 }) {
   return (
     <PinnedRow
+      icon={Briefcase}
       title={title}
       current={current}
       data={{ "data-dag-sidebar-task-pin": name }}
@@ -376,6 +394,7 @@ export function PinnedViewRow({
   const unpin = { label: "Unpin from Tasks", icon: PinOff, data: { "data-dag-sidebar-view-unpin": id }, onSelect: onUnpin };
   return (
     <PinnedRow
+      icon={Layers}
       title={title}
       current={current}
       data={{ "data-dag-sidebar-view-pin": id }}

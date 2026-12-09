@@ -18,6 +18,7 @@ import {
   CalendarClock,
   CalendarPlus,
   Check,
+  ChevronDown,
   ChevronRight,
   CircleArrowUp,
   CircleCheck,
@@ -49,6 +50,7 @@ import {
   RefreshCw,
   Search,
   Settings2,
+  SquarePen,
   SquareCheckBig,
   Star,
   StarOff,
@@ -70,7 +72,7 @@ import type { EventChange, NoteEvent } from "@/note/event";
 import type { TurnKind } from "@/note/turn";
 import type { Project, ProjectChange } from "@/note/project";
 import { finished, type Task, type TaskChange } from "@/note/task";
-import { chordCaps } from "@/ui/appKeys";
+import { ariaKeys, chordCaps, chordName } from "@/ui/appKeys";
 import { middle, type NewTab } from "./tabs/intent";
 import type { SettingsTab } from "@/settings/tabs";
 import { loadVaults } from "@/vault/api";
@@ -79,10 +81,10 @@ import { useVaults } from "@/vault/useVaults";
 
 import { askPage, type ChromeRequest } from "./chrome";
 import { LIST_NOT_READ } from "./ListProblem";
-import { Lockup } from "./Logo";
 import { StateForm } from "./StateForm";
 import { PlaceRow, PinnedTaskRow, PinnedViewRow, TaskPlaceRow } from "./PlaceRow";
 import { PLACES, useAwayPlaces, type PlaceId } from "./places";
+import { useFoldedSections, type SectionId } from "./sections";
 import { askRename, removeKeptView, useKeptList } from "./keptStore";
 import {
   keptIdOf,
@@ -1480,8 +1482,26 @@ export function Sidebar({
     setAway(id, true);
   };
 
-  /* Find and run's chord beside its name (#681, decision 6.2): the one that works on every page. */
-  const searchChord = chordCaps("find");
+  /* Find and run's chord, in its tooltip and for a screen reader (#681, decision 6.2): the one that
+     works on every page. */
+  const searchKeys = ariaKeys("find");
+  /* Which sections are folded to their label (#995): the person's, as Tasks' own fold is. */
+  const [folded, setFolded] = useFoldedSections();
+  const fold = (id: SectionId, shut: boolean) => setFolded(id, shut);
+  const fileCount = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  /* The rest of housekeeping, as the last rows of the vault's menu (#995, decision 9.1). */
+  const housekeeping = (close: () => void) => (
+    <Housekeeping
+      close={close}
+      sheet={sheet}
+      cloud={cloud}
+      trashOpen={trashOpen}
+      onTrash={onTrash}
+      onSettings={() => ask("settings")}
+      onSync={() => ask("settings", "sync")}
+      onFeedback={() => ask("feedback")}
+    />
+  );
   const hiddenSaid = hiddenWords(hiddenKinds);
   const menuLine = mode?.kind === "menu" ? lines.find((r) => rowKey(r) === mode.key) : undefined;
 
@@ -1496,38 +1516,70 @@ export function Sidebar({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      {/* The toggle is `Shell`'s and is drawn over this slot, so it stays where it is when the
-          column goes — and the mark after it is where the toolbar draws it while the
-          column is away, at the same size, so that does not move either. Floating, the column hangs
-          under the toolbar, which already carries both, and has no header of its own: the one it
-          had held a second toggle beside the first. The mark is the way home: one press from any
-          page back to the welcome card, which is what it is in the toolbar too. */}
-      {place === "docked" ? (
-        <div className="dag-sidebar__head">
-          <span className="dag-sidebar-toggle-slot" aria-hidden="true" />
-          {/* The wordmark, not a `Button`: it is drawn exactly where the toolbar draws its own. */}
-          <button
-            type="button"
-            className="dag-sidebar__logo"
-            data-dag-sidebar-home=""
-            aria-label="AnyDag home"
-            title="Home"
-            onClick={onHome}
-          >
-            <Lockup size={20} />
-          </button>
-        </div>
-      ) : null}
-
-      {/* The sheet's one control of its own: the way out. The vault — housekeeping — sits at the
-          foot with Settings, so the four kinds read the same here as on a desktop. */}
-      {sheet ? (
-        <div className="dag-sidebar__sheethead">
+      {/* The head (#995, decision 9.1): the toggle's slot, the vault's menu — which also holds
+          Settings, Trash, Send feedback and sync, so the column has no foot — then find and run and
+          New as two icons. The toggle is `Shell`'s and is drawn over the slot, so it stays where it
+          is when the column goes; floating, the column hangs under the window row, which has the
+          toggle, so there is no slot; on a phone the sheet's own way out ends the row. */}
+      <div className="dag-sidebar__head">
+        {place === "docked" ? <span className="dag-sidebar-toggle-slot" aria-hidden="true" /> : null}
+        <VaultSwitcher onSettings={() => ask("settings", "vault-general")} housekeeping={housekeeping} />
+        <IconButton
+          className="dag-sidebar__headtool"
+          data-dag-sidebar-search=""
+          aria-label="Find and run"
+          aria-keyshortcuts={sheet ? undefined : searchKeys}
+          shortcut={sheet ? undefined : chordName("find")}
+          onClick={() => ask("search")}
+        >
+          <Search {...ICON} aria-hidden="true" />
+        </IconButton>
+        {/* One way to make anything, says where the file will go — the open file's folder, which is
+            where somebody working in one wants the next file, with the top level one press away. */}
+        <IconButton
+          className="dag-sidebar__headtool"
+          data-dag-sidebar-new=""
+          aria-label="New"
+          aria-haspopup="menu"
+          aria-expanded={making !== null}
+          tip="New board, note, task, event, quiz, table or folder, or upload files"
+          {...lockedAffordance(locked)}
+          onClick={(e) => {
+            if (locked) return void refuseLocked();
+            const r = e.currentTarget.getBoundingClientRect();
+            setMaking(
+              making
+                ? null
+                : {
+                    x: r.left,
+                    y: r.bottom + 4,
+                    below: r.bottom + 4,
+                    left: r.left,
+                    here: currentName ? parentOf(currentName) : "",
+                  },
+            );
+          }}
+        >
+          <SquarePen {...ICON} aria-hidden="true" />
+        </IconButton>
+        {sheet ? (
           <IconButton className="dag-sidebar__close" data-dag-sidebar-close="" aria-label="Close the sidebar" onClick={onDismiss}>
             <X size={22} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" />
           </IconButton>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        data-dag-sidebar-upload-input=""
+        onChange={(e) => {
+          const list = Array.from(e.target.files ?? []);
+          e.target.value = "";
+          sendFiles(list, pickFor.current);
+        }}
+      />
 
       {/* Places: the five named views over the whole vault, in the order the app opens them —
           Home, Tasks, Calendar, Quizzes, Graph (decisions 2.0 and 2.1 of the design refresh). A
@@ -1536,12 +1588,14 @@ export function Sidebar({
           space above it is the divider — no rule between the kinds (decision 5.2). */}
       {places.length ? (
         <>
-          <div className="dag-sidebar__section">
-            <h2 id="dag-sidebar-places" className="dag-voice-label">
-              Places
-            </h2>
-          </div>
-          <div className="dag-sidebar__places" role="group" aria-labelledby="dag-sidebar-places">
+          <SectionLabel id="places" label="Places" count={places.length} folded={folded.has("places")} onFold={fold} />
+          <div
+            className="dag-sidebar__places"
+            id="dag-sidebar-places-body"
+            role="group"
+            aria-labelledby="dag-sidebar-places"
+            hidden={folded.has("places")}
+          >
             {places.map((p) => (
               <Fragment key={p.id}>
                 <PlaceRow
@@ -1634,40 +1688,19 @@ export function Sidebar({
           an ellipsis and its hover is the column's, which a button is not. The small square tools
           beside them are `IconButton`s. */}
 
-      <div className="dag-sidebar__section">
-        {/* What is hidden is said in the heading, so a filtered tree is never read as a vault that
-            holds nothing. The filter itself is the button beside the heading, and it wears the accent
-            while anything is held back. */}
-        <h2 id="dag-sidebar-files" className="dag-voice-label">
-          Files
-          {hiddenSaid ? (
-            <span className="dag-sidebar__filtered" title={hiddenSaid}>
-              {" · "}
-              {hiddenSaid}
-            </span>
-          ) : null}
-        </h2>
-        <FilterButton
-          hidden={hiddenKinds}
-          counts={counts}
-          onHide={(kind, hide) => {
-            const next = new Set(hiddenKinds);
-            if (hide) next.add(kind);
-            else next.delete(kind);
-            saveHidden(next);
-          }}
-          onShowAll={() => saveHidden(new Set())}
-        />
-      </div>
-
+      {/* Favourites: a section of their own above Files, in a raised well (#995, decision 9.1), so a
+          pinned file is told from the tree before its label is read. They are files, so their rows
+          are the tree's rows, drawn on the well's card. */}
       {favs.length ? (
         <>
-          <div className="dag-sidebar__section">
-            <h2 id="dag-sidebar-favourites" className="dag-voice-label">
-              Favourites
-            </h2>
-          </div>
-          <div className="dag-sidebar__favs" role="list" aria-labelledby="dag-sidebar-favourites">
+          <SectionLabel id="favourites" label="Favourites" count={favs.length} folded={folded.has("favourites")} onFold={fold} />
+          <div
+            className="dag-sidebar__favs"
+            id="dag-sidebar-favourites-body"
+            role="list"
+            aria-labelledby="dag-sidebar-favourites"
+            hidden={folded.has("favourites")}
+          >
             {favs.map((e) => {
               const key = keyOf(e);
               const current = key === currentKey;
@@ -1713,8 +1746,41 @@ export function Sidebar({
           </div>
         </>
       ) : null}
+      {/* What is hidden is said in the heading, so a filtered tree is never read as a vault that
+          holds nothing. The filter itself is the button beside the heading, and it wears the accent
+          while anything is held back. */}
+      <SectionLabel
+        id="files"
+        label="Files"
+        count={fileCount}
+        folded={folded.has("files")}
+        onFold={fold}
+        said={
+          hiddenSaid ? (
+            <span className="dag-sidebar__filtered" title={hiddenSaid}>
+              {" · "}
+              {hiddenSaid}
+            </span>
+          ) : null
+        }
+      >
+        <FilterButton
+          hidden={hiddenKinds}
+          counts={counts}
+          onHide={(kind, hide) => {
+            const next = new Set(hiddenKinds);
+            if (hide) next.add(kind);
+            else next.delete(kind);
+            saveHidden(next);
+          }}
+          onShowAll={() => saveHidden(new Set())}
+        />
+      </SectionLabel>
+
       <div
         className="dag-sidebar__tree"
+        id="dag-sidebar-files-body"
+        hidden={folded.has("files")}
         ref={listRef}
         onKeyDown={onTreeKey}
         onScroll={syncView}
@@ -2291,100 +2357,9 @@ export function Sidebar({
         />
       ) : null}
 
-      {/* Tools: what acts on whatever is in front rather than somewhere to go (decision 2.0).
-          Find and run is still the Search control here — its own field is #676 — and New is one way
-          to make anything, now beside the files rather than in the Files heading. The Assistant is a
-          tool rather than a place (2.4); its panel is #669's, so until then this row is its door. */}
-      <div className="dag-sidebar__section">
-        <h2 id="dag-sidebar-tools" className="dag-voice-label">
-          Tools
-        </h2>
-      </div>
-      <div className="dag-sidebar__acts" role="group" aria-labelledby="dag-sidebar-tools">
-        <button type="button" className="dag-sidebar__act" data-dag-sidebar-search="" onClick={() => ask("search")}>
-          <Search {...ICON} aria-hidden="true" />
-          <span>Search</span>
-          {!sheet ? (
-            <span className="dag-sidebar__keys" aria-hidden="true">
-              {searchChord.map((k) => (
-                <kbd key={k}>{k}</kbd>
-              ))}
-            </span>
-          ) : null}
-        </button>
-        {/* One way to make anything, says where the file will go — the open file's folder, which is
-            where somebody working in one wants the next file, with the top level one press away. The
-            folder button that made a top-level folder at once looked like a second kind of New and
-            is gone; Folder is the menu's row, made where the menu says. */}
-        <button
-          type="button"
-          className="dag-sidebar__act"
-          data-dag-sidebar-new=""
-          aria-haspopup="menu"
-          aria-expanded={making !== null}
-          aria-label="New"
-          {...lockedAffordance(locked)}
-          title={locked ? LOCK_HINT : "New board, note, task, event, quiz, table or folder, or upload files"}
-          onClick={(e) => {
-            if (locked) return void refuseLocked();
-            const r = e.currentTarget.getBoundingClientRect();
-            setMaking(
-              making
-                ? null
-                : {
-                    x: r.left,
-                    y: r.bottom + 4,
-                    below: r.bottom + 4,
-                    left: r.left,
-                    here: currentName ? parentOf(currentName) : "",
-                  },
-            );
-          }}
-        >
-          <Plus {...ICON} aria-hidden="true" />
-          <span>New</span>
-        </button>
-        <input
-          ref={picker}
-          type="file"
-          multiple
-          hidden
-          data-dag-sidebar-upload-input=""
-          onChange={(e) => {
-            const list = Array.from(e.target.files ?? []);
-            e.target.value = "";
-            sendFiles(list, pickFor.current);
-          }}
-        />
-      </div>
-
-      <div className="dag-sidebar__foot">
-        {/* The vault switcher is housekeeping, so it is at the foot with Settings, Trash and Send
-            feedback rather than at the top with the places (decision 2.0). Its menu opens upward,
-            since there is no room below it. */}
-        <VaultSwitcher onSettings={() => ask("settings", "vault-general")} menuSide="up" />
-        {/* What was deleted — at the foot, Notion's place for
-            it: a thing somebody goes looking for after the fact, never on the way to their work. */}
-        {onTrash ? (
-          <button
-            type="button"
-            className="dag-sidebar__act"
-            data-dag-sidebar-trash=""
-            aria-current={trashOpen ? "page" : undefined}
-            title="What was deleted, until it is deleted for good"
-            onClick={onTrash}
-          >
-            <Trash2 {...ICON} aria-hidden="true" />
-            <span>Trash</span>
-          </button>
-        ) : null}
-        {cloud ? <SyncRow onOpen={() => ask("settings", "sync")} /> : null}
-        {cloud ? <FeedbackRow onFeedback={() => ask("feedback")} /> : null}
-        <div className="dag-sidebar__setrow">
-          <SettingsRow onSettings={() => ask("settings")} sheet={sheet} />
-          <UpdateButton sheet={sheet} />
-        </div>
-      </div>
+      {/* No foot (#995, decision 9.1): housekeeping is in the vault's menu. **Update** is the one thing
+          it draws unasked, so when a new version waits it is a row at the column's foot, as before. */}
+      <UpdateFoot sheet={sheet} />
 
       {place === "docked" ? <Grip onWidth={onWidth} beside={beside} /> : null}
     </nav>
@@ -3288,102 +3263,201 @@ function NameBox({
 }
 
 /**
- * Settings, at the foot: the one way to it with the pointer, opening where the last
- * visit left off, as `ctrl+,` does.
+ * A section's label, which is also what folds it (#995, decision 9.1): the label voice, with the 12px
+ * above it that divides one section from the next (5.2), and a chevron that shows under the pointer
+ * and on focus — and stays while the section is folded, beside how many it holds. The heading keeps
+ * its id, so the group under it is still named by it; the button inside is what says `aria-expanded`.
+ * `said` follows the word inside the heading (what the filter holds back), and `children` sit at the
+ * label's end (the filter).
  */
-/* The foot's three rows — sync, feedback, Settings — are the column's rows, as its places at the
-   top are (`dag-sidebar__act`), not `Button`s. */
-/** A linked vault's sync status, one quiet row — and a link in flight (`rowLine` in `sync/status.ts`). */
+function SectionLabel({
+  id,
+  label,
+  count,
+  folded,
+  onFold,
+  said,
+  children,
+}: {
+  id: SectionId;
+  label: string;
+  /** How many the section holds, said beside its label while it is folded. */
+  count: number;
+  folded: boolean;
+  onFold(id: SectionId, fold: boolean): void;
+  said?: ReactNode;
+  children?: ReactNode;
+}) {
+  const Chevron = folded ? ChevronRight : ChevronDown;
+  return (
+    <div className="dag-sidebar__section" data-dag-sidebar-section={id} data-folded={folded ? "" : undefined}>
+      <h2 id={`dag-sidebar-${id}`} className="dag-voice-label">
+        <button
+          type="button"
+          className="dag-sidebar__fold"
+          data-dag-sidebar-fold={id}
+          aria-expanded={!folded}
+          aria-controls={`dag-sidebar-${id}-body`}
+          onClick={() => onFold(id, !folded)}
+        >
+          <span>{label}</span>
+          {folded && count ? <span className="dag-sidebar__fold-count">{count}</span> : null}
+          <Chevron {...SMALL} size={12} className="dag-sidebar__fold-chev" aria-hidden="true" />
+        </button>
+        {said}
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Housekeeping, as the last rows of the vault's menu (#995, decision 9.1): Settings with its chord,
+ * Trash, then — in a build that talks to an AnyDag server — Send feedback and sync's line. Each is a
+ * row of the menu, so the arrow keys walk it, and each closes the menu before it acts. Settings keeps
+ * `Ctrl/⌘+,` and every one of them is in find and run, so the extra press is the pointer's only.
+ */
+function Housekeeping({
+  close,
+  sheet,
+  cloud,
+  trashOpen,
+  onTrash,
+  onSettings,
+  onSync,
+  onFeedback,
+}: {
+  close(): void;
+  sheet: boolean;
+  cloud: boolean;
+  trashOpen: boolean;
+  onTrash?(): void;
+  onSettings(): void;
+  onSync(): void;
+  onFeedback(): void;
+}) {
+  const act = (then: () => void) => () => {
+    close();
+    then();
+  };
+  return (
+    <>
+      <button
+        type="button"
+        role="menuitem"
+        className="dag-more__item dag-sidebar__housekeeping"
+        data-dag-settings-toggle=""
+        aria-keyshortcuts={ariaKeys("settings")}
+        onClick={act(onSettings)}
+      >
+        <Settings2 {...ICON} aria-hidden="true" />
+        <span>Settings</span>
+        {!sheet ? (
+          <span className="dag-sidebar__keys" aria-hidden="true">
+            {chordCaps("settings").map((k) => (
+              <kbd key={k}>{k}</kbd>
+            ))}
+          </span>
+        ) : null}
+      </button>
+      {/* What was deleted: a thing somebody goes looking for after the fact, never on the way to
+          their work. */}
+      {onTrash ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="dag-more__item dag-sidebar__housekeeping"
+          data-dag-sidebar-trash=""
+          aria-current={trashOpen ? "page" : undefined}
+          title="What was deleted, until it is deleted for good"
+          onClick={act(onTrash)}
+        >
+          <Trash2 {...ICON} aria-hidden="true" />
+          <span>Trash</span>
+        </button>
+      ) : null}
+      {cloud ? (
+        <button
+          type="button"
+          role="menuitem"
+          className="dag-more__item dag-sidebar__housekeeping"
+          data-dag-feedback-open=""
+          title="Tell us what to fix or build"
+          onClick={act(onFeedback)}
+        >
+          <MessageCircleWarning {...ICON} aria-hidden="true" />
+          <span>Send feedback</span>
+        </button>
+      ) : null}
+      {cloud ? <SyncRow onOpen={act(onSync)} /> : null}
+    </>
+  );
+}
+
+/** A linked vault's sync status, one quiet row of the vault's menu — and a link in flight (`rowLine` in `sync/status.ts`). */
 function SyncRow({ onOpen }: { onOpen(): void }) {
   const status = useSyncStatus();
   const line = rowLine(status, useSyncWork());
   if (!line) return null;
   const Mark = SYNC_MARK[line.mark];
   return (
-    <button
-      type="button"
-      className="dag-sidebar__act dag-sync-row"
-      data-dag-sync-row={line.state}
-      data-dag-sync-work={line.work}
-      data-tone={line.tone}
-      title={`Sync: ${line.words}`}
-      onClick={onOpen}
-    >
-      <Mark {...ICON} aria-hidden="true" />
-      <span>{line.words}</span>
-    </button>
+    <>
+      <hr className="dag-vault__rule" />
+      <button
+        type="button"
+        role="menuitem"
+        className="dag-more__item dag-sidebar__housekeeping dag-sync-row"
+        data-dag-sync-row={line.state}
+        data-dag-sync-work={line.work}
+        data-tone={line.tone}
+        title={`Sync: ${line.words}`}
+        onClick={onOpen}
+      >
+        <Mark {...ICON} aria-hidden="true" />
+        <span>{line.words}</span>
+      </button>
+    </>
   );
 }
 
 const SYNC_MARK = { busy: RefreshCw, cloud: Cloud, alert: CloudAlert } as const;
 
-/** Send feedback, above Settings: the card is the page's to draw (`feedback/FeedbackCard.tsx`). */
-function FeedbackRow({ onFeedback }: { onFeedback(): void }) {
-  return (
-    <button
-      type="button"
-      className="dag-sidebar__act"
-      data-dag-feedback-open=""
-      title="Tell us what to fix or build"
-      onClick={onFeedback}
-    >
-      <MessageCircleWarning {...ICON} aria-hidden="true" />
-      <span>Send feedback</span>
-    </button>
-  );
-}
-
 /**
- * **Update**, beside Settings: there only when a new version is waiting — downloaded and ready to
- * restart into (`ready`), or found on a build that cannot install it (`manual`, an unsigned Mac), where
- * it opens the release page and says so. No desktop bridge, no update, a check still running or a
- * download still coming: nothing drawn, so `anydag serve` and `npm run dev` never show it. The
- * restart writes what the page holds first (`installUpdate`); the person's tabs come back with it,
- * because they are the page's own `localStorage`.
+ * **Update**, at the column's foot: there only when a new version is waiting — downloaded and ready
+ * to restart into (`ready`), or found on a build that cannot install it (`manual`, an unsigned Mac),
+ * where it opens the release page and says so. No desktop bridge, no update, a check still running or
+ * a download still coming: nothing drawn, not even the foot, so `anydag serve` and `npm run dev` never
+ * show it. It is the one thing housekeeping draws unasked (#995). The restart writes what the page
+ * holds first (`installUpdate`); the person's tabs come back with it, because they are the page's own
+ * `localStorage`.
  */
-function UpdateButton({ sheet }: { sheet: boolean }) {
+function UpdateFoot({ sheet }: { sheet: boolean }) {
   const state = useUpdates();
   const [busy, setBusy] = useState(false);
   if (!updateWaiting(state)) return null;
   const manual = state.status === "manual";
   const Mark = manual ? ExternalLink : CircleArrowUp;
   return (
-    <Button
-      size={sheet ? "md" : "sm"}
-      className="dag-sidebar__update"
-      data-dag-update={state.status}
-      disabled={busy}
-      title={
-        manual
-          ? `Version ${state.version} is out. This build cannot install it itself: open the release page to download it.`
-          : `Restart to update to version ${state.version}`
-      }
-      onClick={() => {
-        setBusy(true);
-        /* A restart ends this page; the release page leaves it, so the button is there again. */
-        void installUpdate().finally(() => setTimeout(() => setBusy(false), manual ? 0 : 10_000));
-      }}
-    >
-      <Mark {...ICON} size={14} aria-hidden="true" />
-      <span>{busy && !manual ? "Restarting…" : manual ? "Download update" : "Update"}</span>
-    </Button>
-  );
-}
-
-function SettingsRow({ onSettings, sheet }: { onSettings(): void; sheet: boolean }) {
-  return (
-    <div className="dag-sidebar__account-wrap">
-      <button
-        type="button"
-        className="dag-sidebar__account"
-        data-dag-settings-toggle=""
-        aria-label="Settings"
-        title={sheet ? "Settings" : "Settings (Ctrl+,)"}
-        onClick={onSettings}
+    <div className="dag-sidebar__foot">
+      <Button
+        size={sheet ? "md" : "sm"}
+        className="dag-sidebar__update"
+        data-dag-update={state.status}
+        disabled={busy}
+        title={
+          manual
+            ? `Version ${state.version} is out. This build cannot install it itself: open the release page to download it.`
+            : `Restart to update to version ${state.version}`
+        }
+        onClick={() => {
+          setBusy(true);
+          /* A restart ends this page; the release page leaves it, so the button is there again. */
+          void installUpdate().finally(() => setTimeout(() => setBusy(false), manual ? 0 : 10_000));
+        }}
       >
-        <Settings2 {...ICON} aria-hidden="true" />
-        <span className="dag-sidebar__who-name">Settings</span>
-      </button>
+        <Mark {...ICON} size={14} aria-hidden="true" />
+        <span>{busy && !manual ? "Restarting…" : manual ? "Download update" : "Update"}</span>
+      </Button>
     </div>
   );
 }

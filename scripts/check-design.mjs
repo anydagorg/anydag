@@ -261,6 +261,18 @@ for (const hover of [
   },
   { name: "a tab under the pointer", match: (s) => s.includes(".dag-doctabs__tab:hover"), fill: "--dag-color-paper200" },
   { name: "a list row under the pointer", match: (s) => s.includes(".dag-listrow:hover"), fill: "--dag-color-paper100" },
+  /* The favourites' well is a card on the strip (#995, decision 9.1), so its rows follow the page's map. */
+  {
+    name: "a favourite under the pointer, on its well",
+    match: (s) => s.includes(".dag-sidebar__favs .dag-sidebar__row:hover"),
+    fill: "--dag-color-paper100",
+  },
+  {
+    name: "the open file among the favourites, on their well",
+    match: (s) => s.includes(".dag-sidebar__favs .dag-sidebar__row--on"),
+    fill: "--dag-color-paper200",
+  },
+  { name: "the favourites' well", match: (s) => /(^|[,\s])\.dag-sidebar__favs\s*$/.test(s), fill: "--dag-color-card" },
 ])
   if (!hasDeclaration(hover.match, `background: var(${hover.fill})`))
     colourProblems.push(`${hover.name} is not drawn on ${hover.fill}`);
@@ -1387,6 +1399,9 @@ const settingsProblems = [];
     );
   if (!/<VaultSwitcher onSettings=\{\(\) => ask\("settings", "vault-general"\)\}/.test(read("src/ui/Sidebar.tsx")))
     settingsProblems.push("the vault's menu does not open Settings at This vault (src/ui/Sidebar.tsx)");
+  /* Settings is a row of the vault's menu, with the rest of housekeeping (#995, decision 9.1). */
+  if (!/function Housekeeping\([\s\S]*?data-dag-settings-toggle=""[\s\S]*?^}/m.test(read("src/ui/Sidebar.tsx")))
+    settingsProblems.push("Settings is not a row of the vault's menu (Housekeeping in src/ui/Sidebar.tsx)");
   const lists = fs
     .readdirSync(at("src"), { recursive: true })
     .map(String)

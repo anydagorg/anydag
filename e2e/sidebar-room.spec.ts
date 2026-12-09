@@ -5,14 +5,15 @@ import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 
 /**
- * The sidebar keeps its foot in the window and the file tree room for rows (#854).
+ * The sidebar keeps its head in the window and the file tree room for rows (#854, #995).
  *
  * The column drew its places, tools and foot at their own height and gave the tree what was left,
  * which on a short window is almost nothing: 12px on a phone's sheet, whose foot ran past the glass
  * with Settings in it, and one and a half rows at 1024 × 700. Decisions 3.4 and 5.2 of the design
  * refresh say the foot is always reachable and the most rows stay in view, so the places give way
- * first. These measure the boxes a person sees, at three windows, with Tasks folded open (the default,
- * and the case that made the places tallest) — never a rule's text.
+ * first. Since #995 housekeeping is the vault's menu in the head, so the head is what has to stay in
+ * the window, and Settings with it. These measure the boxes a person sees, at three windows, with
+ * Tasks folded open (the default, and the case that made the places tallest) — never a rule's text.
  */
 
 const folder = "e2e-sbroom";
@@ -85,24 +86,27 @@ for (const { width, height, rows, what } of WINDOWS) {
   }) => {
     await open(page, width, height);
 
-    const settings = await box(page, "[data-dag-settings-toggle]");
-    expect(settings.top, "Settings starts inside the window").toBeGreaterThanOrEqual(0);
-    expect(settings.bottom, "Settings ends inside the window").toBeLessThanOrEqual(height);
-
-    const foot = await box(page, ".dag-sidebar__foot");
-    expect(foot.bottom, "the foot ends inside the window").toBeLessThanOrEqual(height);
-    const sidebar = await box(page, "[data-dag-sidebar]");
-    expect(foot.bottom, "the foot ends inside its column").toBeLessThanOrEqual(sidebar.bottom + 0.5);
+    const head = await box(page, "[data-dag-sidebar] .dag-sidebar__head");
+    expect(head.top, "the head starts inside the window").toBeGreaterThanOrEqual(0);
+    expect(head.bottom, "the head ends inside the window").toBeLessThanOrEqual(height);
 
     expect(await rowsInView(page), "rows of the tree a person can see").toBeGreaterThanOrEqual(rows);
     const tree = await box(page, ".dag-sidebar__tree");
-    expect(tree.bottom, "the tree ends above the tools and the foot").toBeLessThanOrEqual(foot.top);
+    const sidebar = await box(page, "[data-dag-sidebar]");
+    expect(tree.bottom, "the tree ends inside its column").toBeLessThanOrEqual(sidebar.bottom + 0.5);
+
+    /* Settings is one press away, in the vault's menu, and that menu's Settings is inside the window. */
+    await page.locator("[data-dag-sidebar] [data-dag-vault-switcher]").click();
+    const settings = await box(page, "[data-dag-settings-toggle]");
+    expect(settings.top, "Settings starts inside the window").toBeGreaterThanOrEqual(0);
+    expect(settings.bottom, "Settings ends inside the window").toBeLessThanOrEqual(height);
   });
 }
 
-test("the places scroll before the foot or the tree give way", async ({ page }) => {
-  await open(page, 1024, 700);
-  /* At 700px the places are taller than the room they were left: they scroll on their own... */
+test("the places scroll before the head or the tree give way", async ({ page }) => {
+  /* With no foot the column has room for the places at 700px (#995): it takes a shorter window. */
+  await open(page, 1024, 480);
+  /* At 480px the places are taller than the room they were left: they scroll on their own... */
   const places = await page.locator(".dag-sidebar__places").evaluate((el) => ({
     scrolls: el.scrollHeight > el.clientHeight,
     overflow: getComputedStyle(el).overflowY,
