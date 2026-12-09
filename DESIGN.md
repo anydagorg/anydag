@@ -300,7 +300,7 @@ does not restate its size, weight or tone.
 
 **Heavy weight inside a list means one thing**: the current row (`dag-sidebar__row--on`,
 `dag-board--on`, the checked vault), or something that needs the person. Nothing else in a list is
-heavy: not a count, not a match, not a name in the sidebar's foot. A section's label is heavy
+heavy: not a count, not a match, not a row of the vault's menu. A section's label is heavy
 because it is not a row. That is the discipline the voices cost: a new heavy thing in a list is a
 second meaning for the one signal.
 
@@ -320,30 +320,45 @@ labels.
 
 ## The sidebar's four kinds
 
-The sidebar (#674, decisions 2.0, 2.1 and 5.2) holds four kinds, in this order, and each is told by
-its form rather than by a rule between them:
+The sidebar (#674, decisions 2.0, 2.1 and 5.2, amended by 9.1 for #995) holds four kinds, and each is
+told by its form rather than by a rule between them:
 
 | Kind | What is in it | How it is drawn |
 |---|---|---|
-| Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in `dag-sidebar__places`, under the label voice; each opens in a tab |
-| Files | the tree | the label, then the favourites (which are files) and the tree |
-| Tools | find and run, New, the Assistant | a control in `dag-sidebar__acts`, never a row of places |
-| Housekeeping | the vault switcher's menu, Settings, Trash, Send feedback, sync | at the foot, set off by space |
+| Housekeeping | the vault switcher, Settings, Trash, Send feedback, sync | the vault's menu, first in the head (`dag-sidebar__head`); its last rows are `dag-sidebar__housekeeping` |
+| Tools | find and run, New, the Assistant | two `IconButton`s at the head's end (`dag-sidebar__headtool`), never a row of places |
+| Places | Home, Tasks, Calendar, Quizzes, Graph | a named row in `dag-sidebar__places`, under its label; each opens in a tab |
+| Files | the favourites, then the tree | Favourites in a raised well (`dag-sidebar__favs`) under their own label, then the Files label and `dag-sidebar__tree` |
+
+**The head is one row beside the window row** (#995, decision 9.1): the toggle's slot, the vault's
+menu as wide as its name, then *Find and run* and *New* as two icons at the row's end, each with its
+name, a tooltip and, for find and run, its chord (`aria-keyshortcuts` too). At 232px the vault's name
+is what gives way, to an ellipsis; the icons never move. **Settings is inside the vault's menu**, with
+Trash, Send feedback and sync's line below the vaults (`data-dag-settings-toggle`,
+`data-dag-sidebar-trash`, `data-dag-feedback-open`, `data-dag-sync-row`), and keeps `Ctrl/⌘+,`. So
+the column has **no foot**: `dag-sidebar__foot` is drawn only while an update waits, the one thing
+housekeeping draws unasked. There is no lockup in the column; Home is the way home.
 
 **The label and the space are the divider.** Each section opens with `dag-voice-label` — 11px,
-heavy, `slate`, sentence case — and the 12px above it is the whole of the separation; there is no
-border between sections and no rule under the tools. The label is heavy because it is not a row;
-inside a list, heavy still means current or needs you. **Housekeeping carries no visible label**:
-it is the foot, and its own words name what it holds.
+heavy, `slate`, sentence case — and the space above it is the whole of the separation; there is no
+border between sections. The label is heavy because it is not a row; inside a list, heavy still
+means current or needs you. **The label is also the button that folds its section**
+(`data-dag-sidebar-fold`, `aria-expanded`): its chevron shows under the pointer and on focus, and
+stays while the section is folded, beside how many it holds (`dag-sidebar__fold-count`). Which are
+folded is `dag:sidebar-folded`, the person's, in `PREF_KEYS`. **Favourites are set apart by a well as
+well as by space**: `card` ringed in `outlineSoft` on the column's `paper100`, and on that card a row
+follows the page's map, `paper100` under the pointer and `paper200` with the heavy weight for the
+open file.
 
-**A short window shrinks the places, never the foot or the tree** (#854, decisions 3.4 and 5.2). The column
+**A short window shrinks the places, never the head or the tree** (#854, decisions 3.4 and 5.2). The column
 is a flex column and its parts give way in one order: `dag-sidebar__places` is `flex: 0 1 auto` with its
-own scroll (the label above it stays; never under two rows), the tools and the foot keep their height,
-and `dag-sidebar__tree` takes what is left but never less than four rows (`--sidebar-tree-rows`, three
-of the sheet's 44px rows on a phone). Settings is therefore always inside the window and the files always
-show their rows; with Tasks folded open at 1024 × 700 the places scroll. A window too short even for those
-minimums (a phone on its side) makes the sheet scroll as one column with the foot sticky at the glass.
-`e2e/sidebar-room.spec.ts` measures it at 390 × 844, 1024 × 700 and 1440 × 900.
+own scroll (the label above it stays; never under two rows), the head keeps its height, and
+`dag-sidebar__tree` takes what is left but never less than four rows (`--sidebar-tree-rows`, three
+of the sheet's 44px rows on a phone). Settings is therefore always one press from the window's top and
+the files always show their rows; with Tasks folded open at 1024 × 480 the places scroll. A window too
+short even for those minimums (a phone on its side) makes the sheet scroll as one column with its head
+sticky at the top of the glass. `e2e/sidebar-room.spec.ts` measures it at 390 × 844, 1024 × 700 and
+1440 × 900.
 
 **A place can be put away from its own menu**, the `⋯` on its row (`data-dag-sidebar-place-more`,
 also `shift+F10` and a right-click), whose one entry is *Put away*. It is remembered as the
@@ -356,8 +371,9 @@ preference is the browser's and the app's home's, never a file in the folder.
 **One place has places inside it.** Tasks is the only row of the five that opens like a folder
 (#724, decision T4.1): Inbox, This week, All tasks and Projects, then whatever the person pinned —
 a project or a kept view (#731) — in the order `src/ui/taskPlaces.ts` keeps. Each is a row
-of the sidebar's height under Tasks, with no mark and indented, so the indent is what says it is
-inside one; the row of the place that is open is the current row (`data-dag-sidebar-task-place`),
+of the sidebar's height under Tasks, indented, so the indent is what says it is inside one, and with
+a mark of its own, as every row of the column has (#995): Inbox a tray, This week a week, All tasks a
+list with ticks, Projects a board of folders, a pinned project its briefcase, a kept view a stack; the row of the place that is open is the current row (`data-dag-sidebar-task-place`),
 and the Tasks row is current only while they are folded. **The fold is a preference**,
 `dag:tasks-open` in `PREF_KEYS`, the person's and open when absent; its control is the row's twisty
 (`data-dag-sidebar-tasks-twisty`), not a second menu. **A place with no page is not drawn**: the list
@@ -1278,8 +1294,8 @@ border, and the strong weight only where it needs the person; the dot is the sty
 ## Settings
 
 **Settings is one door** (#678, decisions 2.3, 4.3 and 5.0): one dialog, `Settings` in
-`src/settings/Settings.tsx`, in the `Dialog` frame (*Dialog* below). The sidebar's row, `ctrl+,`,
-find and run, the vault's menu and a board's `space ?` all open it. It is 900×680, the window less
+`src/settings/Settings.tsx`, in the `Dialog` frame (*Dialog* below). The vault's menu (its *Settings*
+row, #995), `ctrl+,`, find and run and a board's `space ?` all open it. It is 900×680, the window less
 24px a side where that is narrower, and the whole window under 720px, where the list of tabs and one
 tab take turns.
 
@@ -1297,7 +1313,7 @@ tab take turns.
 - **Long work lets go of it.** Linking a vault — upload, download, merge — belongs to
   `src/sync/work.ts`, not to the Sync pane, so closing Settings does not stop it. While the pane is
   open it shows the steps in words with a count and a bar (`data-dag-sync-working`), and says that
-  Settings can be closed; the sidebar's sync row says the same count (`data-dag-sync-row`); and when
+  Settings can be closed; sync's row in the vault's menu says the same count (`data-dag-sync-row`); and when
   it ends or fails with no pane watching, a toast says so (`data-dag-sync-ended`), a failure in the
   danger tone, with a way back to the pane. Work that may outlast a person's patience is built this
   way: its state outside the dialog, a place that shows it, a notice at its end.
@@ -1542,7 +1558,7 @@ outside and dims nothing.
 ### Find and run
 
 **One field finds and runs** (#676, decision 2.2): `FindRun` in `src/ui/FindRun.tsx`, a `Dialog`
-(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Search* row, `Ctrl/⌘+K` and `space O` open.
+(`dag-find`, `data-dag-find`). It is the only surface the sidebar's *Find and run* icon, `Ctrl/⌘+K` and `space O` open.
 
 - **Three groups, in this order, each under a label in the label voice** (`dag-voice-label`): *Files
   and places*, *Commands*, *In the text*. A kept view is a place, listed after the app's own
@@ -1670,7 +1686,7 @@ then a letter is the board's vocabulary for making and arranging, unchanged, and
 opens find and run there. Everything that is the app's has a chord with a modifier, which works on
 every page and while the caret is in a note. **One table holds them**, `APP_CHORDS` in
 `src/ui/appKeys.ts`: the window's handler (`src/ui/useAppKeys.ts`) matches it, and every place that
-prints one reads it — the sidebar's field, find and run's commands, the tooltips and the shortcuts
+prints one reads it — the sidebar's find and run, the vault menu's Settings, find and run's commands, the tooltips and the shortcuts
 sheet. A chord is never typed into a label.
 
 | Chord | What it does |

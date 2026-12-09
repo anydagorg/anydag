@@ -90,7 +90,7 @@ presses it.
 **One table, `APP_CHORDS` in `src/ui/appKeys.ts`.** `useAppKeys` (`src/ui/useAppKeys.ts`, called by
 `Shell`, so on every page but a snapshot) matches it — all but `newTask`, which find and run asks for
 by name (`isAppChord`), since elsewhere the same keys finish a task's row or leave a source — and
-every place that prints a chord reads it: the sidebar's *Search* row, find and run's shell commands
+every place that prints a chord reads it: the sidebar head's *Find and run* tooltip, find and run's shell commands
 (`shellCommands.ts`) and its *New task* row, the window row's tooltips, the sidebar toggle's title and
 the shortcut list's *Anywhere*. `chordName` writes `Ctrl+K`, or `⌘K` on macOS; the list writes every
 key with `⌃`, as it always has. `check:design` holds `DESIGN.md`'s table to it.

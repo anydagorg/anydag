@@ -16,7 +16,7 @@ task in Inbox out of the words and closes the field — as `Ctrl/⌘+Enter` does
 (`src/ui/recents.ts`, Home's five) and the last row, never the vault as a second tree: the tree is
 the sidebar's.
 
-**The ways in.** The sidebar's *Search* row (`askPage("search")`, heard by every page's
+**The ways in.** The sidebar head's *Find and run* icon (`askPage("search")`, heard by every page's
 `useChromeRequests`) and `space O` — on a board through the leader table (`boards`, which toggles the
 field), on every other page through `usePageKeys` — open the field. That chord is the one it has
 until depth 6 of #652 chooses one. The top bar's name (`data-dag-open-boards`), Home's header title, a file that could not be opened
