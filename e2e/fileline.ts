@@ -27,6 +27,3 @@ export async function lineCard(page: Page, which: "when" | "where" | "tags", tag
   await expect(card).toBeVisible();
   return card;
 }
-
-/** The window row's *Details*, which opens and folds the page's Details in the side panel. */
-export const detailsToggle = (page: Page): Locator => page.locator("[data-dag-windowrow] [data-dag-details-toggle]");

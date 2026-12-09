@@ -1,0 +1,140 @@
+/*
+ * A page's controls where there is no bar under the tabs (#1150, decision 3.5). Only the Calendar
+ * and the Tasks pages keep the page header (`dag-toolbar`). A document's controls are **the
+ * corner**, floating at the page's top right; the Graph's corner is one button; a listing page's are
+ * **the head**, the first line of its own column. `Toolbar` draws all three (`PageControls`).
+ *
+ * Names grepped first: `dag-corner*`, `data-dag-corner`, `dag-pagehead*` and `data-dag-pagehead`
+ * were nobody's, in the chrome or on the diagram surface.
+ */
+
+/* The corner is placed against the page, which is the column under the window row. */
+.dag-app { position: relative; }
+
+/*
+ * The corner: the zoom bar's surface, its 3px padding and its 12px inset, at the top right instead
+ * of the bottom right. One card for the group, so its buttons read as one set of the page's and not
+ * as part of what scrolls under them. The buttons in it are quiet: a border inside the card's own
+ * would draw two edges.
+ */
+.dag-corner {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: var(--dag-ui-layer-chrome);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 24px);
+  padding: 3px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  font-size: var(--chrome-text-md);
+  background: var(--dag-color-card);
+  border: 1px solid var(--dag-color-outline);
+  border-radius: var(--dag-ui-radius-surface);
+  box-shadow: var(--dag-ui-elevation-raised);
+}
+/* A corner with nothing to show on this width draws no empty card: its only control may be a `⋯` of
+   phone rows, which a wide window does not draw. */
+.dag-corner:empty,
+.dag-corner:not(:has(> :not(.dag-pagemore--narrow))) { display: none; }
+/* While one of its cards is open, the whole corner is a popover: the dock's rule, for the same reason
+   (a card hanging from it must rise over the board's own floating bars). */
+.dag-corner:has([aria-expanded="true"]),
+.dag-corner:has(.dag-toolbar__name) { z-index: var(--dag-ui-layer-popover); }
+.dag-corner :where(button, a[href], input, select, textarea):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.dag-corner .dag-export,
+.dag-corner .dag-backlinks { margin-left: 0; }
+.dag-corner .dag-export__toggle { min-width: 0; border-color: transparent; }
+.dag-corner .dag-toolbar__copied { padding: 0 var(--dag-ui-space-2); }
+/* Rename's box, at the head of the corner while a title is typed. */
+.dag-corner .dag-toolbar__name { margin-right: 2px; }
+
+/*
+ * A reading page starts its first line under the corner, so at rest nothing of the page is covered:
+ * the corner's 12px inset, its 38px and a 6px gap. What scrolls then passes under it, as it passes
+ * under any floating control. A board and the Graph have no first line: they draw under it.
+ */
+:root { --corner-room: 56px; }
+.dag-app:has(> .dag-corner) > .dag-note-view > .dag-note-view__page,
+.dag-app:has(> .dag-corner) > .dag-quiz,
+.dag-app:has(> .dag-corner) > .dag-file,
+.dag-app:has(> .dag-corner) > .dag-assistant { padding-top: var(--corner-room); }
+
+/* The Graph's corner is its one button, Display: no card of its own round a single control. */
+.dag-corner--menu { padding: 0; gap: 0; }
+.dag-corner--menu .dag-headerpop__toggle { height: 36px; padding: 0 12px; }
+.dag-corner--menu .dag-headerpop__card { width: 320px; max-height: calc(100vh - 200px); }
+/* Find a file heads the card, the whole of its width, with the counts under it in the fact voice. */
+.dag-graph__menuhead { display: flex; flex-direction: column; gap: var(--dag-ui-space-1); padding-bottom: var(--dag-ui-space-2); border-bottom: 1px solid var(--dag-color-outlineSoft); }
+.dag-graph__menuhead .dag-graph__find { width: 100%; }
+.dag-corner--menu .dag-graph__panel { width: auto; }
+/* The field's box takes the focus as a field does (a heavier edge); the card's ring is for its buttons. */
+.dag-graph__menuhead .dag-graph__findfield:focus-visible { box-shadow: none; }
+/* More's rows at the foot of the card, under a rule: what the `⋯` held, in the one menu. */
+.dag-headerpop__foot { margin: 0 calc(-1 * var(--dag-ui-space-2)) calc(-1 * var(--dag-ui-space-2)); padding: 4px; border-top: 1px solid var(--dag-color-outlineSoft); }
+.dag-pagemore__list { display: flex; flex-direction: column; gap: 1px; }
+.dag-pagemore__list .dag-more__item { width: 100%; color: var(--dag-color-ink); }
+.dag-pagemore__list .dag-more__item > svg { flex: none; color: var(--dag-color-slate); }
+.dag-pagemore__list .dag-more__item:focus-visible { box-shadow: var(--focus-ring-inset); }
+.dag-pagemore__list .dag-more__item:disabled { color: var(--dag-color-muted); cursor: default; }
+/* A row that is a switch says it is on with a tick at its end, never a hue. */
+.dag-more__item > .dag-pagemore__tick { margin-left: auto; color: var(--dag-color-ink); }
+
+/*
+ * The head: the controls as the first line of the page's own column, the line its list starts
+ * under. No fill and no rule — it is the page's text, not a bar — and it wraps rather than folds.
+ */
+.dag-pagehead {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--dag-ui-space-2);
+  min-height: var(--dag-ui-control-sm);
+  margin-bottom: var(--dag-ui-space-4);
+  font-size: var(--chrome-text-md);
+}
+.dag-pagehead :where(button, a[href], input, select, textarea, summary):focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* The fields at its start, the actions at its end: the bar's order, on a line that may wrap. */
+.dag-pagehead__end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--dag-ui-space-2); margin-left: auto; }
+.dag-pagehead .dag-export,
+.dag-pagehead .dag-backlinks { margin-left: 0; }
+.dag-corner > .dag-toolbar__action,
+.dag-pagehead__end > .dag-toolbar__action { display: flex; }
+
+/* Search's head is above the results, which run the page's width: the header's padding, no rule. */
+.dag-search > .dag-pagehead { margin: 0; padding: var(--dag-ui-space-2) var(--dag-ui-space-3); }
+.dag-search > .dag-pagehead { flex-wrap: nowrap; align-items: flex-start; }
+.dag-search > .dag-pagehead > .dag-search__views { flex: 1 1 0; min-width: 0; }
+
+/* A run's head is its column's first line: the count, About and the way out, above the question. */
+.dag-app--quiz > .dag-pagehead,
+.dag-app--quizzes > .dag-pagehead {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--chrome-column) + 64px);
+  margin: 0 auto;
+  padding: var(--dag-ui-space-4) 32px 0;
+}
+
+@media (max-width: 719px) {
+  :root { --corner-room: 68px; }
+  /* A finger's controls, and Export folded into More as the header had it. */
+  .dag-corner { top: 8px; right: 8px; max-width: calc(100% - 16px); }
+  .dag-corner:not(:empty):not(:has(> :not(.dag-pagemore--narrow))) { display: flex; }
+  .dag-corner .dag-export,
+  .dag-pagehead .dag-export { display: none; }
+  .dag-corner .dag-backlinks__toggle,
+  .dag-pagehead .dag-backlinks__toggle { justify-content: center; min-width: 44px; height: 44px; padding: 0 8px; }
+  .dag-corner .dag-pagemore__toggle,
+  .dag-corner .dag-headerpop__toggle { min-width: 44px; height: 44px; justify-content: center; }
+  /* A card hangs from the corner's right edge, inside the window's 16px gutters. */
+  .dag-corner .dag-headerpop { position: relative; }
+  .dag-corner .dag-headerpop__card { left: auto; right: 0; width: calc(100vw - 32px); max-width: 360px; }
+  .dag-corner--menu .dag-headerpop__card { width: calc(100vw - 32px); }
+  .dag-pagehead .dag-pagemore__toggle { min-width: 44px; height: 44px; }
+  .dag-app--quiz > .dag-pagehead,
+  .dag-app--quizzes > .dag-pagehead { padding: var(--dag-ui-space-3) var(--dag-ui-space-4) 0; }
+}

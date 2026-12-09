@@ -110,9 +110,9 @@ server is not answering, and *Try again* asks once), and every other answer or f
 carries the server's message and a code for the closed *Details for a bug report*; nothing outside
 it names `EB_UNREADABLE`, because a code is for an issue rather than for the person in front of the
 screen. A mistake *inside* a board the app could read stays a diagnostic with its line:col. **The
-page header over it is not blank** (#860): each of the four pages gives its `Toolbar` the name that was
-asked for as `title`, with `boardName` `null` and no `kind`, so the header names the file and has its
-`⋯` but none of a file's own rows (*Rename*, *Copy link*, *Tags…*). Names claimed, grepped first:
+page's controls over it are not blank** (#860): each of the four pages gives its `Toolbar` the name that was
+asked for as `title`, with `boardName` `null` and no `kind`, so the tab names the file and the corner
+has its `⋯` but none of a file's own rows (*Rename*, *Copy link*, *Tags…*). Names claimed, grepped first:
 `dag-file-problem*`, `data-dag-file-problem*`.
 
 | Where | Shows |

@@ -3,6 +3,11 @@ import { sheetOpen } from "@/ui/escape";
 /**
  * `F6` and `Shift+F6` walk the window's regions (#681, decision 6.0), in reading order.
  *
+ * The third is **the page's controls**, wherever the page draws them (#1150, decision 6.4): the page
+ * header on the Calendar and the Tasks pages, the corner floating over a document or the Graph, the
+ * head of a listing page's column. Each is marked `data-dag-pageheader`, as the header was. A page
+ * with none (Home) has the region closed, and it is skipped.
+ *
  * Each region is found by what the window already marks it with; none is given an attribute for
  * this. The focus lands on the region's **current thing** — the open file's row, the tab in front,
  * the board, the note's text, the Assistant's field — or its first control when it has none, so
@@ -12,7 +17,7 @@ import { sheetOpen } from "@/ui/escape";
  *
  * The walk itself is pure ({@link nextRegion}), tested without a window (`test/app-keys.test.ts`).
  */
-export const REGIONS = ["sidebar", "window", "header", "page", "panel"] as const;
+export const REGIONS = ["sidebar", "window", "controls", "page", "panel"] as const;
 
 export type Region = (typeof REGIONS)[number];
 
@@ -39,7 +44,7 @@ const FRONT = ".dag-docs__page:not([data-dag-docs-away])";
 const SPOTS: Readonly<Record<Region, { at: string; current: readonly string[] }>> = {
   sidebar: { at: "[data-dag-sidebar]", current: ['[aria-current="page"]'] },
   window: { at: "[data-dag-windowrow]", current: ['[role="tab"][aria-selected="true"]', "[data-dag-doctabs-fold]"] },
-  header: { at: `${FRONT} [data-dag-pageheader]`, current: [] },
+  controls: { at: `${FRONT} [data-dag-pageheader]`, current: [] },
   page: {
     at: FRONT,
     /* The board; a note's text; a row picked on a listing page. */
@@ -62,7 +67,7 @@ function usable(el: Element): el is HTMLElement {
   );
 }
 
-/** The element of a region, open and drawn — the page's own body without its header. */
+/** The element of a region, open and drawn — the page's own body without its controls. */
 function regionEl(region: Region, doc: Document): HTMLElement | null {
   const el = doc.querySelector<HTMLElement>(SPOTS[region].at);
   return el && el.getClientRects().length > 0 ? el : null;
@@ -78,7 +83,7 @@ function openRegions(doc: Document = document): Region[] {
 /** The region an element is in, or `null` (the sidebar's toggle, a dialog, the body). */
 function regionOf(el: Element | null, doc: Document = document): Region | null {
   if (!el) return null;
-  for (const r of ["panel", "sidebar", "window", "header", "page"] as const) {
+  for (const r of ["panel", "sidebar", "window", "controls", "page"] as const) {
     const at = regionEl(r, doc);
     if (at?.contains(el)) return r;
   }
@@ -89,8 +94,8 @@ function regionOf(el: Element | null, doc: Document = document): Region | null {
 function landingIn(region: Region, doc: Document = document): HTMLElement | null {
   const at = regionEl(region, doc);
   if (!at) return null;
-  const header = region === "page" ? at.querySelector("[data-dag-pageheader]") : null;
-  const mine = (el: Element) => !header?.contains(el);
+  const controls = region === "page" ? at.querySelector("[data-dag-pageheader]") : null;
+  const mine = (el: Element) => !controls?.contains(el);
   for (const sel of SPOTS[region].current) {
     for (const el of Array.from(at.querySelectorAll(sel))) {
       if (!mine(el)) continue;

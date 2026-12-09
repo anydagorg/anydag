@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Plus, PanelRight, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus, Sparkles } from "lucide-react";
 import { useMemo, useState, type ComponentProps } from "react";
 
 import { toggleAssistant, usePanel } from "@/assistant/panelState";
@@ -7,8 +7,8 @@ import type { Kinds } from "@/ui/filter";
 import { useViewsOfPlaces } from "@/ui/keptStore";
 import { chordName } from "@/ui/appKeys";
 import { Button, IconButton } from "@/ui/controls";
-import { useDetails } from "@/ui/details";
 import { useHistoryControls, historyChords } from "@/ui/history";
+import { LockButton } from "@/ui/Lock";
 import { useSidebar } from "@/ui/Shell";
 import { TasksMenu, under, type MenuRow } from "@/ui/TasksMenu";
 import { Tooltip } from "@/ui/Tooltip";
@@ -24,17 +24,19 @@ const ICON = { size: 16, strokeWidth: 2, strokeLinecap: "round", strokeLinejoin:
  * The window row: the first of the two rows above every page (#667, decisions 3.0 and 3.2).
  *
  * **It holds only the window's things**, always in this order: Back and Forward, the tabs, then at
- * its end the two side-panel buttons, *Details* and *Assistant*, which never move. What belongs to
- * the page — where it is, its views, its actions — is the page header under it (`Toolbar`).
- * It is drawn on every page at any number of tabs, so nothing moves when a second tab opens, and it
- * is 40px (`ui.row.bar`), as the header is.
+ * its end the lock's *Read only* and *Unlock* while the vault is locked, and *Assistant*, which never
+ * moves. *Details* had a button here too; it went in #1150 (decision 3.5), and Details opens by its
+ * chord and from a row of the page's More. What belongs to the page — its views, its actions — is the
+ * page's own (`Toolbar`): the page header under this row on the Calendar and the Tasks pages, a
+ * floating corner or the head of its column elsewhere. It is drawn on every page at any number of
+ * tabs, so nothing moves when a second tab opens, and it is 40px (`ui.row.bar`).
  *
  * **It is the desktop app's title bar on macOS** (`desktop.md`): with the sidebar away it is the
  * window's top-left corner, keeps the sidebar toggle's slot and the traffic lights' room
  * (`--window-inset`), and the window is dragged by it — every control is cut out of the drag region.
  *
  * **Under 720px the tabs fold into the title of the tab in front and a count**: one button that
- * lists the tabs in a menu. The panel buttons drop their words and keep their marks.
+ * lists the tabs in a menu. The Assistant's button drops its word and keeps its mark.
  */
 export function WindowRow({ tasks, projects, events, ...props }: Props) {
   const { tabs, active, titles, onSwitch, onNew } = props;
@@ -53,8 +55,9 @@ export function WindowRow({ tasks, projects, events, ...props }: Props) {
       <DocTabs {...props} kinds={kinds} />
       <TabsFold tabs={tabs} kinds={kinds} active={active} titles={titles} onSwitch={onSwitch} onNew={onNew} />
       <span className="dag-windowrow__room" />
+      {/* The lock is the vault's, not a page's, and this is the row every page has (#1150). */}
+      <LockButton />
       <div className="dag-windowrow__panels" role="group" aria-label="Side panels">
-        <DetailsButton />
         <AssistantButton />
       </div>
     </nav>
@@ -170,39 +173,10 @@ function TabsFold({
 }
 
 /**
- * *Details*: the page in front's Details — a board's panel on the selected item, a task's properties —
- * in the side panel (`ui/SidePanel.tsx`, #669). Drawn on every page so it never moves, and refused,
- * with the reason as its tooltip, where there is nothing to open it on. Pressed while the Assistant
- * holds the side panel, it swaps the tenant (`ui/sidePanelRule.ts`); pressed while Details is open, it
- * closes the panel.
- */
-function DetailsButton() {
-  const details = useDetails();
-  const why = details?.toggle ? undefined : (details?.why ?? "Nothing on this page has details yet");
-  return (
-    <Tooltip name={why ?? "Details"} shortcut={why ? undefined : chordName("details")}>
-      <Button
-        variant="quiet"
-        size="sm"
-        className="dag-windowrow__panel"
-        data-dag-details-toggle=""
-        {...details?.hook}
-        aria-label="Details"
-        aria-pressed={details?.open ?? false}
-        disabled={!details?.toggle}
-        onClick={details?.toggle}
-      >
-        <PanelRight {...ICON} aria-hidden="true" />
-        <span className="dag-windowrow__word">Details</span>
-      </Button>
-    </Tooltip>
-  );
-}
-
-/**
  * *Assistant*: the chat beside the page, the side panel's other tenant (#669): pressed while Details
  * is open it swaps the tenant, pressed while it is open it closes the panel. Not drawn when the
- * Assistant is switched off in Settings.
+ * Assistant is switched off in Settings. The one side-panel button left in the row since Details'
+ * went (#1150).
  */
 function AssistantButton() {
   const { open } = usePanel();

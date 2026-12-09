@@ -153,7 +153,7 @@ hold it. The page is 49 kB, the simulation 10 kB and its worker 11 kB, minified.
 | `gl.ts` | `Renderer`: WebGL 2, two programs, positions in a texture, `dispose` gives the context back |
 | `labels.ts` | names and group names on a 2D canvas over the GL one, through an occupancy grid |
 | `look.ts` | the theme read into the renderer's numbers: the palette from `SLOT_TOKENS`, the paper, the metrics |
-| `Panel.tsx`, `Find.tsx` | Display's card (mark, filter, layout) and *Find a file*, the header's field; they name no field |
+| `Panel.tsx`, `Find.tsx` | Display's card (mark, filter, layout) and *Find a file*, the field at the head of Display's card; they name no field |
 | `data.ts`, `saved.ts` | `/__board/graph` refreshed by the change feed; the view kept through `/api/graph-view` |
 | `simLink.ts`, `sim.worker.ts`, `schedule.ts` | the simulation's host (#458) in a worker imported with `?worker`, on the page if a worker cannot start |
 | `src/graph/legend.ts`, `src/graph/camera.ts` | the legend that is the filter, and the camera: pure, tested in Node |
@@ -218,10 +218,12 @@ found file go. The zoom bar is the board's.
 
 ### Display, and the header
 
-**Nothing floats over the paper but the zoom bar** (#668, decision 4.0). `GraphPage` is handed a
-`PageHeader` and calls it with the counts (*12 of 40 files · 9 links*, quiet words), *Find a file*
-(the header's field, whose matches hang under it as a card) and **Display**, a popover from the header
-whose card is what the floating panel was (`Panel.tsx`). Display says how many filters are on as a
+**Nothing floats over the paper but the zoom bar and one button** (#668, decision 4.0; #1150,
+decision 3.5). `GraphPage` is handed a `PageHeader` with the place `menu` and calls it with `menu`:
+**Display**, one floating button at the page's top right whose card is what the floating panel was
+(`Panel.tsx`), headed by *Find a file* (whose matches hang under it) and the counts (*12 of 40
+files · 9 links*, quiet words), with the page's `⋯` rows at its foot. `/` opens the card and puts the
+caret in *Find a file*. Display says how many filters are on as a
 number after its word (`heldOf` in `legend.ts`): each field whose rules leave a value out and are not
 the default's, the field it marks by included since the shut card hides its legend, and the files
 with no links while they are hidden. The default's hidden attachments are the view at rest and count

@@ -494,7 +494,7 @@ test("a run keeps the quiz's description behind About in the header, and the way
   await expect(about).toHaveCount(0);
   await expect(show).toBeFocused();
   /* The way out, from the keyboard. */
-  const leave = page.locator(".dag-toolbar [data-dag-run-exit]");
+  const leave = page.locator("[data-dag-pageheader] [data-dag-run-exit]");
   await leave.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator("[data-dag-quiz-question]")).toHaveCount(3);

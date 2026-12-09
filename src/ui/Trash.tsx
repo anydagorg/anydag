@@ -281,36 +281,39 @@ export function TrashView({
 
   return (
     <>
-      {header({
-        children: (
-          <>
-            <input
-              className="dag-trash__filter"
-              type="search"
-              placeholder="Filter the trash"
-              aria-label="Filter the trash"
-              data-dag-trash-filter=""
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
-            {count ? (
-              <button
-                type="button"
-                className="dag-trash__empty"
-                data-dag-trash-empty=""
-                {...lockedAffordance(locked)}
-                disabled={!locked && busy.has("empty")}
-                onClick={() => (locked ? refuseLocked() : setAsking("empty"))}
-              >
-                <Trash2 {...SMALL} aria-hidden="true" />
-                Empty trash
-              </button>
-            ) : null}
-          </>
-        ),
-      })}
       <main className="dag-trash" data-dag-trash="">
         <div className="dag-trash__column">
+          {/* The filter and *Empty trash* head the column they act on (#1150, decision 3.5). */}
+          {header({
+            views: (
+              <input
+                className="dag-trash__filter"
+                type="search"
+                placeholder="Filter the trash"
+                aria-label="Filter the trash"
+                data-dag-trash-filter=""
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            ),
+            children: (
+              <>
+                {count ? (
+                  <button
+                    type="button"
+                    className="dag-trash__empty"
+                    data-dag-trash-empty=""
+                    {...lockedAffordance(locked)}
+                    disabled={!locked && busy.has("empty")}
+                    onClick={() => (locked ? refuseLocked() : setAsking("empty"))}
+                  >
+                    <Trash2 {...SMALL} aria-hidden="true" />
+                    Empty trash
+                  </button>
+                ) : null}
+              </>
+            ),
+          })}
           {days && shown.length ? (
             <p className="dag-trash__intro" data-dag-trash-days={days}>
               Deleted items go for good after {counted(days, ["day", "days"])}.

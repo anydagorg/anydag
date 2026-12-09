@@ -4,10 +4,10 @@ import path from "node:path";
 import { weekHolding } from "../src/note/week";
 import { BOARDS } from "./boards";
 import { pickDay, pressToOpen, typeTime } from "./card";
-import { detailsToggle, lineCard, lineWord } from "./fileline";
+import { lineCard, lineWord } from "./fileline";
 import { expect, test, type Page } from "./fixture";
 import { openDisplay } from "./header";
-import { pageMore } from "./more";
+import { frontTitle, pageMore, toggleDetails } from "./more";
 import { newFile, openSettings, openSidebar } from "./sidebar";
 
 /** Open the calendar's Display card — the kinds, the project and the tag — unless it is open. */
@@ -649,13 +649,13 @@ test("an event made with a title shows it on its page, and editing starts from i
 
   const title = page.locator("[data-dag-note-title]");
   await expect(title).toHaveValue("team offsite");
-  await expect(page.locator(".dag-toolbar__title")).toHaveText("team offsite");
+  await expect(frontTitle(page)).toHaveText("team offsite");
 
   /* Editing starts from those words rather than from an empty *Untitled*, and the name follows. */
   await title.fill("team offsite lunch");
   await title.press("Enter");
   await expect.poll(() => new URL(page.url()).searchParams.get("note"), { timeout: 10_000 }).toBe(`${folder}/team offsite lunch`);
-  await expect(page.locator(".dag-toolbar__title")).toHaveText("team offsite lunch");
+  await expect(frontTitle(page)).toHaveText("team offsite lunch");
   await expect(title).toHaveValue("team offsite lunch");
   await expect.poll(() => fs.existsSync(path.join(dir, "team offsite lunch.md"))).toBe(true);
   expect(fs.existsSync(created)).toBe(false);
@@ -722,7 +722,7 @@ test("a project's Details opens its calendar, and an event placed on a board or 
   const tid = await idOf(page, trip);
   await page.goto(`/?note=${encodeURIComponent(home)}`);
   await expect(lineWord(page, "project-state")).toBeVisible({ timeout: 15_000 });
-  await detailsToggle(page).click();
+  await toggleDetails(page);
   await page.locator("[data-dag-details] [data-dag-projectbar-calendar]").click();
   await expect.poll(() => new URL(page.url()).searchParams.get("project")).toBe(pid);
   await expect(page.locator("[data-dag-calendar]")).toBeVisible();

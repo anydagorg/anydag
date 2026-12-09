@@ -5,6 +5,7 @@ import path from "node:path";
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
 import { suiteVault } from "./vault";
+import { frontTitle } from "./more";
 
 /**
  * Home: the page an address that names no page draws (#675), and the AnyDag logo going back to it.
@@ -354,7 +355,7 @@ test("Home is headed by the date, in one column the same at 1440, 1024 and 390 p
     iso!,
   );
   await expect(date).toHaveText(words);
-  await expect(page.locator("[data-dag-pageheader] [data-dag-open-boards]")).toHaveText("Home");
+  await expect(frontTitle(page)).toHaveText("Home");
 
   for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });

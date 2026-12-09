@@ -6,6 +6,7 @@ import { expect, test, type Page } from "./fixture";
 import { clickOnHover } from "./hover";
 import { holdFirstPut, renameRow, writesOf } from "./moves";
 import { newFile, openSidebar } from "./sidebar";
+import { frontTitle } from "./more";
 
 /**
  * Notes: a second kind of file beside the boards, written in a block editor.
@@ -623,7 +624,7 @@ test("a note whose save was refused, its window closed, offers what was typed th
 
 test("find and run lists a note beside the boards, and opens either", async ({ page }) => {
   await open(page);
-  await expect(page.locator(".dag-toolbar__title")).toHaveText("A note");
+  await expect(frontTitle(page)).toHaveText("A note");
   const input = await findIn(page, name);
   const row = page.locator(`[data-dag-find-file="${name}"]`);
   await expect(row).toHaveCount(1);
@@ -688,7 +689,7 @@ test("New note makes one, opens it, and names it in its own title", { tag: "@smo
   await expect
     .poll(() => fs.existsSync(created) && fs.readFileSync(created, "utf8"), { timeout: 5_000 })
     .toMatch(/^---\nid: [0-9a-z]{10}\n---\n$/);
-  await expect(page.locator(".dag-toolbar__title")).toHaveText(`${name}-new`);
+  await expect(frontTitle(page)).toHaveText(`${name}-new`);
 });
 
 test("the title at the top of a note is its name, and the editor stays up while the file follows it", async ({ page }, info) => {
@@ -716,7 +717,7 @@ test("the title at the top of a note is its name, and the editor stays up while 
   expect(text).toContain("The first paragraph, wrapped at a column\nthe way every file here is wrapped, with _underscores_.");
   expect(fs.existsSync(file)).toBe(false);
   expect(await page.evaluate(() => (document.querySelector(".bn-editor") as HTMLElement & { dagMark?: number }).dagMark)).toBe(1);
-  await expect(page.locator(".dag-toolbar__title")).toHaveText(named);
+  await expect(frontTitle(page)).toHaveText(named);
   await expect(page.locator("[data-dag-note-conflict], [data-dag-note-failed]")).toHaveCount(0);
 });
 
@@ -967,7 +968,7 @@ test("a snapshot draws the note read-only, with no editor", async ({ page }) => 
   await expect(page.locator("[data-dag-note-title]")).toHaveCount(0);
   await expect(page.locator(".dag-note-view__page.dag-md h1")).toHaveText("The plan");
   await expect(page.locator(".bn-editor")).toHaveCount(0);
-  await expect(page.locator(".dag-toolbar")).toHaveCount(0);
+  await expect(page.locator("[data-dag-pageheader]")).toHaveCount(0);
 });
 
 test("with nothing open, the welcome card starts a note", async ({ page }) => {

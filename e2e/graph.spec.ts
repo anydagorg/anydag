@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Page } from "./fixture";
-import { openDisplay } from "./header";
+import { openDisplay, shutDisplay } from "./header";
 
 /**
  * The Graph page (#459): it settles and then **nothing runs** — no frame at rest, no worker and no
@@ -108,9 +108,15 @@ const counts = (page: Page) =>
 
 const frames = (page: Page) => page.evaluate(() => (window as unknown as { __dagGraph: { frames: number } }).__dagGraph.frames);
 
-/** The page's chunk and the graph's answer have come: the first visit compiles both on a cold dev server. */
+/**
+ * The page's chunk and the graph's answer have come: the first visit compiles both on a cold dev server.
+ * The counts are at the head of the corner's Display card (#1150), opened to read them and shut again.
+ */
 async function opened(page: Page, files: string): Promise<void> {
+  await expect(page.locator("[data-dag-graph-display]")).toBeVisible({ timeout: 30_000 });
+  await openDisplay(page, "data-dag-graph-display", "data-dag-graph-panel");
   await expect(page.locator("[data-dag-graph-counts]")).toContainText(files, { timeout: 30_000 });
+  await shutDisplay(page, "data-dag-graph-display", "data-dag-graph-panel");
 }
 
 async function atRest(page: Page): Promise<void> {
@@ -141,7 +147,9 @@ test("settles and then draws nothing; a file found by name opens on a press, and
   await page.waitForTimeout(1_000);
   expect(await frames(page)).toBe(still);
 
-  /* Find a file by name: it is listed, lit and centred. */
+  /* Find a file by name, at the head of Display's card, opened by `/`: it is listed, lit and centred. */
+  await page.keyboard.press("/");
+  await expect(page.locator("[data-dag-graph-find-field]")).toBeFocused();
   await page.locator("[data-dag-graph-find-field]").fill("lighth");
   await expect(page.locator("[data-dag-graph-match]")).toHaveText(["Lighthouse"]);
   await atRest(page);
@@ -170,8 +178,9 @@ test("Display marks by a field, filters by its legend, and a chip takes a filter
   const ws = await vault(page);
   await page.goto(`/?graph=1&vault=${ws}`);
   await opened(page, "9 of 9 files");
-  /* The counts are the header's; what was the floating panel is the header's Display (#668). */
-  const shown = page.locator("[data-dag-pageheader] [data-dag-graph-counts]");
+  /* What was the floating panel is Display's card (#668), the corner's one button since #1150, the
+     counts at its head. */
+  const shown = page.locator('[data-dag-corner="menu"] [data-dag-graph-counts]');
   const display = page.locator("[data-dag-graph-display]");
   await expect(display).toHaveAccessibleName("Display");
   await openDisplay(page, "data-dag-graph-display", "data-dag-graph-panel");

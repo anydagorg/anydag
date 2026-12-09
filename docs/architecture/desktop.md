@@ -246,8 +246,8 @@ Twenty things are load-bearing:
   whatever is at the window's left edge in that row (the sidebar's toggle and head, or the window row
   while the column is away, `data-dag-windowrow-edge`) clear of the lights, and the window row and the
   sidebar's head become the drag region with every control cut out of it (`no-drag`) — and the
-  no-vault page, which has neither, a 40px strip of its own. The page header, the second row, is
-  the page's and does not drag. Full screen
+  no-vault page, which has neither, a 40px strip of its own. The page's controls (a bar on
+  Tasks and the Calendar, a corner or a head elsewhere) are the page's and do not drag. Full screen
   hides the lights, so the main process pushes `window:full-screen` and the attribute comes off.
   Linux and Windows keep the system frame, and the browser has no bridge, so none of it applies.
   **Electron's drag region ignores what is drawn over it**: a scrim or a menu over the top 40px

@@ -301,10 +301,8 @@
 .dag-app--search { display: flex; flex-direction: column; min-height: 0; }
 .dag-search { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .dag-search__main { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
-/* The query is a view control: it follows the page's title and takes the room the title leaves. */
-.dag-toolbar__views:has(.dag-search__views) { flex: 1 1 auto; min-width: 0; margin-left: var(--dag-ui-space-3); }
 .dag-search__views { display: flex; flex: 1 1 auto; align-items: center; gap: var(--dag-ui-space-3); min-width: 0; }
-/* The field in the page header: one line of text in the header's own box, not a panel's search row. */
+/* The field at the head of the results: one line of text, not a panel's search row. */
 .dag-search__search {
   flex: 1 1 auto;
   min-width: 12rem;
@@ -390,7 +388,6 @@
 .dag-search__state { max-width: 560px; margin: 48px auto 0; }
 .dag-search__loading { padding: var(--dag-ui-space-3) var(--dag-ui-space-2); }
 @media (max-width: 719px) {
-  .dag-toolbar__views:has(.dag-search__views) { flex: 1 0 100%; margin-left: 0; }
   .dag-search__views { flex-wrap: wrap; }
   .dag-search__search { min-width: 0; }
   .dag-search__body { padding: var(--dag-ui-space-3) var(--dag-ui-space-2) 32px; }

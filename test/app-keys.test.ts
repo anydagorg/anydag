@@ -127,8 +127,8 @@ describe("Escape's order", () => {
 describe("F6's regions", () => {
   const all: Region[] = [...REGIONS];
 
-  it("are in reading order: sidebar, window row, page header, page, side panel", () => {
-    expect(REGIONS).toEqual(["sidebar", "window", "header", "page", "panel"]);
+  it("are in reading order: sidebar, window row, the page's controls, page, side panel", () => {
+    expect(REGIONS).toEqual(["sidebar", "window", "controls", "page", "panel"]);
   });
 
   it("are walked forwards with F6 and back with Shift+F6, round the end", () => {
@@ -138,12 +138,12 @@ describe("F6's regions", () => {
       for (let i = 0; i < n; i++) out.push((at = nextRegion(all, at, back)));
       return out;
     };
-    expect(walk("page", false, 5)).toEqual(["panel", "sidebar", "window", "header", "page"]);
-    expect(walk("page", true, 5)).toEqual(["header", "window", "sidebar", "panel", "page"]);
+    expect(walk("page", false, 5)).toEqual(["panel", "sidebar", "window", "controls", "page"]);
+    expect(walk("page", true, 5)).toEqual(["controls", "window", "sidebar", "panel", "page"]);
   });
 
   it("skip a closed region", () => {
-    const open: Region[] = ["window", "header", "page"];
+    const open: Region[] = ["window", "controls", "page"];
     expect(nextRegion(open, "page", false)).toBe("window");
     expect(nextRegion(open, "window", true)).toBe("page");
     expect(nextRegion(["sidebar", "page"], "sidebar", false)).toBe("page");
@@ -156,7 +156,7 @@ describe("F6's regions", () => {
   });
 
   it("go on from a region that has just closed to the next one open", () => {
-    expect(nextRegion(["sidebar", "window", "header", "page"], "panel", false)).toBe("sidebar");
+    expect(nextRegion(["sidebar", "window", "controls", "page"], "panel", false)).toBe("sidebar");
     expect(nextRegion(["sidebar", "page"], "window", false)).toBe("page");
     expect(nextRegion(["sidebar", "page"], "window", true)).toBe("sidebar");
   });

@@ -117,7 +117,7 @@ test("a PDF from Neutral Dark prints in the light Neutral", async ({ page }) => 
   const name = `${stem}-note-neutral-dark`;
   write(name, "note", NOTE);
   await ready(page, `note=${name}&theme=neutral-dark`);
-  await expect(page.locator(".dag-toolbar [data-dag-export]")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-pageheader] [data-dag-export]")).toBeVisible({ timeout: 15_000 });
 
   await recordPrint(page);
   await page.emulateMedia({ media: "print" });
@@ -136,7 +136,7 @@ test("a note saves as its own file, and as a PDF in the light theme, under its t
   const file = write(name, "note", NOTE);
   await ready(page, `note=${name}&theme=paper-dark`);
   /* The button waits for the note to be known, as Share beside it does. */
-  await expect(page.locator(".dag-toolbar [data-dag-export]")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-pageheader] [data-dag-export]")).toBeVisible({ timeout: 15_000 });
 
   const md = await saved(page, () => exportAs(page, "md"));
   expect(md.name).toBe(`${name}.note.md`);
@@ -165,7 +165,7 @@ test("a note saves as its own file, and as a PDF in the light theme, under its t
   await expect(page.locator(".dag-print")).toHaveCount(0);
   expect(await page.evaluate(() => document.title)).toBe("AnyDag");
   expect(await page.evaluate(() => document.documentElement.hasAttribute("data-dag-printing"))).toBe(false);
-  await expect(page.locator(".dag-toolbar")).toBeVisible();
+  await expect(page.locator("[data-dag-pageheader]")).toBeVisible();
 
   /* An export is a read: the file is exactly what it was. */
   expect(fs.readFileSync(file, "utf8")).toBe(NOTE);
@@ -181,7 +181,7 @@ test("a note's PDF waits for the board it embeds to be drawn", async ({ page }) 
   const name = `${stem}-note`;
   write(name, "note", `# Where it runs\n\n![Print scratch](dag:${id})\n\nAfter the board.\n`);
   await ready(page, `note=${name}`);
-  await expect(page.locator(".dag-toolbar [data-dag-export]")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("[data-dag-pageheader] [data-dag-export]")).toBeVisible({ timeout: 15_000 });
 
   await recordPrint(page);
   await exportAs(page, "pdf");

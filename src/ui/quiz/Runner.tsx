@@ -278,11 +278,11 @@ export function Runner({
     return () => removeEventListener("keydown", listen);
   }, []);
 
-  /* In the app the header is the page's, drawn above the run: the count, *About*, the way out. */
+  /* In the app the page's controls head the run: the count, *About*, the way out (#1150). */
   const framed = (head: RunHeadParts, page: ReactNode) =>
     header ? (
       <>
-        {header({ children: <RunHead {...head} onExit={onExit} exitLabel={exitLabel} /> })}
+        {header({ views: <RunHead {...head} onExit={onExit} exitLabel={exitLabel} /> })}
         {page}
       </>
     ) : (

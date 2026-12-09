@@ -9,13 +9,13 @@ OpenCode or Codex — their subscription, signed in on this machine — that ans
 makes and reorganises documents. There is no Ask/Edit switch: the chat's own vault is always read and
 change, every change can be undone, and the scope menu grants another vault Read or Read and change
 (#75). A panel down the right of any page (`space A`, the window
-row's *Assistant*) and a full page at `?chat=<id>|new|1`. **The page is the page header over the
-chat in the reading column, with the field at its foot** (#680, decision 2.4): the header says the
-chat's name — renamed there, through `Toolbar`'s `onRename`, which the lock does not take — and has
+row's *Assistant*) and a full page at `?chat=<id>|new|1`. **The page is the chat in the reading column
+under the page's corner, with the field at its foot** (#680, decision 2.4; #1150): the tab says the
+chat's name — renamed from the corner, through `Toolbar`'s `onRename`, which the lock does not take — and has
 *Chats*, every past one in a popover, and *New chat*; *Delete the chat* is in More and asks first.
 **The chat's change blocks are the page's Details** (`src/assistant/Changes.tsx`), drawn in the side
 panel through `DetailsSlot`: open by itself over 1100px, as the column it replaced was, shut below
-until the window row's *Details* opens it, and refused there until the first message. **The panel is a tenant of the side panel** (#669,
+until `Ctrl/⌘+Shift+\` or the *Details* row of the corner's `⋯` opens it, and refused there until the first message. **The panel is a tenant of the side panel** (#669,
 decision 2.4; *The side panel* in [`sidebar.md`](sidebar.md)): it shares the window's one right-hand
 column with Details, one at a time, so opening it shuts Details and Details opening shuts it. It has
 no row in the sidebar; its full page is the panel's *Open in Assistant* (`data-dag-assistant-panel-page`)

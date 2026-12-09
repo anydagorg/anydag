@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { BOARDS } from "./boards";
 import { expect, test, type Locator, type Page } from "./fixture";
+import { detailsRow, expectDetails, toggleDetails } from "./more";
 import { suiteVault } from "./vault";
 
 /**
@@ -85,49 +86,45 @@ const PAGES = [
 ];
 
 for (const { what, url, here } of PAGES) {
-  test(`${what} has exactly two 40px rows above it at every width from 720px, and its header never wraps`, async ({ page }) => {
+  test(`${what} has one 40px row above it at every width from 720px, and its controls are a corner on the page under it`, async ({
+    page,
+  }) => {
     await page.goto(url());
     await here(page);
     for (const width of [1440, 1280, 1024, 900, 800, 720]) {
       await page.setViewportSize({ width, height: 800 });
-      await expect
-        .poll(() => rowsAbove(page), { message: `${width}px` })
-        .toEqual([
-          { top: 0, height: 40 },
-          { top: 40, height: 40 },
-        ]);
-      /* One line: everything in the header sits inside its 40px, and nothing spills past its end. */
-      const spill = await header(page).evaluate((bar) => {
-        const box = bar.getBoundingClientRect();
-        return Array.from(bar.querySelectorAll<HTMLElement>("button, nav, input"))
+      /* The bar under the tabs went (#1150): the window row alone, and the page from its foot. */
+      await expect.poll(() => rowsAbove(page), { message: `${width}px` }).toEqual([{ top: 0, height: 40 }]);
+      await expect(header(page)).toHaveAttribute("data-dag-corner", "corner");
+      /* The corner is inside the page, under the row, at its right, and nothing in it spills out of it. */
+      const fits = await header(page).evaluate((corner) => {
+        const box = corner.getBoundingClientRect();
+        const page = corner.closest(".dag-docs__page")!.getBoundingClientRect();
+        const inside = box.top >= 40 && box.right <= page.right + 0.5 && box.right > page.right - 40;
+        const spill = Array.from(corner.querySelectorAll<HTMLElement>("button, input"))
           .filter((el) => el.offsetParent !== null)
           .some((el) => {
             const r = el.getBoundingClientRect();
-            return r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5 || r.right > box.right + 0.5;
+            return r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5 || r.right > box.right + 0.5 || r.left < box.left - 0.5;
           });
+        return inside && !spill;
       });
-      expect(spill, `${width}px`).toBe(false);
+      expect(fits, `${width}px`).toBe(true);
     }
   });
 }
 
-test("the header gives up the folders before the title is cut, and takes them back as it widens", async ({ page }) => {
+test("a board's long title is its tab's, and no folders or title are drawn over the canvas", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto(`/?board=${name("a")}`);
   await expect(item(page, "a")).toBeVisible({ timeout: 10_000 });
-  const crumbs = header(page).locator("[data-dag-crumb]");
-  await expect(header(page)).toHaveAttribute("data-dag-fold", "0");
-  await expect(crumbs).toHaveCount(1);
-
-  /* A board has no main action and no other view controls: the folders are the first thing to go. */
-  await page.setViewportSize({ width: 720, height: 800 });
-  await expect(header(page)).toHaveAttribute("data-dag-fold", "3");
-  await expect(crumbs).toHaveCount(0);
-  await expect(header(page).locator(".dag-toolbar__title")).toHaveText(LONG);
-
-  await page.setViewportSize({ width: 1440, height: 800 });
-  await expect(header(page)).toHaveAttribute("data-dag-fold", "0");
-  await expect(crumbs).toHaveCount(1);
+  await expect(page.locator('[data-dag-doctab][aria-selected="true"]')).toHaveText(LONG);
+  await expect(header(page).locator("[data-dag-crumb], [data-dag-open-boards]")).toHaveCount(0);
+  /* Each control in the corner has a name, and says what it does on hover. */
+  for (const control of await header(page).locator("button").all()) {
+    if (!(await control.isVisible())) continue;
+    await expect(control).toHaveAccessibleName(/\S/);
+  }
 });
 
 test("Back and Forward are in the window row, and walk across tabs", async ({ page }) => {
@@ -150,38 +147,42 @@ test("Back and Forward are in the window row, and walk across tabs", async ({ pa
   await expect(forward).toBeDisabled();
 });
 
-test("Details opens the panel on the item selected, from the pointer and the keyboard", async ({ page }) => {
+test("Details is a row of the board's More, not a button of the window row, and opens the panel on the item selected", async ({
+  page,
+}) => {
   await page.goto(`/?board=${name("a")}`);
   await expect(item(page, "a")).toBeVisible({ timeout: 10_000 });
-  const details = row(page).locator("[data-dag-details-toggle]");
   const panel = page.locator(".dag-inspector");
+  /* The window row holds the window's things only since #1150. */
+  await expect(row(page).locator("[data-dag-details-toggle]")).toHaveCount(0);
 
-  /* Nothing selected: drawn, in its place, and it opens on the board's own properties (#670). */
-  await expect(details).toBeVisible();
+  /* Nothing selected: a row of the corner's `⋯`, and it opens on the board's own properties (#670). */
+  const details = await detailsRow(page);
   await expect(details).toBeEnabled();
+  await expect(details).toHaveAttribute("title", /^Details \(/);
   await details.click();
   await expect(page.locator('[data-dag-details="board"] [data-dag-details-section="file"]')).toBeVisible();
   await expect(panel).toHaveCount(0);
-  await details.click();
+  await toggleDetails(page);
   await expect(page.locator("[data-dag-details]")).toHaveCount(0);
 
   await item(page, "a").click();
-  await expect(details).toBeEnabled();
-  await expect(details).toHaveAttribute("aria-pressed", "false");
-  await details.click();
+  await expectDetails(page, false);
+  await toggleDetails(page);
   await expect(panel).toBeVisible();
-  await expect(details).toHaveAttribute("aria-pressed", "true");
+  await expectDetails(page, true);
 
-  /* The keyboard reaches it, its ring shows, and Enter shuts the panel again. */
-  await details.focus();
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Tab");
-  await expect(details).toBeFocused();
-  const ring = await details.evaluate((el) => getComputedStyle(el).boxShadow);
-  expect(ring).not.toBe("none");
+  /* The keyboard reaches it: the `⋯`, its ring, the row, and Enter shuts the panel again. */
+  const more = page.locator(".dag-docs__page:not([data-dag-docs-away]) [data-dag-page-more]");
+  await page.keyboard.press("Shift");
+  await more.focus();
+  expect(await more.evaluate((el) => getComputedStyle(el).boxShadow)).not.toBe("none");
+  await page.keyboard.press("Enter");
+  const tick = page.locator("[data-dag-page-more-menu] [data-dag-details-toggle]");
+  await tick.focus();
   await page.keyboard.press("Enter");
   await expect(panel).toHaveCount(0);
-  await expect(details).toHaveAttribute("aria-pressed", "false");
+  await expectDetails(page, false);
 });
 
 test("under 720px the tabs fold into the title and a count, and the count lists them", async ({ page }) => {

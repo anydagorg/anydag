@@ -56,7 +56,7 @@ canvas only for somebody who chose to keep it: `ctrl+\` (Notion's chord) or the 
 and `dag:sidebar` remembers, with the person's preferences; while it is away a hover on the toggle floats it over
 the page; and a window under 720px never docks it — a phone, where it is a sheet over the whole
 window, which a tap on the toggle brings up. The sheet carries a **Home** row at the top,
-because the page header has no logo and the sheet's head has no mark:
+because the window row has no logo and the sheet's head has no mark:
 without it, a file open on a phone had no way back to Home. From 720px it docks when the page
 keeps its floor of 560px beside it (*What gives way*, below), and its
 default width of 272px gives way to a quarter of the window, never under 232px, which is what a
@@ -221,7 +221,7 @@ Fifteen things are load-bearing:
   server's own words, and the row snaps back as before — but a toast in the alert role says
   *Not renamed: <the title typed>. <why>* with *Try again* (`NotRenamed.tsx`, `data-dag-rename-refused`,
   the shape of the quick capture's *Not made*). The typed title is kept in the toast and in its retry,
-  which asks for the same title again. The page header's title uses the same `retitle`, so it says it
+  which asks for the same title again. The page's title (its controls' rename) uses the same `retitle`, so it says it
   too.
   **So is a single file's move (#631).** `move` answers `null` or the server's own words, as
   `moveFolder` does. A drag or *Move to…* that is refused says them under the tree in the state form
@@ -448,8 +448,8 @@ independent of the chrome.
 
 **Home is a page** (#675, decisions 2.1, 4.1 and 4.4 of the design refresh): what an address that
 names no page draws, a tab and the sidebar's Home place. `TabPage` in `App` routes it to `HomeApp`,
-a page without a canvas, for the Tasks page's reason, with the page header saying *Home* the way a
-listing page does; `?snapshot=1` with no board stays the board page's empty paper, since a picture
+a page without a canvas, for the Tasks page's reason, with no controls of its own since #1150 (its
+cards are the page; the tab says *Home*); `?snapshot=1` with no board stays the board page's empty paper, since a picture
 of nothing is no picture. **The app used to open a board nobody asked for** (`boardName` was
 `?board=` *or `boards[0]`*); no `?board=` is honestly no board, and Home is what stands there.
 
@@ -586,7 +586,7 @@ classes are `dag-pagefoot`, `dag-pagefoot__word`, `--on` for the current one, `_
 problem count and `__add` for *Add page*.
 
 **It is drawn only once a document has two pages**: one word says nothing and costs 32px of canvas
-or grid on every document, so a one-page board makes its second page from the page header's `⋯` —
+or grid on every document, so a one-page board makes its second page from the page's `⋯` —
 *Add a page*, wearing the foot's own `data-dag-page-add` — a one-tab table makes its second tab
 from *Add a tab* there, and once there are two the foot's own *Add page* does it. Removing the
 second takes the foot away and the canvas or grid gains the height.
@@ -616,51 +616,68 @@ Four things about the gestures:
   the WAI pattern, and the only way this is reachable without a pointer. F2 renames;
   Shift+F10 opens the menu. Under 720px each word and *Add page* is 44px.
 
-## The window row and the page header
+## The window row and the page's controls
 
-Two rows above every page, **40px each** (`ui.row.bar`), at any number of tabs (#667, decisions 3.0,
-3.2 and 5.0 of the design refresh, `docs/design-refresh/DECISIONS.md`). Before, a page had one, two
-or three rows above it depending on the page, and one more from the second tab.
+**One row above every page, 40px** (`ui.row.bar`), at any number of tabs: the window row. The page
+header that was the second row (#667, #668) went in #1150 (decisions 3.5 and 6.4 of the design
+refresh, `docs/design-refresh/DECISIONS.md`), but on the Calendar and the Tasks pages, which keep it
+as it was. Before #667 a page had one, two or three rows above it depending on the page.
 
 - **The window row** (`src/ui/tabs/WindowRow.tsx`, drawn once by `App` above the tab frames) holds
   only the window's things: Back and Forward (*Back and forward*, `getting-around.md`), the tabs,
-  then at its end *Details* and *Assistant*, which never move. While the sidebar is away it is the
-  window's top-left corner and keeps the toggle's slot (`data-dag-windowrow-edge`); on macOS it is
-  the title bar, dragged by its empty room (`desktop.md`).
+  then at its end the lock's pill while the app is read only (`LockButton`, `lock.md`) and
+  *Assistant*, which never move. While the sidebar is away it is the window's top-left corner and
+  keeps the toggle's slot (`data-dag-windowrow-edge`); on macOS it is the title bar, dragged by its
+  empty room (`desktop.md`). *Assistant* is the sparkle that was in the top bar, not drawn while the
+  Assistant is off. There is no *Details* button on it since #1150.
 - **Details opens the panel the page in front has today** (`src/ui/details.ts`): on a board, the
   item selected and then the board's own properties, or the board's alone when nothing or several
-  are selected (#670); on a note, task, project or event, its properties and then the file's (a
-  task's wears `data-dag-taskpanel-toggle`, the bar button it replaced); elsewhere it is drawn
-  refused. What it holds is *Details* in `DESIGN.md`. A page says what its panel is with
-  `useDetailsPanel` while it is the tab in front; a note kept mounted behind it says nothing. It draws
-  into the side panel (below). *Assistant* is the sparkle that was in the top bar, not drawn while the
-  Assistant is off.
-- **The page header** is `Toolbar` (`src/ui/Toolbar.tsx`; the class stays `dag-toolbar`, which
-  `pages.spec.ts` measures): where you are, the page's views (`views`), the page's own controls
-  (`children`), Display, the main action (`action`, with its verb) and More. Every page draws it, and
-  **no page has anything else above it** (#668). Tasks, the Calendar, the Graph, Quizzes and the
+  are selected (#670); on a note, task, project or event, its properties and then the file's. It is
+  reached by `Ctrl/⌘+Shift+\` (`details` in `appKeys.ts`) and by the *Details* row of the page's
+  `⋯`, a `menuitemcheckbox` that says whether the panel is open (`detailsItem` in `Toolbar.tsx`,
+  `data-dag-details-toggle`; a task's row also wears `data-dag-taskpanel-toggle`, the bar button it
+  replaced); a page with none draws the row refused, saying why. What it holds is *Details* in
+  `DESIGN.md`. A page says what its panel is with `useDetailsPanel` while it is the tab in front; a
+  note kept mounted behind it says nothing. It draws into the side panel (below).
+- **The page's controls** are `Toolbar` (`src/ui/Toolbar.tsx`): the title (a file's name, renamed
+  in place), the page's views (`views`), its own controls (`children`), Display, the main action
+  (`action`, with its verb) and More. **Where they are drawn is the page's `place`** (`PagePlace`):
+  - `corner`, the default: a floating card at the top right of the page (`dag-corner`,
+    `src/styles/chrome/26-page-corner.css`), over a board's canvas, which takes the whole height, and
+    over the reading column of a note, task, project, event, quiz, file and chat, which keep
+    `--corner-room` free at their top so the card covers nothing. Its title is the tab's; the corner
+    holds the rename box only while renaming.
+  - `head`: the first line of the page's own column (`dag-pagehead`), where the page is a list or a
+    form whose controls are its first line — Quizzes, a quiz's run, the Trash and Search — and a
+    table, whose head is the end of the facts line over its grid (`dag-tablepage__top`).
+  - `menu`: one floating button that opens a card holding the rest (`dag-corner--menu`), the Graph's
+    *Display*, with *Find a file* at its head and the `⋯` rows at its foot (`PageHeaderParts.menu`).
+  - `bar`: the old header (`dag-toolbar`), only on Tasks and the Calendar. Its fold is below.
+  Home has none: its cards are its page. Every place carries `data-dag-pageheader`, which is how F6
+  finds it (*F6, the regions*, `getting-around.md`). Tasks, the Calendar, the Graph, Quizzes and the
   Trash, whose controls live in their own state, are handed a `PageHeader` (`usePageHeader` in
-  `App.tsx`) and call it with their parts; while a page's chunk is still coming, `part` in
-  `src/ui/chunks.tsx` draws the bare header in its place, so the row is there from the first frame. A
-  project's properties stay a line under its title (decision 4.2): they are a file's, not a page's
-  controls. A page whose place is not a name hands `where` (a label and what to
-  draw) instead of the title: the Calendar's range, its arrows and Today (#741), in
-  `dag-toolbar__place`, measured as the title is.
+  `App.tsx`, with the place) and call it with their parts; while a page's chunk is still coming,
+  `part` in `src/ui/chunks.tsx` draws the bare controls in its place. A project's properties stay a
+  line under its title (decision 4.2): they are a file's, not a page's controls. A page whose place
+  is not a name hands `where` (a label and what to draw) instead of the title: the Calendar's range,
+  its arrows and Today (#741), in `dag-toolbar__place`, measured as the title is.
 - **Display is the one name for view options** (decisions 3.0 and 4.0). `DisplayPopover` and Tasks'
   `FilterPopover` are `HeaderPopover` (`src/ui/HeaderPopover.tsx`): a quiet button with its word and
-  a number for the options held back, over a non-modal dialog that holds any control. It shuts on
+  a number for the options held back, over a non-modal dialog that holds any control, opened by the
+  popover itself or held by its page (`open`, `onOpen`: the Graph opens it on `/`). It shuts on
   Escape (once a control inside has not taken the key) and on a press outside, but not on a press in
-  a menu opened from inside it. `folded` is where the header's other view controls land at its second
+  a menu opened from inside it. `folded` is where the bar's other view controls land at its second
   fold step. Tasks' Display is its `TasksMenu`. Under 720px a popover keeps its mark and number and
   drops its word.
-- **A header never wraps; it folds.** `foldHeader` (`src/ui/headerFold.ts`, tested in
-  `test/header-fold.test.ts`) takes the widths of the header's parts and returns how many of three
+- **The bar never wraps; it folds.** `foldHeader` (`src/ui/headerFold.ts`, tested in
+  `test/header-fold.test.ts`) takes the widths of the bar's parts and returns how many of three
   steps it needs, in order: the main action shortens to its verb, the other view controls move into
-  Display, the folders drop. The header measures each part where it is drawn, once per change of
+  Display, the folders drop. The bar measures each part where it is drawn, once per change of
   size (a `ResizeObserver`), remembers a folded part's width from when it was last drawn whole, and
   asks again; it never redraws itself to see whether a step worked. A new path or action clears what
   it remembers and draws whole once before paint. It says how far it folded as `data-dag-fold`.
-  Under 720px every step is taken, the views take a row of their own, and Export folds into the `⋯`.
+  Under 720px every step is taken, the views take a row of their own, and Export folds into the `⋯`;
+  the corner and a head drop Export there too, and their buttons are 44px.
 
 ### The side panel
 
@@ -811,7 +828,7 @@ the same event is dispatched; a middle click is an `auxclick`, which each opener
 selection**, so a row there opens a tab by a middle click — or, in the sidebar, its menu's *Open in
 a new tab*; the calendar's item menu says the same and does the same. The strip's `+` opens Home in front.
 
-**It is drawn from one tab**, in the window row (*The window row and the page header* above). It
+**It is drawn from one tab**, in the window row (*The window row and the page's controls* above). It
 used to wait for a second tab, so the whole page moved down a row the moment one opened; the window
 row is there on every page anyway, so nothing moves now. Closing the last tab is not possible, so
 the one tab has no `×` (`data-dag-doctabs-alone`). **A file's tab wears the mark its sidebar row wears** (#862): both are `FileMark` (`src/ui/FileMark.tsx`), told by the listing's `tasks`, `projects` and `events` (`App` passes them to the window row as `kinds`), so a task's tab shows its state and follows it, `e2e/doctab-marks.spec.ts`. **Under 720px the strip folds** into the title of

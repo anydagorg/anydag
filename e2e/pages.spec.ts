@@ -71,7 +71,7 @@ test("the foot is below the board, not in the toolbar", async ({ page }) => {
   await open(page);
   const bar = (await page.locator("[data-dag-pagefoot]").boundingBox())!;
   const view = (await page.locator(".dag-viewport").boundingBox())!;
-  const tools = (await page.locator(".dag-toolbar").boundingBox())!;
+  const tools = (await page.locator("[data-dag-windowrow]").boundingBox())!;
   expect(bar.y).toBe(view.y + view.height);
   expect(bar.y).toBeGreaterThan(tools.y);
   /* 32 px, the design's foot (#672). */

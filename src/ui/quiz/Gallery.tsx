@@ -92,34 +92,37 @@ export function QuizzesView({ header, list, practice, onOpen, onPractice, onMist
 
   return (
     <>
-      {header({
-        children: (
-          <input
-            type="search"
-            className="dag-quizzes__filter"
-            placeholder="Filter"
-            aria-label="Filter quizzes"
-            value={filter}
-            data-dag-quizzes-filter=""
-            onChange={(e) => setFilter(e.target.value)}
-          />
-        ),
-        display: hasFolders(folders) ? () => <FolderDisplay folders={folders} folder={folder} onFolder={setFolder} /> : undefined,
-        action: onCreate
-          ? {
-              label: "New quiz",
-              verb: "New",
-              render: (words) => (
-                <Button variant="primary" size="sm" data-dag-quizzes-make="" onClick={() => setNaming(true)}>
-                  <Plus size={14} strokeWidth={2} aria-hidden="true" />
-                  {words}
-                </Button>
-              ),
-            }
-          : undefined,
-      })}
       <div className="dag-quizzes" data-dag-quizzes="">
         <div className="dag-quizzes__column">
+          {/* The filter, Display and New head the list they act on (#1150, decision 3.5). */}
+          {header({
+            views: (
+              <input
+                type="search"
+                className="dag-quizzes__filter"
+                placeholder="Filter"
+                aria-label="Filter quizzes"
+                value={filter}
+                data-dag-quizzes-filter=""
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            ),
+            display: hasFolders(folders)
+              ? () => <FolderDisplay folders={folders} folder={folder} onFolder={setFolder} />
+              : undefined,
+            action: onCreate
+              ? {
+                  label: "New quiz",
+                  verb: "New",
+                  render: (words) => (
+                    <Button variant="primary" size="sm" data-dag-quizzes-make="" onClick={() => setNaming(true)}>
+                      <Plus size={14} strokeWidth={2} aria-hidden="true" />
+                      {words}
+                    </Button>
+                  ),
+                }
+              : undefined,
+          })}
           <QuizzesBody loaded={list.loaded}>
             {rows.length === 0 ? (
               <NoQuizzes onNew={onCreate ? () => setNaming(true) : undefined} />

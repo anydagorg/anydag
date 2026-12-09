@@ -11,7 +11,7 @@ lock is shown; a refusal shakes that pill rather than opening a second notice.
 | Where | Holds |
 |---|---|
 | `src/settings/lock.ts` | `dag:locked` (`writeLocal`, never `PREF_KEYS`), `isLocked`, `setLocked`, `toggleLock`, `useLocked`, `beforeLock` and `useBeforeLock`, `refuseLocked`, `mayEdit`, `LOCK_HINT`, `lockedAffordance`, and the events `dag:lock` and `dag:lock-refused` |
-| `src/ui/Lock.tsx` | `LockButton` (the pill and its Unlock, in `Toolbar`), `useLockKey` and `useLockedRoot` (in `Shell`), which paints `html[data-dag-locked]` |
+| `src/ui/Lock.tsx` | `LockButton` (the pill and its Unlock, at the end of the window row, `WindowRow`, since #1150), `useLockKey` and `useLockedRoot` (in `Shell`), which paints `html[data-dag-locked]` |
 | `src/ui/Dock.tsx` | the *Locked* chip and the writing controls it greys while locked |
 
 The things that are load-bearing:

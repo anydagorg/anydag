@@ -776,7 +776,7 @@ function SearchBody({
   );
 }
 
-/** The page header's own controls: the query, its clear × or tag chip, and the switch by kind. */
+/** The page's own controls, at the head of its results: the query, its clear × or tag chip, and the switch by kind. */
 function SearchHeader({
   query,
   tag,
@@ -808,6 +808,8 @@ function SearchHeader({
 }) {
   return (
     <Toolbar
+      /* The query heads the results it finds, as the page's own first line (#1150, decision 3.5). */
+      place="head"
       boardName={null}
       title="Search"
       onBoards={onField}
