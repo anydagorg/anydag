@@ -1,3 +1,5 @@
+import { CalendarRange, FolderKanban, Inbox, ListChecks, type LucideIcon } from "lucide-react";
+
 import { isViewId, type KeptView } from "@/note/keptview";
 import { finished, type Task } from "@/note/task";
 import { weekTasks, type PlanNow } from "@/note/plan";
@@ -51,13 +53,15 @@ export interface TaskPlace {
   page: Exclude<TasksPlace, KeptPlace> | null;
   /** What the number beside the row counts, said after it; absent for a place that says none. */
   count?: string;
+  /** Its mark in the sidebar: every row there has one (#995), these four as the drawing gave them. */
+  icon: LucideIcon;
 }
 
 export const TASK_PLACES: readonly TaskPlace[] = [
-  { id: "inbox", label: "Inbox", page: "inbox", count: "to decide" },
-  { id: "week", label: "This week", page: "week", count: "in This week" },
-  { id: "all", label: "All tasks", page: "all" },
-  { id: "projects", label: "Projects", page: "projects" },
+  { id: "inbox", label: "Inbox", page: "inbox", count: "to decide", icon: Inbox },
+  { id: "week", label: "This week", page: "week", count: "in This week", icon: CalendarRange },
+  { id: "all", label: "All tasks", page: "all", icon: ListChecks },
+  { id: "projects", label: "Projects", page: "projects", icon: FolderKanban },
 ];
 
 /** Where the Tasks row opens, and where the module opens: This week (#726). */

@@ -413,12 +413,15 @@ export function RecentVaults() {
 }
 
 /**
- * The vault this tab is in, and the way to another: housekeeping at the sidebar's foot (#674). A
+ * The vault this tab is in, and the way to another: the head of the sidebar (#995, decision 9.1). A
  * press opens a menu of the recent vaults, the one this tab is in ticked and a missing one greyed
- * with "not found"; below them opening a folder, making a vault, closing this one and its settings.
+ * with "not found"; below them opening a folder, making a vault, closing this one and its settings —
+ * then **the rest of housekeeping**, which the column hands in as `housekeeping`: Settings, Trash,
+ * Send feedback and sync's line. They are the menu's own rows, so the arrow keys walk them with the
+ * rest, and each closes the menu (`close`) before it acts.
  *
- * **`menuSide` is the foot's**: the default drops the menu down from the switcher, and `"up"` opens
- * it above, since there is no room below the last row of the column.
+ * **`menuSide`** drops the menu down from the switcher by default; `"up"` opens it above, for a
+ * switcher with no room below it.
  *
  * **Switching is a page load** (`switchVault`), never state: every subscription, cache and preference
  * on the page belongs to the vault it was opened in, and starting again is the one way none of them
@@ -428,7 +431,16 @@ export function RecentVaults() {
  *
  * Names grepped first: `dag-vault*` and `data-dag-vault*` were nobody's.
  */
-export function VaultSwitcher({ onSettings, menuSide = "down" }: { onSettings(): void; menuSide?: "down" | "up" }) {
+export function VaultSwitcher({
+  onSettings,
+  menuSide = "down",
+  housekeeping,
+}: {
+  onSettings(): void;
+  menuSide?: "down" | "up";
+  /** The menu's last rows, given the way to close it: the sidebar's housekeeping (#995). */
+  housekeeping?(close: () => void): ReactNode;
+}) {
   const all = useVaults();
   const home = useHome();
   const here = currentOf(all);
@@ -616,6 +628,15 @@ export function VaultSwitcher({ onSettings, menuSide = "down" }: { onSettings():
             <Settings2 {...ICON} aria-hidden="true" />
             <span>Vault settings…</span>
           </button>
+          {housekeeping ? (
+            <>
+              <hr className="dag-vault__rule" />
+              {housekeeping(() => {
+                close();
+                button.current?.focus();
+              })}
+            </>
+          ) : null}
           {opening.refused}
           {problem ? <VaultProblem text={problem} /> : null}
         </div>

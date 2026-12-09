@@ -111,6 +111,12 @@ export function chordName(name: AppChord, mac = onMac()): string {
   return [c.mod ? "Ctrl" : null, c.shift ? "Shift" : null, c.cap].filter(Boolean).join("+");
 }
 
+/** The chord as `aria-keyshortcuts` says it to a screen reader: `Control+K`, and `Meta+K` on macOS. */
+export function ariaKeys(name: AppChord, mac = onMac()): string {
+  const c = APP_CHORDS[name];
+  return [c.mod ? (mac ? "Meta" : "Control") : null, c.shift ? "Shift" : null, c.cap].filter(Boolean).join("+");
+}
+
 /** The chord as the shortcut list writes every key: `⌃K`, `⌃⇧\`, `⇧F6`. */
 export function sheetKey(name: AppChord): string {
   const c = APP_CHORDS[name];
