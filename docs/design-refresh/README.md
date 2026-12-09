@@ -11,6 +11,7 @@ depth 6 is greyscale. Nothing here changes the app; implementation is the follow
 | [`01-audit/`](01-audit/) | depth 1: every surface as it ships, and what the skeleton gets wrong |
 | [`02-ia/`](02-ia/) | depth 2: the kinds of thing, what is the window's and what a file's, and the directions for the centre, finding, settings and the Assistant |
 | [`03-shell/`](03-shell/) | depth 3: the regions, the right side, the rows above the page, a document's pages, and what gives way as the window narrows |
+| [`03-shell/no-page-header/`](03-shell/no-page-header/) | decision 3.5 (#1150): each page before and after the bar under the tabs went, at 1280px, and the corner, the Graph's menu and a phone after |
 | [`04-screens/`](04-screens/) | depth 4: the key screens inside the skeleton at 1440, 1024 and 390 px, and the forks for Home, a file's properties, Settings and the empty vault |
 | [`05-components/`](05-components/) | depth 5: the components at their real size, a row's states, empty and failed pages, Settings as a dialog, and the forks for density, type, the property line and loading |
 | [`06-motion/`](06-motion/) | depth 6: what moves and for how long (three stages that play), the chord for find and run, the leader key's reach, Escape, F6 and the shared keys |
