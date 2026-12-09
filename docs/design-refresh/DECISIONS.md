@@ -1528,6 +1528,32 @@ and states, and they turn to greys in Neutral.
 
 **Accepted cost.** A finished week is no brighter than an unfinished one.
 
+**Amended 9 December 2026 (#1152): states and priorities have hues.** The maintainer reverses this
+decision for the marks and takes the option it rejected, *States and priorities have hues*
+(Linear's marks): the task screens read flat, and a state was told by the shape of a small mark alone.
+The accent and *Overdue* are as they were, and **the project stays colourless** (T7.2).
+
+- **The seven state marks each have a hue.** Inbox, Backlog and Cancelled stay a quiet grey; Todo is
+  ink; In progress is amber; In review is blue; Done is green and filled. The shapes of T5.0 are
+  unchanged, so the marks still read in greyscale: the hue is a second cue.
+- **Urgent is red and High is orange.** Medium and Low stay slate; how many bars are filled still says
+  the level.
+- **They are nine new role tokens in every theme** (`stateInbox`, `stateBacklog`, `stateTodo`,
+  `stateInProgress`, `stateInReview`, `stateDone`, `stateCancelled`, `priorityUrgent`,
+  `priorityHigh`), added to Paper, Paper Dark, Neutral and Neutral Dark. Roles of their own rather
+  than reads of `success`, `warning` and `danger`, so a theme tunes a mark without moving a toast.
+  No existing colour moved, and `check:theme` holds each to **3:1 against `paper` and `paper100`**.
+- **The marks follow everywhere** they are drawn (the calendar, a note's task line, Projects, a tab, a
+  menu), because one component draws them. **The bars stay slate**: the week's bar, the check items'
+  and a project's are told by length, and T7.2's colourless project is untouched.
+
+**Why.** A list is scanned by colour before it is read, and the grey marks gave the eye nothing to
+find. The Neutral themes already carry green, amber and red for success, warning and danger, so their
+marks are hued too rather than turned to greys.
+
+**Cost.** It amends 7.0 and 7.1 for the marks: nine tokens a theme must now supply, and a page that is
+no longer the same grey in the two Neutrals, state for state.
+
 #### T7.2 A project is its name
 
 **Decided.** A project has no colour. It is told by its word: in a row's slot, in the sidebar and

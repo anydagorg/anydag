@@ -6,7 +6,7 @@ import { BOARDS } from "./boards";
 import { auditContrast } from "./contrast";
 import { expect, test, type Locator, type Page } from "./fixture";
 import { openDisplay } from "./header";
-import { css, heavy, huesUnder, THEMES, token, wears } from "./roles";
+import { css, heavy, huesUnder, marksWear, THEMES, token, wears } from "./roles";
 
 /**
  * **Colour on the calendar** (#748, decisions C6.0 and C6.1 of the design refresh; the table is
@@ -160,10 +160,10 @@ for (const theme of THEMES) {
     await wears(page, create, "color", "card");
     await wears(page, page.locator(".dag-cal-going__fill"), "background-color", "slate");
 
-    /* What is over is quiet, what is to come is ink; a task's mark is slate. */
+    /* What is over is quiet, what is to come is ink; a task's mark wears its state's hue (#1152). */
     await wears(page, item(page, "early"), "color", "slate");
     await wears(page, item(page, "later"), "color", "ink");
-    await wears(page, page.locator(".dag-calendar .dag-task-glyph"), "color", "slate");
+    await marksWear(page, page.locator(".dag-calendar .dag-task-glyph"));
 
     /* A mark is outlined; another calendar's is dashed and quiet, with no hue of its own. */
     await wears(page, item(page, "due").first(), "border-top-color", "outline");

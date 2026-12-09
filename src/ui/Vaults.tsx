@@ -1,6 +1,5 @@
 import { Check, ChevronsUpDown, FolderOpen, FolderPlus, Power, Settings2, X } from "lucide-react";
 import {
-  type CSSProperties,
   type FormEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -11,7 +10,6 @@ import {
   useState,
 } from "react";
 
-import { HUE_ORDER, type Hue } from "@/dsl/ir";
 import { Said } from "@/files/Said";
 import { type Vault, closeVault, createVault, currentOf, loadVaults, openVault, vaultsNow } from "@/vault/api";
 import { switchVault } from "@/vault/current";
@@ -41,19 +39,6 @@ export function monogram(name: string): string {
 }
 
 /**
- * A hue for a vault, from its id. Two vaults whose names start alike are still different ids, so
- * their marks take different hues even when their monograms cannot tell them apart.
- */
-export function vaultHue(id: string): Hue {
-  let hash = 2166136261;
-  for (let i = 0; i < id.length; i++) {
-    hash ^= id.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return HUE_ORDER[(hash >>> 0) % HUE_ORDER.length]!;
-}
-
-/**
  * A path as a person reads it: their home is `~`, and a path deeper than three parts keeps its
  * first and its last, so the folder's own name is never the part an ellipsis eats.
  */
@@ -67,23 +52,13 @@ export function shortPath(path: string, home: string): string {
 }
 
 /**
- * The mark a vault wears: two letters on a tint of the hue its id picks out, ringed in that hue.
- * The two custom properties are the mark's own, like `--sidepanel-w` — a theme owns the hues, not
- * the distance from a letter to its tile.
+ * The mark a vault wears: its two letters on a quiet paper tile with a hairline, in the theme's own
+ * tokens and no hue (#1151). Two vaults that start alike are told apart by their letters and by the
+ * name beside the mark, never by a colour the id picked.
  */
-export function Mark({ id, name }: Pick<Vault, "id" | "name">) {
-  const hue = vaultHue(id);
+export function Mark({ name }: Pick<Vault, "name">) {
   return (
-    <span
-      className="dag-vault__mark"
-      aria-hidden="true"
-      style={
-        {
-          "--vault-h": `var(--dag-color-hues-${hue})`,
-          "--vault-t": `var(--dag-tint-${hue})`,
-        } as CSSProperties
-      }
-    >
+    <span className="dag-vault__mark" aria-hidden="true">
       {monogram(name)}
     </span>
   );
@@ -179,7 +154,7 @@ function VaultRow({
       aria-describedby={pathId}
       onClick={onPick}
     >
-      <Mark id={vault.id} name={vault.name} />
+      <Mark name={vault.name} />
       <span className="dag-vault__text">
         <span className="dag-vault__title">{vault.name}</span>
         <span className="dag-vault__path" id={pathId} title={vault.path}>
@@ -529,7 +504,7 @@ export function VaultSwitcher({
         title={here.path ? `Vault: ${here.name} (${here.path})` : `Vault: ${here.name}`}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <Mark id={here.id} name={here.name} />
+        <Mark name={here.name} />
         <span className="dag-vault__name" data-dag-vault-current="">
           {here.name}
         </span>

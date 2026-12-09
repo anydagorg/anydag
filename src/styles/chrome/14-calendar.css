@@ -138,7 +138,7 @@
   cursor: pointer;
 }
 .dag-calside__task { align-items: flex-start; }
-.dag-calside__task > .dag-task-glyph { flex: none; margin-top: 3px; color: var(--dag-color-slate); }
+.dag-calside__task > .dag-task-glyph { flex: none; margin-top: 3px; }
 .dag-calside__task .dag-task-plan { flex: none; margin-left: auto; }
 .dag-calside__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dag-calside__row > svg { flex: none; color: var(--dag-color-slate); }
