@@ -256,9 +256,6 @@ test("a view that is not there says so, with a way to All tasks", async ({ page 
   await expect(row(page, "Write the copy")).toBeVisible();
 });
 
-const ONE_HUE =
-  ".dag-vault__mark { --vault-h: var(--dag-color-hues-teal) !important; --vault-t: var(--dag-tint-teal) !important; }";
-
 for (const theme of ["paper", "paper-dark"]) {
   test(`a changed kept view, pinned, in ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -274,8 +271,6 @@ for (const theme of ["paper", "paper-dark"]) {
     await expect(changed(page)).toBeVisible();
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await page.mouse.move(0, 0);
-    /* The vault's mark takes its hue from an id that is new every run: one hue, as `surfaces.spec.ts` has it. */
-    await page.addStyleTag({ content: ONE_HUE });
     await expect(page).toHaveScreenshot(`kept-view-${theme}.png`);
   });
 }
